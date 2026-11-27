@@ -1,0 +1,6 @@
+name: LeqgTestHooks
+version: '1.0'
+main: leqgtest.LeqgTestHooks
+api-version: '26.3'
+depend: [ LEQG ]
+description: 'TEST UNIQUEMENT (banc local) : pilote écoute admin et mute du noyau LEQG'

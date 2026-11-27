@@ -1,0 +1,525 @@
+package fr.leqg.social.voice.svc;
+
+import de.maxhenkel.voicechat.api.Group;
+import de.maxhenkel.voicechat.api.ServerPlayer;
+import de.maxhenkel.voicechat.api.VoicechatApi;
+import de.maxhenkel.voicechat.api.VoicechatConnection;
+import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
+import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
+import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
+import de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent;
+import de.maxhenkel.voicechat.api.opus.OpusDecoder;
+import de.maxhenkel.voicechat.api.opus.OpusEncoder;
+import de.maxhenkel.voicechat.api.opus.OpusEncoderMode;
+import de.maxhenkel.voicechat.api.packets.MicrophonePacket;
+import de.maxhenkel.voicechat.api.packets.StaticSoundPacket;
+import fr.leqg.social.voice.RadioEffect;
+import fr.leqg.social.voice.TransmissionTracker;
+import fr.leqg.social.voice.VoiceBackend;
+import fr.leqg.social.voice.VoiceConfig;
+import fr.leqg.social.voice.VoiceContext;
+import fr.leqg.social.voice.VoiceRouter;
+import fr.leqg.social.voice.VolumeIcons;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Le cœur de l'intégration Simple Voice Chat : routage de chaque paquet micro (mute, écoute admin, radio),
+ * effet talkie-walkie et envoi en paquets STATIQUES.
+ *
+ * <h2>Pourquoi des paquets statiques envoyés un par un ({@code sendStaticSoundPacketTo}) ?</h2>
+ * <p>D'après le code de SVC 2.6.27, un {@code StaticAudioChannel} et {@code sendStaticSoundPacketTo} finissent
+ * dans la même méthode d'envoi ; mais le canal de l'API garde une liste de destinataires MUTABLE (partagée,
+ * à vider / remplir à chaque paquet) et appelle {@code Bukkit.getPlayer} pour chacun. Ici les destinataires
+ * changent à chaque paquet (ils bougent, allument leur poste...) : on construit donc UN paquet par émetteur
+ * (même identifiant de canal stable, même numéro de séquence) et on l'envoie directement à chaque connexion.
+ * Aucun état partagé, aucun verrou côté SVC, et le contrôle total des numéros de séquence (fin de
+ * transmission comprise). Le canal est distinct du canal de proximité de l'émetteur, pour que le client ne
+ * mélange jamais les deux flux.</p>
+ *
+ * <h2>Fils d'exécution</h2>
+ * <ul>
+ *   <li>{@link #onMicrophone} tourne sur le thread réseau de SVC, qui achemine la voix de TOUT le serveur :
+ *       il n'y fait que du rapide (routage sur l'instantané, relais brut de l'écoute, mise en file) ;</li>
+ *   <li>le fil unique « LEQG-radio » décode, applique l'effet, ré-encode et envoie les trames radio, dans
+ *       l'ordre (mesuré : ~1 ms par trame à chaud, mais 10 à 50 ms pendant les ~100 premières trames à froid —
+ *       d'où ce fil séparé et un préchauffage au démarrage du serveur vocal) ;</li>
+ *   <li>{@link #tick}, {@link #playerQuit}, {@link #linkInfo} sont appelés par le thread principal.</li>
+ * </ul>
+ */
+final class SvcVoiceBackend implements VoiceBackend {
+
+    /**
+     * Catégories de volume (un curseur chacune dans le menu du mod). Limites de SVC 2.6.27 : identifiant
+     * [a-z_] de 16 caractères au plus, NOM de 16 caractères au plus (sinon le paquet n'est jamais envoyé).
+     */
+    static final String CATEGORY_RADIO = "leqg_radio";
+    static final String CATEGORY_SPY = "leqg_ecoute";
+    static final String CATEGORY_RADIO_NAME = "Talkie-walkie";
+    static final String CATEGORY_SPY_NAME = "Écoute admin";
+
+    private static final long CODEC_IDLE_MS = 60_000;
+    /** File du fil radio : ~4 s de parole pour un émetteur ; au-delà on jette les trames les plus anciennes. */
+    private static final int QUEUE_CAPACITY = 200;
+    private static final int WARMUP_FRAMES = 500;
+
+    /**
+     * Fil unique « LEQG-radio » : effet + envoi des trames radio, dans l'ordre exact d'arrivée (un seul fil
+     * = l'ordre des numéros de séquence est respecté). Démon : n'empêche jamais l'arrêt de la JVM.
+     */
+    private final ThreadPoolExecutor worker;
+
+    private final VoiceContext ctx;
+    private final String version;
+    private volatile boolean registered;
+    private volatile boolean initialized;
+    private volatile boolean running;
+    private volatile VoicechatServerApi api;
+    private volatile double voiceDistance = -1;
+    private volatile double whisperDistance = -1;
+    private final Map<UUID, RadioCodec> codecs = new ConcurrentHashMap<>();
+    private final Map<UUID, UUID> spyChannels = new ConcurrentHashMap<>();
+    private final AtomicInteger effectVersion = new AtomicInteger();
+    private long lastCleanup;
+
+    SvcVoiceBackend(VoiceContext ctx, String version) {
+        this.ctx = ctx;
+        this.version = version;
+        this.worker = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(QUEUE_CAPACITY),
+                runnable -> {
+                    Thread t = new Thread(runnable, "LEQG-radio");
+                    t.setDaemon(true);
+                    return t;
+                }, (task, executor) -> {
+                    if (!executor.isShutdown()) {
+                        executor.getQueue().poll(); // trop de retard : on sacrifie la trame la plus ancienne
+                        executor.getQueue().offer(task);
+                        ctx.stats().radioDropped.increment();
+                    }
+                });
+    }
+
+    void markRegistered() {
+        registered = true;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Événements Simple Voice Chat
+    // ════════════════════════════════════════════════════════════
+
+    void onInitialize(VoicechatApi voicechatApi) {
+        initialized = true;
+        ctx.logger().info("Simple Voice Chat a chargé l'extension « " + LeqgVoicechatPlugin.ID + " ».");
+    }
+
+    void onServerStarted(VoicechatServerStartedEvent event) {
+        VoicechatServerApi a = event.getVoicechat();
+        api = a;
+        refreshDistances(a);
+        try {
+            a.registerVolumeCategory(a.volumeCategoryBuilder().setId(CATEGORY_RADIO).setName(CATEGORY_RADIO_NAME)
+                    .setDescription("Les voix qui arrivent par ton talkie-walkie LEQG").setIcon(VolumeIcons.radio()).build());
+            a.registerVolumeCategory(a.volumeCategoryBuilder().setId(CATEGORY_SPY).setName(CATEGORY_SPY_NAME)
+                    .setDescription("Ce que les admins entendent en mode écoute (modération)").setIcon(VolumeIcons.spy()).build());
+        } catch (RuntimeException e) {
+            ctx.problem("categories", "Catégories de volume non enregistrées : " + e);
+        }
+        running = true;
+        submit(() -> warmUp(a));
+        ctx.logger().info(String.format(Locale.ROOT, "Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal"
+                + " opérationnels (voix %.0f blocs, chuchotement %.0f blocs).", voiceDistance, whisperDistance));
+    }
+
+    void onServerStopped(VoicechatServerStoppedEvent event) {
+        running = false;
+        closeAllCodecs();
+    }
+
+    void onPlayerDisconnected(PlayerDisconnectedEvent event) {
+        UUID id = event.getPlayerUuid();
+        if (id == null) {
+            return;
+        }
+        endTransmission(id);
+        closeCodec(id);
+        ctx.speakers().stopped(id);
+    }
+
+    /** Thread réseau de SVC : un paquet micro vient d'arriver. */
+    void onMicrophone(MicrophonePacketEvent event) {
+        if (!ctx.isActive()) {
+            return; // module arrêté : SVC fait son routage normal, nous ne touchons à rien
+        }
+        try {
+            handleMicrophone(event);
+        } catch (Throwable t) {
+            ctx.stats().error(t.getClass().getSimpleName() + ": " + t.getMessage(), System.currentTimeMillis());
+            ctx.problem("micro", "Traitement d'un paquet micro en erreur : " + t);
+        }
+    }
+
+    private void handleMicrophone(MicrophonePacketEvent event) {
+        VoicechatConnection senderConnection = event.getSenderConnection();
+        ServerPlayer senderPlayer = senderConnection == null ? null : senderConnection.getPlayer();
+        if (senderPlayer == null) {
+            return;
+        }
+        UUID sender = senderPlayer.getUuid();
+        long now = System.currentTimeMillis();
+        ctx.stats().micPackets.increment();
+
+        // a. émetteur muet : annulé, et rien d'autre (ni proximité, ni radio, ni écoute)
+        if (ctx.mutes().isMuted(sender)) {
+            event.cancel();
+            ctx.stats().mutedPackets.increment();
+            ctx.speakers().stopped(sender);
+            endTransmission(sender);
+            if (ctx.rateLimit("muet:" + sender, now, VoiceContext.MUTED_REMINDER_MS)) {
+                ctx.post(new VoiceContext.MutedNotice(sender));
+            }
+            return;
+        }
+
+        MicrophonePacket packet = event.getPacket();
+        byte[] data = packet.getOpusEncodedData();
+        boolean endOfStream = data == null || data.length == 0;
+        // d. qui parle en ce moment
+        if (endOfStream) {
+            ctx.speakers().stopped(sender);
+        } else {
+            ctx.speakers().spoke(sender, now);
+        }
+
+        VoicechatServerApi a = api != null ? api : event.getVoicechat();
+        VoiceConfig cfg = ctx.config();
+        SvcLinks links = new SvcLinks(a, sender, senderConnection);
+        VoiceRouter.Route route = VoiceRouter.route(sender, false, packet.isWhispering(), ctx.snapshot(), links,
+                ctx.spy(), cfg.routerSettings(distanceOr(voiceDistance, 48), distanceOr(whisperDistance, 24)));
+
+        // b. écoute admin : le paquet brut (aucun calcul), sur un canal statique propre à l'émetteur
+        if (!route.spyReceivers().isEmpty()) {
+            StaticSoundPacket spyPacket = packet.staticSoundPacketBuilder()
+                    .channelId(spyChannels.computeIfAbsent(sender, id -> RadioCodec.channelFor("leqg-ecoute:", id)))
+                    .category(CATEGORY_SPY)
+                    .build();
+            for (UUID admin : route.spyReceivers()) {
+                if (send(a, links.connection(admin), spyPacket)) {
+                    ctx.stats().spyPacketsSent.increment();
+                }
+            }
+        }
+
+        // c. radio
+        if (route.isTransmitting()) {
+            radio(a, sender, data, endOfStream, route, cfg, links, now);
+        } else {
+            endTransmission(sender); // il a lâché / éteint son poste en parlant
+        }
+    }
+
+    private void radio(VoicechatServerApi a, UUID sender, byte[] data, boolean endOfStream,
+                       VoiceRouter.Route route, VoiceConfig cfg, SvcLinks links, long now) {
+        int frequency = route.radioFrequency();
+        List<UUID> receivers = route.radioReceivers();
+        if (endOfStream) {
+            endTransmission(sender); // le client signale la fin de sa phrase : bip de fermeture tout de suite
+            return;
+        }
+        TransmissionTracker.Update update = ctx.transmissions().onPacket(sender, frequency, receivers, now);
+        if (update.previous() != null) { // changement de fréquence en pleine phrase
+            finish(a, update.previous());
+        }
+        if (update.started()) {
+            ctx.stats().transmissions.increment();
+            ctx.debug(() -> "Transmission radio de " + sender + " sur le canal " + frequency + " (" + receivers.size() + " auditeur(s))");
+        }
+        if (update.started() || !update.newReceivers().isEmpty()) {
+            ctx.post(new VoiceContext.OpenBeep(sender, frequency, update.newReceivers(), update.started()));
+        }
+        if (receivers.isEmpty()) {
+            return; // personne à l'écoute : aucun calcul
+        }
+        RadioCodec codec = codecs.computeIfAbsent(sender, RadioCodec::new);
+        codec.touch();
+        // Tout ce qui dépend de l'ordre est fixé ICI, sur le thread de SVC : numéro de séquence et destinataires.
+        long sequence = codec.nextSequence();
+        List<VoicechatConnection> targets = new ArrayList<>(receivers.size());
+        for (UUID r : receivers) {
+            VoicechatConnection c = links.connection(r);
+            if (c != null) {
+                targets.add(c);
+            }
+        }
+        byte[] opus = data.clone();
+        boolean effect = cfg.effectEnabled();
+        RadioEffect.Settings settings = cfg.effect();
+        int version = effectVersion.get();
+        // Le décodage + effet + ré-encodage (~1 ms, bien plus à froid) part sur le fil « LEQG-radio » :
+        // le thread de SVC, qui achemine la voix de TOUT le monde, n'attend jamais l'effet radio.
+        submit(() -> transcodeAndSend(a, sender, codec, opus, effect, settings, version, sequence, targets));
+    }
+
+    /** Fil « LEQG-radio » : effet talkie-walkie puis envoi aux auditeurs, dans l'ordre d'arrivée. */
+    private void transcodeAndSend(VoicechatServerApi a, UUID sender, RadioCodec codec, byte[] opus, boolean effect,
+                                  RadioEffect.Settings settings, int version, long sequence, List<VoicechatConnection> targets) {
+        byte[] out = opus;
+        if (effect) {
+            long t0 = System.nanoTime();
+            try {
+                byte[] processed = codec.transcode(a, opus, settings, version);
+                if (processed != null) {
+                    out = processed;
+                    ctx.stats().radioFrames.increment();
+                    ctx.stats().recordDsp(System.nanoTime() - t0);
+                }
+            } catch (RuntimeException e) {
+                // mieux vaut la voix sans effet que pas de voix du tout
+                ctx.stats().error("effet radio : " + e, System.currentTimeMillis());
+                ctx.problem("effet", "Effet radio en erreur (voix envoyée sans effet) : " + e);
+            }
+        }
+        StaticSoundPacket radioPacket = a.createPacket().staticSoundPacketBuilder()
+                .channelId(codec.channelId())
+                .sender(sender)
+                .opusEncodedData(out)
+                .sequenceNumber(sequence)
+                .category(CATEGORY_RADIO)
+                .build();
+        for (VoicechatConnection c : targets) {
+            if (send(a, c, radioPacket)) {
+                ctx.stats().radioPacketsSent.increment();
+            }
+        }
+    }
+
+    /** Confie une tâche au fil radio (file bornée : si elle déborde, on jette la trame la plus ANCIENNE). */
+    private void submit(Runnable task) {
+        try {
+            worker.execute(task);
+        } catch (RejectedExecutionException e) {
+            // fil arrêté (extinction du serveur) : rien à faire
+        }
+    }
+
+    /**
+     * Chauffe le compilateur JIT sur toute la chaîne radio (Opus Java + effet) dès le démarrage du serveur
+     * vocal : sans cela, les ~100 premières trames de la première transmission coûtent 10 à 50 ms chacune.
+     */
+    private void warmUp(VoicechatServerApi a) {
+        long t0 = System.nanoTime();
+        OpusEncoder encoder = null;
+        OpusDecoder decoder = null;
+        try {
+            encoder = a.createEncoder(OpusEncoderMode.VOIP);
+            decoder = a.createDecoder();
+            RadioEffect fx = new RadioEffect(ctx.config().effect(), 7);
+            short[] pcm = new short[RadioCodec.FRAME];
+            for (int f = 0; f < WARMUP_FRAMES && running; f++) {
+                for (int i = 0; i < pcm.length; i++) {
+                    double t = (f * pcm.length + i) / 48000.0;
+                    pcm[i] = (short) (5000 * Math.sin(2 * Math.PI * 220 * t) + 2500 * Math.sin(2 * Math.PI * 1300 * t));
+                }
+                short[] decoded = decoder.decode(encoder.encode(pcm));
+                fx.process(decoded);
+                encoder.encode(decoded);
+            }
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            ctx.debug(() -> "Chaîne radio préchauffée en " + ms + " ms");
+        } catch (RuntimeException e) {
+            ctx.problem("prechauffage", "Préchauffage de la chaîne radio en erreur : " + e);
+        } finally {
+            if (encoder != null) {
+                encoder.close();
+            }
+            if (decoder != null) {
+                decoder.close();
+            }
+        }
+    }
+
+    /** Termine la transmission en cours de {@code sender} (s'il y en a une). Tout thread. */
+    private void endTransmission(UUID sender) {
+        TransmissionTracker.Ended ended = ctx.transmissions().end(sender);
+        if (ended != null) {
+            finish(api, ended);
+        }
+    }
+
+    /** Fin de transmission : paquet vide de fin de flux (le client vide sa mémoire tampon) + bip de fermeture. */
+    private void finish(VoicechatServerApi a, TransmissionTracker.Ended ended) {
+        RadioCodec codec = codecs.get(ended.sender());
+        if (a != null && codec != null && !ended.receivers().isEmpty()) {
+            long sequence = codec.nextSequence();
+            List<UUID> receivers = List.copyOf(ended.receivers());
+            // par le fil radio : la fin de flux part forcément APRÈS les dernières trames de la phrase
+            submit(() -> {
+                StaticSoundPacket end = a.createPacket().staticSoundPacketBuilder()
+                        .channelId(codec.channelId())
+                        .sender(ended.sender())
+                        .opusEncodedData(new byte[0])
+                        .sequenceNumber(sequence)
+                        .category(CATEGORY_RADIO)
+                        .build();
+                for (UUID r : receivers) {
+                    send(a, a.getConnectionOf(r), end);
+                }
+            });
+        }
+        if (!ended.receivers().isEmpty()) {
+            ctx.post(new VoiceContext.CloseBeep(ended.sender(), ended.frequency(), ended.receivers()));
+        }
+    }
+
+    private boolean send(VoicechatServerApi a, VoicechatConnection connection, StaticSoundPacket packet) {
+        if (a == null || connection == null) {
+            return false;
+        }
+        try {
+            a.sendStaticSoundPacketTo(connection, packet);
+            return true;
+        } catch (RuntimeException e) {
+            ctx.stats().error("envoi : " + e, System.currentTimeMillis());
+            ctx.problem("envoi", "Envoi d'un paquet vocal en erreur : " + e);
+            return false;
+        }
+    }
+
+    private static double distanceOr(double value, double fallback) {
+        return value > 0 ? value : fallback;
+    }
+
+    private void refreshDistances(VoicechatServerApi a) {
+        try {
+            voiceDistance = a.getVoiceChatDistance();
+            whisperDistance = a.getServerConfig().getDouble("whisper_distance", voiceDistance / 2);
+        } catch (RuntimeException e) {
+            ctx.problem("distances", "Distances vocales illisibles : " + e);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  VoiceBackend (thread principal)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public boolean isRegistered() {
+        return registered;
+    }
+
+    @Override
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    @Override
+    public boolean isServerRunning() {
+        return running && api != null;
+    }
+
+    @Override
+    public String svcVersion() {
+        return version;
+    }
+
+    @Override
+    public double voiceDistance() {
+        return voiceDistance;
+    }
+
+    @Override
+    public double whisperDistance() {
+        return whisperDistance;
+    }
+
+    @Override
+    public LinkInfo linkInfo(UUID player) {
+        VoicechatServerApi a = api;
+        if (a == null || !running) {
+            return LinkInfo.UNKNOWN;
+        }
+        VoicechatConnection c = a.getConnectionOf(player);
+        if (c == null) {
+            return LinkInfo.UNKNOWN;
+        }
+        Group g = c.getGroup();
+        return new LinkInfo(true, c.isInstalled(), c.isConnected(), c.isDisabled(), g == null ? null : g.getName());
+    }
+
+    @Override
+    public void tick(long nowMillis) {
+        // fin des transmissions silencieuses (relâchement du push-to-talk)
+        for (TransmissionTracker.Ended ended : ctx.transmissions().expire(nowMillis, ctx.config().endOfTransmissionMs())) {
+            finish(api, ended);
+        }
+        if (nowMillis - lastCleanup > 5_000) {
+            lastCleanup = nowMillis;
+            codecs.entrySet().removeIf(e -> {
+                if (e.getValue().idleMillis(nowMillis) > CODEC_IDLE_MS && !ctx.transmissions().isActive(e.getKey())) {
+                    e.getValue().close();
+                    return true;
+                }
+                return false;
+            });
+        }
+    }
+
+    @Override
+    public void playerQuit(UUID player) {
+        endTransmission(player);
+        closeCodec(player);
+        spyChannels.remove(player);
+    }
+
+    @Override
+    public void configChanged() {
+        effectVersion.incrementAndGet(); // chaque codec recrée son effet au prochain paquet
+        VoicechatServerApi a = api;
+        if (a != null) {
+            refreshDistances(a);
+        }
+    }
+
+    @Override
+    public int activeCodecs() {
+        return codecs.size();
+    }
+
+    @Override
+    public void shutdown() {
+        running = false;
+        worker.shutdownNow();
+        try {
+            worker.awaitTermination(500, TimeUnit.MILLISECONDS); // une trame en cours au plus (~1 ms)
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        closeAllCodecs();
+        spyChannels.clear();
+    }
+
+
+    private void closeCodec(UUID player) {
+        RadioCodec c = codecs.remove(player);
+        if (c != null) {
+            c.close();
+        }
+    }
+
+    private void closeAllCodecs() {
+        Collection<RadioCodec> all = List.copyOf(codecs.values());
+        codecs.clear();
+        all.forEach(RadioCodec::close);
+    }
+}
