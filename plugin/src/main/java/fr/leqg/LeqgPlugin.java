@@ -3,6 +3,7 @@ package fr.leqg;
 import fr.leqg.brume.BrumeModule;
 import fr.leqg.core.Bypass;
 import fr.leqg.core.BrumeService;
+import fr.leqg.core.Debug;
 import fr.leqg.core.GameState;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
@@ -11,6 +12,7 @@ import fr.leqg.core.Sanctuary;
 import fr.leqg.core.SpyService;
 import fr.leqg.core.command.AdminCommand;
 import fr.leqg.core.command.CoreSubcommands;
+import fr.leqg.core.command.DiagSubcommands;
 import fr.leqg.monde.MondeModule;
 import fr.leqg.progression.ProgressionModule;
 import fr.leqg.social.ChatModule;
@@ -52,6 +54,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private SpyService spy;
     private MuteService mutes;
     private Bypass bypass;
+    private Debug debug;
     private AdminCommand adminCommand;
 
     private ProgressionModule progressionModule;
@@ -63,6 +66,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private final List<Module> modules = new ArrayList<>();
     /** id du module -> true si activé sans erreur. */
     private final Map<String, Boolean> moduleStatus = new LinkedHashMap<>();
+    /** id du module -> erreur de démarrage (si échec). */
+    private final Map<String, String> moduleErrors = new LinkedHashMap<>();
 
     public static LeqgPlugin get() {
         return instance;
@@ -75,6 +80,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         reloadConfig();
 
         this.msg = new Msg(this);
+        this.debug = new Debug(this);
         this.state = new GameState(this, new File(getDataFolder(), "data.yml"));
         this.state.load();
         this.brume = new BrumeService(this);
@@ -84,6 +90,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         this.bypass = new Bypass();
         this.adminCommand = new AdminCommand(this);
         CoreSubcommands.registerAll(this, adminCommand);
+        DiagSubcommands.registerAll(this, adminCommand);
 
         getServer().getPluginManager().registerEvents(this, this);
 
@@ -106,6 +113,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
                 getLogger().info("Module '" + module.id() + "' activé.");
             } catch (Throwable t) {
                 moduleStatus.put(module.id(), false);
+                moduleErrors.put(module.id(), t.getClass().getSimpleName() + ": " + t.getMessage());
                 getLogger().log(Level.SEVERE, "Le module '" + module.id() + "' n'a pas pu démarrer", t);
             }
         }
@@ -196,6 +204,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public SpyService spy() { return spy; }
     public MuteService mutes() { return mutes; }
     public Bypass bypass() { return bypass; }
+    public Debug debug() { return debug; }
     public AdminCommand adminCommand() { return adminCommand; }
 
     // ── Accès aux modules ─────────────────────────────────────────
@@ -212,6 +221,11 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     public Map<String, Boolean> moduleStatus() {
         return Collections.unmodifiableMap(moduleStatus);
+    }
+
+    /** Erreur de démarrage d'un module (null si aucune). */
+    public String moduleError(String id) {
+        return moduleErrors.get(id);
     }
 
     public List<Module> modules() {

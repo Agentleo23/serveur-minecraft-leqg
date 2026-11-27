@@ -241,6 +241,23 @@ public final class GameState {
         }
     }
 
+    /** Horodatage (ms) de la dernière écriture réussie de data.yml, 0 si jamais. */
+    public long getLastSaveAt() {
+        return lastSaveAt;
+    }
+
+    /** Dernière erreur d'écriture de data.yml (null si la dernière écriture a réussi). */
+    public String getLastSaveError() {
+        return lastSaveError;
+    }
+
+    public File file() {
+        return file;
+    }
+
+    private volatile long lastSaveAt;
+    private volatile String lastSaveError;
+
     private synchronized void writeAtomically(String data) {
         try {
             File dir = file.getParentFile();
@@ -254,7 +271,10 @@ public final class GameState {
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
+            lastSaveAt = System.currentTimeMillis();
+            lastSaveError = null;
         } catch (IOException e) {
+            lastSaveError = e.getClass().getSimpleName() + ": " + e.getMessage();
             plugin.getLogger().log(Level.SEVERE, "Impossible d'écrire data.yml", e);
         }
     }

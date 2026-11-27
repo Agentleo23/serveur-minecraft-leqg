@@ -39,4 +39,11 @@ public interface Module {
      */
     default void save(ConfigurationSection data) {
     }
+
+    /**
+     * Bilan de santé du module pour /leqg diag (thread principal) : vérifier ce qui doit exister
+     * (entités, blocs, tâches, config chargée, intégrations...) et le signaler en OK / WARN / ERROR.
+     */
+    default void diagnose(Diagnostics d) {
+    }
 }
