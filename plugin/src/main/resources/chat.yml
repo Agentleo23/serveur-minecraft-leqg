@@ -1,0 +1,219 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — chat écrit (module « chat »)
+#  Chat de proximité, chat global, mode écoute des admins, filtre d'insultes, mutes.
+#
+#  Après modification :            /leqg reload
+#  Tester le filtre sur une phrase : /leqg chat filtre <texte>
+#  État du module :                 /leqg chat   (et /leqg diag chat)
+#
+#  Les textes sont au format MiniMessage (https://docs.advntr.dev/minimessage/format).
+#  Les balises comme <joueur> ou <message> sont remplacées par le plugin ; ce que tapent les
+#  joueurs n'est JAMAIS interprété (impossible de glisser des couleurs ou des liens piégés).
+#  Astuce : dans une infobulle <hover:show_text:'…'>, utiliser l'apostrophe typographique ’
+#  (l'apostrophe droite ' fermerait l'infobulle).
+# ═══════════════════════════════════════════════════════════════
+
+proximite:
+  # true : un message n'est lu que par les joueurs proches (même monde) + la console.
+  # false : chat classique, tout le monde lit tout (le filtre et les mutes restent actifs).
+  active: true
+  # Distance de lecture, en blocs (comme le vocal de proximité).
+  rayon: 48
+  # Quand personne n'est à portée, l'auteur reçoit un petit rappel :
+  # au plus une fois toutes les N secondes (0 = à chaque message).
+  rappel-personne-secondes: 20
+
+global:
+  # Un message qui commence par ce préfixe est lu par TOUT le serveur (le préfixe est retiré).
+  # Garder les guillemets ! Vide ("") = pas de préfixe (la commande /g <message> marche toujours).
+  prefixe: "!"
+
+# Apparence des messages. Balises :
+#   <joueur>     pseudo (clic = lui écrire en privé)
+#   <message>    le message
+#   <rayon>      distance de lecture (48)
+#   <distance>   distance à l'auteur (« 123 m ») ou son monde s'il est ailleurs (« Nether »)
+#   <auditeurs>  nombre de joueurs à portée (lignes console)
+format:
+  proche: "<gray><hover:show_text:'<gray>Chat de proximité : lu par les joueurs à moins de <white><rayon> blocs</white>.<newline>Commence ton message par <white>!</white> pour parler à tout le monde.'>[Proche]</hover></gray> <white><joueur></white><dark_gray> »</dark_gray> <white><message>"
+  global: "<gold><hover:show_text:'<gray>Message lu par tout le serveur'>[Global]</hover></gold> <white><joueur></white><dark_gray> »</dark_gray> <white><message>"
+  # Copie reçue par un admin en mode écoute quand l'auteur est hors de portée.
+  ecoute: "<dark_aqua>👂 [Écoute]</dark_aqua> <dark_gray>(<distance>)</dark_gray> <gray><joueur> »</gray> <gray><message>"
+  # Lignes écrites dans la console et les logs du serveur.
+  console-proche: "[Proche → <auditeurs>] <joueur> » <message>"
+  console-global: "[Global] <joueur> » <message>"
+
+messages:
+  # Rappel quand personne n'est à portée (vide = pas de rappel).
+  personne: "<gray><italic>Personne ne t’entend… (commence par <white>!</white> pour parler à tout le monde)"
+  # Le joueur muet essaie d'écrire. Balises : <duree> (« encore 7 min » / « jusqu’à nouvel ordre »), <raison>.
+  muet: "<red>🔇 Tu es muet (chat et vocal)</red> <gray>— <white><duree></white>.<raison>"
+  # Ajouté à la place de <raison> quand une raison a été donnée (balise <texte>).
+  raison: " <gray>Raison : <white><texte></white>."
+  # Reçu au moment du mute. Balises : <par>, <duree> (« pour 10 min » / « jusqu’à nouvel ordre »), <raison>.
+  mute-recu: "<red>🔇 <par> t’a rendu muet (chat et vocal) <duree>.</red><raison> <gray>Pas de panique : on en reparle à tête reposée ✌</gray>"
+  # Fin du mute (expiré ou /unmute).
+  mute-fin: "<green>🔊 Tu peux de nouveau parler (chat et vocal). Content de t’entendre à nouveau, Éveillé !"
+
+ecoute:
+  # Garder le mode écoute d'un admin qui se déconnecte puis revient (jusqu'au prochain redémarrage).
+  # false (conseillé) : le mode écoute s'arrête à la déconnexion.
+  garder-a-la-reconnexion: false
+  # Indicateur dans la barre d'action des admins en écoute.
+  indicateur:
+    actif: true
+    # Rafraîchissement (ticks ; 20 = 1 seconde ; entre 5 et 200).
+    periode-ticks: 20
+    tout: "<aqua>🎧 Écoute : tout le serveur</aqua>"
+    # Balise : <cible> (joueur écouté).
+    cible: "<aqua>🎧 Écoute : <white><cible></white></aqua>"
+    # Ajouté quand des joueurs parlent au micro. Balise : <noms>.
+    vocal: " <dark_gray>|</dark_gray> <yellow>🎙 <noms></yellow>"
+  # Copies des messages privés pour les admins en écoute. Balises : <de>, <a>, <message>.
+  prive: "<dark_aqua>👂 [Privé]</dark_aqua> <gray><de> → <a> »</gray> <gray><message>"
+  equipe: "<dark_aqua>👂 [Équipe]</dark_aqua> <gray><de> »</gray> <gray><message>"
+
+# Commandes vanilla de messages : copiées aux admins en écoute (sans être modifiées),
+# soumises au filtre (si filtre.messages-prives) et bloquées pour les joueurs muets.
+commandes-privees:
+  # 1er argument = destinataire (/msg Pseudo message)
+  avec-cible: [msg, tell, w]
+  # message à son équipe
+  sans-cible: [teammsg, tm]
+  # déjà lues par tout le monde dans le jeu (/me) : filtrées et bloquées si muet, mais pas copiées
+  publiques: [me]
+
+filtre:
+  actif: true
+  # censurer : les mots interdits sont remplacés et le message part quand même.
+  # bloquer   : le message n'est pas envoyé du tout.
+  action: censurer
+  remplacement: "***"
+  # Alerte aux joueurs qui ont la permission leqg.moderation (le message d'origine est aussi écrit
+  # dans la console). L'alerte propose un bouton « muet 10 min ».
+  alerter-moderateurs: true
+  # Appliquer aussi le filtre aux /msg, /tell, /w, /teammsg, /me.
+  messages-prives: true
+  # Alerte. Balises : <joueur>, <original>, <mots>.
+  alerte: "<red>⚠ Filtre</red> <dark_gray>»</dark_gray> <white><joueur></white> <gray>: « <original> »</gray> <dark_gray>(<mots>)</dark_gray>"
+  # Message à l'auteur quand action = bloquer.
+  bloque: "<red>Ton message n’est pas parti : il contient un mot interdit.</red> <gray>On reste cool entre Éveillés 😉"
+  # Mots TOUJOURS autorisés. Ils sont comparés AVANT la réduction des lettres répétées, ce qui règle
+  # les collisions : « cône » et « conne » donnent tous deux « cone » une fois réduits, « Niger » (le
+  # pays) et « nigger » donnent « niger », « fagot » (de bois) et « faggot » donnent « fagot ».
+  mots-autorises:
+    - cône
+    - niger
+    - fagot
+  # Mots et expressions interdits. Écrire le mot normalement : le reste est automatique.
+  #  - majuscules, accents, leetspeak (c0nn4rd, s@lope), lettres répétées (connnnard), séparateurs
+  #    à l'intérieur du mot (p.u.t.e, f_d_p) et lettres espacées (c o n n a r d) sont reconnus ;
+  #  - la comparaison se fait par MOT ENTIER : « con » ne touche ni « contre », ni « conseil »,
+  #    ni « bascon », ni « déconner » ; un « s » final (pluriel) est toléré ;
+  #  - « mot* » = tous les mots qui COMMENCENT ainsi (« encul* » : enculé, enculer, enculée…) ;
+  #  - plusieurs mots = expression (« fils de pute ») : ils doivent se suivre.
+  # Choix par défaut : les vraies insultes et les propos discriminatoires. Les gros mots du
+  # quotidien (« merde », « putain », « bordel ») et les moqueries légères (« idiot », « débile »,
+  # « crétin ») ne sont PAS filtrés, pour ne pas gâcher les vannes entre potes. Certains mots
+  # ont été écartés exprès car ce sont aussi des mots courants : « attardé » (« on s’est attardé »),
+  # « pédale » (de vélo), « tapette » (à mouches), « bamboula » (la fête), « mongol » (le peuple).
+  mots:
+    # — Insultes —
+    - connard
+    - connarde
+    - connasse
+    - salope
+    - salaud
+    - salopard
+    - pute
+    - pétasse
+    - pouffiasse
+    - grognasse
+    - garce
+    - enfoiré
+    - encul*
+    - bâtard
+    - bâtarde
+    - abruti
+    - abrutie
+    - bouffon
+    - boloss
+    - cassos
+    - trouduc
+    - trou du cul
+    - sac à merde
+    - raclure
+    - merdeux
+    - merdeuse
+    - fdp
+    - fils de pute
+    - fils de putain
+    - filsdepute
+    - ntm
+    - nique ta mère
+    - nik ta mère
+    - niquetamère
+    - niktamère
+    - nique ta race
+    - nik ta race
+    - va te faire foutre
+    - ftg
+    # — Moqueries sur le handicap —
+    - gogol
+    - gogole
+    - mongolien
+    - triso
+    - trisomique
+    # — Propos homophobes, racistes, antisémites —
+    - pd
+    - pédé
+    - gouine
+    - tarlouze
+    - tantouze
+    - tafiole
+    - fiotte
+    - nègre
+    - négro
+    - bougnoule
+    - bicot
+    - youpin
+    - youtre
+    - chinetoque
+    - chintok
+    - niakoué
+    - sale arabe
+    - sale noir
+    - sale juif
+    # — Anglais courant —
+    - fuck you
+    - motherfucker
+    - bitch
+    - asshole
+    - nigger
+    - nigga
+    - faggot
+    # — Plus légers : mettre un # devant si vous trouvez le filtre trop strict entre potes —
+    # (« c’est con » sera censuré ; « contre », « conseil », « déconner » ne le sont jamais.)
+    - con
+    - conne
+    - ta gueule
+
+# Message OBLIGATOIRE envoyé à chaque connexion (cf. règlement : le staff peut écouter, rien n'est
+# enregistré). S'il est vide, un texte par défaut équivalent est utilisé.
+transparence:
+  # Délai après la connexion (ticks ; 20 = 1 s), pour qu'il ne soit pas noyé dans les messages d'arrivée.
+  delai-ticks: 40
+  # Balises : <guide> (lien « lien-guide » de config.yml), <discord> (lien « discord » s'il est défini),
+  # <rayon>, <prefixe>.
+  lignes:
+    - "<gray>🎙 <white>Vocal de proximité actif</white> (mod Simple Voice Chat). Pour la modération, le staff peut écouter les conversations. <white>Rien n’est enregistré.</white> <guide>"
+    - "<gray>💬 Ici, le chat est <white>de proximité</white> : seuls les joueurs à moins de <white><rayon> blocs</white> te lisent. Commence par <white><prefixe></white> (ou <white>/g</white>) pour parler à tout le monde."
+
+# Messages d'arrivée et de départ.
+connexion:
+  # false = messages vanilla (« X a rejoint la partie » en jaune).
+  active: true
+  # Balise : <joueur>. Mettre "" pour ne rien afficher.
+  arrivee: "<dark_gray>[<green>+</green>]</dark_gray> <gray><joueur> émerge de la Brume.</gray>"
+  premiere-arrivee: "<dark_gray>[<gold>✦</gold>]</dark_gray> <yellow>Un nouvel Éveillé ouvre les yeux au Sanctuaire : <white><joueur></white> ! Bienvenue parmi nous !</yellow>"
+  depart: "<dark_gray>[<red>-</red>]</dark_gray> <gray><joueur> s’efface dans la Brume.</gray>"
