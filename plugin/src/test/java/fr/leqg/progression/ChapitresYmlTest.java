@@ -154,7 +154,12 @@ class ChapitresYmlTest {
     @Test
     void settingsHaveSaneDefaults() {
         assertEquals(1500, yml.getInt("reglages.sanctuaire.rayon-recherche"));
-        assertTrue(yml.getStringList("reglages.sanctuaire.biomes-depart").contains("plains"));
+        // départ en biome boisé : sans arbre dans les 3×3 chunks de départ, pas d'établi ni d'outils
+        List<String> start = yml.getStringList("reglages.sanctuaire.biomes-depart");
+        assertTrue(start.contains("forest"));
+        for (String treeless : List.of("plains", "sunflower_plains", "meadow")) {
+            assertFalse(start.contains(treeless), "biome de départ presque sans arbre : " + treeless);
+        }
         assertEquals(34, yml.getInt("reglages.sanctuaire.pourcentage-sommeil"));
         assertEquals(6, yml.getInt("reglages.offrandes.distance-depot"));
         assertTrue(yml.getInt("reglages.offrandes.relances-par-offrande") >= 1);
