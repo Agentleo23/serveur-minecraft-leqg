@@ -1,0 +1,154 @@
+package fr.leqg.social.voice;
+
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** voix.yml : le fichier livré se lit sans avertissement, et un fichier abîmé ne casse rien. */
+class VoiceConfigTest {
+
+    private static YamlConfiguration embedded() throws Exception {
+        try (InputStream in = VoiceConfigTest.class.getClassLoader().getResourceAsStream("voix.yml")) {
+            assertNotNull(in, "voix.yml doit être dans les ressources");
+            return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void fichierLivre_sansAvertissement() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        VoiceConfig c = VoiceConfig.load(embedded(), warnings::add);
+        assertTrue(warnings.isEmpty(), "avertissements inattendus : " + warnings);
+        assertTrue(c.radioEnabled());
+        assertEquals(1, c.defaultFrequency());
+        assertFalse(c.crossDimension());
+        assertTrue(c.ignoreIfNearby());
+        assertEquals(350, c.endOfTransmissionMs());
+        assertEquals(7, c.presets().size());
+        assertEquals("Canal commun", c.presetName(1));
+        assertEquals("Urgence", c.presetName(99));
+        assertNull(c.presetName(50));
+        assertEquals("CRYING_OBSIDIAN", c.presets().get(4).icon());
+        assertTrue(c.effectEnabled());
+        assertEquals(RadioEffect.Settings.DEFAULT, c.effect());
+        assertEquals(1, c.openBeep().size());
+        assertEquals(2, c.closeBeep().size());
+        assertEquals(2, c.closeBeep().get(1).delayTicks());
+        assertEquals("minecraft:block.note_block.bit", c.openBeep().get(0).namespacedKey());
+        assertEquals("ECHO_SHARD", c.itemMaterial());
+        assertEquals(VoiceConfig.Glint.WHEN_ON, c.glint());
+        assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
+        assertEquals("LIGHTNING_ROD", c.recipeIngredients().get('P'));
+        assertTrue(c.spyEnabled());
+        assertTrue(c.modCheckEnabled());
+        assertEquals(15, c.modCheckDelaySeconds());
+        assertEquals("", c.guideLink());
+        assertTrue(c.modMissingMessage().contains("<lien>"));
+    }
+
+    @Test
+    void fichierAbime_valeursSuresEtAvertissementsEnFrancais() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("radio.active", "peut-être");
+        y.set("radio.frequence-defaut", 250);
+        y.set("radio.portee", "loin");
+        y.set("radio.fin-transmission-ms", 10);
+        y.set("radio.prereglages", List.of(
+                Map.of("frequence", 5, "nom", "Cinq", "icone", "gold_ingot"),
+                Map.of("frequence", 5, "nom", "Doublon"),
+                Map.of("frequence", 0, "nom", "Zéro"),
+                Map.of("frequence", "abc"),
+                "pas une map"));
+        y.set("radio.effet.coupure-basse", 1500);
+        y.set("radio.effet.coupure-haute", 1600);
+        y.set("radio.effet.saturation", 9);
+        y.set("radio.bips.ouverture", List.of(Map.of("son", "Pas Un Son!"), Map.of("son", "block.note_block.pling", "hauteur", 5)));
+        y.set("radio.objet.lueur", "clignotante");
+        y.set("radio.recette.forme", List.of("AB", "ABC"));
+        y.set("detection-mod.delai-secondes", 0);
+        List<String> warnings = new ArrayList<>();
+        VoiceConfig c = VoiceConfig.load(y, warnings::add);
+
+        assertTrue(c.radioEnabled(), "valeur illisible → défaut");
+        assertEquals(99, c.defaultFrequency(), "250 → ramené à 99");
+        assertEquals(0, c.radioRange());
+        assertEquals(150, c.endOfTransmissionMs());
+        assertEquals(1, c.presets().size(), "seul le préréglage valide est gardé");
+        assertEquals("GOLD_INGOT", c.presets().get(0).icon());
+        assertEquals(300, c.effect().lowCutHz(), "bande trop étroite → défaut");
+        assertEquals(3400, c.effect().highCutHz());
+        assertEquals(1, c.effect().drive());
+        assertEquals(1, c.openBeep().size(), "son invalide ignoré");
+        assertEquals("minecraft:block.note_block.pling", c.openBeep().get(0).namespacedKey());
+        assertEquals(2.0f, c.openBeep().get(0).pitch());
+        assertEquals(VoiceConfig.Glint.WHEN_ON, c.glint());
+        assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape(), "forme incohérente → recette par défaut");
+        assertEquals(3, c.modCheckDelaySeconds());
+        assertTrue(warnings.size() >= 10, "chaque problème est signalé : " + warnings);
+        for (String w : warnings) {
+            assertFalse(w.isBlank());
+        }
+    }
+
+    @Test
+    void sansFichier_valeursParDefaut() {
+        VoiceConfig c = VoiceConfig.defaults();
+        assertTrue(c.radioEnabled());
+        assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
+        assertEquals(RadioEffect.Settings.DEFAULT, c.effect());
+        assertTrue(c.presets().isEmpty());
+    }
+
+    @Test
+    void validationDeRecette() {
+        Map<Character, String> ing = VoiceConfig.DEFAULT_INGREDIENTS;
+        assertNull(VoiceConfig.validateRecipe(VoiceConfig.DEFAULT_SHAPE, ing));
+        assertNotNull(VoiceConfig.validateRecipe(List.of(), ing));
+        assertNotNull(VoiceConfig.validateRecipe(List.of("PPPP"), ing));
+        assertNotNull(VoiceConfig.validateRecipe(List.of("   "), ing));
+        assertNotNull(VoiceConfig.validateRecipe(List.of("PX"), ing), "lettre X sans ingrédient");
+        assertNull(VoiceConfig.validateRecipe(List.of("PR"), ing));
+    }
+
+    @Test
+    void sons_cleValide() {
+        assertTrue(SoundCue.isValidKey("minecraft:block.note_block.bit"));
+        assertTrue(SoundCue.isValidKey("ui.button.click"));
+        assertFalse(SoundCue.isValidKey("Majuscules"));
+        assertFalse(SoundCue.isValidKey("a b"));
+        assertFalse(SoundCue.isValidKey(""));
+        assertFalse(SoundCue.isValidKey(null));
+    }
+
+    @Test
+    void icones16x16Symetriques() {
+        for (int[][] icon : new int[][][]{VolumeIcons.radio(), VolumeIcons.spy()}) {
+            assertEquals(16, icon.length);
+            int opaque = 0;
+            for (int x = 0; x < 16; x++) {
+                assertEquals(16, icon[x].length);
+                for (int y = 0; y < 16; y++) {
+                    assertEquals(icon[x][y], icon[y][x], "symétrique : [x][y] ou [y][x] donne la même image");
+                    int c = icon[x][y];
+                    assertEquals((c >> 16) & 0xFF, c & 0xFF, "rouge = bleu : ARGB ou ABGR donne la même couleur");
+                    if ((c >>> 24) != 0) {
+                        opaque++;
+                    }
+                }
+            }
+            assertTrue(opaque > 30, "l'icône doit dessiner quelque chose");
+        }
+    }
+}

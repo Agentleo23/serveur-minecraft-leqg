@@ -1,0 +1,216 @@
+package fr.leqg.social.voice;
+
+import fr.leqg.core.SpyService;
+import fr.leqg.social.voice.VoiceSnapshot.PlayerVoiceState;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Routage d'un paquet micro : QUI reçoit QUOI (logique pure, testée unitairement).
+ *
+ * <p>Pour chaque paquet reçu d'un émetteur, Simple Voice Chat (SVC) fait déjà son propre routage
+ * « normal » (proximité, groupes). Ce routeur décide uniquement des envois SUPPLÉMENTAIRES de LEQG :</p>
+ * <ol>
+ *   <li><b>muet</b> : émetteur réduit au silence par la modération → le paquet est annulé, personne ne l'entend ;</li>
+ *   <li><b>radio</b> : l'émetteur tient un talkie-walkie allumé sur F → tous ceux qui ont une radio allumée
+ *       sur F (règles de dimension / portée / groupes isolés, et « ignorer si proche » contre l'écho) ;</li>
+ *   <li><b>écoute admin</b> : chaque admin en mode écoute qui doit entendre cet émetteur, s'il ne l'entend
+ *       pas déjà normalement ni par la radio.</li>
+ * </ol>
+ *
+ * <p>Règles « entend normalement » reproduites d'après le serveur SVC 2.6.27 (Server#processMicPacket) :
+ * même groupe → oui ; émetteur dans un groupe non ouvert → seuls les membres l'entendent ; sinon
+ * proximité (même monde, distance ≤ distance vocale, ou distance de chuchotement), sauf si le récepteur
+ * est dans un groupe isolé.</p>
+ *
+ * <p>THREAD : appelé depuis le thread réseau de SVC ; ne lit que des données immuables (instantané)
+ * ou thread-safe ({@link SpyService}, {@link Links}).</p>
+ */
+public final class VoiceRouter {
+
+    /** Types de groupes vocaux SVC. */
+    public enum GroupKind { NORMAL, OPEN, ISOLATED }
+
+    /** Informations du serveur vocal pour un paquet donné (adaptateur SVC en prod, faux objet en test). */
+    public interface Links {
+        /** Le joueur peut-il recevoir du son ? (mod installé, connecté au vocal, vocal non désactivé) */
+        boolean canReceive(UUID player);
+
+        /** Groupe vocal du joueur, ou null. */
+        @Nullable UUID groupOf(UUID player);
+
+        /** Type du groupe, ou null s'il n'existe plus. */
+        @Nullable GroupKind groupKind(UUID group);
+    }
+
+    /**
+     * Réglages du routage (copie immuable de la config + distances SVC).
+     *
+     * @param voiceDistance   distance vocale SVC (max_voice_distance)
+     * @param whisperDistance distance de chuchotement SVC (whisper_distance)
+     * @param radioEnabled    radio active
+     * @param crossDimension  la radio passe d'un monde à l'autre
+     * @param radioRange      portée max de la radio dans un même monde (≤ 0 = illimitée)
+     * @param ignoreIfNearby  ne pas envoyer la radio à qui entend déjà l'émetteur de vive voix
+     * @param spyEnabled      écoute admin active
+     */
+    public record Settings(double voiceDistance, double whisperDistance, boolean radioEnabled, boolean crossDimension,
+                           double radioRange, boolean ignoreIfNearby, boolean spyEnabled) {
+    }
+
+    /**
+     * Résultat du routage.
+     *
+     * @param cancel         annuler le paquet (émetteur muet) : SVC ne le diffuse alors à personne
+     * @param radioFrequency fréquence émise (0 = l'émetteur n'émet pas à la radio)
+     * @param radioReceivers récepteurs de la radio (son traité « talkie-walkie »)
+     * @param spyReceivers   admins en écoute qui reçoivent le son brut
+     */
+    public record Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers) {
+
+        public static final Route NONE = new Route(false, 0, List.of(), List.of());
+        public static final Route MUTED = new Route(true, 0, List.of(), List.of());
+
+        public boolean isTransmitting() {
+            return radioFrequency != 0;
+        }
+    }
+
+    private VoiceRouter() {
+    }
+
+    /**
+     * Calcule le routage d'un paquet micro.
+     *
+     * @param sender       émetteur
+     * @param senderMuted  émetteur réduit au silence (MuteService)
+     * @param whispering   l'émetteur chuchote
+     * @param snapshot     instantané courant
+     * @param links        état du vocal (connexions, groupes)
+     * @param spy          écoute admin
+     * @param settings     réglages
+     */
+    public static Route route(UUID sender, boolean senderMuted, boolean whispering, VoiceSnapshot snapshot,
+                              Links links, SpyService spy, Settings settings) {
+        if (senderMuted) {
+            return Route.MUTED;
+        }
+        PlayerVoiceState s = snapshot.get(sender);
+        if (s == null) {
+            return Route.NONE; // joueur inconnu de l'instantané (vient d'arriver) : routage SVC normal seulement
+        }
+
+        int frequency = 0;
+        List<UUID> radio = List.of();
+        if (settings.radioEnabled() && s.radioCapable() && s.isTransmitting()) {
+            frequency = s.transmitFrequency();
+            radio = radioReceivers(s, whispering, snapshot, links, settings);
+        }
+
+        List<UUID> spies = List.of();
+        if (settings.spyEnabled() && spy != null) {
+            spies = spyReceivers(s, whispering, snapshot, links, spy, settings, radio);
+        }
+        if (frequency == 0 && spies.isEmpty()) {
+            return Route.NONE;
+        }
+        return new Route(false, frequency, radio, spies);
+    }
+
+    private static List<UUID> radioReceivers(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot,
+                                             Links links, Settings settings) {
+        int f = s.transmitFrequency();
+        List<UUID> out = null;
+        UUID senderGroup = null;
+        boolean senderGroupKnown = false;
+        double range2 = settings.radioRange() > 0 ? settings.radioRange() * settings.radioRange() : -1;
+        for (PlayerVoiceState r : snapshot.all()) {
+            if (r.id().equals(s.id()) || !r.radioCapable() || !r.listening().contains(f)) {
+                continue;
+            }
+            boolean sameWorld = r.sameWorld(s);
+            if (!sameWorld && !settings.crossDimension()) {
+                continue;
+            }
+            if (sameWorld && range2 > 0 && r.distanceSquared(s) > range2) {
+                continue;
+            }
+            if (!links.canReceive(r.id())) {
+                continue;
+            }
+            if (!senderGroupKnown) {
+                senderGroup = links.groupOf(s.id());
+                senderGroupKnown = true;
+            }
+            UUID rGroup = links.groupOf(r.id());
+            if (rGroup != null && !rGroup.equals(senderGroup) && links.groupKind(rGroup) == GroupKind.ISOLATED) {
+                continue; // il a choisi un groupe isolé : on respecte (comme les canaux statiques de SVC)
+            }
+            if (settings.ignoreIfNearby() && hearsNormally(s, r, whispering, links, settings)) {
+                continue; // il l'entend déjà de vive voix : pas d'écho
+            }
+            if (out == null) {
+                out = new ArrayList<>(4);
+            }
+            out.add(r.id());
+        }
+        return out == null ? List.of() : List.copyOf(out);
+    }
+
+    private static List<UUID> spyReceivers(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
+                                           SpyService spy, Settings settings, List<UUID> radioReceivers) {
+        List<UUID> admins = spy.spies();
+        if (admins.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> out = null;
+        for (UUID admin : admins) {
+            if (admin.equals(s.id()) || !spy.shouldHear(admin, s.id()) || radioReceivers.contains(admin)) {
+                continue;
+            }
+            PlayerVoiceState a = snapshot.get(admin);
+            if (a == null || !links.canReceive(admin)) {
+                continue; // admin hors ligne ou sans vocal
+            }
+            if (hearsNormally(s, a, whispering, links, settings)) {
+                continue; // il l'entend déjà : ne pas doubler la voix
+            }
+            if (out == null) {
+                out = new ArrayList<>(2);
+            }
+            out.add(admin);
+        }
+        return out == null ? List.of() : List.copyOf(out);
+    }
+
+    /**
+     * {@code r} entend-il {@code s} par le routage normal de SVC (groupe ou proximité) ?
+     * (Les spectateurs et l'événement VoiceDistanceEvent ne sont pas modélisés.)
+     */
+    public static boolean hearsNormally(PlayerVoiceState s, PlayerVoiceState r, boolean whispering, Links links,
+                                        Settings settings) {
+        UUID gs = links.groupOf(s.id());
+        UUID gr = links.groupOf(r.id());
+        if (gs != null && gs.equals(gr)) {
+            return true;
+        }
+        if (gs != null) {
+            GroupKind kind = links.groupKind(gs);
+            // SVC : groupe introuvable → traité comme sans groupe ; groupe ouvert → proximité en plus
+            if (kind != null && kind != GroupKind.OPEN) {
+                return false;
+            }
+        }
+        if (gr != null && links.groupKind(gr) == GroupKind.ISOLATED) {
+            return false;
+        }
+        if (!s.sameWorld(r)) {
+            return false;
+        }
+        double d = whispering ? settings.whisperDistance() : settings.voiceDistance();
+        return r.distanceSquared(s) <= d * d;
+    }
+}
