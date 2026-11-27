@@ -1,0 +1,88 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG « La Brume » — réglages des tombes (plugin GravesX)
+#  Fichier du « server pack » LEQG (server/pack/ dans le dépôt).
+#
+#  GravesX lit TOUS les fichiers .yml de ce dossier et les fusionne :
+#  config.yml d'abord, puis les autres par ordre alphabétique, et c'est la
+#  PREMIÈRE valeur lue qui gagne. Ce fichier, lu juste après config.yml grâce
+#  à son nom « aa-… », remplace donc les valeurs de grave.yml ci-dessous ;
+#  tout le reste garde les valeurs par défaut de GravesX.
+#  (Vérifié sur GravesX 2026.4.9.3 : si on renomme ce fichier en « zz-… »,
+#  il n'a plus aucun effet.)
+#  Les messages du chat sont dans language/fr-FR.yml ; la langue par défaut
+#  (fr-FR) est réglée dans config.yml.
+# ═══════════════════════════════════════════════════════════════
+settings:
+  default:
+    default:
+      grave:
+        # Durée de vie d'une tombe, en secondes. -1 = jamais d'expiration.
+        # IMPORTANT : GravesX compte le temps réel, même serveur éteint. Comme
+        # le serveur LEQG est arrêté entre les sessions pour économiser, la
+        # valeur par défaut (3 h) ferait « expirer » les tombes pendant la nuit
+        # et répandrait le stuff au sol. Ici, ta tombe t'attend sans limite.
+        time: -1
+
+      # ── Textes visibles en jeu, traduits en français ──
+      hologram:
+        line:
+          - "&7Tombe de %owner_name_display% &c☠"
+          - "&7%time_alive_remaining_formatted% &r| %state_protection%"
+          - "&fTombé(e) : &c%killer_name_display%"
+      compass:
+        name: "Tombe de %owner_name%"
+      obituary:
+        title: "&cAvis de décès de %owner_name%"
+        line:
+          - "      Avis de décès      "
+          - "-------------------"
+          - "  Nom : %owner_name%"
+          - "  Cause : %killer_name%"
+          - "  Date : %time_creation_formatted%"
+          - "  Objets : %item%"
+          - "  Expérience : %experience%"
+          - "  Lieu :"
+          - "    Monde : %world_formatted%"
+          - "    X : %x%"
+          - "    Y : %y%"
+          - "    Z : %z%"
+        lore:
+          - "&7Date : %time_creation_formatted%"
+      head:
+        name: "&eTête de %owner_name%"
+        lore:
+          - "&7Tombé(e) : %killer_name%"
+          - "&7Date : %time_creation_formatted%"
+      zombie:
+        name: "Zombie de %owner_name%"
+      time:
+        second: "&7%second%&fs "
+        minute: "&7%minute%&fmin "
+        hour: "&7%hour%&fh "
+        day: "&7%day%&fj "
+        infinite: "&7Pour toujours"
+        date: "dd/MM/yyyy"
+      gui:
+        menu:
+          list:
+            title: "Tes tombes"
+            name: "Tombe de %owner_name%"
+            empty: "Tu n'as aucune tombe."
+            lore:
+              - "&7Créée il y a %time_lived_formatted%"
+          grave:
+            slot:
+              0:
+                name: "Informations"
+                lore:
+                  - "Objets : &f%item%"
+                  - "Niveaux : &f%level%"
+                  - "Lieu de la mort : &f%world_formatted%, %x%x, %y%y, %z%z"
+              1:
+                name: "Téléportation"
+                lore:
+                  - "Se téléporter à cette tombe"
+              8:
+                name: "Retour"
+                lore:
+                  - "Revenir à la liste"

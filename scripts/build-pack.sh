@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# ═══════════════════════════════════════════════════════════════
+#  Fabrique le « server pack » LEQG : dist/leqg-server-pack.zip
+#
+#  Contenu du zip (copié dans /data du conteneur par l'image itzg, variable GENERIC_PACK) :
+#    plugins/LEQG.jar        le plugin, sous un nom FIXE (une mise à jour remplace l'ancien)
+#    server/pack/**          les fichiers fixes (icône, configs du vocal et des tombes...)
+#    leqg-pack.txt           description du pack (versions, empreintes SHA-256)
+#
+#  Usage :  scripts/build-pack.sh                 build Maven (avec tests) + zip
+#           scripts/build-pack.sh --skip-build    zip seulement (jar déjà construit)
+#           scripts/build-pack.sh --output F.zip  autre fichier de sortie
+#
+#  Le zip est reproductible (ordre des fichiers, dates et droits fixes) : mêmes
+#  sources → même zip. L'image itzg ne ré-applique le pack que si son SHA-1 change.
+# ═══════════════════════════════════════════════════════════════
+set -euo pipefail
+. "$(dirname "$0")/lib/common.sh"
+
+SKIP_BUILD=0
+OUTPUT="$LEQG_ROOT/dist/leqg-server-pack.zip"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --skip-build) SKIP_BUILD=1 ;;
+    --output) OUTPUT="$2"; shift ;;
+    --output=*) OUTPUT="${1#--output=}" ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    *) echo "Option inconnue : $1 (voir --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+leqg_require python3 "Python 3 sert à fabriquer le zip."
+PACK_SRC="$LEQG_ROOT/server/pack"
+[ -d "$PACK_SRC" ] || { echo "ERREUR : dossier $PACK_SRC introuvable." >&2; exit 1; }
+
+# 1. Le plugin
+if [ "$SKIP_BUILD" = 0 ]; then
+  "$LEQG_ROOT/scripts/build.sh"
+fi
+VERSION="$(python3 -I - "$LEQG_ROOT/plugin/pom.xml" <<'PY'
+import sys, xml.etree.ElementTree as ET
+ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+print(ET.parse(sys.argv[1]).getroot().find("m:version", ns).text.strip())
+PY
+)"
+JAR="$LEQG_ROOT/plugin/target/LEQG-$VERSION.jar"
+if [ ! -f "$JAR" ]; then
+  echo "ERREUR : $JAR introuvable. Lance d'abord scripts/build.sh (ou retire --skip-build)." >&2
+  exit 1
+fi
+
+# 2. Garde-fous : le pack ne doit JAMAIS contenir de données de partie. À chaque mise à jour,
+#    l'image itzg supprime les fichiers de l'ancien pack puis copie le nouveau : un fichier
+#    de partie mis dans le pack serait écrasé ou effacé.
+forbidden="$(cd "$PACK_SRC" && find . -mindepth 1 \( -path './plugins/LEQG' -o -path './plugins/LEQG/*' \
+  -o -name 'world*' -o -name 'eula.txt' -o -name 'server.properties' -o -name 'ops.json' \
+  -o -name 'whitelist.json' -o -name 'banned-*.json' -o -name 'usercache.json' -o -name '*.jar' \) -print)"
+if [ -n "$forbidden" ]; then
+  echo "ERREUR : ces fichiers n'ont rien à faire dans server/pack/ (données de partie ou jars) :" >&2
+  echo "$forbidden" >&2
+  exit 1
+fi
+if [ ! -d "$PACK_SRC/plugins" ]; then
+  echo "ERREUR : server/pack/plugins/ doit exister (l'image itzg repère le pack grâce à ce dossier)." >&2
+  exit 1
+fi
+
+# 3. Assemblage dans un dossier temporaire
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+cp -R "$PACK_SRC/." "$STAGE/"
+find "$STAGE" \( -name '.DS_Store' -o -name '*~' -o -name '*.swp' -o -name '.gitkeep' \) -delete
+mkdir -p "$STAGE/plugins"
+cp "$JAR" "$STAGE/plugins/LEQG.jar"
+
+# 4. Description du pack + zip reproductible
+mkdir -p "$(dirname "$OUTPUT")"
+python3 -I - "$STAGE" "$OUTPUT" "$VERSION" <<'PY'
+import hashlib, os, sys, zipfile
+
+stage, out, version = sys.argv[1], sys.argv[2], sys.argv[3]
+FIXED_DATE = (2026, 11, 27, 0, 0, 0)   # date fixe = zip reproductible
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1 << 16), b""):
+            h.update(block)
+    return h.hexdigest()
+
+files = []
+for dirpath, dirnames, filenames in os.walk(stage):
+    dirnames.sort()
+    for name in sorted(filenames):
+        full = os.path.join(dirpath, name)
+        files.append(os.path.relpath(full, stage).replace(os.sep, "/"))
+files.sort()
+
+lines = [
+    "LEQG — server pack « La Brume »",
+    "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
+    f"Plugin LEQG : version {version} (plugins/LEQG.jar)",
+]
+source = os.environ.get("LEQG_PACK_SOURCE", "").strip()
+if source:
+    lines.append(f"Source : {source}")
+lines += ["", "SHA-256                                                           fichier"]
+lines += [f"{sha256(os.path.join(stage, f))}  {f}" for f in files]
+with open(os.path.join(stage, "leqg-pack.txt"), "w", encoding="utf-8", newline="\n") as fh:
+    fh.write("\n".join(lines) + "\n")
+files = sorted(files + ["leqg-pack.txt"])
+
+dirs = set()
+for f in files:
+    parts = f.split("/")[:-1]
+    for i in range(1, len(parts) + 1):
+        dirs.add("/".join(parts[:i]) + "/")
+
+tmp = out + ".tmp"
+with zipfile.ZipFile(tmp, "w") as z:
+    for name in sorted(dirs | set(files)):
+        info = zipfile.ZipInfo(name, date_time=FIXED_DATE)
+        info.create_system = 3   # Unix
+        if name.endswith("/"):
+            info.external_attr = (0o40755 << 16) | 0x10
+            z.writestr(info, b"")
+        else:
+            # les scripts (.sh) doivent rester exécutables une fois extraits par l'image
+            info.external_attr = (0o100755 if name.endswith(".sh") else 0o100644) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with open(os.path.join(stage, name), "rb") as fh:
+                z.writestr(info, fh.read(), compresslevel=9)
+os.replace(tmp, out)
+PY
+
+# 5. Vérification et résumé
+python3 -I - "$OUTPUT" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    bad = z.testzip()
+    if bad:
+        sys.exit(f"ERREUR : fichier corrompu dans le zip : {bad}")
+    names = z.namelist()
+    for required in ("plugins/LEQG.jar", "plugins/voicechat/voicechat-server.properties", "server-icon.png",
+                     "leqg-restauration.sh"):
+        if required not in names:
+            sys.exit(f"ERREUR : {required} manque dans le pack")
+    for n in names:
+        # PRE_START_SCRIPT doit être exécutable, sinon l'image refuse de démarrer le serveur
+        if n.endswith(".sh") and not (z.getinfo(n).external_attr >> 16) & 0o111:
+            sys.exit(f"ERREUR : {n} n'est pas exécutable dans le zip")
+    for n in names:
+        if not n.endswith("/"):
+            print(f"   {z.getinfo(n).file_size:>9}  {n}")
+PY
+SHA1="$(sha1sum "$OUTPUT" | cut -d' ' -f1)"
+echo "✔ Pack serveur : ${OUTPUT#"$LEQG_ROOT"/} ($(du -h "$OUTPUT" | cut -f1), SHA-1 $SHA1)"

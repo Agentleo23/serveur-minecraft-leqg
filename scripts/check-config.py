@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Vérifie la cohérence de la configuration de déploiement LEQG (sans réseau, sans Docker).
+
+Usage : python3 scripts/check-config.py        (code de sortie 0 = tout est cohérent)
+
+Contrôles :
+  • server/leqg.env : format compatible Jelastic / docker --env-file / Compose (NOM=valeur,
+    sans guillemets ni commentaire en fin de ligne, sans « $ »), variables indispensables ;
+  • server/docker-compose.yml : même image épinglée, ports 25565/TCP et 24454/UDP, volume /data ;
+  • server/pack/ : port du vocal = port publié, enregistrement interdit, pas de données de partie ;
+  • docs/DEPLOIEMENT-JELASTIC.md : cite la même image et le même port vocal.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ENV_LINE = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
+REQUIRED = {
+    "EULA": r"TRUE",
+    "TYPE": r"PAPER",
+    "VERSION": r"\d+\.\d+(\.\d+)?",
+    "PAPER_BUILD": r"\d+",
+    "MEMORY": r"\d+[GM]",
+    "USE_AIKAR_FLAGS": r"TRUE",
+    "GENERIC_PACK": r"https://\S+\.zip",
+    "MODRINTH_PROJECTS": r".*simple-voice-chat:[^,]+.*",
+    "ENABLE_WHITELIST": r"TRUE",
+    "VIEW_DISTANCE": r"\d+",
+    "SIMULATION_DISTANCE": r"\d+",
+    "SPAWN_PROTECTION": r"0",
+    "TZ": r"[A-Za-z_]+/[A-Za-z_]+",
+}
+
+
+class Report:
+    def __init__(self) -> None:
+        self.errors: list[str] = []
+        self.oks: list[str] = []
+
+    def ok(self, msg: str) -> None:
+        self.oks.append(msg)
+
+    def error(self, msg: str) -> None:
+        self.errors.append(msg)
+
+    def check(self, cond: bool, ok: str, err: str) -> bool:
+        (self.ok if cond else self.error)(ok if cond else err)
+        return cond
+
+
+def parse_env(path: Path, r: Report) -> tuple[dict[str, str], str | None]:
+    values: dict[str, str] = {}
+    image = None
+    for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.rstrip("\n")
+        if not line.strip():
+            continue
+        if line.lstrip().startswith("#"):
+            m = re.search(r"itzg/minecraft-server:[\w.\-]+", line)
+            if m and image is None:
+                image = m.group(0)
+            continue
+        m = ENV_LINE.match(line)
+        if not m:
+            r.error(f"leqg.env ligne {n} : format attendu NOM=valeur (reçu : {line!r})")
+            continue
+        key, value = m.groups()
+        where = f"leqg.env ligne {n} ({key})"
+        if value != value.strip():
+            r.error(f"{where} : espaces au début ou à la fin de la valeur")
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            r.error(f"{where} : pas de guillemets (Jelastic et docker --env-file les garderaient)")
+        if "$" in value:
+            r.error(f"{where} : le caractère « $ » serait interprété par Docker Compose")
+        if " #" in value or "\t#" in value:
+            r.error(f"{where} : pas de commentaire en fin de ligne (il ferait partie de la valeur)")
+        if key in values:
+            r.error(f"{where} : variable définie deux fois")
+        values[key] = value
+    return values, image
+
+
+def main() -> int:
+    r = Report()
+    env_path = ROOT / "server" / "leqg.env"
+    compose_path = ROOT / "server" / "docker-compose.yml"
+    pack = ROOT / "server" / "pack"
+    doc_path = ROOT / "docs" / "DEPLOIEMENT-JELASTIC.md"
+
+    # ── leqg.env ──
+    env, env_image = parse_env(env_path, r)
+    for key, pattern in REQUIRED.items():
+        val = env.get(key)
+        r.check(val is not None and re.fullmatch(pattern, val) is not None,
+                f"leqg.env : {key}={val}", f"leqg.env : {key} manquant ou invalide ({val!r}, attendu /{pattern}/)")
+    jvm = env.get("JVM_OPTS", "")
+    r.check("-Dfile.encoding=UTF-8" in jvm and "-Dstdout.encoding=UTF-8" in jvm,
+            "leqg.env : JVM_OPTS force l'UTF-8", "leqg.env : JVM_OPTS doit contenir -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8")
+    for entry in env.get("MODRINTH_PROJECTS", "").split(","):
+        parts = entry.strip().split(":")
+        r.check(len(parts) >= 2 and all(parts), f"leqg.env : projet Modrinth épinglé {entry.strip()}",
+                f"leqg.env : projet Modrinth sans version épinglée : {entry.strip()!r}")
+    r.check(env_image is not None, f"leqg.env : image documentée {env_image}",
+            "leqg.env : l'image itzg/minecraft-server:<tag> doit être indiquée en commentaire")
+    pre = env.get("PRE_START_SCRIPT")
+    # Vérifié en test : l'image extrait le pack SANS le droit d'exécution, et elle refuse de
+    # démarrer le serveur si PRE_START_SCRIPT n'est pas exécutable → ne jamais viser /data/.
+    r.check(not (pre or "").startswith("/data/"), "leqg.env : pas de PRE_START_SCRIPT venant du pack",
+            f"leqg.env : PRE_START_SCRIPT={pre} : les fichiers du pack ne sont pas exécutables, "
+            "le serveur ne démarrerait pas")
+
+    # ── docker-compose.yml ──
+    compose = compose_path.read_text(encoding="utf-8")
+    m = re.search(r"^\s*image:\s*(\S+)", compose, re.M)
+    compose_image = m.group(1) if m else None
+    r.check(compose_image is not None and ":latest" not in compose_image and ":" in compose_image,
+            f"compose : image épinglée {compose_image}", f"compose : image non épinglée ({compose_image})")
+    r.check(compose_image == env_image, "compose et leqg.env citent la même image",
+            f"image différente : compose={compose_image} / leqg.env={env_image}")
+    for needle, label in (('"25565:25565/tcp"', "port jeu 25565/TCP"), ('"24454:24454/udp"', "port vocal 24454/UDP"),
+                          ("./data:/data", "volume ./data:/data"), ("restart: unless-stopped", "redémarrage automatique"),
+                          ("leqg.env", "lit leqg.env")):
+        r.check(needle in compose, f"compose : {label}", f"compose : {label} absent ({needle})")
+
+    # ── server pack ──
+    vc = pack / "plugins" / "voicechat" / "voicechat-server.properties"
+    props = {}
+    if vc.exists():
+        for line in vc.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                props[k.strip()] = v.strip()
+    r.check(props.get("port") == "24454", "pack : vocal sur le port 24454",
+            f"pack : port du vocal = {props.get('port')!r} (24454 attendu, comme dans le compose)")
+    r.check(props.get("allow_recording") == "false", "pack : enregistrement du vocal interdit",
+            "pack : allow_recording doit valoir false (règlement : rien n'est enregistré)")
+    r.check((pack / "server-icon.png").exists(), "pack : icône présente", "pack : server-icon.png manquant")
+    icon = (pack / "server-icon.png").read_bytes()[:24] if (pack / "server-icon.png").exists() else b""
+    r.check(icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[16:24] == b"\x00\x00\x00\x40\x00\x00\x00\x40",
+            "pack : icône PNG 64×64", "pack : server-icon.png doit être un PNG de 64×64")
+    bad = [p for p in pack.rglob("*") if p.is_file() and (p.suffix == ".jar" or "plugins/LEQG" in p.as_posix()
+                                                         or p.name in ("server.properties", "eula.txt"))]
+    r.check(not bad, "pack : aucune donnée de partie ni jar", f"pack : fichiers interdits {bad}")
+    try:
+        import yaml  # type: ignore
+        for y in pack.rglob("*.yml"):
+            try:
+                yaml.safe_load(y.read_text(encoding="utf-8"))
+                r.ok(f"pack : YAML valide {y.relative_to(pack)}")
+            except yaml.YAMLError as e:
+                r.error(f"pack : YAML invalide {y.relative_to(pack)} : {e}")
+    except ImportError:
+        r.ok("pack : PyYAML absent, syntaxe YAML non vérifiée")
+
+    # ── documentation ──
+    if doc_path.exists():
+        doc = doc_path.read_text(encoding="utf-8")
+        r.check(env_image is not None and env_image in doc, "doc : même image que leqg.env",
+                f"doc : l'image {env_image} n'est pas citée dans {doc_path.name}")
+        r.check("24454" in doc and "25565" in doc, "doc : ports 25565 et 24454 cités", "doc : ports manquants")
+    else:
+        r.error(f"{doc_path.relative_to(ROOT)} manquant")
+
+    for msg in r.oks:
+        print(f"  ✔ {msg}")
+    for msg in r.errors:
+        print(f"  ✘ {msg}")
+    print(f"{'✔ Configuration cohérente' if not r.errors else '✘ ' + str(len(r.errors)) + ' problème(s)'}"
+          f" ({len(r.oks)} contrôles OK)")
+    return 1 if r.errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
