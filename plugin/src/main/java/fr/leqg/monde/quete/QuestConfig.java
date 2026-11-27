@@ -123,9 +123,23 @@ public final class QuestConfig {
         }
         QuestDef.Reward reward = new QuestDef.Reward(Yaml.integer(r, "lueurs", 0), Yaml.integer(r, "xp", 0), items,
                 Yaml.integer(r, "contribution", 0));
+        Map<String, Object> need = Yaml.map(m.get("necessite"));
         return new QuestDef(id, giver, type, min, max, Math.max(0, Yaml.dbl(m, "poids", 10)),
                 title, Yaml.str(m, "description", ""), Yaml.str(m, "intro", ""), Yaml.str(m, "fin", ""),
-                objectives, reward, Yaml.bool(m, "adapter", type.scalable()), Yaml.bool(m, "dans-territoire", false));
+                objectives, reward, Yaml.bool(m, "adapter", type.scalable()), Yaml.bool(m, "dans-territoire", false),
+                keys(Yaml.strList(need, "biomes")), keys(Yaml.strList(need, "structures")));
+    }
+
+    /** Clés de registre normalisées (minuscules, sans espaces, vides retirées). */
+    private static List<String> keys(List<String> raw) {
+        List<String> out = new ArrayList<>();
+        for (String s : raw) {
+            String k = s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+            if (!k.isEmpty() && !out.contains(k)) {
+                out.add(k);
+            }
+        }
+        return out;
     }
 
     static QuestDef.Objective parseObjective(QuestType type, Object node) {

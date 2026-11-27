@@ -181,7 +181,7 @@ public final class BrumeChestManager implements Listener {
         if (!config.causes().contains(event.getCause().name())) {
             return;
         }
-        if (unopened.size() >= texts.config().getInt("apparition.max-non-ouverts", 40)) {
+        if (unopened.size() >= Math.max(1, texts.config().getInt("apparition.max-non-ouverts", 40))) {
             return; // trop de coffres en attente : on n'en rajoute pas
         }
         if (rnd.nextDouble() >= config.spawnChance()) {
@@ -191,8 +191,9 @@ public final class BrumeChestManager implements Listener {
         int cx = event.getChunkX();
         int cz = event.getChunkZ();
         String who = event.getPlayer() == null ? null : event.getPlayer().getName();
-        // chargement asynchrone : la carte de la Brume peut libérer un chunk lointain
-        w.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> runSync(() -> {
+        // chargement asynchrone : la carte de la Brume peut libérer un chunk lointain ; le coffre apparaît un
+        // court instant après l'annonce de la libération (envoyée au tick suivant par le module Brume)
+        w.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> runLater(() -> {
             Block spot = findSpot(w, cx, cz);
             if (spot == null) {
                 plugin.debug().log("monde", () -> "Pas de place pour un Coffre de Brume dans le chunk " + cx + "," + cz);
@@ -207,15 +208,18 @@ public final class BrumeChestManager implements Listener {
         });
     }
 
-    private void runSync(Runnable r) {
+    /** Exécute sur le thread principal, une demi-seconde plus tard (quel que soit le thread appelant). */
+    private void runLater(Runnable r) {
         if (!plugin.isEnabled()) {
             return;
         }
-        if (Bukkit.isPrimaryThread()) {
-            r.run();
-        } else {
-            Bukkit.getScheduler().runTask(plugin, r);
-        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            try {
+                r.run();
+            } catch (RuntimeException ex) {
+                plugin.debug().problem("monde", "Apparition d'un Coffre de Brume en échec : " + ex);
+            }
+        }, 10L);
     }
 
     /** Un emplacement en surface du chunk : sol solide, place pour ouvrir le couvercle, pas d'autre coffre collé. */

@@ -3,6 +3,7 @@ package fr.leqg.monde.coffre;
 import fr.leqg.monde.util.ItemDef;
 import fr.leqg.monde.util.Yaml;
 import org.bukkit.configuration.ConfigurationSection;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -54,6 +55,48 @@ public final class ChestConfig {
     }
 
     public static ChestConfig parse(ConfigurationSection root, Consumer<String> warn) {
+        return parse(root, null, warn);
+    }
+
+    /**
+     * Lit coffres.yml. Si les Pages d'Aldric ou le butin du fichier sont inutilisables (section cassée, aucune
+     * page avec du texte, aucune table de butin), ceux de {@code defaults} (le fichier d'origine du plugin) sont
+     * utilisés à la place, avec un avertissement : une faute de frappe ne doit pas vider les coffres.
+     */
+    public static ChestConfig parse(ConfigurationSection root, @Nullable ConfigurationSection defaults,
+                                    Consumer<String> warn) {
+        ChestConfig cfg = parseRaw(root, warn);
+        if (defaults == null || defaults == root || (cfg.hasReadablePages() && !cfg.loot.isEmpty())) {
+            return cfg;
+        }
+        ChestConfig def = parseRaw(defaults, x -> { });
+        List<PageDef> pages = cfg.pages;
+        TreeMap<Integer, LootTable> loot = cfg.loot;
+        if (!cfg.hasReadablePages() && def.hasReadablePages()) {
+            warn.accept("coffres.yml : Pages d'Aldric illisibles : pages d'origine utilisées (corrige « pages.liste » puis /leqg reload)");
+            pages = def.pages;
+        }
+        if (cfg.loot.isEmpty() && !def.loot.isEmpty()) {
+            warn.accept("coffres.yml : aucune table de butin utilisable : butin d'origine utilisé (corrige « butin » puis /leqg reload)");
+            loot = def.loot;
+        }
+        return new ChestConfig(cfg.spawnChance, cfg.causes, cfg.lueurChance, cfg.lueurAmount, cfg.pageChance, cfg.pity,
+                pages, cfg.finalLueurs, cfg.finalXp, cfg.finalItems, loot, cfg.particleRange);
+    }
+
+    /** Au moins une page porte un vrai texte (pas seulement « page trop abîmée »). */
+    private boolean hasReadablePages() {
+        for (PageDef p : pages) {
+            if (!p.bookPages().isEmpty() && !p.bookPages().get(0).equals(DAMAGED_PAGE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final String DAMAGED_PAGE = "<gray><italic>(La page est trop abîmée pour être lue.)";
+
+    private static ChestConfig parseRaw(ConfigurationSection root, Consumer<String> warn) {
         Map<String, Object> a = Yaml.map(root.getConfigurationSection("apparition"));
         Map<String, Object> o = Yaml.map(root.getConfigurationSection("ouverture"));
         Map<String, Object> bonus = Yaml.map(o.get("lueur-bonus"));
@@ -76,7 +119,7 @@ public final class ChestConfig {
             List<String> text = Yaml.strList(m, "texte");
             if (text.isEmpty()) {
                 warn.accept("coffres.yml : la page d'Aldric n°" + n + " n'a pas de texte");
-                text = List.of("<gray><italic>(La page est trop abîmée pour être lue.)");
+                text = List.of(DAMAGED_PAGE);
             }
             pages.add(new PageDef(n, Math.max(1, Yaml.integer(m, "chapitre-min", 1)),
                     Yaml.str(m, "titre", "Page " + n), text));
@@ -118,7 +161,7 @@ public final class ChestConfig {
             loot.put(chapter, new LootTable(rMin, rMax, entries));
         }
         if (loot.isEmpty()) {
-            warn.accept("coffres.yml : aucune table de butin : les coffres seront vides");
+            warn.accept("coffres.yml : aucune table de butin lisible");
         }
 
         List<String> problems = new ArrayList<>();

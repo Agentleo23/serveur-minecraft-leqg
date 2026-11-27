@@ -43,6 +43,7 @@ textes:
   absent: "<gray>Orvin n'est pas au Sanctuaire en ce moment. Il passe certains matins, à l'aube."
   rien-a-vendre: "<gray>Orvin fouille son sac… « Tout est parti, l'ami ! Repasse à ma prochaine visite. »"
   rupture: "<gray>« Ah ! Un de tes amis a pris le dernier, l'ami. La vie est cruelle. » <dark_gray>(rupture de stock)"
+  trop-loin: "<gray>Approche-toi d'Orvin pour voir ses marchandises : il est au Sanctuaire jusqu'au crépuscule."
   titre-menu: "<dark_green>Le bric-à-brac d'Orvin"
 
 sons:

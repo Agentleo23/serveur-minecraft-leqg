@@ -46,6 +46,8 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.generator.structure.Structure;
+import org.bukkit.util.StructureSearchResult;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -106,6 +108,9 @@ public final class QuestManager implements Listener {
     private final Map<String, List<Matcher>> resolved = new HashMap<>();
     private final Set<String> invalid = new HashSet<>();
     private final Set<String> pendingRoll = new HashSet<>();
+    /** « necessite » résolus : biomes et structures à trouver près de la zone libérée, par quête. */
+    private final Map<String, Set<NamespacedKey>> needBiomes = new HashMap<>();
+    private final Map<String, List<Structure>> needStructures = new HashMap<>();
     /** Blocs dont la pose est mémorisée (union des cibles de toutes les quêtes « miner »). */
     private Set<Material> trackedPlacements = EnumSet.noneOf(Material.class);
     private Set<CreatureSpawnEvent.SpawnReason> ignoredReasons = EnumSet.noneOf(CreatureSpawnEvent.SpawnReason.class);
@@ -158,6 +163,9 @@ public final class QuestManager implements Listener {
                 }
             }
             if (ok) {
+                ok = resolveNeeds(def);
+            }
+            if (ok) {
                 resolved.put(def.id(), ms);
             } else {
                 invalid.add(def.id());
@@ -173,7 +181,11 @@ public final class QuestManager implements Listener {
             }
         }
         ignoredReasons = reasons;
-        // une quête active dont la définition a disparu ou est invalide est remplacée
+        dropUnknownActive();
+    }
+
+    /** Une quête active dont la définition a disparu ou est invalide est remplacée. */
+    private void dropUnknownActive() {
         for (String giver : new ArrayList<>(active.keySet())) {
             QuestState st = active.get(giver);
             if (config.get(st.questId()) == null || invalid.contains(st.questId())) {
@@ -185,6 +197,41 @@ public final class QuestManager implements Listener {
 
     private void problem(String text) {
         plugin.debug().problem("monde", "quetes.yml : " + text);
+    }
+
+    /** Résout « necessite » (biomes / structures à trouver près de la zone libérée). @return false si inutilisable */
+    private boolean resolveNeeds(QuestDef def) {
+        needBiomes.remove(def.id());
+        needStructures.remove(def.id());
+        String ctx = "quête « " + def.id() + " » (necessite)";
+        if (!def.needBiomes().isEmpty()) {
+            var reg = RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME);
+            Set<NamespacedKey> keys = new HashSet<>();
+            for (String s : def.needBiomes()) {
+                NamespacedKey key = NamespacedKey.fromString(s);
+                if (key == null || reg.get(key) == null) {
+                    problem(ctx + " : biome inconnu « " + s + " »");
+                    return false;
+                }
+                keys.add(key);
+            }
+            needBiomes.put(def.id(), keys);
+        }
+        if (!def.needStructures().isEmpty()) {
+            var reg = RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE);
+            List<Structure> list = new ArrayList<>();
+            for (String s : def.needStructures()) {
+                NamespacedKey key = NamespacedKey.fromString(s);
+                Structure st = key == null ? null : reg.get(key);
+                if (st == null) {
+                    problem(ctx + " : structure inconnue « " + s + " » (ex. mineshaft, fortress, swamp_hut)");
+                    return false;
+                }
+                list.add(st);
+            }
+            needStructures.put(def.id(), list);
+        }
+        return true;
     }
 
     /** Résout les cibles d'un objectif ; null (et problème signalé) si inutilisable. */
@@ -331,8 +378,8 @@ public final class QuestManager implements Listener {
                 history.put(giver, new ArrayList<>(h.getStringList(giver)));
             }
         }
-        // revalide après chargement (définitions disparues…)
-        setConfig(config, texts);
+        // revalide après chargement (définitions disparues…), sans re-signaler les problèmes de quetes.yml
+        dropUnknownActive();
     }
 
     public void save(ConfigurationSection s) {
@@ -412,19 +459,22 @@ public final class QuestManager implements Listener {
         }
     }
 
-    /** Admin : impose une quête (l'indice d'exploration est calculé si le biome est trouvable). */
+    /** Admin : impose une quête (l'indice de direction est calculé si le biome / la structure est trouvable). */
     public void forceStart(String giver, QuestDef def) {
-        String hint = def.type() == QuestType.EXPLORER && feasible(def) ? lastHint : null;
+        String hint = def.needsLocation() && feasible(def) ? lastHint : null;
         start(giver, def, hint, false);
     }
 
-    /** Test de faisabilité (et calcul de l'indice) : un biome à explorer doit être atteignable. */
+    /**
+     * Test de faisabilité (et calcul de l'indice) : un biome à explorer doit être atteignable, et ce que la quête
+     * « necessite » (biome, structure) doit exister dans la zone libérée ou à portée de la Brume.
+     */
     private boolean feasible(QuestDef def) {
         lastHint = null;
         if (invalid.contains(def.id())) {
             return false;
         }
-        if (def.type() != QuestType.EXPLORER) {
+        if (!def.needsLocation()) {
             return true;
         }
         List<Matcher> ms = resolved.get(def.id());
@@ -443,21 +493,36 @@ public final class QuestManager implements Listener {
         long t0 = System.nanoTime();
         List<String> hints = new ArrayList<>();
         boolean ok = true;
-        for (Matcher m : ms) {
-            String h = locate(m.biomes(), def.insideTerritory());
+        Set<NamespacedKey> biomesNeeded = needBiomes.get(def.id());
+        if (biomesNeeded != null && !biomesNeeded.isEmpty() && locate(biomesNeeded, true) == null) {
+            ok = false; // ex. aucun chêne (donc aucune pomme) dans la zone libérée ni à portée
+        }
+        List<Structure> structuresNeeded = needStructures.get(def.id());
+        if (ok && structuresNeeded != null && !structuresNeeded.isEmpty()) {
+            String h = locateStructure(structuresNeeded);
             if (h == null) {
-                ok = false;
-                break;
-            }
-            if (!h.isEmpty()) {
+                ok = false; // ex. aucune mine abandonnée près de la zone libérée : pas d'araignées venimeuses
+            } else if (!h.isEmpty()) {
                 hints.add(h);
+            }
+        }
+        if (ok && def.type() == QuestType.EXPLORER) {
+            for (Matcher m : ms) {
+                String h = locate(m.biomes(), def.insideTerritory());
+                if (h == null) {
+                    ok = false;
+                    break;
+                }
+                if (!h.isEmpty()) {
+                    hints.add(h);
+                }
             }
         }
         String hint = ok && !hints.isEmpty() ? String.join(" ; ", hints) : null;
         feasibilityCache.put(def.id(), new Feasibility(unlocked, brumeOn, ok, hint, now));
         boolean result = ok;
         long elapsed = (System.nanoTime() - t0) / 1_000_000;
-        plugin.debug().log("monde", () -> "Recherche de biome pour " + def.id() + " : "
+        plugin.debug().log("monde", () -> "Recherche (biome/structure) pour " + def.id() + " : "
                 + (result ? "atteignable" : "écartée (introuvable ou trop loin dans la Brume)") + " en " + elapsed + " ms");
         lastHint = hint;
         return ok;
@@ -531,6 +596,58 @@ public final class QuestManager implements Listener {
                         .replace("<distance>", String.valueOf(Compass.roundedDistance(dx, dz)));
             }
         }
+    }
+
+    /**
+     * Cherche la structure la plus proche du Sanctuaire (Overworld). @return un indice de direction, "" si elle est
+     * dans la zone libérée, ou null si introuvable / trop loin dans la Brume.
+     */
+    private @Nullable String locateStructure(List<Structure> structures) {
+        World w = plugin.brume().overworld();
+        Location origin = plugin.sanctuary().isBuilt() ? plugin.sanctuary().spawn() : w.getSpawnLocation();
+        int radiusChunks = Math.max(4, config.explorerSearchRadius() >> 4);
+        if (plugin.brume().isEnabled()) {
+            // inutile de chercher plus loin que la zone libérée + la portée admise : recherche bien plus rapide
+            int ocx = ChunkKey.blockToChunk(origin.getBlockX());
+            int ocz = ChunkKey.blockToChunk(origin.getBlockZ());
+            int extent = 0;
+            for (long key : plugin.brume().unlockedView()) {
+                extent = Math.max(extent, Math.max(Math.abs(ChunkKey.x(key) - ocx), Math.abs(ChunkKey.z(key) - ocz)));
+            }
+            radiusChunks = Math.min(radiusChunks, extent + config.explorerMaxChunks() + 1);
+        }
+        Location best = null;
+        for (Structure s : structures) {
+            StructureSearchResult r;
+            try {
+                r = w.locateNearestStructure(origin, s, radiusChunks, false);
+            } catch (RuntimeException ex) {
+                problem("recherche de structure impossible : " + ex);
+                continue;
+            }
+            if (r == null || r.getLocation() == null) {
+                continue;
+            }
+            Location l = r.getLocation();
+            if (best == null || l.distanceSquared(origin) < best.distanceSquared(origin)) {
+                best = l;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        int cx = ChunkKey.blockToChunk(best.getBlockX());
+        int cz = ChunkKey.blockToChunk(best.getBlockZ());
+        if (plugin.brume().isEnabled() && !plugin.brume().isUnlocked(cx, cz)
+                && distanceToTerritory(cx, cz) > config.explorerMaxChunks()) {
+            return null; // trop loin dans la Brume
+        }
+        // même dans la zone libérée, l'indice aide : une mine abandonnée se cache sous terre
+        double dx = best.getX() - origin.getX();
+        double dz = best.getZ() - origin.getZ();
+        return texts.get("textes.indice-structure", "<direction>, à environ <distance> blocs du Sanctuaire")
+                .replace("<direction>", Compass.towards(dx, dz))
+                .replace("<distance>", String.valueOf(Compass.roundedDistance(dx, dz)));
     }
 
     /** Distance (en chunks, Manhattan) entre un chunk et le chunk libéré le plus proche. */

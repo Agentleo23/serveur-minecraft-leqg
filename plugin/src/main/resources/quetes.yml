@@ -16,6 +16,11 @@
 #    coffres  ouvrir des Coffres de Brume    → objectifs: [{ quantite: 2 }]
 #    pecher   prises à la canne              → objectifs: [{ quantite: 8 }]  (cibles facultatives)
 #
+#  necessite (facultatif, tous types) : la quête n'est proposée que si l'on trouve, dans la zone libérée ou
+#    à ≤ distance-max-chunks de celle-ci, l'un des biomes / l'une des structures listés :
+#      necessite: { biomes: [forest, plains], structures: [mineshaft] }
+#    (ex. des chênes pour des pommes, une mine abandonnée pour des araignées venimeuses)
+#
 #  Les quantités de livrer/chasser/miner/pecher s'adaptent au nombre de joueurs actifs
 #  (même multiplicateur que les offrandes du Cœur ; voir config.yml). « adapter: false » pour figer.
 #  Récompense : lueurs (pour l'équipe), xp et objets (pour chaque participant en ligne), contribution
@@ -72,6 +77,8 @@ textes:
   # <direction> = « vers le nord-est », « vers l'ouest »…
   indice-direction: "<direction>, à environ <distance> blocs du Sanctuaire"
   indice-nether: "quelque part dans les Terres Brûlées"
+  # indice d'une quête qui « necessite » une structure (ex. une mine abandonnée)
+  indice-structure: "<direction>, à environ <distance> blocs du Sanctuaire"
 
 quetes:
 
@@ -333,6 +340,9 @@ quetes:
     fin: "Les mines sont plus sûres. Enfin, autant qu'une mine abandonnée peut l'être. Bravo !"
     objectifs:
       - { cibles: ["CAVE_SPIDER"], quantite: 6, nom: "Araignées venimeuses" }
+    # elles ne naissent que des cages des mines abandonnées : la quête attend qu'il y en ait une à portée
+    necessite:
+      structures: [mineshaft, mineshaft_mesa]
     recompense:
       lueurs: 3
       xp: 70
@@ -814,6 +824,10 @@ quetes:
     adapter: false
     objectifs:
       - { objet: APPLE, quantite: 4 }
+    # pas de pommes sans chênes : la quête attend qu'un biome à chênes soit libéré ou à portée
+    necessite:
+      biomes: [forest, flower_forest, plains, sunflower_plains, dark_forest, swamp, savanna, savanna_plateau,
+               windswept_forest, windswept_hills, wooded_badlands, meadow, jungle, sparse_jungle, bamboo_jungle]
     recompense:
       lueurs: 1
       xp: 25
