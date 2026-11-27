@@ -111,7 +111,7 @@ final class CoeurMenu implements InventoryHolder {
         if (victory) {
             renderVictory();
         } else if (off != null) {
-            renderOffering(viewer, ch, off);
+            renderOffering(viewer, ch, off, near);
         }
 
         // ── dépôt ──
@@ -121,7 +121,8 @@ final class CoeurMenu implements InventoryHolder {
         } else if (near) {
             inventory.setItem(SLOT_DEPOSIT, item(Material.HOPPER, "<green><bold>Déposer</bold>",
                     List.of("<gray>Offre au Cœur tout ce qui sert", "<gray>dans ton inventaire.", "",
-                            "<dark_gray>Seuls les objets demandés sont pris,", "<dark_gray>et jamais plus que nécessaire."), false));
+                            "<dark_gray>Seuls les objets demandés sont pris,", "<dark_gray>et jamais plus que nécessaire.",
+                            "<dark_gray>Jamais tes objets enchantés, renommés", "<dark_gray>ou précieux (pommes dorées…)."), false));
         } else {
             inventory.setItem(SLOT_DEPOSIT, item(Material.BARRIER, "<red>Trop loin du Cœur",
                     List.of("<gray>Approche-toi à moins de <white>" + (int) module.config().settings().depositDistance()
@@ -158,7 +159,7 @@ final class CoeurMenu implements InventoryHolder {
         renderReroll(near, victory, off);
     }
 
-    private void renderOffering(Player viewer, ChaptersConfig.ChapterDef ch, Offering off) {
+    private void renderOffering(Player viewer, ChaptersConfig.ChapterDef ch, Offering off, boolean near) {
         double progress = off.progress();
         int pct = TextUtil.percent(progress);
         List<String> lore = new ArrayList<>();
@@ -188,7 +189,7 @@ final class CoeurMenu implements InventoryHolder {
         for (int i = 0; i < lineSlots.length; i++) {
             Offering.Line l = lines.get(i);
             ItemSpec spec = l.item();
-            int have = spec.count(viewer.getInventory());
+            int have = module.countOffrable(viewer.getInventory(), spec); // sans les objets que le Cœur ne prend pas
             List<Component> ll = new ArrayList<>();
             ll.add(line("<gray>Progression : <white>" + l.deposited() + "</white> / <white>" + l.required()));
             ll.add(line(TextUtil.bar(l.deposited() / (double) l.required(), 16, l.complete() ? "green" : "yellow")));
@@ -204,7 +205,7 @@ final class CoeurMenu implements InventoryHolder {
             ll.add(line("<dark_gray>+" + l.points() + " point" + (l.points() >= 2 ? "s" : "") + " de contribution par objet"));
             if (!l.complete() && have > 0) {
                 ll.add(Component.empty());
-                ll.add(line("<yellow>Clic : déposer seulement cet objet"));
+                ll.add(line(near ? "<yellow>Clic : déposer seulement cet objet" : "<gray>Approche-toi du Cœur pour le déposer."));
             }
             ItemStack it = ItemStack.of(iconFor(spec));
             Component name = spec.displayName().colorIfAbsent(l.complete()
