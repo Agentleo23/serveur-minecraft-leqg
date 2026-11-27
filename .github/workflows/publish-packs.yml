@@ -1,9 +1,9 @@
 # ═══════════════════════════════════════════════════════════════════════
 #  « Publier les packs » — à lancer À LA MAIN depuis GitHub :
-#    onglet Actions → « Publier les packs » → bouton « Run workflow » (branche main).
+#    onglet Actions → « Publier les packs » → bouton « Run workflow » (branche par défaut du dépôt).
 #
 #  Reconstruit le plugin (avec ses tests), le pack serveur et le pack joueur, puis
-#  les enregistre dans dist/ sur la branche main SI quelque chose a changé.
+#  les enregistre dans dist/ sur la branche par défaut SI quelque chose a changé.
 #  Ensuite : attendre ~5 minutes (cache de GitHub) et redémarrer le serveur : l'image
 #  Docker télécharge dist/leqg-server-pack.zip et installe la nouvelle version.
 # ═══════════════════════════════════════════════════════════════════════
@@ -22,7 +22,7 @@ concurrency:
 jobs:
   publish:
     name: Construire et publier dist/
-    if: github.ref == 'refs/heads/main'
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,7 +49,7 @@ jobs:
       - name: Fabriquer et vérifier le pack joueur (dist/LEQG-client.mrpack)
         run: python3 scripts/build-mrpack.py
 
-      - name: Enregistrer dist/ sur main (seulement si ça a changé)
+      - name: Enregistrer dist/ sur la branche par défaut (seulement si ça a changé)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -59,7 +59,7 @@ jobs:
             exit 0
           fi
           git commit -m "Publication des packs (plugin $(unzip -p dist/leqg-server-pack.zip leqg-pack.txt | sed -n 's/^Plugin LEQG : version \([^ ]*\).*/\1/p'))"
-          git push
+          git push origin "HEAD:${GITHUB_REF_NAME}"
           {
             echo "### Packs publiés ✔"
             echo "Attendre ~5 minutes puis redémarrer le serveur pour installer la nouvelle version."

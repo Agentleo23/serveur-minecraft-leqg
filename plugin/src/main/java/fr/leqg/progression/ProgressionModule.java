@@ -1,6 +1,7 @@
 package fr.leqg.progression;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.Diagnostics;
 import fr.leqg.core.GameState;
 import fr.leqg.core.ItemSpec;
 import fr.leqg.core.Keys;
@@ -301,7 +302,7 @@ public final class ProgressionModule implements Module {
         try {
             r.run();
         } catch (RuntimeException e) {
-            plugin.getLogger().log(Level.WARNING, "Erreur (" + what + ")", e);
+            plugin.debug().problem(id(), "Erreur (" + what + ")", e);
         }
     }
 
@@ -396,6 +397,83 @@ public final class ProgressionModule implements Module {
         Sanctuary s = plugin.sanctuary();
         if (s.isBuilt()) {
             builder.closeSeal(s.world(), s.centerX(), s.floorY(), s.centerZ());
+        }
+    }
+
+    @Override
+    public void diagnose(Diagnostics d) {
+        if (config == null || current == null) {
+            d.error("Module non initialisé (chapitres.yml ou offrande en cours manquants)");
+            return;
+        }
+        int entries = 0;
+        for (int n = GameState.MIN_CHAPTER; n <= GameState.MAX_CHAPTER; n++) {
+            entries += config.chapter(n).pool().size();
+        }
+        d.ok("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes");
+
+        int ch = plugin.state().getChapter();
+        ChaptersConfig.ChapterDef def = config.chapter(ch);
+        String step = current.isRite() ? "Rite du chapitre"
+                : def.hasRite() ? "Offrande " + Math.min(completedInChapter + 1, def.quota()) + "/" + def.quota()
+                : "Offrande bonus";
+        d.info("Chapitre " + ch + " (" + def.name() + ") — " + step + " : " + Math.round(current.progress() * 100)
+                + " %, " + current.lines().size() + " objet(s), "
+                + Math.max(0, config.settings().rerollsPerOffering() - current.rerolls()) + " relance(s) restante(s) — "
+                + completedTotal + " offrande(s) remplie(s) depuis le début");
+        if (current.chapter() != ch) {
+            d.warn("L'offrande en cours date du chapitre " + current.chapter() + " (chapitre actuel : " + ch
+                    + ") : /leqg requete reroll");
+        }
+
+        Sanctuary s = plugin.sanctuary();
+        World w = s.isBuilt() ? s.world() : null;
+        if (!s.isBuilt()) {
+            d.error("Sanctuaire non construit : /leqg sanctuaire ici (là où tu te trouves)");
+        } else if (w == null) {
+            d.error("Le monde du Sanctuaire est introuvable");
+        } else {
+            Location spawn = w.getSpawnLocation();
+            d.check(spawn.distanceSquared(s.spawn()) <= 9,
+                    "Les joueurs apparaissent au Sanctuaire",
+                    "Le point d'apparition du monde n'est plus au Sanctuaire (" + spawn.getBlockX() + " " + spawn.getBlockY()
+                            + " " + spawn.getBlockZ() + ") : /leqg sanctuaire rebuild");
+            Integer radius = w.getGameRuleValue(GameRules.RESPAWN_RADIUS);
+            d.check(radius == null || radius == 0, "Réapparition exactement au Sanctuaire (respawn_radius = 0)",
+                    "respawn_radius = " + radius + " : des joueurs peuvent apparaître dans la Brume (/leqg sanctuaire rebuild)");
+            if (w.isChunkLoaded(s.centerChunkX(), s.centerChunkZ())) {
+                Material coeur = s.coeurBlock().getType();
+                d.check(coeur == Material.CRYING_OBSIDIAN, "Le Cœur est en place",
+                        "Le bloc du Cœur est « " + coeur.name().toLowerCase(java.util.Locale.ROOT)
+                                + " » au lieu de l'obsidienne pleureuse : /leqg sanctuaire rebuild");
+                boolean open = isSealOpen();
+                if (ch >= GameState.MAX_CHAPTER) {
+                    d.check(open, "Sceau ouvert : portail de l'End, "
+                                    + builder.eyeCount(w, s.centerX(), s.floorY(), s.centerZ()) + "/12 yeux posés",
+                            "Chapitre 5 mais le Sceau est fermé : /leqg sanctuaire sceau ouvrir");
+                } else if (open) {
+                    d.warn("Sceau ouvert alors qu'on est au chapitre " + ch + " : /leqg sanctuaire sceau fermer");
+                }
+                List<String> missing = displays.missing();
+                if (missing != null) {
+                    d.check(missing.isEmpty(), "Affichages du Cœur et du Hall des héros présents",
+                            "Affichage(s) absent(s) : " + String.join(", ", missing)
+                                    + " (recréés seuls sous 2 s, sinon /leqg sanctuaire affichages)");
+                }
+            } else {
+                d.info("Personne près du Sanctuaire (chunk non chargé) : Cœur, Sceau et affichages vérifiés à la prochaine visite");
+            }
+        }
+        boolean tasksOk = tasks.size() >= 4 && tasks.stream().noneMatch(BukkitTask::isCancelled);
+        d.check(tasksOk, "Tâches actives : HUD, affichages, rotation du Cœur, surveillance du Dragon",
+                "Une tâche du module est arrêtée : redémarrer le serveur");
+        if (!pendingRewards.isEmpty()) {
+            d.info(pendingRewards.size() + " joueur(s) absent(s) recevront une récompense de rite à leur retour");
+        }
+        if (plugin.state().isVictory()) {
+            d.check(!plugin.brume().isEnabled(), "Victoire : la Brume est dissipée, "
+                            + plugin.state().getHeroes().size() + " héros gravés au Sanctuaire",
+                    "Victoire enregistrée mais la Brume est encore active : /leqg brume off");
         }
     }
 

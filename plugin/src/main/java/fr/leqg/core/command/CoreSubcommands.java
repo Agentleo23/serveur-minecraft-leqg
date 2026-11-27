@@ -142,7 +142,9 @@ public final class CoreSubcommands {
                 }
                 plugin.state().resetAll();
                 plugin.state().save(true);
-                plugin.msg().send(sender, "<yellow>Partie remise à zéro. <white>Redémarre le serveur</white> pour reconstruire le Sanctuaire.");
+                plugin.msg().send(sender, "<yellow>Partie remise à zéro. <white>Redémarre le serveur maintenant</white> :"
+                        + " le Sanctuaire sera reconstruit et chaque module repartira de zéro. En attendant, la Brume est"
+                        + " suspendue. <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
             }
         });
     }

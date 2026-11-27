@@ -58,6 +58,11 @@ public final class GameState {
 
     // ── Sanctuaire ──
     private boolean sanctuaryBuilt;
+    /**
+     * Vrai après {@code /leqg reset confirmer} : jusqu'au redémarrage, les modules n'écrivent plus leur état
+     * (sinon leur mémoire ressusciterait l'ancienne partie) et la Brume ne bloque personne.
+     */
+    private volatile boolean resetPending;
     private String sanctuaryWorld;
     private int sanctuaryX;
     private int sanctuaryY;
@@ -209,6 +214,11 @@ public final class GameState {
 
         for (Module module : plugin.modules()) {
             ConfigurationSection target = yml.createSection("modules." + module.id());
+            if (resetPending) {
+                // partie remise à zéro : sections vides, chaque module repartira de rien au redémarrage
+                moduleSections.put(module.id(), target);
+                continue;
+            }
             if (plugin.isModuleActive(module.id())) {
                 try {
                     module.save(target);
@@ -300,7 +310,13 @@ public final class GameState {
         sanctuaryBuilt = false;
         contributions.clear();
         moduleSections.clear();
+        resetPending = true;
         markDirty();
+    }
+
+    /** Vrai entre {@code /leqg reset confirmer} et le redémarrage du serveur. */
+    public boolean isResetPending() {
+        return resetPending;
     }
 
     // ════════════════════════════════════════════════════════════

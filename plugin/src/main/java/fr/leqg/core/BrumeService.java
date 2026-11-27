@@ -36,15 +36,23 @@ public final class BrumeService {
 
     /** Monde principal (Overworld), celui qui est couvert par la Brume. */
     public World overworld() {
-        return Bukkit.getWorlds().get(0);
+        World w = overworldCache;
+        if (w == null) {
+            w = Bukkit.getWorlds().get(0);
+            overworldCache = w;
+        }
+        return w;
     }
+
+    /** Le monde principal ne change jamais pendant que le serveur tourne : on évite de copier la liste des mondes. */
+    private volatile World overworldCache;
 
     public boolean isOverworld(World world) {
         return world != null && world.equals(overworld());
     }
 
     public boolean isEnabled() {
-        return plugin.state().isBrumeEnabled() && !plugin.state().isVictory();
+        return plugin.state().isBrumeEnabled() && !plugin.state().isVictory() && !plugin.state().isResetPending();
     }
 
     /** Active / désactive la Brume (désactivée = monde entier accessible). */

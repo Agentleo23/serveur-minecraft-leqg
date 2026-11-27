@@ -87,6 +87,18 @@ public final class MuteService {
         return true;
     }
 
+    /** Tous les mutes encore actifs, y compris ceux de joueurs hors ligne (copie). */
+    public Map<UUID, Mute> all() {
+        long now = System.currentTimeMillis();
+        Map<UUID, Mute> out = new java.util.LinkedHashMap<>();
+        for (Map.Entry<UUID, Mute> e : mutes.entrySet()) {
+            if (!e.getValue().expired(now)) {
+                out.put(e.getKey(), e.getValue());
+            }
+        }
+        return out;
+    }
+
     public Optional<Mute> get(UUID player) {
         return isMuted(player) ? Optional.ofNullable(mutes.get(player)) : Optional.empty();
     }

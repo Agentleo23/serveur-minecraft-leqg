@@ -104,6 +104,17 @@ public final class Debug {
     /** Signale une anomalie (WARNING dans la console + mémorisée pour /leqg diag). */
     public void problem(String module, String text) {
         plugin.getLogger().log(Level.WARNING, "[" + module + "] " + text);
+        remember(module, text);
+    }
+
+    /** Signale une erreur inattendue : trace complète dans la console, résumé mémorisé pour /leqg diag. */
+    public void problem(String module, String text, Throwable error) {
+        plugin.getLogger().log(Level.WARNING, "[" + module + "] " + text, error);
+        String detail = error.getClass().getSimpleName() + (error.getMessage() == null ? "" : " : " + error.getMessage());
+        remember(module, text + " (" + detail + ")");
+    }
+
+    private void remember(String module, String text) {
         Deque<Problem> q = problems.computeIfAbsent(module, k -> new ArrayDeque<>());
         synchronized (q) {
             q.addLast(new Problem(LocalTime.now().format(TIME), text));

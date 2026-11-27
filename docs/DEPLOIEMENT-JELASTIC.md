@@ -114,7 +114,7 @@ Ouvre la configuration du conteneur → **Variables**. Recopie **chaque ligne** 
 | `MEMORY` | `4G` |
 | `USE_AIKAR_FLAGS` | `TRUE` |
 | `JVM_OPTS` | `-Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8` |
-| `GENERIC_PACK` | `https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/main/dist/leqg-server-pack.zip` |
+| `GENERIC_PACK` | `https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip` |
 | `MODRINTH_PROJECTS` | `simple-voice-chat:bukkit-2.6.27,gravesx:2026.4.9.3` |
 | `MODRINTH_PROJECTS_DEFAULT_VERSION_TYPE` | `beta` |
 | `MOTD` | `§3≈ §b§lLEQG§r §8• §d§lLa Brume§r §3≈\n§7Le Cœur de Valbrume attend ses Éveillés…` |
@@ -260,7 +260,7 @@ son disque (et son IP s'il en a une) reste **facturé** tant qu'il existe, donc 
 
 Le serveur installe **tout seul** la dernière version publiée du pack à chaque démarrage. Pour publier :
 
-1. Sur GitHub : onglet **Actions** → workflow **« Publier les packs »** → **Run workflow** (branche `main`).
+1. Sur GitHub : onglet **Actions** → workflow **« Publier les packs »** → **Run workflow** (branche par défaut, déjà sélectionnée).
    Il recompile le plugin (avec ses tests), fabrique `dist/leqg-server-pack.zip` et le publie s'il a changé.
    *(Un développeur peut aussi lancer `scripts/build-pack.sh` puis committer `dist/`.)*
 2. Attends **~5 minutes** (GitHub garde le fichier en cache 5 min).

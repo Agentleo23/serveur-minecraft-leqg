@@ -96,6 +96,27 @@ final class Displays {
         }
     }
 
+    /**
+     * Pour /leqg diag : null si le chunk du Cœur n'est pas chargé (rien à vérifier),
+     * sinon la liste des affichages absents (vide = tout est là).
+     */
+    @Nullable java.util.List<String> missing() {
+        if (!plugin.sanctuary().isBuilt() || !ready(coeurTextLoc())) {
+            return null;
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (!valid(coeurText)) {
+            out.add("texte du Cœur");
+        }
+        if (!valid(coeurItem)) {
+            out.add("cœur de la mer tournant");
+        }
+        if (ready(hallLoc()) && !valid(hall)) {
+            out.add("Hall des héros");
+        }
+        return out;
+    }
+
     /** Fait tourner doucement le cœur de la mer (interpolation côté client : fluide et peu coûteux). */
     void rotate() {
         if (!valid(coeurItem) || coeurItem.getLocation().getNearbyPlayers(48).isEmpty()) {

@@ -2,6 +2,8 @@ package fr.leqg.brume;
 
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.BrumeService;
+import fr.leqg.core.ChunkKey;
+import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import net.kyori.adventure.key.Key;
@@ -179,7 +181,7 @@ public final class BrumeModule implements Module {
             }
             guard.periodicCheck();
         } catch (Throwable t) {
-            plugin.getLogger().log(Level.WARNING, "[brume] erreur dans la vérification périodique", t);
+            plugin.debug().problem(id(), "Erreur dans la vérification périodique de la frontière", t);
         }
     }
 
@@ -202,6 +204,52 @@ public final class BrumeModule implements Module {
         } else {
             warnedEmpty = false;
         }
+    }
+
+    @Override
+    public void diagnose(Diagnostics d) {
+        if (cfg == null || territory == null || nether == null) {
+            d.error("Module non initialisé");
+            return;
+        }
+        BrumeService b = plugin.brume();
+        if (!b.isEnabled()) {
+            d.info(plugin.state().isVictory() ? "Brume dissipée (victoire) : plus aucune restriction"
+                    : plugin.state().isResetPending() ? "Brume suspendue jusqu'au redémarrage (partie remise à zéro)"
+                    : "Brume désactivée par un admin : /leqg brume on pour la remettre");
+        } else if (b.unlockedCount() == 0) {
+            d.error("La Brume est active mais aucun chunk n'est libéré : elle n'est pas appliquée (/leqg brume liberer)");
+        } else {
+            int frontier = 0;
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            for (long key : b.unlockedView()) {
+                int x = ChunkKey.x(key);
+                int z = ChunkKey.z(key);
+                for (int[] n : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    long k = ChunkKey.of(x + n[0], z + n[1]);
+                    if (!b.isUnlocked(x + n[0], z + n[1]) && seen.add(k)) {
+                        frontier++;
+                    }
+                }
+            }
+            d.ok("Brume active : " + b.unlockedCount() + " chunk(s) libéré(s), " + frontier
+                    + " chunk(s) libérable(s) en bordure");
+        }
+        World n = NetherGate.nether();
+        if (n == null) {
+            d.warn("Monde du Nether introuvable (allow-nether désactivé ?) : le chapitre 4 ne pourra pas s'y dérouler");
+        } else if (nether.isLocked()) {
+            d.info("Nether scellé jusqu'au chapitre " + cfg.netherChapter + " (allumage des portails bloqué)");
+        } else if (!b.isEnabled()) {
+            d.info("Nether ouvert sans bordure (Brume dissipée) — bordure actuelle " + Math.round(n.getWorldBorder().getSize()) + " blocs");
+        } else {
+            d.ok("Nether ouvert — bordure actuelle " + Math.round(n.getWorldBorder().getSize()) + " blocs (taille prévue "
+                    + Math.round(nether.size()) + ")" + (nether.fortress() != null ? ", forteresse incluse" : ""));
+        }
+        boolean tasksOk = tasks.size() >= 3 && tasks.stream().noneMatch(BukkitTask::isCancelled);
+        d.check(tasksOk, "Tâches actives : surveillance de la frontière (toutes les " + cfg.checkTicks
+                        + " ticks), mur de particules, cartes ouvertes",
+                "Une tâche de la Brume est arrêtée : redémarrer le serveur");
     }
 
     // ════════════════════════════════════════════════════════════
