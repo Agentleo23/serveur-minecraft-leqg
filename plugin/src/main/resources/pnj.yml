@@ -1,0 +1,474 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — Les Gardiens du Sanctuaire (PNJ)
+#  Elya l'Oracle, Sila l'Éclaireuse, Bram le Forgeron, Orvin le marchand.
+#
+#  Textes au format MiniMessage (https://docs.advntr.dev/minimessage/format).
+#  Remplacements utilisables dans toutes les répliques :
+#    <joueur>  pseudo de l'Éveillé qui parle au Gardien
+#    <chapitre>  nom du chapitre en cours     <numero-chapitre>  son numéro
+#    <lueurs>  Lueurs de l'équipe            <pages> / <pages-total>  Pages d'Aldric
+#
+#  Répliques par chapitre : « commun » = valables tout le temps ; « 1 », « 2 »… = à partir
+#  de ce chapitre (tant qu'un chapitre plus récent n'a pas les siennes).
+#  Une conversation = une liste de répliques, affichées une à une.
+#  Après modification :  /leqg reload
+# ═══════════════════════════════════════════════════════════════
+
+reglages:
+  # mannequin (conseillé : PNJ à apparence de joueur) ou villager (repli)
+  type-entite: mannequin
+  # délai entre deux répliques d'une conversation (en ticks : 20 = 1 seconde)
+  delai-repliques: 35
+  # les Gardiens tournent la tête vers l'Éveillé le plus proche
+  regarder-joueurs: true
+  distance-regard: 6
+  # distance maximale pour remettre les objets d'une quête « livrer »
+  distance-don: 6
+  # durée de validité des options cliquables du chat (minutes)
+  duree-options-minutes: 10
+  # délai avant les réactions des Gardiens à un nouveau chapitre (ticks, après les titres)
+  delai-reactions: 160
+  # libellés des options cliquables
+  options:
+    parler: "Parler"
+    quete: "Quête"
+    histoire: "Histoire"
+    indice: "Indice"
+    pages: "Pages d'Aldric"
+    echanger: "Échanger"
+    donner: "Donner les objets"
+  options-survol:
+    parler: "<gray>Discuter un moment"
+    quete: "<gray>La quête de ce Gardien (progression commune)"
+    histoire: "<gray>Écouter son histoire"
+    indice: "<gray>Un conseil d'Elya pour le chapitre en cours"
+    pages: "<gray>Relire les Pages perdues d'Aldric retrouvées"
+    echanger: "<gray>Ouvrir le bric-à-brac d'Orvin"
+    donner: "<gray>Remettre au Gardien ce que tu as dans ton inventaire"
+
+textes:
+  rien-a-dire: "…"
+  histoire-suite: "<dark_gray><italic>(À suivre… clique encore sur « Histoire ».)"
+  pas-d-indice: "Je n'ai rien de plus à te souffler pour l'instant. Écoute le Cœur, il parle plus que moi."
+  sans-quete: "Je n'ai rien à te demander pour le moment."
+  les-eveilles: "les Éveillés"
+
+gardiens:
+
+  # ─────────────────────────────────────────────────────────────
+  #  ELYA L'ORACLE — gardienne du Cœur, narratrice. Sage, douce, un peu mystérieuse.
+  # ─────────────────────────────────────────────────────────────
+  oracle:
+    nom: "Elya"
+    titre: "<#b9a3e3>l'Oracle du Cœur"
+    couleur: "#c9a7ff"
+    couleur-texte: "#ece4ff"
+    son: "minecraft:block.amethyst_block.chime"
+    chapitre-min: 1
+    apparence:
+      # skins vanilla : entity/player/(slim|wide)/(alex|ari|efe|kai|makena|noor|steve|sunny|zuri)
+      texture: "entity/player/slim/noor"
+      modele: slim
+      # pseudo: ""   # (facultatif) skin d'un vrai compte Minecraft, résolue par les clients
+    equipement:
+      main: { objet: ENCHANTED_BOOK }
+      secondaire: { objet: SOUL_LANTERN }
+      torse: { objet: LEATHER_CHESTPLATE, couleur: "#4b3a78", garniture: { motif: silence, materiau: amethyst } }
+      jambes: { objet: LEATHER_LEGGINGS, couleur: "#d8cdf0" }
+      pieds: { objet: LEATHER_BOOTS, couleur: "#3a2d5c" }
+    repli-villageois: { profession: cleric, type: plains }
+
+    salutations:
+      commun:
+        - "Ah, <joueur>. Le Cœur a frémi quand tu as approché."
+        - "Te voilà. Assieds-toi un instant… ou non : les Éveillés ne tiennent jamais en place."
+        - "La lumière te va bien, <joueur>."
+        - "Je t'attendais. Enfin… j'attends tout le monde. C'est un peu mon métier."
+      1:
+        - "Tu as dormi longtemps, tu sais. Bienvenue à Valbrume, <joueur>."
+        - "Encore un peu de Brume sur tes épaules… Approche du Cœur, elle s'en ira."
+      2:
+        - "Tu entends ? Le feu de Bram chante à nouveau. Cela faisait des années."
+      3:
+        - "Tu sens la pierre qui t'appelle ? Les profondeurs gardent ce que la Brume n'a pas pu prendre."
+      4:
+        - "Tes vêtements sentent la cendre, <joueur>. Les Terres Brûlées t'ont rendu visite… ou l'inverse."
+      5:
+        - "Le Sceau s'est ouvert. Même moi, je n'ose plus parler trop fort."
+
+    parler:
+      commun:
+        - - "Si tu trouves des Pages perdues d'Aldric dans les Coffres de Brume, lis-les."
+          - "Je les connais par cœur, mais j'aime qu'on les lise. C'est une façon de le garder un peu parmi nous."
+        - - "On me demande souvent si je dors."
+          - "Je veille. Ce n'est pas tout à fait pareil, mais c'est tout aussi reposant… presque."
+      1:
+        - - "Le Cœur était autrefois si lumineux qu'on voyait sa clarté depuis les montagnes."
+          - "Aujourd'hui, il tient dans le creux d'une main. Mais chaque offrande le réchauffe un peu."
+          - "Prends soin de lui. Il prend soin de vous."
+        - - "Une Lueur, c'est un battement du Cœur rendu au monde."
+          - "Dépense-la, et la Brume reculera d'un pas. Un seul."
+          - "C'est peu ? Valbrume s'est perdue pas à pas. Elle se retrouvera de la même façon."
+        - - "Sila prétend qu'elle connaît la Brume mieux que moi."
+          - "Elle a sans doute raison. Elle y a laissé quelque chose… Demande-lui, si elle veut bien en parler."
+        - - "Ne crois pas tout ce que murmure la Brume, la nuit."
+          - "Elle imite les voix de ceux qu'on a aimés. C'est sa façon de chasser."
+      2:
+        - - "Bram est revenu. Je n'y croyais plus."
+          - "Il grogne, il ronchonne, il fait semblant de ne pas nous aimer. Mais sa forge est la première chose qu'il a rallumée : pour vous."
+        - - "Orvin, lui… Personne ne sait comment il traverse la Brume."
+          - "Il dit que c'est un « secret de métier ». Je crois surtout qu'il aime qu'on se pose la question."
+        - - "Certaines nuits, la Brume s'épaissit jusqu'à nos portes. Les créatures y sont plus fortes."
+          - "Mais la Brume est avare : ce qu'elle donne en griffes, elle le rend en butin. Restez ensemble, et elle paiera."
+      3:
+        - - "Sous nos pieds dorment le fer, l'or, et ces pierres bleues que Bram appelle « les larmes du monde »."
+          - "Creuse, mais reviens toujours vers la lumière. Les profondeurs ont faim, elles aussi."
+        - - "Le Cœur bat plus fort. Je le sens jusque dans mes os."
+          - "Il commence à se souvenir de qui il était. Et moi aussi, un peu."
+      4:
+        - - "Les Terres Brûlées… C'est là que l'Ombre Ailée garde ses Flammes captives."
+          - "Des esprits de feu, enchaînés dans des forteresses de pierre noire. Libère leur flamme, et elle servira enfin la lumière."
+        - - "Si tu croises de grandes silhouettes sombres, ne les regarde pas dans les yeux."
+          - "Ces yeux-là sont ceux de l'Ombre. Nous en aurons besoin… mais pris au bon moment."
+      5:
+        - - "Douze yeux pour ouvrir le Sceau. Douze regards volés à l'Ombre, retournés contre elle."
+          - "Je n'ai jamais vu ce passage ouvert. Aldric non plus. Vous serez les premiers."
+        - - "Si vous tombez là-bas, le Cœur vous ramènera ici. Mais il ne ramènera pas le courage perdu."
+          - "Alors partez ensemble. Toujours ensemble."
+
+    # Elya raconte le chapitre EN COURS (une ou plusieurs parties par chapitre)
+    histoire:
+      1:
+        - - "Il y a longtemps, Valbrume brillait autour du Cœur, un cristal de lumière vivante."
+          - "Puis l'Ombre Ailée est venue. Un dragon, disent certains. Une faim avec des ailes, dis-je."
+          - "Elle a soufflé la Brume sur le monde pour éteindre le Cœur. La Brume a dévoré les terres, les souvenirs… et les voix."
+        - - "Nous, les Gardiens, nous sommes réfugiés ici, au Sanctuaire. Et nous avons attendu… vous. Les Éveillés."
+          - "Chaque offrande ravive le Cœur. Sa lumière, ce sont les Lueurs : chacune repousse la Brume d'un morceau de terre."
+          - "C'est aussi simple — et aussi difficile — que ça. Ce chapitre s'appelle <chapitre>. Le vôtre commence ici."
+      2:
+        - - "Le Cœur a retrouvé assez de chaleur pour rallumer une forge."
+          - "Bram, notre forgeron, est sorti de la montagne où il s'était terré. Il a ses humeurs, mais ses mains n'ont rien oublié."
+          - "Et Orvin passe de nouveau par ici. Un marchand qui traverse la Brume… Le monde redevient un peu plus vivant chaque jour."
+          - "Ce chapitre est celui du fer. Ce que vous forgerez maintenant vous protégera plus tard."
+      3:
+        - - "Le Cœur réclame à présent ce que la terre garde au plus profond : l'or, la pierre rouge, le lapis… et les diamants."
+          - "Là-dessous, la Brume n'est jamais descendue. Elle a peur du noir — une des rares choses que nous ayons en commun avec elle."
+          - "Le rite de ce chapitre demandera de quoi bâtir une porte. Une porte de verre noir, vers les Terres Brûlées."
+      4:
+        - - "Le Cœur est assez fort : les portails de verre noir s'allument à nouveau."
+          - "De l'autre côté, les Terres Brûlées. C'est là que l'Ombre Ailée a caché les Flammes captives, dans ses forteresses."
+          - "Leurs bâtons de flamme, broyés, donnent une poudre ardente. Mêlée aux Yeux de l'Ombre — ces perles que lâchent les grandes silhouettes —, elle ouvrira la voie."
+          - "Soyez prudents. Là-bas, même le sol veut vous brûler."
+      5:
+        - - "Le Sceau du Sanctuaire s'est ouvert. Ce n'était pas un ornement : c'était une porte. L'ancien portail."
+          - "Douze cadres attendent douze yeux. Quand ils regarderont tous ensemble, le chemin vers l'Ombre Ailée s'ouvrira."
+        - - "Là-bas, elle se soigne grâce à des cristaux perchés sur de hautes tours. Brisez-les d'abord."
+          - "Puis frappez. Pour Valbrume, pour Aldric, et pour tous ceux dont la Brume a volé le nom."
+
+    # Indices d'Elya, par chapitre (option « Indice »)
+    indices:
+      1:
+        - "Le Cœur aime la variété : bois, pierre, nourriture, laine, cuir… Partagez-vous le travail et déposez tout au Cœur."
+        - "Chaque Lueur libère un morceau de Brume. Ouvre la carte avec <yellow>/brume</yellow> : le biome de chaque morceau y est indiqué. Choisissez bien !"
+        - "Il arrive que la Brume, en reculant, abandonne un coffre. Guette les étincelles blanches qui montent vers le ciel."
+        - "Sila et moi avons des quêtes pour vous. Elles rapportent des Lueurs : c'est le meilleur moyen d'avancer plus vite. Tape <yellow>/quetes</yellow>."
+        - "La nuit, il suffit qu'une partie d'entre vous dorme pour que le jour se lève. Construisez un abri avant le premier crépuscule."
+      2:
+        - "Le fer se cache dans la roche, souvent en filons au bord des grottes. Les montagnes en sont pleines."
+        - "Bram a du travail pour vous. Et ce qu'il demande, il le rend au centuple — à sa façon."
+        - "Orvin passe certains matins, à l'aube. Il vend ce qui pousse loin d'ici : pousses, canne à sucre, graines… Gardez quelques émeraudes."
+        - "Une Nuit de Brume peut tomber sans prévenir. Les créatures y sont plus coriaces, mais leur butin est double. Restez groupés."
+      3:
+        - "Les diamants dorment tout en bas, près de la lave, bien sous le niveau de la mer. Creuse en galeries et garde un seau d'eau sur toi."
+        - "Le verre noir — l'obsidienne — naît quand l'eau rencontre la lave immobile. Seule une pioche en diamant peut l'arracher."
+        - "Une porte vers les Terres Brûlées demande au moins dix blocs de verre noir. Le rite en tiendra compte."
+        - "L'or, la pierre rouge et le lapis vivent dans les profondeurs. Avec un peu de lapis, une table d'enchantement fera des merveilles."
+      4:
+        - "Pour allumer un portail : un cadre de verre noir et un briquet, fait de fer et de silex."
+        - "Les forteresses des Terres Brûlées sont faites de briques sombres. C'est là que flottent les Flammes captives."
+        - "Le feu ne pardonne pas. Une potion de résistance au feu — crème de magma et verrue du Nether — te sauvera la vie."
+        - "Les grandes silhouettes sombres lâchent les Yeux de l'Ombre. Dans la forêt bleue des Terres Brûlées, elles sont nombreuses."
+        - "Ne dors jamais dans les Terres Brûlées : le lit y explose. Aldric l'a appris à ses dépens."
+      5:
+        - "Un Œil de l'Ender, c'est un Œil de l'Ombre (une perle) et une poudre de flamme (un bâton de blaze broyé). Il en faut douze pour le Sceau."
+        - "Avant de partir : un arc, beaucoup de flèches, des blocs, un seau d'eau, de quoi manger et la meilleure armure possible."
+        - "Là-bas, brise d'abord les cristaux au sommet des tours. Certains sont protégés par des cages : il faudra grimper."
+        - "Ne regarde pas les grandes silhouettes dans les yeux, et ne dors surtout pas : les lits explosent au pays de l'Ombre."
+
+    coup:
+      commun:
+        - "La sagesse se reçoit, <joueur>. Elle ne s'arrache pas à coups de poing."
+        - "Aïe. Le Cœur a vu ça, tu sais."
+        - "Garde ta force pour l'Ombre Ailée. Elle, au moins, le mérite."
+
+    sans-quete:
+      commun:
+        - "Le Cœur n'a rien à te demander par ma bouche pour l'instant. Reviens un peu plus tard."
+
+  # ─────────────────────────────────────────────────────────────
+  #  SILA L'ÉCLAIREUSE — s'est perdue dans la Brume et en est revenue. Vive, taquine.
+  # ─────────────────────────────────────────────────────────────
+  eclaireuse:
+    nom: "Sila"
+    titre: "<#8fcf8f>l'Éclaireuse"
+    couleur: "#7bd88f"
+    couleur-texte: "#e4f8e8"
+    son: "minecraft:entity.fox.ambient"
+    chapitre-min: 1
+    apparence:
+      texture: "entity/player/slim/alex"
+      modele: slim
+    equipement:
+      main: { objet: BOW }
+      secondaire: { objet: SPYGLASS }
+      tete: { objet: LEATHER_HELMET, couleur: "#5b7d3a" }
+      torse: { objet: LEATHER_CHESTPLATE, couleur: "#6b4f2a", garniture: { motif: wayfinder, materiau: emerald } }
+      jambes: { objet: LEATHER_LEGGINGS, couleur: "#4a5e2c" }
+      pieds: { objet: LEATHER_BOOTS, couleur: "#3b2a1a" }
+    repli-villageois: { profession: cartographer, type: taiga }
+
+    salutations:
+      commun:
+        - "Hé, <joueur> ! Tu tombes bien, je m'ennuyais à mourir. Enfin, presque."
+        - "Salut la recrue ! Toujours vivant ? Excellente nouvelle."
+        - "Oh ! Un Éveillé sauvage apparaît !"
+        - "Tu as de la boue jusqu'aux genoux. J'approuve."
+        - "Te revoilà ! Tu as vu quelque chose d'intéressant ? Raconte, raconte !"
+      4:
+        - "Tu sens le soufre, <joueur>. C'est un compliment, venant de moi."
+      5:
+        - "Alors, on va lui botter les écailles, à ce dragon ?"
+
+    parler:
+      commun:
+        - - "Tu sais ce que j'ai appris dans la Brume ?"
+          - "Qu'on peut avoir peur et avancer quand même. Les deux en même temps. C'est fatigant, mais ça marche."
+        - - "Bram dit que je parle trop."
+          - "Moi, je dis qu'il ne parle pas assez. Ensemble, on fait une moyenne correcte."
+        - - "Règle numéro un de l'éclaireuse : toujours savoir où est le Sanctuaire."
+          - "Règle numéro deux : ne jamais suivre une voix dans la Brume. Même si elle connaît ton prénom. Surtout si elle connaît ton prénom."
+        - - "Je me suis perdue dans la Brume, autrefois. Trois jours."
+          - "Ou trois semaines. Ou trois heures. Là-dedans, le temps fait ce qu'il veut."
+          - "Quand j'en suis sortie, j'avais oublié la couleur du ciel. Alors maintenant, je la regarde tous les matins."
+      1:
+        - - "Chaque morceau de Brume que vous libérez, j'y vais en premier. C'est la règle. MA règle."
+          - "Bon, si tu arrives avant moi, je ferai semblant de ne pas être vexée."
+        - - "Les zombies, c'est simple : ils sont lents, ils sont bêtes et ils détestent le soleil."
+          - "Comme Bram le matin. Mais ne lui répète pas."
+        - - "Une astuce d'éclaireuse : grimpe sur un arbre avant de libérer un nouveau morceau de Brume."
+          - "De là-haut, tu verras tout de suite s'il y a des moutons, une rivière… ou un creeper qui te regarde bizarrement."
+      2:
+        - - "Orvin m'a vendu une boussole qui indique le sud."
+          - "Il dit que c'est « une boussole pour les gens qui savent déjà où est le nord ». J'ai payé deux émeraudes pour ça."
+        - - "Bram m'a forgé une pointe de flèche. Une seule. Il a mis quatre heures."
+          - "Elle est parfaite. Je n'ose pas la tirer."
+      3:
+        - - "Les grottes luxuriantes, tu connais ? Des fleurs qui poussent sans soleil, des baies qui brillent…"
+          - "Si la Brume avait un cœur, je crois qu'elle rêverait de cet endroit."
+        - - "En bas, si tu entends un battement de cœur qui n'est pas le tien… remonte. Tout de suite. Ne discute pas."
+          - "Il y a des choses dans le noir que même moi, je ne chasse pas."
+      4:
+        - - "Les Terres Brûlées ! Enfin un endroit où la Brume ne va pas !"
+          - "Bon, il y a de la lave partout et des méduses géantes qui crachent du feu. Rien n'est parfait."
+        - - "Les ghasts, ces grosses méduses blanches : renvoie-leur leurs boules de feu d'un coup d'épée. Ils détestent ça."
+          - "Et moi, j'adore ça."
+      5:
+        - - "Tu crois qu'Aldric avait peur, avant d'y aller ?"
+          - "Moi, oui. Un peu. Beaucoup. Mais je viens quand même, hein. Je ne raterais ça pour rien au monde."
+
+    histoire:
+      commun:
+        - - "Je suis née dans un village au bord d'une rivière. Il n'en reste rien : la Brume l'a pris en une nuit."
+          - "J'étais partie chasser. Quand je suis revenue, il n'y avait plus que du blanc. Pas de maisons, pas de voix. Juste du blanc."
+        - - "J'ai marché dans la Brume pour les retrouver. C'était idiot. Et je le referais."
+          - "Là-dedans, on oublie. D'abord les petites choses, puis son propre nom. Je me répétais le mien à voix haute pour ne pas le perdre : Sila, Sila, Sila…"
+        - - "C'est une lueur qui m'a ramenée. Une toute petite lueur, au loin. Le Cœur."
+          - "Elya dit qu'il m'a appelée. Moi, je crois que je me suis accrochée à lui comme à une branche dans une rivière en crue."
+          - "Depuis, je fais l'éclaireuse. Si quelqu'un doit se perdre, autant que ce soit quelqu'un qui connaît le chemin du retour."
+        - - "Aldric… Je l'ai connu, tu sais. J'étais toute petite. Il m'avait appris à faire des ricochets."
+          - "Il est parti seul vers le Sceau. Il disait que ce serait plus rapide."
+          - "On n'est jamais allés aussi lentement que depuis qu'il est parti."
+
+    coup:
+      commun:
+        - "Hé ! Garde ça pour les zombies !"
+        - "Touché. Bravo. Maintenant, va taper quelque chose qui le mérite."
+        - "Tu veux te battre ? D'accord : le premier qui rapporte dix os a gagné."
+
+    sans-quete:
+      commun:
+        - "Rien pour toi pour le moment ! Va donc explorer, je te ferai signe."
+
+  # ─────────────────────────────────────────────────────────────
+  #  BRAM LE FORGERON — arrive au chapitre 2. Bourru, avare de mots, bon cœur.
+  # ─────────────────────────────────────────────────────────────
+  forgeron:
+    nom: "Bram"
+    titre: "<#d9a066>le Forgeron"
+    couleur: "#e8964b"
+    couleur-texte: "#fbe9d7"
+    son: "minecraft:block.smithing_table.use"
+    chapitre-min: 2
+    apparence:
+      texture: "entity/player/wide/kai"
+      modele: wide
+    equipement:
+      main: { objet: IRON_PICKAXE }
+      secondaire: { objet: IRON_INGOT }
+      torse: { objet: LEATHER_CHESTPLATE, couleur: "#5a3a22", garniture: { motif: shaper, materiau: copper } }
+      jambes: { objet: LEATHER_LEGGINGS, couleur: "#3d3d3d" }
+      pieds: { objet: IRON_BOOTS }
+    repli-villageois: { profession: toolsmith, type: snow }
+
+    salutations:
+      commun:
+        - "Hmpf. C'est toi."
+        - "Quoi ? … Bon. Puisque tu es là."
+        - "Essuie tes pieds. Ah, c'est vrai, il n'y a pas de porte. Essuie-les quand même."
+        - "Tu tiens ta pioche comme une cuillère, gamin."
+      3:
+        - "Tu reviens des profondeurs ? Montre tes mains. … Des mains de mineur. Bien."
+      5:
+        - "Ton armure. Montre. … Elle tiendra. Toi aussi, j'espère."
+
+    parler:
+      commun:
+        - - "Le fer, c'est honnête. Tu le chauffes, tu le frappes, il devient ce que tu veux."
+          - "Les gens, c'est plus compliqué. Je préfère le fer."
+        - - "Sila parle trop."
+          - "…"
+          - "Mais elle revient toujours. C'est ce qui compte."
+        - - "Orvin m'a proposé de me vendre un marteau."
+          - "MON marteau. Celui qu'il m'avait « emprunté » il y a dix ans."
+      2:
+        - - "Ma forge est restée froide pendant des années. Quand le Cœur s'est réveillé, les braises se sont rallumées toutes seules."
+          - "Alors je suis descendu de la montagne. Pas pour vous, hein. Pour la forge."
+          - "… Bon. Un peu pour vous."
+        - - "Une pioche en fer, ça se respecte. Tu ne la laisses pas traîner sous la pluie."
+          - "Et quand elle casse, tu ne pleures pas : tu en refais une."
+      3:
+        - - "Les diamants. Les larmes du monde, qu'on dit."
+          - "Moi, je dis que c'est une pierre très dure qui fait de très bonnes pioches. Mais c'est joli aussi, les larmes."
+        - - "L'or, c'est mou. Ça ne vaut rien pour une épée. Mais les cochons des Terres Brûlées en raffolent, à ce qu'il paraît."
+          - "Garde-en un peu. Je ne sais pas pourquoi je te dis ça. Garde-en quand même."
+      4:
+        - - "Là-bas, dans les Terres Brûlées, il y a un métal plus dur que le diamant. Des débris antiques, enfouis dans la roche."
+          - "Si tu en trouves… apporte-les-moi. Je n'ai pas pleuré depuis vingt ans. Ça pourrait changer."
+        - - "Le feu de là-bas n'est pas comme le mien. Il ne forge pas : il dévore."
+          - "Bois ta potion avant d'y aller. Pas après. AVANT."
+      5:
+        - - "J'ai forgé des armes toute ma vie. Jamais pour tuer un dragon."
+          - "Hmpf. Il y a un début à tout."
+
+    histoire:
+      commun:
+        - - "J'étais le forgeron du Sanctuaire, avant. Je ferrais les chevaux, je réparais les marmites, je forgeais les lames des Gardiens."
+          - "Quand la Brume est arrivée, j'ai pris mon enclume sur le dos et je suis monté dans la montagne. Je n'en suis pas fier."
+        - - "Aldric est venu me voir, une fois, avant de partir. Il voulait une épée."
+          - "Je la lui ai forgée. La meilleure de ma vie. Il ne l'a jamais rapportée."
+          - "Depuis, je forge pour ceux qui restent ensemble. Pas pour ceux qui partent seuls."
+        - - "Tu veux savoir pourquoi je grogne tout le temps ?"
+          - "Parce que si j'arrête de grogner, je vais commencer à vous apprécier. Et ça, c'est dangereux pour un forgeron."
+
+    coup:
+      commun:
+        - "Tu frappes comme tu forges, gamin : mal."
+        - "Recommence et je te ferre comme un cheval."
+        - "Hmpf. J'ai connu des enclumes plus douées que toi."
+
+    sans-quete:
+      commun:
+        - "Pas de travail pour l'instant. Reviens quand j'en aurai."
+
+  # ─────────────────────────────────────────────────────────────
+  #  ORVIN LE MARCHAND AMBULANT — passe certains matins à partir du chapitre 2. Bavard, roublard.
+  # ─────────────────────────────────────────────────────────────
+  marchand:
+    nom: "Orvin"
+    titre: "<#e6c46a>le marchand ambulant"
+    couleur: "#f2c94c"
+    couleur-texte: "#fdf3d1"
+    son: "minecraft:entity.wandering_trader.ambient"
+    chapitre-min: 2
+    apparence:
+      texture: "entity/player/wide/sunny"
+      modele: wide
+    equipement:
+      main: { objet: BUNDLE }
+      secondaire: { objet: EMERALD }
+      tete: { objet: LEATHER_HELMET, couleur: "#7a4b1e", garniture: { motif: wild, materiau: gold } }
+      torse: { objet: LEATHER_CHESTPLATE, couleur: "#2f6b4f" }
+      jambes: { objet: LEATHER_LEGGINGS, couleur: "#c9a25e" }
+      pieds: { objet: LEATHER_BOOTS, couleur: "#5a3a1a" }
+    repli-villageois: { profession: leatherworker, type: savanna }
+
+    salutations:
+      commun:
+        - "Ah ! Un client ! Non, mieux : un AMI ! Les amis paient le même prix, mais avec le sourire."
+        - "Approche, approche ! Tout ce que tu vois est à vendre. Sauf mon chapeau. Quoique…"
+        - "Bienvenue au bric-à-brac d'Orvin, le seul commerce de Valbrume qui traverse la Brume !"
+        - "Tu as l'œil d'un connaisseur, <joueur>. Ou la faim d'un affamé. Dans les deux cas, j'ai ce qu'il te faut."
+
+    parler:
+      commun:
+        - - "Comment je traverse la Brume ? Ah ! Secret de métier, l'ami."
+          - "Disons simplement que la Brume dévore les souvenirs… et que moi, je n'ai jamais rien eu de très mémorable."
+        - - "Ces pousses viennent de très loin. De là où la Brume n'est pas encore passée… ou d'où elle est déjà repartie."
+          - "Plante-les avec amour. Ou avec une pelle. L'amour, c'est en option."
+        - - "Bram prétend que je lui ai volé son marteau."
+          - "Je l'ai EMPRUNTÉ. Pendant dix ans. Nuance."
+        - - "Un jour, j'ai vendu un seau de lave à un golem de neige."
+          - "Je ne suis pas fier. Mais je ne regrette pas non plus."
+        - - "Les émeraudes, c'est bien. Le fer, c'est bien aussi. Mais ce que je préfère, c'est quand un client revient."
+          - "Ça veut dire qu'il a survécu. C'est excellent pour les affaires."
+      4:
+        - - "Des potions de résistance au feu ! Pour les Terres Brûlées ! Testées et approuvées par… euh… par quelqu'un, sûrement."
+      5:
+        - - "On dit que vous allez affronter l'Ombre Ailée."
+          - "Si vous gagnez, je vous fais une remise. Si vous perdez… bon, on n'en parlera plus."
+
+    histoire:
+      commun:
+        - - "Mon histoire ? Elle est longue, glorieuse et à moitié inventée. Laquelle des deux moitiés veux-tu ?"
+          - "Bon. J'étais marchand avant la Brume, je suis marchand pendant, et je serai marchand après. Les malheurs passent, les clients restent."
+        - - "La vérité ? J'ai perdu ma charrette, ma mule et mon associé dans la Brume."
+          - "La charrette, je l'ai remplacée. La mule aussi. L'associé… Il s'appelait Aldric, figure-toi. Pas CE Aldric-là. Un autre. Enfin… je crois."
+        - - "Ce que je fais vraiment, en traversant la Brume ?"
+          - "Je ramasse ce qu'elle a laissé derrière elle. Des graines, des pousses, des souvenirs de jardins. Et je les rapporte à ceux qui peuvent encore planter."
+          - "Ne le répète à personne : ça ruinerait ma réputation de crapule."
+
+    coup:
+      commun:
+        - "Holà ! La marchandise, on la paie, on ne la frappe pas !"
+        - "Aïe ! Ça, c'est une remise en moins."
+
+    sans-quete:
+      commun:
+        - "Des quêtes ? Moi, je ne donne que des bonnes affaires, l'ami !"
+
+# ═══════════════════════════════════════════════════════════════
+#  Réactions des Gardiens aux grands moments (diffusées à tous)
+# ═══════════════════════════════════════════════════════════════
+reactions:
+  chapitre:
+    2:
+      - { pnj: oracle, texte: "Le Cœur bat plus fort ! Sentez-vous cette chaleur ? Une forge, quelque part, vient de se rallumer." }
+      - { pnj: forgeron, texte: "Hmpf. Vous avez fait du bruit, là-haut. Je suis descendu voir. … Ma forge est à vous. Ne touchez à rien." }
+      - { pnj: eclaireuse, texte: "BRAM ! Tu es vivant ! … Il fait semblant de ne pas m'entendre. C'est bien lui." }
+    3:
+      - { pnj: oracle, texte: "Le Cœur se souvient des profondeurs. Ce qui dort sous la pierre vous attend." }
+      - { pnj: forgeron, texte: "Les Profondeurs. Enfin du travail sérieux. Prenez des torches. Beaucoup de torches." }
+      - { pnj: eclaireuse, texte: "Les grottes ! J'appelle la première galerie ! … Vous m'avez entendue ? Je l'ai appelée !" }
+    4:
+      - { pnj: oracle, texte: "Le verre noir répond au Cœur : les portails peuvent s'allumer. Les Terres Brûlées vous attendent… et elles ont faim." }
+      - { pnj: eclaireuse, texte: "Un endroit où la Brume ne va pas ? J'y cours ! … Avec une potion. Promis, Bram." }
+      - { pnj: forgeron, texte: "Prenez de l'or. Ne demandez pas pourquoi. Prenez-en." }
+    5:
+      - { pnj: oracle, texte: "Le Sceau s'est ouvert. L'ancien portail attend ses douze yeux. Ce que nous avons commencé ensemble, finissons-le ensemble." }
+      - { pnj: forgeron, texte: "J'ai affûté tout ce qui pouvait l'être. Revenez entiers. C'est un ordre." }
+      - { pnj: eclaireuse, texte: "Dernière ligne droite, les marmottes ! Après ça, je veux une fête. Une vraie. Avec des gâteaux." }
+  victoire:
+    - { pnj: oracle, texte: "Regardez… La Brume se dissipe. Valbrume respire. Vos noms resteront gravés ici, à jamais." }
+    - { pnj: eclaireuse, texte: "On l'a fait ! ON L'A FAIT ! Je savais que vous y arriveriez ! … Bon, j'espérais très fort." }
+    - { pnj: forgeron, texte: "Hmpf. … Bien joué, gamins. Bien joué." }
+    - { pnj: marchand, texte: "La nouvelle a déjà fait le tour de Valbrume ! Pour fêter ça, tout est à moitié prix ! … Non, je plaisante. Mais le cœur y est." }
