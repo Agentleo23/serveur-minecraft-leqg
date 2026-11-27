@@ -1,16 +1,96 @@
 package fr.leqg.progression;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.GameState;
+import fr.leqg.core.ItemSpec;
+import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
+import fr.leqg.core.Msg;
+import fr.leqg.core.Sanctuary;
+import fr.leqg.core.event.ChapterChangeEvent;
+import fr.leqg.core.event.ChunkUnlockEvent;
+import fr.leqg.core.event.RequestCompleteEvent;
+import fr.leqg.core.event.VictoryEvent;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.inventory.Book;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
+import org.bukkit.GameRules;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.boss.DragonBattle;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionType;
+import org.bukkit.scheduler.BukkitTask;
+import org.jetbrains.annotations.Nullable;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.logging.Level;
 
 /**
- * Module "progression" : Sanctuaire, Cœur, offrandes, chapitres, HUD, victoire (STUB — à implémenter).
- * Voir docs/dev/SPEC.md §Progression.
+ * Module « progression » : Sanctuaire, Cœur et offrandes, chapitres et rites, HUD, journal, victoire.
+ * Voir docs/dev/SPEC.md §5.
+ *
+ * <p>Tout se passe sur le thread principal. L'état propre au module (offrande en cours, préférences
+ * d'affichage, récompenses en attente) est sauvegardé dans la section « modules.progression » de data.yml.</p>
  */
 public final class ProgressionModule implements Module {
 
+    static final String ROLE_FIREWORK = "feu:victoire";
+    private static final String[] ROMAN = {"", "I", "II", "III", "IV", "V"};
+
     private final LeqgPlugin plugin;
+    private final Random random = new Random();
+
+    private ChaptersConfig config;
+    private SanctuaryBuilder builder;
+    private Hud hud;
+    private Displays displays;
+
+    private ConfigurationSection savedData = new MemoryConfiguration();
+    /** Préférences /hud lues au chargement, appliquées dès que le Hud existe. */
+    private @Nullable ConfigurationSection hudPrefsToRestore;
+    private @Nullable Offering current;
+    private int completedInChapter;
+    private long completedTotal;
+    private final Set<UUID> knownPlayers = new HashSet<>();
+    private final Map<UUID, List<String>> pendingRewards = new HashMap<>();
+
+    private final List<BukkitTask> tasks = new ArrayList<>();
+    private final Set<BukkitTask> oneShots = new HashSet<>();
+    private final Map<UUID, Boolean> dragonKilledSeen = new HashMap<>();
+    private boolean hudDirty = true;
+    private boolean enabled;
 
     public ProgressionModule(LeqgPlugin plugin) {
         this.plugin = plugin;
@@ -21,23 +101,1222 @@ public final class ProgressionModule implements Module {
         return "progression";
     }
 
+    // ════════════════════════════════════════════════════════════
+    //  Cycle de vie
+    // ════════════════════════════════════════════════════════════
+
     @Override
-    public void enable() {
-        // TODO
+    public void load(ConfigurationSection data) {
+        this.savedData = data;
     }
 
-    /** Ouvre le menu du Cœur (offrandes) pour ce joueur. */
+    @Override
+    public void enable() {
+        config = loadConfig();
+        builder = new SanctuaryBuilder(plugin.getLogger());
+        hud = new Hud(plugin.getLogger());
+        displays = new Displays(plugin);
+
+        readSavedData();
+
+        if (!plugin.state().isSanctuaryBuilt()) {
+            firstBuild();
+        } else if (plugin.state().getChapter() >= GameState.MAX_CHAPTER) {
+            ensureSealOpen();
+        }
+
+        if (current == null || current.chapter() != plugin.state().getChapter() || current.isComplete()) {
+            if (current != null && current.chapter() != plugin.state().getChapter()) {
+                plugin.getLogger().info("Le chapitre a changé hors du jeu : nouvelle offrande générée.");
+                completedInChapter = 0;
+            }
+            ChaptersConfig.ChapterDef ch = config.chapter(plugin.state().getChapter());
+            current = generate(plugin.state().getChapter(), ch.hasRite() && completedInChapter >= ch.quota());
+        }
+
+        var pm = plugin.getServer().getPluginManager();
+        pm.registerEvents(new ProgressionListener(plugin, this), plugin);
+        pm.registerEvents(new SanctuaryProtection(plugin), plugin);
+        ProgressionCommands.register(plugin, this);
+
+        applyHudSettings();
+        hud.start();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            knownPlayers.add(p.getUniqueId());
+            hud.attach(p);
+        }
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getEnvironment() == World.Environment.THE_END && w.getEnderDragonBattle() != null) {
+                dragonKilledSeen.put(w.getUID(), w.getEnderDragonBattle().hasBeenPreviouslyKilled());
+            }
+        }
+
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            if (hudDirty) {
+                hudDirty = false;
+                safely("rafraîchissement du HUD", this::applyHud);
+            }
+        }, 20L, 10L));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            hudDirty = true; // joueurs en ligne, Lueurs dépensées ailleurs...
+            safely("affichages du Sanctuaire", displays::ensure);
+        }, 40L, 40L));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> safely("rotation du Cœur", displays::rotate),
+                25L, Displays.rotatePeriodTicks()));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> safely("surveillance du Dragon", this::pollDragon),
+                100L, 100L));
+        enabled = true;
+    }
+
+    @Override
+    public void disable() {
+        enabled = false;
+        for (BukkitTask t : tasks) {
+            t.cancel();
+        }
+        tasks.clear();
+        for (BukkitTask t : oneShots) {
+            t.cancel();
+        }
+        oneShots.clear();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof CoeurMenu) {
+                p.closeInventory();
+            }
+        }
+        if (displays != null) {
+            displays.removeAll();
+        }
+        if (hud != null) {
+            hud.stop();
+        }
+    }
+
+    @Override
+    public void reload() {
+        config = loadConfig();
+        applyHudSettings();
+        hud.stop();
+        hud.start();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            hud.attach(p);
+        }
+        refreshHud();
+        refreshMenus();
+    }
+
+    @Override
+    public void save(ConfigurationSection data) {
+        // Après « /leqg reset confirmer », le Sanctuaire est marqué non construit jusqu'au redémarrage :
+        // on n'écrit alors pas l'avancement (offrande, compteurs), pour repartir vraiment de zéro.
+        boolean resetPending = enabled && !plugin.state().isSanctuaryBuilt();
+        if (current != null && !resetPending) {
+            current.save(data.createSection("offrande"));
+        }
+        data.set("offrandes-terminees", resetPending ? 0 : completedInChapter);
+        data.set("offrandes-total", resetPending ? 0 : completedTotal);
+        if (hud != null) {
+            data.set("hud.barre-masquee", hud.hiddenBar().stream().map(UUID::toString).sorted().toList());
+            data.set("hud.tableau-masque", hud.hiddenBoard().stream().map(UUID::toString).sorted().toList());
+        }
+        data.set("joueurs-connus", knownPlayers.stream().map(UUID::toString).sorted().toList());
+        ConfigurationSection pr = data.createSection("recompenses-en-attente");
+        for (Map.Entry<UUID, List<String>> e : pendingRewards.entrySet()) {
+            if (!e.getValue().isEmpty() && !resetPending) {
+                pr.set(e.getKey().toString(), new ArrayList<>(e.getValue()));
+            }
+        }
+    }
+
+    private void readSavedData() {
+        ConfigurationSection d = savedData;
+        current = Offering.load(d.getConfigurationSection("offrande"), plugin.getLogger());
+        completedInChapter = Math.max(0, d.getInt("offrandes-terminees", 0));
+        completedTotal = Math.max(0, d.getLong("offrandes-total", 0));
+        knownPlayers.clear();
+        knownPlayers.addAll(uuids(d.getStringList("joueurs-connus")));
+        pendingRewards.clear();
+        ConfigurationSection pr = d.getConfigurationSection("recompenses-en-attente");
+        if (pr != null) {
+            for (String k : pr.getKeys(false)) {
+                uuids(List.of(k)).forEach(id -> pendingRewards.put(id, new ArrayList<>(pr.getStringList(k))));
+            }
+        }
+        // les préférences HUD sont relues après la création du Hud
+        hudPrefsToRestore = d;
+    }
+
+    private void applyHudSettings() {
+        ChaptersConfig.Settings s = config.settings();
+        hud.configure(s.hudBar(), s.hudSidebar(), s.hudTab());
+        if (hudPrefsToRestore != null) {
+            hud.hiddenBar().addAll(uuids(hudPrefsToRestore.getStringList("hud.barre-masquee")));
+            hud.hiddenBoard().addAll(uuids(hudPrefsToRestore.getStringList("hud.tableau-masque")));
+            hudPrefsToRestore = null;
+        }
+    }
+
+    private static List<UUID> uuids(List<String> raw) {
+        List<UUID> out = new ArrayList<>();
+        for (String s : raw) {
+            try {
+                out.add(UUID.fromString(s.trim()));
+            } catch (IllegalArgumentException ignored) {
+                // entrée invalide ignorée
+            }
+        }
+        return out;
+    }
+
+    private ChaptersConfig loadConfig() {
+        var yml = plugin.loadModuleConfig("chapitres.yml");
+        ChaptersConfig cfg = ChaptersConfig.load(yml, plugin.getLogger(),
+                spec -> ItemSpec.tryParse(spec, plugin.getLogger(), "chapitres.yml") != null);
+        int entries = 0;
+        for (int n = GameState.MIN_CHAPTER; n <= GameState.MAX_CHAPTER; n++) {
+            entries += cfg.chapter(n).pool().size();
+        }
+        plugin.getLogger().info("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes.");
+        return cfg;
+    }
+
+    ChaptersConfig config() {
+        return config;
+    }
+
+    SanctuaryBuilder builder() {
+        return builder;
+    }
+
+    Hud hud() {
+        return hud;
+    }
+
+    Displays displays() {
+        return displays;
+    }
+
+    /** Exécute une tâche en journalisant (sans planter la tâche répétitive) une éventuelle erreur. */
+    private void safely(String what, Runnable r) {
+        try {
+            r.run();
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Erreur (" + what + ")", e);
+        }
+    }
+
+    /** Tâche différée suivie (annulée à l'arrêt du module). */
+    void later(long ticks, Runnable r) {
+        if (!plugin.isEnabled()) {
+            return;
+        }
+        BukkitTask[] holder = new BukkitTask[1];
+        holder[0] = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            oneShots.remove(holder[0]);
+            safely("tâche différée", r);
+        }, Math.max(1, ticks));
+        oneShots.add(holder[0]);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le Sanctuaire
+    // ════════════════════════════════════════════════════════════
+
+    private void firstBuild() {
+        World world = plugin.brume().overworld();
+        ChaptersConfig.Settings s = config.settings();
+        long t0 = System.currentTimeMillis();
+        plugin.getLogger().info("Premier démarrage : recherche d'un emplacement pour le Sanctuaire…");
+        SanctuaryBuilder.Site site = builder.findSite(world, s);
+        int floorY = builder.computeFloorY(world, site.x(), site.z());
+        plugin.getLogger().info("Emplacement retenu : " + site.x() + " " + floorY + " " + site.z() + " (biome " + site.biome()
+                + ", note " + String.format(java.util.Locale.ROOT, "%.1f", site.score()) + ", " + site.evaluated()
+                + " emplacement(s) examiné(s), " + (System.currentTimeMillis() - t0) + " ms)");
+        builder.build(world, site.x(), floorY, site.z(),
+                new SanctuaryBuilder.Options(s.blendWidth(), s.clearHeight(), true, s.fellTrees()),
+                plugin.state().getChapter() >= GameState.MAX_CHAPTER);
+        installSanctuary(world, site.x(), floorY, site.z());
+    }
+
+    /** Enregistre le Sanctuaire, règle le spawn, les gamerules et libère la zone de départ. */
+    private void installSanctuary(World world, int x, int floorY, int z) {
+        plugin.state().setSanctuary(world.getName(), x, floorY, z);
+        Location spawn = plugin.sanctuary().spawn();
+        world.setSpawnLocation(spawn);
+        world.setGameRule(GameRules.RESPAWN_RADIUS, 0);
+        world.setGameRule(GameRules.PLAYERS_SLEEPING_PERCENTAGE, config.settings().sleepPercentage());
+        int n = plugin.brume().unlockSquare(plugin.sanctuary().centerChunkX(), plugin.sanctuary().centerChunkZ(),
+                config.settings().startRadius(), null, ChunkUnlockEvent.Cause.START);
+        plugin.state().save(false);
+        plugin.getLogger().info("Sanctuaire prêt : spawn en " + spawn.getBlockX() + " " + spawn.getBlockY() + " "
+                + spawn.getBlockZ() + ", " + n + " chunk(s) libéré(s) au départ.");
+    }
+
+    /** Reconstruit le Sanctuaire sur place (sans retoucher le terrain autour). */
+    String rebuildSanctuary() {
+        Sanctuary s = plugin.sanctuary();
+        ChaptersConfig.Settings st = config.settings();
+        String summary = builder.build(s.world(), s.centerX(), s.floorY(), s.centerZ(),
+                new SanctuaryBuilder.Options(0, st.clearHeight(), false, false),
+                plugin.state().getChapter() >= GameState.MAX_CHAPTER);
+        displays.removeAll();
+        refreshHud();
+        return summary;
+    }
+
+    /** Déplace le Sanctuaire à cette position (le joueur se tient sur le futur sol). */
+    String moveSanctuary(Location at) {
+        World w = at.getWorld();
+        int x = at.getBlockX();
+        int z = at.getBlockZ();
+        int floorY = at.getBlockY() - 1;
+        ChaptersConfig.Settings st = config.settings();
+        displays.removeAll();
+        String summary = builder.build(w, x, floorY, z,
+                new SanctuaryBuilder.Options(st.blendWidth(), st.clearHeight(), true, false),
+                plugin.state().getChapter() >= GameState.MAX_CHAPTER);
+        installSanctuary(w, x, floorY, z);
+        refreshHud();
+        return summary;
+    }
+
+    /** Au chapitre 5 : s'assure que les 12 cadres sont là (ex. après une mise à jour). */
+    void ensureSealOpen() {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt()) {
+            return;
+        }
+        int placed = builder.openSeal(s.world(), s.centerX(), s.floorY(), s.centerZ());
+        if (placed > 0) {
+            plugin.getLogger().info("Sceau du Sanctuaire ouvert : " + placed + " cadre(s) de portail de l'End posé(s).");
+        }
+    }
+
+    void closeSeal() {
+        Sanctuary s = plugin.sanctuary();
+        if (s.isBuilt()) {
+            builder.closeSeal(s.world(), s.centerX(), s.floorY(), s.centerZ());
+        }
+    }
+
+    /** true si le Sceau est ouvert (12 cadres en place). */
+    public boolean isSealOpen() {
+        Sanctuary s = plugin.sanctuary();
+        return s.isBuilt() && builder.isSealOpen(s.world(), s.centerX(), s.floorY(), s.centerZ());
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  API publique (contrat avec les autres modules)
+    // ════════════════════════════════════════════════════════════
+
+    /** Ouvre le menu du Cœur (offrandes) pour ce joueur. Appelé aussi par d'autres modules. */
     public void openCoeurMenu(Player player) {
-        // TODO
+        if (!enabled || player == null || !player.isOnline()) {
+            return;
+        }
+        CoeurMenu menu = new CoeurMenu(this, player);
+        player.openInventory(menu.getInventory());
+        player.playSound(player, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.7f, 1.2f);
     }
 
     /** Nom affiché d'un chapitre (ex. "L'Éveil"). */
     public String chapterName(int chapter) {
-        return "Chapitre " + chapter;
+        return config == null ? "Chapitre " + chapter : config.chapter(chapter).name();
     }
 
-    /** Demande un rafraîchissement du HUD (barre de boss, tableau latéral, affichage du Cœur). */
+    /** Sous-titre d'un chapitre (ex. "Le fer chante de nouveau sous le marteau"). */
+    public String chapterSubtitle(int chapter) {
+        return config == null ? "" : config.chapter(chapter).subtitle();
+    }
+
+    /** Demande un rafraîchissement du HUD (barre de boss, tableau latéral, affichages du Cœur). */
     public void refreshHud() {
-        // TODO
+        hudDirty = true;
+    }
+
+    /** Passe au chapitre suivant avec toute la mise en scène. @return false si déjà au dernier chapitre */
+    public boolean advanceChapter() {
+        return setChapter(plugin.state().getChapter() + 1, false);
+    }
+
+    /**
+     * Change de chapitre (admin, ou fin de rite). Génère la première offrande du chapitre, ouvre ou
+     * referme le Sceau, déclenche {@link ChapterChangeEvent}. {@code silent} = sans titres ni récit.
+     *
+     * @return false si le chapitre demandé est déjà le chapitre courant
+     */
+    public boolean setChapter(int chapter, boolean silent) {
+        return changeChapter(chapter, silent, 0);
+    }
+
+    /** Changement de chapitre immédiat ; seule la mise en scène est différée de {@code ceremonyDelay} ticks. */
+    private boolean changeChapter(int chapter, boolean silent, long ceremonyDelay) {
+        int old = plugin.state().getChapter();
+        int target = GameState.clampChapter(chapter);
+        if (target == old) {
+            return false;
+        }
+        plugin.state().setChapterRaw(target);
+        completedInChapter = 0;
+        current = generate(target, false);
+        if (target >= GameState.MAX_CHAPTER) {
+            ensureSealOpen();
+        } else if (old >= GameState.MAX_CHAPTER) {
+            closeSeal();
+        }
+        plugin.state().markDirty();
+        Bukkit.getPluginManager().callEvent(new ChapterChangeEvent(old, target, silent));
+        if (!silent) {
+            if (ceremonyDelay > 0) {
+                later(ceremonyDelay, () -> chapterCeremony(target));
+            } else {
+                chapterCeremony(target);
+            }
+        }
+        plugin.getLogger().info("Chapitre " + old + " → " + target + (silent ? " (silencieux)" : "") + ".");
+        refreshHud();
+        refreshMenus();
+        return true;
+    }
+
+    /** Progression (0..1) de l'offrande en cours. */
+    public double currentOfferingProgress() {
+        return current == null ? 0 : current.progress();
+    }
+
+    /** true si l'offrande en cours est le rite de fin de chapitre. */
+    public boolean isRiteActive() {
+        return current != null && current.isRite();
+    }
+
+    /** Offrandes remplies dans le chapitre courant. */
+    public int offeringsCompletedInChapter() {
+        return completedInChapter;
+    }
+
+    /** Nombre d'offrandes à remplir avant le rite (0 = offrandes bonus illimitées). */
+    public int offeringQuota() {
+        return config.chapter(plugin.state().getChapter()).quota();
+    }
+
+    /** Résumé lisible de l'offrande en cours (ex. pour un PNJ) : « 12/32 Bûches, 3/8 Laine ». */
+    public Component currentOfferingSummary() {
+        if (current == null) {
+            return Component.text("—");
+        }
+        List<Component> parts = new ArrayList<>();
+        for (Offering.Line l : current.lines()) {
+            parts.add(Component.text(l.deposited() + "/" + l.required() + " ", l.complete() ? NamedTextColor.GREEN : NamedTextColor.WHITE)
+                    .append(l.item().displayName()));
+        }
+        return Component.join(JoinConfiguration.separator(Component.text(", ", NamedTextColor.GRAY)), parts);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Offrandes
+    // ════════════════════════════════════════════════════════════
+
+    @Nullable Offering current() {
+        return current;
+    }
+
+    /** Génère une offrande (ou le rite) pour un chapitre. */
+    Offering generate(int chapter, boolean rite) {
+        ChaptersConfig.ChapterDef ch = config.chapter(chapter);
+        ChaptersConfig.Settings s = config.settings();
+        double mult = plugin.state().effectiveCostMultiplier();
+        List<OffrandeGenerator.Line> drawn = rite && ch.rite() != null
+                ? OffrandeGenerator.fixedList(ch.rite().items(), mult, s.globalMax())
+                : OffrandeGenerator.draw(ch.pool(), ch.minItems(), ch.maxItems(), mult, s.variation(), s.globalMax(), random);
+        return new Offering(chapter, rite && ch.rite() != null, toLines(drawn), 0);
+    }
+
+    private List<Offering.Line> toLines(List<OffrandeGenerator.Line> drawn) {
+        List<Offering.Line> lines = new ArrayList<>();
+        for (OffrandeGenerator.Line d : drawn) {
+            ItemSpec spec = ItemSpec.tryParse(d.spec(), plugin.getLogger(), "offrande");
+            if (spec != null) {
+                lines.add(new Offering.Line(d.spec(), spec, d.required(), d.points(), 0));
+            }
+        }
+        if (lines.isEmpty()) {
+            lines.add(new Offering.Line("COBBLESTONE", ItemSpec.parse("COBBLESTONE"), 32, 1, 0));
+        }
+        return lines;
+    }
+
+    /** Distance max au Cœur pour déposer, au carré. */
+    boolean isNearCoeur(Player p) {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt() || !p.getWorld().equals(s.world())) {
+            return false;
+        }
+        double d = config.settings().depositDistance();
+        Location c = s.coeurBlock().getLocation().add(0.5, 0.5, 0.5);
+        return p.getLocation().distanceSquared(c) <= d * d;
+    }
+
+    /**
+     * Dépose au Cœur tout ce qui sert (ou seulement la ligne {@code onlyLine} si ≥ 0).
+     *
+     * @return nombre d'objets déposés
+     */
+    int deposit(Player p, int onlyLine) {
+        if (plugin.state().isVictory()) {
+            plugin.msg().send(p, "<gray>Le Cœur brille de tout son éclat : il n'a plus besoin d'offrandes. Merci, Éveillé !");
+            return 0;
+        }
+        if (!isNearCoeur(p)) {
+            plugin.msg().send(p, "<red>Approche-toi du Cœur (moins de <d> blocs) pour lui faire une offrande.",
+                    Msg.p("d", (int) config.settings().depositDistance()));
+            p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.6f);
+            return 0;
+        }
+        Offering off = current;
+        if (off == null) {
+            return 0;
+        }
+        List<Component> parts = new ArrayList<>();
+        int total = 0;
+        int points = 0;
+        List<Offering.Line> lines = off.lines();
+        for (int i = 0; i < lines.size(); i++) {
+            Offering.Line l = lines.get(i);
+            if ((onlyLine >= 0 && i != onlyLine) || l.complete()) {
+                continue;
+            }
+            int taken = l.item().take(p.getInventory(), l.remaining());
+            if (taken <= 0) {
+                continue;
+            }
+            l.add(taken);
+            total += taken;
+            points += taken * l.points();
+            parts.add(Component.text(taken + " × ", NamedTextColor.WHITE).append(l.item().displayName().color(NamedTextColor.WHITE)));
+        }
+        if (total == 0) {
+            plugin.msg().send(p, onlyLine >= 0
+                    ? "<gray>Tu n'as pas cet objet sur toi."
+                    : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(les objets doivent être dans ton inventaire)");
+            p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
+            return 0;
+        }
+        plugin.state().addContribution(p.getUniqueId(), p.getName(), points);
+        plugin.state().markDirty();
+        Component list = Component.join(JoinConfiguration.separator(Component.text(", ", NamedTextColor.GRAY)), parts);
+        plugin.msg().send(p, "<light_purple>✦</light_purple> Le Cœur accepte ton offrande : <list> <dark_gray>(+<pts> point<s> de contribution)",
+                Msg.c("list", list), Msg.p("pts", points), Msg.p("s", points >= 2 ? "s" : ""));
+        if (config.settings().announceDeposits()) {
+            Component c = plugin.msg().prefix().append(Msg.mm("<gray><name> a offert <list> au Cœur.",
+                    Msg.p("name", p.getName()), Msg.c("list", list)));
+            for (Player other : Bukkit.getOnlinePlayers()) {
+                if (!other.equals(p)) {
+                    other.sendMessage(c);
+                }
+            }
+            Bukkit.getConsoleSender().sendMessage(c);
+        }
+        p.playSound(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.5f);
+        p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
+        coeurParticles(Particle.END_ROD, 24);
+        if (off.isComplete()) {
+            completeCurrent(p, true);
+        }
+        refreshHud();
+        refreshMenus();
+        return total;
+    }
+
+    /**
+     * Relance l'offrande : les objets non entamés sont remplacés. Limité par offrande ; pas pour le rite.
+     *
+     * @param admin true = commande admin (pas de limite, pas de distance)
+     */
+    boolean reroll(@Nullable Player p, boolean admin) {
+        Offering off = current;
+        if (off == null) {
+            return false;
+        }
+        if (admin) {
+            // admin : offrande entièrement neuve (le rite garde sa liste, quantités recalculées)
+            current = generate(off.chapter(), off.isRite());
+            plugin.state().markDirty();
+            refreshHud();
+            refreshMenus();
+            return true;
+        }
+        if (p == null || plugin.state().isVictory()) {
+            return false;
+        }
+        if (off.isRite()) {
+            plugin.msg().send(p, "<gray>Le Rite ne se relance pas : c'est l'offrande finale du chapitre.");
+            return false;
+        }
+        if (!isNearCoeur(p)) {
+            plugin.msg().send(p, "<red>Approche-toi du Cœur pour relancer l'offrande.");
+            return false;
+        }
+        if (off.rerolls() >= config.settings().rerollsPerOffering()) {
+            plugin.msg().send(p, "<gray>Cette offrande a déjà été relancée autant que possible.");
+            return false;
+        }
+        if (off.untouchedCount() == 0) {
+            plugin.msg().send(p, "<gray>Tous les objets sont déjà entamés : rien à relancer.");
+            return false;
+        }
+        ChaptersConfig.ChapterDef ch = config.chapter(off.chapter());
+        ChaptersConfig.Settings s = config.settings();
+        // Objets conservés (déjà entamés) et leurs groupes : jamais tirés de nouveau.
+        // On évite aussi, si possible, de retirer les objets qu'on remplace (pour varier).
+        Set<String> kept = new HashSet<>();
+        Set<String> replaced = new HashSet<>();
+        for (Offering.Line l : off.lines()) {
+            (l.deposited() > 0 ? kept : replaced).add(OffrandeGenerator.normalize(l.spec()));
+        }
+        Set<String> keptGroups = new HashSet<>();
+        for (PoolEntry e : ch.pool()) {
+            if (e.group() != null && kept.contains(OffrandeGenerator.normalize(e.spec()))) {
+                keptGroups.add(e.group());
+            }
+        }
+        List<PoolEntry> allowed = new ArrayList<>();
+        List<PoolEntry> fresh = new ArrayList<>();
+        for (PoolEntry e : ch.pool()) {
+            String key = OffrandeGenerator.normalize(e.spec());
+            if (kept.contains(key) || (e.group() != null && keptGroups.contains(e.group()))) {
+                continue;
+            }
+            allowed.add(e);
+            if (!replaced.contains(key)) {
+                fresh.add(e);
+            }
+        }
+        int n = off.untouchedCount();
+        List<PoolEntry> pool = fresh.size() >= n ? fresh : allowed; // pool trop petit : on reprend les mêmes
+        List<OffrandeGenerator.Line> drawn = OffrandeGenerator.draw(pool, n, n, plugin.state().effectiveCostMultiplier(),
+                s.variation(), s.globalMax(), random);
+        if (drawn.isEmpty()) {
+            plugin.msg().send(p, "<gray>Le Cœur n'a rien d'autre à demander pour l'instant.");
+            return false;
+        }
+        off.replaceUntouched(toLines(drawn));
+        off.incrementRerolls();
+        plugin.state().markDirty();
+        plugin.msg().broadcast("<gray><name> a relancé l'offrande. Le Cœur réclame désormais : <list>",
+                Msg.p("name", p.getName()), Msg.c("list", currentOfferingSummary()));
+        p.playSound(p, Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.9f);
+        refreshHud();
+        refreshMenus();
+        return true;
+    }
+
+    /**
+     * L'offrande en cours est remplie : Lueurs, annonce, événement, puis offrande suivante, rite ou
+     * chapitre suivant.
+     *
+     * @param grant false = passage admin sans récompense
+     */
+    void completeCurrent(@Nullable Player by, boolean grant) {
+        Offering done = current;
+        if (done == null) {
+            return;
+        }
+        int chapter = done.chapter();
+        ChaptersConfig.ChapterDef ch = config.chapter(chapter);
+        completedTotal++;
+        if (done.isRite() && ch.rite() != null) {
+            ChaptersConfig.RiteDef rite = ch.rite();
+            int l = grant ? rite.lueurs() : 0;
+            if (l > 0) {
+                plugin.state().addLueurs(l);
+            }
+            plugin.msg().broadcast("<gradient:#e0c3fc:#8ec5fc><bold><rite> accompli !</bold></gradient> <gray>Le Cœur s'illumine"
+                            + (l > 0 ? " et libère <yellow><l> Lueurs</yellow>." : "."),
+                    Msg.p("rite", rite.name()), Msg.p("l", l));
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1f);
+            }
+            if (grant) {
+                giveRiteRewards(rite);
+            }
+            Bukkit.getPluginManager().callEvent(new RequestCompleteEvent(chapter, true, l, by));
+            if (chapter < GameState.MAX_CHAPTER) {
+                // chapitre suivant tout de suite ; la mise en scène attend 3 s pour laisser lire l'annonce
+                changeChapter(chapter + 1, false, 60);
+            } else {
+                current = generate(chapter, false);
+            }
+            refreshHud();
+            return;
+        }
+
+        int l = grant ? ch.lueursPerOffering() : 0;
+        if (l > 0) {
+            plugin.state().addLueurs(l);
+        }
+        completedInChapter++;
+        plugin.msg().broadcast("<light_purple><bold>✦ Offrande remplie !</bold></light_purple> "
+                        + (l > 0 ? "<gray>Le Cœur libère <yellow><l> <lw></yellow> <dark_gray>(l'équipe en a <t>)</dark_gray>. "
+                        + "<gray>Dépensez-les sur la carte de la Brume : <yellow>/brume</yellow>" : "<gray>(sans récompense)"),
+                Msg.p("l", l), Msg.p("lw", TextUtil.plural(l, "Lueur", "Lueurs")), Msg.p("t", plugin.state().getLueurs()));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.1f);
+        }
+        coeurParticles(Particle.TOTEM_OF_UNDYING, 60);
+        Bukkit.getPluginManager().callEvent(new RequestCompleteEvent(chapter, false, l, by));
+
+        if (ch.quota() > 0 && completedInChapter >= ch.quota()) {
+            if (ch.hasRite()) {
+                startRite(ch);
+            } else if (chapter < GameState.MAX_CHAPTER) {
+                changeChapter(chapter + 1, false, 40); // chapitre sans rite configuré
+            } else {
+                current = generate(chapter, false);
+                announceOffering(false);
+            }
+        } else {
+            current = generate(chapter, false);
+            announceOffering(false);
+        }
+        refreshHud();
+    }
+
+    /** Passe directement au rite du chapitre courant (admin). */
+    boolean jumpToRite() {
+        ChaptersConfig.ChapterDef ch = config.chapter(plugin.state().getChapter());
+        if (!ch.hasRite()) {
+            return false;
+        }
+        completedInChapter = Math.max(completedInChapter, ch.quota());
+        startRite(ch);
+        refreshHud();
+        refreshMenus();
+        return true;
+    }
+
+    private void startRite(ChaptersConfig.ChapterDef ch) {
+        current = generate(ch.number(), true);
+        plugin.state().markDirty();
+        plugin.msg().titleAll("<light_purple><bold><rite></bold></light_purple>", "<gray>Le Cœur attend son offrande finale…",
+                10, 70, 20, Msg.p("rite", ch.rite().name()));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p, Sound.BLOCK_BELL_USE, 1f, 0.8f);
+            p.playSound(p, Sound.BLOCK_END_PORTAL_FRAME_FILL, 1f, 0.7f);
+        }
+        long delay = 30;
+        for (String line : ch.rite().announce()) {
+            later(delay, () -> Bukkit.getServer().sendMessage(Msg.mm(line)));
+            delay += 50;
+        }
+        later(delay, () -> announceOffering(true));
+    }
+
+    /** Annonce l'offrande en cours à tous, avec un lien cliquable vers le menu. */
+    void announceOffering(boolean rite) {
+        if (current == null) {
+            return;
+        }
+        Component view = Component.text("[Voir]", NamedTextColor.LIGHT_PURPLE)
+                .hoverEvent(HoverEvent.showText(Component.text("Ouvrir le menu du Cœur", NamedTextColor.GRAY)))
+                .clickEvent(ClickEvent.callback(a -> {
+                    if (a instanceof Player p) {
+                        openCoeurMenu(p);
+                    }
+                }, o -> o.uses(-1).lifetime(java.time.Duration.ofHours(6))));
+        plugin.msg().broadcast((rite ? "<light_purple>✦ Le Rite commence :</light_purple>" : "<light_purple>✦</light_purple> <gray>Le Cœur réclame une nouvelle offrande :")
+                        + " <list> <view>",
+                Msg.c("list", requestList()), Msg.c("view", view));
+    }
+
+    /** « 32 Bûches, 16 Pain » (quantités restantes). */
+    private Component requestList() {
+        List<Component> parts = new ArrayList<>();
+        if (current != null) {
+            for (Offering.Line l : current.lines()) {
+                parts.add(Component.text(l.required() + " ", NamedTextColor.WHITE).append(l.item().displayName().color(NamedTextColor.WHITE)));
+            }
+        }
+        return Component.join(JoinConfiguration.separator(Component.text(", ", NamedTextColor.GRAY)), parts);
+    }
+
+    // ── récompenses des rites ──
+
+    private void giveRiteRewards(ChaptersConfig.RiteDef rite) {
+        if (rite.rewards().isEmpty()) {
+            return;
+        }
+        Set<UUID> online = new HashSet<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            online.add(p.getUniqueId());
+            giveRewards(p, rite.rewards());
+        }
+        for (UUID id : knownPlayers) {
+            if (!online.contains(id)) {
+                pendingRewards.computeIfAbsent(id, k -> new ArrayList<>()).addAll(rite.rewards());
+            }
+        }
+        plugin.state().markDirty();
+    }
+
+    /** Remet les récompenses en attente (connexion). */
+    void deliverPending(Player p) {
+        List<String> list = pendingRewards.remove(p.getUniqueId());
+        if (list != null && !list.isEmpty()) {
+            plugin.msg().send(p, "<light_purple>✦</light_purple> <gray>Pendant ton absence, les Gardiens t'ont mis ceci de côté :");
+            giveRewards(p, list);
+            plugin.state().markDirty();
+        }
+    }
+
+    /** Un objet de récompense prêt à donner : modèle (quantité 1) + nombre d'exemplaires. */
+    private record Reward(ItemStack prototype, int amount) {
+    }
+
+    private void giveRewards(Player p, List<String> rewards) {
+        List<Component> names = new ArrayList<>();
+        for (String raw : rewards) {
+            Reward rw = rewardItem(raw);
+            if (rw == null) {
+                continue;
+            }
+            names.add(Component.text(rw.amount() + " × ", NamedTextColor.WHITE).append(rw.prototype().effectiveName()));
+            // objets non empilables (outils, potions...) : une pile par exemplaire
+            int perStack = Math.max(1, rw.prototype().getMaxStackSize());
+            for (int left = rw.amount(); left > 0; left -= perStack) {
+                ItemStack stack = rw.prototype().clone();
+                stack.setAmount(Math.min(perStack, left));
+                for (ItemStack rest : p.getInventory().addItem(stack).values()) {
+                    p.getWorld().dropItemNaturally(p.getLocation(), rest);
+                }
+            }
+        }
+        if (!names.isEmpty()) {
+            plugin.msg().send(p, "<gray>Les Gardiens te remettent : <list>",
+                    Msg.c("list", Component.join(JoinConfiguration.separator(Component.text(", ", NamedTextColor.GRAY)), names)));
+        }
+    }
+
+    private @Nullable Reward rewardItem(String raw) {
+        RewardSpec r;
+        try {
+            r = RewardSpec.parse(raw);
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("[chapitres.yml, récompense] " + e.getMessage());
+            return null;
+        }
+        Material m = Material.matchMaterial(r.material());
+        if (m == null || !m.isItem() || m.isAir()) {
+            plugin.getLogger().warning("[chapitres.yml, récompense] objet inconnu : " + r.material());
+            return null;
+        }
+        ItemStack it = ItemStack.of(m, 1);
+        if (r.potion() != null) {
+            PotionType type = RegistryAccess.registryAccess().getRegistry(RegistryKey.POTION).get(Key.key(r.potion()));
+            if (type == null) {
+                plugin.getLogger().warning("[chapitres.yml, récompense] potion inconnue : " + r.potion());
+            } else {
+                it.editMeta(PotionMeta.class, meta -> meta.setBasePotionType(type));
+            }
+        }
+        if (r.displayName() != null) {
+            it.editMeta(meta -> meta.displayName(Component.text(r.displayName(), NamedTextColor.LIGHT_PURPLE)
+                    .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false)));
+            Keys.markCustom(it);
+        }
+        return new Reward(it, r.amount());
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Mise en scène
+    // ════════════════════════════════════════════════════════════
+
+    private void chapterCeremony(int chapter) {
+        ChaptersConfig.ChapterDef ch = config.chapter(chapter);
+        plugin.msg().titleAll(ch.title(), ch.titleSub(), 20, 100, 30);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            p.playSound(p, Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.9f);
+            if (chapter >= GameState.MAX_CHAPTER) {
+                p.playSound(p, Sound.BLOCK_END_PORTAL_SPAWN, 0.8f, 1f);
+            }
+        }
+        coeurParticles(Particle.REVERSE_PORTAL, 120);
+        long delay = 50;
+        for (String line : ch.intro()) {
+            later(delay, () -> Bukkit.getServer().sendMessage(Msg.mm(line)));
+            delay += 60;
+        }
+        later(delay + 20, () -> announceOffering(false));
+    }
+
+    private void coeurParticles(Particle particle, int count) {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt()) {
+            return;
+        }
+        Location c = s.at(0.5, 2.6, -5.5);
+        if (c.getWorld() == null || !c.getWorld().isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)) {
+            return;
+        }
+        c.getWorld().spawnParticle(particle, c, count, 0.4, 0.6, 0.4, 0.05);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Victoire
+    // ════════════════════════════════════════════════════════════
+
+    private void pollDragon() {
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getEnvironment() != World.Environment.THE_END) {
+                continue;
+            }
+            DragonBattle battle = w.getEnderDragonBattle();
+            if (battle == null) {
+                continue;
+            }
+            boolean killed = battle.hasBeenPreviouslyKilled();
+            Boolean before = dragonKilledSeen.put(w.getUID(), killed);
+            if (killed && Boolean.FALSE.equals(before) && !plugin.state().isVictory()) {
+                plugin.getLogger().info("Le Dragon de l'End a été vaincu (combat terminé dans " + w.getName() + ").");
+                triggerVictory(false);
+            }
+        }
+    }
+
+    /**
+     * La victoire : la Brume se dissipe, les héros sont gravés au Sanctuaire. Sans effet si déjà gagné.
+     *
+     * @param simulated true pour /leqg victoire (mêmes effets, mention dans le journal du serveur)
+     * @return false si la victoire avait déjà eu lieu
+     */
+    public boolean triggerVictory(boolean simulated) {
+        if (plugin.state().isVictory()) {
+            return false;
+        }
+        LinkedHashSet<String> heroes = new LinkedHashSet<>();
+        for (Map.Entry<String, Integer> e : plugin.state().leaderboard()) {
+            heroes.add(e.getKey());
+        }
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getEnvironment() == World.Environment.THE_END) {
+                for (Player p : w.getPlayers()) {
+                    heroes.add(p.getName());
+                }
+            }
+        }
+        List<String> list = new ArrayList<>(heroes);
+        plugin.state().setHeroes(list);
+        plugin.state().setVictory(true);
+        plugin.brume().setEnabled(false);
+        plugin.state().save(false);
+        plugin.getLogger().info("VICTOIRE" + (simulated ? " (simulée par un admin)" : "") + " — héros : " + String.join(", ", list));
+        Bukkit.getPluginManager().callEvent(new VictoryEvent(list));
+
+        ChaptersConfig.Settings s = config.settings();
+        plugin.msg().titleAll(s.victoryTitle(), s.victorySubtitle(), 20, 140, 40);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
+            p.playSound(p, Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.2f);
+        }
+        long delay = 60;
+        for (String line : s.victoryMessages()) {
+            later(delay, () -> Bukkit.getServer().sendMessage(Msg.mm(line)));
+            delay += 70;
+        }
+        later(delay, () -> plugin.msg().broadcast("<gold>✦ Héros de Valbrume :</gold> <white><names>",
+                Msg.p("names", list.isEmpty() ? "—" : String.join(", ", list))));
+        launchFireworks(s.fireworks());
+        refreshHud();
+        refreshMenus();
+        return true;
+    }
+
+    /** Annule la victoire (admin) : la Brume revient. Les effets des autres modules ne sont pas annulés. */
+    boolean cancelVictory() {
+        if (!plugin.state().isVictory()) {
+            return false;
+        }
+        plugin.state().setVictory(false);
+        plugin.state().setHeroes(List.of());
+        plugin.brume().setEnabled(true);
+        refreshHud();
+        refreshMenus();
+        return true;
+    }
+
+    private void launchFireworks(int total) {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt() || total <= 0) {
+            return;
+        }
+        Color[] colors = {Color.fromRGB(0xE0C3FC), Color.fromRGB(0x8EC5FC), Color.fromRGB(0xFFD86B),
+                Color.fromRGB(0xFFFFFF), Color.fromRGB(0xC08CFF), Color.fromRGB(0x9BE7A6)};
+        for (int i = 0; i < total; i++) {
+            final int k = i;
+            later(40 + i * 8L, () -> {
+                Location c = s.at(0.5, 1, 0.5);
+                World w = c.getWorld();
+                if (w == null || !w.isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)
+                        || c.getNearbyPlayers(96).isEmpty()) {
+                    return;
+                }
+                double angle = k * 2.399; // angle d'or : réparti tout autour de la plateforme
+                double radius = 3 + (k % 5);
+                Location at = c.clone().add(Math.cos(angle) * radius, 0.5, Math.sin(angle) * radius);
+                w.spawn(at, Firework.class, fw -> {
+                    fw.getPersistentDataContainer().set(Keys.ENTITY_ROLE, PersistentDataType.STRING, ROLE_FIREWORK);
+                    FireworkMeta meta = fw.getFireworkMeta();
+                    meta.addEffect(FireworkEffect.builder()
+                            .with(FireworkEffect.Type.values()[k % FireworkEffect.Type.values().length])
+                            .withColor(colors[k % colors.length], colors[(k + 2) % colors.length])
+                            .withFade(colors[(k + 4) % colors.length])
+                            .trail(true).flicker(k % 2 == 0).build());
+                    meta.setPower(1 + (k % 2));
+                    fw.setFireworkMeta(meta);
+                });
+            });
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  HUD et affichages
+    // ════════════════════════════════════════════════════════════
+
+    static String roman(int chapter) {
+        return chapter >= 1 && chapter < ROMAN.length ? ROMAN[chapter] : String.valueOf(chapter);
+    }
+
+    /** Libellé court de l'étape : « Offrande 3/10 », « Le Rite de la Forge », « Offrande bonus »... */
+    String stepLabel() {
+        int chapter = plugin.state().getChapter();
+        ChaptersConfig.ChapterDef ch = config.chapter(chapter);
+        if (plugin.state().isVictory()) {
+            return "Valbrume est libérée";
+        }
+        if (current != null && current.isRite() && ch.rite() != null) {
+            return ch.rite().name();
+        }
+        if (ch.quota() <= 0) {
+            return "Offrande bonus";
+        }
+        return "Offrande " + Math.min(ch.quota(), completedInChapter + 1) + "/" + ch.quota();
+    }
+
+    private void applyHud() {
+        GameState st = plugin.state();
+        int chapter = st.getChapter();
+        ChaptersConfig.ChapterDef ch = config.chapter(chapter);
+        boolean victory = st.isVictory();
+        double progress = victory ? 1 : currentOfferingProgress();
+        int pct = TextUtil.percent(progress);
+        String color = ch.color();
+        var r = new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[]{
+                Msg.p("roman", roman(chapter)), Msg.p("name", ch.name()), Msg.p("step", stepLabel()),
+                Msg.p("pct", pct), Msg.p("lueurs", st.getLueurs()), Msg.p("chunks", plugin.brume().unlockedCount()),
+                Msg.p("online", Bukkit.getOnlinePlayers().size()), Msg.p("obj", ch.objective() == null ? "" : ch.objective())};
+
+        Component barName;
+        if (victory) {
+            barName = Msg.mm("<gold>✦ Valbrume est libérée ✦</gold> <gray>— merci, Éveillés !");
+        } else if (chapter >= GameState.MAX_CHAPTER && ch.objective() != null) {
+            barName = Msg.mm("<" + color + ">Chapitre <roman> · <name></" + color + "> <dark_gray>—</dark_gray> <light_purple><obj></light_purple> <gray>· bonus <pct> %", r);
+        } else {
+            barName = Msg.mm("<" + color + ">Chapitre <roman> · <name></" + color + "> <dark_gray>—</dark_gray> <white><step></white> <gray><pct> %", r);
+        }
+
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.empty());
+        lines.add(Msg.mm("<gray>Chapitre <white><roman></white> · <" + color + "><name>", r));
+        lines.add(Msg.mm("<yellow>✦ Lueurs : <white><lueurs>", r));
+        if (victory) {
+            lines.add(Msg.mm("<gold>❖ Valbrume libérée !"));
+        } else if (current != null && current.isRite()) {
+            lines.add(Msg.mm("<light_purple>❖ Rite : <white><pct> %", r));
+        } else if (ch.quota() <= 0) {
+            lines.add(Msg.mm("<light_purple>❖ Bonus : <white><pct> %", r));
+        } else {
+            lines.add(Msg.mm("<light_purple>❖ <step> · <white><pct> %", r));
+        }
+        lines.add(Msg.mm("<aqua>☁ Chunks libérés : <white><chunks>", r));
+        lines.add(Msg.mm("<green>☺ En ligne : <white><online>", r));
+        if (!victory && chapter >= GameState.MAX_CHAPTER && ch.objective() != null) {
+            lines.add(Msg.mm("<dark_purple>☠ Vaincre l'Ombre Ailée"));
+        }
+        lines.add(Component.text(" "));
+        lines.add(Msg.mm("<dark_gray>/coeur · /journal · /hud"));
+
+        Component header = Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG — La Brume</bold></gradient>\n<gray>Chapitre <roman> · <"
+                + color + "><name></" + color + ">\n", r);
+        Component footer = Msg.mm("\n<yellow>✦ <lueurs> " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
+                + "</yellow> <dark_gray>·</dark_gray> <aqua><chunks> chunks libérés</aqua> "
+                + "<dark_gray>·</dark_gray> " + (victory ? "<gold>Valbrume libérée</gold>" : "<light_purple><step> · <pct> %</light_purple>")
+                + "\n<dark_gray>/journal · /coeur · /classement · /brume · /hud</dark_gray>\n", r);
+
+        hud.apply(new Hud.Model(barName, (float) progress, victory ? BossBar.Color.YELLOW : ch.barColor(),
+                Msg.mm(config.settings().sidebarTitle()), lines, header, footer), Bukkit.getOnlinePlayers());
+        displays.update(coeurDisplayText(r, progress, color, victory, ch), hallText());
+    }
+
+    private Component coeurDisplayText(net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[] r, double progress,
+                                       String color, boolean victory, ChaptersConfig.ChapterDef ch) {
+        if (victory) {
+            return Msg.mm("<gradient:#ffd86b:#fff6c9><bold>✦ Le Cœur de Valbrume ✦</bold></gradient>\n"
+                    + "<gold>La Brume s'est dissipée</gold>\n<gray><i>Merci, Éveillés de LEQG</i></gray>");
+        }
+        String bar = TextUtil.bar(progress, 14, "light_purple");
+        String step = ch.quota() <= 0 && ch.objective() != null
+                ? "<light_purple>Le Sceau est ouvert</light_purple>\n<white><obj></white>\n<gray>Offrande bonus · <yellow><pct> %</yellow>"
+                : "<white><step></white> <dark_gray>·</dark_gray> <yellow><pct> %</yellow>";
+        return Msg.mm("<light_purple><bold>✦ Le Cœur de Valbrume ✦</bold></light_purple>\n"
+                + "<" + color + ">Chapitre <roman> — <name></" + color + ">\n" + step + "\n" + bar
+                + "\n<gray><i>Clic droit pour offrir</i></gray>", r);
+    }
+
+    private Component hallText() {
+        GameState st = plugin.state();
+        if (st.isVictory()) {
+            StringBuilder sb = new StringBuilder("<gradient:#ffd86b:#fff6c9><bold>✦ Hall des héros ✦</bold></gradient>\n"
+                    + "<gray><i>Ici sont gravés les noms des Éveillés\nqui ont libéré Valbrume de la Brume</i></gray>\n");
+            List<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> rs = new ArrayList<>();
+            List<String> lines = TextUtil.wrapNames(st.getHeroes(), " · ", 34);
+            for (int i = 0; i < lines.size() && i < 12; i++) {
+                sb.append("\n<white><h").append(i).append("></white>");
+                rs.add(Msg.p("h" + i, lines.get(i)));
+            }
+            String date = st.getVictoryAt() > 0
+                    ? java.time.Instant.ofEpochMilli(st.getVictoryAt()).atZone(ZoneId.systemDefault()).toLocalDate()
+                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    : LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+            sb.append("\n\n<dark_gray>— le <date> —</dark_gray>");
+            rs.add(Msg.p("date", date));
+            return Msg.mm(sb.toString(), rs.toArray(new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0]));
+        }
+        StringBuilder sb = new StringBuilder("<gold><bold>⚑ Hall des Éveillés ⚑</bold></gold>\n"
+                + "<gray><i>Les plus généreux envers le Cœur</i></gray>\n");
+        List<Map.Entry<String, Integer>> top = st.leaderboard();
+        List<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> rs = new ArrayList<>();
+        if (top.isEmpty()) {
+            sb.append("\n<gray><i>Personne n'a encore rien offert…\nsoyez les premiers !</i></gray>");
+        }
+        String[] medals = {"<#ffd700>", "<#d8d8d8>", "<#cd7f32>", "<gray>", "<gray>"};
+        for (int i = 0; i < top.size() && i < 5; i++) {
+            sb.append('\n').append(medals[i]).append(i + 1).append(".</").append(medals[i], 1, medals[i].length() - 1)
+                    .append("> <white><n").append(i).append("></white> <dark_gray>—</dark_gray> <yellow><p").append(i).append("></yellow>");
+            rs.add(Msg.p("n" + i, top.get(i).getKey()));
+            rs.add(Msg.p("p" + i, top.get(i).getValue()));
+        }
+        return Msg.mm(sb.toString(), rs.toArray(new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0]));
+    }
+
+    /** Redessine les menus du Cœur ouverts (après un dépôt, une relance...). */
+    void refreshMenus() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getOpenInventory().getTopInventory().getHolder() instanceof CoeurMenu menu) {
+                menu.render(p);
+            }
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Joueurs : connexion, journal, classement
+    // ════════════════════════════════════════════════════════════
+
+    void onJoin(Player p) {
+        boolean first = knownPlayers.add(p.getUniqueId());
+        plugin.state().markDirty();
+        hud.attach(p);
+        refreshHud();
+        later(40, () -> {
+            if (p.isOnline()) {
+                deliverPending(p);
+            }
+        });
+        if (!config.settings().welcome()) {
+            return;
+        }
+        later(70, () -> {
+            if (!p.isOnline()) {
+                return;
+            }
+            if (first) {
+                plugin.msg().send(p, "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
+                                + "<gray>Le Cœur de Valbrume compte sur toi. Tape <yellow>/journal</yellow> pour découvrir l'histoire.",
+                        Msg.p("name", p.getName()));
+            }
+            if (plugin.state().isVictory()) {
+                plugin.msg().send(p, plugin.state().getHeroes().contains(p.getName())
+                        ? "<gold>✦ Valbrume est libérée !</gold> <gray>Ton nom brille au Hall des héros, au Sanctuaire."
+                        : "<gold>✦ Valbrume est libérée !</gold> <gray>Les noms de ses héros brillent au Sanctuaire. Le monde entier est à toi !");
+                return;
+            }
+            Component view = Component.text("[Voir l'offrande]", NamedTextColor.LIGHT_PURPLE)
+                    .clickEvent(ClickEvent.callback(a -> {
+                        if (a instanceof Player pl) {
+                            openCoeurMenu(pl);
+                        }
+                    }, o -> o.uses(-1).lifetime(java.time.Duration.ofHours(1))));
+            plugin.msg().send(p, "<gray>Chapitre <white><roman> — <name></white> · <step> : <list> <view>",
+                    Msg.p("roman", roman(plugin.state().getChapter())), Msg.p("name", chapterName(plugin.state().getChapter())),
+                    Msg.p("step", stepLabel()), Msg.c("list", currentOfferingSummary()), Msg.c("view", view));
+        });
+    }
+
+    /** Ouvre le journal (livre) : pages des chapitres atteints. */
+    void openJournal(Player p) {
+        GameState st = plugin.state();
+        int chapter = st.getChapter();
+        List<Component> pages = new ArrayList<>();
+        pages.add(Msg.mm("<dark_purple><bold>Journal des\nÉveillés</bold></dark_purple>\n\n<black>Chapitre actuel :</black>\n"
+                        + "<dark_blue><roman> — <name></dark_blue>\n\n<dark_gray>Lueurs : <black><l></black>\nChunks libérés : <black><c></black>\n"
+                        + "<step> : <black><pct> %</black></dark_gray>\n\n<gray><i>Tenu par Elya l'Oracle</i></gray>",
+                Msg.p("roman", roman(chapter)), Msg.p("name", chapterName(chapter)), Msg.p("l", st.getLueurs()),
+                Msg.p("c", plugin.brume().unlockedCount()), Msg.p("step", stepLabel()),
+                Msg.p("pct", TextUtil.percent(currentOfferingProgress()))));
+        for (int n = GameState.MIN_CHAPTER; n <= chapter; n++) {
+            for (String page : config.chapter(n).journal()) {
+                pages.add(Msg.mm(page));
+            }
+        }
+        if (st.isVictory()) {
+            pages.add(Msg.mm("<gold><bold>Épilogue</bold></gold>\n\nL'Ombre Ailée est tombée. La Brume s'est retirée de Valbrume, "
+                    + "et les rivières chantent de nouveau.\n\nLes noms des héros sont gravés au Sanctuaire.\n\n<dark_purple>Merci, Éveillés.</dark_purple>"));
+        }
+        p.openBook(Book.book(Component.text("Journal des Éveillés"), Component.text("Elya l'Oracle"), pages));
+        p.playSound(p, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1f);
+    }
+
+    /** Classement des contributions (chat, lisible aussi en console). */
+    void sendLeaderboard(org.bukkit.command.CommandSender to) {
+        List<Map.Entry<String, Integer>> top = plugin.state().leaderboard();
+        plugin.msg().send(to, "<gold><bold>Classement des Éveillés</bold></gold> <dark_gray>(points de contribution au Cœur)");
+        if (top.isEmpty()) {
+            plugin.msg().raw(to, " <gray><i>Personne n'a encore rien offert au Cœur. À toi de jouer !");
+            return;
+        }
+        String[] colors = {"#ffd700", "#d8d8d8", "#cd7f32"};
+        for (int i = 0; i < top.size() && i < 10; i++) {
+            String c = i < 3 ? colors[i] : "gray";
+            plugin.msg().raw(to, " <" + c + "><rank>.</" + c + "> <white><n></white> <dark_gray>—</dark_gray> <yellow><p></yellow> <gray>point<s>",
+                    Msg.p("rank", i + 1), Msg.p("n", top.get(i).getKey()), Msg.p("p", top.get(i).getValue()),
+                    Msg.p("s", top.get(i).getValue() >= 2 ? "s" : ""));
+        }
+        if (to instanceof Player p) {
+            int mine = plugin.state().getContribution(p.getUniqueId());
+            int rank = 0;
+            for (int i = 0; i < top.size(); i++) {
+                if (top.get(i).getKey().equals(p.getName())) {
+                    rank = i + 1;
+                    break;
+                }
+            }
+            plugin.msg().raw(to, rank > 0
+                            ? " <gray>Toi : <white><r><e></white> place, <yellow><p></yellow> points."
+                            : " <gray>Toi : pas encore d'offrande. Le Cœur t'attend !",
+                    Msg.p("r", rank), Msg.p("e", rank == 1 ? "re" : "e"), Msg.p("p", mine));
+        }
+    }
+
+    long completedTotal() {
+        return completedTotal;
     }
 }

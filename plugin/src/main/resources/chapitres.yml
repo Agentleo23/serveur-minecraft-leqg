@@ -1,0 +1,420 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  LEQG — La Brume : chapitres, offrandes au Cœur, rites et réglages
+#  du module « progression ».
+#
+#  Après modification :  /leqg reload
+#  (l'offrande EN COURS n'est pas modifiée ; les changements s'appliquent
+#   aux offrandes suivantes — ou tout de suite avec /leqg requete reroll)
+#
+#  Format des textes : MiniMessage (https://docs.advntr.dev/minimessage/format).
+#  Dans les pages du journal (livre), préférer des couleurs foncées
+#  (le papier est clair) : <dark_purple>, <dark_green>, <dark_red>, <dark_blue>...
+#
+#  Objets demandés (« objet: ») :
+#    "OAK_LOG"                 un matériau précis (nom Minecraft)
+#    "#logs"                   un tag d'objets vanilla (toutes les bûches)
+#    "@nourriture"             n'importe quel aliment
+#    ...|Nom affiché           facultatif : nom montré aux joueurs
+#
+#  Entrées d'un pool :
+#    objet     : l'objet demandé
+#    quantite  : quantité de base (pour ~5 joueurs actifs). La quantité
+#                réelle = base × multiplicateur (config.yml > couts : selon
+#                le nombre de joueurs actifs, et /leqg cout), ±variation,
+#                arrondie joliment.
+#    poids     : chance relative d'être tiré (défaut 1 ; 0 = jamais)
+#    points    : points de contribution par objet déposé (défaut 1)
+#    max       : plafond de quantité pour cet objet (facultatif)
+#    groupe    : deux objets du même groupe ne sont jamais demandés
+#                ensemble (ex. « @nourriture » et « #meat »)
+#    fixe      : (rites) true = quantité jamais multipliée
+#
+#  Récompenses d'objets des rites (données à CHAQUE joueur, même hors
+#  ligne : il les reçoit à sa prochaine connexion) :
+#    "BREAD 8"                    8 pains
+#    "POTION/fire_resistance 1"   une potion (type de potion Minecraft)
+#    "GOLDEN_HELMET|Nom spécial"  objet nommé (devient un objet spécial LEQG)
+# ═══════════════════════════════════════════════════════════════════════
+
+reglages:
+  sanctuaire:
+    # Au tout premier démarrage, le Sanctuaire est construit au premier chunk
+    # (en spirale autour du spawn du monde) dont le biome est dans la liste
+    # ci-dessous et dont la surface n'est pas de l'eau.
+    rayon-recherche: 1500          # en blocs autour du spawn du monde
+    biomes-depart:
+      - plains
+      - sunflower_plains
+      - meadow
+      - forest
+      - flower_forest
+      - birch_forest
+      - old_growth_birch_forest
+      - dappled_forest
+      - cherry_grove
+      - taiga
+      - old_growth_pine_taiga
+      - old_growth_spruce_taiga
+      - savanna
+      - dark_forest
+    # Note d'un emplacement = relief (en blocs) + ½ par arbre gênant.
+    # Un emplacement dont la note est ≤ à cette valeur est accepté tout de suite ;
+    # sinon on garde le meilleur parmi les « candidats-max » premiers examinés.
+    note-acceptee: 4
+    candidats-max: 24
+    # Largeur (en blocs) du talus qui raccorde la plateforme au terrain naturel.
+    largeur-raccord: 5
+    # Hauteur dégagée (blocs d'air) au-dessus de la plateforme.
+    hauteur-degagee: 12
+    # Arbres coupés par la construction : les abattre entièrement (pas de
+    # feuillages qui flottent). Seulement au premier démarrage.
+    abattre-arbres: true
+    # Zone libérée de la Brume au départ : (2 × rayon + 1)² chunks.
+    rayon-depart: 1
+    # Gamerule players_sleeping_percentage (34 % ≈ 2 joueurs sur 6 suffisent).
+    pourcentage-sommeil: 34
+
+  offrandes:
+    # Nombre de fois qu'on peut relancer une même offrande (les objets déjà
+    # entamés sont conservés). Le rite ne se relance pas.
+    relances-par-offrande: 2
+    # Distance maximale (en blocs) du Cœur pour déposer / relancer.
+    distance-depot: 6
+    # Plafond global d'une quantité demandée.
+    quantite-max: 192
+    # Variation aléatoire des quantités (0.15 = ±15 %).
+    variation: 0.15
+    # Annoncer à tout le monde chaque dépôt (« Pseudo a offert 12 Bûches »).
+    annoncer-depots: true
+
+  hud:
+    # Valeurs par défaut (chaque joueur peut masquer avec /hud).
+    barre-de-boss: true
+    tableau-lateral: true
+    liste-des-joueurs: true
+    titre-tableau: "<gradient:#8ec5fc:#e0c3fc><bold>✦ La Brume ✦</bold></gradient>"
+
+  accueil:
+    # Petit rappel de l'offrande en cours à la connexion.
+    actif: true
+
+  victoire:
+    titre: "<gradient:#ffd86b:#fff6c9><bold>Valbrume est libérée !</bold></gradient>"
+    sous-titre: "<gray>L'Ombre Ailée est tombée. La Brume se dissipe…</gray>"
+    messages:
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Regardez… La Brume se retire. Les collines respirent, les rivières chantent de nouveau.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Aldric serait fier de vous. Là où il a échoué seul, vous avez réussi ensemble.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Vos noms sont gravés au <gold>Hall des héros</gold> du Sanctuaire. Valbrume se souviendra des <gradient:#8ec5fc:#e0c3fc>Éveillés de LEQG</gradient>.</white>"
+      - "<gray><i>Le monde entier vous est ouvert. Merci d'avoir joué — et bonne route !</i></gray>"
+    # Nombre de feux d'artifice tirés au Sanctuaire (s'il y a du monde autour).
+    feux-artifice: 40
+
+# ═══════════════════════════════════════════════════════════════════════
+#  LES CHAPITRES
+#  offrandes            : nombre d'offrandes à remplir avant le rite
+#                         (0 = offrandes « bonus » illimitées, sans rite)
+#  lueurs-par-offrande  : Lueurs gagnées par offrande remplie
+#  objets-par-offrande  : nombre d'objets différents demandés (min / max)
+# ═══════════════════════════════════════════════════════════════════════
+chapitres:
+
+  # ─────────────────────────────────────────────────────────────────────
+  1:
+    nom: "L'Éveil"
+    sous-titre: "Le Cœur vacille : rallume sa lumière"
+    icone: OAK_SAPLING
+    couleur: "#9be7a6"
+    couleur-barre: green
+    titre: "<gradient:#9be7a6:#e8ffe0><bold>Chapitre I — L'Éveil</bold></gradient>"
+    titre-sous: "<gray>Le Cœur vacille… rallume sa lumière.</gray>"
+    intro:
+      - "<gray><i>Une voix douce perce le silence…</i></gray>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Vous voilà enfin, Éveillés. Bienvenue au Sanctuaire, dernier refuge de Valbrume.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>La Brume a tout dévoré : les terres, les souvenirs, jusqu'aux voix. Seul le <light_purple>Cœur</light_purple> résiste encore… à peine.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Nourrissez-le d'offrandes. Chacune lui rend des <yellow>Lueurs</yellow>, et chaque Lueur repousse la Brume d'un chunk.</white>"
+      - "<gray>➜ Clic droit sur le <light_purple>Cœur</light_purple> pour voir l'offrande · <yellow>/brume</yellow> pour la carte · <yellow>/journal</yellow> pour l'histoire.</gray>"
+    journal:
+      - "<dark_purple><bold>I. L'Éveil</bold></dark_purple>\n\nTu t'es réveillé sur la pierre froide du Sanctuaire, sans le moindre souvenir de la veille.\n\nTout autour, un mur de brume blanche, épais comme du lait. On n'y voit pas à trois pas."
+      - "Une femme vêtue de gris t'attendait près d'un cristal qui palpite faiblement.\n\n« Je suis Elya, gardienne du Cœur. Tu es un <dark_purple>Éveillé</dark_purple>. Les Gardiens vous attendaient depuis si longtemps… »"
+      - "« Jadis, Valbrume prospérait autour du Cœur. Puis l'<dark_red>Ombre Ailée</dark_red> a jeté la Brume sur le monde pour l'éteindre.\n\nChaque offrande le ranime. Sa lumière — les <gold>Lueurs</gold> — repousse la Brume. »"
+      - "<dark_green><bold>Ce qu'il faut savoir</bold></dark_green>\n\n• Le Cœur demande des objets : on les apporte <bold>ensemble</bold>.\n\n• 1 Lueur = 1 chunk libéré, au choix (/brume).\n\n• Quand assez d'offrandes sont remplies, vient le <dark_purple>Rite</dark_purple> qui ouvre le chapitre suivant."
+    offrandes: 8
+    lueurs-par-offrande: 1
+    objets-par-offrande: { min: 2, max: 3 }
+    pool:
+      - { objet: "#logs|Bûches (toutes essences)", quantite: 48, poids: 10, groupe: bois }
+      - { objet: "#planks|Planches (toutes essences)", quantite: 96, poids: 5, groupe: bois }
+      - { objet: "#stone_tool_materials|Pierres brutes (pierre, ardoise ou pierre noire)", quantite: 64, poids: 9, groupe: pierre }
+      - { objet: "STONE", quantite: 32, poids: 4, groupe: pierre }
+      - { objet: "#wool|Laine (toutes couleurs)", quantite: 12, poids: 6 }
+      - { objet: "LEATHER", quantite: 6, poids: 5, points: 2 }
+      - { objet: "@nourriture|Nourriture (au choix)", quantite: 32, poids: 5, groupe: nourriture }
+      - { objet: "BREAD", quantite: 12, poids: 5, points: 2, groupe: nourriture }
+      - { objet: "#meat|Viande (crue ou cuite)", quantite: 16, poids: 4, groupe: nourriture }
+      - { objet: "#fishes|Poissons", quantite: 6, poids: 2, points: 2, groupe: nourriture }
+      - { objet: "#saplings|Pousses d'arbres", quantite: 8, poids: 3 }
+      - { objet: "#small_flowers|Fleurs (un joli bouquet)", quantite: 12, poids: 4 }
+      - { objet: "TORCH", quantite: 32, poids: 5 }
+      - { objet: "#coals|Charbon (de bois ou de pierre)", quantite: 16, poids: 5 }
+      - { objet: "FEATHER", quantite: 8, poids: 3 }
+      - { objet: "STRING", quantite: 8, poids: 3, points: 2 }
+      - { objet: "BONE", quantite: 8, poids: 3, points: 2 }
+      - { objet: "#eggs|Œufs", quantite: 8, poids: 3 }
+      - { objet: "FLINT", quantite: 6, poids: 3, points: 2 }
+      - { objet: "SUGAR_CANE", quantite: 12, poids: 2 }
+      - { objet: "GLASS", quantite: 16, poids: 3 }
+      - { objet: "CHEST", quantite: 4, poids: 3, points: 3 }
+      - { objet: "FURNACE", quantite: 3, poids: 3, points: 3 }
+      - { objet: "#beds|Lits (toutes couleurs)", quantite: 2, poids: 3, points: 4 }
+      - { objet: "HAY_BLOCK", quantite: 3, poids: 2, points: 4 }
+      - { objet: "CAMPFIRE", quantite: 2, poids: 2, points: 3 }
+      - { objet: "LADDER", quantite: 16, poids: 2 }
+    rite:
+      nom: "Le Rite de l'Éveil"
+      annonce:
+        - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur est prêt pour son premier Rite. Bois, pierre, pain, laine et lumière : tout ce qui fait un foyer.</white>"
+      objets:
+        - { objet: "#logs|Bûches (toutes essences)", quantite: 64 }
+        - { objet: "#stone_tool_materials|Pierres brutes (pierre, ardoise ou pierre noire)", quantite: 64 }
+        - { objet: "BREAD", quantite: 16, points: 2 }
+        - { objet: "#wool|Laine (toutes couleurs)", quantite: 8 }
+        - { objet: "TORCH", quantite: 32 }
+      recompense:
+        lueurs: 3
+        objets:
+          - "COOKED_BEEF 8"
+          - "IRON_INGOT 3"
+
+  # ─────────────────────────────────────────────────────────────────────
+  2:
+    nom: "La Forge"
+    sous-titre: "Le fer chante de nouveau sous le marteau"
+    icone: ANVIL
+    couleur: "#f2a65a"
+    couleur-barre: yellow
+    titre: "<gradient:#f2a65a:#ffe0b0><bold>Chapitre II — La Forge</bold></gradient>"
+    titre-sous: "<gray>Le fer chante de nouveau sous le marteau.</gray>"
+    intro:
+      - "<gray><i>Une odeur de charbon chaud flotte soudain sur le Sanctuaire…</i></gray>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur a repris des couleurs, et sa chaleur a réveillé un vieil ami.</white>"
+      - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Hrmpf. Des lunes que mon enclume dort. Apportez du fer, du charbon et du cuivre… et on en reparlera.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>On dit aussi qu'<#7fd1b9>Orvin</#7fd1b9>, un marchand ambulant, passe parfois à l'aube. Gardez quelques émeraudes… et l'œil sur vos poches.</white>"
+      - "<gray>➜ Chaque offrande rapporte désormais <yellow>2 Lueurs</yellow>.</gray>"
+    journal:
+      - "<dark_red><bold>II. La Forge</bold></dark_red>\n\nLe Cœur bat plus fort. Sa chaleur a tiré de son long sommeil <dark_red>Bram</dark_red>, le forgeron des Gardiens.\n\nUn bourru au grand cœur, qui jure plus qu'il ne parle."
+      - "« Le bois, c'est bien pour les cabanes, dit-il. Mais contre ce qui rôde dans la Brume, il vous faut du <bold>fer</bold>. »\n\nIl réclame du fer, du charbon, du cuivre… et des outils dignes de ce nom."
+      - "À l'aube, il arrive qu'un drôle de voyageur pose son sac au Sanctuaire : <dark_green>Orvin</dark_green>, marchand ambulant.\n\nBavard, roublard, mais il vend ce qu'on ne trouve pas près d'ici : pousses, graines, curiosités…"
+      - "<dark_green><bold>Conseils</bold></dark_green>\n\n• Le fer et le cuivre se trouvent dans les grottes et les falaises.\n\n• Un four par personne, ça va plus vite !\n\n• Les offrandes rapportent maintenant 2 Lueurs."
+    offrandes: 10
+    lueurs-par-offrande: 2
+    objets-par-offrande: { min: 2, max: 3 }
+    pool:
+      - { objet: "IRON_INGOT", quantite: 24, poids: 10, points: 2 }
+      - { objet: "#coals|Charbon (de bois ou de pierre)", quantite: 32, poids: 8 }
+      - { objet: "COPPER_INGOT", quantite: 32, poids: 7, groupe: cuivre }
+      - { objet: "COPPER_BLOCK", quantite: 2, poids: 2, points: 9, groupe: cuivre }
+      - { objet: "IRON_PICKAXE", quantite: 2, poids: 4, points: 6 }
+      - { objet: "SHIELD", quantite: 2, poids: 3, points: 3 }
+      - { objet: "BUCKET", quantite: 2, poids: 4, points: 6 }
+      - { objet: "SHEARS", quantite: 2, poids: 3, points: 4 }
+      - { objet: "IRON_BARS", quantite: 16, poids: 3 }
+      - { objet: "#lanterns|Lanternes", quantite: 6, poids: 4, points: 2 }
+      - { objet: "IRON_CHAIN", quantite: 8, poids: 2, points: 2 }
+      - { objet: "#rails|Rails", quantite: 32, poids: 3 }
+      - { objet: "LIGHTNING_ROD", quantite: 4, poids: 3, points: 3 }
+      - { objet: "BLAST_FURNACE", quantite: 1, poids: 2, points: 10 }
+      - { objet: "FLINT_AND_STEEL", quantite: 2, poids: 2, points: 2 }
+      - { objet: "COMPASS", quantite: 1, poids: 2, points: 8 }
+      - { objet: "BRICK", quantite: 24, poids: 3 }
+      - { objet: "#stone_bricks|Briques de pierre (toutes)", quantite: 64, poids: 4 }
+      - { objet: "SMOOTH_STONE", quantite: 32, poids: 3 }
+      - { objet: "IRON_CHESTPLATE", quantite: 1, poids: 2, points: 16 }
+      - { objet: "CAULDRON", quantite: 1, poids: 2, points: 14 }
+      - { objet: "MINECART", quantite: 2, poids: 2, points: 10 }
+      - { objet: "HOPPER", quantite: 1, poids: 2, points: 10 }
+      - { objet: "@nourriture|Nourriture (au choix)", quantite: 48, poids: 4, groupe: nourriture }
+    rite:
+      nom: "Le Rite de la Forge"
+      annonce:
+        - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Pour rallumer la grande forge, il me faut du solide : des blocs, pas des miettes ! Et des outils qui tiennent la route.</white>"
+      objets:
+        - { objet: "IRON_BLOCK", quantite: 2, points: 18 }
+        - { objet: "COPPER_BLOCK", quantite: 3, points: 9 }
+        - { objet: "#coals|Charbon (de bois ou de pierre)", quantite: 64 }
+        - { objet: "IRON_PICKAXE", quantite: 3, points: 6 }
+        - { objet: "#lanterns|Lanternes", quantite: 8, points: 2 }
+      recompense:
+        lueurs: 4
+        objets:
+          - "TORCH 32"
+          - "GOLDEN_CARROT 6"
+
+  # ─────────────────────────────────────────────────────────────────────
+  3:
+    nom: "Les Profondeurs"
+    sous-titre: "Ce que la roche cache, le Cœur le réclame"
+    icone: DIAMOND_PICKAXE
+    couleur: "#6fc3ff"
+    couleur-barre: blue
+    titre: "<gradient:#6fc3ff:#d6f0ff><bold>Chapitre III — Les Profondeurs</bold></gradient>"
+    titre-sous: "<gray>Ce que la roche cache, le Cœur le réclame.</gray>"
+    intro:
+      - "<gray><i>Le Cœur gronde, et un écho lui répond… loin, très loin sous vos pieds.</i></gray>"
+      - "<#ffb3c7>Sila l'Éclaireuse</#ffb3c7> <dark_gray>»</dark_gray> <white>La Brume ne descend pas sous la roche, je l'ai vu de mes yeux ! Là-dessous, c'est à nous.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur réclame ce que la terre garde jalousement : <gold>or</gold>, <red>redstone</red>, <blue>lapis</blue>… et l'éclat des <aqua>diamants</aqua>.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Aldric, l'Éveillé qui vous a précédés, est descendu très bas. Cherchez ses pages perdues dans les Coffres de Brume.</white>"
+      - "<gray>➜ Chaque offrande rapporte désormais <yellow>3 Lueurs</yellow>.</gray>"
+    journal:
+      - "<dark_blue><bold>III. Les Profondeurs</bold></dark_blue>\n\n<dark_red>Sila</dark_red>, l'éclaireuse, l'a juré : la Brume s'arrête à la roche.\n\nSous Valbrume s'étendent des galeries que nul n'a foulées depuis des siècles."
+      - "Le Cœur réclame les trésors de la terre : or, redstone, lapis, améthyste, et ces fameux diamants qui ne brillent que tout au fond, près de la lave."
+      - "On murmure qu'<dark_purple>Aldric</dark_purple>, le dernier Éveillé avant vous, est descendu plus bas que quiconque.\n\nIl a échoué, seul. Ses <bold>Pages perdues</bold> dorment dans les Coffres de Brume."
+      - "<dark_green><bold>Conseils</bold></dark_green>\n\n• Les diamants se cachent tout en bas (vers Y -58).\n\n• L'obsidienne naît de l'eau versée sur la lave… avec une pioche en diamant.\n\n• Le Rite demandera de quoi bâtir un portail."
+    offrandes: 10
+    lueurs-par-offrande: 3
+    objets-par-offrande: { min: 2, max: 3 }
+    pool:
+      - { objet: "GOLD_INGOT", quantite: 12, poids: 8, points: 3 }
+      - { objet: "REDSTONE", quantite: 48, poids: 8 }
+      - { objet: "LAPIS_LAZULI", quantite: 32, poids: 7 }
+      - { objet: "DIAMOND", quantite: 3, poids: 5, points: 10, max: 6 }
+      - { objet: "OBSIDIAN", quantite: 6, poids: 4, points: 4, max: 12 }
+      - { objet: "AMETHYST_SHARD", quantite: 12, poids: 4, points: 2 }
+      - { objet: "COBBLED_DEEPSLATE", quantite: 64, poids: 5 }
+      - { objet: "TUFF", quantite: 32, poids: 3 }
+      - { objet: "IRON_INGOT", quantite: 32, poids: 4, points: 2 }
+      - { objet: "GUNPOWDER", quantite: 8, poids: 4, points: 2 }
+      - { objet: "BONE", quantite: 16, poids: 3 }
+      - { objet: "STRING", quantite: 16, poids: 3 }
+      - { objet: "GLOW_BERRIES", quantite: 8, poids: 2, points: 2 }
+      - { objet: "GLOW_INK_SAC", quantite: 4, poids: 2, points: 3 }
+      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 2 }
+      - { objet: "MOSS_BLOCK", quantite: 16, poids: 2 }
+      - { objet: "CLOCK", quantite: 2, poids: 3, points: 12 }
+      - { objet: "PISTON", quantite: 4, poids: 3, points: 4 }
+      - { objet: "TNT", quantite: 3, poids: 2, points: 6 }
+      - { objet: "BOOKSHELF", quantite: 3, poids: 3, points: 8 }
+      - { objet: "POWERED_RAIL", quantite: 6, poids: 2, points: 3 }
+      - { objet: "SPYGLASS", quantite: 1, poids: 2, points: 6 }
+      - { objet: "DIAMOND_PICKAXE", quantite: 1, poids: 2, points: 30, max: 2 }
+      - { objet: "GOLDEN_APPLE", quantite: 1, poids: 2, points: 24, max: 2 }
+      - { objet: "@nourriture|Nourriture (au choix)", quantite: 64, poids: 2, groupe: nourriture }
+    rite:
+      nom: "Le Rite des Profondeurs"
+      annonce:
+        - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur veut la preuve que vous saurez ouvrir la voie : de quoi bâtir et allumer un portail… et l'éclat des diamants.</white>"
+        - "<#ffb3c7>Sila l'Éclaireuse</#ffb3c7> <dark_gray>»</dark_gray> <white>Un portail ? Vers où ? … Je sens que je ne vais pas aimer la réponse.</white>"
+      objets:
+        - { objet: "OBSIDIAN", quantite: 10, points: 4, fixe: true }
+        - { objet: "FLINT_AND_STEEL", quantite: 1, points: 2, fixe: true }
+        - { objet: "DIAMOND", quantite: 5, points: 10 }
+        - { objet: "GOLD_INGOT", quantite: 16, points: 3 }
+      recompense:
+        lueurs: 6
+        objets:
+          - "GOLDEN_HELMET 1"
+          - "POTION/fire_resistance 1"
+
+  # ─────────────────────────────────────────────────────────────────────
+  4:
+    nom: "Les Terres Brûlées"
+    sous-titre: "Au-delà du feu, les Flammes captives"
+    icone: BLAZE_POWDER
+    couleur: "#ff6b4a"
+    couleur-barre: red
+    titre: "<gradient:#ff6b4a:#ffd0a8><bold>Chapitre IV — Les Terres Brûlées</bold></gradient>"
+    titre-sous: "<gray>Les portails peuvent enfin s'allumer…</gray>"
+    intro:
+      - "<gray><i>Le Cœur s'embrase d'une lueur rouge. Quelque part, un portail frissonne…</i></gray>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur est assez fort : les portails du <red>Nether</red> peuvent désormais s'allumer.</white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Au-delà du feu s'étendent les <red>Terres Brûlées</red>. L'Ombre Ailée y a enfermé les <gold>Flammes captives</gold> — les blazes — dans ses forteresses.</white>"
+      - "<#ffb3c7>Sila l'Éclaireuse</#ffb3c7> <dark_gray>»</dark_gray> <white>Rapportez leurs bâtons… et les <dark_aqua>Yeux de l'Ombre</dark_aqua>, ces perles que portent les grands marcheurs. Et mettez de l'or sur vous, les Piglins adorent ça !</white>"
+      - "<gray>➜ Chaque offrande rapporte désormais <yellow>4 Lueurs</yellow>.</gray>"
+    journal:
+      - "<dark_red><bold>IV. Les Terres Brûlées</bold></dark_red>\n\nLe Cœur flamboie. Les portails d'obsidienne peuvent enfin s'allumer.\n\nDe l'autre côté : le Nether, que les Gardiens appellent les <dark_red>Terres Brûlées</dark_red>."
+      - "L'Ombre Ailée y a caché les <gold>Flammes captives</gold> : les blazes, enfermés dans de sombres forteresses de briques.\n\nLeurs bâtons sont l'une des deux clés du Sceau."
+      - "L'autre clé, ce sont les <dark_aqua>Yeux de l'Ombre</dark_aqua> : les perles que laissent les endermen, ces grands marcheurs silencieux.\n\nUnis à la poudre de blaze, ils deviennent des yeux de l'Ender."
+      - "<dark_green><bold>Conseils</bold></dark_green>\n\n• Une pièce d'armure en or : les Piglins vous laissent tranquilles.\n\n• Résistance au feu = sauvetage dans la lave.\n\n• Ne regardez jamais un enderman dans les yeux… sauf si vous êtes prêts."
+    offrandes: 10
+    lueurs-par-offrande: 4
+    objets-par-offrande: { min: 2, max: 3 }
+    pool:
+      - { objet: "BLAZE_ROD", quantite: 4, poids: 6, points: 6, max: 8, groupe: blaze }
+      - { objet: "BLAZE_POWDER", quantite: 8, poids: 3, points: 3, groupe: blaze }
+      - { objet: "NETHER_WART", quantite: 16, poids: 6 }
+      - { objet: "QUARTZ", quantite: 32, poids: 8 }
+      - { objet: "ENDER_PEARL", quantite: 3, poids: 5, points: 6, max: 6 }
+      - { objet: "GLOWSTONE_DUST", quantite: 24, poids: 6 }
+      - { objet: "MAGMA_CREAM", quantite: 4, poids: 4, points: 4 }
+      - { objet: "GHAST_TEAR", quantite: 1, poids: 2, points: 12, max: 2 }
+      - { objet: "#soul_fire_base_blocks|Sable ou terre des âmes", quantite: 24, poids: 4 }
+      - { objet: "#crimson_stems|Tiges carmin", quantite: 16, poids: 2, groupe: tiges }
+      - { objet: "#warped_stems|Tiges biscornues", quantite: 16, poids: 2, groupe: tiges }
+      - { objet: "NETHER_BRICKS", quantite: 24, poids: 4 }
+      - { objet: "BLACKSTONE", quantite: 32, poids: 3 }
+      - { objet: "BASALT", quantite: 32, poids: 2 }
+      - { objet: "GOLD_INGOT", quantite: 24, poids: 4, points: 3 }
+      - { objet: "MAGMA_BLOCK", quantite: 8, poids: 2, points: 2 }
+      - { objet: "SHROOMLIGHT", quantite: 4, poids: 2, points: 3 }
+      - { objet: "CRYING_OBSIDIAN", quantite: 4, poids: 2, points: 4 }
+      - { objet: "FIRE_CHARGE", quantite: 4, poids: 3, points: 3 }
+      - { objet: "BREWING_STAND", quantite: 1, poids: 3, points: 8 }
+      - { objet: "ANCIENT_DEBRIS", quantite: 1, poids: 1, points: 30, max: 2 }
+    rite:
+      nom: "Le Rite des Yeux"
+      annonce:
+        - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Les Flammes captives et les Yeux de l'Ombre… Unis, ils forment les clés du Sceau. Offrez-les au Cœur, et le Sanctuaire révélera son secret.</white>"
+        - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Et une larme de ghast. Ne me demandez pas pourquoi, l'Oracle y tient.</white>"
+      objets:
+        - { objet: "BLAZE_ROD", quantite: 6, points: 6 }
+        - { objet: "ENDER_PEARL", quantite: 8, points: 6 }
+        - { objet: "ENDER_EYE", quantite: 1, points: 10, fixe: true }
+        - { objet: "GHAST_TEAR", quantite: 1, points: 12, fixe: true }
+      recompense:
+        lueurs: 8
+        objets:
+          - "GOLDEN_APPLE 2"
+          - "ARROW 32"
+
+  # ─────────────────────────────────────────────────────────────────────
+  5:
+    nom: "L'Œil"
+    sous-titre: "Le Sceau s'ouvre sur l'Ombre Ailée"
+    icone: ENDER_EYE
+    couleur: "#c08cff"
+    couleur-barre: purple
+    titre: "<gradient:#c08cff:#f0e0ff><bold>Chapitre V — L'Œil</bold></gradient>"
+    titre-sous: "<gray>Le Sceau du Sanctuaire s'ouvre…</gray>"
+    objectif: "Vaincre l'Ombre Ailée (le Dragon de l'End)"
+    intro:
+      - "<gray><i>Le sol du Sanctuaire tremble. Les dalles du Sceau glissent les unes sur les autres…</i></gray>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Voici l'ancien portail, scellé depuis la chute de Valbrume. <light_purple>Douze cadres, douze Yeux.</light_purple></white>"
+      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Garnissez-les, et l'<dark_red>Ombre Ailée</dark_red> vous attendra de l'autre côté. Abattez-la, et la Brume tombera avec elle.</white>"
+      - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Prenez des flèches, de quoi manger, un seau d'eau… et pas de lit là-bas, croyez-moi.</white>"
+      - "<gray>➜ Le Cœur accepte encore des offrandes : <yellow>6 Lueurs</yellow> chacune.</gray>"
+    journal:
+      - "<dark_purple><bold>V. L'Œil</bold></dark_purple>\n\nLe Sceau gravé au centre du Sanctuaire n'était pas qu'un ornement : c'était une porte.\n\nDouze cadres l'entourent désormais, attendant chacun un œil de l'Ender."
+      - "De l'autre côté règne l'<dark_red>Ombre Ailée</dark_red>, le Dragon qui a jeté la Brume sur Valbrume.\n\nSur des piliers d'obsidienne, des cristaux la soignent sans relâche."
+      - "<dark_green><bold>Conseils</bold></dark_green>\n\n• Détruisez d'abord les cristaux (flèches !).\n\n• Une citrouille sur la tête : les endermen vous ignorent.\n\n• Un seau d'eau sauve des chutes.\n\n• Les lits EXPLOSENT là-bas."
+      - "Quand l'Ombre Ailée tombera, la Brume se dissipera pour de bon, et vos noms seront gravés au Hall des héros.\n\n<dark_purple>Valbrume compte sur vous.</dark_purple>"
+    offrandes: 0
+    lueurs-par-offrande: 6
+    objets-par-offrande: { min: 2, max: 3 }
+    pool:
+      - { objet: "ARROW", quantite: 64, poids: 4 }
+      - { objet: "@nourriture|Nourriture (au choix)", quantite: 64, poids: 4, groupe: nourriture }
+      - { objet: "GOLDEN_CARROT", quantite: 16, poids: 2, points: 2, groupe: nourriture }
+      - { objet: "#wool|Laine (toutes couleurs)", quantite: 32, poids: 3 }
+      - { objet: "#logs|Bûches (toutes essences)", quantite: 96, poids: 4 }
+      - { objet: "OBSIDIAN", quantite: 8, poids: 3, points: 4 }
+      - { objet: "DIAMOND", quantite: 4, poids: 3, points: 10, max: 8 }
+      - { objet: "EMERALD", quantite: 6, poids: 2, points: 4 }
+      - { objet: "QUARTZ", quantite: 48, poids: 3 }
+      - { objet: "GOLD_INGOT", quantite: 24, poids: 3, points: 3 }
+      - { objet: "IRON_BLOCK", quantite: 2, poids: 3, points: 18 }
+      - { objet: "REDSTONE_BLOCK", quantite: 4, poids: 2, points: 9 }
+      - { objet: "LAPIS_BLOCK", quantite: 2, poids: 2, points: 9 }
+      - { objet: "ENDER_PEARL", quantite: 4, poids: 3, points: 6 }
+      - { objet: "BLAZE_POWDER", quantite: 8, poids: 3, points: 3 }
+      - { objet: "#glazed_terracotta|Terre cuite émaillée (toutes)", quantite: 8, poids: 2, points: 2 }
+      - { objet: "BOOKSHELF", quantite: 6, poids: 2, points: 8 }
+      - { objet: "#concrete|Béton (toutes couleurs)", quantite: 32, poids: 2 }

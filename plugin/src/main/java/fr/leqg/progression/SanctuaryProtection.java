@@ -1,0 +1,343 @@
+package fr.leqg.progression;
+
+import fr.leqg.LeqgPlugin;
+import fr.leqg.core.Sanctuary;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.EndPortalFrame;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.block.BlockFadeEvent;
+import org.bukkit.event.block.BlockFertilizeEvent;
+import org.bukkit.event.block.BlockFormEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockSpreadEvent;
+import org.bukkit.event.block.EntityBlockFormEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
+import org.bukkit.event.hanging.HangingPlaceEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.world.StructureGrowEvent;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Protection du Sanctuaire ({@link Sanctuary#isInside}) pour qui ne contourne pas les règles
+ * (créatif, spectateur ou /leqg bypass) : casser/poser, seaux, explosions, feu, pistons, endermen,
+ * piétinement, liquides et arbres qui débordent, outils qui transforment les blocs…
+ *
+ * <p>Exceptions voulues : poser des yeux de l'Ender dans les cadres du Sceau et entrer dans le portail
+ * (aucun de ces gestes n'est bloqué ici). Le bloc du Cœur est indestructible, même en créatif.</p>
+ */
+final class SanctuaryProtection implements Listener {
+
+    /** Objets dont l'usage sur un bloc le transforme (écorcer, labourer, chemin, cire, feu...). */
+    private static final Set<Material> BLOCK_CHANGING_ITEMS = Set.of(Material.BONE_MEAL, Material.HONEYCOMB,
+            Material.BRUSH, Material.FLINT_AND_STEEL, Material.FIRE_CHARGE, Material.SHEARS, Material.POTION,
+            Material.SPLASH_POTION, Material.GLASS_BOTTLE);
+
+    private final LeqgPlugin plugin;
+    private final Map<UUID, Long> lastWarn = new ConcurrentHashMap<>();
+
+    SanctuaryProtection(LeqgPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    // ── utilitaires ──
+
+    private boolean inside(Block b) {
+        Sanctuary s = plugin.sanctuary();
+        if (b == null || !s.isBuilt() || !b.getWorld().equals(s.world())) {
+            return false;
+        }
+        int r = Sanctuary.HALF_SIZE + Sanctuary.PROTECTION_MARGIN;
+        int dy = b.getY() - s.floorY();
+        return Math.abs(b.getX() - s.centerX()) <= r && Math.abs(b.getZ() - s.centerZ()) <= r
+                && dy >= -Sanctuary.PROTECTION_BELOW && dy <= Sanctuary.PROTECTION_ABOVE;
+    }
+
+    private boolean bypass(Player p) {
+        return plugin.bypass().isBypassing(p);
+    }
+
+    private void warn(Player p) {
+        long now = System.currentTimeMillis();
+        Long last = lastWarn.get(p.getUniqueId());
+        if (last == null || now - last > 1500) {
+            lastWarn.put(p.getUniqueId(), now);
+            plugin.msg().actionBar(p, "<#c9b6ff>✦ Les Gardiens protègent le Sanctuaire.</#c9b6ff>");
+        }
+    }
+
+    /** Cadre de portail dans lequel on vient de poser un œil (exception explicite). */
+    private static boolean isEyeInsertion(Block b, org.bukkit.block.data.BlockData to) {
+        return b.getType() == Material.END_PORTAL_FRAME && to instanceof EndPortalFrame f && f.hasEye();
+    }
+
+    // ── casser / poser ──
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        if (plugin.sanctuary().isCoeur(e.getBlock())) {
+            e.setCancelled(true); // indestructible, même en créatif
+            if (!bypass(e.getPlayer())) {
+                warn(e.getPlayer());
+            }
+            return;
+        }
+        if (inside(e.getBlock()) && !bypass(e.getPlayer())) {
+            e.setCancelled(true);
+            warn(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        // Exception : poser un œil de l'Ender dans un cadre (Bukkit le signale comme une « pose » de bloc,
+        // y compris l'allumage du portail qui suit, en pose multiple).
+        Material placed = e.getBlockPlaced().getType();
+        if (e.getItemInHand().getType() == Material.ENDER_EYE
+                && (placed == Material.END_PORTAL_FRAME || placed == Material.END_PORTAL)) {
+            return;
+        }
+        if (inside(e.getBlockPlaced()) && !bypass(e.getPlayer())) {
+            e.setCancelled(true);
+            warn(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketEmpty(PlayerBucketEmptyEvent e) {
+        if ((inside(e.getBlock()) || inside(e.getBlockClicked())) && !bypass(e.getPlayer())) {
+            e.setCancelled(true);
+            warn(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBucketFill(PlayerBucketFillEvent e) {
+        if ((inside(e.getBlock()) || inside(e.getBlockClicked())) && !bypass(e.getPlayer())) {
+            e.setCancelled(true);
+            warn(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHangingPlace(HangingPlaceEvent e) {
+        if (inside(e.getBlock().getRelative(e.getBlockFace())) && (e.getPlayer() == null || !bypass(e.getPlayer()))) {
+            e.setCancelled(true);
+            if (e.getPlayer() != null) {
+                warn(e.getPlayer());
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onHangingBreak(HangingBreakByEntityEvent e) {
+        if (inside(e.getEntity().getLocation().getBlock())
+                && !(e.getRemover() instanceof Player p && bypass(p))) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityPlace(EntityPlaceEvent e) {
+        if (e.getEntity() instanceof ArmorStand && inside(e.getBlock().getRelative(BlockFace.UP))
+                && (e.getPlayer() == null || !bypass(e.getPlayer()))) {
+            e.setCancelled(true);
+            if (e.getPlayer() != null) {
+                warn(e.getPlayer());
+            }
+        }
+    }
+
+    // ── interactions qui transforment un bloc, piétinement ──
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent e) {
+        Block b = e.getClickedBlock();
+        if (b == null || !inside(b) || bypass(e.getPlayer())) {
+            return;
+        }
+        if (e.getAction() == Action.PHYSICAL) {
+            if (b.getType() == Material.FARMLAND || b.getType() == Material.TURTLE_EGG || b.getType() == Material.SNIFFER_EGG) {
+                e.setCancelled(true);
+            }
+            return;
+        }
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        ItemStack hand = e.getItem();
+        if (hand == null) {
+            if (Tag.FLOWER_POTS.isTagged(b.getType()) || Tag.CANDLES.isTagged(b.getType())
+                    || Tag.CANDLE_CAKES.isTagged(b.getType())) {
+                e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+            }
+            return;
+        }
+        Material m = hand.getType();
+        if (BLOCK_CHANGING_ITEMS.contains(m) || Tag.ITEMS_AXES.isTagged(m) || Tag.ITEMS_SHOVELS.isTagged(m)
+                || Tag.ITEMS_HOES.isTagged(m)) {
+            e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+            warn(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityInteract(EntityInteractEvent e) {
+        Material t = e.getBlock().getType();
+        if ((t == Material.FARMLAND || t == Material.TURTLE_EGG || t == Material.SNIFFER_EGG) && inside(e.getBlock())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityChangeBlock(EntityChangeBlockEvent e) {
+        if (!inside(e.getBlock())) {
+            return;
+        }
+        if (isEyeInsertion(e.getBlock(), e.getBlockData())) {
+            return; // exception : yeux de l'Ender dans les cadres du Sceau
+        }
+        if (e.getEntity() instanceof Player p && bypass(p)) {
+            return;
+        }
+        e.setCancelled(true); // endermen, ravageurs, wither, moutons, outils...
+    }
+
+    // ── explosions ──
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onEntityExplode(EntityExplodeEvent e) {
+        e.blockList().removeIf(this::inside);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBlockExplode(BlockExplodeEvent e) {
+        e.blockList().removeIf(this::inside);
+    }
+
+    // ── feu ──
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBurn(BlockBurnEvent e) {
+        if (inside(e.getBlock())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onIgnite(BlockIgniteEvent e) {
+        if (inside(e.getBlock()) && !(e.getPlayer() != null && bypass(e.getPlayer()))) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSpread(BlockSpreadEvent e) {
+        if (inside(e.getBlock()) && (e.getSource().getType() == Material.FIRE || e.getNewState().getType() == Material.FIRE
+                || e.getSource().getType() == Material.SOUL_FIRE)) {
+            e.setCancelled(true);
+        }
+    }
+
+    // ── pistons ──
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent e) {
+        if (affects(e.getBlocks(), e.getDirection()) || inside(e.getBlock().getRelative(e.getDirection()))) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent e) {
+        if (affects(e.getBlocks(), e.getDirection())) {
+            e.setCancelled(true);
+        }
+    }
+
+    private boolean affects(List<Block> moved, BlockFace dir) {
+        for (Block b : moved) {
+            if (inside(b) || inside(b.getRelative(dir))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ── nature qui déborde dans le Sanctuaire ──
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFlow(BlockFromToEvent e) {
+        if (inside(e.getToBlock()) && !inside(e.getBlock())) {
+            e.setCancelled(true); // eau / lave versées juste à côté
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDispense(BlockDispenseEvent e) {
+        if (e.getBlock().getBlockData() instanceof Directional d && inside(e.getBlock().getRelative(d.getFacing()))
+                && !inside(e.getBlock())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onGrow(StructureGrowEvent e) {
+        e.getBlocks().removeIf(s -> inside(s.getBlock()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFertilize(BlockFertilizeEvent e) {
+        e.getBlocks().removeIf(s -> inside(s.getBlock()));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onForm(BlockFormEvent e) {
+        // neige/glace naturelles, obsidienne… (EntityBlockFormEvent : bonhomme de neige, semelles givrantes)
+        if (inside(e.getBlock())) {
+            BlockState ns = e.getNewState();
+            if (e instanceof EntityBlockFormEvent || ns.getType() == Material.SNOW || ns.getType() == Material.ICE
+                    || ns.getType() == Material.FROSTED_ICE || ns.getType() == Material.OBSIDIAN
+                    || ns.getType() == Material.COBBLESTONE || ns.getType() == Material.STONE) {
+                e.setCancelled(true);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFade(BlockFadeEvent e) {
+        // le corail, la glace ou la terre labourée ne « s'effacent » pas dans le Sanctuaire
+        if (inside(e.getBlock()) && e.getBlock().getType() != Material.FIRE && e.getBlock().getType() != Material.SNOW) {
+            e.setCancelled(true);
+        }
+    }
+}
