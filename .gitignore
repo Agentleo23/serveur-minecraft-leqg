@@ -9,3 +9,5 @@ plugin/target/
 *.iml
 .vscode/
 .DS_Store
+# Outils locaux (worktrees des agents)
+/.claude/
