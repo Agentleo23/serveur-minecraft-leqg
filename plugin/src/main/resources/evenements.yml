@@ -1,0 +1,47 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — Événements du monde
+#
+#  Nuit de Brume : à la tombée de la nuit, à partir du chapitre 2, la Brume peut s'épaissir
+#  (jamais deux nuits de suite). Les monstres de l'Overworld qui apparaissent sont plus coriaces,
+#  leur butin et leur XP sont multipliés, et à l'aube l'équipe est récompensée si elle a abattu
+#  assez de créatures.
+#  Admin : /leqg evenement nuit (passe à la nuit si besoin) | stop (bilan immédiat) | info
+#  Après modification :  /leqg reload
+# ═══════════════════════════════════════════════════════════════
+
+nuit-de-brume:
+  active: true
+  chapitre-min: 2
+  # probabilité à chaque tombée de la nuit (0.15 = environ une nuit sur sept)
+  probabilite: 0.15
+  # vie supplémentaire des monstres (0.5 = +50 %)
+  bonus-vie: 0.5
+  # butin et XP des monstres abattus pendant la nuit (×2 = doublés ; l'équipement des monstres n'est jamais dupliqué)
+  multiplicateur-butin: 2.0
+  multiplicateur-xp: 2.0
+  # créatures à abattre avant l'aube pour la récompense (adapté au nombre de joueurs actifs si adapter-objectif)
+  objectif-monstres: 20
+  adapter-objectif: true
+  # Lueurs offertes à l'aube si l'objectif est atteint, selon le chapitre
+  recompense-lueurs:
+    2: 2
+    3: 3
+    4: 3
+    5: 4
+  # impossible de dormir pendant une Nuit de Brume (sinon la nuit serait sautée)
+  empecher-sommeil: true
+  # quelques volutes de cendre blanche autour des joueurs pendant la nuit
+  ambiance: true
+  son-debut: "minecraft:ambient.cave"
+
+  textes:
+    titre: "<#b8c6db>🌫 Nuit de Brume"
+    sous-titre: "<gray>Les créatures sont plus coriaces… et leur butin double !"
+    debut: "<#b8c6db>La Brume s'épaissit et rampe jusqu'aux portes du Sanctuaire…</#b8c6db> <gray>Abattez <white><objectif></white> créatures avant l'aube pour une récompense !"
+    elya: "Restez groupés, Éveillés. Cette nuit, la Brume a des dents."
+    compteur: "<#b8c6db>🌫 Nuit de Brume</#b8c6db> <dark_gray>·</dark_gray> <white><n></white><gray>/<objectif> créatures"
+    objectif-atteint: "<gold>✦ Objectif de la Nuit de Brume atteint !</gold> <gray>La récompense vous attend à l'aube… si vous tenez jusque-là."
+    succes: "<gold>☀ L'aube chasse la Brume !</gold> <gray><white><n></white> créatures abattues cette nuit. Le Cœur vous remercie : <yellow>+<r> Lueur<s> ✦"
+    echec: "<gray>L'aube chasse la Brume… <white><n></white>/<objectif> créatures abattues : pas de récompense cette fois. La prochaine sera la bonne !"
+    sommeil: "<gray>Impossible de fermer l'œil : la Brume gratte aux volets… Tiens bon jusqu'à l'aube !"
+    stop: "<gray>La Brume se retire, sans un bruit."

@@ -1,0 +1,1051 @@
+package fr.leqg.monde.quete;
+
+import fr.leqg.LeqgPlugin;
+import fr.leqg.core.ChunkKey;
+import fr.leqg.core.ItemSpec;
+import fr.leqg.core.Keys;
+import fr.leqg.core.Msg;
+import fr.leqg.monde.Items;
+import fr.leqg.monde.MondeModule;
+import fr.leqg.monde.Sounds;
+import fr.leqg.monde.Texts;
+import fr.leqg.monde.pnj.NpcConfig;
+import fr.leqg.monde.util.BiomeWorlds;
+import fr.leqg.monde.util.Compass;
+import fr.leqg.monde.util.ItemDef;
+import fr.leqg.monde.util.PlacedBlocks;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Biome;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.util.BiomeSearchResult;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * Quêtes des Gardiens : une quête active par PNJ donneur, tirée de son pool selon le chapitre,
+ * progression COMMUNE à l'équipe (persistante), récompenses, annonces et commande /quetes.
+ */
+public final class QuestManager implements Listener {
+
+    /** Les PNJ qui donnent des quêtes. */
+    public static final List<String> GIVERS = List.of(NpcConfig.ECLAIREUSE, NpcConfig.FORGERON, NpcConfig.ORACLE);
+
+    /** Cibles résolues d'un objectif (côté Bukkit). */
+    private record Matcher(Set<EntityType> entities, boolean anyMonster, Set<Material> blocks, List<ItemSpec> items,
+                           Set<NamespacedKey> biomes, Component name) {
+        boolean matchesEntity(Entity e) {
+            return entities.contains(e.getType()) || (anyMonster && e instanceof Enemy);
+        }
+
+        boolean matchesItem(ItemStack it) {
+            if (items.isEmpty()) {
+                return true;
+            }
+            for (ItemSpec s : items) {
+                if (s.matches(it)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private final LeqgPlugin plugin;
+    private final MondeModule module;
+    private final NamespacedKey placedKey;
+    private final Random rnd = new Random();
+    private QuestConfig config;
+    private Texts texts;
+
+    private final Map<String, QuestState> active = new LinkedHashMap<>();
+    private final Map<String, List<String>> history = new HashMap<>();
+    private final Map<String, List<Matcher>> resolved = new HashMap<>();
+    private final Set<String> invalid = new HashSet<>();
+    private final Set<String> pendingRoll = new HashSet<>();
+    /** Blocs dont la pose est mémorisée (union des cibles de toutes les quêtes « miner »). */
+    private Set<Material> trackedPlacements = EnumSet.noneOf(Material.class);
+    private Set<CreatureSpawnEvent.SpawnReason> ignoredReasons = EnumSet.noneOf(CreatureSpawnEvent.SpawnReason.class);
+    /** Indice calculé pendant le test de faisabilité de la dernière quête tirée. */
+    private String lastHint;
+
+    /** Résultat mémorisé d'une recherche de biome (coûteuse) : valable tant que la zone libérée ne change pas. */
+    private record Feasibility(int unlocked, boolean brumeOn, boolean ok, String hint, long at) {
+    }
+
+    private final Map<String, Feasibility> feasibilityCache = new HashMap<>();
+    private static final long FEASIBILITY_TTL_MS = 30 * 60 * 1000L;
+
+    public QuestManager(LeqgPlugin plugin, MondeModule module, QuestConfig config, Texts texts) {
+        this.plugin = plugin;
+        this.module = module;
+        this.placedKey = Keys.of("blocs_poses");
+        setConfig(config, texts);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Configuration
+    // ════════════════════════════════════════════════════════════
+
+    public void setConfig(QuestConfig config, Texts texts) {
+        this.config = config;
+        this.texts = texts;
+        resolved.clear();
+        invalid.clear();
+        feasibilityCache.clear();
+        Set<Material> placements = EnumSet.noneOf(Material.class);
+        for (QuestDef def : config.quests().values()) {
+            if (!GIVERS.contains(def.giver())) {
+                problem("quête « " + def.id() + " » : pnj « " + def.giver() + " » ne donne pas de quêtes ("
+                        + String.join(", ", GIVERS) + ")");
+                invalid.add(def.id());
+                continue;
+            }
+            List<Matcher> ms = new ArrayList<>();
+            boolean ok = true;
+            for (QuestDef.Objective o : def.objectives()) {
+                Matcher m = resolve(def, o);
+                if (m == null) {
+                    ok = false;
+                    break;
+                }
+                ms.add(m);
+                if (def.type() == QuestType.MINER) {
+                    placements.addAll(m.blocks());
+                }
+            }
+            if (ok) {
+                resolved.put(def.id(), ms);
+            } else {
+                invalid.add(def.id());
+            }
+        }
+        trackedPlacements = placements;
+        Set<CreatureSpawnEvent.SpawnReason> reasons = EnumSet.noneOf(CreatureSpawnEvent.SpawnReason.class);
+        for (String r : config.ignoredSpawnReasons()) {
+            try {
+                reasons.add(CreatureSpawnEvent.SpawnReason.valueOf(r.trim().toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                problem("raison d'apparition inconnue « " + r + " » (ignorer-raisons-apparition)");
+            }
+        }
+        ignoredReasons = reasons;
+        // une quête active dont la définition a disparu ou est invalide est remplacée
+        for (String giver : new ArrayList<>(active.keySet())) {
+            QuestState st = active.get(giver);
+            if (config.get(st.questId()) == null || invalid.contains(st.questId())) {
+                problem("la quête active de " + giver + " (« " + st.questId() + " ») n'existe plus : nouvelle quête tirée");
+                active.remove(giver);
+            }
+        }
+    }
+
+    private void problem(String text) {
+        plugin.debug().problem("monde", "quetes.yml : " + text);
+    }
+
+    /** Résout les cibles d'un objectif ; null (et problème signalé) si inutilisable. */
+    private @Nullable Matcher resolve(QuestDef def, QuestDef.Objective o) {
+        String ctx = "quête « " + def.id() + " »";
+        Set<EntityType> entities = EnumSet.noneOf(EntityType.class);
+        boolean anyMonster = false;
+        Set<Material> blocks = EnumSet.noneOf(Material.class);
+        List<ItemSpec> items = new ArrayList<>();
+        Set<NamespacedKey> biomes = new HashSet<>();
+        Component autoName = null;
+        switch (def.type()) {
+            case LIVRER -> {
+                ItemSpec spec = ItemSpec.tryParse(o.targets().get(0), plugin.getLogger(), "monde/" + def.id());
+                if (spec == null) {
+                    problem(ctx + " : objet inconnu « " + o.targets().get(0) + " »");
+                    return null;
+                }
+                items.add(spec);
+                autoName = spec.displayName();
+            }
+            case CHASSER -> {
+                for (String t : o.targets()) {
+                    String s = t.trim();
+                    if (s.equalsIgnoreCase("@monstre") || s.equalsIgnoreCase("@monstres") || s.equalsIgnoreCase("@hostile")) {
+                        anyMonster = true;
+                        if (autoName == null) {
+                            autoName = Component.text("Monstres");
+                        }
+                    } else if (s.startsWith("#")) {
+                        NamespacedKey key = tagKey(s);
+                        Tag<EntityType> tag = key == null ? null : Bukkit.getTag(Tag.REGISTRY_ENTITY_TYPES, key, EntityType.class);
+                        if (tag == null) {
+                            problem(ctx + " : tag de créatures inconnu « " + s + " »");
+                            return null;
+                        }
+                        entities.addAll(tag.getValues());
+                    } else {
+                        EntityType type = entityType(s);
+                        if (type == null) {
+                            problem(ctx + " : créature inconnue « " + s + " »");
+                            return null;
+                        }
+                        entities.add(type);
+                        if (autoName == null) {
+                            autoName = Component.translatable(type.translationKey());
+                        }
+                    }
+                }
+            }
+            case MINER -> {
+                for (String t : o.targets()) {
+                    String s = t.trim();
+                    if (s.startsWith("#")) {
+                        NamespacedKey key = tagKey(s);
+                        Tag<Material> tag = key == null ? null : Bukkit.getTag(Tag.REGISTRY_BLOCKS, key, Material.class);
+                        if (tag == null) {
+                            problem(ctx + " : tag de blocs inconnu « " + s + " »");
+                            return null;
+                        }
+                        blocks.addAll(tag.getValues());
+                    } else {
+                        Material m = Material.matchMaterial(s);
+                        if (m == null || !m.isBlock()) {
+                            problem(ctx + " : bloc inconnu « " + s + " »");
+                            return null;
+                        }
+                        blocks.add(m);
+                        if (autoName == null) {
+                            autoName = Component.translatable(m.translationKey());
+                        }
+                    }
+                }
+            }
+            case EXPLORER -> {
+                var reg = RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME);
+                for (String t : o.targets()) {
+                    NamespacedKey key = NamespacedKey.fromString(t.trim().toLowerCase(Locale.ROOT));
+                    Biome b = key == null ? null : reg.get(key);
+                    if (b == null) {
+                        problem(ctx + " : biome inconnu « " + t + " »");
+                        return null;
+                    }
+                    biomes.add(key);
+                    if (autoName == null) {
+                        autoName = Component.translatable(b.translationKey());
+                    }
+                }
+            }
+            case COFFRES -> autoName = Component.text("Coffres de Brume");
+            case PECHER -> {
+                for (String t : o.targets()) {
+                    ItemSpec spec = ItemSpec.tryParse(t, plugin.getLogger(), "monde/" + def.id());
+                    if (spec == null) {
+                        problem(ctx + " : objet de pêche inconnu « " + t + " »");
+                        return null;
+                    }
+                    items.add(spec);
+                }
+                autoName = Component.text("Prises");
+            }
+        }
+        Component name = o.name() != null && !o.name().isBlank() ? Msg.mm(o.name())
+                : autoName != null ? autoName : Component.text(o.targets().isEmpty() ? "?" : o.targets().get(0));
+        return new Matcher(entities, anyMonster, blocks, items, biomes, name);
+    }
+
+    private static @Nullable NamespacedKey tagKey(String s) {
+        String k = s.substring(1).trim().toLowerCase(Locale.ROOT);
+        return k.contains(":") ? NamespacedKey.fromString(k) : NamespacedKey.minecraft(k);
+    }
+
+    private static @Nullable EntityType entityType(String s) {
+        NamespacedKey key = NamespacedKey.fromString(s.trim().toLowerCase(Locale.ROOT));
+        if (key == null) {
+            return null;
+        }
+        EntityType t = Registry.ENTITY_TYPE.get(key);
+        return t == null || t == EntityType.UNKNOWN ? null : t;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Persistance
+    // ════════════════════════════════════════════════════════════
+
+    public void load(@Nullable ConfigurationSection s) {
+        active.clear();
+        history.clear();
+        if (s == null) {
+            return;
+        }
+        ConfigurationSection a = s.getConfigurationSection("actives");
+        if (a != null) {
+            for (String giver : a.getKeys(false)) {
+                QuestState st = QuestState.fromMap(a.get(giver));
+                if (st != null) {
+                    active.put(giver, st);
+                }
+            }
+        }
+        ConfigurationSection h = s.getConfigurationSection("historique");
+        if (h != null) {
+            for (String giver : h.getKeys(false)) {
+                history.put(giver, new ArrayList<>(h.getStringList(giver)));
+            }
+        }
+        // revalide après chargement (définitions disparues…)
+        setConfig(config, texts);
+    }
+
+    public void save(ConfigurationSection s) {
+        ConfigurationSection a = s.createSection("actives");
+        for (Map.Entry<String, QuestState> e : active.entrySet()) {
+            a.createSection(e.getKey(), e.getValue().toMap());
+        }
+        ConfigurationSection h = s.createSection("historique");
+        for (Map.Entry<String, List<String>> e : history.entrySet()) {
+            h.set(e.getKey(), new ArrayList<>(e.getValue()));
+        }
+    }
+
+    private void dirty() {
+        plugin.state().markDirty();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Tirage des quêtes
+    // ════════════════════════════════════════════════════════════
+
+    /** Le PNJ donne-t-il des quêtes (et est-il arrivé au Sanctuaire, selon le chapitre) ? */
+    public boolean isGiver(String id) {
+        if (!GIVERS.contains(id)) {
+            return false;
+        }
+        NpcConfig.NpcDef def = module.npcConfig().npc(id);
+        return def != null && plugin.state().getChapter() >= def.chapterMin() && !config.forGiver(id).isEmpty();
+    }
+
+    /** Donne une quête à chaque PNJ disponible qui n'en a pas (sans annonce). */
+    public void ensureQuests() {
+        for (String giver : GIVERS) {
+            if (isGiver(giver) && !active.containsKey(giver) && !pendingRoll.contains(giver)) {
+                roll(giver, null, false);
+            }
+        }
+    }
+
+    /**
+     * Tire une nouvelle quête pour le PNJ.
+     *
+     * @param exclude quête à ne surtout pas reproposer (celle qu'on passe), ou null
+     * @param announce annoncer la nouvelle quête à tous
+     * @return la quête tirée, ou null
+     */
+    public @Nullable QuestDef roll(String giver, @Nullable String exclude, boolean announce) {
+        int chapter = plugin.state().getChapter();
+        List<QuestDef> pool = new ArrayList<>();
+        for (QuestDef q : config.forGiver(giver)) {
+            if (!invalid.contains(q.id())) {
+                pool.add(q);
+            }
+        }
+        QuestDef def = QuestRoller.roll(pool, chapter, history.getOrDefault(giver, List.of()), config.repeatMemory(),
+                exclude, this::feasible, rnd);
+        if (def == null) {
+            plugin.debug().log("monde", () -> "Aucune quête possible pour " + giver + " au chapitre " + chapter);
+            return null;
+        }
+        start(giver, def, lastHint, announce);
+        return def;
+    }
+
+    /** Démarre une quête précise pour le PNJ (admin ou tirage). */
+    public void start(String giver, QuestDef def, @Nullable String hint, boolean announce) {
+        int[] targets = QuestRoller.targetsFor(def, plugin.state().effectiveCostMultiplier(), config.adaptAmounts());
+        QuestState st = new QuestState(def.id(), targets, System.currentTimeMillis());
+        st.setHint(hint);
+        active.put(giver, st);
+        dirty();
+        plugin.debug().log("monde", () -> "Nouvelle quête pour " + giver + " : " + def.id());
+        if (announce) {
+            plugin.msg().broadcast(texts.get("textes.nouvelle-quete",
+                            "<gray><pnj> propose une nouvelle quête : <gold>« <titre> »</gold> <dark_gray>(/quetes)"),
+                    Msg.c("pnj", module.npcs().nameComponent(giver)), Msg.c("titre", Msg.mm(def.title())));
+        }
+    }
+
+    /** Admin : impose une quête (l'indice d'exploration est calculé si le biome est trouvable). */
+    public void forceStart(String giver, QuestDef def) {
+        String hint = def.type() == QuestType.EXPLORER && feasible(def) ? lastHint : null;
+        start(giver, def, hint, false);
+    }
+
+    /** Test de faisabilité (et calcul de l'indice) : un biome à explorer doit être atteignable. */
+    private boolean feasible(QuestDef def) {
+        lastHint = null;
+        if (invalid.contains(def.id())) {
+            return false;
+        }
+        if (def.type() != QuestType.EXPLORER) {
+            return true;
+        }
+        List<Matcher> ms = resolved.get(def.id());
+        if (ms == null) {
+            return false;
+        }
+        int unlocked = plugin.brume().unlockedCount();
+        boolean brumeOn = plugin.brume().isEnabled();
+        long now = System.currentTimeMillis();
+        Feasibility cached = feasibilityCache.get(def.id());
+        if (cached != null && cached.unlocked() == unlocked && cached.brumeOn() == brumeOn
+                && now - cached.at() < FEASIBILITY_TTL_MS) {
+            lastHint = cached.hint();
+            return cached.ok();
+        }
+        long t0 = System.nanoTime();
+        List<String> hints = new ArrayList<>();
+        boolean ok = true;
+        for (Matcher m : ms) {
+            String h = locate(m.biomes(), def.insideTerritory());
+            if (h == null) {
+                ok = false;
+                break;
+            }
+            if (!h.isEmpty()) {
+                hints.add(h);
+            }
+        }
+        String hint = ok && !hints.isEmpty() ? String.join(" ; ", hints) : null;
+        feasibilityCache.put(def.id(), new Feasibility(unlocked, brumeOn, ok, hint, now));
+        boolean result = ok;
+        long elapsed = (System.nanoTime() - t0) / 1_000_000;
+        plugin.debug().log("monde", () -> "Recherche de biome pour " + def.id() + " : "
+                + (result ? "atteignable" : "écartée (introuvable ou trop loin dans la Brume)") + " en " + elapsed + " ms");
+        lastHint = hint;
+        return ok;
+    }
+
+    /**
+     * Cherche le biome le plus proche. @return un indice (« vers le nord-est, à ~300 blocs du Sanctuaire »),
+     * "" si atteignable sans indice, ou null si introuvable / hors de portée de la Brume.
+     */
+    private @Nullable String locate(Set<NamespacedKey> keys, boolean insideTerritoryOk) {
+        BiomeWorlds.Dimension dim = BiomeWorlds.dimensionOf(keys.iterator().next().getKey());
+        var reg = RegistryAccess.registryAccess().getRegistry(RegistryKey.BIOME);
+        List<Biome> biomes = new ArrayList<>();
+        for (NamespacedKey k : keys) {
+            Biome b = reg.get(k);
+            if (b != null) {
+                biomes.add(b);
+            }
+        }
+        if (biomes.isEmpty()) {
+            return null;
+        }
+        Biome[] arr = biomes.toArray(new Biome[0]);
+        switch (dim) {
+            case END -> {
+                return ""; // l'île de l'End n'a pas besoin d'indice : le portail est au Sanctuaire
+            }
+            case NETHER -> {
+                World nether = null;
+                for (World w : Bukkit.getWorlds()) {
+                    if (w.getEnvironment() == World.Environment.NETHER) {
+                        nether = w;
+                        break;
+                    }
+                }
+                if (nether == null) {
+                    return null;
+                }
+                Location c = nether.getWorldBorder().getCenter();
+                Location center = new Location(nether, c.getX(), 64, c.getZ());
+                int radius = (int) Math.max(128, Math.min(config.explorerSearchRadius(), nether.getWorldBorder().getSize() / 2));
+                BiomeSearchResult r = nether.locateNearestBiome(center, radius, arr);
+                if (r == null) {
+                    return null;
+                }
+                return texts.get("textes.indice-nether", "quelque part dans les Terres Brûlées");
+            }
+            default -> {
+                World w = plugin.brume().overworld();
+                Location origin = plugin.sanctuary().isBuilt() ? plugin.sanctuary().spawn() : w.getSpawnLocation();
+                BiomeSearchResult r = w.locateNearestBiome(origin, config.explorerSearchRadius(), arr);
+                if (r == null) {
+                    return null;
+                }
+                Location found = r.getLocation();
+                int cx = ChunkKey.blockToChunk(found.getBlockX());
+                int cz = ChunkKey.blockToChunk(found.getBlockZ());
+                if (plugin.brume().isEnabled()) {
+                    if (plugin.brume().isUnlocked(cx, cz)) {
+                        if (!insideTerritoryOk) {
+                            return null; // déjà dans la zone libérée : trop facile
+                        }
+                    } else if (distanceToTerritory(cx, cz) > config.explorerMaxChunks()) {
+                        return null; // trop loin dans la Brume : la quête coûterait plus qu'elle ne rapporte
+                    }
+                }
+                double dx = found.getX() - origin.getX();
+                double dz = found.getZ() - origin.getZ();
+                return texts.get("textes.indice-direction", "<direction>, à environ <distance> blocs du Sanctuaire")
+                        .replace("<direction>", Compass.towards(dx, dz))
+                        .replace("<distance>", String.valueOf(Compass.roundedDistance(dx, dz)));
+            }
+        }
+    }
+
+    /** Distance (en chunks, Manhattan) entre un chunk et le chunk libéré le plus proche. */
+    private int distanceToTerritory(int cx, int cz) {
+        int best = Integer.MAX_VALUE;
+        for (long key : plugin.brume().unlockedView()) {
+            int d = Math.abs(ChunkKey.x(key) - cx) + Math.abs(ChunkKey.z(key) - cz);
+            if (d < best) {
+                best = d;
+            }
+        }
+        return best;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Accès
+    // ════════════════════════════════════════════════════════════
+
+    public @Nullable QuestState active(String giver) {
+        return active.get(giver);
+    }
+
+    public @Nullable QuestDef activeDef(String giver) {
+        QuestState st = active.get(giver);
+        return st == null ? null : config.get(st.questId());
+    }
+
+    public QuestConfig config() {
+        return config;
+    }
+
+    public Set<String> invalidQuests() {
+        return Set.copyOf(invalid);
+    }
+
+    /** Le PNJ attend-il des objets (quête « livrer » en cours) ? */
+    public boolean hasDelivery(String giver) {
+        QuestDef def = activeDef(giver);
+        return def != null && def.type() == QuestType.LIVRER;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Progression
+    // ════════════════════════════════════════════════════════════
+
+    /** Seuls les joueurs en survie / aventure font avancer les quêtes (pas de triche en créatif). */
+    private static boolean counts(@Nullable Player p) {
+        return p != null && (p.getGameMode() == GameMode.SURVIVAL || p.getGameMode() == GameMode.ADVENTURE);
+    }
+
+    /** Avance l'objectif i de la quête du PNJ ; gère retour visuel, contribution et achèvement. */
+    private void advance(String giver, QuestState st, QuestDef def, int i, int amount, @Nullable Player who) {
+        int added = st.add(i, amount, who == null ? null : who.getUniqueId());
+        if (added <= 0) {
+            return;
+        }
+        dirty();
+        if (who != null) {
+            int pts = added * config.contributionPerUnit();
+            if (pts > 0) {
+                plugin.state().addContribution(who.getUniqueId(), who.getName(), pts);
+            }
+            List<Matcher> ms = resolved.get(def.id());
+            Component name = ms != null && i < ms.size() ? ms.get(i).name() : Component.text("?");
+            plugin.msg().actionBar(who, texts.get("textes.progression",
+                            "<gold><icone></gold> <pnj> <dark_gray>·</dark_gray> <white><objectif></white> <gray>: <yellow><n></yellow>/<t>"),
+                    Msg.p("icone", def.type().icon()), Msg.c("pnj", module.npcs().nameComponent(giver)),
+                    Msg.c("objectif", name), Msg.p("n", st.progress(i)), Msg.p("t", st.target(i)));
+        }
+        if (st.isComplete()) {
+            complete(giver, who);
+        }
+    }
+
+    /** Applique un événement à toutes les quêtes actives d'un type. */
+    private void forEachObjective(QuestType type, Player who, java.util.function.BiPredicate<Matcher, Integer> test, int amount) {
+        for (Map.Entry<String, QuestState> e : new ArrayList<>(active.entrySet())) {
+            QuestState st = e.getValue();
+            QuestDef def = config.get(st.questId());
+            if (def == null || def.type() != type) {
+                continue;
+            }
+            List<Matcher> ms = resolved.get(def.id());
+            if (ms == null) {
+                continue;
+            }
+            for (int i = 0; i < ms.size() && i < st.objectives(); i++) {
+                if (!st.objectiveDone(i) && test.test(ms.get(i), i)) {
+                    advance(e.getKey(), st, def, i, amount, who);
+                    if (!active.containsKey(e.getKey())) {
+                        break; // quête terminée
+                    }
+                }
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onKill(EntityDeathEvent event) {
+        LivingEntity dead = event.getEntity();
+        Player killer = dead.getKiller();
+        if (!counts(killer) || dead instanceof Player) {
+            return;
+        }
+        CreatureSpawnEvent.SpawnReason reason = dead.getEntitySpawnReason();
+        if (reason != null && ignoredReasons.contains(reason)) {
+            return;
+        }
+        forEachObjective(QuestType.CHASSER, killer, (m, i) -> m.matchesEntity(dead), 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent event) {
+        Block b = event.getBlockPlaced();
+        if (!trackedPlacements.contains(b.getType())) {
+            return;
+        }
+        PersistentDataContainer pdc = b.getChunk().getPersistentDataContainer();
+        int[] arr = pdc.get(placedKey, PersistentDataType.INTEGER_ARRAY);
+        pdc.set(placedKey, PersistentDataType.INTEGER_ARRAY,
+                PlacedBlocks.add(arr, PlacedBlocks.pack(b.getX(), b.getY(), b.getZ()), PlacedBlocks.MAX_PER_CHUNK));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent event) {
+        Block b = event.getBlock();
+        Material type = b.getType();
+        if (trackedPlacements.contains(type)) {
+            PersistentDataContainer pdc = b.getChunk().getPersistentDataContainer();
+            int[] arr = pdc.get(placedKey, PersistentDataType.INTEGER_ARRAY);
+            int packed = PlacedBlocks.pack(b.getX(), b.getY(), b.getZ());
+            if (PlacedBlocks.contains(arr, packed)) {
+                int[] next = PlacedBlocks.remove(arr, packed);
+                if (next.length == 0) {
+                    pdc.remove(placedKey);
+                } else {
+                    pdc.set(placedKey, PersistentDataType.INTEGER_ARRAY, next);
+                }
+                return; // bloc posé par un joueur : ne compte pas
+            }
+        }
+        Player p = event.getPlayer();
+        if (!counts(p)) {
+            return;
+        }
+        forEachObjective(QuestType.MINER, p, (m, i) -> m.blocks().contains(type), 1);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onFish(PlayerFishEvent event) {
+        if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH || !counts(event.getPlayer())) {
+            return;
+        }
+        ItemStack caught = event.getCaught() instanceof Item it ? it.getItemStack() : null;
+        forEachObjective(QuestType.PECHER, event.getPlayer(), (m, i) -> caught == null || m.matchesItem(caught), 1);
+    }
+
+    /** Vérification périodique des quêtes « explorer » (biome où se trouve chaque Éveillé). */
+    public void checkExploration() {
+        boolean any = false;
+        for (QuestState st : active.values()) {
+            QuestDef def = config.get(st.questId());
+            if (def != null && def.type() == QuestType.EXPLORER) {
+                any = true;
+                break;
+            }
+        }
+        if (!any) {
+            return;
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (!counts(p)) {
+                continue;
+            }
+            Location l = p.getLocation();
+            NamespacedKey biome = p.getWorld().getBiome(l.getBlockX(), l.getBlockY(), l.getBlockZ()).getKey();
+            forEachObjective(QuestType.EXPLORER, p, (m, i) -> m.biomes().contains(biome), 1);
+        }
+    }
+
+    /** Un Coffre de Brume vient d'être ouvert pour la première fois. */
+    public void onBrumeChestOpened(Player p) {
+        if (counts(p)) {
+            forEachObjective(QuestType.COFFRES, p, (m, i) -> true, 1);
+        }
+    }
+
+    /**
+     * Remise des objets d'une quête « livrer » au PNJ (il faut être près de lui).
+     *
+     * @return nombre d'objets remis
+     */
+    public int deliver(Player p, String giver) {
+        QuestState st = active.get(giver);
+        QuestDef def = st == null ? null : config.get(st.questId());
+        if (def == null || def.type() != QuestType.LIVRER) {
+            module.dialogues().noQuest(p, giver);
+            return 0;
+        }
+        Entity npc = module.npcs().entity(giver);
+        double max = module.npcConfig().giveDistance();
+        if (npc == null || !npc.getWorld().equals(p.getWorld()) || npc.getLocation().distanceSquared(p.getLocation()) > max * max) {
+            plugin.msg().send(p, texts.get("textes.trop-loin", "<gray>Approche-toi de <pnj> pour lui remettre les objets."),
+                    Msg.c("pnj", module.npcs().nameComponent(giver)));
+            return 0;
+        }
+        if (!counts(p)) {
+            plugin.msg().send(p, texts.get("textes.mode-jeu", "<gray>Les quêtes se font en survie."));
+            return 0;
+        }
+        List<Matcher> ms = resolved.get(def.id());
+        if (ms == null) {
+            return 0;
+        }
+        int total = 0;
+        Component summary = Component.empty();
+        for (int i = 0; i < ms.size() && i < st.objectives(); i++) {
+            if (st.objectiveDone(i)) {
+                continue;
+            }
+            int taken = ms.get(i).items().get(0).take(p.getInventory(), st.remaining(i));
+            if (taken <= 0) {
+                continue;
+            }
+            if (total > 0) {
+                summary = summary.append(Component.text(", "));
+            }
+            summary = summary.append(Component.text(taken + " × ")).append(ms.get(i).name());
+            total += taken;
+            advanceQuiet(st, i, taken, p);
+        }
+        if (total == 0) {
+            module.dialogues().say(p, giver, List.of(texts.pick("textes.rien-a-livrer",
+                    "Tu n'as rien de ce qu'il me faut. Regarde la liste : /quetes", rnd)), null);
+            return 0;
+        }
+        Sounds.play(p, "minecraft:entity.item.pickup", Sound.Source.PLAYER, 0.8f, 1.2f);
+        plugin.msg().send(p, texts.get("textes.livraison", "<green>Tu remets à <pnj> : <white><objets></white>."),
+                Msg.c("pnj", module.npcs().nameComponent(giver)), Msg.c("objets", summary));
+        if (st.isComplete()) {
+            complete(giver, p);
+        } else {
+            module.dialogues().say(p, giver, List.of(texts.pick("textes.merci-livraison",
+                    "Merci ! Il m'en manque encore un peu.", rnd)), () -> showDetails(p, giver));
+        }
+        return total;
+    }
+
+    /** Avancement sans message d'action (livraisons : un récapitulatif est affiché à la place). */
+    private void advanceQuiet(QuestState st, int i, int amount, Player who) {
+        int added = st.add(i, amount, who.getUniqueId());
+        if (added > 0) {
+            dirty();
+            int pts = added * config.contributionPerUnit();
+            if (pts > 0) {
+                plugin.state().addContribution(who.getUniqueId(), who.getName(), pts);
+            }
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Achèvement et récompenses
+    // ════════════════════════════════════════════════════════════
+
+    /** Termine la quête du PNJ : récompenses, annonces, nouvelle quête après un court délai. */
+    public void complete(String giver, @Nullable Player finisher) {
+        QuestState st = active.remove(giver);
+        if (st == null) {
+            return;
+        }
+        QuestDef def = config.get(st.questId());
+        dirty();
+        if (def == null) {
+            return;
+        }
+        int chapter = plugin.state().getChapter();
+        int lueurs = def.lueursAt(chapter, config.bonusLueursPerChapter());
+        if (lueurs > 0) {
+            plugin.state().addLueurs(lueurs);
+        }
+        // participants en ligne (le finisseur au moins)
+        List<Player> online = new ArrayList<>();
+        for (UUID u : st.contributors().keySet()) {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null) {
+                online.add(p);
+            }
+        }
+        if (online.isEmpty() && finisher != null) {
+            online.add(finisher);
+        }
+        List<ItemStack> items = new ArrayList<>();
+        Consumer<String> warn = msg -> problem("récompense de « " + def.id() + " » : " + msg);
+        for (ItemDef d : def.reward().items()) {
+            ItemStack it = Items.create(d, warn);
+            if (it != null) {
+                items.add(it);
+            }
+        }
+        List<Player> itemReceivers = new ArrayList<>(online);
+        if (config.itemRewardMode() == QuestConfig.ItemRewardMode.MEILLEUR && !online.isEmpty()) {
+            UUID top = st.topContributor();
+            Player best = top == null ? null : Bukkit.getPlayer(top);
+            itemReceivers = List.of(best != null ? best : online.get(0));
+        }
+        for (Player p : online) {
+            if (def.reward().xp() > 0) {
+                p.giveExp(def.reward().xp());
+            }
+        }
+        if (!items.isEmpty()) {
+            for (Player p : itemReceivers) {
+                Items.give(p, items.stream().map(ItemStack::clone).toList());
+            }
+        }
+        if (def.reward().contribution() > 0) {
+            for (UUID u : st.contributors().keySet()) {
+                plugin.state().addContribution(u, plugin.state().nameOf(u), def.reward().contribution());
+            }
+        }
+        QuestRoller.remember(history.computeIfAbsent(giver, k -> new ArrayList<>()), def.id(),
+                Math.max(config.repeatMemory(), 1) * 3);
+
+        // annonces
+        TagResolver r = TagResolver.resolver(Msg.c("pnj", module.npcs().nameComponent(giver)),
+                Msg.c("titre", Msg.mm(def.title())), Msg.c("recompense", rewardComponent(def, lueurs, items)),
+                Msg.p("participants", participants(st)));
+        plugin.msg().broadcast(texts.get("textes.quete-accomplie",
+                "<gold><bold>✦ Quête accomplie !</bold></gold> <white>« <titre> »</white> <gray>pour <pnj>"), r);
+        if (def.completion() != null && !def.completion().isBlank()) {
+            module.dialogues().broadcastLine(giver, def.completion());
+        }
+        plugin.msg().broadcast(texts.get("textes.quete-recompense",
+                "<gray>Récompense : <recompense> <dark_gray>— merci à <white><participants></white>"), r);
+        Sounds.playAll("minecraft:ui.toast.challenge_complete", Sound.Source.MASTER, 0.6f, 1.1f);
+        if (plugin.progression() != null) {
+            plugin.progression().refreshHud();
+        }
+
+        // nouvelle quête après un petit délai
+        pendingRoll.add(giver);
+        String done = def.id();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            pendingRoll.remove(giver);
+            if (!active.containsKey(giver) && isGiver(giver)) {
+                roll(giver, done, true);
+            }
+        }, Math.max(1, config.newQuestDelaySeconds()) * 20L);
+    }
+
+    /** Admin : abandonne la quête du PNJ et en tire une autre. */
+    public @Nullable QuestDef skip(String giver) {
+        QuestState st = active.remove(giver);
+        dirty();
+        String exclude = st == null ? null : st.questId();
+        if (exclude != null) {
+            QuestRoller.remember(history.computeIfAbsent(giver, k -> new ArrayList<>()), exclude,
+                    Math.max(config.repeatMemory(), 1) * 3);
+        }
+        return roll(giver, exclude, true);
+    }
+
+    private String participants(QuestState st) {
+        List<String> names = new ArrayList<>();
+        st.contributors().entrySet().stream()
+                .sorted(Map.Entry.<UUID, Integer>comparingByValue().reversed())
+                .limit(5)
+                .forEach(e -> names.add(plugin.state().nameOf(e.getKey())));
+        if (names.isEmpty()) {
+            return texts.get("textes.les-eveilles", "les Éveillés");
+        }
+        int more = st.contributors().size() - names.size();
+        return String.join(", ", names) + (more > 0 ? " +" + more : "");
+    }
+
+    private Component rewardComponent(QuestDef def, int lueurs, List<ItemStack> items) {
+        List<Component> parts = new ArrayList<>();
+        if (lueurs > 0) {
+            parts.add(Msg.mm(texts.get("textes.recompense-lueurs", "<yellow><n> Lueur<s> ✦</yellow>"),
+                    Msg.p("n", lueurs), Msg.p("s", lueurs > 1 ? "s" : "")));
+        }
+        if (def.reward().xp() > 0) {
+            parts.add(Msg.mm(texts.get("textes.recompense-xp", "<green><n> XP</green>"), Msg.p("n", def.reward().xp())));
+        }
+        if (!items.isEmpty()) {
+            parts.add(Items.describe(items).colorIfAbsent(NamedTextColor.AQUA));
+        }
+        if (parts.isEmpty()) {
+            return Component.text("la gratitude des Gardiens", NamedTextColor.GRAY);
+        }
+        Component out = Component.empty();
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) {
+                out = out.append(Component.text(", ", NamedTextColor.GRAY));
+            }
+            out = out.append(parts.get(i));
+        }
+        return out;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Affichage
+    // ════════════════════════════════════════════════════════════
+
+    /** Option « Quête » d'un dialogue : le PNJ présente sa quête, puis le détail s'affiche. */
+    public void present(Player p, String giver) {
+        QuestDef def = activeDef(giver);
+        if (def == null) {
+            module.dialogues().noQuest(p, giver);
+            return;
+        }
+        List<String> lines = def.intro() == null || def.intro().isBlank() ? List.of() : List.of(def.intro());
+        module.dialogues().say(p, giver, lines, () -> showDetails(p, giver));
+    }
+
+    /** Détail de la quête (objectifs, récompense), bouton « Donner » pour une livraison, puis les options. */
+    private void showDetails(Player p, String giver) {
+        QuestDef def = activeDef(giver);
+        if (def == null) {
+            module.dialogues().sendOptions(p, giver);
+            return;
+        }
+        for (Component c : describe(giver)) {
+            p.sendMessage(c);
+        }
+        if (def.type() == QuestType.LIVRER) {
+            Component give = module.dialogues().option("donner", NamedTextColor.GREEN, pl -> deliver(pl, giver));
+            p.sendMessage(Component.text("  ➥ ", NamedTextColor.DARK_GRAY).append(give)
+                    .append(Msg.mm(texts.get("textes.astuce-livraison",
+                                    " <dark_gray>(ou accroupi + clic droit sur <pnj>)"),
+                            Msg.c("pnj", module.npcs().nameComponent(giver)))));
+        }
+        module.dialogues().sendOptions(p, giver);
+    }
+
+    /** Lignes décrivant la quête active du PNJ (titre, objectifs, récompense, indice). */
+    public List<Component> describe(String giver) {
+        List<Component> out = new ArrayList<>();
+        QuestState st = active.get(giver);
+        QuestDef def = st == null ? null : config.get(st.questId());
+        if (def == null) {
+            return out;
+        }
+        int chapter = plugin.state().getChapter();
+        List<Matcher> ms = resolved.getOrDefault(def.id(), List.of());
+        out.add(Msg.mm(texts.get("textes.quete-titre", "<gold><icone></gold> <pnj> <dark_gray>—</dark_gray> <gold><bold><titre></bold></gold>"),
+                Msg.p("icone", def.type().icon()), Msg.c("pnj", module.npcs().nameComponent(giver)),
+                Msg.c("titre", Msg.mm(def.title()))));
+        if (def.description() != null && !def.description().isBlank()) {
+            out.add(Msg.mm("  <gray><d>", Msg.c("d", Msg.mm(def.description()))));
+        }
+        for (int i = 0; i < st.objectives(); i++) {
+            Component name = i < ms.size() ? ms.get(i).name() : Component.text("?");
+            boolean done = st.objectiveDone(i);
+            out.add(Msg.mm(texts.get("textes.quete-objectif", "  <marque> <white><objectif></white> <gray>: <n>/<t></gray> <barre>"),
+                    Msg.c("marque", done ? Component.text("✔", NamedTextColor.GREEN) : Component.text("•", NamedTextColor.GRAY)),
+                    Msg.c("objectif", name), Msg.p("n", st.progress(i)), Msg.p("t", st.target(i)),
+                    Msg.c("barre", bar((double) st.progress(i) / st.target(i)))));
+        }
+        List<ItemStack> items = new ArrayList<>();
+        for (ItemDef d : def.reward().items()) {
+            ItemStack it = Items.create(d, x -> { });
+            if (it != null) {
+                items.add(it);
+            }
+        }
+        out.add(Msg.mm(texts.get("textes.quete-recompense-prevue", "  <gray>Récompense : <recompense>"),
+                Msg.c("recompense", rewardComponent(def, def.lueursAt(chapter, config.bonusLueursPerChapter()), items))));
+        if (st.hint() != null && !st.hint().isBlank()) {
+            out.add(Msg.mm(texts.get("textes.quete-indice", "  <dark_aqua>🧭 Indice : <aqua><indice>"),
+                    Msg.p("indice", st.hint())));
+        }
+        return out;
+    }
+
+    private static Component bar(double fraction) {
+        int total = 10;
+        int full = (int) Math.round(Math.max(0, Math.min(1, fraction)) * total);
+        return Component.text("▰".repeat(full), NamedTextColor.GOLD)
+                .append(Component.text("▱".repeat(total - full), NamedTextColor.DARK_GRAY));
+    }
+
+    /** /quetes : toutes les quêtes en cours. */
+    public void sendOverview(CommandSender to) {
+        plugin.msg().send(to, texts.get("textes.liste-titre", "<gold><bold>Quêtes des Gardiens</bold></gold> <dark_gray>(progression commune)"));
+        boolean any = false;
+        for (String giver : GIVERS) {
+            if (!isGiver(giver) || !active.containsKey(giver)) {
+                continue;
+            }
+            any = true;
+            for (Component c : describe(giver)) {
+                to.sendMessage(c);
+            }
+        }
+        if (!any) {
+            plugin.msg().raw(to, texts.get("textes.liste-vide", " <gray>Aucune quête pour le moment. Les Gardiens réfléchissent…"));
+        } else {
+            plugin.msg().raw(to, texts.get("textes.liste-astuce",
+                    " <dark_gray>Parle aux Gardiens du Sanctuaire (clic droit) pour en savoir plus."));
+        }
+    }
+
+    /** Lignes de diagnostic. */
+    public List<String> diagnostics() {
+        List<String> out = new ArrayList<>();
+        for (String giver : GIVERS) {
+            QuestState st = active.get(giver);
+            if (st == null) {
+                out.add(giver + " : aucune quête" + (isGiver(giver) ? "" : " (pas encore au Sanctuaire)"));
+            } else {
+                out.add(giver + " : « " + st.questId() + " » " + Math.round(st.fraction() * 100) + " %"
+                        + " (" + st.contributors().size() + " participant(s))");
+            }
+        }
+        return out;
+    }
+}
