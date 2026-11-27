@@ -15,6 +15,7 @@ import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -371,6 +372,9 @@ public final class BrumeChestManager implements Listener {
     public void onOpen(InventoryOpenEvent event) {
         if (!(event.getPlayer() instanceof Player p) || unopened.isEmpty()) {
             return;
+        }
+        if (p.getGameMode() == GameMode.SPECTATOR) {
+            return; // un spectateur jette un œil sans « ouvrir » le coffre (page, Lueur et quête restent à trouver)
         }
         InventoryHolder h = event.getInventory().getHolder(false);
         List<Block> blocks = new ArrayList<>(2);
