@@ -1,0 +1,220 @@
+package fr.leqg;
+
+import fr.leqg.brume.BrumeModule;
+import fr.leqg.core.Bypass;
+import fr.leqg.core.BrumeService;
+import fr.leqg.core.GameState;
+import fr.leqg.core.Module;
+import fr.leqg.core.Msg;
+import fr.leqg.core.MuteService;
+import fr.leqg.core.Sanctuary;
+import fr.leqg.core.SpyService;
+import fr.leqg.core.command.AdminCommand;
+import fr.leqg.core.command.CoreSubcommands;
+import fr.leqg.monde.MondeModule;
+import fr.leqg.progression.ProgressionModule;
+import fr.leqg.social.ChatModule;
+import fr.leqg.social.voice.VoiceModule;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.logging.Level;
+
+/**
+ * Point d'entrée du plugin LEQG.
+ *
+ * <p>Ordre d'activation des modules (important : la progression construit le
+ * Sanctuaire avant que les autres modules ne s'en servent) :
+ * progression → brume → monde → chat → voice.</p>
+ */
+public final class LeqgPlugin extends JavaPlugin implements Listener {
+
+    private static LeqgPlugin instance;
+
+    private Msg msg;
+    private GameState state;
+    private BrumeService brume;
+    private Sanctuary sanctuary;
+    private SpyService spy;
+    private MuteService mutes;
+    private Bypass bypass;
+    private AdminCommand adminCommand;
+
+    private ProgressionModule progressionModule;
+    private BrumeModule brumeModule;
+    private MondeModule mondeModule;
+    private ChatModule chatModule;
+    private VoiceModule voiceModule;
+
+    private final List<Module> modules = new ArrayList<>();
+    /** id du module -> true si activé sans erreur. */
+    private final Map<String, Boolean> moduleStatus = new LinkedHashMap<>();
+
+    public static LeqgPlugin get() {
+        return instance;
+    }
+
+    @Override
+    public void onEnable() {
+        instance = this;
+        saveDefaultConfig();
+        reloadConfig();
+
+        this.msg = new Msg(this);
+        this.state = new GameState(this, new File(getDataFolder(), "data.yml"));
+        this.state.load();
+        this.brume = new BrumeService(this);
+        this.sanctuary = new Sanctuary(this);
+        this.spy = new SpyService();
+        this.mutes = new MuteService(this);
+        this.bypass = new Bypass();
+        this.adminCommand = new AdminCommand(this);
+        CoreSubcommands.registerAll(this, adminCommand);
+
+        getServer().getPluginManager().registerEvents(this, this);
+
+        this.progressionModule = new ProgressionModule(this);
+        this.brumeModule = new BrumeModule(this);
+        this.mondeModule = new MondeModule(this);
+        this.chatModule = new ChatModule(this);
+        this.voiceModule = new VoiceModule(this);
+        modules.add(progressionModule);
+        modules.add(brumeModule);
+        modules.add(mondeModule);
+        modules.add(chatModule);
+        modules.add(voiceModule);
+
+        for (Module module : modules) {
+            try {
+                module.load(state.moduleSection(module.id()));
+                module.enable();
+                moduleStatus.put(module.id(), true);
+                getLogger().info("Module '" + module.id() + "' activé.");
+            } catch (Throwable t) {
+                moduleStatus.put(module.id(), false);
+                getLogger().log(Level.SEVERE, "Le module '" + module.id() + "' n'a pas pu démarrer", t);
+            }
+        }
+
+        registerCommand("leqg", "Administration du serveur LEQG", List.of("lq"), adminCommand);
+
+        long autosaveTicks = Math.max(20L, getConfig().getLong("sauvegarde-auto-secondes", 60) * 20L);
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (state.isDirty()) {
+                state.save(false);
+            }
+        }, autosaveTicks, autosaveTicks);
+
+        getLogger().info("LEQG prêt — chapitre " + state.getChapter() + ", " + brume.unlockedCount()
+                + " chunk(s) libérés de la Brume, " + state.getLueurs() + " Lueur(s).");
+    }
+
+    @Override
+    public void onDisable() {
+        List<Module> reversed = new ArrayList<>(modules);
+        Collections.reverse(reversed);
+        for (Module module : reversed) {
+            if (!Boolean.TRUE.equals(moduleStatus.get(module.id()))) {
+                continue;
+            }
+            try {
+                module.disable();
+            } catch (Throwable t) {
+                getLogger().log(Level.WARNING, "Erreur à l'arrêt du module '" + module.id() + "'", t);
+            }
+        }
+        if (state != null) {
+            state.save(true);
+        }
+        instance = null;
+    }
+
+    /** Recharge config.yml puis demande à chaque module actif de recharger ses fichiers. */
+    public void reloadAll() {
+        reloadConfig();
+        msg.reload();
+        for (Module module : modules) {
+            if (!Boolean.TRUE.equals(moduleStatus.get(module.id()))) {
+                continue;
+            }
+            try {
+                module.reload();
+            } catch (Throwable t) {
+                getLogger().log(Level.WARNING, "Erreur au rechargement du module '" + module.id() + "'", t);
+            }
+        }
+    }
+
+    /**
+     * Charge (et crée si absent) un fichier de configuration de module, par ex. "brume.yml".
+     * Les valeurs par défaut du fichier embarqué dans le jar sont utilisées pour toute clé manquante.
+     */
+    public YamlConfiguration loadModuleConfig(String fileName) {
+        File file = new File(getDataFolder(), fileName);
+        if (!file.exists() && getResource(fileName) != null) {
+            saveResource(fileName, false);
+        }
+        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
+        InputStream defaults = getResource(fileName);
+        if (defaults != null) {
+            cfg.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(defaults, StandardCharsets.UTF_8)));
+        }
+        return cfg;
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        state.touchPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        state.touchPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+        bypass.clear(event.getPlayer().getUniqueId());
+    }
+
+    // ── Accès aux services partagés ───────────────────────────────
+
+    public Msg msg() { return msg; }
+    public GameState state() { return state; }
+    public BrumeService brume() { return brume; }
+    public Sanctuary sanctuary() { return sanctuary; }
+    public SpyService spy() { return spy; }
+    public MuteService mutes() { return mutes; }
+    public Bypass bypass() { return bypass; }
+    public AdminCommand adminCommand() { return adminCommand; }
+
+    // ── Accès aux modules ─────────────────────────────────────────
+
+    public ProgressionModule progression() { return progressionModule; }
+    public BrumeModule brumeModule() { return brumeModule; }
+    public MondeModule monde() { return mondeModule; }
+    public ChatModule chat() { return chatModule; }
+    public VoiceModule voice() { return voiceModule; }
+
+    public boolean isModuleActive(String id) {
+        return Boolean.TRUE.equals(moduleStatus.get(id));
+    }
+
+    public Map<String, Boolean> moduleStatus() {
+        return Collections.unmodifiableMap(moduleStatus);
+    }
+
+    public List<Module> modules() {
+        return Collections.unmodifiableList(modules);
+    }
+}

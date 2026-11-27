@@ -1,0 +1,149 @@
+package fr.leqg.core.command;
+
+import fr.leqg.LeqgPlugin;
+import fr.leqg.core.Msg;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Sous-commandes /leqg du noyau : info, save, reload, bypass, cout, lueurs, reset. */
+public final class CoreSubcommands {
+
+    private CoreSubcommands() {
+    }
+
+    public static void registerAll(LeqgPlugin plugin, AdminCommand admin) {
+        admin.register(new Subcommand("info", "", "État de la partie et des modules") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                var st = plugin.state();
+                plugin.msg().send(sender, "<gold><bold>État de la partie</bold>");
+                plugin.msg().raw(sender, " <gray>Chapitre :</gray> <white><c></white> <dark_gray>|</dark_gray> "
+                                + "<gray>Lueurs :</gray> <yellow><l></yellow> <dark_gray>(<t> gagnées)</dark_gray>",
+                        Msg.p("c", st.getChapter()), Msg.p("l", st.getLueurs()), Msg.p("t", st.getLueursEarnedTotal()));
+                plugin.msg().raw(sender, " <gray>Brume :</gray> <white><b></white> <dark_gray>|</dark_gray> "
+                                + "<gray>Chunks libérés :</gray> <white><n></white> <dark_gray>|</dark_gray> <gray>Victoire :</gray> <white><v></white>",
+                        Msg.p("b", plugin.brume().isEnabled() ? "active" : "dissipée"),
+                        Msg.p("n", plugin.brume().unlockedCount()), Msg.p("v", st.isVictory() ? "oui" : "non"));
+                plugin.msg().raw(sender, " <gray>Sanctuaire :</gray> <white><s></white>",
+                        Msg.p("s", plugin.sanctuary().isBuilt()
+                                ? plugin.sanctuary().world().getName() + " " + plugin.sanctuary().centerX() + " "
+                                + plugin.sanctuary().floorY() + " " + plugin.sanctuary().centerZ()
+                                : "non construit"));
+                plugin.msg().raw(sender, " <gray>Coûts :</gray> <white>×<m></white> <dark_gray>(manuel ×<mm>, joueurs actifs : <a>)</dark_gray>",
+                        Msg.p("m", String.format(Locale.ROOT, "%.2f", st.effectiveCostMultiplier())),
+                        Msg.p("mm", String.format(Locale.ROOT, "%.2f", st.getManualCostMultiplier())),
+                        Msg.p("a", st.activePlayerCount(plugin.getConfig().getInt("couts.fenetre-jours", 7))));
+                StringBuilder mods = new StringBuilder();
+                for (Map.Entry<String, Boolean> e : plugin.moduleStatus().entrySet()) {
+                    mods.append(e.getValue() ? "<green>" : "<red>").append(e.getKey()).append(e.getValue() ? " ✔" : " ✘")
+                            .append("</").append(e.getValue() ? "green" : "red").append("> ");
+                }
+                plugin.msg().raw(sender, " <gray>Modules :</gray> " + mods);
+            }
+        });
+
+        admin.register(new Subcommand("save", "", "Sauvegarde immédiate de la partie") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                plugin.state().save(false);
+                plugin.msg().send(sender, "<green>Partie sauvegardée.");
+            }
+        });
+
+        admin.register(new Subcommand("reload", "", "Recharge les fichiers de configuration") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                plugin.reloadAll();
+                plugin.msg().send(sender, "<green>Configuration rechargée.");
+            }
+        });
+
+        admin.register(new Subcommand("bypass", "", "Ignorer la Brume et la protection du Sanctuaire (toi seul)") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                if (!(sender instanceof Player p)) {
+                    plugin.msg().send(sender, "<red>Commande réservée aux joueurs.");
+                    return;
+                }
+                boolean on = plugin.bypass().toggle(p.getUniqueId());
+                plugin.msg().send(p, on ? "<yellow>Bypass activé : la Brume ne t'arrête plus."
+                        : "<green>Bypass désactivé : tu joues comme les autres.");
+            }
+        });
+
+        admin.register(new Subcommand("cout", "[multiplicateur]", "Voir / régler le multiplicateur des offrandes") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                if (args.length >= 1) {
+                    try {
+                        double v = Double.parseDouble(args[0].replace(',', '.'));
+                        plugin.state().setManualCostMultiplier(v);
+                    } catch (NumberFormatException e) {
+                        plugin.msg().send(sender, "<red>Nombre invalide : <white><v>", Msg.p("v", args[0]));
+                        return;
+                    }
+                }
+                plugin.msg().send(sender, "<gray>Multiplicateur manuel : <white>×<m></white> — effectif : <yellow>×<e></yellow>"
+                                + " <dark_gray>(s'applique aux prochaines offrandes)",
+                        Msg.p("m", String.format(Locale.ROOT, "%.2f", plugin.state().getManualCostMultiplier())),
+                        Msg.p("e", String.format(Locale.ROOT, "%.2f", plugin.state().effectiveCostMultiplier())));
+            }
+
+            @Override
+            public List<String> complete(CommandSender sender, String[] args) {
+                return LeqgCommand.filter(List.of("0.5", "0.75", "1", "1.25", "1.5"), args);
+            }
+        });
+
+        admin.register(new Subcommand("lueurs", "<donner|retirer|definir> <n>", "Gérer les Lueurs de l'équipe") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                if (args.length < 2) {
+                    plugin.msg().send(sender, "<gray>Lueurs : <yellow><n></yellow>. Usage : <white>/leqg lueurs <donner|retirer|definir> <n>",
+                            Msg.p("n", plugin.state().getLueurs()));
+                    return;
+                }
+                int n;
+                try {
+                    n = Integer.parseInt(args[1]);
+                } catch (NumberFormatException e) {
+                    plugin.msg().send(sender, "<red>Nombre invalide.");
+                    return;
+                }
+                switch (args[0].toLowerCase(Locale.ROOT)) {
+                    case "donner", "give", "add" -> plugin.state().addLueurs(n);
+                    case "retirer", "take" -> plugin.state().addLueurs(-n);
+                    case "definir", "set" -> plugin.state().setLueurs(n);
+                    default -> {
+                        plugin.msg().send(sender, "<red>Action inconnue (donner, retirer, definir).");
+                        return;
+                    }
+                }
+                plugin.msg().send(sender, "<green>Lueurs de l'équipe : <yellow><n>", Msg.p("n", plugin.state().getLueurs()));
+            }
+
+            @Override
+            public List<String> complete(CommandSender sender, String[] args) {
+                return args.length <= 1 ? LeqgCommand.filter(List.of("donner", "retirer", "definir"), args) : List.of();
+            }
+        });
+
+        admin.register(new Subcommand("reset", "confirmer", "⚠ Remet la partie à zéro (pas le monde)") {
+            @Override
+            public void execute(CommandSender sender, String[] args) {
+                if (args.length == 0 || !args[0].equalsIgnoreCase("confirmer")) {
+                    plugin.msg().send(sender, "<red>⚠ Ceci efface la progression (chapitre, Lueurs, chunks libérés, quêtes)."
+                            + " Le monde n'est pas régénéré. Tape <white>/leqg reset confirmer</white> puis redémarre le serveur.");
+                    return;
+                }
+                plugin.state().resetAll();
+                plugin.state().save(true);
+                plugin.msg().send(sender, "<yellow>Partie remise à zéro. <white>Redémarre le serveur</white> pour reconstruire le Sanctuaire.");
+            }
+        });
+    }
+}

@@ -1,0 +1,11 @@
+# Build
+plugin/target/
+**/node_modules/
+# Serveurs de test locaux
+/test-server*/
+/server/data/
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store

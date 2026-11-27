@@ -1,0 +1,22 @@
+name: LEQG
+version: '${project.version}'
+main: fr.leqg.LeqgPlugin
+api-version: '26.3'
+description: 'LEQG : La Brume — survie à chunks, chapitres, PNJ, radio et vocal de proximité'
+authors: [ LEQG ]
+website: https://github.com/Agentleo23/serveur-minecraft-leqg
+softdepend: [ voicechat ]
+# Les commandes sont enregistrées en code (API Paper BasicCommand), pas ici.
+permissions:
+  leqg.admin:
+    description: 'Toutes les commandes d''administration LEQG (/leqg ...)'
+    default: op
+    children:
+      leqg.ecoute: true
+      leqg.moderation: true
+  leqg.ecoute:
+    description: 'Mode écoute : entendre tout le vocal et lire tout le chat (/ecoute)'
+    default: op
+  leqg.moderation:
+    description: 'Mute / unmute des joueurs, alertes du filtre de chat'
+    default: op

@@ -1,0 +1,9 @@
+{
+  "name": "leqg-test-bots",
+  "private": true,
+  "description": "Bots mineflayer pour tester le plugin LEQG sur un serveur local",
+  "dependencies": {
+    "minecraft-protocol": "1.68.0",
+    "mineflayer": "4.39.0"
+  }
+}
