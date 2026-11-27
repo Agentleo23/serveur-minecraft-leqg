@@ -1,0 +1,129 @@
+package fr.leqg.progression;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/**
+ * Calculs purs utilisés pour choisir et façonner l'emplacement du Sanctuaire
+ * (spirale de recherche, note de planéité, raccord du terrain). Testés unitairement.
+ */
+public final class SiteMath {
+
+    private SiteMath() {
+    }
+
+    /**
+     * Décalages de chunks en spirale carrée autour de (0,0), anneau par anneau :
+     * (0,0), puis l'anneau 1 (8 chunks), l'anneau 2 (16 chunks)... jusqu'à {@code maxRing} inclus.
+     * Chaque élément est {dx, dz}.
+     */
+    public static List<int[]> spiral(int maxRing) {
+        int rings = Math.max(0, maxRing);
+        List<int[]> out = new ArrayList<>((2 * rings + 1) * (2 * rings + 1));
+        out.add(new int[]{0, 0});
+        for (int r = 1; r <= rings; r++) {
+            // côté nord (z = -r), d'ouest en est
+            for (int x = -r; x <= r; x++) {
+                out.add(new int[]{x, -r});
+            }
+            // côté est (x = +r), du nord au sud (sans les coins déjà faits)
+            for (int z = -r + 1; z <= r; z++) {
+                out.add(new int[]{r, z});
+            }
+            // côté sud (z = +r), d'est en ouest
+            for (int x = r - 1; x >= -r; x--) {
+                out.add(new int[]{x, r});
+            }
+            // côté ouest (x = -r), du sud au nord
+            for (int z = r - 1; z >= -r + 1; z--) {
+                out.add(new int[]{-r, z});
+            }
+        }
+        return out;
+    }
+
+    /** Médiane (arrondie vers le bas pour un nombre pair d'éléments). */
+    public static int median(int[] values) {
+        if (values.length == 0) {
+            throw new IllegalArgumentException("aucune valeur");
+        }
+        int[] copy = values.clone();
+        Arrays.sort(copy);
+        return copy[(copy.length - 1) / 2];
+    }
+
+    /** Écart entre la plus haute et la plus basse valeur. */
+    public static int range(int[] values) {
+        if (values.length == 0) {
+            return 0;
+        }
+        int min = Integer.MAX_VALUE;
+        int max = Integer.MIN_VALUE;
+        for (int v : values) {
+            min = Math.min(min, v);
+            max = Math.max(max, v);
+        }
+        return max - min;
+    }
+
+    /**
+     * Note d'un emplacement (plus bas = mieux) : relief + arbres (un arbre coûte un demi-bloc de relief).
+     */
+    public static double score(int heightRange, int treeSamples) {
+        return heightRange + 0.5 * treeSamples;
+    }
+
+    /**
+     * Distance d'une colonne (dx, dz) au carré de la plateforme de demi-côté {@code half} :
+     * 0 sur la plateforme, sinon distance euclidienne au bord (coins arrondis).
+     */
+    public static double distanceOutside(int dx, int dz, int half) {
+        double ox = Math.max(0, Math.abs(dx) - half);
+        double oz = Math.max(0, Math.abs(dz) - half);
+        return Math.sqrt(ox * ox + oz * oz);
+    }
+
+    /**
+     * Hauteur maximale du sol autorisée dans l'anneau de raccord, à la distance {@code e} (> 0)
+     * du bord de la plateforme : à fleur de plateforme au bord, puis pente douce (1 bloc par bloc).
+     */
+    public static int maxTop(int floorY, double e) {
+        return floorY + (int) Math.floor(Math.max(0, e - 1e-9));
+    }
+
+    /**
+     * Hauteur minimale du sol autorisée dans l'anneau de raccord : un bloc sous la plateforme
+     * au bord (la bordure dépasse d'un bloc), puis talus à 45°.
+     */
+    public static int minTop(int floorY, double e) {
+        return floorY - Math.max(1, (int) Math.ceil(e - 1e-9));
+    }
+
+    /**
+     * Nouvelle hauteur du sol d'une colonne de l'anneau de raccord : on rabote si le terrain dépasse
+     * {@link #maxTop}, on remblaie s'il est sous {@link #minTop}, sinon on ne touche à rien.
+     */
+    public static int blendedTop(int floorY, double e, int ground) {
+        int hi = maxTop(floorY, e);
+        int lo = minTop(floorY, e);
+        if (ground > hi) {
+            return hi;
+        }
+        if (ground < lo) {
+            return lo;
+        }
+        return ground;
+    }
+
+    /** Petit bruit déterministe dans [0, 1) pour varier les matériaux d'une case (x, z, sel). */
+    public static double noise(int x, int z, int salt) {
+        long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL ^ salt * 0x165667B19E3779F9L;
+        h ^= h >>> 33;
+        h *= 0xFF51AFD7ED558CCDL;
+        h ^= h >>> 33;
+        h *= 0xC4CEB9FE1A85EC53L;
+        h ^= h >>> 33;
+        return (h >>> 11) * 0x1.0p-53;
+    }
+}
