@@ -1,16 +1,71 @@
 package fr.leqg.brume;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.BrumeService;
 import fr.leqg.core.Module;
+import fr.leqg.core.Msg;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.Sound;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
+import org.bukkit.block.Biome;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.PluginManager;
+import org.bukkit.scheduler.BukkitTask;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.logging.Level;
 
 /**
- * Module "brume" : application de la Brume dans le monde (STUB — à implémenter).
- * Voir docs/dev/SPEC.md §Brume.
+ * Module "brume" : fait respecter la Brume dans le monde (SPEC §6).
+ *
+ * <ul>
+ *   <li>{@link GuardListener} : personne (hors bypass) n'entre dans un chunk verrouillé — marche, saut, chute,
+ *       élytres, véhicules, perles, chorus, portails, connexion, réapparition, vérification périodique ;</li>
+ *   <li>{@link ProtectionListener} : rien ne se casse / pose / coule / brûle / explose à travers la frontière ;</li>
+ *   <li>{@link MistRenderer} : mur de particules près de chaque joueur + message d'approche ;</li>
+ *   <li>{@link UnlockEffects} : annonce, sons et éclat de lumière quand un chunk est libéré ;</li>
+ *   <li>{@link BrumeMap} (/brume) et {@link LueurCommand} (/lueur) : dépenser les Lueurs ;</li>
+ *   <li>{@link NetherGate} : Nether fermé avant le chapitre 4, bordure du Nether ensuite ;</li>
+ *   <li>{@link BrumeAdmin} : /leqg brume ….</li>
+ * </ul>
  */
 public final class BrumeModule implements Module {
 
     private final LeqgPlugin plugin;
+
+    private BrumeConfig cfg;
+    private Territory territory;
+    private final Cooldowns cooldowns = new Cooldowns();
+    private BiomeLookup biomes;
+    private SafeSpots safeSpots;
+    private GuardListener guard;
+    private ProtectionListener protection;
+    private MistRenderer mist;
+    private UnlockEffects effects;
+    private BrumeMap map;
+    private LueurCommand lueurCommand;
+    private NetherGate nether;
+    private final Listener quitListener = new QuitListener();
+
+    private final List<Listener> listeners = new ArrayList<>();
+    private final List<BukkitTask> tasks = new ArrayList<>();
+    /** Données persistantes lues avant enable() (section modules.brume de data.yml). */
+    private ConfigurationSection pendingData;
+    /** Dernier état connu de la Brume (pour détecter /leqg brume off, la victoire, etc.). */
+    private boolean lastActive;
+    private boolean warnedEmpty;
 
     public BrumeModule(LeqgPlugin plugin) {
         this.plugin = plugin;
@@ -21,13 +76,327 @@ public final class BrumeModule implements Module {
         return "brume";
     }
 
+    // ════════════════════════════════════════════════════════════
+    //  Cycle de vie
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void load(ConfigurationSection data) {
+        this.pendingData = data;
+    }
+
     @Override
     public void enable() {
-        // TODO
+        this.cfg = BrumeConfig.load(plugin.loadModuleConfig("brume.yml"), plugin.getLogger());
+        this.territory = new Territory(plugin);
+        this.biomes = new BiomeLookup();
+        this.safeSpots = new SafeSpots(plugin, territory);
+        this.guard = new GuardListener(this);
+        this.protection = new ProtectionListener(this);
+        this.mist = new MistRenderer(this);
+        this.effects = new UnlockEffects(this);
+        this.map = new BrumeMap(this);
+        this.nether = new NetherGate(this);
+        if (pendingData != null) {
+            nether.load(pendingData);
+        }
+
+        PluginManager pm = plugin.getServer().getPluginManager();
+        for (Listener l : List.of(guard, protection, effects, map, nether, quitListener)) {
+            pm.registerEvents(l, plugin);
+            listeners.add(l);
+        }
+
+        this.lueurCommand = new LueurCommand(this);
+        plugin.registerCommand("brume", "Carte de la Brume : voir et libérer des chunks", List.of("carte"),
+                new BrumeCommand(this));
+        plugin.registerCommand("lueur", "Dépenser une Lueur pour libérer le chunk de Brume devant toi", List.of(),
+                lueurCommand);
+        BrumeAdmin.register(this);
+
+        startTasks();
+        lastActive = territory.active();
+        nether.sync(false);
+        checkEmptyTerritory();
     }
+
+    @Override
+    public void disable() {
+        stopTasks();
+        if (map != null) {
+            map.closeAll();
+        }
+        if (lueurCommand != null) {
+            lueurCommand.clearAll();
+        }
+        if (effects != null) {
+            effects.stopAll();
+        }
+        for (Listener l : listeners) {
+            HandlerList.unregisterAll(l);
+        }
+        listeners.clear();
+        cooldowns.clearAll();
+    }
+
+    @Override
+    public void reload() {
+        this.cfg = BrumeConfig.load(plugin.loadModuleConfig("brume.yml"), plugin.getLogger());
+        territory.refreshWorld();
+        biomes.clear();
+        stopTasks();
+        startTasks();
+        nether.sync(false);
+    }
+
+    @Override
+    public void save(ConfigurationSection data) {
+        if (nether != null) {
+            nether.save(data);
+        }
+    }
+
+    private void startTasks() {
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, this::safeTick, cfg.checkTicks, cfg.checkTicks));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, mist, cfg.particleInterval, cfg.particleInterval));
+        tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, map::refreshAll, 40L, 40L));
+    }
+
+    private void stopTasks() {
+        for (BukkitTask t : tasks) {
+            t.cancel();
+        }
+        tasks.clear();
+    }
+
+    /** Tâche périodique : vérification de sécurité + détection des changements d'état de la Brume. */
+    private void safeTick() {
+        try {
+            boolean active = territory.active();
+            if (active != lastActive) {
+                lastActive = active;
+                onBrumeStateChanged();
+            }
+            guard.periodicCheck();
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "[brume] erreur dans la vérification périodique", t);
+        }
+    }
+
+    /** Appelé quand la Brume passe d'active à inactive (ou l'inverse) : Nether, carte… */
+    void onBrumeStateChanged() {
+        nether.sync(false);
+        map.refreshAll();
+        checkEmptyTerritory();
+    }
+
+    private void checkEmptyTerritory() {
+        BrumeService b = plugin.brume();
+        if (b.isEnabled() && b.unlockedCount() == 0) {
+            if (!warnedEmpty) {
+                plugin.getLogger().warning("[brume] La Brume est active mais AUCUN chunk n'est libéré : par sécurité, "
+                        + "elle n'est pas appliquée tant que le Sanctuaire n'a pas libéré sa zone de départ "
+                        + "(ou /leqg brume liberer).");
+                warnedEmpty = true;
+            }
+        } else {
+            warnedEmpty = false;
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  API publique (autres modules)
+    // ════════════════════════════════════════════════════════════
 
     /** Ouvre la carte de la Brume (menu) pour ce joueur. Appelé aussi depuis le menu du Cœur. */
     public void openMap(Player player) {
-        // TODO
+        if (map == null || player == null) {
+            return;
+        }
+        map.open(player);
+    }
+
+    /** true si les portails du Nether peuvent s'allumer (chapitre suffisant ou Brume dissipée). */
+    public boolean isNetherOpen() {
+        return nether != null && !nether.isLocked();
+    }
+
+    /** Taille actuelle mémorisée de la bordure du Nether (0 si jamais ouverte). */
+    public double netherBorderSize() {
+        return nether == null ? 0 : nether.size();
+    }
+
+    /** Biome de surface d'un chunk de l'Overworld (calculé sans charger le chunk, mis en cache). */
+    public @Nullable Biome biomeOf(int chunkX, int chunkZ) {
+        World w = territory == null ? null : territory.overworld();
+        return w == null ? null : biomes.biome(w, chunkX, chunkZ);
+    }
+
+    /** Nom (traduit par le client) du biome de surface d'un chunk. */
+    public Component biomeName(int chunkX, int chunkZ) {
+        Biome b = biomeOf(chunkX, chunkZ);
+        return b == null ? Component.text("?") : BiomeLookup.name(b);
+    }
+
+    /** Direction d'un chunk vu depuis le Sanctuaire, avec article (« le nord-est », « l'ouest »...). */
+    public String directionFromSanctuary(int chunkX, int chunkZ) {
+        int[] c = sanctuaryChunk();
+        String d = Compass.withArticle(chunkX - c[0], chunkZ - c[1]);
+        return d == null ? "le cœur du Sanctuaire" : d;
+    }
+
+    /** Ramène un joueur en lieu sûr (dernière position libre connue, sinon le Sanctuaire). */
+    public void rescue(Player player) {
+        if (guard != null && player != null) {
+            guard.rescue(player, "secours");
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Outils internes partagés
+    // ════════════════════════════════════════════════════════════
+
+    LeqgPlugin plugin() {
+        return plugin;
+    }
+
+    BrumeConfig cfg() {
+        return cfg;
+    }
+
+    Territory territory() {
+        return territory;
+    }
+
+    Cooldowns cooldowns() {
+        return cooldowns;
+    }
+
+    BiomeLookup biomes() {
+        return biomes;
+    }
+
+    SafeSpots safeSpots() {
+        return safeSpots;
+    }
+
+    GuardListener guard() {
+        return guard;
+    }
+
+    BrumeMap map() {
+        return map;
+    }
+
+    NetherGate nether() {
+        return nether;
+    }
+
+    LueurCommand lueurCommand() {
+        return lueurCommand;
+    }
+
+    boolean bypass(Player p) {
+        return plugin.bypass().isBypassing(p);
+    }
+
+    /** Chunk du Sanctuaire (ou du spawn du monde s'il n'est pas construit). */
+    int[] sanctuaryChunk() {
+        if (plugin.sanctuary().isBuilt()) {
+            return new int[]{plugin.sanctuary().centerChunkX(), plugin.sanctuary().centerChunkZ()};
+        }
+        World w = territory.overworld();
+        if (w == null) {
+            return new int[]{0, 0};
+        }
+        return new int[]{w.getSpawnLocation().getBlockX() >> 4, w.getSpawnLocation().getBlockZ() >> 4};
+    }
+
+    /** Résolveurs communs à tous les messages : {@code <lueurs>}, {@code <chapitre>} (chapitre d'ouverture du Nether). */
+    TagResolver[] common(TagResolver... extra) {
+        TagResolver[] out = Arrays.copyOf(extra, extra.length + 2);
+        out[extra.length] = Msg.p("lueurs", plugin.state().getLueurs());
+        out[extra.length + 1] = Msg.p("chapitre", cfg.netherChapter);
+        return out;
+    }
+
+    /** Message de brume.yml dans le chat (avec préfixe LEQG). */
+    void chat(CommandSender to, String key, TagResolver... resolvers) {
+        String text = cfg.message(key);
+        if (!text.isEmpty()) {
+            plugin.msg().send(to, text, common(resolvers));
+        }
+    }
+
+    /** Message de brume.yml dans le chat, au plus une fois par {@code cooldownMs} pour ce joueur. */
+    void chatThrottled(Player to, String key, long cooldownMs, TagResolver... resolvers) {
+        if (cooldowns.ready(to.getUniqueId(), "chat:" + key, System.currentTimeMillis(), cooldownMs)) {
+            chat(to, key, resolvers);
+        }
+    }
+
+    /** Message de brume.yml en barre d'action, au plus une fois par {@code cooldownMs}. */
+    void actionBar(Player to, String key, long cooldownMs, TagResolver... resolvers) {
+        long now = System.currentTimeMillis();
+        if (cooldownMs > 0 && !cooldowns.ready(to.getUniqueId(), "ab:" + key, now, cooldownMs)) {
+            return;
+        }
+        String text = cfg.message(key);
+        if (!text.isEmpty()) {
+            plugin.msg().actionBar(to, text, common(resolvers));
+        }
+    }
+
+    /** Joue un son configuré pour ce seul joueur. */
+    void play(Player to, BrumeConfig.SoundSpec s) {
+        if (s != null && s.volume() > 0) {
+            to.playSound(s.sound(Sound.Source.AMBIENT), Sound.Emitter.self());
+        }
+    }
+
+    /** Joue un son vanilla (clé "minecraft:...") pour ce seul joueur. */
+    void play(Player to, String key, float volume, float pitch) {
+        to.playSound(Sound.sound(Key.key(key), Sound.Source.MASTER, volume, pitch), Sound.Emitter.self());
+    }
+
+    /** Message selon le résultat d'une tentative de libération (carte, /lueur). */
+    void sendUnlockResult(Player p, BrumeService.UnlockResult result) {
+        String key = switch (result) {
+            case OK -> "resultat-ok";
+            case ALREADY_UNLOCKED -> "resultat-deja-libre";
+            case NOT_ADJACENT -> "resultat-pas-adjacent";
+            case NOT_ENOUGH_LUEURS -> "resultat-pas-assez";
+            case BRUME_DISABLED -> "resultat-brume-dissipee";
+            case WRONG_WORLD -> "resultat-mauvais-monde";
+        };
+        chat(p, key);
+        if (result != BrumeService.UnlockResult.OK) {
+            play(p, "minecraft:entity.villager.no", 0.6f, 1.1f);
+        }
+    }
+
+    /** Rafraîchit le HUD du module progression (s'il est actif). */
+    void refreshHud() {
+        if (!plugin.isModuleActive("progression") || plugin.progression() == null) {
+            return;
+        }
+        try {
+            plugin.progression().refreshHud();
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.FINE, "[brume] refreshHud a échoué", t);
+        }
+    }
+
+    /** Nettoyage par joueur à la déconnexion. */
+    private final class QuitListener implements Listener {
+        @EventHandler
+        public void onQuit(PlayerQuitEvent e) {
+            Player p = e.getPlayer();
+            cooldowns.clear(p.getUniqueId());
+            guard.forget(p.getUniqueId());
+            mist.forget(p.getUniqueId());
+            lueurCommand.forget(p.getUniqueId());
+            map.forget(p.getUniqueId());
+        }
     }
 }
