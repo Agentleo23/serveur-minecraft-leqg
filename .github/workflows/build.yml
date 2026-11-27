@@ -1,0 +1,76 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  CI LEQG : à chaque push et pull request
+#   1. compile et teste le plugin (Maven, Java 25 Temurin, tests JUnit) ;
+#   2. fabrique le pack serveur (plugin + configs) ;
+#   3. vérifie la config de déploiement, les scripts et le pack joueur publié ;
+#   4. met les fichiers produits à disposition (onglet Actions → le run → Artifacts).
+#  Publier une nouvelle version pour le serveur : workflow « Publier les packs ».
+# ═══════════════════════════════════════════════════════════════════════
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Plugin, packs et vérifications
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Java 25 (Temurin) + cache Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: plugin/pom.xml
+
+      - name: Compiler et tester le plugin (mvn package)
+        run: mvn -B -ntp package --file plugin/pom.xml
+
+      - name: Fabriquer le pack serveur
+        run: scripts/build-pack.sh --skip-build --output plugin/target/leqg-server-pack.zip
+
+      - name: Vérifier la configuration de déploiement
+        run: python3 scripts/check-config.py
+
+      - name: Tests des scripts de déploiement (hors ligne)
+        run: python3 -m unittest discover -s scripts/tests -v
+
+      - name: Vérifier le pack joueur publié (dist/LEQG-client.mrpack)
+        run: python3 scripts/build-mrpack.py --verify-only dist/LEQG-client.mrpack
+
+      - name: Le pack serveur publié est-il à jour ?
+        # Simple avertissement : après une fusion sur main, lancer « Publier les packs ».
+        run: |
+          if [ ! -f dist/leqg-server-pack.zip ]; then
+            echo "::warning::dist/leqg-server-pack.zip absent : lancez le workflow « Publier les packs »."
+          elif ! cmp -s <(unzip -p dist/leqg-server-pack.zip leqg-pack.txt) <(unzip -p plugin/target/leqg-server-pack.zip leqg-pack.txt); then
+            echo "::warning::Le pack serveur publié (dist/) diffère de celui construit ici. Une fois sur main, lancez le workflow « Publier les packs » puis redémarrez le serveur."
+            diff <(unzip -p dist/leqg-server-pack.zip leqg-pack.txt) <(unzip -p plugin/target/leqg-server-pack.zip leqg-pack.txt) || true
+          else
+            echo "Le pack serveur publié est à jour."
+          fi
+
+      - name: Mettre les fichiers produits à disposition
+        uses: actions/upload-artifact@v7
+        with:
+          name: leqg-${{ github.run_number }}
+          path: |
+            plugin/target/LEQG-*.jar
+            plugin/target/leqg-server-pack.zip
+            dist/LEQG-client.mrpack
+          if-no-files-found: error
+          retention-days: 30

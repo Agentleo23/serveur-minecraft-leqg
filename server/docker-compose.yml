@@ -1,0 +1,34 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  LEQG « La Brume » — serveur Minecraft (Paper 26.3) avec Docker Compose
+#
+#  Pour un VPS (ou un PC) avec Docker :
+#     cd server
+#     docker compose up -d            # démarrer (télécharge tout au 1er lancement)
+#     docker compose logs -f          # suivre le journal (Ctrl+C pour quitter)
+#     docker exec -i leqg-minecraft rcon-cli      # console du serveur (op, whitelist...) ; quitter : Ctrl+D
+#     docker compose stop             # arrêter proprement (le monde est sauvegardé)
+#
+#  Toutes les variables sont dans leqg.env (la même liste que pour Jelastic).
+#  Le monde et les plugins vivent dans ./data (à sauvegarder !).
+#  Ports à ouvrir sur la machine : 25565/TCP (jeu) et 24454/UDP (vocal).
+# ═══════════════════════════════════════════════════════════════════════
+name: leqg
+
+services:
+  minecraft:
+    # Image épinglée : ne pas mettre « latest » (mises à jour non maîtrisées).
+    image: itzg/minecraft-server:2026.11.1-java25
+    container_name: leqg-minecraft
+    env_file:
+      - leqg.env
+    ports:
+      - "25565:25565/tcp"   # jeu Minecraft
+      - "24454:24454/udp"   # vocal Simple Voice Chat
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    # Laisse au serveur le temps de sauvegarder le monde à l'arrêt
+    # (l'image attend jusqu'à 60 s par défaut, variable STOP_DURATION).
+    stop_grace_period: 90s
+    # Pas de « tty » : journaux lisibles (sans codes de terminal). Pour taper des
+    # commandes, utiliser rcon-cli (voir en haut de ce fichier).

@@ -1,0 +1,69 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  « Publier les packs » — à lancer À LA MAIN depuis GitHub :
+#    onglet Actions → « Publier les packs » → bouton « Run workflow » (branche main).
+#
+#  Reconstruit le plugin (avec ses tests), le pack serveur et le pack joueur, puis
+#  les enregistre dans dist/ sur la branche main SI quelque chose a changé.
+#  Ensuite : attendre ~5 minutes (cache de GitHub) et redémarrer le serveur : l'image
+#  Docker télécharge dist/leqg-server-pack.zip et installe la nouvelle version.
+# ═══════════════════════════════════════════════════════════════════════
+name: Publier les packs
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-packs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Construire et publier dist/
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Java 25 (Temurin) + cache Maven
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: plugin/pom.xml
+
+      - name: Compiler et tester le plugin
+        run: mvn -B -ntp package --file plugin/pom.xml
+
+      - name: Vérifier la configuration de déploiement
+        run: python3 scripts/check-config.py
+
+      - name: Fabriquer le pack serveur (dist/leqg-server-pack.zip)
+        run: scripts/build-pack.sh --skip-build
+
+      - name: Fabriquer et vérifier le pack joueur (dist/LEQG-client.mrpack)
+        run: python3 scripts/build-mrpack.py
+
+      - name: Enregistrer dist/ sur main (seulement si ça a changé)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/leqg-server-pack.zip dist/LEQG-client.mrpack
+          if git diff --cached --quiet; then
+            echo "Rien de nouveau : les packs publiés sont déjà à jour."
+            exit 0
+          fi
+          git commit -m "Publication des packs (plugin $(unzip -p dist/leqg-server-pack.zip leqg-pack.txt | sed -n 's/^Plugin LEQG : version \([^ ]*\).*/\1/p'))"
+          git push
+          {
+            echo "### Packs publiés ✔"
+            echo "Attendre ~5 minutes puis redémarrer le serveur pour installer la nouvelle version."
+            echo '```'
+            unzip -p dist/leqg-server-pack.zip leqg-pack.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
