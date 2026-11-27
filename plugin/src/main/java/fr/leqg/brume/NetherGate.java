@@ -1,0 +1,323 @@
+package fr.leqg.brume;
+
+import fr.leqg.LeqgPlugin;
+import fr.leqg.core.Msg;
+import fr.leqg.core.event.ChapterChangeEvent;
+import fr.leqg.core.event.RequestCompleteEvent;
+import fr.leqg.core.event.VictoryEvent;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.block.BlockState;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.world.PortalCreateEvent;
+import org.bukkit.generator.structure.Structure;
+import org.bukkit.util.StructureSearchResult;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
+import java.util.logging.Level;
+
+/**
+ * Les Terres Brûlées (Nether) :
+ * <ul>
+ *   <li>avant le chapitre d'ouverture (4), aucun portail ne peut s'allumer ;</li>
+ *   <li>à l'ouverture, une bordure carrée centrée en (0, 0) englobe au moins la forteresse la plus proche ;</li>
+ *   <li>chaque offrande remplie à partir du chapitre 4 agrandit cette bordure (plafonnée) ;</li>
+ *   <li>Brume dissipée (victoire, /leqg brume off) : plus de verrou ni de bordure.</li>
+ * </ul>
+ * Côté Overworld, un portail ne peut pas naître dans la Brume (le voyageur est alors dévié vers le Sanctuaire).
+ */
+final class NetherGate implements Listener {
+
+    private final BrumeModule module;
+    private final LeqgPlugin plugin;
+
+    /** true dès que la bordure a été posée une première fois. */
+    private boolean opened;
+    /** Taille mémorisée de la bordure (blocs de côté). */
+    private double size;
+    /** Forteresse trouvée à l'ouverture {x, z}, ou null. */
+    private int[] fortress;
+    /** true si la bordure actuelle du Nether a été posée par nous (pour savoir quoi retirer). */
+    private boolean borderApplied;
+
+    NetherGate(BrumeModule module) {
+        this.module = module;
+        this.plugin = module.plugin();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Données persistantes
+    // ════════════════════════════════════════════════════════════
+
+    void load(ConfigurationSection data) {
+        ConfigurationSection n = data.getConfigurationSection("nether");
+        if (n == null) {
+            return;
+        }
+        opened = n.getBoolean("ouvert", false);
+        size = Math.max(0, n.getDouble("taille", 0));
+        borderApplied = n.getBoolean("bordure-posee", opened);
+        if (n.contains("forteresse.x") && n.contains("forteresse.z")) {
+            fortress = new int[]{n.getInt("forteresse.x"), n.getInt("forteresse.z")};
+        }
+    }
+
+    void save(ConfigurationSection data) {
+        ConfigurationSection n = data.createSection("nether");
+        n.set("ouvert", opened);
+        n.set("taille", size);
+        n.set("bordure-posee", borderApplied);
+        if (fortress != null) {
+            n.set("forteresse.x", fortress[0]);
+            n.set("forteresse.z", fortress[1]);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  État
+    // ════════════════════════════════════════════════════════════
+
+    /** true tant que le Nether est scellé (Brume active et chapitre trop bas). */
+    boolean isLocked() {
+        return plugin.brume().isEnabled() && plugin.state().getChapter() < module.cfg().netherChapter;
+    }
+
+    double size() {
+        return size;
+    }
+
+    @Nullable int[] fortress() {
+        return fortress;
+    }
+
+    boolean isOpened() {
+        return opened;
+    }
+
+    static @Nullable World nether() {
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getEnvironment() == World.Environment.NETHER) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Met la bordure du Nether en accord avec l'état de la partie (au démarrage, au changement de chapitre,
+     * quand la Brume se dissipe ou revient…).
+     *
+     * @param announce annoncer l'ouverture si elle a lieu maintenant
+     */
+    void sync(boolean announce) {
+        World n = nether();
+        if (n == null) {
+            return;
+        }
+        if (!plugin.brume().isEnabled()) {
+            if (borderApplied) {
+                n.getWorldBorder().reset();
+                borderApplied = false;
+                plugin.state().markDirty();
+                plugin.getLogger().info("[brume] Brume dissipée : bordure du Nether retirée.");
+            }
+            return;
+        }
+        if (plugin.state().getChapter() < module.cfg().netherChapter) {
+            return; // portails scellés : la bordure n'a pas d'importance tant qu'on ne peut pas y aller
+        }
+        boolean first = !opened || size <= 0;
+        if (first) {
+            computeInitialSize(n);
+            opened = true;
+            plugin.state().markDirty();
+        }
+        apply(n, size, 0);
+        if (first && announce && module.cfg().netherAnnounce) {
+            broadcast("nether-ouvert");
+        }
+    }
+
+    /** Recherche la forteresse la plus proche de (0, 0) et calcule la taille de départ. */
+    void computeInitialSize(World n) {
+        BrumeConfig cfg = module.cfg();
+        fortress = null;
+        try {
+            StructureSearchResult r = n.locateNearestStructure(new Location(n, 0, 64, 0), Structure.FORTRESS,
+                    cfg.netherSearchRadius, false);
+            if (r != null && r.getLocation() != null) {
+                fortress = new int[]{r.getLocation().getBlockX(), r.getLocation().getBlockZ()};
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "[brume] Recherche de forteresse du Nether impossible", t);
+        }
+        size = NetherMath.initialSize(cfg.netherMin, fortress, cfg.netherMargin, cfg.netherMax);
+        plugin.getLogger().info("[brume] Bordure du Nether : " + (int) size + " blocs de côté"
+                + (fortress != null ? " (forteresse la plus proche en " + fortress[0] + ", " + fortress[1] + ")"
+                : " (aucune forteresse trouvée dans un rayon de " + cfg.netherSearchRadius + " chunks)") + ".");
+        plugin.state().markDirty();
+    }
+
+    private void apply(World n, double newSize, long ticks) {
+        WorldBorder wb = n.getWorldBorder();
+        wb.setCenter(0, 0);
+        if (ticks > 0) {
+            wb.changeSize(newSize, ticks);
+        } else {
+            wb.setSize(newSize);
+        }
+        if (!borderApplied) {
+            borderApplied = true;
+            plugin.state().markDirty();
+        }
+    }
+
+    /** Agrandit la bordure (offrande remplie au chapitre 4+). @return true si elle a grandi */
+    boolean grow(double step, boolean announce) {
+        World n = nether();
+        if (n == null || !opened || !plugin.brume().isEnabled()) {
+            return false;
+        }
+        BrumeConfig cfg = module.cfg();
+        double next = NetherMath.grow(size, step, cfg.netherMax);
+        if (next <= size) {
+            return false;
+        }
+        size = next;
+        plugin.state().markDirty();
+        apply(n, size, cfg.netherGrowSeconds * 20L);
+        if (announce && cfg.netherAnnounce) {
+            broadcast("nether-agrandi");
+        }
+        return true;
+    }
+
+    /** Admin : recalcule la taille de départ (forteresse) et l'applique. */
+    void recompute() {
+        World n = nether();
+        if (n == null) {
+            return;
+        }
+        computeInitialSize(n);
+        opened = true;
+        if (plugin.brume().isEnabled() && plugin.state().getChapter() >= module.cfg().netherChapter) {
+            apply(n, size, 0);
+        }
+    }
+
+    private void broadcast(String key) {
+        String text = module.cfg().message(key);
+        if (!text.isEmpty()) {
+            plugin.msg().broadcast(text, module.common(Msg.p("taille", (int) size)));
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Événements
+    // ════════════════════════════════════════════════════════════
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChapter(ChapterChangeEvent e) {
+        int open = module.cfg().netherChapter;
+        boolean opening = e.getOldChapter() < open && e.getNewChapter() >= open;
+        sync(opening && !e.isSilent());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRequestComplete(RequestCompleteEvent e) {
+        if (e.getChapter() >= module.cfg().netherChapter) {
+            if (!opened) {
+                sync(false);
+            }
+            grow(module.cfg().netherGrow, true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onVictory(VictoryEvent e) {
+        sync(false); // la Brume est dissipée : on retire la bordure
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPortalCreate(PortalCreateEvent e) {
+        Entity ent = e.getEntity();
+        Player p = ent instanceof Player pl ? pl : null;
+        if (p != null && module.bypass(p)) {
+            return;
+        }
+        if (e.getReason() == PortalCreateEvent.CreateReason.FIRE && isLocked()
+                && e.getWorld().getEnvironment() != World.Environment.THE_END) {
+            e.setCancelled(true);
+            smoke(e);
+            if (p != null) {
+                module.chatThrottled(p, "nether-ferme", 3000);
+                module.play(p, "minecraft:block.fire.extinguish", 0.8f, 0.8f);
+            } else {
+                for (Player near : e.getWorld().getNearbyPlayers(firstLocation(e), 8)) {
+                    module.chatThrottled(near, "nether-ferme", 3000);
+                }
+            }
+            return;
+        }
+        if (e.getReason() == PortalCreateEvent.CreateReason.NETHER_PAIR) {
+            if (e.getWorld().getEnvironment() == World.Environment.NETHER && isLocked()) {
+                e.setCancelled(true); // personne n'est censé aller dans le Nether avant le chapitre 4
+                return;
+            }
+            Territory t = module.territory();
+            if (t.isOverworld(e.getWorld()) && t.active()) {
+                for (BlockState s : e.getBlocks()) {
+                    if (t.lockedChunk(e.getWorld(), s.getX() >> 4, s.getZ() >> 4)) {
+                        e.setCancelled(true);
+                        if (p != null) {
+                            // pas de portail dans la Brume : le voyageur est dévié vers le Sanctuaire
+                            Bukkit.getScheduler().runTask(plugin, () -> {
+                                if (p.isOnline() && !module.territory().isOverworld(p.getWorld())) {
+                                    p.teleportAsync(module.safeSpots().sanctuaryReturn());
+                                    module.chatThrottled(p, "portail-devie", 3000);
+                                }
+                            });
+                        }
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    private static Location firstLocation(PortalCreateEvent e) {
+        return e.getBlocks().isEmpty() ? e.getWorld().getSpawnLocation() : e.getBlocks().getFirst().getLocation();
+    }
+
+    private static void smoke(PortalCreateEvent e) {
+        int n = 0;
+        for (BlockState s : e.getBlocks()) {
+            if (n++ % 2 == 0) {
+                e.getWorld().spawnParticle(Particle.LARGE_SMOKE, s.getX() + 0.5, s.getY() + 0.5, s.getZ() + 0.5,
+                        2, 0.2, 0.2, 0.2, 0.01);
+            }
+        }
+    }
+
+    String describe() {
+        World n = nether();
+        if (n == null) {
+            return "pas de monde du Nether (allow-nether=false ?)";
+        }
+        String state = isLocked() ? "scellé (chapitre < " + module.cfg().netherChapter + ")" : "ouvert";
+        String border = borderApplied
+                ? String.format(Locale.ROOT, "bordure %.0f blocs (actuelle %.0f)", size, n.getWorldBorder().getSize())
+                : "pas de bordure LEQG";
+        String fort = fortress == null ? "forteresse inconnue" : "forteresse en " + fortress[0] + ", " + fortress[1];
+        return state + " — " + border + " — " + fort;
+    }
+}

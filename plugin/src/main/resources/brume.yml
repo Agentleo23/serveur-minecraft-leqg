@@ -1,0 +1,152 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — la Brume (module "brume")
+#  Comment la Brume retient les Éveillés, à quoi elle ressemble,
+#  la carte de la Brume, /lueur et l'ouverture du Nether.
+#  Après modification :  /leqg reload
+#  Les textes sont au format MiniMessage : https://docs.advntr.dev/minimessage/format
+# ═══════════════════════════════════════════════════════════════
+
+# ───────────── Frontière : empêcher d'entrer dans la Brume ─────────────
+frontiere:
+  # Distance (en blocs) entre le bord de la Brume et l'endroit où l'on est replacé
+  # quand on essaie d'y entrer. Petit = plus doux ; 0.3 est un bon compromis.
+  marge: 0.3
+  # Petite poussée qui éloigne le joueur du mur de Brume (0 = aucune poussée).
+  poussee-horizontale: 0.32
+  poussee-verticale: 0.1
+  # Délai minimal entre deux poussées pour un même joueur (ticks, 20 ticks = 1 s).
+  poussee-delai-ticks: 6
+  # Vérification de sécurité : toutes les N ticks, un joueur qui se trouverait malgré
+  # tout dans la Brume (changement de mode de jeu, chunk reverrouillé...) est ramené en lieu sûr.
+  verification-ticks: 20
+  # Délai minimal (secondes) entre deux messages « La Brume te repousse » pour un même joueur.
+  message-delai-secondes: 3
+  # Son joué quand la Brume repousse quelqu'un (clé de son Minecraft, volume, hauteur).
+  son: "minecraft:entity.breeze.idle_air"
+  son-volume: 0.6
+  son-hauteur: 1.4
+
+# ───────────── Mur de particules (visible seulement près des joueurs) ─────────────
+particules:
+  actives: true
+  # Fréquence d'affichage (ticks). 10 = deux fois par seconde.
+  intervalle-ticks: 10
+  # Distance maximale (blocs) à laquelle un joueur voit le mur.
+  rayon: 20
+  # Hauteur du mur autour des yeux du joueur (blocs en dessous / au-dessus de ses pieds).
+  hauteur-dessous: 2
+  hauteur-dessus: 5
+  # Plafond de particules envoyées à UN joueur à chaque passage (protège les petites machines).
+  max-par-joueur: 70
+  # Densité : particules par bloc de mur visible et par passage.
+  densite: 0.9
+  # Couleurs de la poussière (tirées au hasard) et taille des grains.
+  couleurs: [ "#C3C7D1", "#DADDE5", "#EEF0F5" ]
+  taille-min: 1.4
+  taille-max: 2.6
+  # Proportion de particules de cendre blanche (WHITE_ASH) et de fumée blanche (WHITE_SMOKE).
+  part-cendres: 0.18
+  part-fumee: 0.04
+  # Les joueurs en créatif / spectateur / bypass voient-ils aussi le mur ?
+  visibles-en-bypass: true
+
+# ───────────── Message quand on s'approche de la Brume ─────────────
+approche:
+  # Distance (blocs) au bord en dessous de laquelle le message s'affiche (barre d'action).
+  # 0 = jamais.
+  distance: 3
+  # Délai minimal (secondes) entre deux affichages quand on arrive près du bord.
+  delai-secondes: 2
+  # Rappel (secondes) si l'on reste près du bord (pour ne pas gêner ceux qui construisent à la frontière).
+  rappel-secondes: 20
+
+# ───────────── Libération d'un chunk (effets) ─────────────
+liberation:
+  # Annonce dans le chat quand quelqu'un repousse la Brume.
+  annonce: true
+  # Les joueurs à moins de N blocs du chunk libéré voient l'éclat de lumière.
+  rayon-effet: 80
+  # Son pour tout le monde (doux) et son près du chunk libéré.
+  son-global: "minecraft:block.amethyst_block.resonate"
+  son-proche: "minecraft:block.beacon.power_select"
+
+# ───────────── Carte de la Brume (/brume) ─────────────
+carte:
+  # Demander un second clic pour confirmer la dépense d'une Lueur (évite les fausses manips).
+  confirmation: true
+  confirmation-secondes: 6
+  # De combien de chunks les flèches déplacent la carte (clic avec Maj : une page entière).
+  pas: 3
+
+# ───────────── /lueur ─────────────
+lueur:
+  # Jusqu'à combien de chunks devant soi /lueur cherche la Brume.
+  portee-chunks: 6
+  # Durée (secondes) pendant laquelle le chunk visé est entouré de lumière.
+  surbrillance-secondes: 5
+  # Durée de validité du bouton [Libérer] / de « /lueur confirmer » (secondes).
+  validite-secondes: 60
+
+# ───────────── Nether : les Terres Brûlées ─────────────
+nether:
+  # Chapitre à partir duquel les portails du Nether peuvent s'allumer.
+  chapitre-ouverture: 4
+  # Bordure du Nether, centrée en (0, 0). Taille = côté du carré en blocs.
+  # À l'ouverture : la plus grande valeur entre « taille-min » et la taille qui englobe
+  # la forteresse la plus proche de (0, 0) avec « marge-forteresse » blocs autour,
+  # sans dépasser « taille-max ».
+  taille-min: 384
+  marge-forteresse: 96
+  taille-max: 4096
+  # Rayon de recherche de la forteresse (en chunks).
+  rayon-recherche-chunks: 64
+  # Agrandissement à chaque offrande remplie au chapitre 4 et après (blocs de côté).
+  agrandissement-par-offrande: 96
+  # Durée de l'agrandissement progressif (secondes).
+  agrandissement-secondes: 10
+  # Annoncer l'ouverture et les agrandissements dans le chat.
+  annonces: true
+
+# ───────────── Textes ─────────────
+# Variables disponibles : <lueurs>, <joueur>, <direction>, <biome>, <n>, <x>, <z>, <taille>, <chapitre>...
+messages:
+  # Barre d'action quand la Brume repousse le joueur.
+  repousse: "<#B8BCC8>🌫 <italic>La Brume te repousse…</italic> <dark_gray>— <gray>libère ce chunk avec une Lueur : <white>/brume"
+  # Barre d'action quand on s'approche du bord.
+  approche: "<#B8BCC8>🌫 La Brume est épaisse ici… <dark_gray>| <yellow>Lueurs : <lueurs></yellow> <dark_gray>— <white>/brume"
+  # Barre d'action quand on tente de casser / poser / utiliser quelque chose dans la Brume.
+  bloc-protege: "<#B8BCC8>🌫 La Brume enveloppe ce qui se cache là-bas… <dark_gray>(libère d'abord ce chunk)"
+  # Perle de l'Ender lancée dans la Brume.
+  perle: "<#B8BCC8>🌫 La Brume a englouti ta perle… <gray>Elle ne te mènera nulle part là-dedans."
+  # Fruit de chorus qui voudrait t'envoyer dans la Brume.
+  chorus: "<#B8BCC8>🌫 La Brume retient ton corps : le chorus n'a pas pu t'emporter."
+  # Téléportation (commande, autre) vers un chunk verrouillé.
+  teleportation: "<red>🌫 Impossible : cette destination est perdue dans la Brume.</red> <gray>(admins : /leqg bypass ou mode spectateur)"
+  # Retour par un portail vers une zone de Brume.
+  portail-devie: "<light_purple>🌀 La Brume a dévié le portail…</light_purple> <gray>Te voilà de retour au Sanctuaire."
+  # Connexion dans un chunk verrouillé.
+  connexion: "<#B8BCC8>🌫 Tu t'étais égaré dans la Brume… <white>Elya t'a ramené au Sanctuaire.</white>"
+  # Le joueur s'est retrouvé dans la Brume (vérification de sécurité).
+  secours: "<#B8BCC8>🌫 La Brume te recrache vers la lumière."
+  # Monture / bateau / wagonnet qui essaie d'entrer dans la Brume.
+  vehicule: "<#B8BCC8>🌫 Ta monture refuse d'avancer dans la Brume !"
+  # Monture / véhicule situé dans la Brume.
+  vehicule-brume: "<#B8BCC8>🌫 Ce véhicule est perdu dans la Brume, impossible de l'atteindre."
+  # Nether pas encore ouvert.
+  nether-ferme: "<red>🔥 Le Cœur n'est pas encore assez fort pour ouvrir les Terres Brûlées…</red> <gray>(chapitre <chapitre>)"
+  # Ouverture du Nether (à tous).
+  nether-ouvert: "<gold>🔥 Les Terres Brûlées s'éveillent : les portails du Nether peuvent désormais s'allumer !</gold> <gray>(bordure : <taille> blocs de côté)"
+  # Agrandissement de la bordure du Nether (à tous).
+  nether-agrandi: "<gold>🔥 Le Cœur pulse : les Terres Brûlées s'étendent jusqu'à <yellow><taille></yellow> blocs de côté."
+  # Libération d'un chunk (à tous).
+  liberation-joueur: "<#9AE6B4>✦</#9AE6B4> <white><joueur></white> <gray>a repoussé la Brume vers</gray> <aqua><direction></aqua> <dark_gray>(</dark_gray><biome><dark_gray>)</dark_gray>"
+  liberation-anonyme: "<#9AE6B4>✦</#9AE6B4> <gray>La Brume recule vers</gray> <aqua><direction></aqua> <dark_gray>(</dark_gray><biome><dark_gray>)</dark_gray>"
+  liberation-plusieurs: "<#9AE6B4>✦</#9AE6B4> <gray>La Brume recule :</gray> <white><n></white> <gray>chunks libérés d'un coup !</gray>"
+  liberation-plusieurs-joueur: "<#9AE6B4>✦</#9AE6B4> <white><joueur></white> <gray>repousse la Brume :</gray> <white><n></white> <gray>chunks libérés d'un coup !</gray>"
+  # Résultats d'une tentative de libération (carte, /lueur).
+  resultat-ok: "<green>✦ La lumière du Cœur chasse la Brume ! <gray>Il reste <yellow><lueurs></yellow> Lueur(s) à l'équipe."
+  resultat-deja-libre: "<yellow>Ce chunk est déjà libéré de la Brume."
+  resultat-pas-adjacent: "<red>Trop loin dans la Brume :</red> <gray>libère d'abord un chunk voisin de vos terres."
+  resultat-pas-assez: "<red>Il vous faut une Lueur pour repousser la Brume.</red> <gray>Faites une offrande au Cœur pour en gagner !"
+  resultat-brume-dissipee: "<green>La Brume s'est dissipée : tout Valbrume est libre !"
+  resultat-mauvais-monde: "<red>La Brume ne recouvre que la surface de Valbrume."
