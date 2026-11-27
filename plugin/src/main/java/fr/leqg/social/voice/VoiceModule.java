@@ -6,6 +6,7 @@ import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
+import fr.leqg.social.ActionBarGate;
 import fr.leqg.social.voice.Frequencies.FrequencySet;
 import fr.leqg.social.voice.VoiceSnapshot.PlayerVoiceState;
 import net.kyori.adventure.key.Key;
@@ -13,6 +14,7 @@ import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
@@ -461,8 +463,17 @@ public final class VoiceModule implements Module {
             long minutes = Math.max(1, (mute.until() - System.currentTimeMillis() + 59_999) / 60_000);
             rest = minutes >= 60 ? " (encore " + (minutes / 60) + " h " + (minutes % 60) + " min)" : " (encore " + minutes + " min)";
         }
-        msg().actionBar(p, "<red>🔇 Tu es réduit au silence par la modération : personne ne t'entend.</red><gray><r>",
+        actionBar(p, 3000, "<red>🔇 Tu es réduit au silence par la modération : personne ne t'entend.</red><gray><r>",
                 Msg.p("r", rest));
+    }
+
+    /**
+     * Barre d'action d'un message ponctuel du vocal : elle est « réservée » {@code holdMs} pour que l'indicateur
+     * permanent de /ecoute ne l'écrase pas aussitôt (voir {@link ActionBarGate}).
+     */
+    private void actionBar(Player p, long holdMs, String text, TagResolver... resolvers) {
+        msg().actionBar(p, text, resolvers);
+        ActionBarGate.shared().hold(p.getUniqueId(), System.currentTimeMillis(), holdMs);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -486,6 +497,7 @@ public final class VoiceModule implements Module {
         joinedAt.remove(id);
         modCheckDue.remove(id);
         lastClick.remove(id);
+        ActionBarGate.shared().forget(id);
         ctx.speakers().stopped(id);
         ctx.forget(id);
         try {
@@ -611,11 +623,11 @@ public final class VoiceModule implements Module {
         p.playSound(Sound.sound(TOGGLE_SOUND, Sound.Source.PLAYER, 0.6f, st.on() ? 1.3f : 0.8f), Sound.Emitter.self());
         if (st.on()) {
             String preset = config().presetName(st.frequency());
-            msg().actionBar(p, "<aqua>📻</aqua> <green>Talkie-walkie allumé</green> <gray>— canal <white><f></white><n>",
+            actionBar(p, ActionBarGate.DEFAULT_HOLD_MS, "<aqua>📻</aqua> <green>Talkie-walkie allumé</green> <gray>— canal <white><f></white><n>",
                     Msg.p("f", st.frequency()), Msg.p("n", preset == null ? "" : " (" + preset + ")"));
             warnIfMuteRadio(p);
         } else {
-            msg().actionBar(p, "<aqua>📻</aqua> <gray>Talkie-walkie éteint.");
+            actionBar(p, ActionBarGate.DEFAULT_HOLD_MS, "<aqua>📻</aqua> <gray>Talkie-walkie éteint.");
         }
     }
 
@@ -662,7 +674,7 @@ public final class VoiceModule implements Module {
             p.playSound(Sound.sound(MENU_SOUND, Sound.Source.PLAYER, 0.5f, 1.0f + now.frequency() / 99f),
                     Sound.Emitter.self());
             String preset = config().presetName(now.frequency());
-            msg().actionBar(p, "<aqua>📻</aqua> <gray>Canal <white><f></white><n>", Msg.p("f", now.frequency()),
+            actionBar(p, ActionBarGate.DEFAULT_HOLD_MS, "<aqua>📻</aqua> <gray>Canal <white><f></white><n>", Msg.p("f", now.frequency()),
                     Msg.p("n", preset == null ? "" : " — " + preset));
         }
     }

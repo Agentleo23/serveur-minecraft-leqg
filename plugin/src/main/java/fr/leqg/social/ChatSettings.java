@@ -49,6 +49,8 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
     // ── Valeurs par défaut (utilisées si chat.yml est absent/abîmé) ──
 
     public static final double DEFAULT_RADIUS = 48;
+    /** Rafraîchissement par défaut de l'indicateur d'écoute quand rien ne change (ticks). */
+    public static final int DEFAULT_INDICATOR_TICKS = 40;
     static final String DEF_PROCHE = "<gray>[Proche]</gray> <white><joueur></white><dark_gray> »</dark_gray> <white><message>";
     static final String DEF_GLOBAL = "<gold>[Global]</gold> <white><joueur></white><dark_gray> »</dark_gray> <white><message>";
     static final String DEF_ECOUTE = "<dark_aqua>👂 [Écoute]</dark_aqua> <dark_gray>(<distance>)</dark_gray> <gray><joueur> »</gray> <gray><message>";
@@ -106,10 +108,11 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
                 str(c, "messages.mute-recu", DEF_MUTE_RECEIVED),
                 str(c, "messages.mute-fin", DEF_MUTE_ENDED));
 
-        int period = integer(c, "ecoute.indicateur.periode-ticks", 20);
+        int period = integer(c, "ecoute.indicateur.periode-ticks", DEFAULT_INDICATOR_TICKS);
         if (period < 5 || period > 200) {
-            warn.accept("chat.yml : ecoute.indicateur.periode-ticks doit être entre 5 et 200 (" + period + "), 20 utilisé");
-            period = 20;
+            warn.accept("chat.yml : ecoute.indicateur.periode-ticks doit être entre 5 et 200 (" + period + "), "
+                    + DEFAULT_INDICATOR_TICKS + " utilisé");
+            period = DEFAULT_INDICATOR_TICKS;
         }
         Spy spy = new Spy(
                 bool(c, "ecoute.garder-a-la-reconnexion", false),

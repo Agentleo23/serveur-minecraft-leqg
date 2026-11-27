@@ -11,6 +11,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /** /unmute &lt;joueur&gt; (permission leqg.moderation) : rend la parole (chat et vocal). */
 final class UnmuteCommand extends LeqgCommand {
@@ -36,10 +37,19 @@ final class UnmuteCommand extends LeqgCommand {
         }
         OfflinePlayer target = MuteCommand.resolve(args[0]);
         if (target == null) {
+            // joueur muet hors ligne dont le pseudo n'est plus dans le cache du serveur : on cherche dans les mutes
+            for (UUID id : plugin.mutes().all().keySet()) {
+                if (module.nameOf(id).equalsIgnoreCase(args[0])) {
+                    target = Bukkit.getOfflinePlayer(id);
+                    break;
+                }
+            }
+        }
+        if (target == null) {
             plugin.msg().send(sender, "<red>Joueur inconnu : <white><n></white>.", Msg.p("n", args[0]));
             return;
         }
-        String name = target.getName() != null ? target.getName() : args[0];
+        String name = target.getName() != null ? target.getName() : module.nameOf(target.getUniqueId());
         if (!plugin.mutes().unmute(target.getUniqueId())) {
             plugin.msg().send(sender, "<gray><white><n></white> n’était pas muet.", Msg.p("n", name));
             return;
@@ -59,10 +69,8 @@ final class UnmuteCommand extends LeqgCommand {
             return List.of();
         }
         List<String> names = new ArrayList<>();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            if (plugin.mutes().isMuted(p.getUniqueId())) {
-                names.add(p.getName());
-            }
+        for (UUID id : plugin.mutes().all().keySet()) { // hors ligne compris
+            names.add(module.nameOf(id));
         }
         return filter(names, args);
     }

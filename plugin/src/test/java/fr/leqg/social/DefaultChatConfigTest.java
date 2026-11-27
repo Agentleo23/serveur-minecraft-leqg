@@ -48,7 +48,7 @@ class DefaultChatConfigTest {
         assertEquals(2, settings.transparency().lines().size());
         assertTrue(settings.transparency().lines().getFirst().contains("Rien n’est enregistré"));
         assertTrue(settings.join().enabled());
-        assertEquals(20, settings.spy().indicatorTicks());
+        assertEquals(40, settings.spy().indicatorTicks());
     }
 
     @Test
