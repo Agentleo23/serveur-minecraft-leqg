@@ -247,10 +247,12 @@ Quelques réglages à connaître :
   de progression LEQG (le monde lui-même est sauvegardé par Minecraft toutes les 5 minutes).
 - `chapitres.yml` → `reglages.sanctuaire.biomes-depart` : seulement des biomes boisés. `plains`,
   `sunflower_plains` et `meadow` sont refusés (avec un avertissement) : on démarre sur 3 × 3 chunks, et sans arbres
-  la première offrande est impossible. Le Sanctuaire est aussi placé là où les 8 chunks voisins ont du bois. Au
-  premier démarrage, la console (comme `leqg sanctuaire diagnostic`) donne le nombre de bûches dans les 9 chunks
-  de départ, et celui du moins boisé des 8 chunks autour du Sanctuaire (le chunk du Sanctuaire est vidé par la
-  plateforme) ; en dessous de 20 bûches au total, `leqg diag` le signale. Ce réglage ne sert qu'au tout premier
+  la première offrande est impossible. Le Sanctuaire est aussi placé là où il y a des arbres autour de lui : au
+  moins 8 % de bois ou de feuilles en surface sur la couronne formée par les 8 chunks voisins. L'un de ces chunks
+  peut donc être sans arbre. Au premier démarrage, la console (comme `leqg sanctuaire diagnostic`) donne le nombre
+  de bûches dans les 9 chunks de départ, et celui du moins boisé des 8 chunks autour du Sanctuaire (il peut être de
+  0 ; le chunk du Sanctuaire est vidé par la plateforme) ; en dessous de 20 bûches au total, `leqg diag` le
+  signale. Ce réglage ne sert qu'au tout premier
   démarrage d'un monde.
 - `chapitres.yml` → `reglages.offrandes.premieres-sans-biome: 2` : les deux premières offrandes du chapitre I, et
   leurs relances, ne demandent aucun objet marqué `selon-biome: oui` dans les listes `pool` (verre, canne à sucre,
