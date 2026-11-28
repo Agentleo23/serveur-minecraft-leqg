@@ -16,7 +16,10 @@ message:
   experience: "Expérience récupérée dans la tombe (niveaux : &c%level%&r)."
   empty: "Tu n'as aucune tombe."
   empty-other: "&c%owner_name%&r n'a aucune tombe."
-  death: "Tu as péri (&c%world_formatted%&r, cause : &c%killer_name%&r)."
+  # Pas de message à la mort : la ligne suivante (« block ») donne déjà la tombe et son monde, et la cause serait
+  # le nom anglais du monstre (« Skeleton »). Le message de mort du chat est traduit par le jeu de chaque joueur.
+  # (Texte vide = GravesX n'envoie rien, vérifié sur 2026.4.9.3.)
+  death: ""
   block: "Ton équipement t'attend dans ta tombe : X &c%x%&r, Y &c%y%&r, Z &c%z%&r (&c%world_formatted%&r)."
   timeout: "Ta tombe a expiré : X &c%x%&r, Y &c%y%&r, Z &c%z%&r (&c%world_formatted%&r), objets : &c%item%&r, expérience : &c%experience%&r."
   ignore: "Pas de tombe à cet endroit (&c%name%&r) : tes objets sont tombés au sol."
@@ -59,7 +62,8 @@ message:
     - "world_nether: Terres Brûlées"
     - "world_the_end: End"
 
-  # Causes de la mort (affichées après « Cause : » sur la tombe) : des noms, sans accord à faire.
+  # Causes de la mort : nos textes ne les affichent plus (voir aa-leqg.yml), elles restent traduites au cas où.
+  # Des noms, sans accord à faire.
   # Format : CAUSE: Texte affiché
   death-reason:
     - "ENTITY_ATTACK: Attaque"

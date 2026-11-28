@@ -8,6 +8,7 @@ import org.bukkit.entity.EnderDragon;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -36,6 +37,11 @@ final class ProgressionListener implements Listener {
 
     // ── le Cœur ──
 
+    /**
+     * Clic droit sur le Cœur : menu des offrandes. Si une règle passée avant a déjà refusé l'usage du bloc (ex. le
+     * module monde, au plus bas niveau de priorité, pour le clic qui suit un clic sur un Gardien dans le même tick),
+     * le menu ne s'ouvre pas ; l'événement reste annulé dans tous les cas (rien ne se pose contre le Cœur).
+     */
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent e) {
         if (e.getAction() != Action.RIGHT_CLICK_BLOCK) {
@@ -45,8 +51,9 @@ final class ProgressionListener implements Listener {
         if (b == null || !plugin.sanctuary().isCoeur(b)) {
             return;
         }
+        boolean refusedBefore = e.useInteractedBlock() == Event.Result.DENY;
         e.setCancelled(true); // pas de bloc posé contre le Cœur, pas d'usage d'objet
-        if (e.getHand() == EquipmentSlot.HAND) {
+        if (e.getHand() == EquipmentSlot.HAND && !refusedBefore) {
             module.openCoeurMenu(e.getPlayer());
         }
     }

@@ -148,10 +148,13 @@ public final class MerchantManager implements Listener {
         }
     }
 
-    /** Le soleil se couche : Orvin s'en va. */
+    /**
+     * Le soleil se couche : Orvin s'en va. Partie remise à zéro (en attendant le redémarrage) : il part sans un mot,
+     * son « au revoir » parlerait de la Brume de l'ancienne partie après l'annonce de la remise à zéro.
+     */
     public void onDusk(World w) {
         if (present) {
-            depart(true);
+            depart(!plugin.state().isResetPending());
         }
     }
 

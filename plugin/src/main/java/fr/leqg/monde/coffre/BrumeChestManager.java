@@ -408,8 +408,10 @@ public final class BrumeChestManager implements Listener {
         Sounds.playAt(l, "minecraft:block.amethyst_block.chime", Sound.Source.BLOCK, 1.2f, 1.2f);
         module.quests().onBrumeChestOpened(p);
 
-        // une Lueur cachée dans le coffre ?
-        if (config.lueurAmount() > 0 && rnd.nextDouble() < config.lueurChance()) {
+        // une Lueur cachée dans le coffre ? (pas après la victoire : les Lueurs ne servent plus à rien ; pas pendant
+        // une remise à zéro : elles ne seraient pas comptées)
+        if (config.lueurAmount() > 0 && !plugin.state().isVictory() && !plugin.state().isResetPending()
+                && rnd.nextDouble() < config.lueurChance()) {
             plugin.state().addLueurs(config.lueurAmount());
             plugin.msg().broadcast(texts.get("textes.lueur-bonus",
                             "<yellow>✦ Une Lueur s'échappe du coffre et file rejoindre le Cœur ! <gray>(+<n> Lueur<s>)"),
@@ -667,7 +669,12 @@ public final class BrumeChestManager implements Listener {
         plugin.msg().broadcast(texts.get("textes.revelation",
                         "<gray><italic>En se dissipant, la Brume rend les derniers mots d'Aldric… (<pages>)"),
                 Msg.p("n", missing), Msg.p("pages", missing == 1 ? "1 page retrouvée" : missing + " pages retrouvées"));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> allPagesFound(null), REVEAL_PAUSE);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            // « leqg victoire annuler » ne l'arrête pas (les pages sont rendues) ; une remise à zéro, si
+            if (!plugin.state().isResetPending()) {
+                allPagesFound(null);
+            }
+        }, REVEAL_PAUSE);
     }
 
     // ════════════════════════════════════════════════════════════

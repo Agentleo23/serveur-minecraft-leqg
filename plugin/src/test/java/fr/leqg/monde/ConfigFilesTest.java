@@ -382,7 +382,9 @@ class ConfigFilesTest {
     private static final List<String> STALE_AFTER_VICTORY = List.of("m'appelle", "traverse la Brume",
             "Douze yeux pour ouvrir", "Il en faut douze", "affronter l'Ombre",
             "Le Sceau s'est ouvert", "botter les écailles", "Garde ta force pour l'Ombre", "Avant de partir",
-            "la Brume sent", "Coffres de Brume", "Brisez-les d'abord", "allez affronter");
+            "la Brume sent", "Coffres de Brume", "Brisez-les d'abord", "allez affronter",
+            // quêtes de Sila : les perles ne servent plus au Sceau (déjà ouvert) après la victoire
+            "pas de Sceau", "Si on veut des Yeux de l'Ombre", "Il nous faut leurs perles");
 
     private static void assertNoStaleLine(List<List<String>> pool, String ctx) {
         assertFalse(pool.isEmpty(), ctx + " : aucune réplique après la victoire");
@@ -432,8 +434,9 @@ class ConfigFilesTest {
     @Test
     void questsOfferedAfterTheVictoryStillMakeSense() {
         QuestConfig cfg = QuestConfig.parse(load("quetes.yml"), w -> { });
-        Set<String> before = Set.of("sila-pays-de-l-ombre", "bram-fleches-pour-l-ombre", "bram-blindage",
-                "elya-souvenirs-enfouis", "elya-murmures-d-aldric", "elya-derniere-veillee");
+        Set<String> before = Set.of("sila-pays-de-l-ombre", "sila-foret-bleue", "sila-grandes-silhouettes",
+                "bram-fleches-pour-l-ombre", "bram-blindage", "elya-souvenirs-enfouis", "elya-murmures-d-aldric",
+                "elya-derniere-veillee");
         for (String id : before) {
             assertFalse(cfg.get(id).afterVictory(), id + " : seulement avant la victoire");
         }
@@ -445,6 +448,21 @@ class ConfigFilesTest {
                 assertNoStaleLine(List.of(List.of(q.title(), q.description(), q.intro(), q.completion())), "quête " + q.id());
             }
         }
+        // les deux quêtes de perles de Sila (les Yeux de l'Ombre pour le Sceau) : avant la victoire seulement
+        for (String id : List.of("sila-grandes-silhouettes", "sila-foret-bleue")) {
+            assertTrue(cfg.get(id).availableAt(5, false), id + " : proposée au chapitre 5 avant la victoire");
+            assertFalse(cfg.get(id).availableAt(5, true), id + " : plus proposée après la victoire");
+        }
+    }
+
+    @Test
+    void questRewardsNoLongerPromiseLueursAfterTheVictory() {
+        // après la victoire, les Lueurs ne libèrent plus rien : ni données ni annoncées (« Récompense : 60 XP »)
+        assertEquals(3, fr.leqg.monde.quete.QuestManager.lueursReward(3, false, false));
+        assertEquals(0, fr.leqg.monde.quete.QuestManager.lueursReward(3, true, false));
+        // partie remise à zéro en attente : elles ne seraient pas comptées, la récompense ne les annonce pas
+        assertEquals(0, fr.leqg.monde.quete.QuestManager.lueursReward(3, false, true));
+        assertEquals(0, fr.leqg.monde.quete.QuestManager.lueursReward(-2, false, false));
     }
 
     // ════════════════════════════════════════════════════════════

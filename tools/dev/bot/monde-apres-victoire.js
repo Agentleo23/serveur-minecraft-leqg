@@ -109,6 +109,9 @@ bot.once('spawn', async () => {
     await cmd('leqg quete bram definir bram-blindage');
     await cmd('leqg quete sila definir sila-pays-de-l-ombre');
     await cmd('leqg evenement nuit');
+    // sur un monde neuf, « leqg evenement nuit » fait tomber la nuit : le crépuscule, vu au prochain passage du cycle
+    // du jour (toutes les 5 s), ferait repartir Orvin aussitôt arrivé. Il arrive donc après.
+    await sleep(6000);
     await cmd('leqg marchand venir');
     await sleep(2000);
     let t = Date.now();

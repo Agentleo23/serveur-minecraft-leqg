@@ -4,7 +4,9 @@
 //        « suspendue (remise à zéro en attente) » partout (leqg brume info, diag, console, /lueur, /brume, carte), les
 //        sous-commandes « leqg brume » qui changeraient la partie refusées.
 //   (redémarrer le serveur)
-//   node brume-remise-a-zero.js apres : chapitre 1, Nether scellé, ancienne bordure toujours là, puis
+//   node brume-remise-a-zero.js apres : chapitre 1, Nether scellé, ancienne bordure toujours là et reprise par la
+//        nouvelle partie (« leqg brume nether » : « bordure de la partie précédente reprise »), « leqg brume off » la
+//        retire (Brume dissipée avant le chapitre 4), « leqg brume on » ne la remet pas, puis
 //        « leqg chapitre 4 silencieux » : bordure recalculée et posée, portails de nouveau possibles, sans annonce.
 // Variables : PORT, RCON (voir brume-lib.js), SERVER_LOG=<dossier>/server.log (console), STATE (fichier d'état).
 const fs = require('fs');
@@ -162,9 +164,15 @@ async function apres () {
   const info = rcon('leqg info');
   check('nouvelle partie : chapitre 1, Brume active', /Chapitre : 1/.test(info) && /Brume : active/.test(info), info.split('\n').slice(1, 3).join(' / '));
   const n = rcon('leqg brume nether');
-  check('Nether scellé jusqu\'au chapitre 4, sans bordure LEQG', /scellé \(chapitre < 4\)/.test(n) && /pas de bordure LEQG/.test(n), n.trim());
+  check('Nether scellé jusqu\'au chapitre 4, ancienne bordure reprise par la nouvelle partie',
+    /scellé \(chapitre < 4\)/.test(n) && /bordure de la partie précédente reprise/.test(n), n.trim());
   const b1 = border();
   check('l\'ancienne bordure reste dans le monde (comme annoncé)', b1 === b0, `${b0} → ${b1}`);
+  const log = process.env.SERVER_LOG && fs.existsSync(process.env.SERVER_LOG) ? fs.readFileSync(process.env.SERVER_LOG, 'utf8') : null;
+  if (log) {
+    check('console : « Bordure du Nether d\'une partie précédente … reprise par la nouvelle partie »',
+      /Bordure du Nether d'une partie précédente \(\d+ blocs\) : reprise par la nouvelle partie/.test(log));
+  }
   frame(G);
   await sleep(500);
   clearMsgs();
@@ -172,6 +180,15 @@ async function apres () {
   check('chapitre 1 : briquet du joueur → pas de portail', lit.fire && !lit.portal, JSON.stringify(lit));
   check('message « Le Cœur n\'est pas encore assez fort »', saw(/pas encore assez fort/), last());
   emptyFrame(G);
+
+  // la nouvelle partie possède l'ancienne bordure : la Brume dissipée avant son chapitre 4 la retire
+  rcon('leqg brume off');
+  await sleep(1500);
+  check('« leqg brume off » au chapitre 1 : l\'ancienne bordure est retirée', border() === MAX, `${b0} → ${border()}`);
+  check('leqg brume nether : « pas de bordure LEQG »', /pas de bordure LEQG/.test(rcon('leqg brume nether')));
+  rcon('leqg brume on');
+  await sleep(1500);
+  check('« leqg brume on » au chapitre 1 : pas de bordure remise (Nether scellé)', border() === MAX && /scellé \(chapitre < 4\)/.test(rcon('leqg brume nether')), `${border()}`);
 
   // une autre taille que celle que la nouvelle partie va calculer : prouve que le chapitre 4 repose SA bordure
   rcon(`execute in minecraft:the_nether run worldborder set ${b0 + 200}`);
@@ -193,11 +210,14 @@ async function apres () {
 (async () => {
   bot = createBot(NAME);
   await waitSpawn(bot);
-  rcon(`gamemode survival ${NAME}`, `effect give ${NAME} minecraft:resistance infinite 255 true`,
+  // pas de monstres pendant le test : la nuit, les flèches d'un squelette repoussaient le bot hors du portail avant
+  // les 4 s du passage, et le message « pas encore assez fort » n'arrivait pas
+  rcon('difficulty peaceful', `gamemode survival ${NAME}`, `effect give ${NAME} minecraft:resistance infinite 255 true`,
     `effect give ${NAME} minecraft:saturation infinite 255 true`, `effect give ${NAME} minecraft:fire_resistance infinite 255 true`,
     `clear ${NAME}`);
   await sleep(3000);
   if (phase === 'avant') await avant(); else await apres();
+  rcon('difficulty normal');
   bot.quit();
   await sleep(500);
   process.exit(summary() ? 1 : 0);

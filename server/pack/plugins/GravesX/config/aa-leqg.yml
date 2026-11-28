@@ -29,12 +29,12 @@ settings:
       hologram:
         # Ligne 2 : durée de vie restante (ici, toujours « Ne disparaît jamais », voir time.infinite).
         # GravesX y ajoutait l'état de la protection (« ✘ ») : elle n'est pas utilisée ici, on ne l'affiche pas.
-        # Ligne 3 : cause de la mort (causes traduites dans language/fr-FR.yml ; un monstre garde le nom
-        # que lui donne le serveur, en anglais : « Zombie », « Skeleton »…).
+        # Pas de ligne « Cause » : pour un monstre, GravesX y met le nom anglais que lui donne le serveur
+        # (« Skeleton »), sans traduction possible. Le message de mort du chat, lui, est traduit par le jeu
+        # de chaque joueur (« Squelette »). Même chose plus bas : avis de décès et tête.
         line:
           - "&7Tombe : &f%owner_name_display% &c☠"
           - "&7%time_alive_remaining_formatted%"
-          - "&fCause : &c%killer_name_display%"
       # Boussole donnée à la réapparition, qui montre la tombe.
       compass:
         name: "Boussole de la tombe (%owner_name%)"
@@ -42,11 +42,12 @@ settings:
           - "&7%world_formatted% : X %x%, Y %y%, Z %z%"
       obituary:
         title: "&cAvis de décès : %owner_name%"
+        # (GravesX signe sinon le livre du nom du tueur, en anglais pour un monstre)
+        author: "Valbrume"
         line:
           - "      Avis de décès      "
           - "-------------------"
           - "  Nom : %owner_name%"
-          - "  Cause : %killer_name%"
           - "  Date : %time_creation_formatted%"
           - "  Objets : %item%"
           - "  Expérience : %experience%"
@@ -60,7 +61,6 @@ settings:
       head:
         name: "&eTête : %owner_name%"
         lore:
-          - "&7Cause : %killer_name%"
           - "&7Date : %time_creation_formatted%"
       zombie:
         name: "Zombie (%owner_name%)"

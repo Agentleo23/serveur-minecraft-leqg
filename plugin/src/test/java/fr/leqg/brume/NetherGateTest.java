@@ -43,6 +43,19 @@ class NetherGateTest {
     }
 
     @Test
+    void bordureLaisseeParUnePartiePrecedente() {
+        // après une remise à zéro faite au chapitre 4 ou plus, l'ancienne bordure (centrée en 0, 0) reste : la nouvelle
+        // partie la reprend, pour pouvoir la retirer si la Brume se dissipe avant son propre chapitre 4
+        assertTrue(NetherGate.isLeftoverBorder(800, 0, 0));
+        assertTrue(NetherGate.isLeftoverBorder(4096, 0, 0));
+        // monde neuf : la bordure de Minecraft, rien à reprendre
+        assertFalse(NetherGate.isLeftoverBorder(NetherGate.VANILLA_BORDER, 0, 0));
+        assertFalse(NetherGate.isLeftoverBorder(59_999_968, 0, 0));
+        // une bordure posée ailleurs (pas par LEQG) n'est pas la nôtre
+        assertFalse(NetherGate.isLeftoverBorder(800, 120, -40));
+    }
+
+    @Test
     void annonceJusteApresLeRecitDuChapitre() {
         assertEquals(Narration.chapterNarrationEnd(3, false) + NetherGate.OPEN_ANNOUNCE_PAUSE, NetherGate.openAnnounceDelay(3, false));
         assertEquals(270, NetherGate.openAnnounceDelay(3, false)); // offrande à 12,5 s, annonce à 13,5 s

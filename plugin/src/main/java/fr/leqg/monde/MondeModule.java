@@ -358,7 +358,8 @@ public final class MondeModule implements Module, Listener {
         long start = Narration.chapterNarrationEnd(Narration.introLines(chapitres, chapter), afterRite)
                 + npcConfig.reactionDelayTicks();
         dialogues.scheduleReactions(npcConfig.chapterReactions(chapter), start,
-                () -> dialogues.isMoment(moment) && plugin.state().getChapter() == chapter && !plugin.state().isVictory());
+                () -> dialogues.isMoment(moment) && plugin.state().getChapter() == chapter && !plugin.state().isVictory()
+                        && !plugin.state().isResetPending());
     }
 
     /**
@@ -373,7 +374,9 @@ public final class MondeModule implements Module, Listener {
         night.endAtVictory();
         quests.onVictory();
         int moment = dialogues.beginMoment();
-        BooleanSupplier still = () -> dialogues.isMoment(moment) && plugin.state().isVictory();
+        // (« leqg reset confirmer » remet aussi la victoire à faux : la suite se tait)
+        BooleanSupplier still = () -> dialogues.isMoment(moment) && plugin.state().isVictory()
+                && !plugin.state().isResetPending();
         long t = Narration.victoryNarrationEnd(Narration.victoryMessages(chapitres)) + npcConfig.reactionDelayTicks();
         long reveal = chests.victoryRevealTicks(dialogues.reactionStep());
         if (reveal > 0) {
@@ -413,7 +416,9 @@ public final class MondeModule implements Module, Listener {
         d.info("Quêtes définies : Sila " + sila + ", Bram " + bram + ", Elya " + elya
                 + (quests.invalidQuests().isEmpty() ? "" : " — invalides : " + String.join(", ", quests.invalidQuests())));
         if (!plugin.sanctuary().isBuilt()) {
-            d.warn("Sanctuaire pas encore construit : les Gardiens attendent (nouvel essai toutes les 5 s)");
+            d.warn(plugin.state().isResetPending()
+                    ? "Partie remise à zéro : les Gardiens restent où ils sont jusqu'au redémarrage"
+                    : "Sanctuaire pas encore construit : les Gardiens attendent (nouvel essai toutes les 5 s)");
         } else {
             for (String id : NpcConfig.IDS) {
                 NpcConfig.NpcDef def = npcConfig.npc(id);

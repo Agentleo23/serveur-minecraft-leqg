@@ -114,6 +114,7 @@ public final class BrumeModule implements Module {
         if (pendingData != null) {
             nether.load(pendingData);
         }
+        nether.adoptLeftoverBorder(); // après une remise à zéro : la bordure de l'ancienne partie devient la nôtre
         nether.reloadNarration();
 
         PluginManager pm = plugin.getServer().getPluginManager();

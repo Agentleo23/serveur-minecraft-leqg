@@ -379,9 +379,13 @@ public final class DiagSubcommands {
     private static void game(LeqgPlugin plugin, Diagnostics d) {
         var st = plugin.state();
         d.info("══ Partie ══");
-        d.info("Chapitre " + st.getChapter() + " — " + st.getLueurs() + " Lueur(s) (" + st.getLueursEarnedTotal()
-                + " gagnées au total) — " + plugin.brume().unlockedCount() + " chunk(s) libérés");
-        d.info("Brume : " + (plugin.brume().isEnabled() ? "active" : st.isResetPending() ? "suspendue" : "dissipée")
+        long earned = st.getLueursEarnedTotal();
+        int unlocked = plugin.brume().unlockedCount();
+        d.info((st.isLoadFailed() ? "Partie non lue (mode sécurité), valeurs par défaut : " : "")
+                + "Chapitre " + st.getChapter() + " — " + st.getLueurs() + " " + (st.getLueurs() >= 2 ? "Lueurs" : "Lueur")
+                + " (" + earned + " " + (earned >= 2 ? "gagnées" : "gagnée") + " au total) — "
+                + unlocked + " " + (unlocked >= 2 ? "chunks libérés" : "chunk libéré"));
+        d.info("Brume : " + brumeState(st.isLoadFailed(), plugin.brume().isEnabled(), st.isResetPending(), false)
                 + " — victoire : "
                 + (st.isVictory() ? "oui" : "non") + String.format(Locale.ROOT, " — coûts ×%.2f", st.effectiveCostMultiplier()));
         if (plugin.sanctuary().isBuilt()) {
@@ -390,6 +394,9 @@ public final class DiagSubcommands {
             boolean spawnUnlocked = plugin.brume().isUnlocked(plugin.sanctuary().centerChunkX(), plugin.sanctuary().centerChunkZ());
             d.check(spawnUnlocked || !plugin.brume().isEnabled(), "Le chunk du Sanctuaire est libre",
                     "Le chunk du Sanctuaire est dans la Brume ! (/leqg brume liberer depuis le Sanctuaire)");
+        } else if (plugin.sanctuary().isStanding()) {
+            d.info("Ancien Sanctuaire en " + plugin.sanctuary().centerX() + " " + plugin.sanctuary().floorY() + " "
+                    + plugin.sanctuary().centerZ() + " : protégé jusqu'au redémarrage, qui le reconstruit à sa place");
         } else {
             d.warn("Sanctuaire pas encore construit");
         }
@@ -449,6 +456,25 @@ public final class DiagSubcommands {
         // apparue après le démarrage (l'admin répare) : elle sera essayée au prochain démarrage
         return new Diagnostics.Line(Diagnostics.Level.WARN, base + " — pas encore essayée : au prochain démarrage, LEQG"
                 + " la reprendra si elle est lisible");
+    }
+
+    /**
+     * État de la Brume pour {@code leqg info} et {@code leqg diag partie}. En mode sécurité, data.yml n'a pas été lu
+     * et les modules sont arrêtés : la Brume ne tourne pas, quoi que disent les valeurs par défaut.
+     *
+     * @param details avec la consigne de redémarrage quand une remise à zéro attend (leqg info)
+     */
+    static String brumeState(boolean safeMode, boolean enabled, boolean resetPending, boolean details) {
+        if (safeMode) {
+            return "arrêtée (mode sécurité)";
+        }
+        if (enabled) {
+            return "active";
+        }
+        if (resetPending) {
+            return details ? "suspendue (partie remise à zéro : redémarre le serveur)" : "suspendue";
+        }
+        return "dissipée";
     }
 
     /** « 1 erreur », « 3 avertissements » (« 0 erreur » au singulier, comme en français). */

@@ -60,6 +60,20 @@ public final class Sanctuary {
         return plugin.state().isSanctuaryBuilt() && world() != null;
     }
 
+    /**
+     * true si le Sanctuaire se dresse dans le monde : construit, ou, entre « leqg reset confirmer » et le
+     * redémarrage, l'ancien Sanctuaire. Celui-ci est marqué « à reconstruire » ({@link #isBuilt()} est faux, et le
+     * redémarrage le rebâtit à sa place) mais il est toujours là : il reste protégé (blocs, Cœur, Sceau, refuge) et
+     * son Cœur ne laisse rien poser contre lui. Le reste du jeu, figé, le considère comme absent.
+     */
+    public boolean isStanding() {
+        if (isBuilt()) {
+            return true;
+        }
+        String name = plugin.state().getSanctuaryWorld();
+        return plugin.state().isResetPending() && name != null && Bukkit.getWorld(name) != null;
+    }
+
     public World world() {
         String name = plugin.state().getSanctuaryWorld();
         World w = name == null ? null : Bukkit.getWorld(name);
@@ -103,8 +117,9 @@ public final class Sanctuary {
         return block(COEUR_BLOCK[0], COEUR_BLOCK[1], COEUR_BLOCK[2]);
     }
 
+    /** true si ce bloc est le Cœur (aussi celui de l'ancien Sanctuaire jusqu'au redémarrage, voir {@link #isStanding()}). */
     public boolean isCoeur(Block b) {
-        return isBuilt() && b != null && b.equals(coeurBlock());
+        return isStanding() && b != null && b.equals(coeurBlock());
     }
 
     /** Position d'un PNJ (id de {@link #NPC_ANCHORS}), avec orientation. */
@@ -118,9 +133,9 @@ public final class Sanctuary {
         return l;
     }
 
-    /** true si la position est dans la zone protégée du Sanctuaire. */
+    /** true si la position est dans la zone protégée du Sanctuaire (voir {@link #isStanding()}). */
     public boolean isInside(Location loc) {
-        if (!isBuilt() || loc == null || loc.getWorld() == null || !loc.getWorld().equals(world())) {
+        if (!isStanding() || loc == null || loc.getWorld() == null || !loc.getWorld().equals(world())) {
             return false;
         }
         int r = HALF_SIZE + PROTECTION_MARGIN;

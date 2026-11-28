@@ -59,6 +59,10 @@ final class NetherGate implements Listener {
     private int[] fortress;
     /** true si la bordure actuelle du Nether a été posée par nous (pour savoir quoi retirer). */
     private boolean borderApplied;
+    /** Aucune donnée du Nether au chargement : partie neuve (premier démarrage, ou nouvelle partie après « leqg reset »). */
+    private boolean freshData = true;
+    /** Taille de la bordure de Minecraft (« pas de bordure »). */
+    static final double VANILLA_BORDER = 59_999_968;
 
     /** chapitres.yml (lu pour information : c'est le fichier du module progression), pour caler l'annonce. */
     private ConfigurationSection chapitres = new MemoryConfiguration();
@@ -85,12 +89,40 @@ final class NetherGate implements Listener {
         if (n == null) {
             return;
         }
+        freshData = false;
         opened = n.getBoolean("ouvert", false);
         size = Math.max(0, n.getDouble("taille", 0));
         borderApplied = n.getBoolean("bordure-posee", opened);
         if (n.contains("forteresse.x") && n.contains("forteresse.z")) {
             fortress = new int[]{n.getInt("forteresse.x"), n.getInt("forteresse.z")};
         }
+    }
+
+    /**
+     * Partie neuve qui trouve déjà dans le Nether une bordure comme les nôtres : c'est celle de la partie précédente,
+     * qu'une remise à zéro laisse dans le monde (voir docs/ADMIN.md, partie 6). La nouvelle partie la prend à son
+     * compte, sans y toucher : retirée si la Brume se dissipe (« leqg brume off », victoire) avant le chapitre 4,
+     * recalculée quand le chapitre 4 rouvre le Nether. Appelé au démarrage du module, après {@link #load}.
+     */
+    void adoptLeftoverBorder() {
+        World n = nether();
+        if (n == null || !freshData || borderApplied || plugin.state().isResetPending()) {
+            return;
+        }
+        WorldBorder wb = n.getWorldBorder();
+        if (!isLeftoverBorder(wb.getSize(), wb.getCenter().getX(), wb.getCenter().getZ())) {
+            return;
+        }
+        borderApplied = true;
+        plugin.state().markDirty();
+        plugin.getLogger().info(String.format(Locale.ROOT, "[brume] Bordure du Nether d'une partie précédente (%.0f blocs) :"
+                + " reprise par la nouvelle partie (recalculée au chapitre %d, retirée si la Brume se dissipe).",
+                wb.getSize(), module.cfg().netherChapter));
+    }
+
+    /** Une bordure posée par LEQG : plus petite que celle de Minecraft, et centrée en (0, 0) comme les nôtres. */
+    static boolean isLeftoverBorder(double size, double centerX, double centerZ) {
+        return size < VANILLA_BORDER - 1 && centerX == 0 && centerZ == 0;
     }
 
     /** Relit chapitres.yml (nombre de lignes d'intro de chaque chapitre), au démarrage et à chaque /leqg reload. */
@@ -450,9 +482,10 @@ final class NetherGate implements Listener {
         }
         String state = plugin.state().isResetPending() ? "scellé jusqu'au redémarrage (partie remise à zéro)"
                 : isLocked() ? "scellé (chapitre < " + module.cfg().netherChapter + ")" : "ouvert";
-        String border = borderApplied
-                ? String.format(Locale.ROOT, "bordure %.0f blocs (actuelle %.0f)", size, n.getWorldBorder().getSize())
-                : "pas de bordure LEQG";
+        String border = !borderApplied ? "pas de bordure LEQG"
+                : !opened ? String.format(Locale.ROOT, "bordure de la partie précédente reprise (%.0f blocs), recalculée"
+                + " au chapitre %d", n.getWorldBorder().getSize(), module.cfg().netherChapter)
+                : String.format(Locale.ROOT, "bordure %.0f blocs (actuelle %.0f)", size, n.getWorldBorder().getSize());
         String fort = fortress == null ? "forteresse inconnue" : "forteresse en " + fortress[0] + ", " + fortress[1];
         return state + " — " + border + " — " + fort;
     }

@@ -1124,7 +1124,7 @@ public final class QuestManager implements Listener {
             return;
         }
         int chapter = plugin.state().getChapter();
-        int lueurs = def.lueursAt(chapter, config.bonusLueursPerChapter());
+        int lueurs = lueursFor(def, chapter);
         if (lueurs > 0) {
             plugin.state().addLueurs(lueurs);
         }
@@ -1193,7 +1193,8 @@ public final class QuestManager implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             pendingRoll.remove(giver);
             if (!active.containsKey(giver) && isGiver(giver)) {
-                roll(giver, done, true);
+                // partie remise à zéro entre-temps : la quête est tirée sans être annoncée (tout repart au redémarrage)
+                roll(giver, done, !plugin.state().isResetPending());
             }
         }, Math.max(1, config.newQuestDelaySeconds()) * 20L);
     }
@@ -1243,6 +1244,20 @@ public final class QuestManager implements Listener {
         }
         int more = st.contributors().size() - names.size();
         return String.join(", ", names) + (more > 0 ? " +" + more : "");
+    }
+
+    /** Lueurs que rapporte la quête maintenant (voir {@link #lueursReward}). */
+    private int lueursFor(QuestDef def, int chapter) {
+        return lueursReward(def.lueursAt(chapter, config.bonusLueursPerChapter()), plugin.state().isVictory(),
+                plugin.state().isResetPending());
+    }
+
+    /**
+     * Lueurs d'une récompense de quête : aucune après la victoire (la Brume est vaincue, elles ne libèrent plus rien :
+     * la récompense ne les annonce donc plus) ni pendant une remise à zéro (elles ne seraient pas comptées).
+     */
+    public static int lueursReward(int lueurs, boolean victory, boolean resetPending) {
+        return victory || resetPending ? 0 : Math.max(0, lueurs);
     }
 
     private Component rewardComponent(QuestDef def, int lueurs, List<ItemStack> items) {
@@ -1337,7 +1352,7 @@ public final class QuestManager implements Listener {
             }
         }
         out.add(Msg.mm(texts.get("textes.quete-recompense-prevue", "  <gray>Récompense : <recompense>"),
-                Msg.c("recompense", rewardComponent(def, def.lueursAt(chapter, config.bonusLueursPerChapter()), items))));
+                Msg.c("recompense", rewardComponent(def, lueursFor(def, chapter), items))));
         if (st.hint() != null && !st.hint().isBlank()) {
             out.add(Msg.mm(texts.get("textes.quete-indice", "  <dark_aqua>🧭 Indice : <aqua><indice>"),
                     Msg.p("indice", st.hint())));
