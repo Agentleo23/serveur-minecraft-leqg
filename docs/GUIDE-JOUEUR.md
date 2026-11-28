@@ -29,7 +29,8 @@ proximité et les talkie-walkies. Le reste du jeu est 100 % vanilla.
 Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Les mods de triche, non.
 
 ### Régler le vocal
-- Touche **V** (par défaut) : ouvre le menu du vocal (micro, volume, test).
+- Touche **V** (par défaut) : ouvre le menu du vocal (micro, volume, test). La première fois, c'est un petit
+  guide de configuration en français : clique sur « Suivant » pour choisir ton micro et le tester.
 - Par défaut le micro est en **push-to-talk** : maintiens **Verr. Maj** pour parler. Tu peux passer en
   « activation vocale » dans le menu.
 - Dans le jeu, on entend les gens **proches** (jusqu'à environ 48 blocs). Plus on est loin, moins on entend.
