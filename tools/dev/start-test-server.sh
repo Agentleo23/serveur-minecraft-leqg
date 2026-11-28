@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Usage: start-test-server.sh <dir> <game-port> <rcon-port> <path/to/LEQG.jar> [options]
 # Starts a throwaway Paper 26.3 test server (offline mode, RCON password "test") in the background.
-# The voice chat UDP port is game-port+1000. Logs: <dir>/server.log. Waits until "Done".
+# The voice chat UDP port is game-port+1000. Logs: <dir>/server.log (the previous run's log: <dir>/server.log.prev).
+# Prints "READY port=… rcon=… pid=…" once THIS run has logged "Done (" and its RCON answers (exit 0); otherwise
+# "SERVER DIED" or "TIMEOUT waiting for server" with the end of the log (exit 1).
 # Options:
 #   --fresh           delete <dir> first (brand new world)
 #   --no-via          do not install ViaVersion/ViaBackwards (no mineflayer bots then)
@@ -56,11 +58,24 @@ if [ -f "$VC" ]; then sed -i "s/^port=.*/port=$((PORT+1000))/" "$VC"; else echo 
 if [ -f "$DIR/server.pid" ] && kill -0 "$(cat "$DIR/server.pid")" 2>/dev/null; then echo "already running (pid $(cat "$DIR/server.pid"))"; exit 0; fi
 cd "$DIR"
 XMX="${LEQG_TEST_XMX:-2G}"
+# Keep the previous log and empty server.log HERE, before starting: the "> server.log" below only happens in the
+# background child, so the "Done (" check could otherwise still read the previous run's log (READY too early).
+if [ -f server.log ]; then mv -f server.log server.log.prev; fi
+: > server.log
 nohup timeout 3600 /opt/jdk25/bin/java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -Xms512M "-Xmx$XMX" -jar paper.jar --nogui > server.log 2>&1 < /dev/null &
 echo $! > server.pid
-for i in $(seq 1 120); do
-  if grep -q "Done (" server.log; then echo "READY port=$PORT rcon=$RCON pid=$(cat server.pid)"; exit 0; fi
+# READY = "Done (" in this run's log, then RCON answers (port and password of server.properties; rcon.py exit
+# code 1 = not reachable yet, 2 = password refused, which still means RCON is up).
+RPORT=$(sed -n 's/^rcon\.port=//p' server.properties | tail -1); RPASS=$(sed -n 's/^rcon\.password=//p' server.properties | tail -1)
+RCON_ON=0; if grep -q '^enable-rcon=true' server.properties; then RCON_ON=1; fi
+DONE=0
+for i in $(seq 1 240); do
+  if [ "$DONE" = 0 ] && grep -q "Done (" server.log; then DONE=1; fi
+  if [ "$DONE" = 1 ]; then
+    RC=0; [ "$RCON_ON" = 0 ] || python3 "$TOOLS/rcon.py" --port "${RPORT:-$RCON}" --password "$RPASS" list >/dev/null 2>&1 || RC=$?
+    if [ "$RC" != 1 ]; then echo "READY port=$PORT rcon=$RCON pid=$(cat server.pid)"; exit 0; fi
+  fi
   if ! kill -0 "$(cat server.pid)" 2>/dev/null; then echo "SERVER DIED"; tail -40 server.log; exit 1; fi
-  sleep 2
+  sleep 1
 done
 echo "TIMEOUT waiting for server"; tail -40 server.log; exit 1
