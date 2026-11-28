@@ -74,6 +74,51 @@ public final class SiteMath {
         return heightRange + 0.5 * treeSamples;
     }
 
+    /** Part minimale de la couronne (autour de la plateforme) couverte d'arbres pour un départ jouable. */
+    public static final double MIN_WOOD_RATIO = 0.08;
+    /** Au-dessous de cette part, le bois est jugé maigre (petite pénalité). */
+    public static final double GOOD_WOOD_RATIO = 0.15;
+    /** Au-dessus de cette part, la canopée est trop fermée (sombre : monstres en plein jour). */
+    public static final double DENSE_WOOD_RATIO = 0.70;
+    /** Pénalité d'un départ sans arbres autour : il ne gagne que si rien d'autre n'a été trouvé. */
+    public static final double BARE_PENALTY = 40;
+    /** Pénalité par point de forêt noire (sur les 9 chunks de départ) : elle ne gagne qu'à défaut de mieux. */
+    public static final double DARK_FOREST_PENALTY = 3;
+
+    /**
+     * true si la couronne autour de la plateforme (les 8 chunks voisins, hors chantier) porte assez d'arbres :
+     * sans bois dans les 3×3 chunks de départ, pas d'établi, pas d'outils, pas de première offrande.
+     *
+     * @param woodSamples points de la couronne dont la surface est une bûche ou des feuilles
+     * @param ringSamples points examinés dans la couronne
+     */
+    public static boolean isWooded(int woodSamples, int ringSamples) {
+        return ringSamples > 0 && woodSamples >= Math.max(3, (int) Math.ceil(MIN_WOOD_RATIO * ringSamples));
+    }
+
+    /**
+     * Note complète d'un emplacement (plus bas = mieux) : {@link #score relief + arbres à abattre}, puis
+     * <ul>
+     *   <li>+{@value #BARE_PENALTY} si la couronne n'a presque pas d'arbres (départ injouable) ;</li>
+     *   <li>une petite pénalité si le bois est maigre, ou si la canopée est trop fermée ;</li>
+     *   <li>+{@value #DARK_FOREST_PENALTY} par chunk de forêt noire parmi les 9 chunks de départ.</li>
+     * </ul>
+     * Un départ « clairière au milieu des bois » obtient donc la meilleure note.
+     */
+    public static double siteScore(int heightRange, int centerTrees, int woodSamples, int ringSamples, int darkForestChunks) {
+        double s = score(heightRange, centerTrees);
+        double ratio = ringSamples <= 0 ? 0 : woodSamples / (double) ringSamples;
+        if (!isWooded(woodSamples, ringSamples)) {
+            s += BARE_PENALTY;
+        } else if (ratio < GOOD_WOOD_RATIO) {
+            s += (GOOD_WOOD_RATIO - ratio) * 60;
+        }
+        if (ratio > DENSE_WOOD_RATIO) {
+            s += (ratio - DENSE_WOOD_RATIO) * 20;
+        }
+        return s + DARK_FOREST_PENALTY * Math.max(0, darkForestChunks);
+    }
+
     /**
      * Distance d'une colonne (dx, dz) au carré de la plateforme de demi-côté {@code half} :
      * 0 sur la plateforme, sinon distance euclidienne au bord (coins arrondis).

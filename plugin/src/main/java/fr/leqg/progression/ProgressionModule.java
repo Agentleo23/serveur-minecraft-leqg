@@ -281,14 +281,87 @@ public final class ProgressionModule implements Module {
 
     private ChaptersConfig loadConfig() {
         var yml = plugin.loadModuleConfig("chapitres.yml");
-        ChaptersConfig cfg = ChaptersConfig.load(yml, plugin.getLogger(),
+        ChaptersConfig cfg = ChaptersConfig.load(yml, w -> plugin.debug().problem(id(), w),
                 spec -> ItemSpec.tryParse(spec, plugin.getLogger(), "chapitres.yml") != null);
         int entries = 0;
+        int checked = 0;
+        int impossible = 0;
         for (int n = GameState.MIN_CHAPTER; n <= GameState.MAX_CHAPTER; n++) {
-            entries += cfg.chapter(n).pool().size();
+            ChaptersConfig.ChapterDef ch = cfg.chapter(n);
+            entries += ch.pool().size();
+            List<PoolEntry> all = new ArrayList<>(ch.pool());
+            if (ch.rite() != null) {
+                all.addAll(ch.rite().items());
+            }
+            for (PoolEntry e : all) {
+                checked++;
+                String why = whyNeverDepositable(e.spec());
+                if (why != null) {
+                    impossible++;
+                    plugin.debug().problem(id(), "[chapitres.yml, chapitre " + n + "] « " + e.spec()
+                            + " » ne pourra jamais être déposé au Cœur : " + why + ".");
+                }
+            }
         }
-        plugin.getLogger().info("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes.");
+        linesChecked = checked;
+        linesImpossible = impossible;
+        plugin.getLogger().info("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes"
+                + (impossible == 0 ? " (les " + checked + " lignes d'offrandes et de rites acceptent toutes un objet neuf)."
+                : " — " + impossible + " ligne(s) IMPOSSIBLE(S) à remplir, voir les avertissements ci-dessus."));
         return cfg;
+    }
+
+    /** Lignes d'offrandes et de rites vérifiées au chargement, et celles qu'aucun objet neuf ne peut remplir. */
+    private int linesChecked;
+    private int linesImpossible;
+
+    /**
+     * Pourquoi aucun objet NEUF (fraîchement obtenu, ni usé, ni enchanté, ni renommé) ne pourrait remplir cette
+     * ligne, ou null si elle peut l'être : vérifié avec les vraies règles (noyau + {@link DepositRules}).
+     */
+    private @Nullable String whyNeverDepositable(String raw) {
+        ItemSpec spec = ItemSpec.tryParse(raw, plugin.getLogger(), "chapitres.yml");
+        if (spec == null) {
+            return "objet inconnu";
+        }
+        List<Material> members = acceptedMaterials(spec);
+        String why = DepositRules.impossibleReason(members, spec.kind() != ItemSpec.Kind.MATERIAL);
+        if (why != null) {
+            return why;
+        }
+        for (Material m : members) {
+            if (!DepositRules.NEVER_FRESH.contains(m) && verdictOf(ItemStack.of(m), spec) == DepositRules.Verdict.TAKE) {
+                return null;
+            }
+        }
+        return "le Cœur refuse même un objet neuf de ce type";
+    }
+
+    /** Les matériaux qu'une ligne accepte (le matériau, les objets du tag, ou tous les aliments). */
+    private static List<Material> acceptedMaterials(ItemSpec spec) {
+        if (spec.kind() == ItemSpec.Kind.MATERIAL) {
+            return spec.material() == null ? List.of() : List.of(spec.material());
+        }
+        List<Material> out = new ArrayList<>();
+        if (spec.kind() == ItemSpec.Kind.TAG) {
+            String key = spec.raw().split("\\|", 2)[0].trim().substring(1).toLowerCase(java.util.Locale.ROOT);
+            org.bukkit.NamespacedKey nk = key.contains(":") ? org.bukkit.NamespacedKey.fromString(key) : org.bukkit.NamespacedKey.minecraft(key);
+            org.bukkit.Tag<Material> tag = nk == null ? null : Bukkit.getTag(org.bukkit.Tag.REGISTRY_ITEMS, nk, Material.class);
+            if (tag != null) {
+                for (Material m : tag.getValues()) {
+                    if (m.isItem() && !m.isAir()) {
+                        out.add(m);
+                    }
+                }
+            }
+            return out;
+        }
+        for (Material m : Material.values()) {
+            if (!m.isLegacy() && m.isItem() && m.isEdible()) {
+                out.add(m);
+            }
+        }
+        return out;
     }
 
     ChaptersConfig config() {
@@ -305,6 +378,23 @@ public final class ProgressionModule implements Module {
 
     Displays displays() {
         return displays;
+    }
+
+    /** Journal détaillé du module : rien n'est construit tant que « /leqg debug progression on » n'est pas actif. */
+    void debug(java.util.function.Supplier<String> message) {
+        plugin.debug().log(id(), message);
+    }
+
+    /** Réponse des commandes admin refusées entre « /leqg reset confirmer » et le redémarrage. */
+    static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
+            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
+
+    /**
+     * true entre « /leqg reset confirmer » et le redémarrage : le noyau refuse alors tout changement de la
+     * partie, le module ne joue donc aucune mise en scène (titres, récit, événements) ni changement d'étape.
+     */
+    boolean resetPending() {
+        return plugin.state().isResetPending();
     }
 
     /** Exécute une tâche en journalisant (sans planter la tâche répétitive) une éventuelle erreur. */
@@ -334,19 +424,73 @@ public final class ProgressionModule implements Module {
     // ════════════════════════════════════════════════════════════
 
     private void firstBuild() {
-        World world = plugin.brume().overworld();
         ChaptersConfig.Settings s = config.settings();
+        if (rebuildAfterReset(s)) {
+            return;
+        }
+        World world = plugin.brume().overworld();
         long t0 = System.currentTimeMillis();
         plugin.getLogger().info("Premier démarrage : recherche d'un emplacement pour le Sanctuaire…");
-        SanctuaryBuilder.Site site = builder.findSite(world, s);
+        SanctuaryBuilder.Site site = builder.findSite(world, s, line -> debug(() -> "site : " + line));
         int floorY = builder.computeFloorY(world, site.x(), site.z());
         plugin.getLogger().info("Emplacement retenu : " + site.x() + " " + floorY + " " + site.z() + " (biome " + site.biome()
-                + ", note " + String.format(java.util.Locale.ROOT, "%.1f", site.score()) + ", " + site.evaluated()
-                + " emplacement(s) examiné(s), " + (System.currentTimeMillis() - t0) + " ms)");
+                + ", note " + String.format(java.util.Locale.ROOT, "%.1f", site.score()) + ", arbres autour "
+                + site.woodPercent() + " %" + (site.darkChunks() > 0 ? ", " + site.darkChunks() + " chunk(s) de forêt noire" : "")
+                + ", " + site.evaluated() + " emplacement(s) examiné(s), " + (System.currentTimeMillis() - t0) + " ms)");
         builder.build(world, site.x(), floorY, site.z(),
                 new SanctuaryBuilder.Options(s.blendWidth(), s.clearHeight(), true, s.fellTrees()),
                 plugin.state().getChapter() >= GameState.MAX_CHAPTER);
         installSanctuary(world, site.x(), floorY, site.z());
+        reportStartWood(world, site.x(), site.z());
+    }
+
+    /**
+     * Après {@code /leqg reset confirmer} + redémarrage, le noyau connaît encore l'ancien Sanctuaire
+     * (construit = false, mais monde et coordonnées gardés) : on le reconstruit À SA PLACE, Sceau refermé et
+     * Cœur neuf, au lieu d'en bâtir un second ailleurs (l'ancien restait sinon, sans protection, avec un
+     * portail de l'End encore actif au chapitre 5). Si le monde a été régénéré entre-temps (plus aucun bloc
+     * du Sanctuaire à cet endroit), on cherche un nouvel emplacement.
+     *
+     * @return true si le Sanctuaire a été reconstruit sur place
+     */
+    private boolean rebuildAfterReset(ChaptersConfig.Settings s) {
+        GameState st = plugin.state();
+        String worldName = st.getSanctuaryWorld();
+        World w = worldName == null ? null : Bukkit.getWorld(worldName);
+        if (w == null) {
+            return false;
+        }
+        int x = st.getSanctuaryX();
+        int y = st.getSanctuaryY();
+        int z = st.getSanctuaryZ();
+        int marks = builder.sanctuaryMarks(w, x, y, z);
+        debug(() -> "nouvelle partie : ancien Sanctuaire " + worldName + " " + x + " " + y + " " + z + ", " + marks
+                + " repère(s) retrouvé(s) sur " + SanctuaryBuilder.MARKS);
+        if (marks < 2) {
+            plugin.getLogger().info("Ancien Sanctuaire introuvable en " + x + " " + y + " " + z
+                    + " (monde régénéré ?) : recherche d'un nouvel emplacement.");
+            return false;
+        }
+        boolean wasOpen = builder.isSealOpen(w, x, y, z);
+        int eyes = wasOpen ? builder.eyeCount(w, x, y, z) : 0;
+        String summary = builder.build(w, x, y, z, new SanctuaryBuilder.Options(0, s.clearHeight(), false, false), false);
+        plugin.getLogger().info("Nouvelle partie : le Sanctuaire est reconstruit à sa place (" + x + " " + y + " " + z
+                + "), Sceau refermé" + (wasOpen ? " (il était ouvert, " + eyes + "/12 yeux)" : "") + ", Cœur neuf. " + summary);
+        installSanctuary(w, x, y, z);
+        reportStartWood(w, x, z);
+        return true;
+    }
+
+    /** Journalise le bois des chunks de départ (et le signale à /leqg diag s'il en manque). */
+    private void reportStartWood(World world, int x, int z) {
+        int radius = Math.max(1, config.settings().startRadius());
+        SanctuaryBuilder.Wood wood = builder.countStartWood(world, x >> 4, z >> 4, radius);
+        plugin.getLogger().info("Bois dans les " + wood.chunks() + " chunks de départ : " + wood.logs() + " bûches (chunk le plus pauvre : "
+                + wood.poorestChunkLogs() + "), " + wood.leaves() + " blocs de feuilles.");
+        if (wood.logs() < 20) {
+            plugin.debug().problem(id(), "Très peu de bois dans les chunks de départ (" + wood.logs() + " bûches) : il faudra "
+                    + "libérer vite un chunk boisé (/leqg lueurs donner 1), ou repartir d'une autre graine.");
+        }
     }
 
     /** Enregistre le Sanctuaire, règle le spawn, les gamerules et libère la zone de départ. */
@@ -421,6 +565,13 @@ public final class ProgressionModule implements Module {
             entries += config.chapter(n).pool().size();
         }
         d.ok("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes");
+        d.check(linesImpossible == 0, "Chaque ligne des offrandes et des rites accepte un objet neuf (" + linesChecked
+                        + " lignes vérifiées)",
+                linesImpossible + " ligne(s) de chapitres.yml impossible(s) à remplir (détail dans la console et plus bas) : "
+                        + "corriger chapitres.yml puis /leqg reload");
+        if (resetPending()) {
+            d.warn("Partie remise à zéro : redémarre le serveur (d'ici là, offrandes, chapitres et victoire sont figés)");
+        }
 
         int ch = plugin.state().getChapter();
         ChaptersConfig.ChapterDef def = config.chapter(ch);
@@ -544,6 +695,12 @@ public final class ProgressionModule implements Module {
         if (target == old) {
             return false;
         }
+        if (resetPending()) {
+            plugin.getLogger().info("Chapitre " + old + " → " + target + " ignoré : partie remise à zéro, redémarrage attendu.");
+            return false;
+        }
+        debug(() -> "chapitre " + old + " → " + target + (silent ? " (silencieux)" : ", mise en scène dans "
+                + ceremonyDelay / 20.0 + " s") + ", offrandes remplies remises à 0");
         plugin.state().setChapterRaw(target);
         completedInChapter = 0;
         current = generate(target, false);
@@ -618,7 +775,10 @@ public final class ProgressionModule implements Module {
         List<OffrandeGenerator.Line> drawn = rite && ch.rite() != null
                 ? OffrandeGenerator.fixedList(ch.rite().items(), mult, s.globalMax())
                 : OffrandeGenerator.draw(ch.pool(), ch.minItems(), ch.maxItems(), mult, s.variation(), s.globalMax(), random);
-        return new Offering(chapter, rite && ch.rite() != null, toLines(drawn), 0);
+        Offering off = new Offering(chapter, rite && ch.rite() != null, toLines(drawn), 0);
+        debug(() -> "nouvelle " + (off.isRite() ? "offrande du rite" : "offrande") + " (chapitre " + chapter
+                + ", multiplicateur " + String.format(java.util.Locale.ROOT, "%.2f", mult) + ") : " + requestedSummary(off, -1));
+        return off;
     }
 
     private List<Offering.Line> toLines(List<OffrandeGenerator.Line> drawn) {
@@ -656,10 +816,17 @@ public final class ProgressionModule implements Module {
             plugin.msg().send(p, "<gray>Le Cœur brille de tout son éclat : il n'a plus besoin d'offrandes. Merci, Éveillé !");
             return 0;
         }
+        if (resetPending()) {
+            plugin.msg().send(p, "<gray>Le Cœur sommeille : la partie vient d'être remise à zéro. "
+                    + "<white>Attends le redémarrage du serveur</white> pour lui faire des offrandes (tes objets restent à toi).");
+            debug(() -> p.getName() + " : dépôt refusé (partie remise à zéro, redémarrage attendu)");
+            return 0;
+        }
         if (!isNearCoeur(p)) {
             plugin.msg().send(p, "<red>Approche-toi du Cœur (moins de <d> blocs) pour lui faire une offrande.",
                     Msg.p("d", (int) config.settings().depositDistance()));
             p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.6f);
+            debug(() -> p.getName() + " : dépôt refusé, trop loin du Cœur (" + distanceToCoeur(p) + ")");
             return 0;
         }
         Offering off = current;
@@ -669,16 +836,24 @@ public final class ProgressionModule implements Module {
         List<Component> parts = new ArrayList<>();
         int total = 0;
         int points = 0;
-        int kept = 0;
+        DepositRules.Tally kept = new DepositRules.Tally();
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
         List<Offering.Line> lines = off.lines();
         for (int i = 0; i < lines.size(); i++) {
             Offering.Line l = lines.get(i);
             if ((onlyLine >= 0 && i != onlyLine) || l.complete()) {
                 continue;
             }
-            int taken = take(p.getInventory(), l.item(), l.remaining());
+            int remaining = l.remaining();
+            DepositRules.Tally lineKept = new DepositRules.Tally();
+            int offrable = scan(inv, l.item(), lineKept);
+            int taken = take(inv, l.item(), remaining);
+            kept.addAll(lineKept);
+            final int line = i + 1;
+            debug(() -> p.getName() + " dépose — ligne " + line + " « " + l.spec() + " » : il en manque " + remaining
+                    + ", " + offrable + " offrable(s) sur lui, " + taken + " pris"
+                    + (lineKept.isEmpty() ? "" : " (gardés exprès : " + lineKept.describe() + ")"));
             if (taken <= 0) {
-                kept += countKept(p.getInventory(), l.item());
                 continue;
             }
             l.add(taken);
@@ -687,12 +862,20 @@ public final class ProgressionModule implements Module {
             parts.add(Component.text(taken + " × ", NamedTextColor.WHITE).append(l.item().displayName().color(NamedTextColor.WHITE)));
         }
         if (total == 0) {
-            plugin.msg().send(p, kept > 0
-                    ? "<gray>Le Cœur ne prend jamais tes objets enchantés ou renommés, ni tes trésors (pommes et carottes "
-                    + "dorées…) quand l'offrande laisse le choix. <dark_gray>(Apporte des objets ordinaires.)"
-                    : onlyLine >= 0
-                    ? "<gray>Tu n'as pas cet objet sur toi."
-                    : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(les objets doivent être dans ton inventaire)");
+            debug(() -> p.getName() + " : rien de pris. Demandé : " + requestedSummary(off, onlyLine)
+                    + " — inventaire : " + inventorySummary(inv));
+            if (!kept.isEmpty()) {
+                plugin.msg().send(p, "<gray>Le Cœur a laissé dans ton sac <white><n></white> objet<s> qu'il ne prend jamais, "
+                                + "exprès <dark_gray>(<why>)</dark_gray> : tes objets <white>usés</white>, <white>enchantés</white> "
+                                + "ou <white>renommés</white>, tes objets spéciaux, et tes trésors (pommes et carottes dorées…) "
+                                + "quand l'offrande laisse le choix, restent à toi. <yellow>Apporte des objets neufs et ordinaires.",
+                        Msg.p("n", kept.total()), Msg.p("s", kept.total() >= 2 ? "s" : ""), Msg.p("why", kept.describe()));
+            } else {
+                plugin.msg().send(p, onlyLine >= 0
+                        ? "<gray>Tu n'as pas cet objet sur toi. <dark_gray>(Il doit être dans ton inventaire, pas dans un coffre ni un sac.)"
+                        : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(Les objets doivent être dans ton "
+                        + "inventaire. Le Cœur ne prend jamais tes objets usés, enchantés, renommés ou précieux : ils restent à toi.)");
+            }
             p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
             return 0;
         }
@@ -701,6 +884,10 @@ public final class ProgressionModule implements Module {
         Component list = Component.join(JoinConfiguration.separator(Component.text(", ", NamedTextColor.GRAY)), parts);
         plugin.msg().send(p, "<light_purple>✦</light_purple> Le Cœur accepte ton offrande : <list> <dark_gray>(+<pts> point<s> de contribution)",
                 Msg.c("list", list), Msg.p("pts", points), Msg.p("s", points >= 2 ? "s" : ""));
+        if (!kept.isEmpty()) {
+            plugin.msg().send(p, "<dark_gray>Gardés exprès dans ton sac : <why> (le Cœur ne prend jamais les objets usés, "
+                    + "enchantés, renommés ou précieux).", Msg.p("why", kept.describe()));
+        }
         if (config.settings().announceDeposits()) {
             Component c = plugin.msg().prefix().append(Msg.mm("<gray><name> a offert <list> au Cœur.",
                     Msg.p("name", p.getName()), Msg.c("list", list)));
@@ -711,6 +898,10 @@ public final class ProgressionModule implements Module {
             }
             Bukkit.getConsoleSender().sendMessage(c);
         }
+        final int fTotal = total;
+        final int fPoints = points;
+        debug(() -> p.getName() + " a déposé " + fTotal + " objet(s), +" + fPoints + " point(s) ; offrande à "
+                + TextUtil.percent(off.progress()) + " %");
         p.playSound(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.5f);
         p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
         coeurParticles(Particle.END_ROD, 24);
@@ -722,38 +913,117 @@ public final class ProgressionModule implements Module {
         return total;
     }
 
-    /** true si cet objet (qui correspond à la ligne) doit rester dans l'inventaire : voir {@link DepositRules}. */
-    private static boolean keptByOwner(ItemStack it, ItemSpec spec) {
-        var meta = it.getItemMeta();
-        boolean enchanted = meta != null && meta.hasEnchants();
-        boolean renamed = meta != null && meta.hasCustomName();
-        return DepositRules.keeps(it.getType(), enchanted, renamed, spec.kind() != ItemSpec.Kind.MATERIAL);
-    }
-
-    /** Objets de l'inventaire de stockage que le Cœur accepterait pour cette ligne. */
-    int countOffrable(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
-        int n = 0;
-        for (ItemStack it : inv.getStorageContents()) {
-            if (spec.matches(it) && !keptByOwner(it, spec)) {
-                n += it.getAmount();
-            }
+    private String distanceToCoeur(Player p) {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt() || !p.getWorld().equals(s.world())) {
+            return "autre monde";
         }
-        return n;
+        return String.format(java.util.Locale.ROOT, "%.1f blocs, maximum %.0f",
+                p.getLocation().distance(s.coeurBlock().getLocation().add(0.5, 0.5, 0.5)), config.settings().depositDistance());
     }
 
-    /** Objets qui correspondent à la ligne mais que le Cœur laisse à leur propriétaire. */
-    private int countKept(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
+    /** « #logs ×48, BREAD ×12 » : ce qui reste à apporter (pour le débogage). */
+    private static String requestedSummary(Offering off, int onlyLine) {
+        StringBuilder sb = new StringBuilder();
+        List<Offering.Line> lines = off.lines();
+        for (int i = 0; i < lines.size(); i++) {
+            Offering.Line l = lines.get(i);
+            if ((onlyLine >= 0 && i != onlyLine) || l.complete()) {
+                continue;
+            }
+            if (!sb.isEmpty()) {
+                sb.append(", ");
+            }
+            sb.append(l.spec()).append(" ×").append(l.remaining());
+        }
+        return sb.isEmpty() ? "—" : sb.toString();
+    }
+
+    /** « OAK_LOG ×12, IRON_PICKAXE ×1 (usé) … » : le contenu de l'inventaire (pour le débogage). */
+    private static String inventorySummary(org.bukkit.inventory.PlayerInventory inv) {
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        for (ItemStack it : inv.getStorageContents()) {
+            if (it == null || it.isEmpty()) {
+                continue;
+            }
+            String key = it.getType().name();
+            if (Keys.isCustom(it)) {
+                key += " (spécial)";
+            } else if (ItemSpec.isPersonal(it)) {
+                key += " (usé/enchanté/renommé)";
+            }
+            counts.merge(key, it.getAmount(), Integer::sum);
+        }
+        if (counts.isEmpty()) {
+            return "vide";
+        }
+        StringBuilder sb = new StringBuilder();
+        int n = 0;
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (n++ == 16) {
+                sb.append(", …");
+                break;
+            }
+            if (!sb.isEmpty()) {
+                sb.append(", ");
+            }
+            sb.append(e.getKey()).append(" ×").append(e.getValue());
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Ce que le Cœur ferait de cet objet pour cette ligne : null si l'objet ne correspond pas à la ligne,
+     * {@link DepositRules.Verdict#TAKE} s'il est pris, sinon la raison pour laquelle il reste au joueur.
+     */
+    static @Nullable DepositRules.Verdict verdictOf(@Nullable ItemStack it, ItemSpec spec) {
+        if (it == null || it.isEmpty()) {
+            return null;
+        }
+        boolean generic = spec.kind() != ItemSpec.Kind.MATERIAL;
+        if (spec.matches(it)) {
+            return DepositRules.verdict(it.getType(), false, false, false, false, generic);
+        }
+        if (!spec.matches(ItemStack.of(it.getType()))) {
+            return null; // un autre objet
+        }
+        // même type d'objet, mais refusé par le noyau : spécial LEQG, ou objet « personnel »
+        var meta = it.getItemMeta();
+        boolean renamed = meta != null && meta.hasCustomName();
+        boolean enchanted = meta != null && meta.hasEnchants();
+        boolean damaged = meta instanceof org.bukkit.inventory.meta.Damageable d && d.hasDamage() && d.getDamage() > 0;
+        DepositRules.Verdict v = DepositRules.verdict(it.getType(), Keys.isCustom(it), damaged, enchanted, renamed, generic);
+        return v == DepositRules.Verdict.TAKE ? DepositRules.Verdict.OTHER : v;
+    }
+
+    /** Objets de l'inventaire de stockage que le Cœur accepterait pour cette ligne (« Sur toi : N »). */
+    int countOffrable(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
+        return scan(inv, spec, null);
+    }
+
+    /** Objets du bon type que le Cœur laisse exprès au joueur pour cette ligne (usés, enchantés, renommés…). */
+    DepositRules.Tally keptFor(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
+        DepositRules.Tally t = new DepositRules.Tally();
+        scan(inv, spec, t);
+        return t;
+    }
+
+    /** Compte les objets offrables pour la ligne et, si {@code kept} n'est pas null, ceux gardés exprès. */
+    private static int scan(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, @Nullable DepositRules.Tally kept) {
         int n = 0;
         for (ItemStack it : inv.getStorageContents()) {
-            if (spec.matches(it) && keptByOwner(it, spec)) {
+            DepositRules.Verdict v = verdictOf(it, spec);
+            if (v == DepositRules.Verdict.TAKE) {
                 n += it.getAmount();
+            } else if (v != null && kept != null) {
+                kept.add(v, it.getAmount());
             }
         }
         return n;
     }
 
     /** Comme {@link ItemSpec#take}, sans jamais prendre ce que {@link DepositRules} protège. */
-    private int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max) {
+    private static int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max) {
         if (max <= 0) {
             return 0;
         }
@@ -761,7 +1031,7 @@ public final class ProgressionModule implements Module {
         int taken = 0;
         for (int i = 0; i < contents.length && taken < max; i++) {
             ItemStack it = contents[i];
-            if (!spec.matches(it) || keptByOwner(it, spec)) {
+            if (verdictOf(it, spec) != DepositRules.Verdict.TAKE) {
                 continue;
             }
             int t = Math.min(it.getAmount(), max - taken);
@@ -788,9 +1058,17 @@ public final class ProgressionModule implements Module {
         if (off == null) {
             return false;
         }
+        if (resetPending()) {
+            if (p != null) {
+                plugin.msg().send(p, "<gray>Le Cœur sommeille : la partie vient d'être remise à zéro. Attends le redémarrage du serveur.");
+            }
+            return false;
+        }
         if (admin) {
             // admin : offrande entièrement neuve (le rite garde sa liste, quantités recalculées)
+            String before = requestedSummary(off, -1);
             current = generate(off.chapter(), off.isRite());
+            debug(() -> "relance admin : " + before + " → " + requestedSummary(current, -1));
             plugin.state().markDirty();
             refreshHud();
             refreshMenus();
@@ -848,10 +1126,15 @@ public final class ProgressionModule implements Module {
                 s.variation(), s.globalMax(), random);
         if (drawn.isEmpty()) {
             plugin.msg().send(p, "<gray>Le Cœur n'a rien d'autre à demander pour l'instant.");
+            debug(() -> p.getName() + " : relance impossible, rien d'autre à tirer (pool " + pool.size() + " entrée(s))");
             return false;
         }
+        String before = requestedSummary(off, -1);
         off.replaceUntouched(toLines(drawn));
         off.incrementRerolls();
+        debug(() -> p.getName() + " relance l'offrande (" + off.rerolls() + "/" + s.rerollsPerOffering() + ") : "
+                + before + " → " + requestedSummary(off, -1) + " (gardés car entamés : " + kept.size() + ", tirés dans "
+                + pool.size() + " entrée(s)" + (pool == fresh ? " jamais vues" : ", reprises comprises") + ")");
         plugin.state().markDirty();
         plugin.msg().broadcast("<gray><name> a relancé l'offrande. Le Cœur réclame désormais : <list>",
                 Msg.p("name", p.getName()), Msg.c("list", currentOfferingSummary()));
@@ -872,9 +1155,17 @@ public final class ProgressionModule implements Module {
         if (done == null) {
             return;
         }
+        if (resetPending()) {
+            plugin.getLogger().info("Offrande remplie ignorée : partie remise à zéro, redémarrage attendu.");
+            return;
+        }
         int chapter = done.chapter();
         ChaptersConfig.ChapterDef ch = config.chapter(chapter);
         completedTotal++;
+        debug(() -> (done.isRite() ? "rite du chapitre " + chapter + " accompli" : "offrande du chapitre " + chapter + " remplie")
+                + (by != null ? " par " + by.getName() : " (admin/console)") + (grant ? "" : ", sans récompense")
+                + " — offrandes remplies : " + (done.isRite() ? completedInChapter : completedInChapter + 1)
+                + (ch.quota() > 0 ? "/" + ch.quota() : " (bonus)") + ", total depuis le début : " + completedTotal);
         if (done.isRite() && ch.rite() != null) {
             ChaptersConfig.RiteDef rite = ch.rite();
             int l = grant ? rite.lueurs() : 0;
@@ -935,9 +1226,10 @@ public final class ProgressionModule implements Module {
     /** Passe directement au rite du chapitre courant (admin). */
     boolean jumpToRite() {
         ChaptersConfig.ChapterDef ch = config.chapter(plugin.state().getChapter());
-        if (!ch.hasRite()) {
+        if (!ch.hasRite() || resetPending()) {
             return false;
         }
+        debug(() -> "passage direct au rite du chapitre " + ch.number() + " (admin)");
         completedInChapter = Math.max(completedInChapter, ch.quota());
         startRite(ch);
         refreshHud();
@@ -948,6 +1240,7 @@ public final class ProgressionModule implements Module {
     private void startRite(ChaptersConfig.ChapterDef ch) {
         current = generate(ch.number(), true);
         Offering rite = current;
+        debug(() -> "le rite du chapitre " + ch.number() + " commence : " + requestedSummary(rite, -1));
         int myStage = ++stage;
         plugin.state().markDirty();
         plugin.msg().titleAll("<light_purple><bold><rite></bold></light_purple>", "<gray>Le Cœur attend son offrande finale…",
@@ -1009,15 +1302,22 @@ public final class ProgressionModule implements Module {
             return;
         }
         Set<UUID> online = new HashSet<>();
+        List<String> given = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
             online.add(p.getUniqueId());
             giveRewards(p, rite.rewards());
+            given.add(p.getName());
         }
+        List<String> waiting = new ArrayList<>();
         for (UUID id : knownPlayers) {
             if (!online.contains(id)) {
                 pendingRewards.computeIfAbsent(id, k -> new ArrayList<>()).addAll(rite.rewards());
+                String name = Bukkit.getOfflinePlayer(id).getName();
+                waiting.add(name != null ? name : id.toString());
             }
         }
+        debug(() -> "récompenses du rite « " + rite.name() + " » " + rite.rewards() + " : remises à " + given.size()
+                + " joueur(s) en ligne " + given + ", mises de côté pour " + waiting.size() + " absent(s) " + waiting);
         plugin.state().markDirty();
     }
 
@@ -1025,6 +1325,7 @@ public final class ProgressionModule implements Module {
     void deliverPending(Player p) {
         List<String> list = pendingRewards.remove(p.getUniqueId());
         if (list != null && !list.isEmpty()) {
+            debug(() -> p.getName() + " revient : récompenses de rite mises de côté remises " + list);
             plugin.msg().send(p, "<light_purple>✦</light_purple> <gray>Pendant ton absence, les Gardiens t'ont mis ceci de côté :");
             giveRewards(p, list);
             plugin.state().markDirty();
@@ -1189,6 +1490,10 @@ public final class ProgressionModule implements Module {
         if (plugin.state().isVictory()) {
             return false;
         }
+        if (resetPending()) {
+            plugin.getLogger().info("Victoire ignorée : partie remise à zéro, redémarrage attendu.");
+            return false;
+        }
         LinkedHashSet<String> heroes = new LinkedHashSet<>();
         for (Map.Entry<String, Integer> e : plugin.state().leaderboard()) {
             heroes.add(e.getKey());
@@ -1238,7 +1543,7 @@ public final class ProgressionModule implements Module {
 
     /** Annule la victoire (admin) : la Brume revient. Les effets des autres modules ne sont pas annulés. */
     boolean cancelVictory() {
-        if (!plugin.state().isVictory()) {
+        if (!plugin.state().isVictory() || resetPending()) {
             return false;
         }
         stage++; // plus de récit de victoire ni de feux d'artifice en attente

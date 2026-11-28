@@ -39,8 +39,16 @@ import java.util.logging.Logger;
  */
 final class SanctuaryBuilder {
 
-    /** Emplacement retenu. */
-    record Site(int x, int z, String biome, double score, int evaluated) {
+    /**
+     * Emplacement retenu.
+     *
+     * @param woodPercent part de la couronne (autour de la plateforme) couverte d'arbres
+     * @param darkChunks  chunks de forêt noire parmi les 9 de départ
+     * @param wooded      false si aucun emplacement assez boisé n'a été trouvé (meilleur choix par défaut)
+     * @param millis      durée de la recherche
+     */
+    record Site(int x, int z, String biome, double score, int evaluated, int woodPercent, int darkChunks,
+                boolean wooded, long millis) {
     }
 
     /** Options de construction. */
@@ -72,50 +80,164 @@ final class SanctuaryBuilder {
     //  Choix de l'emplacement
     // ════════════════════════════════════════════════════════════
 
-    Site findSite(World world, ChaptersConfig.Settings s) {
+    /** Un emplacement examiné (centre de chunk) et ce qui fait sa note. */
+    record Candidate(int x, int z, String biome, int relief, int centerTrees, int wood, int ring, int darkChunks,
+                     double score) {
+        boolean wooded() {
+            return SiteMath.isWooded(wood, ring);
+        }
+
+        int woodPercent() {
+            return ring == 0 ? 0 : Math.round(100f * wood / ring);
+        }
+
+        String describe() {
+            return String.format(Locale.ROOT, "(%d, %d) %s : note %.1f = relief %d, %d point(s) d'arbre sur la plateforme, "
+                            + "arbres autour %d %% (%d/%d)%s%s", x, z, biome, score, relief, centerTrees, woodPercent(), wood, ring,
+                    darkChunks > 0 ? ", " + darkChunks + " chunk(s) de forêt noire" : "", wooded() ? "" : " — TROP PEU DE BOIS");
+        }
+    }
+
+    /** Points d'arbres comptés autour de la plateforme : couronne entre le chantier et le bord des 3×3 chunks. */
+    private static final int RING_INNER = 14;
+    private static final int RING_STEP = 3;
+    /** Voisins (parmi 8) dont le biome calculé doit être boisé pour qu'un candidat soit examiné en priorité. */
+    private static final int MIN_WOODED_NEIGHBOURS = 4;
+    /** Au-delà, on s'arrête au meilleur emplacement trouvé (premier démarrage : ne pas attendre des minutes). */
+    private static final long SEARCH_BUDGET_MS = 40_000;
+
+    /**
+     * Cherche l'emplacement du Sanctuaire en spirale autour du spawn du monde : chunk de biome boisé (liste
+     * de chapitres.yml) entouré de chunks boisés, surface sans eau, relief faible, et SURTOUT des arbres dans
+     * les 8 chunks voisins (hors chantier) : sans bois dans la zone de départ, pas d'établi ni de première
+     * offrande. Une clairière au milieu des bois est idéale ; la forêt noire (monstres sous la canopée en plein
+     * jour) ne gagne qu'à défaut de mieux.
+     *
+     * @param debug reçoit le détail de chaque candidat (journal de débogage du module)
+     */
+    Site findSite(World world, ChaptersConfig.Settings s, java.util.function.Consumer<String> debug) {
+        long t0 = System.currentTimeMillis();
         Location spawn = world.getSpawnLocation();
         int scx = spawn.getBlockX() >> 4;
         int scz = spawn.getBlockZ() >> 4;
         int maxRing = Math.max(1, s.searchRadius() / 16);
-        Site best = null;
+        java.util.Map<Long, String> biomes = new java.util.HashMap<>();
+        List<int[]> secondChoice = new ArrayList<>();
+        Candidate best = null;
         int evaluated = 0;
+        int water = 0;
+        String stop = "spirale entière parcourue";
         for (int[] off : SiteMath.spiral(maxRing)) {
-            int x = ((scx + off[0]) << 4) + 8;
-            int z = ((scz + off[1]) << 4) + 8;
-            String biome = world.getComputedBiome(x, 64, z).key().value().toLowerCase(Locale.ROOT);
+            int ccx = scx + off[0];
+            int ccz = scz + off[1];
+            String biome = biomeOf(world, ccx, ccz, biomes);
             if (!s.goodBiomes().contains(biome)) {
                 continue;
             }
-            evaluated++;
-            double score = evaluate(world, x, z);
-            if (score >= 0) {
-                Site site = new Site(x, z, biome, score, evaluated);
-                if (best == null || site.score() < best.score()) {
-                    best = site;
-                }
-                if (score <= s.acceptedScore()) {
-                    return site;
+            int woodedAround = 0;
+            int dark = isDarkForest(biome) ? 1 : 0;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if ((dx | dz) == 0) {
+                        continue;
+                    }
+                    String b = biomeOf(world, ccx + dx, ccz + dz, biomes);
+                    if (s.goodBiomes().contains(b)) {
+                        woodedAround++;
+                    }
+                    if (isDarkForest(b)) {
+                        dark++;
+                    }
                 }
             }
-            if ((evaluated >= s.maxCandidates() && best != null) || evaluated >= s.maxCandidates() * 4) {
+            if (woodedAround < MIN_WOODED_NEIGHBOURS) {
+                if (secondChoice.size() < s.maxCandidates()) {
+                    secondChoice.add(new int[]{ccx, ccz, dark});
+                }
+                continue;
+            }
+            evaluated++;
+            Candidate c = evaluate(world, ccx, ccz, biome, dark);
+            if (c == null) {
+                water++;
+                final int fx = ccx;
+                final int fz = ccz;
+                debug.accept("candidat chunk " + fx + ", " + fz + " (" + biome + ") : eau en surface, écarté");
+            } else {
+                debug.accept("candidat " + c.describe());
+                if (best == null || c.score() < best.score()) {
+                    best = c;
+                }
+                if (c.wooded() && c.score() <= s.acceptedScore()) {
+                    stop = "note acceptée (≤ " + s.acceptedScore() + ")";
+                    break;
+                }
+            }
+            long elapsed = System.currentTimeMillis() - t0;
+            if (evaluated >= s.maxCandidates() && best != null && best.wooded()) {
+                stop = s.maxCandidates() + " candidats examinés";
+                break;
+            }
+            if (evaluated >= s.maxCandidates() * 4 || (elapsed > SEARCH_BUDGET_MS && best != null)) {
+                stop = "limite de recherche atteinte (" + evaluated + " candidats, " + elapsed + " ms)";
                 break;
             }
         }
+        if (best == null || !best.wooded()) {
+            // biomes boisés isolés (voisins peu boisés) : seulement si rien de mieux
+            for (int[] sc : secondChoice) {
+                if (System.currentTimeMillis() - t0 > SEARCH_BUDGET_MS * 3 / 2 && best != null) {
+                    break;
+                }
+                evaluated++;
+                Candidate c = evaluate(world, sc[0], sc[1], biomeOf(world, sc[0], sc[1], biomes), sc[2]);
+                if (c == null) {
+                    water++;
+                    continue;
+                }
+                debug.accept("candidat (2e choix) " + c.describe());
+                if (best == null || c.score() < best.score()) {
+                    best = c;
+                }
+            }
+            stop += ", puis " + secondChoice.size() + " candidat(s) de second choix";
+        }
+        long ms = System.currentTimeMillis() - t0;
         if (best != null) {
-            return best;
+            log.info("Recherche de l'emplacement : " + evaluated + " candidat(s) examiné(s) (" + water
+                    + " sur l'eau), " + ms + " ms, arrêt : " + stop + ".");
+            log.info("Meilleur emplacement : " + best.describe());
+            if (!best.wooded()) {
+                log.warning("Aucun emplacement boisé trouvé autour du spawn : le Sanctuaire sera bâti au meilleur endroit "
+                        + "trouvé, mais il y aura peu d'arbres au départ. Pour une autre carte : nouvelle graine (level-seed).");
+            }
+            return new Site(best.x(), best.z(), best.biome(), best.score(), evaluated, best.woodPercent(),
+                    best.darkChunks(), best.wooded(), ms);
         }
         log.warning("Aucun biome de départ convenable trouvé dans un rayon de " + s.searchRadius()
                 + " blocs : le Sanctuaire sera construit au spawn du monde.");
         int x = (scx << 4) + 8;
         int z = (scz << 4) + 8;
-        return new Site(x, z, world.getComputedBiome(x, 64, z).key().value(), -1, evaluated);
+        return new Site(x, z, world.getComputedBiome(x, 64, z).key().value(), -1, evaluated, 0, 0, false, ms);
+    }
+
+    private static String biomeOf(World world, int ccx, int ccz, java.util.Map<Long, String> cache) {
+        return cache.computeIfAbsent(((long) ccx << 32) ^ (ccz & 0xFFFFFFFFL),
+                k -> world.getComputedBiome((ccx << 4) + 8, 64, (ccz << 4) + 8).key().value().toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isDarkForest(String biome) {
+        return biome.equals("dark_forest") || biome.equals("pale_garden");
     }
 
     /**
-     * Note d'un emplacement (centre de chunk) : -1 si la surface est liquide. Échantillonne 5×5 points
-     * DANS le chunk (une seule génération de chunk par candidat).
+     * Examine un candidat (centre du chunk {@code ccx, ccz}) : null si la surface est liquide. Sur la
+     * plateforme : 5×5 points (relief, eau, arbres à abattre) ; autour : une couronne de points dans les
+     * 8 chunks voisins (hors chantier) pour compter les arbres qui resteront aux joueurs.
      */
-    private double evaluate(World world, int x, int z) {
+    private @org.jetbrains.annotations.Nullable Candidate evaluate(World world, int ccx, int ccz, String biome, int dark) {
+        int x = (ccx << 4) + 8;
+        int z = (ccz << 4) + 8;
         int[] offsets = {-7, -3, 0, 3, 7};
         int[] heights = new int[offsets.length * offsets.length];
         int trees = 0;
@@ -124,16 +246,75 @@ final class SanctuaryBuilder {
             for (int oz : offsets) {
                 Block top = world.getHighestBlockAt(x + ox, z + oz, HeightMap.WORLD_SURFACE);
                 if (isLiquidSurface(top)) {
-                    return -1;
+                    return null;
                 }
-                Material t = top.getType();
-                if (Tag.LEAVES.isTagged(t) || Tag.LOGS.isTagged(t)) {
+                if (isWoodTop(top)) {
                     trees++;
                 }
                 heights[i++] = groundY(world, x + ox, z + oz);
             }
         }
-        return SiteMath.score(SiteMath.range(heights), trees);
+        // couronne : de -23 à +22 autour du centre = les 3×3 chunks, sans le chantier (|d| ≤ 14)
+        int wood = 0;
+        int ring = 0;
+        for (int dx = -23; dx <= 22; dx += RING_STEP) {
+            for (int dz = -23; dz <= 22; dz += RING_STEP) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) <= RING_INNER) {
+                    continue;
+                }
+                ring++;
+                if (isWoodTop(world.getHighestBlockAt(x + dx, z + dz, HeightMap.WORLD_SURFACE))) {
+                    wood++;
+                }
+            }
+        }
+        int relief = SiteMath.range(heights);
+        return new Candidate(x, z, biome, relief, trees, wood, ring, dark, SiteMath.siteScore(relief, trees, wood, ring, dark));
+    }
+
+    /** Surface « arbre » : bûche ou feuilles (sous une couche de neige ou une liane éventuelle). */
+    private static boolean isWoodTop(Block top) {
+        Material t = top.getType();
+        if (t == Material.SNOW || t == Material.VINE) {
+            t = top.getRelative(BlockFace.DOWN).getType();
+        }
+        return Tag.LEAVES.isTagged(t) || Tag.LOGS.isTagged(t);
+    }
+
+    /** Bois disponible au départ : bûches (et feuilles) dans les (2r+1)² chunks autour du chunk central. */
+    record Wood(int logs, int leaves, int poorestChunkLogs, int chunks) {
+    }
+
+    /** Compte les bûches naturelles des chunks de départ (chunks chargés au besoin ; quelques ms). */
+    Wood countStartWood(World world, int centerCx, int centerCz, int radius) {
+        int logs = 0;
+        int leaves = 0;
+        int poorest = Integer.MAX_VALUE;
+        int chunks = 0;
+        for (int ccx = centerCx - radius; ccx <= centerCx + radius; ccx++) {
+            for (int ccz = centerCz - radius; ccz <= centerCz + radius; ccz++) {
+                org.bukkit.ChunkSnapshot snap = world.getChunkAt(ccx, ccz).getChunkSnapshot(true, false, false);
+                int inChunk = 0;
+                for (int bx = 0; bx < 16; bx++) {
+                    for (int bz = 0; bz < 16; bz++) {
+                        int top = snap.getHighestBlockYAt(bx, bz);
+                        int bottom = Math.max(world.getMinHeight(), top - 48);
+                        for (int y = top; y >= bottom; y--) {
+                            Material m = snap.getBlockType(bx, y, bz);
+                            if (Tag.LOGS.isTagged(m)) {
+                                inChunk++;
+                            } else if (Tag.LEAVES.isTagged(m)) {
+                                leaves++;
+                            }
+                        }
+                    }
+                }
+                logs += inChunk;
+                poorest = Math.min(poorest, inChunk);
+                chunks++;
+            }
+        }
+        return new Wood(logs, leaves, chunks == 0 ? 0 : poorest, chunks);
     }
 
     private static boolean isLiquidSurface(Block top) {
@@ -775,6 +956,34 @@ final class SanctuaryBuilder {
         return placed;
     }
 
+    /** Nombre de repères vérifiés par {@link #sanctuaryMarks}. */
+    static final int MARKS = 6;
+
+    /**
+     * Repères d'un Sanctuaire déjà bâti à cet endroit : socle, Cœur, bases des 4 piliers.
+     * 0 dans un monde régénéré ; 6 pour un Sanctuaire intact.
+     */
+    int sanctuaryMarks(World w, int cx, int fy, int cz) {
+        if (fy <= w.getMinHeight() || fy + 2 >= w.getMaxHeight()) {
+            return 0;
+        }
+        int n = 0;
+        if (w.getBlockAt(cx, fy + 1, cz - 6).getType() == Material.LODESTONE) {
+            n++;
+        }
+        if (w.getBlockAt(cx, fy + 2, cz - 6).getType() == Material.CRYING_OBSIDIAN) {
+            n++;
+        }
+        for (int sx : new int[]{-7, 7}) {
+            for (int sz : new int[]{-7, 7}) {
+                if (w.getBlockAt(cx + sx, fy + 1, cz + sz).getType() == Material.CHISELED_STONE_BRICKS) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
     /** true si les 12 cadres sont en place. */
     boolean isSealOpen(World w, int cx, int fy, int cz) {
         for (int[] f : frames()) {
@@ -885,6 +1094,9 @@ final class SanctuaryBuilder {
         out.add("Feuilles orphelines (flotteraient) : " + orphan + " · plantes flottantes : " + floating
                 + " · lumière minimale sur la plateforme : " + minLight + " " + minAt);
         out.add("Sceau : " + (isSealOpen(w, cx, fy, cz) ? "ouvert, " + eyeCount(w, cx, fy, cz) + "/12 yeux" : "fermé"));
+        Wood wood = countStartWood(w, cx >> 4, cz >> 4, 1);
+        out.add("Bois dans les 9 chunks de départ : " + wood.logs() + " bûches (chunk le plus pauvre : "
+                + wood.poorestChunkLogs() + "), " + wood.leaves() + " blocs de feuilles");
         return out;
     }
 

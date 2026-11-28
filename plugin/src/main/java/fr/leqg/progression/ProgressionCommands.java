@@ -55,6 +55,10 @@ final class ProgressionCommands {
         admin.register(new Subcommand("victoire", "[annuler]", "Simuler la victoire (Dragon vaincu) ou l'annuler") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (plugin.state().isResetPending()) {
+                    plugin.msg().send(sender, ProgressionModule.RESET_REFUSED);
+                    return;
+                }
                 if (args.length >= 1 && args[0].equalsIgnoreCase("annuler")) {
                     plugin.msg().send(sender, module.cancelVictory()
                             ? "<yellow>Victoire annulée : la Brume revient. <gray>(Les effets déjà appliqués par les autres modules ne sont pas défaits.)"
@@ -81,6 +85,9 @@ final class ProgressionCommands {
         Offering off = module.current();
         plugin.msg().send(to, "<light_purple><bold>Le Cœur</bold></light_purple> <gray>— Chapitre <white><r> · <n></white> — <s>",
                 Msg.p("r", ProgressionModule.roman(chapter)), Msg.p("n", ch.name()), Msg.p("s", module.stepLabel()));
+        if (st.isResetPending()) {
+            plugin.msg().raw(to, " <yellow>Partie remise à zéro : tout est figé jusqu'au redémarrage du serveur.");
+        }
         if (st.isVictory()) {
             plugin.msg().raw(to, " <gold>Valbrume est libérée : plus d'offrande.");
             return;
@@ -206,6 +213,10 @@ final class ProgressionCommands {
                 plugin.msg().send(sender, "<red>Le chapitre doit être entre 1 et 5.");
                 return;
             }
+            if (plugin.state().isResetPending()) {
+                plugin.msg().send(sender, ProgressionModule.RESET_REFUSED);
+                return;
+            }
             boolean silent = args.length >= 2 && args[1].toLowerCase(Locale.ROOT).startsWith("silen");
             if (!module.setChapter(target, silent)) {
                 plugin.msg().send(sender, "<gray>C'est déjà le chapitre <white><n></white>.", Msg.p("n", target));
@@ -240,6 +251,10 @@ final class ProgressionCommands {
         @Override
         public void execute(CommandSender sender, String[] args) {
             String a = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
+            if (plugin.state().isResetPending() && !a.equals("info")) {
+                plugin.msg().send(sender, ProgressionModule.RESET_REFUSED);
+                return;
+            }
             switch (a) {
                 case "info" -> sendOfferingInfo(plugin, module, sender);
                 case "skip", "passer" -> {
@@ -298,6 +313,11 @@ final class ProgressionCommands {
         public void execute(CommandSender sender, String[] args) {
             Sanctuary s = plugin.sanctuary();
             String a = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
+            if (plugin.state().isResetPending()) {
+                plugin.msg().send(sender, ProgressionModule.RESET_REFUSED
+                        + " <gray>Au redémarrage, le Sanctuaire sera reconstruit à sa place, Sceau fermé.");
+                return;
+            }
             if (!s.isBuilt() && !a.equals("ici")) {
                 plugin.msg().send(sender, "<red>Le Sanctuaire n'est pas construit. <gray>(/leqg sanctuaire ici pour le bâtir là où tu es)");
                 return;

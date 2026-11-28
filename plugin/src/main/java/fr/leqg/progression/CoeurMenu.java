@@ -198,6 +198,10 @@ final class CoeurMenu implements InventoryHolder {
             } else {
                 ll.add(line("<gray>Il en manque : <white>" + l.remaining()));
                 ll.add(line(have > 0 ? "<gray>Sur toi : <yellow>" + have : "<dark_gray>Tu n'en as pas sur toi."));
+                DepositRules.Tally kept = module.keptFor(viewer.getInventory(), spec);
+                if (!kept.isEmpty()) {
+                    ll.add(line("<dark_gray>Gardés exprès (pas offerts) : " + esc(kept.describe())));
+                }
             }
             if (spec.kind() != ItemSpec.Kind.MATERIAL) {
                 ll.add(line("<dark_gray>Toutes les variantes sont acceptées."));
@@ -266,6 +270,8 @@ final class CoeurMenu implements InventoryHolder {
     // ════════════════════════════════════════════════════════════
 
     void click(Player p, int slot, ClickType click) {
+        module.debug(() -> "menu du Cœur : " + p.getName() + " clique sur « " + slotName(slot) + " » (case " + slot + ", "
+                + click.name().toLowerCase(java.util.Locale.ROOT) + ")");
         switch (slot) {
             case SLOT_DEPOSIT -> {
                 p.playSound(p, Sound.UI_BUTTON_CLICK, 0.6f, 1f);
@@ -324,6 +330,29 @@ final class CoeurMenu implements InventoryHolder {
                 }
             }
         }
+    }
+
+    /** Nom lisible d'une case (journal de débogage). */
+    private String slotName(int slot) {
+        return switch (slot) {
+            case SLOT_DEPOSIT -> "Déposer";
+            case SLOT_MAP -> "Carte de la Brume";
+            case SLOT_BOARD -> "Classement";
+            case SLOT_JOURNAL -> "Journal";
+            case SLOT_REROLL -> System.currentTimeMillis() < rerollConfirmUntil ? "Relancer (confirmation)" : "Relancer";
+            case SLOT_LUEURS -> "Lueurs";
+            case SLOT_CHAPTER -> "Chapitre";
+            case SLOT_OFFERING -> "Offrande";
+            default -> {
+                for (int i = 0; i < lineSlots.length; i++) {
+                    if (lineSlots[i] == slot) {
+                        Offering off = module.current();
+                        yield "ligne " + (i + 1) + (off != null && i < off.lines().size() ? " : " + off.lines().get(i).spec() : "");
+                    }
+                }
+                yield "décor";
+            }
+        };
     }
 
     // ════════════════════════════════════════════════════════════

@@ -8,6 +8,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +45,33 @@ class SiteMathTest {
     void scoreFavoursFlatAndTreeless() {
         assertTrue(SiteMath.score(2, 0) < SiteMath.score(2, 3));
         assertTrue(SiteMath.score(1, 2) < SiteMath.score(4, 0));
+    }
+
+    @Test
+    void siteScorePrefersOpenButWoodedSites() {
+        int ring = 175; // points de la couronne autour de la plateforme (voir SanctuaryBuilder#evaluate)
+        double clearing = SiteMath.siteScore(2, 0, 50, ring, 0);  // clairière au milieu des bois
+        double sparse = SiteMath.siteScore(2, 0, 16, ring, 0);    // savane clairsemée
+        double dark = SiteMath.siteScore(2, 0, 160, ring, 9);     // forêt noire (monstres sous la canopée)
+        double bare = SiteMath.siteScore(0, 0, 2, ring, 0);       // plaine toute plate, presque sans arbres
+        assertTrue(clearing < sparse, "une clairière boisée bat une savane clairsemée");
+        assertTrue(sparse < dark, "la forêt noire ne gagne qu'à défaut de mieux");
+        assertTrue(dark < bare, "un départ sans bois perd toujours (pas d'établi, pas de première offrande)");
+        // même plate et sans arbre à abattre, une plaine nue perd contre une forêt un peu bosselée
+        assertTrue(SiteMath.siteScore(5, 6, 60, ring, 0) < SiteMath.siteScore(0, 0, 0, ring, 0));
+        // une canopée fermée coûte un peu, sans être éliminatoire
+        assertTrue(SiteMath.siteScore(2, 0, 170, ring, 0) > clearing);
+        assertTrue(SiteMath.siteScore(2, 0, 170, ring, 0) < bare);
+    }
+
+    @Test
+    void woodedNeedsAFewTreesAround() {
+        assertFalse(SiteMath.isWooded(0, 0));
+        assertFalse(SiteMath.isWooded(2, 175));
+        assertFalse(SiteMath.isWooded(13, 175));
+        assertTrue(SiteMath.isWooded(14, 175));
+        assertFalse(SiteMath.isWooded(2, 10), "au moins 3 points d'arbre, même sur une petite couronne");
+        assertTrue(SiteMath.isWooded(3, 10));
     }
 
     @Test
