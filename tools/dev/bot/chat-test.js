@@ -158,7 +158,7 @@ async function main(rcon) {
   await makeBot('Admin');
   await sleep(3500);
   for (const n of ['Proche1', 'Proche2', 'Loin', 'Admin']) {
-    check(`transparence reçue par ${n}`, has(bots[n], 'Rien n’est enregistré', t0) && has(bots[n], 'Commence par !', t0),
+    check(`transparence reçue par ${n}`, has(bots[n], 'Le vocal n’est jamais enregistré', t0) && has(bots[n], 'Commence par !', t0),
       lines(bots[n], t0).filter((l) => l.includes('🎙') || l.includes('💬')).join(' / '));
   }
   check('message d\'arrivée de Proche2 vu par Proche1',

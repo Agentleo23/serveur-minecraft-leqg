@@ -59,19 +59,11 @@ final class ChatListener implements Listener {
 
         // 2) global (« !message ») ou proximité
         String original = PLAIN.serialize(event.message());
-        String text = original;
-        boolean global = !s.proximity().enabled();
-        String prefix = s.proximity().globalPrefix();
-        if (!prefix.isEmpty() && text.startsWith(prefix)) {
-            String rest = text.substring(prefix.length()).strip();
-            if (!rest.isEmpty()) { // « ! » tout seul reste un message normal
-                global = true;
-                text = rest;
-            }
-        }
+        ChatInput input = ChatInput.parse(original, s.proximity().globalPrefix(), s.proximity().enabled());
+        boolean global = input.global();
 
         // 3) filtre d'insultes
-        String filtered = module.applyFilter(id, name, text, global ? "global" : "proche");
+        String filtered = module.applyFilter(id, name, input.text(), global ? "global" : "proche");
         if (filtered == null) {
             event.setCancelled(true);
             return;
@@ -84,23 +76,35 @@ final class ChatListener implements Listener {
         ProximityRouter.Routing routing = ProximityRouter.route(module.snapshot(), id, s.proximity().radius(), global,
                 plugin.spy()::shouldHear);
         ProximityRenderer renderer = new ProximityRenderer(s, routing, name);
-        try {
-            event.viewers().removeIf(a -> a instanceof Player p && !routing.receives(p.getUniqueId()));
-            event.renderer(renderer);
-        } catch (UnsupportedOperationException e) {
-            // Ensemble de destinataires non modifiable (autre plugin) : on envoie nous-mêmes.
+        // 5) envoi. Chat signé (production : online-mode + enforce-secure-profile) : Paper envoie à chaque lecteur
+        // le message SIGNÉ d'origine, notre ligne n'en étant que l'habillage. Si le texte livré diffère de ce que
+        // le joueur a tapé (censure, « ! » retiré), le jeu montrerait l'original (marque « Message modifié par le
+        // serveur », option « Tchat sécurisé ») : on envoie alors nous-mêmes la ligne finale, en messages du serveur.
+        boolean serverLine = !ChatInput.canStaySigned(event.signedMessage().message(), filtered);
+        if (serverLine) {
             deliverManually(event, sender, renderer, routing);
+        } else {
+            try {
+                event.viewers().removeIf(a -> a instanceof Player p && !routing.receives(p.getUniqueId()));
+                event.renderer(renderer);
+            } catch (UnsupportedOperationException e) {
+                // Ensemble de destinataires non modifiable (autre plugin) : on envoie nous-mêmes.
+                deliverManually(event, sender, renderer, routing);
+            }
         }
 
         if (!global && routing.hearers() == 0) {
             module.nobodyHears(id);
         }
-        final boolean g = global;
-        plugin.debug().log("chat", () -> name + (g ? " [global]" : " [proche]") + " → " + routing.hearers()
-                + " lecteur(s), " + routing.spies() + " en écoute");
+        plugin.debug().log("chat", () -> name + (global ? " [global]" : " [proche]") + " → " + routing.hearers()
+                + " lecteur(s), " + routing.spies() + " en écoute" + (serverLine ? " (ligne du serveur)" : ""));
     }
 
-    /** Repli : annule l'événement et envoie le rendu à chaque destinataire (envoi de messages = thread-safe). */
+    /**
+     * Annule l'événement (le message signé ne part pas) et envoie à chaque destinataire sa ligne rendue, en
+     * message du serveur : joueurs à portée, admins en écoute (« 👂 [Écoute] ») et console (journal du serveur).
+     * Thread du chat : seulement l'envoi de messages (thread-safe sur Paper), ni monde ni entité.
+     */
     private void deliverManually(AsyncChatEvent event, Player sender, ProximityRenderer renderer,
                                  ProximityRouter.Routing routing) {
         List<Audience> targets = new ArrayList<>();

@@ -71,8 +71,8 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
     /** Transparence : texte imposé si chat.yml n'en fournit pas (le message est obligatoire). */
     static final List<String> DEF_TRANSPARENCY = List.of(
             "<gray>🎙 <white>Vocal de proximité actif</white> (mod Simple Voice Chat). Pour la modération, le staff peut"
-                    + " écouter le vocal et lire le chat. <white>Rien n’est enregistré</white> de ce qui se dit au micro ;"
-                    + " le chat écrit reste dans le journal du serveur. <guide>",
+                    + " écouter le vocal et lire le chat. <white>Le vocal n’est jamais enregistré</white> ; le chat écrit"
+                    + " reste dans le journal du serveur. <guide>",
             "<gray>💬 Ici, le chat est <white>de proximité</white> : seuls les joueurs à moins de <white><rayon> blocs</white>"
                     + " te lisent. Commence par <white><prefixe></white> (ou <white>/g</white>) pour parler à tout le monde.");
 

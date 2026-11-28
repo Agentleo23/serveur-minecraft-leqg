@@ -393,6 +393,37 @@ public final class ChatModule implements Module {
         }
     }
 
+    /** Ce qu'un admin en écoute entend du vocal. */
+    enum SpyVoice {
+        /** il entend le vocal (ou on ne le sait pas encore : arrivé depuis moins de ~15 s) */
+        OK,
+        /** vocal indisponible sur le serveur, ou écoute du vocal coupée dans voix.yml */
+        SERVER_OFF,
+        /** il n'a pas le mod Simple Voice Chat */
+        NO_MOD,
+        /** il a le mod, mais sa connexion vocale n'est pas établie */
+        NOT_CONNECTED
+    }
+
+    /** Ce que l'admin entendra du vocal pendant l'écoute (thread principal). */
+    SpyVoice spyVoice(Player admin) {
+        if (!voiceAvailable()) {
+            return SpyVoice.SERVER_OFF;
+        }
+        try {
+            if (!plugin.voice().isSpyVoiceEnabled()) {
+                return SpyVoice.SERVER_OFF;
+            }
+            Boolean connected = plugin.voice().isVoiceConnected(admin);
+            if (Boolean.FALSE.equals(connected)) {
+                return Boolean.FALSE.equals(plugin.voice().hasVoiceMod(admin)) ? SpyVoice.NO_MOD : SpyVoice.NOT_CONNECTED;
+            }
+        } catch (Throwable t) {
+            plugin.debug().log("chat", () -> "état vocal de " + admin.getName() + " illisible : " + t);
+        }
+        return SpyVoice.OK;
+    }
+
     /** Copie d'un /msg, /tell, /w ou /teammsg aux admins en écoute (thread principal, lecture seule). */
     void copyPrivateToSpies(Player sender, PrivateCommand pc) {
         List<UUID> spies = plugin.spy().spies();

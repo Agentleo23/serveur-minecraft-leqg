@@ -1,8 +1,8 @@
 // Talkie-walkie sur le build INTÉGRÉ : jamais accepté au Cœur (vrai dépôt par le menu), récupéré intact d'une
 // tombe GravesX, boîte de Shulker / coffre de l'Ender, double radio.
 // Usage : node social-radio.js <port-jeu> <port-rcon> <dossier-serveur>
-// Le test règle temporairement radio.objet.materiau = FEATHER dans voix.yml (l'offrande 1 du chapitre 1 du
-// banc demande des plumes) : une radio-plume ne doit JAMAIS partir au Cœur, les vraies plumes si.
+// Le test règle temporairement radio.objet.materiau dans voix.yml sur un objet simple demandé par l'offrande en
+// cours (ex. BREAD) : une radio de ce matériau ne doit JAMAIS partir au Cœur, les vrais objets si.
 const fs = require('fs');
 const path = require('path');
 const { Vec3 } = require('vec3');
@@ -14,7 +14,6 @@ const port = parseInt(process.argv[2] || '25654');
 const rconPort = parseInt(process.argv[3] || '25754');
 const serverDir = process.argv[4];
 const NAME = 'Porteur';
-const COEUR = new Vec3(-456, 65, 242);
 
 async function radioState(r, where = 'SelectedItem') {
   const base = `data get entity ${NAME} ${where}.components."minecraft:custom_data".PublicBukkitValues`;
@@ -40,17 +39,26 @@ async function main() {
     await r.cmd(`gamemode survival ${NAME}`);
     await r.cmd(`clear ${NAME}`);
     await r.cmd(`effect give ${NAME} minecraft:resistance 600 4 true`);
-    await r.cmd(`tp ${NAME} -456.5 64 246.5 180 0`);
+    // le Cœur : 2 blocs au-dessus du sol du Sanctuaire, 6 blocs au nord du centre (cf. progression-boucle.js)
+    const m = /centre (-?\d+) (-?\d+) (-?\d+)/.exec(await r.cmd('leqg sanctuaire info'));
+    const [cx, fy, cz] = [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
+    const COEUR = new Vec3(cx, fy + 2, cz - 6);
+    await r.cmd(`tp ${NAME} ${cx + 0.5} ${fy + 1} ${cz - 3.5} 180 0`);
 
     // ═════ 1. Le Cœur refuse la radio (vrai dépôt) ═════
-    fs.writeFileSync(voix, original.replace(/materiau: ECHO_SHARD/, 'materiau: FEATHER'));
+    // un objet simple de l'offrande en cours (« • Bread 0/6 [BREAD] » ; pas un groupe « #… » ni « @… »)
+    const asked = [...(await r.cmd('leqg requete info')).matchAll(/• (.+?) (\d+)\/(\d+) \[([A-Z_]+)\]/g)]
+      .find((x) => parseInt(x[2]) + 2 <= parseInt(x[3]));
+    const [label, mat] = asked ? [asked[1], asked[4]] : ['Feather', 'FEATHER'];
+    const askedCount = (out) => { const x = new RegExp(`• ${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (\\d+)\\/(\\d+)`).exec(out); return x ? parseInt(x[1]) : null; };
+    console.log(`  offrande : ${label} [${mat}]`);
+    fs.writeFileSync(voix, original.replace(/materiau: ECHO_SHARD/, `materiau: ${mat}`));
     console.log('  ' + (await r.cmd('leqg reload')).split('\n')[0]);
     await r.cmd(`radio donner ${NAME} 7`);
-    await r.cmd(`give ${NAME} minecraft:feather 2`);
+    await r.cmd(`give ${NAME} minecraft:${mat.toLowerCase()} 2`);
     await sleep(1000);
-    const before = await r.cmd('leqg requete info');
-    const featherBefore = /Feather (\d+)\/(\d+)/.exec(before);
-    check(await radioCount(r) === 1, 'radio-plume dans l\'inventaire', `${await radioCount(r)}`);
+    const before = askedCount(await r.cmd('leqg requete info'));
+    check(await radioCount(r) === 1, `radio en ${mat} dans l'inventaire`, `${await radioCount(r)}`);
     await bot.lookAt(COEUR.offset(0.5, 0.5, 0.5));
     await sleep(400);
     const opened = new Promise((res) => bot.once('windowOpen', res));
@@ -63,11 +71,9 @@ async function main() {
       bot.closeWindow(win);
     }
     await sleep(800);
-    const after = await r.cmd('leqg requete info');
-    const featherAfter = /Feather (\d+)\/(\d+)/.exec(after);
-    check(featherBefore && featherAfter && parseInt(featherAfter[1]) === parseInt(featherBefore[1]) + 2,
-      'Déposer : les 2 vraies plumes sont prises', `${featherBefore && featherBefore[0]} → ${featherAfter && featherAfter[0]}`);
-    check(await radioCount(r) === 1, 'Déposer : la radio-plume n\'est PAS prise (objet spécial LEQG)', `${await radioCount(r)} radio(s)`);
+    const after = askedCount(await r.cmd('leqg requete info'));
+    check(before !== null && after === before + 2, `Déposer : les 2 vrais objets (${label}) sont pris`, `${before} → ${after}`);
+    check(await radioCount(r) === 1, `Déposer : la radio en ${mat} n'est PAS prise (objet spécial LEQG)`, `${await radioCount(r)} radio(s)`);
     fs.writeFileSync(voix, original);
     console.log('  ' + (await r.cmd('leqg reload')).split('\n')[0]);
     await r.cmd(`clear ${NAME}`);

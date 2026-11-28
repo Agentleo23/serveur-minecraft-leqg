@@ -102,7 +102,7 @@ radio:
 
 ecoute:
   # Les admins en mode écoute (/ecoute) entendent aussi le vocal (sans écho : seulement ce
-  # qu'ils n'entendent pas déjà). Rien n'est jamais enregistré.
+  # qu'ils n'entendent pas déjà). Le vocal n'est jamais enregistré : l'écoute se fait en direct.
   active: true
 
 mute:

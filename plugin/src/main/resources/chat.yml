@@ -211,7 +211,7 @@ transparence:
   # Balises : <guide> (lien « lien-guide » de config.yml), <discord> (lien « discord » s'il est défini),
   # <rayon>, <prefixe>.
   lignes:
-    - "<gray>🎙 <white>Vocal de proximité actif</white> (mod Simple Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. <white>Rien n’est enregistré</white> de ce qui se dit au micro ; le chat écrit reste dans le journal du serveur. <guide>"
+    - "<gray>🎙 <white>Vocal de proximité actif</white> (mod Simple Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. <white>Le vocal n’est jamais enregistré</white> ; le chat écrit reste dans le journal du serveur. <guide>"
     - "<gray>💬 Ici, le chat est <white>de proximité</white> : seuls les joueurs à moins de <white><rayon> blocs</white> te lisent. Commence par <white><prefixe></white> (ou <white>/g</white>) pour parler à tout le monde."
 
 # Messages d'arrivée et de départ.
