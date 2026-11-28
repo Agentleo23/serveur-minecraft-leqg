@@ -51,6 +51,10 @@ public final class CoreSubcommands {
         admin.register(new Subcommand("save", "", "Sauvegarde immédiate de la partie") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (plugin.state().isLoadFailed()) {
+                    refuseInSafeMode(plugin, sender, false);
+                    return;
+                }
                 plugin.state().save(false);
                 plugin.msg().send(sender, "<green>Partie sauvegardée.");
             }
@@ -59,8 +63,13 @@ public final class CoreSubcommands {
         admin.register(new Subcommand("reload", "", "Recharge les fichiers de configuration") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                long autosaveBefore = plugin.autosaveSeconds();
                 plugin.reloadAll();
                 plugin.msg().send(sender, "<green>Configuration rechargée.");
+                if (plugin.autosaveSeconds() != autosaveBefore) {
+                    plugin.msg().raw(sender, "<gray>Sauvegarde automatique : désormais toutes les <white><s> s</white>.",
+                            Msg.p("s", plugin.autosaveSeconds()));
+                }
             }
         });
 
@@ -172,6 +181,10 @@ public final class CoreSubcommands {
         admin.register(new Subcommand("reset", "confirmer", "⚠ Remet la partie à zéro (pas le monde)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (plugin.state().isLoadFailed()) {
+                    refuseInSafeMode(plugin, sender, true); // rien ne serait écrit : la partie abîmée reviendrait
+                    return;
+                }
                 if (args.length == 0 || !args[0].equalsIgnoreCase("confirmer")) {
                     plugin.msg().send(sender, "<red>⚠ Ceci efface la progression (chapitre, Lueurs, chunks libérés, quêtes)."
                             + " Le monde n'est pas régénéré. Tape <white>/leqg reset confirmer</white> puis redémarre le serveur.");
@@ -188,12 +201,34 @@ public final class CoreSubcommands {
                         + " redémarrer : une toute nouvelle aventure commence bientôt !");
                 plugin.msg().send(sender, "<yellow>Partie remise à zéro. <white>Redémarre le serveur maintenant</white> :"
                         + " le Sanctuaire sera reconstruit à sa place (Sceau refermé, Cœur neuf) et chaque module repartira de zéro."
-                        + " En attendant, la Brume est"
-                        + " suspendue et la progression est figée. <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
+                        + " En attendant, la Brume est suspendue, le Nether est scellé et la progression est figée."
+                        + " <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
                 plugin.msg().raw(sender, "<gray>Restent dans le monde : les constructions, les coffres de Brume déjà posés,"
                         + " les portails du Nether déjà allumés, la bordure du Nether, les objets des joueurs (talkies,"
                         + " pages d'Aldric, butin) et leur inventaire. Les mutes sont gardés. Voir docs/ADMIN.md.");
             }
         });
+    }
+
+    private static void refuseInSafeMode(LeqgPlugin plugin, CommandSender sender, boolean reset) {
+        List<String> lines = safeModeRefusal(reset);
+        plugin.msg().send(sender, lines.getFirst());
+        for (String line : lines.subList(1, lines.size())) {
+            plugin.msg().raw(sender, line);
+        }
+    }
+
+    /**
+     * Réponse de {@code save} et {@code reset} en mode sécurité (data.yml et sa copie de secours illisibles) :
+     * {@link fr.leqg.core.GameState#save} n'écrit alors rien, pour ne pas écraser ce qui peut encore être réparé.
+     */
+    static List<String> safeModeRefusal(boolean reset) {
+        return List.of(
+                (reset ? "<red>Mode sécurité : remise à zéro impossible.</red>" : "<red>Mode sécurité : partie non sauvegardée.</red>")
+                        + " <gray>data.yml est illisible et aucune copie de secours n'est utilisable : LEQG n'écrit rien,"
+                        + " pour ne pas écraser ce qui peut encore être réparé.",
+                // (jamais de « § » dans un texte : MiniMessage le refuse et la console le prend pour une couleur)
+                "<gray>Pour réparer : <white>docs/ADMIN.md</white>, partie 6, puis redémarre. Pour repartir de zéro :"
+                        + " arrête le serveur, renomme <white>data.yml</white> et <white>data.yml.bak</white>, puis redémarre.");
     }
 }

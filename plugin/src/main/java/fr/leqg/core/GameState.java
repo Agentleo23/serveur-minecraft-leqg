@@ -64,6 +64,8 @@ public final class GameState {
     private long writtenSeq;
     /** data.yml ET sa copie de secours illisibles : rien n'est écrit, les modules ne démarrent pas. */
     private boolean loadFailed;
+    /** Mode sécurité avec un data.yml.bak présent mais illisible lui aussi au démarrage (pour /leqg diag). */
+    private boolean backupUnreadable;
     /** Explication du chargement pour /leqg diag (restauration depuis la copie de secours...), null si normal. */
     private String loadNotice;
     /** Modifications refusées pendant la remise à zéro (une seule ligne de journal par type). */
@@ -146,6 +148,7 @@ public final class GameState {
             YamlConfiguration fromBackup = bak.exists() ? tryLoad(bak) : null;
             if (fromBackup == null) {
                 loadFailed = true;
+                backupUnreadable = bak.exists();
                 loadNotice = "data.yml illisible (copie : " + broken.getName() + ") et aucune copie de secours utilisable";
                 plugin.getLogger().severe("════════════════════════════════════════════════════════════════");
                 plugin.getLogger().severe("data.yml est illisible et aucune copie de secours n'est utilisable.");
@@ -260,6 +263,11 @@ public final class GameState {
     /** true si data.yml et sa copie de secours étaient illisibles : mode sécurité, rien n'est écrit. */
     public boolean isLoadFailed() {
         return loadFailed;
+    }
+
+    /** Mode sécurité : true si data.yml.bak existait au démarrage mais était illisible lui aussi. */
+    public boolean isBackupUnreadable() {
+        return backupUnreadable;
     }
 
     /** Remarque sur le chargement pour /leqg diag (restauration, mode sécurité...), null si tout était normal. */

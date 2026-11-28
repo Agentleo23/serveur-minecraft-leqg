@@ -126,6 +126,33 @@ public final class ConfigFiles {
         return cfg;
     }
 
+    /**
+     * Lit un fichier POUR INFORMATION (celui d'un autre module), sans rien écrire dans la console ni changer son état
+     * dans /leqg diag : le fichier du serveur complété par celui du jar, ou celui du jar seul s'il est absent, vide ou
+     * illisible (le module propriétaire signale déjà ses erreurs). Ne lève jamais d'exception.
+     */
+    public YamlConfiguration peek(String fileName) {
+        YamlConfiguration embedded = embedded(fileName);
+        File file = new File(plugin.getDataFolder(), fileName);
+        if (file.isFile()) {
+            try {
+                byte[] bytes = Files.readAllBytes(file.toPath());
+                String text = decode(bytes);
+                YamlConfiguration cfg = new YamlConfiguration();
+                cfg.loadFromString(text != null ? text : new String(bytes, Charset.forName("windows-1252")));
+                if (!cfg.getKeys(false).isEmpty()) {
+                    if (embedded != null) {
+                        cfg.setDefaults(embedded);
+                    }
+                    return cfg;
+                }
+            } catch (IOException | InvalidConfigurationException | RuntimeException ignored) {
+                // erreur de syntaxe : le module propriétaire utilise alors le contenu du jar, nous aussi
+            }
+        }
+        return embedded != null ? embedded : new YamlConfiguration();
+    }
+
     /** Mémorise les avertissements de valeurs d'un fichier (remplace les précédents), affichés par /leqg diag. */
     public void setValueWarnings(String fileName, List<String> warnings) {
         valueWarnings.put(fileName, List.copyOf(warnings));
@@ -330,5 +357,13 @@ public final class ConfigFiles {
         Object v = cfg.get(key);
         long n = v instanceof Number num ? num.longValue() : def;
         return Math.max(min, Math.min(max, n));
+    }
+
+    /**
+     * Période de la sauvegarde automatique de data.yml (config.yml, « sauvegarde-auto-secondes ») : 60 s par défaut,
+     * ramenée entre 10 et 3600 s ({@link #validateCore} prévient si la valeur est hors limites).
+     */
+    public static long autosaveSeconds(ConfigurationSection cfg) {
+        return boundedLong(cfg, "sauvegarde-auto-secondes", 60, 10, 3600);
     }
 }

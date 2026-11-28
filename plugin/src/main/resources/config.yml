@@ -7,7 +7,8 @@
 # Préfixe des messages (format MiniMessage : https://docs.advntr.dev/minimessage/format)
 prefix: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <dark_gray>»</dark_gray> "
 
-# Sauvegarde automatique de l'état du jeu (secondes)
+# Sauvegarde automatique de l'état du jeu (secondes, de 10 à 3600).
+# Une nouvelle valeur s'applique dès /leqg reload.
 sauvegarde-auto-secondes: 60
 
 # Coûts des offrandes au Cœur.

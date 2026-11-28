@@ -23,6 +23,8 @@ public final class Profiler {
     static final long PERIOD_MS = 10;
     private static final int DEPTH = 96;
     private static final AtomicBoolean RUNNING = new AtomicBoolean();
+    /** Fin prévue du profil en cours (ms, horloge système) : « perf dernier » dit quand revenir. */
+    private static volatile long endsAt;
 
     /** Résultat : part du thread principal passée dans LEQG, par point d'entrée et par méthode. */
     public record Report(int samples, int busy, int leqg, List<Map.Entry<String, Integer>> entries,
@@ -47,6 +49,7 @@ public final class Profiler {
         if (!RUNNING.compareAndSet(false, true)) {
             return false;
         }
+        endsAt = System.currentTimeMillis() + seconds * 1000L;
         Thread t = new Thread(() -> {
             try {
                 done.accept(sample(mainThread.threadId(), seconds * 1000L));
@@ -57,6 +60,20 @@ public final class Profiler {
         t.setDaemon(true);
         t.start();
         return true;
+    }
+
+    /**
+     * Temps (ms) avant la fin du profil en cours, 0 s'il est en train de se terminer ; -1 si aucun profil ne tourne.
+     *
+     * @param now horloge système (ms)
+     */
+    public static long remainingMillis(long now) {
+        return RUNNING.get() ? Math.max(0, endsAt - now) : -1;
+    }
+
+    /** Secondes à annoncer pour un temps restant (arrondi au-dessus, au moins 1 : « prêt dans 1 s »). */
+    public static long waitSeconds(long remainingMs) {
+        return Math.max(1, (Math.max(0, remainingMs) + 999) / 1000);
     }
 
     private static Report sample(long threadId, long durationMs) {
