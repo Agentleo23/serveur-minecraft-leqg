@@ -1,6 +1,7 @@
 package fr.leqg.monde.marchand;
 
 import fr.leqg.monde.util.ItemDef;
+import fr.leqg.monde.util.Checked;
 import fr.leqg.monde.util.Yaml;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -45,7 +46,7 @@ public final class MerchantConfig {
         } else {
             for (String id : os.getKeys(false)) {
                 try {
-                    offers.add(parseOffer(id, Yaml.map(os.get(id))));
+                    offers.add(parseOffer(id, Yaml.map(os.get(id)), new Checked("marchand.yml", warn)));
                 } catch (IllegalArgumentException e) {
                     warn.accept("marchand.yml, offre « " + id + " » ignorée : " + e.getMessage());
                 }
@@ -56,17 +57,22 @@ public final class MerchantConfig {
             warn.accept("marchand.yml : probabilite doit être entre 0 et 1 (" + p + ") — 0.5 utilisé");
             p = 0.5;
         }
-        return new MerchantConfig(Yaml.bool(v, "actif", true),
-                Math.max(1, Yaml.integer(v, "chapitre-min", 2)), p,
-                Yaml.integer(v, "garantie-apres-jours", 3),
-                Yaml.bool(v, "premiere-visite-garantie", true),
-                Math.max(1, Yaml.integer(v, "nombre-offres", 7)),
-                Math.max(0, Yaml.dbl(v, "bonus-biome-manquant", 2.5)),
-                Math.max(0, Yaml.dbl(v, "malus-biome-present", 0.35)),
+        Checked c = new Checked("marchand.yml", warn);
+        return new MerchantConfig(c.bool(v, "visites.actif", true),
+                c.integer(v, "visites.chapitre-min", 2, 1, 99), p,
+                c.integer(v, "visites.garantie-apres-jours", 3, 0, 10_000),
+                c.bool(v, "visites.premiere-visite-garantie", true),
+                c.integer(v, "visites.nombre-offres", 7, 1, 1000),
+                c.number(v, "visites.bonus-biome-manquant", 2.5, 0, 1000),
+                c.number(v, "visites.malus-biome-present", 0.35, 0, 1000),
                 List.copyOf(offers));
     }
 
     static OfferDef parseOffer(String id, Map<String, Object> m) {
+        return parseOffer(id, m, new Checked("marchand.yml", w -> { }));
+    }
+
+    static OfferDef parseOffer(String id, Map<String, Object> m, Checked c) {
         if (m.isEmpty()) {
             throw new IllegalArgumentException("définition vide");
         }
@@ -91,14 +97,15 @@ public final class MerchantConfig {
                 throw new IllegalArgumentException("un lot du prix dépasse 64 objets");
             }
         }
-        int min = Math.max(1, Yaml.integer(m, "chapitre-min", 2));
-        int max = Yaml.integer(m, "chapitre-max", 99);
+        String o = "offres." + id + ".";
+        int min = c.integer(m, o + "chapitre-min", 2, 1, 99);
+        int max = c.integer(m, o + "chapitre-max", 99, Integer.MIN_VALUE, Integer.MAX_VALUE);
         if (max < min) {
             throw new IllegalArgumentException("chapitre-max < chapitre-min");
         }
-        return new OfferDef(id, min, max, Math.max(0, Yaml.dbl(m, "poids", 10)),
-                Math.max(1, Yaml.integer(m, "stock", 4)), result, price, Yaml.strList(m, "biomes-origine"),
-                Yaml.bool(m, "toujours", false));
+        return new OfferDef(id, min, max, c.number(m, o + "poids", 10, 0, 1_000_000),
+                c.integer(m, o + "stock", 4, 1, 10_000), result, price, Yaml.strList(m, "biomes-origine"),
+                c.bool(m, o + "toujours", false));
     }
 
     public boolean enabled() {

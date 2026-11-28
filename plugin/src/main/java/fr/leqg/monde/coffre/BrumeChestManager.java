@@ -51,6 +51,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -614,8 +615,11 @@ public final class BrumeChestManager implements Listener {
                             "<gold><bold>📖 Le journal d'Aldric est complet !</bold></gold> <gray>Les dix pages sont réunies. Le Cœur s'illumine : <yellow>+<n> Lueurs ✦</yellow>"),
                     Msg.p("n", config.finalLueurs()));
         }
-        module.dialogues().broadcastLine(NpcConfig.ORACLE, texts.get("textes.toutes-pages-elya",
-                "Aldric… Te voilà entier, enfin. Merci, Éveillés : grâce à vous, la Brume n'aura pas eu son nom."));
+        if (!victoryReveal) {
+            // à la victoire, Elya a déjà parlé (une seule fois) : le journal complet se suffit à lui-même
+            module.dialogues().broadcastLine(NpcConfig.ORACLE, texts.get("textes.toutes-pages-elya",
+                    "Aldric… Te voilà entier, enfin. Merci, Éveillés : grâce à vous, la Brume n'aura pas eu son nom."));
+        }
         Sounds.playAll("minecraft:ui.toast.challenge_complete", Sound.Source.MASTER, 0.8f, 0.9f);
         if (plugin.progression() != null) {
             plugin.progression().refreshHud();
@@ -639,18 +643,29 @@ public final class BrumeChestManager implements Listener {
         return book;
     }
 
-    /** Victoire : en se dissipant, la Brume rend les pages qui manquaient encore. */
-    public void onVictory() {
-        if (pagesFound >= pagesTotal() || pagesTotal() == 0) {
+    /** Pause entre « la Brume rend les derniers mots d'Aldric » et le journal complet (ticks). */
+    private static final long REVEAL_PAUSE = 80L;
+
+    /**
+     * Durée (ticks) de la révélation des pages à la victoire, jusqu'à la réplique suivante ({@code step} après
+     * le journal complet) ; 0 s'il ne manque aucune page.
+     */
+    public long victoryRevealTicks(long step) {
+        return pagesFound >= pagesTotal() || pagesTotal() == 0 ? 0 : REVEAL_PAUSE + step;
+    }
+
+    /** Victoire : en se dissipant, la Brume rend les pages qui manquaient encore (une fois la révélation commencée, elle va au bout). */
+    public void onVictory(BooleanSupplier still) {
+        if (pagesFound >= pagesTotal() || pagesTotal() == 0 || !still.getAsBoolean()) {
             return;
         }
         int missing = pagesTotal() - pagesFound;
         pagesFound = pagesTotal();
         dirty();
         plugin.msg().broadcast(texts.get("textes.revelation",
-                        "<gray><italic>En se dissipant, la Brume rend les derniers mots d'Aldric… (<n> page(s) retrouvée(s))"),
-                Msg.p("n", missing));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> allPagesFound(null), 80L);
+                        "<gray><italic>En se dissipant, la Brume rend les derniers mots d'Aldric… (<pages>)"),
+                Msg.p("n", missing), Msg.p("pages", missing == 1 ? "1 page retrouvée" : missing + " pages retrouvées"));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> allPagesFound(null), REVEAL_PAUSE);
     }
 
     // ════════════════════════════════════════════════════════════

@@ -26,8 +26,9 @@ reglages:
   distance-don: 6
   # durée de validité des options cliquables du chat (minutes)
   duree-options-minutes: 10
-  # délai avant les réactions des Gardiens à un nouveau chapitre (ticks, après les titres)
-  delai-reactions: 160
+  # pause (ticks) entre la fin du récit d'un grand moment (intro de chapitres.yml et annonce de
+  # l'offrande ; à la victoire : récit et liste des héros) et la première réaction des Gardiens
+  delai-reactions: 50
   # libellés des options cliquables
   options:
     parler: "Parler"
@@ -448,27 +449,31 @@ gardiens:
 
 # ═══════════════════════════════════════════════════════════════
 #  Réactions des Gardiens aux grands moments (diffusées à tous)
+#
+#  L'ordre d'un grand moment : chapitres.yml raconte d'abord (titre, ambiance, Elya la
+#  narratrice, puis l'annonce de l'offrande ; à la victoire : le récit puis la liste des
+#  héros), puis les Gardiens ci-dessous réagissent, une réplique toutes les 3,5 s
+#  (2 × delai-repliques). Un Gardien ne parle qu'UNE fois par grand moment : Elya parle
+#  déjà dans chapitres.yml, elle n'a donc pas de réaction ici.
+#  « pnj » absent = ligne de récit, sans nom (texte MiniMessage tel quel).
 # ═══════════════════════════════════════════════════════════════
 reactions:
   chapitre:
     2:
-      - { pnj: oracle, texte: "Le Cœur bat plus fort ! Sentez-vous cette chaleur ? Une forge, quelque part, vient de se rallumer." }
-      - { pnj: forgeron, texte: "Hmpf. Vous avez fait du bruit, là-haut. Je suis descendu voir. … Ma forge est à vous. Ne touchez à rien." }
+      - { pnj: forgeron, texte: "Hrmpf. Des lunes que mon enclume dort, et vous faites un raffut là-haut… Alors je suis descendu. Apportez du fer, du charbon et du cuivre : ma forge est à vous. Ne touchez à rien." }
       - { pnj: eclaireuse, texte: "BRAM ! Tu es vivant ! … Il fait semblant de ne pas m'entendre. C'est bien lui." }
     3:
-      - { pnj: oracle, texte: "Le Cœur se souvient des profondeurs. Ce qui dort sous la pierre vous attend." }
+      - { pnj: eclaireuse, texte: "La Brume ne descend pas sous la roche, je l'ai vu de mes yeux ! Là-dessous, c'est à nous. … J'appelle la première galerie ! Vous avez entendu ? Je l'ai appelée !" }
       - { pnj: forgeron, texte: "Les Profondeurs. Enfin du travail sérieux. Prenez des torches. Beaucoup de torches." }
-      - { pnj: eclaireuse, texte: "Les grottes ! J'appelle la première galerie ! … Vous m'avez entendue ? Je l'ai appelée !" }
     4:
-      - { pnj: oracle, texte: "Le verre noir répond au Cœur : les portails peuvent s'allumer. Les Terres Brûlées vous attendent… et elles ont faim." }
-      - { pnj: eclaireuse, texte: "Un endroit où la Brume ne va pas ? J'y cours ! … Avec une potion. Promis, Bram." }
-      - { pnj: forgeron, texte: "Prenez de l'or. Ne demandez pas pourquoi. Prenez-en." }
+      - { pnj: eclaireuse, texte: "Un endroit où la Brume ne va pas ? J'y cours ! Rapportez les bâtons des blazes… et les <dark_aqua>Yeux de l'Ombre</dark_aqua>, ces perles que portent les grands marcheurs. Avec une potion, promis, Bram." }
+      - { pnj: forgeron, texte: "Mettez de l'or sur vous. Ne demandez pas pourquoi. … Bon. Les Piglins vous laisseront tranquilles. Et buvez votre potion AVANT la lave." }
     5:
-      - { pnj: oracle, texte: "Le Sceau s'est ouvert. L'ancien portail attend ses douze yeux. Ce que nous avons commencé ensemble, finissons-le ensemble." }
-      - { pnj: forgeron, texte: "J'ai affûté tout ce qui pouvait l'être. Revenez entiers. C'est un ordre." }
+      - { pnj: forgeron, texte: "J'ai affûté tout ce qui pouvait l'être. Prenez des flèches, de quoi manger, un seau d'eau… et pas de lit là-bas, croyez-moi. Revenez entiers. C'est un ordre." }
       - { pnj: eclaireuse, texte: "Dernière ligne droite, les marmottes ! Après ça, je veux une fête. Une vraie. Avec des gâteaux." }
+  # après le récit de chapitres.yml (où Elya parle) et, s'il en manquait, les dernières Pages d'Aldric
   victoire:
-    - { pnj: oracle, texte: "Regardez… La Brume se dissipe. Valbrume respire. Vos noms resteront gravés ici, à jamais." }
-    - { pnj: eclaireuse, texte: "On l'a fait ! ON L'A FAIT ! Je savais que vous y arriveriez ! … Bon, j'espérais très fort." }
+    - { pnj: eclaireuse, texte: "On l'a fait ! ON L'A FAIT ! Je savais que vous y arriveriez ! … Bon, j'espérais très fort. Et maintenant, la fête. Avec des gâteaux : j'avais prévenu." }
     - { pnj: forgeron, texte: "Hmpf. … Bien joué, gamins. Bien joué." }
     - { pnj: marchand, texte: "La nouvelle a déjà fait le tour de Valbrume ! Pour fêter ça, tout est à moitié prix ! … Non, je plaisante. Mais le cœur y est." }
+    - { texte: "<gray><i>La Brume est partie pour de bon : le monde entier vous est ouvert. Merci d'avoir joué, Éveillés — et bonne route !</i></gray>" }

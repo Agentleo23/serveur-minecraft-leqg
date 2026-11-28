@@ -2,6 +2,7 @@ package fr.leqg.monde.quete;
 
 import fr.leqg.monde.util.Amounts;
 import fr.leqg.monde.util.ItemDef;
+import fr.leqg.monde.util.Checked;
 import fr.leqg.monde.util.Yaml;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -67,26 +68,31 @@ public final class QuestConfig {
         } else {
             for (String id : qs.getKeys(false)) {
                 try {
-                    QuestDef def = parseQuest(id, qs.get(id));
+                    QuestDef def = parseQuest(id, qs.get(id), new Checked("quetes.yml", warn));
                     out.put(id, def);
                 } catch (IllegalArgumentException e) {
                     warn.accept("quetes.yml, quête « " + id + " » ignorée : " + e.getMessage());
                 }
             }
         }
+        Checked c = new Checked("quetes.yml", warn);
         return new QuestConfig(Collections.unmodifiableMap(out),
-                Yaml.bool(settings, "adapter-quantites", true),
-                Math.max(0, Yaml.dbl(settings, "bonus-lueurs-par-chapitre", 0.5)),
-                Math.max(0, Yaml.integer(settings, "memoire-repetition", 4)),
-                Math.max(0, Yaml.integer(settings, "delai-nouvelle-quete", 8)),
+                c.bool(settings, "reglages.adapter-quantites", true),
+                c.number(settings, "reglages.bonus-lueurs-par-chapitre", 0.5, 0, 100),
+                c.integer(settings, "reglages.memoire-repetition", 4, 0, 1000),
+                c.integer(settings, "reglages.delai-nouvelle-quete", 8, 0, 86_400),
                 mode,
-                Math.max(64, Yaml.integer(explorer, "rayon-recherche", 1200)),
-                Math.max(1, Yaml.integer(explorer, "distance-max-chunks", 6)),
+                c.integer(explorer, "reglages.explorer.rayon-recherche", 1200, 64, 100_000),
+                c.integer(explorer, "reglages.explorer.distance-max-chunks", 6, 1, 1000),
                 List.copyOf(Yaml.strList(settings, "ignorer-raisons-apparition")),
-                Math.max(0, Yaml.integer(settings, "contribution-par-unite", 1)));
+                c.integer(settings, "reglages.contribution-par-unite", 1, 0, 1_000_000));
     }
 
     static QuestDef parseQuest(String id, Object node) {
+        return parseQuest(id, node, new Checked("quetes.yml", w -> { }));
+    }
+
+    static QuestDef parseQuest(String id, Object node, Checked c) {
         Map<String, Object> m = Yaml.map(node);
         if (m.isEmpty()) {
             throw new IllegalArgumentException("définition vide");
@@ -99,8 +105,9 @@ public final class QuestConfig {
         if (type == null) {
             throw new IllegalArgumentException("type inconnu « " + Yaml.str(m, "type", "") + " »");
         }
-        int min = Math.max(1, Yaml.integer(m, "chapitre-min", 1));
-        int max = Math.min(99, Yaml.integer(m, "chapitre-max", 99));
+        String q = "quetes." + id + ".";
+        int min = c.integer(m, q + "chapitre-min", 1, 1, 99);
+        int max = c.integer(m, q + "chapitre-max", 99, Integer.MIN_VALUE, 99);
         if (max < min) {
             throw new IllegalArgumentException("chapitre-max < chapitre-min");
         }
@@ -121,12 +128,13 @@ public final class QuestConfig {
         if (!problems.isEmpty()) {
             throw new IllegalArgumentException(String.join(" ; ", problems));
         }
-        QuestDef.Reward reward = new QuestDef.Reward(Yaml.integer(r, "lueurs", 0), Yaml.integer(r, "xp", 0), items,
-                Yaml.integer(r, "contribution", 0));
+        QuestDef.Reward reward = new QuestDef.Reward(c.integer(r, q + "recompense.lueurs", 0, 0, 10_000),
+                c.integer(r, q + "recompense.xp", 0, 0, 1_000_000), items,
+                c.integer(r, q + "recompense.contribution", 0, 0, 1_000_000));
         Map<String, Object> need = Yaml.map(m.get("necessite"));
-        return new QuestDef(id, giver, type, min, max, Math.max(0, Yaml.dbl(m, "poids", 10)),
+        return new QuestDef(id, giver, type, min, max, c.number(m, q + "poids", 10, 0, 1_000_000),
                 title, Yaml.str(m, "description", ""), Yaml.str(m, "intro", ""), Yaml.str(m, "fin", ""),
-                objectives, reward, Yaml.bool(m, "adapter", type.scalable()), Yaml.bool(m, "dans-territoire", false),
+                objectives, reward, c.bool(m, q + "adapter", type.scalable()), c.bool(m, q + "dans-territoire", false),
                 keys(Yaml.strList(need, "biomes")), keys(Yaml.strList(need, "structures")));
     }
 

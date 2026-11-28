@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -50,6 +51,8 @@ public final class DialogueService {
     private final Map<String, Integer> lastPick = new HashMap<>();
     /** Avancement de l'« Histoire » de chaque Gardien, par joueur. */
     private final Map<String, Integer> storyPos = new HashMap<>();
+    /** Grand moment en cours (chapitre, victoire) : les réactions d'un moment dépassé se taisent. */
+    private int moment;
 
     public DialogueService(LeqgPlugin plugin, MondeModule module, NpcConfig config, Texts texts) {
         this.plugin = plugin;
@@ -331,20 +334,42 @@ public final class DialogueService {
     //  Réactions aux grands moments
     // ════════════════════════════════════════════════════════════
 
-    public void reactToChapter(int chapter) {
-        scheduleReactions(config.chapterReactions(chapter));
+    /**
+     * Nouveau grand moment (chapitre, victoire) : les réactions encore prévues pour le précédent sont abandonnées.
+     *
+     * @return le numéro du moment, à tester avec {@link #isMoment(int)} avant chaque réplique différée
+     */
+    public int beginMoment() {
+        return ++moment;
     }
 
-    public void reactToVictory() {
-        scheduleReactions(config.victoryReactions());
+    /** true si aucun autre grand moment n'a commencé depuis {@code id}. */
+    public boolean isMoment(int id) {
+        return moment == id;
     }
 
-    private void scheduleReactions(List<NpcConfig.Reaction> reactions) {
-        long delay = Math.max(1, config.reactionDelayTicks());
+    /** Intervalle entre deux réactions de Gardiens (ticks). */
+    public long reactionStep() {
+        return Math.max(20, config.lineDelayTicks() * 2L);
+    }
+
+    /**
+     * Programme des réactions diffusées à tous, une toutes les {@link #reactionStep()} ticks à partir de
+     * {@code start}. Chaque réplique n'est dite que si {@code still} est encore vrai à ce moment-là.
+     *
+     * @return le moment (ticks depuis maintenant) où la suite peut parler
+     */
+    public long scheduleReactions(List<NpcConfig.Reaction> reactions, long start, BooleanSupplier still) {
+        long delay = Math.max(1, start);
         for (NpcConfig.Reaction r : reactions) {
-            Bukkit.getScheduler().runTaskLater(plugin, () -> broadcastLine(r.npc(), r.text()), delay);
-            delay += Math.max(20, config.lineDelayTicks() * 2L);
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (still.getAsBoolean()) {
+                    broadcastLine(r.npc(), r.text());
+                }
+            }, delay);
+            delay += reactionStep();
         }
+        return delay;
     }
 
     // ════════════════════════════════════════════════════════════

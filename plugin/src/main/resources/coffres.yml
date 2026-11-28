@@ -39,7 +39,8 @@ textes:
   toutes-pages: "<gold><bold>📖 Le journal d'Aldric est complet !</bold></gold> <gray>Les dix pages sont réunies. Le Cœur s'illumine : <yellow>+<n> Lueurs ✦"
   toutes-pages-victoire: "<gold><bold>📖 Le journal d'Aldric est complet !</bold></gold> <gray>Chaque Éveillé reçoit le Carnet d'Aldric."
   toutes-pages-elya: "Aldric… Te voilà entier, enfin. Merci, Éveillés : grâce à vous, la Brume n'aura pas eu son nom."
-  revelation: "<gray><italic>En se dissipant, la Brume rend les derniers mots d'Aldric… (<n> page(s) retrouvée(s))"
+  # à la victoire, s'il manquait des pages (<pages> = « 3 pages retrouvées »)
+  revelation: "<gray><italic>En se dissipant, la Brume rend les derniers mots d'Aldric… (<pages>)"
 
 pages:
   # chance qu'un coffre contienne la page suivante (si elle est accessible au chapitre en cours)
