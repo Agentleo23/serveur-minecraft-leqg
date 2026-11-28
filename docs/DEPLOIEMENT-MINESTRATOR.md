@@ -1,11 +1,48 @@
-# 🛠️ Installer LEQG « La Brume » sur Minestrator, de la commande au début de la partie
+# 🛠️ Installer LEQG — Survie sur Minestrator, de la commande à la première soirée
 
-Ce guide part de zéro : tu commandes le serveur, tu le prépares dans le panneau de Minestrator, tes amis
-installent le jeu, et la partie commence. Compte **30 à 45 minutes** la première fois. Aucune connaissance
-technique n'est nécessaire : tout se fait dans le navigateur, avec le panneau de Minestrator.
+Ce guide part de zéro : tu commandes le serveur, tu le prépares dans le panneau de Minestrator, tu crées le monde,
+tes amis installent le jeu, et vous jouez. Compte **une heure environ** la première fois, plus **30 à 60 minutes** de
+pré-génération du monde (§ 11), pendant lesquelles tu n'as rien à faire. Aucune connaissance technique n'est
+nécessaire : tout se fait dans le navigateur, avec le panneau de Minestrator.
 
 > ℹ️ Les noms des onglets et des boutons viennent de la documentation et du blog de Minestrator ; le libellé exact
 > peut varier un peu dans ton panneau. Je décris toujours le but de l'étape pour que tu t'y retrouves.
+
+> ### 🔁 Tu avais déjà installé La Brume sur ce serveur ?
+>
+> Garde le même serveur et le même abonnement : seuls le monde et le pack changent. Le monde de La Brume ne sert pas
+> pour la survie : on en crée un neuf.
+>
+> 1. Facultatif, pour garder La Brume en souvenir : serveur allumé, tape `leqg save` puis `save-all` dans la
+>    **Console**, puis fais un **snapshot** (une sauvegarde manuelle) dans l'onglet **Sauvegardes**.
+> 2. **Arrête le serveur** (bouton **Arrêter**) et attends qu'il soit bien arrêté.
+> 3. Onglet **Fichiers** : supprime le monde de La Brume, le dossier **`world`** (et `world_nether` ou
+>    `world_the_end` s'ils existent). Si tu ne sais pas créer un dossier dans le panneau, fais plutôt le Plan B du
+>    § 3 : vide `world` mais garde son dossier `datapacks`.
+> 4. Dans `plugins/LEQG`, supprime les sept fichiers de La Brume : `brume.yml`, `chapitres.yml`, `coffres.yml`,
+>    `evenements.yml`, `marchand.yml`, `pnj.yml` et `quetes.yml`. Garde tout le reste (`data.yml`, `config.yml`,
+>    `chat.yml`, `voix.yml`, les dossiers `anciens` et `modeles`…). Supprime aussi l'ancien plugin,
+>    `plugins/LEQG.jar` : le nouveau pack le remet.
+> 5. Supprime le dossier **`plugins/GravesX/data`** : il contient les tombes de La Brume. Sinon, la liste des tombes
+>    (`/graves`) les montrerait encore, à des coordonnées qui ne veulent plus rien dire dans le nouveau monde.
+> 6. Reprends ce guide au **§ 3** et suis-le jusqu'au bout. Au § 4, si le panneau demande quoi faire des fichiers qui
+>    existent déjà, choisis de les **remplacer**. Au § 5, Simple Voice Chat et GravesX sont déjà là : ajoute
+>    seulement Chunky et squaremap. Refais le § 6 en entier : le nouveau pack remet `port=24454` dans le fichier du
+>    vocal. Au § 7, remplace la ligne `motd` et vérifie les autres. La liste blanche et les ops sont gardés : au
+>    § 10, vérifie seulement avec `whitelist list`.
+>
+> Au premier démarrage (§ 9), LEQG 2.0.0 s'occupe du reste :
+> - il garde ton ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` et n'en reprend que les joueurs déjà
+>   venus et les mutes (la progression de La Brume ne sert plus). La console l'écrit :
+>   `Ancien data.yml de « La Brume » gardé dans data.yml.la-brume-…` ;
+> - les fichiers de réglages que tu n'avais pas modifiés (`config.yml`, `chat.yml`, `voix.yml`) sont remplacés par
+>   leur nouvelle version ; l'ancienne est gardée dans `plugins/LEQG/anciens/` ;
+> - un fichier que tu avais modifié n'est jamais touché : `leqg diag` affiche alors un ⚠ « … version plus récente
+>   (modèle : plugins/LEQG/modeles/…) » et finit par « 1 avertissement, aucune erreur. » au lieu de « Tout est en
+>   ordre ✔ » (« 2 avertissements » si tu en avais modifié deux, et ainsi de suite). Un `chat.yml` modifié
+>   garde aussi ses textes de La Brume (par exemple les messages d'arrivée et de départ). Pour prendre la nouvelle
+>   version : supprime ce fichier (ou remplace-le par celui de `plugins/LEQG/modeles/`), tape `leqg reload`, puis
+>   refais tes changements dedans.
 
 ---
 
@@ -13,31 +50,39 @@ technique n'est nécessaire : tout se fait dans le navigateur, avec le panneau d
 
 | Question | Réponse |
 |---|---|
-| Qu'est-ce que j'achète ? | **Une MyBox 8 (8 Go de RAM)** chez [Minestrator](https://minestrator.com), payée au mois (13,99 € TTC par mois au 28/11/2026 : vérifie le prix affiché), sans engagement : l'abonnement se renouvelle chaque mois et s'annule à tout moment. Rien d'autre : les plugins et le pack des joueurs sont gratuits. |
-| Pourquoi 8 Go ? | Le serveur utilise environ 5 Go avec 6 joueurs (mesuré). 4 Go ne suffisent pas. |
+| Qu'est-ce que j'achète ? | **Une MyBox 8 (8 Go de RAM)** chez [Minestrator](https://minestrator.com), payée au mois (13,99 € TTC par mois au 28/11/2026 : vérifie le prix affiché), sans engagement : l'abonnement se renouvelle chaque mois et s'annule à tout moment. Rien d'autre : les plugins, les datapacks, la carte web et le pack des joueurs sont gratuits. |
+| Pourquoi 8 Go ? | Créer le terrain d'un monde avec des datapacks demande de la mémoire, surtout quand on explore loin et vite. Pour 5 ou 6 joueurs, 8 Go laissent de la marge ; 4 Go seraient trop justes. |
+| On joue à quoi ? | Une survie Minecraft normale, entre potes, dans un monde plus beau et plein de choses à explorer. Les règles sont celles de Minecraft : PvP activé, phantoms, Nether et End ouverts dès le début. |
 | Et les joueurs ? | Chaque joueur (toi compris) doit avoir **Minecraft: Java Edition** et installer le pack LEQG ([guide du joueur](GUIDE-JOUEUR.md)). |
 | Allumé quand ? | **En permanence** : tes amis peuvent jouer quand ils veulent, même sans toi. Le prix ne change pas. |
+| Combien de ports ? | Le port du jeu (donné par Minestrator) et **deux ports dédiés** : un pour le vocal, un pour la carte web. Minestrator en donne jusqu'à 5 par serveur (§ 6). Le vocal passe en UDP et la carte en TCP (deux façons d'échanger des données sur Internet) : un port dédié accepte les deux, tu n'as rien à choisir. |
 | Sauvegardes ? | **Automatiques** : SmartBackup™ de Minestrator, incluse dans les MyBox (une par heure sur les dernières 24 h, puis de plus en plus espacées, sur 30 jours ; restauration en un clic). |
-| Mises à jour de LEQG ? | À la main (2 minutes), seulement quand je publie une nouvelle version : voir le [§ 12](#12-mettre-à-jour-leqg). |
+| Mises à jour de LEQG ? | À la main (2 minutes), seulement quand je publie une nouvelle version : voir le [§ 14](#14-mettre-à-jour-leqg). |
 
 Ce que tu vas mettre sur le serveur :
 
-| Quoi | Version | D'où |
+| Quoi | Version | Fichier (lien direct) |
 |---|---|---|
-| Paper (le serveur Minecraft) | **26.3**, dernier build | onglet **Versions** du panneau |
+| Paper (le serveur Minecraft) | **26.3**, dernier build | onglet **Versions** du panneau (§ 2) |
 | Java | **25** | **Paramètres** → **Hébergement** du panneau (§ 2) |
-| Le pack LEQG : plugin LEQG + réglages du vocal et des tombes + icône | dernier pack publié | [`dist/leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) |
-| Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [lien direct Modrinth](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) |
-| GravesX (tombes) | **2026.4.9.3** | [lien direct Modrinth](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) |
+| Tectonic (datapack : grandes montagnes, falaises, vallées) | **3.0.29** | [`tectonic-datapack-3.0.29.zip`](https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip) (§ 3) |
+| Dungeons and Taverns (datapack : donjons, tavernes et autres constructions) | **6.2.0** | [`Dungeons and Taverns v6.2.0.zip`](https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip) (§ 3) |
+| Towns and Towers (datapack : villages et avant-postes) | **26.3** | [`t_and_t-datapack-26.3.zip`](https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip) (§ 3) |
+| Le pack LEQG : plugin LEQG 2.0.0 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
+| Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [`voicechat-bukkit-2.6.27.jar`](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) (§ 5) |
+| GravesX (tombes) | **2026.4.9.3** | [`GravesX-2026.4.9.3.jar`](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) (§ 5) |
+| Chunky (pré-génération du monde) | **1.5.66** | [`Chunky-Paper-1.5.66.jar`](https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar) (§ 5) |
+| squaremap (carte du monde dans le navigateur), version pour Paper 26.3 | **1.4.4** | [`squaremap-paper-mc26.3-1.4.4.jar`](https://cdn.modrinth.com/data/PFb7ZqK6/versions/YqUtyFYN/squaremap-paper-mc26.3-1.4.4.jar) (§ 5) |
 
 ---
 
 ## 1. Commander le serveur
 
 1. Va sur <https://minestrator.com>, ouvre les offres **MyBox** et choisis la **MyBox 8** (8 Go de RAM ; la MyBox
-   classique, pas la MyBoxPerf, plus chère). N'ajoute pas d'option (IP dédiée, LiveMap) : elles ne servent pas ici.
+   classique, pas la MyBoxPerf, plus chère). N'ajoute pas d'option (IP dédiée, LiveMap) : elles ne servent pas ici
+   (la carte web vient du plugin squaremap, gratuit).
 2. Choisis une durée d'**un mois** et paie. Par carte ou PayPal, c'est un abonnement qui se renouvelle tout seul
-   chaque mois : tu peux l'annuler à tout moment dans ton espace client (voir le § 14).
+   chaque mois : tu peux l'annuler à tout moment dans ton espace client (voir le § 16).
 3. La MyBox est livrée tout de suite, et le panneau te propose d'y **créer un serveur** (bouton **Créer un
    serveur**) : choisis le jeu **Minecraft** (pas « Minecraft Bedrock »), la localisation **France** (Toulouse :
    moins de latence pour vous, et une sauvegarde par heure au lieu de toutes les 3 h à l'étranger), puis **Créer
@@ -70,16 +115,56 @@ Ce que tu vas mettre sur le serveur :
 
 ---
 
-## 3. Effacer le monde de test
+## 3. Le monde : effacer le monde de test et mettre les datapacks
 
-Ce premier démarrage a créé un monde vide sans LEQG. L'aventure doit commencer sur un monde neuf, créé avec le plugin :
+Le premier démarrage a créé un monde de test, vide, sans LEQG. Le vrai monde sera créé au § 9, avec trois
+**datapacks** : de petits fichiers que Minecraft lit pour créer un monde plus beau, avec plus de choses à explorer.
+Ils tournent sur le serveur : tes amis n'ont rien à installer de plus. Ils n'agissent que sur le terrain créé après
+eux : ils doivent donc être en place **avant** que le monde soit créé, et c'est pour ça qu'on les met maintenant.
 
-1. Onglet **Fichiers** (le gestionnaire de fichiers, « WebSFTP »).
-2. Supprime le dossier **`world`** (coche-le puis **Supprimer**, ou clic droit → **Supprimer**). Avec Paper 26.3,
-   c'est le seul dossier de monde : le Nether et l'End sont rangés dedans (si tu vois aussi `world_nether` ou
-   `world_the_end`, supprime-les aussi).
+- **Tectonic** : le relief (grandes montagnes, falaises, vallées), avec les biomes habituels de Minecraft ;
+- **Dungeons and Taverns** : des donjons, des tavernes et d'autres constructions à explorer ;
+- **Towns and Towers** : de nouveaux villages et avant-postes.
 
-C'est sans risque : il n'y a encore rien dedans.
+Le Nether et l'End restent ceux de Minecraft.
+
+1. Sur ton PC, télécharge ces **trois fichiers exacts** (liens directs de Modrinth) et **ne les décompresse pas** :
+   - Tectonic **3.0.29** (datapack, 100 Ko) : <https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip>
+     (page : <https://modrinth.com/datapack/tectonic/version/pxgiJaJp>)
+   - Dungeons and Taverns **6.2.0** (22 Mo) : <https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip>
+     (page : <https://modrinth.com/datapack/dungeons-and-taverns/version/oEMI4EMf>)
+   - Towns and Towers **26.3** (datapack, 3 Mo) : <https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip>
+     (page : <https://modrinth.com/datapack/towns-and-towers/version/pQmAWlaS>)
+2. Onglet **Fichiers** (le gestionnaire de fichiers, « WebSFTP ») : supprime le dossier **`world`** (coche-le puis
+   **Supprimer**, ou clic droit → **Supprimer**). Avec Paper 26.3, c'est le seul dossier de monde : le Nether et
+   l'End sont rangés dedans (si tu vois aussi `world_nether` ou `world_the_end`, supprime-les aussi). C'est sans
+   risque : il n'y a encore rien dedans.
+3. Toujours à la **racine** du serveur (le dossier où il y a `server.properties`), crée un nouveau dossier nommé
+   exactement **`world`** (avec le bouton de création de dossier du gestionnaire de fichiers), ouvre-le, puis crée
+   dedans un dossier nommé exactement **`datapacks`** (tout en minuscules).
+4. Ouvre `world/datapacks` et envoie-y les trois fichiers `.zip` **tels quels** (bouton d'envoi / glisser-déposer) :
+   sans les décompresser et sans les renommer (leur nom fixe l'ordre dans lequel le jeu les charge).
+5. Vérifie que `world/datapacks` contient exactement ces trois fichiers :
+   - `Dungeons and Taverns v6.2.0.zip`
+   - `t_and_t-datapack-26.3.zip`
+   - `tectonic-datapack-3.0.29.zip`
+6. **Facultatif : la graine du monde.** La graine est le code qui décide de la forme du monde. Sans rien faire,
+   Minecraft en tire une au hasard : c'est très bien. Si tu préfères la graine utilisée pour les tests
+   (`leqg-survie`) : onglet **Fichiers** → `server.properties` → ouvre-le pour le modifier, trouve la ligne
+   `level-seed=` et complète-la :
+   ```
+   level-seed=leqg-survie
+   ```
+   Enregistre. Complète bien la ligne qui existe déjà, n'en ajoute pas une deuxième : Minecraft n'en lirait qu'une.
+   Le § 9 vérifie que la graine a été prise. Aucune graine ne garantit un beau point d'apparition : si le début du
+   monde ne vous plaît pas, tu peux le recommencer avant de jouer (§ 15, « Recommencer le monde »).
+
+> Plan B, si tu ne trouves pas comment créer un dossier : à l'étape 2, ne supprime pas `world` ; ouvre-le et
+> supprime tout ce qu'il contient **sauf** le dossier `datapacks` (le premier démarrage l'a créé, vide). Passe ensuite
+> à l'étape 4.
+
+> ⚠️ Une fois le monde créé (§ 9), ne touche plus à `world/datapacks` : retirer ou changer un datapack en cours de
+> partie abîme le monde (le nouveau terrain ne raccorderait plus avec l'ancien).
 
 ---
 
@@ -87,7 +172,7 @@ C'est sans risque : il n'y a encore rien dedans.
 
 1. Sur ton PC, télécharge le pack :
    **<https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip>**
-   (fichier `leqg-server-pack.zip`, environ 1 Mo).
+   (fichier `leqg-server-pack.zip`, moins de 1 Mo).
 2. Dans l'onglet **Fichiers**, à la **racine** du serveur (le dossier où il y a `server.properties`) : envoie
    `leqg-server-pack.zip` (bouton d'envoi / glisser-déposer).
 3. Décompresse `leqg-server-pack.zip` dans **la racine** : clic droit sur le fichier (ou coche-le et regarde le
@@ -97,6 +182,8 @@ C'est sans risque : il n'y a encore rien dedans.
    - `plugins/LEQG.jar`
    - `plugins/GravesX/config/aa-leqg.yml` (et `config.yml`, `language/fr-FR.yml`)
    - `plugins/voicechat/voicechat-server.properties` (et `translations.properties`)
+   - `plugins/squaremap/config.yml` (la carte web)
+   - `plugins/Chunky/config.yml` (la pré-génération)
    - `server-icon.png` et `leqg-pack.txt`
 
    Si tout est dans un sous-dossier (par exemple `leqg-server-pack/plugins/…`), c'est que la destination n'était pas
@@ -109,27 +196,36 @@ C'est sans risque : il n'y a encore rien dedans.
 
 ---
 
-## 5. Ajouter les deux plugins (vocal et tombes)
+## 5. Ajouter les quatre plugins (vocal, tombes, pré-génération, carte)
 
-1. Télécharge ces **deux fichiers exacts** sur ton PC (liens directs de Modrinth, le site officiel des plugins) :
+1. Télécharge ces **quatre fichiers exacts** sur ton PC (liens directs de Modrinth, le site officiel des plugins) :
    - Simple Voice Chat **2.6.27** : <https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar>
      (page : <https://modrinth.com/plugin/simple-voice-chat/version/bukkit-2.6.27>)
    - GravesX **2026.4.9.3** : <https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar>
      (page : <https://modrinth.com/plugin/gravesx/version/2026.4.9.3>)
-2. Dans l'onglet **Fichiers**, ouvre le dossier **`plugins`** et envoie les deux fichiers `.jar` à côté de
+   - Chunky **1.5.66** : <https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar>
+     (page : <https://modrinth.com/plugin/chunky/version/RBuKjN4k>)
+   - squaremap **1.4.4** pour Paper 26.3 : <https://cdn.modrinth.com/data/PFb7ZqK6/versions/YqUtyFYN/squaremap-paper-mc26.3-1.4.4.jar>
+     (page : <https://modrinth.com/plugin/squaremap/version/YqUtyFYN>)
+2. Dans l'onglet **Fichiers**, ouvre le dossier **`plugins`** et envoie les quatre fichiers `.jar` à côté de
    `LEQG.jar`. Le dossier `plugins` contient alors : `LEQG.jar`, `voicechat-bukkit-2.6.27.jar`,
-   `GravesX-2026.4.9.3.jar`, les dossiers `GravesX` et `voicechat`, et aussi `bStats` et `spark`, créés par Paper
-   au premier démarrage (laisse-les).
+   `GravesX-2026.4.9.3.jar`, `Chunky-Paper-1.5.66.jar`, `squaremap-paper-mc26.3-1.4.4.jar`, les dossiers `GravesX`,
+   `voicechat`, `squaremap` et `Chunky` (venus du pack), et aussi `bStats` et `spark`, créés par Paper au premier
+   démarrage (laisse-les).
 
 > N'installe pas ces plugins avec un installateur automatique du panneau : il pourrait prendre une autre version.
-> Le vocal du serveur doit rester en **2.6.27**, comme le mod des joueurs.
+> Le vocal du serveur doit rester en **2.6.27**, comme le mod des joueurs, et squaremap doit être la version **pour
+> Paper 26.3** (`paper-mc26.3` dans le nom du fichier).
 
 ---
 
-## 6. Le port du vocal
+## 6. Les deux ports dédiés : le vocal et la carte
 
-Le vocal de proximité utilise son propre port (UDP), différent de celui du jeu. Minestrator te donne des
-**ports dédiés** pour ça :
+Un **port**, c'est le numéro de la « porte » par laquelle on entre sur ton serveur. Le jeu a le sien ; le vocal de
+proximité et la carte web ont chacun besoin d'un port à eux. Minestrator te donne pour ça des **ports dédiés**
+(jusqu'à 5 par serveur) : onglet **Accès**, section **Ports dédiés**, où chaque port est marqué **libre** ou utilisé.
+
+### Le port du vocal
 
 1. Onglet **Accès**, section **Ports dédiés** : choisis un port marqué **libre** (un nombre, par exemple `25843` ;
    **pas** le port principal du serveur, celui du jeu). Tu peux lui mettre la description « Vocal » pour t'y
@@ -140,6 +236,21 @@ Le vocal de proximité utilise son propre port (UDP), différent de celui du jeu
    port=25843
    ```
 4. Ne touche à rien d'autre (laisse `bind_address=` et `voice_host=` vides). Enregistre.
+
+### Le port de la carte web
+
+5. Retourne dans l'onglet **Accès**, section **Ports dédiés** : choisis un **autre** port marqué libre (ni celui du
+   jeu, ni celui du vocal), par exemple `25844`, avec la description « Carte ».
+6. Onglet **Fichiers** → `plugins/squaremap/config.yml` → ouvre-le pour le modifier.
+7. Trouve la ligne `port: 8080` (il n'y en a qu'une) et remplace seulement `8080` par ton port de carte, sans toucher
+   aux espaces du début de la ligne. Par exemple :
+   ```
+       port: 25844
+   ```
+8. Ne touche à rien d'autre (laisse `bind: 0.0.0.0`). Enregistre.
+
+Au premier démarrage, squaremap réécrit ce fichier en entier, sans les commentaires : c'est normal, ton port est
+gardé.
 
 ---
 
@@ -160,54 +271,114 @@ simulation-distance=6
 max-players=10
 online-mode=true
 enforce-secure-profile=true
-motd=§3≈ §b§lLEQG§r §8• §d§lLa Brume§r §3≈\n§7Le Cœur de Valbrume attend ses Éveillés…
+pause-when-empty-seconds=-1
+motd=§3≈ §b§lLEQG§r §8• §a§lSurvie§r §3≈\n§7Un monde immense à explorer, entre potes
 ```
 
-- `spawn-protection=0` est **obligatoire** : le Cœur du Sanctuaire est à une dizaine de blocs du point
-  d'apparition, et la protection de Minecraft (16 blocs par défaut) empêcherait les joueurs non-op de l'ouvrir. Le
-  plugin LEQG protège lui-même le Sanctuaire.
+- `spawn-protection=0` est **obligatoire** : sinon, Minecraft empêche les joueurs qui ne sont pas op de casser, de
+  poser ou d'ouvrir quoi que ce soit à moins de 16 blocs du point d'apparition.
 - `white-list=true` et `enforce-whitelist=true` : seuls les joueurs que tu inscris peuvent entrer (des robots
   cherchent en permanence les serveurs ouverts).
 - `online-mode=true` (comptes Minecraft officiels seulement) et `enforce-secure-profile=true` (chat signé) sont
   normalement déjà réglés ainsi : ils sont dans la liste par sécurité.
+- `pause-when-empty-seconds=-1` (normalement déjà réglé ainsi) : le serveur continue de tourner quand personne n'est
+  connecté, ce qu'il faut pour la pré-génération du § 11.
 - La ligne `motd` est le texte affiché dans la liste des serveurs (facultatif ; garde-la sur une seule ligne).
+- Le PvP et les phantoms restent comme dans Minecraft (activés) : il n'y a rien à régler.
 
 Enregistre. Si l'onglet **Paramètres** propose aussi ces réglages (en formulaire), mets-y les mêmes valeurs (pour
-le `motd`, passe plutôt par le fichier). Le § 8 vérifie que tout est resté en place.
+le `motd`, passe plutôt par le fichier). Le § 9 vérifie que tout est resté en place.
+
+**Facultatif : le pack de ressources de Dungeons and Taverns.** Le fichier de Dungeons and Taverns sert aussi de pack
+de ressources (des dessins et des textes que le jeu de chaque joueur télécharge) : chacun peut l'accepter ou le
+refuser en arrivant. Il donne les dessins des clés de Dungeons and Taverns et une partie de ses noms en français.
+Même avec lui, une partie de ses progrès s'affichent en anglais dans le chat (« … a accompli le défi [Networking] »,
+par exemple) ; sans lui, tous ses progrès, ses clés et ses enchantements restent en anglais, et la première fois
+qu'un joueur entre dans une de ses constructions, un titre en anglais (« Install DnT as a Resource Pack for extra
+features! ») le lui propose. Pour l'activer, trouve ces trois lignes dans `server.properties` et donne-leur
+exactement ces valeurs :
+
+```
+resource-pack=https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip
+resource-pack-sha1=43af1cfc269831bf1074b489b109d8096e94c210
+require-resource-pack=false
+```
+
+En arrivant, chacun voit alors « Ce serveur recommande l'utilisation d'un pack de ressources personnalisé. » :
+**Oui** le télécharge (22 Mo, une seule fois), **Non** marche aussi. Au démarrage, la console écrit
+`resource-pack-id missing, using default of …` : c'est normal.
 
 ---
 
-## 8. Démarrer et vérifier
+## 8. Récapitulatif avant le grand démarrage
 
-1. **Démarre** le serveur et regarde la **Console**. Le premier démarrage avec LEQG prend une à deux minutes. Tu
-   dois voir passer, entre autres :
-   - `[LEQG] Premier démarrage : recherche d'un emplacement pour le Sanctuaire…`
-   - `[LEQG] Sanctuaire construit en …` puis `[LEQG] LEQG prêt — chapitre 1, chunks libérés de la Brume : 9…`
+Avant le § 9, vérifie une dernière fois, dans l'onglet **Fichiers** :
+
+- `world/datapacks` contient les trois datapacks, **pas décompressés** (§ 3), et rien d'autre dans `world` ;
+- `plugins` contient `LEQG.jar` et les quatre plugins (§ 4 et § 5) ;
+- ton port du vocal est dans `plugins/voicechat/voicechat-server.properties` et ton port de carte dans
+  `plugins/squaremap/config.yml` (§ 6) ;
+- `server.properties` a les valeurs du § 7 (et `level-seed=leqg-survie` si tu as choisi la graine au § 3).
+
+C'est le démarrage suivant qui crée le monde pour de bon : si un datapack manque à ce moment-là, il faudra
+recommencer le monde.
+
+---
+
+## 9. Démarrer et vérifier
+
+1. **Démarre** le serveur et regarde la **Console**. Ce démarrage crée le monde avec les datapacks : il prend une à
+   deux minutes. Tu dois voir passer, entre autres :
+   - au début, une ligne pour chacun des trois datapacks :
+     `Found new data pack file/Dungeons and Taverns v6.2.0.zip, loading it automatically`, puis la même chose pour
+     `file/t_and_t-datapack-26.3.zip` et pour `file/tectonic-datapack-3.0.29.zip` (une quatrième ligne,
+     `Found new data pack paper, loading it automatically`, est normale aussi). Ces lignes n'apparaissent qu'à ce
+     démarrage-là, celui qui crée le monde. **Si elles manquent**, les datapacks n'étaient pas au bon endroit : ne
+     laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
+   - `[LEQG] Sommeil : 33 % des joueurs de world doivent dormir pour passer la nuit (…)`, puis la même chose pour
+     `world_nether` et `world_the_end`
+   - `[LEQG] LEQG 2.0.0 prêt (édition Survie) — modules actifs : survie, chat, voice.`
+   - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
+     revois le § 6)
+   - `[Chunky] Aucune tâche à continuer.`
    - `Done (…)! For help, type "help"`
-   - juste après : `[voicechat] Voice chat server started at port 25843` (**ton** port dédié : sinon, revois le § 6)
+   - juste après : `[voicechat] Voice chat server started at port 25843` (**ton** port du vocal : sinon, revois le
+     § 6)
 
    Si la console affiche des `?` à la place des lettres accentuées et des symboles (`✔`, `✘`, `⚠`, `—`, `…`), ce
    n'est qu'un souci d'affichage de la console : dans le jeu, tout est correct, et le fichier `logs/latest.log`
-   (onglet **Fichiers**) montre les vrais caractères. Quelques lignes `WARN` / `WARNING` de GravesX au démarrage
-   sont normales (bibliothèques téléchargées, `armor-stands-tick`, `sun.misc.Unsafe`).
+   (onglet **Fichiers**) montre les vrais caractères. Quelques lignes `WARN` / `WARNING` sont normales : celles de
+   GravesX au démarrage (bibliothèques téléchargées, `armor-stands-tick`, `sun.misc.Unsafe`), et pendant la création
+   du monde des lignes `Empty or non-existent pool: …` (une petite pièce qui manque dans une construction d'un
+   datapack, sans conséquence).
 2. Dans la console, tape (sans « / ») :
    ```
    leqg diag
    ```
    La réponse doit se terminer par **`Tout est en ordre ✔`** (`Tout est en ordre ?` si ta console remplace les
    symboles par des `?`). Sinon, chaque ligne ✘ ou ⚠ dit ce qui ne va pas et quoi faire (le
-   [guide de l'admin](ADMIN.md) § 4 détaille chaque cas) ; si ta console n'affiche que des `?`, ouvre
+   [guide de l'admin](ADMIN.md) détaille chaque cas) ; si ta console n'affiche que des `?`, ouvre
    `logs/latest.log` (onglet **Fichiers**) pour distinguer les ✘ et les ⚠.
-3. Tape `plugins` : `LEQG`, `voicechat` et `GravesX` doivent être listés (en vert si la console affiche les
-   couleurs ; en rouge, le plugin n'a pas démarré).
-4. Tape `leqg info` : la dernière ligne donne la date du pack (« Pack serveur : construit le … »).
-5. Rouvre `server.properties` (onglet **Fichiers**) : tes valeurs du § 7 doivent y être encore, surtout
+3. Tape `plugins` : `LEQG`, `voicechat`, `GravesX`, `Chunky` et `squaremap` doivent être listés (en vert si la
+   console affiche les couleurs ; en rouge, le plugin n'a pas démarré).
+4. Tape `datapack list` : la réponse doit citer les trois fichiers (`file/Dungeons and Taverns v6.2.0.zip`,
+   `file/t_and_t-datapack-26.3.zip` et `file/tectonic-datapack-3.0.29.zip`), en plus de `vanilla` et `paper`.
+5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.0.0) », et la dernière ligne donne la date du
+   pack (« Pack serveur : construit le … »).
+6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [-2036389376]`. Sans graine choisie,
+   n'importe quel nombre est normal.
+7. Rouvre `server.properties` (onglet **Fichiers**) : tes valeurs du § 7 doivent y être encore, surtout
    `spawn-protection=0` et `white-list=true`. Si une valeur a changé, c'est le panneau qui gère ce réglage : mets la
    bonne valeur dans l'onglet **Paramètres**, puis redémarre.
+8. **La carte** : dans ton navigateur, ouvre `http://` suivi de l'adresse IP du serveur, de `:` et de ton port de
+   carte, par exemple `http://203.0.113.25:25844/`. L'adresse IP, ce sont les chiffres que le panneau affiche pour
+   ton serveur (sur son accueil ou dans l'onglet **Accès**), sans le `:` et le port du jeu qui les suivent ; et c'est
+   bien `http`, pas `https`. La carte s'affiche, en français, avec trois mondes : « Surface », « Nether » et « End ».
+   Pour l'instant, elle ne montre presque rien : la pré-génération du § 11 la remplira.
 
 ---
 
-## 9. Devenir op et inscrire les joueurs
+## 10. Devenir op et inscrire les joueurs
 
 Dans la **Console** (sans « / », pseudos Minecraft Java **exacts**, majuscules comprises) :
 
@@ -232,7 +403,45 @@ whitelist list
 
 ---
 
-## 10. Les joueurs, la connexion et le début de partie
+## 11. Pré-générer le monde (avant d'inviter tes amis)
+
+Chunky crée d'avance le terrain autour du point d'apparition. Ensuite, explorer est plus fluide (surtout en
+élytres) et la carte web est déjà remplie. Fais-le **quand personne ne joue** : maintenant, avant d'inviter tes amis
+(ou une nuit). Une fois lancée, la pré-génération continue toute seule : tu peux fermer le panneau.
+
+1. Dans la **Console** (sans « / »), tape ces quatre commandes, une par une :
+   ```
+   chunky world minecraft:overworld
+   chunky spawn
+   chunky radius 2000
+   chunky start
+   ```
+   - `chunky world minecraft:overworld` : le monde à préparer, la surface ;
+   - `chunky spawn` : centré sur le point d'apparition ;
+   - `chunky radius 2000` : 2 000 blocs de chaque côté, donc un carré de 4 000 × 4 000 blocs ;
+   - `chunky start` : c'est parti. La console répond
+     `La tâche a commencé en minecraft:overworld pour la région carré centrée en …`.
+2. Toutes les 15 secondes, la console donne l'avancement :
+   `Tâche en cours pour minecraft:overworld. Traité: … tronçons (…%), Prévision: …` (les « tronçons » sont les
+   chunks, les morceaux de 16 × 16 blocs du monde ; la prévision est le temps qui reste). Compte **30 à 60 minutes**
+   et environ **600 Mo** de place sur le disque. À la fin : `Tâche terminée pour minecraft:overworld`.
+3. Même un redémarrage du serveur ne perd rien : la tâche reprend toute seule au démarrage suivant (la console écrit
+   `La tâche se poursuit pour minecraft:overworld.`).
+
+Les autres commandes utiles (console, sans « / ») :
+- `chunky pause` met la tâche en pause (`Tâche interrompue pour …`) ; `chunky continue` la reprend.
+- `chunky progress` redonne l'avancement.
+- `chunky cancel`, puis `chunky confirm`, arrête la tâche pour de bon (le terrain déjà créé reste).
+
+> ⚠️ Si quelqu'un joue pendant la pré-génération et part loin, dans des terres jamais visitées (en élytres, à cheval,
+> en bateau), le monde apparaît très lentement autour de lui : tape `chunky pause`, puis `chunky continue` quand il
+> a fini (ou plus tard, quand personne ne joue).
+
+Le Nether et l'End n'ont pas besoin de pré-génération : ils se créent au fur et à mesure, comme d'habitude.
+
+---
+
+## 12. Tes amis : installer, se connecter, la carte
 
 ### Ce que chaque joueur fait (une seule fois, 5 à 10 minutes)
 Le [guide du joueur](GUIDE-JOUEUR.md) explique tout. En bref :
@@ -246,39 +455,61 @@ Le [guide du joueur](GUIDE-JOUEUR.md) explique tout. En bref :
 
 La page de présentation pour tes amis : <https://claude.ai/artifact/MytyYWJGUxznMU47JW6BDa>.
 
+### Ce que tu leur donnes
+- l'**adresse du serveur** (§ 10) ;
+- l'**adresse de la carte** : celle que tu as ouverte au § 9, étape 8 (par exemple `http://203.0.113.25:25844/`).
+  Toute personne qui a cette adresse voit où sont les joueurs connectés (et le PvP est activé) : ne la donne qu'à
+  tes amis.
+
+Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
+
 ### La première connexion
-- Chacun reçoit deux lignes de **transparence** : le vocal n'est **jamais enregistré**, le chat écrit reste dans le
-  journal du serveur, et un admin peut écouter les conversations pour la modération (il apparaît alors en jeu) ;
-  le chat écrit est de proximité (48 blocs) et `!` au début d'un message parle à tout le monde.
-- On apparaît au **Sanctuaire de Valbrume**, au milieu des 9 chunks libres ; tout autour, la **Brume**.
-- Les **Gardiens** (Elya l'Oracle et les autres) accueillent les Éveillés et racontent l'histoire.
-- Le **Cœur** (clic droit, ou `/coeur`) montre la première offrande : déposer les objets demandés fait gagner des
-  **Lueurs**, qui libèrent des chunks. `/journal` raconte l'histoire, `/hud` masque ou réaffiche l'affichage.
-- Avant la première session, lis le [guide de l'admin](ADMIN.md) § 1 « Avant la première session » (5 minutes) : la
-  modération du chat et du vocal, et les commandes utiles.
+- À chaque connexion, chacun reçoit deux lignes de **transparence** : le vocal n'est **jamais enregistré**, le chat
+  écrit reste dans le journal du serveur, et le staff peut écouter le vocal et lire le chat pour la modération
+  (mode écoute) ; le chat écrit est de proximité (48 blocs), et `!` au début d'un message (ou `/g`) parle à tout le
+  monde.
+- La première fois, un message d'accueil (« Bienvenue au QG, … ! ») rappelle l'essentiel ; les fois suivantes,
+  c'est « Bon retour au QG, … ! ».
+- À droite de l'écran, le **tableau LEQG** montre les coordonnées, la direction, le biome, le numéro du jour et les
+  joueurs en ligne. `/hud` le masque ou le réaffiche, et chacun garde son choix. La liste des joueurs (touche
+  **Tab**) est aux couleurs de LEQG.
+- C'est une survie normale : le Nether et l'End sont ouverts dès le début, le PvP est activé et les phantoms sont
+  là, comme dans Minecraft. Pour passer la nuit, il suffit qu'un tiers des joueurs de la surface dorment (un seul
+  dormeur jusqu'à 3 joueurs, deux de 4 à 6).
+- À la mort, les affaires attendent dans une **tombe** : le chat donne sa position et sa dimension (« Ton équipement
+  t'attend dans ta tombe : X …, Y …, Z … (Surface). ») et une boussole y mène.
+- Le **talkie-walkie** porte la voix au loin (`/radio` pour l'aide).
+- Si tu as activé le pack de ressources de Dungeons and Taverns (§ 7), Minecraft propose de le télécharger :
+  **Oui** ou **Non**, les deux marchent.
+- Avant la première soirée, lis le [guide de l'admin](ADMIN.md) (10 minutes) : la modération du chat et du vocal,
+  et les commandes utiles.
 
 ---
 
-## 11. Au quotidien
+## 13. Au quotidien
 
 - **Rien à allumer ni à éteindre** : le serveur reste en ligne. Si un jour il est arrêté (maintenance, plantage),
   redémarre-le depuis le panneau (bouton **Démarrer**).
-- **La console du panneau** remplace `rcon-cli` et le « Web SSH » du guide de l'admin : les commandes du jeu sont
-  les mêmes, sans « / » ni `rcon-cli` (`leqg diag`, `leqg info`, `whitelist add …`). Les commandes de terminal de
-  ce guide (`diff`, `bash …`, `rm`) n'existent pas ici : pour lire, comparer ou supprimer un fichier, passe par
-  l'onglet **Fichiers** (`/data/plugins/LEQG/…` y devient `plugins/LEQG/…`).
+- **La console du panneau** : tu y tapes les commandes du jeu sans « / » (`leqg diag`, `leqg info`,
+  `whitelist add …`). Si le guide de l'admin parle de `rcon-cli`, de « Web SSH » ou de commandes de terminal (`diff`,
+  `bash …`, `rm`), c'est pour l'hébergement Docker : ici, tape la commande du jeu dans la console, sans `rcon-cli`,
+  et pour lire, comparer ou supprimer un fichier, passe par l'onglet **Fichiers** (`/data/plugins/LEQG/…` y devient
+  `plugins/LEQG/…`).
 - **Sauvegardes** : SmartBackup™ sauvegarde tout le serveur (monde, plugins, réglages) **toutes les heures** et
   garde **30 jours** d'historique (une sauvegarde par heure sur les dernières 24 h, puis de moins en moins par
   jour). Pour revenir en arrière : onglet **Sauvegardes** → choisir le moment → **Restaurer**. Avant une opération
-  risquée (remise à zéro de la partie, mise à jour), tape `leqg save` puis `save-all` dans la console, puis fais un
+  risquée (mise à jour, gros changement de réglages), tape `leqg save` puis `save-all` dans la console, puis fais un
   **snapshot** (une sauvegarde manuelle) dans le même onglet. Les scripts `leqg-sauvegarde.sh` et
   `leqg-restauration.sh` du guide de l'admin ne servent pas ici.
-- **Un problème ?** `leqg diag` d'abord (console ou en jeu). Le [guide de l'admin](ADMIN.md) § 4 couvre les cas
+- **La carte web** se met à jour toute seule pendant que vous jouez : elle montre ce qui a déjà été exploré ou
+  pré-généré, et les joueurs connectés.
+- **Les datapacks** : n'y touche plus (§ 3).
+- **Un problème ?** `leqg diag` d'abord (console ou en jeu). Le [guide de l'admin](ADMIN.md) couvre les cas
   courants.
 
 ---
 
-## 12. Mettre à jour LEQG
+## 14. Mettre à jour LEQG
 
 Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas à jour tout seul ici) :
 
@@ -290,14 +521,18 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 4. **Démarre** le serveur. Les fichiers de réglages `plugins/LEQG/*.yml` que tu n'as pas modifiés se mettent à
    jour tout seuls (une copie de l'ancienne version est gardée dans `plugins/LEQG/anciens/`) ; ceux que tu as
    modifiés ne sont jamais touchés : la console le signale au démarrage par un avertissement, et la nouvelle version
-   t'attend dans `plugins/LEQG/modeles/` ([guide de l'admin](ADMIN.md) § 5).
+   t'attend dans `plugins/LEQG/modeles/` ([guide de l'admin](ADMIN.md), fichiers de configuration).
 
 > ⚠️ Ne redécompresse pas tout le zip sur le serveur pour une mise à jour : il remettrait `port=24454` dans le
-> fichier du vocal. Si ça arrive, refais le § 6.
+> fichier du vocal et `port: 8080` dans celui de la carte (`plugins/squaremap/config.yml`). Si ça arrive, refais le
+> § 6.
+
+Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
+les versions de ce guide.
 
 ---
 
-## 13. Dépannage
+## 15. Dépannage
 
 | Problème | Que faire |
 |---|---|
@@ -305,32 +540,44 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 | « Outdated client! Please use 26.3 » / « Outdated server! I'm still on 26.3 » | Le joueur n'est pas en **26.3** : il doit lancer l'instance LEQG du pack. |
 | Le serveur ne démarre pas, la console parle de Java ou de « class file version » | Java n'est pas en **25** : § 2, étape 3. |
 | Le serveur s'arrête tout de suite, la console parle d'**EULA** | Accepte le CLUF de Minecraft : `eula=true` dans `eula.txt` (onglet **Fichiers**), puis redémarre (§ 2, étape 4). |
+| Pas de ligne `Found new data pack file/…` au démarrage qui a créé le monde (§ 9), ou `datapack list` ne cite pas les trois fichiers | Les datapacks n'étaient pas dans `world/datapacks` quand le monde a été créé : le monde est sans eux. Si personne n'a encore joué, recommence le monde (ligne suivante). |
+| Recommencer le monde (datapacks oubliés, point d'apparition qui ne vous plaît pas…) | **Seulement avant de jouer** : tout ce qui a été construit ou ramassé serait perdu. Si une pré-génération est en cours, tape d'abord `chunky cancel` puis `chunky confirm`. Arrête le serveur, refais le § 3 (supprime `world`, remets les trois datapacks ; change ou vide la ligne `level-seed=` pour un autre monde), redémarre, vérifie (§ 9), puis refais la pré-génération (§ 11). |
 | Vocal « non connecté » (icône barrée) | Vérifie la ligne `Voice chat server started at port …` dans la console : ce doit être le port dédié de l'onglet **Accès** (§ 6). Puis le joueur ouvre les réglages du vocal (touche **V**) et vérifie son micro. `leqg diag voice` dit si le vocal du serveur tourne. |
+| La carte ne s'ouvre pas dans le navigateur | Cherche dans la console `Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:…` : ce doit être ton port de carte de l'onglet **Accès** (§ 6). Ouvre `http://` + l'adresse **IP** du serveur + `:` + ce port (pas `https`). |
+| La console écrit `[squaremap] Le serveur Web interne n'a pas démarré` et `BindException: Address already in use` | Ce port est déjà pris. Choisis un autre port libre dans l'onglet **Accès**, mets-le sur la ligne `port:` de `plugins/squaremap/config.yml`, puis tape `squaremap reload` dans la console : la carte redémarre sans redémarrer le serveur. Donne la nouvelle adresse à tes amis. |
+| La carte est vide, ou ne montre qu'un petit carré | Elle ne montre que ce qui a déjà été exploré ou pré-généré : lance la pré-génération (§ 11). `squaremap fullrender minecraft:overworld` (console) redessine toute la surface déjà créée. |
+| En jeu, `/squaremap link` donne une adresse en `http://localhost:8080…` | Normal, ce lien ne marche pas ici : l'adresse de la carte est celle du § 9, étape 8. |
+| Pendant la pré-génération, un joueur qui explore loin voit le monde apparaître très lentement | `chunky pause` dans la console, puis `chunky continue` plus tard, quand personne ne joue (§ 11). |
+| Le serveur se fige quelques secondes, la console écrit « The server has not responded for 10 seconds! » | Une recherche de construction lointaine (la commande `locate`, ou une carte d'exploration de Dungeons and Taverns qu'un joueur déplie) : ce n'est pas un plantage, ça repart tout seul. |
 | Un plugin manque dans `plugins` (rouge ou absent) | Vérifie les noms et l'emplacement des fichiers (§ 4 et § 5), puis redémarre. |
-| `leqg diag` montre une erreur | Lis la ligne ✘ : elle dit quoi faire. Le guide de l'admin § 4 détaille chaque cas. |
-| Les joueurs non-op ne peuvent pas ouvrir le Cœur (« … est sous la protection de la zone d'apparition ») | Mets `spawn-protection=0` dans `server.properties` (§ 7), puis redémarre. |
-| Ça rame | `spark tps` dans la console (20 = parfait), puis `leqg diag perf` : il mesure pendant 10 s et écrit le résultat (TPS, part de LEQG) dans la console. Vérifie que l'offre est bien une MyBox **8 Go** et que ses 8 Go sont donnés à ce serveur (§ 1, étape 4). Une RAM presque pleine dans les statistiques du panneau est normale : Java garde la mémoire qu'on lui donne. |
-| Revenir en arrière après une erreur | Onglet **Sauvegardes** → restaurer un point SmartBackup™ (§ 11). |
+| `leqg diag` montre une erreur | Lis la ligne ✘ : elle dit quoi faire. Le guide de l'admin détaille chaque cas. |
+| Les joueurs non-op ne peuvent rien casser, poser ni ouvrir près du point d'apparition (« … est sous la protection de la zone d'apparition ») | Mets `spawn-protection=0` dans `server.properties` (§ 7), puis redémarre. |
+| Ça rame | `spark tps` dans la console (20 = parfait), puis `leqg diag perf` : il mesure pendant 10 s et écrit le résultat (TPS, part de LEQG) dans la console. Une pré-génération en cours ralentit l'arrivée du terrain neuf : `chunky pause` (§ 11). Vérifie que l'offre est bien une MyBox **8 Go** et que ses 8 Go sont donnés à ce serveur (§ 1, étape 4). Une RAM presque pleine dans les statistiques du panneau est normale : Java garde la mémoire qu'on lui donne. |
+| Revenir en arrière après une erreur | Onglet **Sauvegardes** → restaurer un point SmartBackup™ (§ 13). |
 
 ---
 
-## 14. Le coût et la fin de la partie
+## 16. Le coût et comment arrêter de payer
 
 - **≈ 13,99 € par mois** pour la MyBox 8 (prix TTC affiché par Minestrator au 28/11/2026, à vérifier lors de la
-  commande). La partie dure 4 à 5 semaines : compte **deux mois** au plus.
+  commande). Il n'y a pas de fin de partie prévue : vous jouez aussi longtemps que vous voulez, au même prix chaque
+  mois.
 - L'abonnement se renouvelle tout seul chaque mois : pour arrêter, **annule le renouvellement automatique** dans ton
   espace client (sans frais ; le serveur reste à toi jusqu'à la fin du mois payé).
-- À la fin, si vous voulez garder le monde : arrête le serveur, puis onglet **Fichiers** → coche le dossier `world`
-  (et `plugins`, pour garder aussi la partie LEQG) → bouton **Compresser** en bas de la page → **Créer**. Ensuite,
-  clic droit sur l'archive → **Télécharger**.
+- Avant d'arrêter, si vous voulez garder le monde : arrête le serveur, puis onglet **Fichiers** → coche le dossier
+  `world` (et `plugins`, pour garder aussi les réglages et les données de LEQG) → bouton **Compresser** en bas de la
+  page → **Créer**. Ensuite, clic droit sur l'archive → **Télécharger**.
 
 ---
 
 ## Ce qui a été vérifié avant de t'envoyer ce guide
 
-Le serveur de ce guide (Paper 26.3 avec Java 25, le pack LEQG, Simple Voice Chat 2.6.27 et GravesX 2026.4.9.3) est
-exactement celui qui a été testé en profondeur sur des serveurs de test, avec des joueurs simulés et un vrai client
-Minecraft 26.3. Les étapes de ce guide ont aussi été rejouées à la lettre sur un serveur qui imite celui de
-Minestrator (Paper 26.3 build 264, Java 25, un port pour le jeu et un autre pour le vocal), avec un vrai client.
-Ce qui est propre à Minestrator (les onglets du panneau, le port dédié du vocal) vient de sa documentation : je ne
-pouvais pas me connecter à ton panneau pour le vérifier moi-même.
+Le serveur de ce guide (Paper 26.3 avec Java 25, le pack LEQG 2.0.0, Simple Voice Chat 2.6.27, GravesX 2026.4.9.3,
+Chunky 1.5.66, squaremap 1.4.4 et les trois datapacks) est exactement celui qui a été testé sur des serveurs de
+test réglés comme une MyBox 8, avec des joueurs simulés et un vrai client Minecraft 26.3 : création du monde avec
+les datapacks, tableau à droite, liste des joueurs, accueil, sommeil, chat et vocal, tombes dans les trois
+dimensions, carte web dans un navigateur, pré-génération avec pause, reprise et redémarrage. Les étapes de ce guide
+ont aussi été rejouées à la lettre sur un serveur qui imite celui de Minestrator (Paper 26.3 build 264, Java 25, un
+port pour le jeu, un pour le vocal et un pour la carte), avec un vrai client. Ce qui est propre à Minestrator (les
+onglets du panneau, les ports dédiés) vient de sa documentation : je ne pouvais pas me connecter à ton panneau pour
+le vérifier moi-même.
