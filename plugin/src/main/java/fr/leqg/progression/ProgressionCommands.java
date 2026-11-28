@@ -359,7 +359,7 @@ final class ProgressionCommands {
                     target.teleport(s.spawn());
                     plugin.msg().send(target, "<gray>Bienvenue au Sanctuaire.");
                     if (target != sender) {
-                        plugin.msg().send(sender, "<green><j> a été ramené(e) au Sanctuaire.", Msg.p("j", target.getName()));
+                        plugin.msg().send(sender, "<green><j> est de retour au Sanctuaire.", Msg.p("j", target.getName()));
                         plugin.getLogger().info(target.getName() + " ramené(e) au Sanctuaire par " + sender.getName() + ".");
                     }
                 }

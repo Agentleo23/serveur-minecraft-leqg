@@ -116,7 +116,7 @@ public final class RadioItems {
         lore.add(Msg.mm("<!i><yellow>Clic droit</yellow> <gray>: allumer / éteindre"));
         lore.add(Msg.mm("<!i><yellow>Accroupi + clic droit</yellow> <gray>: changer de fréquence"));
         lore.add(Msg.mm("<!i><dark_gray>En main, tu parles dans le poste ;"));
-        lore.add(Msg.mm("<!i><dark_gray>dans ton sac, tu écoutes la fréquence."));
+        lore.add(Msg.mm("<!i><dark_gray>dans ton inventaire, tu écoutes la fréquence."));
         return lore;
     }
 

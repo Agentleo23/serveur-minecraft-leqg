@@ -142,8 +142,10 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
 
 1. **Premier démarrage** (si `!state.isSanctuaryBuilt()`) : choisir l'emplacement : en spirale autour du spawn du monde
    (pas de 16 blocs, rayon max configurable ~1500), premier chunk dont le biome calculé (`getComputedBiome` au centre,
-   y=64) est dans une liste « bon départ » (plains, sunflower_plains, forest, birch_forest, flower_forest, meadow,
-   taiga, old_growth_*_taiga, dark_forest, cherry_grove, savanna, ...) ET dont la surface n'est pas liquide.
+   y=64) est dans une liste « bon départ » de biomes BOISÉS (`chapitres.yml` > `reglages.sanctuaire.biomes-depart` :
+   forest, birch_forest, flower_forest, taiga, old_growth_*_taiga, dark_forest, cherry_grove, savanna, ... ; plains,
+   sunflower_plains et meadow sont refusés, faute d'arbres) ET dont la surface n'est pas liquide, avec du bois dans les
+   8 chunks voisins (note de l'emplacement : voir les commentaires de `chapitres.yml`).
    Centre = milieu du chunk (cx*16+8, cz*16+8). Construire le Sanctuaire (géométrie de `Sanctuary`) : aplanir/vider
    l'air au-dessus (≈10 blocs), fondations jusqu'au sol, plateforme jolie (pierre taillée, mousse, variations),
    4 piliers + lanternes, Sceau décoratif 5×5, socle + Cœur (bloc `CRYING_OBSIDIAN` conseillé),
@@ -159,7 +161,8 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    Chaque objet déposé donne des points de contribution (`state.addContribution`).
 3. **Offrandes** (`chapitres.yml`) : par chapitre : nom, sous-titre, textes d'intro (pour titres/chat), pages de
    journal, `offrandes` (nombre à remplir avant le rite), `lueurs-par-offrande`, `pool` d'objets
-   (ItemSpec + quantité de base + poids), nombre d'objets par offrande (2–4), `rite` (liste fixe) + `recompense-rite`
+   (ItemSpec + quantité de base + poids), nombre d'objets par offrande (`objets-par-offrande`, 2 à 3 dans le
+   `chapitres.yml` livré), `rite` (liste fixe) + `recompense-rite`
    (Lueurs + objets éventuels). Quantité finale = base × `state.effectiveCostMultiplier()` arrondie (≥1, et ≤ 64×? raisonnable).
    Génération sans doublon dans une même offrande. Remplir une offrande → Lueurs, son, message à tous,
    `RequestCompleteEvent`, nouvelle offrande (ou le rite quand le quota est atteint). Rite rempli → chapitre suivant.
@@ -289,7 +292,9 @@ Fichiers : `social/*.java` (et sous-packages hors `voice`), `src/main/resources/
 5. **`/mute <joueur> [minutes] [raison]`**, **`/unmute <joueur>`** (permission `leqg.moderation`) via `plugin.mutes()` :
    bloque chat ET vocal. Message au joueur concerné. `/mute` sans durée = permanent.
 6. **Transparence** (obligatoire) : à chaque connexion, message (config) : « 🎙 Vocal de proximité actif (mod Simple
-   Voice Chat). Pour la modération, le staff peut écouter les conversations. Rien n'est enregistré. » + lien guide.
+   Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. Rien n'est enregistré de ce qui se
+   dit au micro ; le chat écrit reste dans le journal du serveur. » + lien guide. (Le chat et les commandes, `/msg`
+   compris, sont écrits dans `logs/latest.log` comme sur tout serveur : ne jamais promettre que « rien » n'est gardé.)
 7. Messages de connexion/déconnexion sobres et dans le thème (optionnel, config).
 
 ## 9. Module VOICE (`fr.leqg.social.voice`) — Simple Voice Chat : radio, écoute admin, mute vocal

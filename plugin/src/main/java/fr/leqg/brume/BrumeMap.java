@@ -206,7 +206,7 @@ final class BrumeMap implements Listener {
             if (confirming) {
                 lore.add(Component.empty());
                 lore.add(line("<green><bold>Clique encore pour confirmer"));
-                lore.add(line("<gray>Coût : <yellow>1 Lueur</yellow> <dark_gray>(il vous en reste <l>)", Msg.p("l", lueurs)));
+                lore.add(line("<gray>Coût : <yellow>1 Lueur</yellow> <dark_gray>(vous en avez <l>)", Msg.p("l", lueurs)));
                 return icon(Material.LIME_DYE, "<green><bold>✔ Repousser la Brume ici ?", lore, true);
             }
             lore.add(Component.empty());

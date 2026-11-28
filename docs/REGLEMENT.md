@@ -13,7 +13,9 @@ Quelques règles simples pour que ça reste cool pour tout le monde :
   et les **talkie-walkies** permettent de se parler à distance sur une même fréquence.
 - **Pour la modération, les administrateurs peuvent écouter le vocal et lire le chat de tout le serveur**, même
   quand ils ne sont pas à côté de vous (commande `/ecoute`). C'est uniquement pour repérer les abus.
-- **Rien n'est enregistré** par le serveur : c'est de l'écoute en direct, jamais d'enregistrement.
+- **Le vocal n'est jamais enregistré** : l'écoute se fait en direct, sans enregistrement.
+- Le chat écrit, lui, est noté dans le journal du serveur, comme sur tout serveur Minecraft (messages privés
+  `/msg` compris). Seul l'admin peut lire ce journal.
 - En te connectant, tu acceptes ce fonctionnement. Si ça ne te convient pas, parles-en à un admin avant de jouer.
 
 ## 3. Jeu

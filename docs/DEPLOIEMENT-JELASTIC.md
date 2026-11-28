@@ -154,8 +154,8 @@ Ce que font les moins évidentes :
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.
 - Laissés à leur valeur par défaut : `online-mode=true` (seuls les comptes Minecraft officiels peuvent entrer) et
   `enforce-secure-profile=true` (chat « signé » par Mojang ; le chat de proximité de LEQG le respecte : il choisit
-  qui reçoit le message et ajoute `[Proche]` / `[Global]` à l'affichage). Si un joueur coche « Chat sécurisé
-  uniquement » dans ses options de chat, il verra les messages sans cette mise en forme : c'est sans gravité.
+  qui reçoit le message et ajoute `[Proche]` / `[Global]` à l'affichage). Si un joueur active « Tchat sécurisé »
+  dans ses options du tchat, il verra les messages sans cette mise en forme : c'est sans gravité.
 
 ### 3.7 Volume `/data`
 Dans **Volumes**, vérifie que `/data` est présent (Jelastic le crée automatiquement d'après l'image). C'est là que
@@ -178,7 +178,7 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    - `Done (…s)! For help, type "help"` → **le serveur est prêt** ;
    - `[voicechat] Voice chat server started at port 24454` → **le vocal est prêt**.
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
-3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Ajouter un serveur → l'IP. Tu dois voir le message
+3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Nouveau serveur → l'IP. Tu dois voir le message
    « ≈ LEQG • La Brume ≈ » et l'icône. (Ou, si tu as Python : `python3 scripts/ping-server.py TON_IP`.)
 4. **Deviens op** (une seule fois, [§ 6](#6-devenir-op-et-inscrire-les-joueurs-liste-blanche)) : tant que personne
    n'est op ni inscrit, la liste blanche refuse tout le monde, toi compris (« You are not whitelisted on this
