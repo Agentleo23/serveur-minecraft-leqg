@@ -16,7 +16,8 @@ proximité et les talkie-walkies. Le reste du jeu est 100 % vanilla.
    ou le fichier partagé sur le Discord).
 3. Dans Modrinth App : **+** (Créer une instance) → **Importer depuis un fichier** → choisis `LEQG-client.mrpack`.
    Le pack installe automatiquement Minecraft 26.3, Fabric et Simple Voice Chat.
-4. Lance l'instance **LEQG** → Multijoueur → Nouveau serveur → l'adresse donnée par l'admin.
+4. Lance l'instance **LEQG** → Multijoueur → Nouveau serveur → l'adresse donnée par l'admin (avec le port s'il
+   y en a un).
 
 (Ça marche aussi avec **Prism Launcher** : *Ajouter une instance → Importer → le fichier .mrpack*.)
 

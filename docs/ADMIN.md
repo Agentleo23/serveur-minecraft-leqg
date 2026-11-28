@@ -1,7 +1,8 @@
 # 🛠 Guide de l'admin — LEQG « La Brume »
 
 Ce guide sert pendant la partie. La mise en ligne est expliquée dans
-[DEPLOIEMENT-JELASTIC.md](DEPLOIEMENT-JELASTIC.md), et ce que savent les joueurs dans
+[DEPLOIEMENT-MINESTRATOR.md](DEPLOIEMENT-MINESTRATOR.md) (Minestrator) ou
+[DEPLOIEMENT-JELASTIC.md](DEPLOIEMENT-JELASTIC.md) (Jelastic), et ce que savent les joueurs dans
 [GUIDE-JOUEUR.md](GUIDE-JOUEUR.md) et [REGLEMENT.md](REGLEMENT.md). Le pourquoi des règles et des chiffres est
 dans [CONCEPT.md](CONCEPT.md).
 
@@ -11,6 +12,13 @@ c'est le **Web SSH** du conteneur : `rcon-cli "leqg diag"` envoie **une** comman
 `rcon-cli` tout seul ouvre une console interactive (quitter : Ctrl+D). En console, les réponses sont en texte
 simple, sans couleurs, et les noms d'objets et de biomes y restent en anglais (« Torch », « Forest ») : en jeu,
 chacun les voit dans la langue de son jeu.
+
+> **Sur Minestrator**, la console, c'est l'onglet **Console** du panneau : tape les commandes sans « / » ni
+> `rcon-cli` (`leqg diag`, `op TonPseudo`). Il n'y a pas de Web SSH : les commandes de terminal de ce guide (`diff`,
+> `bash …`, `rm`) n'y existent pas. Les fichiers (`/data/…` ici) s'ouvrent dans l'onglet **Fichiers**, depuis la
+> racine du serveur (`/data/plugins/LEQG/` devient `plugins/LEQG/`), et les sauvegardes sont celles de SmartBackup™
+> (onglet **Sauvegardes**), sans les scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh`. Le serveur y reste
+> allumé en permanence ([guide Minestrator](DEPLOIEMENT-MINESTRATOR.md)).
 
 ---
 
@@ -31,7 +39,8 @@ chacun les voit dans la langue de son jeu.
    comme joueurs actifs pendant 7 jours et augmentent les quantités. Vérifie avec `leqg info` et `leqg cout`.
 
 Pendant la partie, **tu n'as rien à faire** : le jeu avance tout seul, et la sauvegarde est automatique
-(toutes les 60 s, et à l'arrêt). Allume le serveur avant chaque session et éteins-le après.
+(toutes les 60 s, et à l'arrêt). Sur Jelastic, allume le serveur avant chaque session et éteins-le après ; sur
+Minestrator, il reste allumé.
 
 Le PvP est actif par défaut (règle de jeu de Minecraft 26.3). Pour le couper : `/gamerule pvp false`.
 
@@ -199,7 +208,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | « Le Cœur n'a pas pris mes objets » | Il faut être à moins de 6 blocs du Cœur, avec les objets dans l'inventaire ou dans la main secondaire (pas dans un sac ou une boîte ; l'armure portée n'est jamais prise). Dans la main secondaire, le bouton **Déposer** ne prend que ce qui s'empile (torches, pain…) : il y laisse un bouclier, un totem, un outil, un lit, un wagonnet, un ragoût, une boussole ou une carte, et le chat le dit au joueur ; un clic sur la ligne de l'objet dans le menu l'offre. Le Cœur ne prend **jamais** un objet usé, enchanté ou renommé, ni un objet spécial LEQG (talkie-walkie…). Pour une ligne « au choix », il garde aussi les objets précieux (pommes et carottes dorées, totem, livre enchanté…). Le joueur en est prévenu dans le chat, et le menu affiche « Gardés exprès (pas offerts) ». `leqg debug progression on` détaille chaque dépôt. |
 | Un Gardien a disparu | `leqg pnj respawn` (il réapparaît aussi tout seul quand on revient au Sanctuaire). |
 | En spectateur, le clic droit sur le Cœur n'ouvre rien | Normal : Minecraft refuse ce clic aux spectateurs. Tape `/coeur`. |
-| Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier que le port **UDP 24454** est ouvert (guide de déploiement). |
+| Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier le port **UDP** du vocal : 24454 ouvert sur Jelastic, ou, sur Minestrator, le port dédié de l'onglet **Accès** dans `plugins/voicechat/voicechat-server.properties` (guide de déploiement). |
 | Le talkie-walkie ne transmet pas | Il doit être **allumé** (clic droit) et **tenu en main** pour parler. Ceux qui écoutent doivent avoir un talkie allumé sur la **même fréquence** sur eux (inventaire, barre, main secondaire ; pas dans un coffre ou un sac). `leqg debug voice on` pour voir les transmissions. |
 | Un joueur ne retrouve pas sa tombe | Ses coordonnées sont dans son chat (« ☠ Ton équipement t'attend dans ta tombe : X …, Y …, Z … ») et dans `/graves`. Si une tombe occupait déjà l'endroit, la nouvelle est juste au-dessus de la première, ou sur un bloc voisin s'il n'y avait pas la place. Un noyé la trouve à la surface de l'eau. S'il a été tué en l'air, elle reste là où il est mort. La boussole de la tombe disparaît à moins de 15 blocs de la tombe : c'est normal. Pour aller voir : `tp <toi> <x> <y> <z>`. |
 | Ça rame | `leqg diag serveur`, puis `leqg diag perf`. Au-dessus de 50 ms par tick, le serveur ne suit plus : baisser la distance de vue (guide de déploiement). |
@@ -299,8 +308,9 @@ de déploiement.
 
 ## 6. Sauvegardes et remise à zéro
 
-- **Sauvegardes** : les scripts de sauvegarde et de restauration sont expliqués dans le guide de
-  déploiement. Fais-en une avant chaque grosse étape (Nether, Dragon).
+- **Sauvegardes** : sur Minestrator, SmartBackup™ sauvegarde tout seul (onglet **Sauvegardes**) ; sur Jelastic,
+  les scripts de sauvegarde et de restauration sont expliqués dans le guide de déploiement. Fais-en une à la main
+  avant chaque grosse étape (Nether, Dragon) : un snapshot sur Minestrator.
 - **La copie de secours** : à chaque sauvegarde, la version précédente de `data.yml` est gardée dans
   `data.yml.bak`. Si `data.yml` est illisible ou vide au démarrage (après une coupure de courant, par exemple),
   LEQG reprend automatiquement la copie. Un message rouge apparaît dans la console et un avertissement dans
@@ -319,7 +329,7 @@ de déploiement.
   prêt, en MODE SÉCURITÉ : data.yml n'a pas été lu (chapitre, chunks libérés et Lueurs inconnus, voir leqg diag
   partie). » au lieu d'un chapitre 1 et de 0 Lueur.
   Répare `data.yml` (la copie abîmée est dans `data.yml.illisible-<date>`) ou restaure une sauvegarde
-  (`bash /data/leqg-restauration.sh`), puis redémarre.
+  (SmartBackup™ sur Minestrator, `bash /data/leqg-restauration.sh` sur Jelastic), puis redémarre.
   Un `data.yml.bak` lisible remis en place pendant que le serveur tourne est repris au prochain démarrage. Pour
   repartir de zéro sans réparer : arrête le serveur, renomme `data.yml` et `data.yml.bak` (par exemple en
   `data.yml.ancien` et `data.yml.bak.ancien`), puis redémarre : une nouvelle partie commence. LEQG ne connaît plus
