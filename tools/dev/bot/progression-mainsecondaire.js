@@ -1,7 +1,8 @@
 // Main secondaire (module progression + livraisons de quêtes) : ce que le joueur tient dans sa seconde main est
 // compté (« Sur toi ») et pris par « Déposer », après l'inventaire, sans jamais prendre ce qui est protégé
 // (talkie-walkie, objet renommé, bouclier usé, trésor sur une ligne « au choix ») ; l'armure n'est jamais prise.
-// Aussi : une livraison de torches à Elya depuis la main secondaire.
+// « Déposer » laisse aussi l'équipement tenu en main secondaire (un bouclier neuf, sur une ligne de boucliers), et le
+// dit ; un clic sur la ligne du bouclier le prend. Aussi : une livraison de torches à Elya depuis la main secondaire.
 // À lancer sur n'importe quel monde (le scénario change de chapitre par RCON et revient au chapitre I).
 // Usage : PORT=25682 RCON=25782 node progression-mainsecondaire.js
 const L = require('./brume-lib');
@@ -192,6 +193,43 @@ function rerollUntil (pred, tries = 60) {
     check('bouclier usé en main secondaire : il reste', offHand(bot).name === 'shield' && l3.done === 1, `${l3.done}/${l3.req}, ${last(bot)}`);
     check('le bouclier neuf de l\'inventaire est pris', bot.inventory.items().filter((i) => i.name === 'shield').length === 0);
     check('message : « Gardés exprès … 1 usé »', bot.inbox.some((x) => /Gardés exprès/.test(x) && /1 usé/.test(x)), last(bot));
+  }
+
+  // 5 bis) bouclier NEUF tenu en main secondaire (ligne SHIELD) : c'est l'équipement du joueur, « Déposer » le laisse
+  //        (et le dit) ; un clic sur la ligne du bouclier, lui, le prend
+  rcon(`clear ${NAME}`);
+  const freshShield = rerollUntil((l) => l.spec === 'SHIELD' && l.done === 0, 150);
+  check('chapitre II : une ligne de boucliers pas encore entamée', !!freshShield);
+  if (freshShield) {
+    rcon(`item replace entity ${NAME} weapon.offhand with minecraft:shield`);
+    await sleep(800);
+    w = await openCoeur(bot, coeur);
+    s = w ? slotOf(w, 'shield') : undefined;
+    check('menu : « Sur toi : 1 » (le bouclier tenu compte pour sa ligne)', s !== undefined && /Sur toi : 1\b/.test(lore(w.slots[s])) &&
+      /Clic : déposer seulement cet objet/.test(lore(w.slots[s])), s !== undefined ? lore(w.slots[s]) : 'pas de ligne bouclier');
+    const button = w ? lore(w.slots[40]) : '';
+    check('bouton « Déposer » : inventaire et main secondaire, sauf l\'équipement', /main \| secondaire \(sauf ton équipement\)/.test(button), button);
+    if (w) bot.closeWindow(w);
+    await deposit(bot, coeur, 40);
+    let l4 = line('SHIELD');
+    check('« Déposer » laisse le bouclier neuf de la main secondaire', l4.done === 0 && offHand(bot).name === 'shield',
+      `${l4.done}/${l4.req}, main secondaire ${JSON.stringify(offHand(bot))} ; ${last(bot)}`);
+    check('message : l\'équipement reste, clic sur sa ligne pour l\'offrir', bot.inbox.some((x) => /Ton équipement en main secondaire/.test(x) &&
+      /Shield|Bouclier/.test(x) && /clique sur sa ligne/.test(x)), last(bot));
+    check('pas de « Tu n\'as rien sur toi » (il a bien un bouclier)', !bot.inbox.some((x) => /Tu n'as rien sur toi/.test(x)), last(bot));
+    w = await openCoeur(bot, coeur);
+    s = w ? slotOf(w, 'shield') : undefined;
+    if (w && s !== undefined) {
+      bot.inbox.length = 0;
+      await bot.clickWindow(s, 0, 0); // « déposer seulement cet objet »
+      await sleep(1200);
+      if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
+      await sleep(400);
+    }
+    l4 = line('SHIELD');
+    check('clic sur la ligne du bouclier : le bouclier de la main secondaire est pris', l4.done === 1 && offHand(bot).name === 'air',
+      `${l4.done}/${l4.req}, main secondaire ${JSON.stringify(offHand(bot))} ; ${last(bot)}`);
+    check('message : offrande acceptée (1 bouclier)', bot.inbox.some((x) => /accepte ton offrande/.test(x) && /1 × (Shield|Bouclier)/.test(x)), last(bot));
   }
 
   // 6) trésor sur une ligne « au choix » : pomme dorée en main secondaire, jamais offerte comme « nourriture »
