@@ -189,5 +189,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         if not n.endswith("/"):
             print(f"   {z.getinfo(n).file_size:>9}  {n}")
 PY
+# Le zip doit correspondre à son leqg-pack.txt (chaque fichier noté, avec son empreinte). Sinon, il ne doit pas
+# être publié : scripts/compare-packs.py ne pourrait plus le comparer au pack publié (code 2).
+python3 -I "$LEQG_ROOT/scripts/compare-packs.py" --check "$OUTPUT" || exit 1
 SHA1="$(sha1sum "$OUTPUT" | cut -d' ' -f1)"
 echo "✔ Pack serveur : ${OUTPUT#"$LEQG_ROOT"/} ($(du -h "$OUTPUT" | cut -f1), SHA-1 $SHA1)"

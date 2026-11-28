@@ -489,8 +489,8 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 | `dist/leqg-server-pack.zip` | Le pack serveur publié (téléchargé par `GENERIC_PACK`). |
 | `dist/LEQG-client.mrpack` | Le pack joueur (Minecraft 26.3 + Fabric Loader + Simple Voice Chat). |
 | `scripts/build.sh` | Compile le plugin (Maven, Java 25). |
-| `scripts/build-pack.sh` | Compile + fabrique `dist/leqg-server-pack.zip` (mêmes sources → même contenu ; seule la ligne « Pack construit le … » de `leqg-pack.txt`, avec la date et le commit, change). |
-| `scripts/compare-packs.py` | Compare deux packs serveur sans leur date de construction (utilisé par la CI et par « Publier les packs », qui garde le pack publié s'il ne diffère que par sa date). |
+| `scripts/build-pack.sh` | Compile + fabrique `dist/leqg-server-pack.zip` (mêmes sources → même contenu ; seule la ligne « Pack construit le … » de `leqg-pack.txt`, avec la date et le commit, change) et vérifie que le zip correspond à la liste d'empreintes de son `leqg-pack.txt`. |
+| `scripts/compare-packs.py` | Compare deux packs serveur sans leur date de construction : fichiers, noms et droits, après avoir vérifié chaque zip contre son `leqg-pack.txt` (utilisé par la CI et par « Publier les packs », qui garde le pack publié s'il ne diffère que par sa date). |
 | `scripts/build-mrpack.py` | Fabrique et vérifie `dist/LEQG-client.mrpack` (empreintes SHA-1/SHA-512 contrôlées). |
 | `scripts/check-config.py` | Vérifie la cohérence de tout ce qui précède (lancé par la CI). |
 | `scripts/ping-server.py` | Teste qu'un serveur répond (comme la liste des serveurs du jeu). |
