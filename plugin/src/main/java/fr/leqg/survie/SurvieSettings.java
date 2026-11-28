@@ -48,7 +48,7 @@ public record SurvieSettings(List<String> worlds, Sidebar sidebar, TabList tabLi
             "");
     static final List<String> DEF_FIRST = List.of(
             "<gold>Bienvenue au QG, <white><joueur></white> !</gold> <gray>Ici, c’est une survie entre potes : explore,"
-                    + " construis, et entraidez-vous.",
+                    + " construis et entraidez-vous.",
             "<gray>💬 Pour parler : le chat est de proximité (les joueurs à moins de <white><rayon> blocs</white> te lisent) ;"
                     + " commence par <white><prefixe></white> pour que tout le monde te lise. Le <white>talkie-walkie</white>"
                     + " (recette à l’établi, <white>/radio</white>) porte ta voix au loin.",
