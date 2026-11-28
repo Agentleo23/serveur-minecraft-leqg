@@ -1,32 +1,28 @@
 package fr.leqg;
 
-import fr.leqg.brume.BrumeModule;
 import fr.leqg.core.ActionBars;
-import fr.leqg.core.Bypass;
-import fr.leqg.core.BrumeService;
 import fr.leqg.core.ConfigFiles;
 import fr.leqg.core.Debug;
 import fr.leqg.core.GameState;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
-import fr.leqg.core.Sanctuary;
 import fr.leqg.core.SpyService;
+import fr.leqg.core.TextUtil;
 import fr.leqg.core.command.AdminCommand;
 import fr.leqg.core.command.CoreSubcommands;
 import fr.leqg.core.command.DiagSubcommands;
-import fr.leqg.monde.MondeModule;
-import fr.leqg.progression.ProgressionModule;
 import fr.leqg.social.ChatModule;
 import fr.leqg.social.voice.VoiceModule;
+import fr.leqg.survie.SurvieModule;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -40,11 +36,9 @@ import java.util.Map;
 import java.util.logging.Level;
 
 /**
- * Point d'entrée du plugin LEQG.
+ * Point d'entrée du plugin LEQG (édition « LEQG — Survie »).
  *
- * <p>Ordre d'activation des modules (important : la progression construit le
- * Sanctuaire avant que les autres modules ne s'en servent) :
- * progression → brume → monde → chat → voice.</p>
+ * <p>Ordre d'activation des modules : survie → chat → voice. Un module en erreur n'empêche pas les autres.</p>
  */
 public final class LeqgPlugin extends JavaPlugin implements Listener {
 
@@ -52,11 +46,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     private Msg msg;
     private GameState state;
-    private BrumeService brume;
-    private Sanctuary sanctuary;
     private SpyService spy;
     private MuteService mutes;
-    private Bypass bypass;
     private Debug debug;
     private ConfigFiles configFiles;
     private YamlConfiguration coreConfig;
@@ -65,9 +56,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private BukkitTask autosaveTask;
     private long autosaveSeconds;
 
-    private ProgressionModule progressionModule;
-    private BrumeModule brumeModule;
-    private MondeModule mondeModule;
+    private SurvieModule survieModule;
     private ChatModule chatModule;
     private VoiceModule voiceModule;
 
@@ -91,31 +80,24 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         this.msg = new Msg(this);
         this.state = new GameState(this, new File(getDataFolder(), "data.yml"));
         this.state.load();
-        this.brume = new BrumeService(this);
-        this.sanctuary = new Sanctuary(this);
         this.spy = new SpyService();
         this.mutes = new MuteService(this);
-        this.bypass = new Bypass();
         this.adminCommand = new AdminCommand(this);
         CoreSubcommands.registerAll(this, adminCommand);
         DiagSubcommands.registerAll(this, adminCommand);
 
         getServer().getPluginManager().registerEvents(this, this);
 
-        this.progressionModule = new ProgressionModule(this);
-        this.brumeModule = new BrumeModule(this);
-        this.mondeModule = new MondeModule(this);
+        this.survieModule = new SurvieModule(this);
         this.chatModule = new ChatModule(this);
         this.voiceModule = new VoiceModule(this);
-        modules.add(progressionModule);
-        modules.add(brumeModule);
-        modules.add(mondeModule);
+        modules.add(survieModule);
         modules.add(chatModule);
         modules.add(voiceModule);
 
         for (Module module : modules) {
             if (state.isLoadFailed()) {
-                // mode sécurité : sans état fiable, aucun module ne doit toucher au monde (Sanctuaire reconstruit...)
+                // mode sécurité : sans état fiable, aucun module ne démarre (rien ne doit écraser data.yml)
                 moduleStatus.put(module.id(), false);
                 moduleErrors.put(module.id(), "non démarré : data.yml illisible (mode sécurité)");
                 continue;
@@ -141,12 +123,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
         scheduleAutosave();
 
-        // en mode sécurité, chapitre, chunks et Lueurs seraient des valeurs par défaut : ne pas les donner pour vrais
-        getLogger().info(state.isLoadFailed()
-                ? "LEQG prêt, en MODE SÉCURITÉ : data.yml n'a pas été lu (chapitre, chunks libérés et Lueurs inconnus,"
-                + " voir leqg diag partie)."
-                : "LEQG prêt — chapitre " + state.getChapter() + ", chunks libérés de la Brume : " + brume.unlockedCount()
-                + ", Lueurs en réserve : " + state.getLueurs() + ".");
+        // en mode sécurité, mutes et réglages des joueurs sont des valeurs par défaut : ne pas les donner pour vrais
+        getLogger().info(state.isLoadFailed() ? safeModeReadyLine() : readyLine(getPluginMeta().getVersion(), activeModules()));
     }
 
     @Override
@@ -170,6 +148,29 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
             state.save(true);
         }
         instance = null;
+    }
+
+    /** Modules démarrés, dans l'ordre d'activation. */
+    private List<String> activeModules() {
+        List<String> out = new ArrayList<>();
+        moduleStatus.forEach((id, ok) -> {
+            if (ok) {
+                out.add(id);
+            }
+        });
+        return out;
+    }
+
+    /** Ligne de la console à la fin du démarrage (logique pure, testée). */
+    static String readyLine(String version, List<String> active) {
+        return "LEQG " + version + " prêt (édition Survie) — " + (active.isEmpty() ? "aucun module actif."
+                : TextUtil.plural(active.size(), "module actif", "modules actifs") + " : " + String.join(", ", active) + ".");
+    }
+
+    /** Ligne de la console à la fin d'un démarrage en mode sécurité (data.yml et data.yml.bak illisibles). */
+    static String safeModeReadyLine() {
+        return "LEQG prêt, en MODE SÉCURITÉ : data.yml n'a pas été lu (mutes et réglages des joueurs inconnus, modules"
+                + " arrêtés, voir leqg diag partie).";
     }
 
     /** Au revoir par défaut (config.yml, « message-arret »). */
@@ -254,7 +255,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     }
 
     /**
-     * Charge (et crée si absent) un fichier de configuration de module, par ex. "brume.yml".
+     * Charge (et crée si absent) un fichier de configuration de module, par ex. "survie.yml".
      * Les valeurs par défaut du fichier embarqué dans le jar sont utilisées pour toute clé manquante ;
      * si le fichier a une erreur de syntaxe YAML, tout son contenu embarqué est utilisé (avertissement en
      * français avec la ligne fautive, visible aussi dans {@code /leqg diag}). Ne lève jamais d'exception.
@@ -288,15 +289,15 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     }
 
     /**
-     * Mode sécurité (data.yml illisible) : seuls les opérateurs restent, pour réparer sans que la partie ne
-     * continue sans Brume ni sauvegarde. (Vérifié à la connexion, sur le thread principal.)
+     * Mode sécurité (data.yml illisible) : seuls les opérateurs restent, pour réparer sans que le serveur ne tourne
+     * sans mutes ni sauvegarde. (Vérifié à la connexion, sur le thread principal.)
      */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
         Player p = event.getPlayer();
         if (state.isLoadFailed()) {
             if (!p.isOp()) {
-                p.kick(Msg.mm("<gold>LEQG est en maintenance</gold><newline><gray>La sauvegarde de la partie doit être"
+                p.kick(Msg.mm("<gold>LEQG est en maintenance</gold><newline><gray>La sauvegarde du serveur doit être"
                         + " réparée par l'admin. Reviens un peu plus tard !"));
                 return;
             }
@@ -309,7 +310,6 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         state.touchPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
-        bypass.clear(event.getPlayer().getUniqueId());
         ActionBars.shared().forget(event.getPlayer().getUniqueId());
     }
 
@@ -317,19 +317,14 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     public Msg msg() { return msg; }
     public GameState state() { return state; }
-    public BrumeService brume() { return brume; }
-    public Sanctuary sanctuary() { return sanctuary; }
     public SpyService spy() { return spy; }
     public MuteService mutes() { return mutes; }
-    public Bypass bypass() { return bypass; }
     public Debug debug() { return debug; }
     public AdminCommand adminCommand() { return adminCommand; }
 
     // ── Accès aux modules ─────────────────────────────────────────
 
-    public ProgressionModule progression() { return progressionModule; }
-    public BrumeModule brumeModule() { return brumeModule; }
-    public MondeModule monde() { return mondeModule; }
+    public SurvieModule survie() { return survieModule; }
     public ChatModule chat() { return chatModule; }
     public VoiceModule voice() { return voiceModule; }
 

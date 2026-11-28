@@ -53,7 +53,7 @@ messages:
   # Reçu au moment du mute. Balises : <par>, <duree> (« pour 10 min » / « jusqu’à nouvel ordre »), <raison>.
   mute-recu: "<red>🔇 <par> t’a rendu muet (chat et vocal) <duree>.</red><raison> <gray>Pas de panique : on en reparle à tête reposée ✌</gray>"
   # Fin du mute (expiré ou /unmute).
-  mute-fin: "<green>🔊 Tu peux de nouveau parler (chat et vocal). Content de t’entendre à nouveau, Éveillé !"
+  mute-fin: "<green>🔊 Tu peux de nouveau parler (chat et vocal). Content de t’entendre à nouveau !"
 
 ecoute:
   # Garder le mode écoute d'un admin qui se déconnecte puis revient (jusqu'au prochain redémarrage).
@@ -61,7 +61,7 @@ ecoute:
   garder-a-la-reconnexion: false
   # Indicateur dans la barre d'action des admins en écoute (« 🎧 Écoute … | 🎙 qui parle »).
   # Quelqu'un qui se met à parler (ou se tait) s'affiche tout de suite. Priorité la plus basse : il ne
-  # remplace jamais un message plus important (avertissement de la Brume, quête, talkie-walkie, rappel de mute…)
+  # remplace jamais un message plus important (talkie-walkie, rappel de mute…)
   # avant ~3 s.
   indicateur:
     actif: true
@@ -101,7 +101,7 @@ filtre:
   # Alerte. Balises : <joueur>, <original>, <mots>.
   alerte: "<red>⚠ Filtre</red> <dark_gray>»</dark_gray> <white><joueur></white> <gray>: « <original> »</gray> <dark_gray>(<mots>)</dark_gray>"
   # Message à l'auteur quand action = bloquer.
-  bloque: "<red>Ton message n’est pas parti : il contient un mot interdit.</red> <gray>On reste cool entre Éveillés 😉"
+  bloque: "<red>Ton message n’est pas parti : il contient un mot interdit.</red> <gray>On reste cool entre potes 😉"
   # Mots TOUJOURS autorisés. Ils sont comparés AVANT la réduction des lettres répétées, ce qui règle
   # les collisions : « cône » et « conne » donnent tous deux « cone » une fois réduits, « Niger » (le
   # pays) et « nigger » donnent « niger », « fagot » (de bois) et « faggot » donnent « fagot ».
@@ -219,6 +219,6 @@ connexion:
   # false = messages vanilla (« X a rejoint la partie » en jaune).
   active: true
   # Balise : <joueur>. Mettre "" pour ne rien afficher.
-  arrivee: "<dark_gray>[<green>+</green>]</dark_gray> <gray><joueur> émerge de la Brume.</gray>"
-  premiere-arrivee: "<dark_gray>[<gold>✦</gold>]</dark_gray> <yellow>Un nouvel Éveillé ouvre les yeux au Sanctuaire : <white><joueur></white> ! Bienvenue parmi nous !</yellow>"
-  depart: "<dark_gray>[<red>-</red>]</dark_gray> <gray><joueur> s’efface dans la Brume.</gray>"
+  arrivee: "<dark_gray>[<green>+</green>]</dark_gray> <gray><joueur> rejoint le QG.</gray>"
+  premiere-arrivee: "<dark_gray>[<gold>✦</gold>]</dark_gray> <yellow>Première venue au QG pour <white><joueur></white> : bienvenue parmi nous !</yellow>"
+  depart: "<dark_gray>[<red>-</red>]</dark_gray> <gray><joueur> quitte le QG.</gray>"

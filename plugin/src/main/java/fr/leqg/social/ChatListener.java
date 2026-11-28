@@ -2,6 +2,7 @@ package fr.leqg.social;
 
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
@@ -97,7 +98,7 @@ final class ChatListener implements Listener {
             module.nobodyHears(id);
         }
         plugin.debug().log("chat", () -> name + (global ? " [global]" : " [proche]") + " → "
-                + fr.leqg.progression.TextUtil.count(routing.hearers(), "lecteur", "lecteurs") + ", " + routing.spies() + " en écoute" + (serverLine ? " (ligne du serveur)" : ""));
+                + TextUtil.count(routing.hearers(), "lecteur", "lecteurs") + ", " + routing.spies() + " en écoute" + (serverLine ? " (ligne du serveur)" : ""));
     }
 
     /**

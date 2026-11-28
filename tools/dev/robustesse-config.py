@@ -5,7 +5,7 @@ Usage : robustesse-config.py <dossier plugins/LEQG> <sauver|syntaxe|types|suppri
   sauver     copie les fichiers actuels dans <dossier>/.originaux (à faire une fois, AVANT d'abîmer)
   syntaxe    ajoute une erreur de syntaxe YAML (tabulation + crochet non fermé) à la fin de CHAQUE fichier
   types      met des valeurs de mauvais type / hors limites dans chaque fichier (clés listées ci-dessous)
-  supprimer  supprime les 10 fichiers
+  supprimer  supprime les 4 fichiers
   restaurer  remet les fichiers sauvegardés
 """
 import os
@@ -13,24 +13,12 @@ import re
 import shutil
 import sys
 
-FILES = ["config.yml", "chapitres.yml", "brume.yml", "pnj.yml", "quetes.yml", "marchand.yml", "coffres.yml",
-         "evenements.yml", "chat.yml", "voix.yml"]
+FILES = ["config.yml", "survie.yml", "chat.yml", "voix.yml"]
 
 # fichier -> [(clé (dernier segment, première occurrence), nouvelle valeur)]
 BAD = {
-    "config.yml": [("sauvegarde-auto-secondes", '"souvent"'), ("multiplicateur", "-5"), ("fenetre-jours", "0"),
-                   ("3", "beaucoup")],
-    "brume.yml": [("marge", '"loin"'), ("verification-ticks", "-5"), ("poussee-delai-ticks", '"x"'),
-                  ("message-delai-secondes", "-3")],
-    "chapitres.yml": [("quantite", "-3"), ("poids", '"lourd"'), ("objet", '"PAS_UN_OBJET"')],
-    "pnj.yml": [("delai-repliques", '"vite"'), ("distance-regard", "-1"), ("duree-options-minutes", "-10")],
-    "quetes.yml": [("bonus-lueurs-par-chapitre", '"beaucoup"'), ("delai-nouvelle-quete", "-8"),
-                   ("memoire-repetition", "-4")],
-    "marchand.yml": [("probabilite", "7"), ("nombre-offres", '"sept"'), ("chapitre-min", "99"),
-                     ("garantie-apres-jours", "-3")],
-    "coffres.yml": [("chance", '"souvent"'), ("max-non-ouverts", "-1"), ("portee-particules", "100000")],
-    "evenements.yml": [("probabilite", "3"), ("bonus-vie", "-10"), ("multiplicateur-butin", '"double"'),
-                       ("chapitre-min", '"deux"')],
+    "config.yml": [("sauvegarde-auto-secondes", '"souvent"'), ("discord", "42"), ("message-arret", '""')],
+    "survie.yml": [("periode-ticks", "1"), ("actif", "peut-etre"), ("delai-ticks", '"vite"'), ("pourcentage", "150")],
     "chat.yml": [("rayon", "-48"), ("rappel-personne-secondes", '"x"'), ("delai-ticks", "-40")],
     "voix.yml": [("frequence-defaut", "500"), ("portee", '"infinie"'), ("fin-transmission-ms", "-1"),
                  ("delai-secondes", '"x"')],

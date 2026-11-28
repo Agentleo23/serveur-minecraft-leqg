@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Mode sécurité : « leqg brume info », « leqg chapitre »… d'un module arrêté ne répondent plus « Sous-commande
+ * Mode sécurité : « leqg chat », « leqg voix »… d'un module arrêté ne répondent plus « Sous-commande
  * inconnue ». La liste {@link AdminCommand#MODULE_SUBCOMMANDS} doit contenir exactement les sous-commandes que les
  * modules enregistrent : on les cherche dans le code source (chaque {@code new Subcommand("nom"} et chaque
  * {@code super("nom"} d'une classe qui étend Subcommand, hors du noyau).
@@ -91,8 +91,7 @@ class SousCommandesDesModulesTest {
     @Test
     void lesSousCommandesDuNoyauNeSontJamaisArretees() throws IOException {
         Set<String> core = declared(true).keySet();
-        assertTrue(core.containsAll(Set.of("info", "save", "reload", "bypass", "cout", "lueurs", "reset", "diag", "debug")),
-                core.toString());
+        assertEquals(Set.of("info", "save", "reload", "diag", "debug"), core);
         for (String c : core) {
             assertFalse(AdminCommand.MODULE_SUBCOMMANDS.containsKey(c), c);
         }
@@ -100,12 +99,12 @@ class SousCommandesDesModulesTest {
 
     @Test
     void reponseDUnModuleArreteParLeModeSecurite() {
-        String text = Msg.plain(Msg.mm(AdminCommand.stoppedModule(true), Msg.p("m", "brume")));
-        assertEquals("Mode sécurité : cette partie de LEQG est arrêtée (module brume). Répare data.yml puis redémarre le"
+        String text = Msg.plain(Msg.mm(AdminCommand.stoppedModule(true), Msg.p("m", "chat")));
+        assertEquals("Mode sécurité : cette partie de LEQG est arrêtée (module chat). Répare data.yml puis redémarre le"
                 + " serveur : voir /leqg diag partie.", text);
         assertFalse(text.contains("inconnue"), text);
-        String failed = Msg.plain(Msg.mm(AdminCommand.stoppedModule(false), Msg.p("m", "monde")));
-        assertEquals("Le module monde n'a pas démarré : cette commande est indisponible. Voir /leqg diag monde et la"
+        String failed = Msg.plain(Msg.mm(AdminCommand.stoppedModule(false), Msg.p("m", "voice")));
+        assertEquals("Le module voice n'a pas démarré : cette commande est indisponible. Voir /leqg diag voice et la"
                 + " console du démarrage.", failed);
     }
 
@@ -114,10 +113,22 @@ class SousCommandesDesModulesTest {
         // mode sécurité : aucun module démarré, aucune de leurs sous-commandes enregistrée
         List<String> all = AdminCommand.stoppedSubcommands(id -> false, Set.of("info", "diag"));
         assertEquals(new TreeSet<>(AdminCommand.MODULE_SUBCOMMANDS.keySet()).stream().toList(), all);
+        assertEquals(List.of("chat", "voix"), all);
         // tout a démarré : rien d'indisponible
         assertEquals(List.of(), AdminCommand.stoppedSubcommands(id -> true, AdminCommand.MODULE_SUBCOMMANDS.keySet()));
-        // seul le module monde a échoué
-        assertEquals(List.of("coffre", "evenement", "marchand", "pnj", "quete"),
-                AdminCommand.stoppedSubcommands(id -> !id.equals("monde"), Set.of("brume", "chapitre")));
+        // seul le module vocal a échoué
+        assertEquals(List.of("voix"), AdminCommand.stoppedSubcommands(id -> !id.equals("voice"), Set.of("chat")));
+    }
+
+    /** Les sous-commandes de « La Brume » n'existent plus : ni enregistrées, ni annoncées comme arrêtées. */
+    @Test
+    void plusDeSousCommandesDeLHistoire() throws IOException {
+        Set<String> all = new TreeSet<>(declared(true).keySet());
+        all.addAll(declared(false).keySet());
+        for (String gone : List.of("reset", "lueurs", "cout", "victoire", "chapitre", "requete", "sanctuaire", "pnj",
+                "quete", "brume", "bypass", "coffre", "marchand", "evenement")) {
+            assertFalse(all.contains(gone), gone);
+            assertFalse(AdminCommand.MODULE_SUBCOMMANDS.containsKey(gone), gone);
+        }
     }
 }

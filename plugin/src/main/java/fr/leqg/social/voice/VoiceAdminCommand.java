@@ -2,6 +2,7 @@ package fr.leqg.social.voice;
 
 import fr.leqg.core.Msg;
 import fr.leqg.core.SpyService;
+import fr.leqg.core.TextUtil;
 import fr.leqg.core.command.LeqgCommand;
 import fr.leqg.core.command.Subcommand;
 import fr.leqg.social.voice.VoiceSnapshot.PlayerVoiceState;
@@ -93,7 +94,7 @@ final class VoiceAdminCommand extends Subcommand {
         }
         msg.raw(sender, " <gray>Joueurs : <white><n></white> en ligne — <green><c></green> <cw> au vocal, <red><m></red> sans le mod",
                 Msg.p("n", Bukkit.getOnlinePlayers().size()), Msg.p("c", connected),
-                Msg.p("cw", fr.leqg.progression.TextUtil.plural(connected, "connecté", "connectés")), Msg.p("m", noMod));
+                Msg.p("cw", TextUtil.plural(connected, "connecté", "connectés")), Msg.p("m", noMod));
         lines.forEach(sender::sendMessage);
 
         // radios (d'après l'instantané)
@@ -118,7 +119,7 @@ final class VoiceAdminCommand extends Subcommand {
             tx.forEach((id, f) -> {
                 PlayerVoiceState s = snap.get(id);
                 sb.append(s == null ? id.toString().substring(0, 8) : s.name()).append(" → ").append(f)
-                        .append(" (").append(fr.leqg.progression.TextUtil.count(module.context().transmissions().receiverCount(id), "auditeur", "auditeurs"))
+                        .append(" (").append(TextUtil.count(module.context().transmissions().receiverCount(id), "auditeur", "auditeurs"))
                         .append(")  ");
             });
             msg.raw(sender, " <gray>Transmissions en cours : <aqua><t>", Msg.p("t", sb.toString().trim()));

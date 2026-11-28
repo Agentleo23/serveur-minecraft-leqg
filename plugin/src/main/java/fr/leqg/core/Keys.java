@@ -8,15 +8,13 @@ import org.bukkit.persistence.PersistentDataType;
 /**
  * Clés de PersistentDataContainer partagées. Les modules créent leurs propres clés avec {@link #of(String)}.
  *
- * <p>Règle : TOUT objet spécial créé par LEQG (radio, journal, page perdue, récompense...) porte
- * {@link #CUSTOM_ITEM} = 1, pour qu'il ne soit jamais accepté comme offrande ou ingrédient.</p>
+ * <p>Règle : TOUT objet spécial créé par LEQG (le talkie-walkie...) porte {@link #CUSTOM_ITEM} = 1, pour qu'il ne
+ * soit jamais pris pour un objet ordinaire (ingrédient d'une recette vanilla...).</p>
  */
 public final class Keys {
 
     /** Marqueur d'objet spécial LEQG (byte 1). */
     public static final NamespacedKey CUSTOM_ITEM = of("custom");
-    /** Marqueur d'entité gérée par LEQG (string = rôle, ex. "pnj:oracle", "affichage:coeur"). */
-    public static final NamespacedKey ENTITY_ROLE = of("role");
 
     private Keys() {
     }

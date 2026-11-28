@@ -1,19 +1,19 @@
 // Priorité des barres d'action (noyau, fr.leqg.core.ActionBars) mesurée EN JEU.
-// Un admin (op) en /ecoute marche dans la Brume pendant qu'un autre joueur parle au micro (faux client SVC).
+// Un admin (op) en /ecoute allume et éteint son talkie-walkie (message réservé 2,5 s dans la barre d'action) pendant
+// qu'un autre joueur parle au micro (faux client SVC).
 //  A. sans autre message : l'indicateur montre vite qui commence / arrête de parler ;
-//  B. Brume seule : l'indicateur ne revient pas avant 2,5 s après le dernier message de la Brume ;
-//  C. Brume + quelqu'un qui parle (l'indicateur change de contenu) : même règle.
-// Usage : PORT=25661 RCON=25761 node noyau-barres.js <x-bord-est> <z> <y-sol> <fichier-trames-opus>
-//   x-bord-est = première colonne de blocs DANS la Brume à l'est (zone libre à l'ouest), z = rangée de test.
+//  B. talkie-walkie seul : l'indicateur ne revient pas avant ~2,5 s après le dernier message du talkie ;
+//  C. talkie-walkie + quelqu'un qui parle (l'indicateur change de contenu) : même règle.
+// Usage : PORT=25681 RCON=25781 node noyau-barres.js <fichier-trames-opus>
+//   (trames : voice-e2e/build.sh puis « OpusTool gen <fichier> 100 », voir docs/dev/TESTING.md)
 const fs = require('fs');
-const L = require('./brume-lib');
+const L = require('./bot-lib');
 const { SvcClient } = require('./svc-client');
-const { rcon, check, createBot, waitSpawn, sleep, Vec3 } = L;
+const { rcon, check, createBot, waitSpawn, sleep } = L;
 
-const EDGE = parseInt(process.argv[2] || '-480');
-const Z = parseInt(process.argv[3] || '200');
-const Y = parseInt(process.argv[4] || '72');
-const FRAMES = process.argv[5];
+const FRAMES = process.argv[2];
+/** Durée de réservation de la barre par un message du talkie-walkie (VoiceModule.RADIO_HOLD_MS). */
+const HOLD = 2500;
 const ADMIN = 'AdminBarres';
 const TALK = 'Bavard';
 
@@ -28,7 +28,7 @@ function readFrames (file) {
 
 const log = [];
 let t0 = Date.now();
-const isBrume = (m) => /Brume/.test(m) && !/coute/.test(m);
+const isRadio = (m) => /Talkie-walkie/.test(m) && !/coute/.test(m);
 const isIndicator = (m) => /coute/.test(m);
 const fmt = (e) => `+${e.t - t0}ms ${e.m.slice(0, 60)}`;
 
@@ -44,25 +44,22 @@ async function talk (svc, frames, ms, seq) {
   return seq;
 }
 
-/** Pour chaque indicateur reçu : temps écoulé depuis le dernier message de la Brume (null si aucun avant). */
+/** Pour chaque indicateur reçu : temps écoulé depuis le dernier message du talkie (null si aucun avant). */
 function indicatorGaps (entries) {
   const gaps = [];
-  let lastBrume = null;
+  let lastRadio = null;
   for (const e of entries) {
-    if (isBrume(e.m)) lastBrume = e.t;
-    else if (isIndicator(e.m) && lastBrume !== null) gaps.push({ gap: e.t - lastBrume, e });
+    if (isRadio(e.m)) lastRadio = e.t;
+    else if (isIndicator(e.m) && lastRadio !== null) gaps.push({ gap: e.t - lastRadio, e });
   }
   return gaps;
 }
 
-async function walkEast (bot, ms) {
-  const target = new Vec3(EDGE + 40, Y + 1.6, Z + 0.5);
-  await bot.lookAt(target, true);
-  bot.setControlState('forward', true);
-  bot.setControlState('sprint', true);
-  const end = Date.now() + ms;
-  while (Date.now() < end) { await bot.lookAt(target, true); await sleep(50) }
-  bot.clearControlStates();
+/** Allume puis éteint le talkie-walkie (deux messages de barre d'action, à ms d'écart). */
+async function toggleRadio (bot, ms) {
+  bot.chat('/radio on');
+  await sleep(ms);
+  bot.chat('/radio off');
 }
 
 (async () => {
@@ -77,15 +74,12 @@ async function walkEast (bot, ms) {
       log.push({ t: Date.now(), m: ChatMessage.fromNotch(d.text).toString() });
     } catch (e) { log.push({ t: Date.now(), m: '?' }) }
   });
-  // piste d'essai : sol de grès de part et d'autre du bord est, air au-dessus
-  rcon(`fill ${EDGE - 14} ${Y} ${Z - 2} ${EDGE + 12} ${Y} ${Z + 2} minecraft:sandstone`,
-    `fill ${EDGE - 14} ${Y + 1} ${Z - 2} ${EDGE + 12} ${Y + 6} ${Z + 2} minecraft:air`,
-    `op ${ADMIN}`, `gamemode survival ${ADMIN}`, `gamemode survival ${TALK}`,
-    `effect give ${ADMIN} minecraft:resistance infinite 255 true`, `effect give ${ADMIN} minecraft:saturation infinite 255 true`,
-    `tp ${TALK} ${EDGE - 20} ${Y + 1} ${Z + 6}`);
-  const startX = EDGE - 10.5;
-  rcon(`tp ${ADMIN} ${startX} ${Y + 1} ${Z + 0.5} -90 0`);
+  rcon(`op ${ADMIN}`, `gamemode creative ${ADMIN}`, `gamemode creative ${TALK}`, `clear ${ADMIN}`,
+    `radio donner ${ADMIN} 3`);
   await sleep(1500);
+  const radio = admin.inventory.items().find((i) => i.name === 'echo_shard');
+  if (radio) await admin.equip(radio, 'hand');
+  await sleep(800);
 
   const frames = readFrames(FRAMES);
   const svc = new SvcClient(talker, { log: (m) => { if (process.env.VERBOSE) console.log('  [svc] ' + m) } });
@@ -114,36 +108,35 @@ async function walkEast (bot, ms) {
   check('A : son nom disparaît vite quand il se tait (≤ 1200 ms)', backQuiet && backQuiet.t - tStop <= 1200,
     backQuiet ? `${backQuiet.t - tStop} ms` : 'jamais');
 
-  // ── B. Brume seule ──
+  // ── B. talkie-walkie seul ──
   t0 = Date.now();
   const b0 = log.length;
-  await walkEast(admin, 2500);
+  await toggleRadio(admin, 1200);
   await sleep(6000);
   const phaseB = log.slice(b0);
   console.log('   B : ' + phaseB.map(fmt).join(' || '));
   const gapsB = indicatorGaps(phaseB);
-  check('B : un message de la Brume s\'affiche', phaseB.some((e) => isBrume(e.m)));
-  check('B : l\'indicateur ne revient jamais moins de 2,5 s après un message de la Brume',
-    gapsB.length > 0 && gapsB.every((g) => g.gap >= 2500), gapsB.map((g) => g.gap + ' ms').join(', ') || 'pas revenu');
-  check('B : puis l\'indicateur revient (≤ 3,6 s après le dernier message de la Brume)',
+  check('B : un message du talkie-walkie s\'affiche', phaseB.some((e) => isRadio(e.m)));
+  check(`B : l'indicateur ne revient jamais avant la fin de la réservation (${HOLD} ms, à 200 ms près)`,
+    gapsB.length > 0 && gapsB.every((g) => g.gap >= HOLD - 200), gapsB.map((g) => g.gap + ' ms').join(', ') || 'pas revenu');
+  check('B : puis l\'indicateur revient (≤ 3,6 s après le dernier message du talkie)',
     gapsB.length > 0 && gapsB[0].gap <= 3600, gapsB.length ? gapsB[0].gap + ' ms' : 'pas revenu');
 
-  // ── C. Brume + quelqu'un qui parle (le contenu de l'indicateur change pendant le message) ──
-  rcon(`tp ${ADMIN} ${startX} ${Y + 1} ${Z + 0.5} -90 0`);
-  await sleep(4000);
+  // ── C. talkie-walkie + quelqu'un qui parle (le contenu de l'indicateur change pendant le message) ──
+  await sleep(2000);
   t0 = Date.now();
   const c0 = log.length;
-  const walking = walkEast(admin, 2500);
-  await sleep(600);
-  seq = await talk(svc, frames, 2000, seq); // il commence à parler pendant que la Brume s'affiche
-  await walking;
+  const toggling = toggleRadio(admin, 1200);
+  await sleep(300);
+  seq = await talk(svc, frames, 2000, seq); // il commence à parler pendant que le message du talkie s'affiche
+  await toggling;
   await sleep(5000);
   const phaseC = log.slice(c0);
   console.log('   C : ' + phaseC.map(fmt).join(' || '));
   const gapsC = indicatorGaps(phaseC);
-  check('C : un message de la Brume s\'affiche', phaseC.some((e) => isBrume(e.m)));
-  check('C : même quand l\'indicateur change (🎙), il attend 2,5 s après la Brume',
-    gapsC.length > 0 && gapsC.every((g) => g.gap >= 2500), gapsC.map((g) => g.gap + ' ms').join(', ') || 'pas revenu');
+  check('C : un message du talkie-walkie s\'affiche', phaseC.some((e) => isRadio(e.m)));
+  check(`C : même quand l'indicateur change (🎙), il attend la fin de la réservation (${HOLD} ms, à 200 ms près)`,
+    gapsC.length > 0 && gapsC.every((g) => g.gap >= HOLD - 200), gapsC.map((g) => g.gap + ' ms').join(', ') || 'pas revenu');
 
   admin.chat('/ecoute off');
   await sleep(500);

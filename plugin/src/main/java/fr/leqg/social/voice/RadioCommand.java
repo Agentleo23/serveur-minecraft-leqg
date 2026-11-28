@@ -71,7 +71,7 @@ final class RadioCommand extends LeqgCommand {
 
     private void help(CommandSender sender) {
         var msg = module.msg();
-        msg.send(sender, "<aqua><b>📻 Talkie-walkie</b></aqua> <gray>— une voix qui traverse la Brume");
+        msg.send(sender, "<aqua><b>📻 Talkie-walkie</b></aqua> <gray>— une voix qui porte loin");
         msg.raw(sender, " <yellow>Clic droit</yellow> <gray>avec le poste : allumer / éteindre");
         msg.raw(sender, " <yellow>Accroupi + clic droit</yellow> <gray>: menu de fréquence");
         msg.raw(sender, " <yellow>/radio on</yellow><gray>, </gray><yellow>/radio off</yellow><gray>, </gray><yellow>/radio freq 7</yellow><gray>, </gray><yellow>/radio menu</yellow>");

@@ -162,7 +162,7 @@ async function main(rcon) {
       lines(bots[n], t0).filter((l) => l.includes('🎙') || l.includes('💬')).join(' / '));
   }
   check('message d\'arrivée de Proche2 vu par Proche1',
-    has(bots.Proche1, /(ouvre les yeux au Sanctuaire : Proche2|Proche2 émerge de la Brume)/, tJoin2), lines(bots.Proche1, tJoin2).slice(0, 3).join(' / '));
+    has(bots.Proche1, /(Première venue au QG pour Proche2|Proche2 rejoint le QG)/, tJoin2), lines(bots.Proche1, tJoin2).slice(0, 3).join(' / '));
   check('message vanilla « a rejoint la partie » remplacé', !has(bots.Proche1, /joined the game|a rejoint/, tJoin2));
 
   // ── Placement : deux proches au spawn, deux loin (créatif pour éviter les chutes) ──
@@ -329,10 +329,10 @@ async function main(rcon) {
   t = Date.now();
   bots.Admin.quit();
   await sleep(1500);
-  check('message de départ vu par Proche1', has(bots.Proche1, 'Admin s’efface dans la Brume', t), lines(bots.Proche1, t).join(' / '));
+  check('message de départ vu par Proche1', has(bots.Proche1, 'Admin quitte le QG', t), lines(bots.Proche1, t).join(' / '));
   await makeBot('Admin');
   await sleep(1500);
-  check('retour : message d\'arrivée « émerge de la Brume »', has(bots.Proche1, 'Admin émerge de la Brume', t));
+  check('retour : message d\'arrivée « rejoint le QG »', has(bots.Proche1, 'Admin rejoint le QG', t));
   const info2 = await rcon.cmd('leqg chat');
   check('écoute coupée à la déconnexion', info2.includes('En écoute : personne'), info2.replace(/\n/g, ' | '));
 

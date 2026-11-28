@@ -2,20 +2,19 @@
 // Docker itzg avec server/leqg.env + server/docker-compose.yml (+ surcharge de TEST : ONLINE_MODE=FALSE
 // et ViaVersion/ViaBackwards pour le protocole 1.20.4 des bots — jamais en production).
 //
-// Usage : node deploiement-docker-test.js <port-jeu> <port-rcon> <mdp-rcon> <x> <y> <z> [charge-bots] [charge-secondes]
-//   x y z = bloc du Cœur (Sanctuary.COEUR_BLOCK = centre + (0, 2, -6)).
+// Usage : node deploiement-docker-test.js <port-jeu> <port-rcon> <mdp-rcon> [charge-bots] [charge-secondes]
 // Étapes :
 //   1) un inconnu est refusé par la liste blanche ;
 //   2) un op NON inscrit sur la liste blanche entre quand même (les ops passent la liste blanche) ;
-//   3) un joueur inscrit, NON op, ouvre le menu du Cœur à côté du point d'apparition alors qu'un op
-//      existe (vérifie spawn-protection=0 : avec la protection vanilla, le clic serait refusé) ;
+//   3) un joueur inscrit, NON op, reçoit l'accueil de LEQG et casse un bloc à côté du point d'apparition
+//      (« Spawn : » de leqg info) alors qu'un op existe (vérifie spawn-protection=0 : avec la protection vanilla, le
+//      bloc ne casserait pas) ; le bloc est remis par RCON ensuite ;
 //   4) charge : N bots en spectateur téléportés loin les uns des autres (génération de chunks),
 //      pour mesurer la mémoire du conteneur pendant ce temps (docker stats, à côté).
 const mineflayer = require('mineflayer');
 const net = require('net');
-const { Vec3 } = require('vec3');
 
-const [PORT, RCON_PORT, RCON_PASS, X, Y, Z, LOAD = '0', LOAD_SECONDS = '0'] = process.argv.slice(2);
+const [PORT, RCON_PORT, RCON_PASS, LOAD = '0', LOAD_SECONDS = '0'] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (ok, label, detail = '') => {
@@ -91,8 +90,8 @@ async function join(name) {
   check(admin.status === 'spawn', 'un op absent de la liste blanche peut entrer (OPS suffit pour l\'admin)',
     `${admin.status} ${String(admin.reason || '').slice(0, 120)}`);
 
-  // 3) joueur inscrit, non op : menu du Cœur près du spawn
-  console.log('RCON', (await rcon(['whitelist add Joueur1'])).join(' | '));
+  // 3) joueur inscrit, non op : accueil de LEQG, puis un bloc cassé à côté du point d'apparition
+  console.log('RCON', (await rcon(['whitelist add Joueur1', 'deop Joueur1'])).join(' | '));
   const j1 = await join('Joueur1');
   check(j1.status === 'spawn', 'un joueur ajouté par « whitelist add » (sans redémarrer) entre',
     `${j1.status} ${String(j1.reason || '').slice(0, 120)}`);
@@ -100,22 +99,36 @@ async function join(name) {
     const p = j1.bot;
     const msgs = [];
     p.on('messagestr', (m) => msgs.push(m));
-    await sleep(2000);
-    const target = new Vec3(parseInt(X), parseInt(Y), parseInt(Z));
-    console.log('RCON', (await rcon([`tp Joueur1 ${X} ${parseInt(Y) - 1} ${parseInt(Z) + 3}`])).join(' | '));
-    await sleep(2500);
-    const spawnDist = p.entity.position.distanceTo(p.spawnPoint || p.entity.position);
-    const block = p.blockAt(target);
-    console.log('BLOC', block ? block.name : 'null', 'distance', p.entity.position.distanceTo(target.offset(0.5, 0.5, 0.5)).toFixed(1),
-      'spawnPoint', p.spawnPoint ? p.spawnPoint.toString() : '?', 'dist-spawn', spawnDist.toFixed(1));
-    await p.lookAt(target.offset(0.5, 0.5, 0.5));
-    await sleep(300);
-    const opened = new Promise((res) => p.once('windowOpen', res));
-    if (block) await p.activateBlock(block).catch((e) => console.log('ACTIVATE ERR', e.message));
-    const w = await Promise.race([opened, sleep(4000).then(() => null)]);
-    check(!!w, 'un joueur NON op ouvre le menu du Cœur à côté du spawn (spawn-protection=0)',
-      w ? `fenêtre ${w.type} ${JSON.stringify(w.title).slice(0, 80)}` : `aucune fenêtre ; messages : ${msgs.slice(-3).join(' / ')}`);
-    if (p.currentWindow) p.closeWindow(p.currentWindow);
+    await sleep(5000); // transparence (40 ticks) puis accueil (70 ticks)
+    check(msgs.some((m) => /Bienvenue au QG, Joueur1 !|Bon retour au QG, Joueur1 !/.test(m)), 'accueil de LEQG reçu',
+      msgs.slice(-4).join(' / '));
+    const info = (await rcon(['leqg info'])).join('\n');
+    const m = /Spawn : \S+ (-?\d+) (-?\d+) (-?\d+)/.exec(info);
+    if (!m) {
+      check(false, 'point d\'apparition lu dans leqg info', info.slice(0, 200));
+    } else {
+      const [sx, sy, sz] = m.slice(1).map(Number);
+      await rcon([`gamemode survival Joueur1`, `tp Joueur1 ${sx + 0.5} ${sy} ${sz + 0.5}`]);
+      await sleep(2500);
+      const SOFT = ['grass_block', 'dirt', 'coarse_dirt', 'podzol', 'sand', 'red_sand', 'gravel', 'snow_block', 'mud', 'moss_block'];
+      const block = p.findBlock({ matching: (b) => b && SOFT.includes(b.name), maxDistance: 4 });
+      if (!block) {
+        check(false, 'un bloc tendre (terre, sable…) à moins de 4 blocs du point d\'apparition', 'aucun');
+      } else {
+        const pos = block.position;
+        const name = block.name;
+        console.log('BLOC', name, pos.toString(), 'distance au spawn', Math.hypot(pos.x - sx, pos.z - sz).toFixed(1));
+        await p.lookAt(pos.offset(0.5, 0.5, 0.5));
+        await sleep(300);
+        await p.dig(block).catch((e) => console.log('DIG ERR', e.message));
+        await sleep(1200);
+        const after = (await rcon([`execute if block ${pos.x} ${pos.y} ${pos.z} minecraft:${name}`])).join(' ');
+        const d = Math.round(Math.hypot(pos.x - sx, pos.z - sz));
+        check(!/Test passed/.test(after), `un joueur NON op casse un bloc à ${d} ${d >= 2 ? 'blocs' : 'bloc'} du point`
+          + ' d\'apparition (spawn-protection=0)', after);
+        await rcon([`setblock ${pos.x} ${pos.y} ${pos.z} minecraft:${name}`]);
+      }
+    }
     const ops = await rcon(['whitelist list']);
     console.log('RCON', ops.join(' | '));
   }

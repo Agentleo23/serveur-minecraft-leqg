@@ -6,6 +6,7 @@ import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
+import fr.leqg.core.TextUtil;
 import fr.leqg.social.voice.Frequencies.FrequencySet;
 import fr.leqg.social.voice.VoiceSnapshot.PlayerVoiceState;
 import net.kyori.adventure.key.Key;
@@ -52,7 +53,7 @@ import java.util.logging.Level;
  *
  * <p>Fils d'exécution :</p>
  * <ul>
- *   <li>thread principal : instantané des joueurs (toutes les 4 ticks), objets, menus, commandes, bips ;</li>
+ *   <li>thread principal : instantané des joueurs (tous les 4 ticks), objets, menus, commandes, bips ;</li>
  *   <li>thread réseau de SVC : chaque paquet micro (routage, effet radio, envois) — il ne lit que
  *       l'instantané immuable et des structures thread-safe ({@link VoiceContext}).</li>
  * </ul>
@@ -392,7 +393,7 @@ public final class VoiceModule implements Module {
     }
 
     // ════════════════════════════════════════════════════════════
-    //  Tâche du thread principal (toutes les 2 ticks)
+    //  Tâche du thread principal (tous les 2 ticks)
     // ════════════════════════════════════════════════════════════
 
     private void pump() {
@@ -403,7 +404,7 @@ public final class VoiceModule implements Module {
         pumpRuns++;
         try {
             if ((pumpRuns & 1) == 0) {
-                rebuildSnapshot(); // toutes les 4 ticks
+                rebuildSnapshot(); // tous les 4 ticks
             }
             backend.tick(now); // fins de transmission (silence), nettoyage des codecs
             drainEvents(now);
@@ -854,14 +855,6 @@ public final class VoiceModule implements Module {
         Bukkit.getScheduler().runTaskLater(plugin, () -> play(p.getUniqueId(), closeCues), 20L);
     }
 
-    boolean isCoeur(Block block) {
-        try {
-            return plugin.sanctuary().isCoeur(block);
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
     // ════════════════════════════════════════════════════════════
     //  Accès internes (listener, menu, commandes, extension SVC)
     // ════════════════════════════════════════════════════════════
@@ -997,23 +990,23 @@ public final class VoiceModule implements Module {
                     noMod.add(p.getName());
                 }
             }
-            d.info(fr.leqg.progression.TextUtil.count(connected, "joueur connecté", "joueurs connectés") + " au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
+            d.info(TextUtil.count(connected, "joueur connecté", "joueurs connectés") + " au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
         }
         d.check(recipeRegistered || !cfg.recipeEnabled(), cfg.recipeEnabled() ? "Recette du talkie-walkie enregistrée"
                 : "Recette du talkie-walkie désactivée (voix.yml)", "Recette du talkie-walkie absente");
-        d.check(pump != null, "Tâche vocale active (instantané toutes les 4 ticks)", "Tâche vocale arrêtée");
+        d.check(pump != null, "Tâche vocale active (instantané tous les 4 ticks)", "Tâche vocale arrêtée");
         int radios = 0;
         for (PlayerVoiceState s : ctx.snapshot().all()) {
             if (!s.listening().isEmpty()) {
                 radios++;
             }
         }
-        d.info(fr.leqg.progression.TextUtil.count(radios, "joueur", "joueurs") + " avec une radio allumée, "
-                + fr.leqg.progression.TextUtil.count(ctx.transmissions().activeFrequencies().size(), "transmission", "transmissions")
-                + " en cours, " + fr.leqg.progression.TextUtil.count(backend.activeCodecs(), "codec", "codecs"));
+        d.info(TextUtil.count(radios, "joueur", "joueurs") + " avec une radio allumée, "
+                + TextUtil.count(ctx.transmissions().activeFrequencies().size(), "transmission", "transmissions")
+                + " en cours, " + TextUtil.count(backend.activeCodecs(), "codec", "codecs"));
         VoiceStats st = ctx.stats();
         if (st.errors.sum() > 0) {
-            d.warn(fr.leqg.progression.TextUtil.count(st.errors.sum(), "erreur", "erreurs") + " de traitement vocal — dernière : " + st.lastError());
+            d.warn(TextUtil.count(st.errors.sum(), "erreur", "erreurs") + " de traitement vocal — dernière : " + st.lastError());
         }
         for (String w : configWarnings) {
             d.warn("voix.yml : " + w);

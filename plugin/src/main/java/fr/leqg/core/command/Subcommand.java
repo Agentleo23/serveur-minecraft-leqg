@@ -15,8 +15,8 @@ public abstract class Subcommand {
     private final String description;
 
     /**
-     * @param name        nom (ex. "brume")
-     * @param usage       arguments (ex. "&lt;on|off|unlock [rayon]&gt;")
+     * @param name        nom (ex. "voix")
+     * @param usage       arguments (ex. "&lt;info|test&gt;")
      * @param description description courte en français
      */
     protected Subcommand(String name, String usage, String description) {

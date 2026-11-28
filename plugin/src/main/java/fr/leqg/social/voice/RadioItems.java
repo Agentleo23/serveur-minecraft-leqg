@@ -17,7 +17,7 @@ import java.util.function.Consumer;
  *
  * <p>L'état vit dans le PersistentDataContainer de l'objet : {@code leqg:radio} (marqueur),
  * {@code leqg:radio_allumee} (0/1) et {@code leqg:radio_frequence} (1–99). L'objet porte aussi
- * {@link Keys#CUSTOM_ITEM} (jamais accepté en offrande) et ne s'empile pas (une radio = un état).</p>
+ * {@link Keys#CUSTOM_ITEM} (objet spécial LEQG) et ne s'empile pas (une radio = un état).</p>
  *
  * <p>Thread principal uniquement (API Bukkit).</p>
  */
@@ -33,7 +33,7 @@ public final class RadioItems {
     }
 
     /**
-     * Comme {@link #read} mais réservé à la boucle de l'instantané (toutes les 4 ticks, tout l'inventaire de
+     * Comme {@link #read} mais réservé à la boucle de l'instantané (tous les 4 ticks, tout l'inventaire de
      * chaque joueur) : on ne lit le PDC que des objets du bon matériau (le matériau configuré, ou l'éclat d'écho
      * par défaut pour les radios fabriquées avant un changement de config).
      */
@@ -101,7 +101,7 @@ public final class RadioItems {
     /** Description de l'objet. */
     public static List<Component> lore(RadioState state, String presetName) {
         List<Component> lore = new ArrayList<>();
-        lore.add(Msg.mm("<dark_purple><i>« Une voix qui traverse la Brume. »"));
+        lore.add(Msg.mm("<dark_purple><i>« Une voix qui porte loin. »"));
         lore.add(Component.empty());
         lore.add(state.on()
                 ? Msg.mm("<!i><gray>État :</gray> <green>● Allumé")

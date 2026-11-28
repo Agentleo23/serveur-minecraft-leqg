@@ -14,8 +14,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p><b>Rien à faire dans les modules</b> : {@link Msg#actionBar(org.bukkit.entity.Player, String,
  * net.kyori.adventure.text.minimessage.tag.resolver.TagResolver...)} réserve automatiquement la barre
- * {@link #DEFAULT_HOLD_MS} (avertissements de la Brume, quêtes, Nuit de Brume, coffres, protection du
- * Sanctuaire, radio...). Pour une autre durée : {@code msg.actionBar(joueur, millis, texte, ...)}.
+ * {@link #DEFAULT_HOLD_MS} (talkie-walkie, rappel de mute...). Pour une autre durée :
+ * {@code msg.actionBar(joueur, millis, texte, ...)}.
  * Seul un affichage de fond (l'indicateur d'écoute) passe par {@code player.sendActionBar} sans réserver.</p>
  */
 public final class ActionBars {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Recompile le plugin et redémarre le serveur de test du module Brume (même monde).
+# Recompile le plugin et redémarre le serveur de test (même monde).
 # Usage : rebuild-restart.sh [--skip-tests]
 set -e
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -14,4 +14,5 @@ else
   mvn -q -B -o package 2>&1 | grep -v -e "Picked up" -e "Unsafe" -e HiddenClass -e "will be removed" || true
 fi
 bash "$ROOT/tools/dev/stop-test-server.sh" "$DIR" "$RCON"
-bash "$ROOT/tools/dev/start-test-server.sh" "$DIR" "$PORT" "$RCON" "$ROOT/plugin/target/LEQG-1.0.0.jar" | tail -1
+JAR=$(ls -1 "$ROOT"/plugin/target/LEQG-*.jar | grep -v -E -- '-(sources|javadoc)\.jar$' | head -n 1)
+bash "$ROOT/tools/dev/start-test-server.sh" "$DIR" "$PORT" "$RCON" "$JAR" | tail -1

@@ -77,7 +77,7 @@ public final class ConfigFiles {
     }
 
     /**
-     * Charge (et crée si absent) un fichier de configuration, par ex. "brume.yml". Ne lève jamais d'exception :
+     * Charge (et crée si absent) un fichier de configuration, par ex. "survie.yml". Ne lève jamais d'exception :
      * au pire, le contenu embarqué dans le jar (ou une configuration vide s'il n'y en a pas) est renvoyé.
      */
     public YamlConfiguration load(String fileName) {
@@ -373,32 +373,7 @@ public final class ConfigFiles {
         };
         checkString(cfg, "prefix", add);
         checkInt(cfg, "sauvegarde-auto-secondes", 10, 3600, add);
-        checkNumber(cfg, "couts.multiplicateur", 0.05, 10, add);
-        checkBoolean(cfg, "couts.auto-joueurs-actifs", add);
-        checkInt(cfg, "couts.fenetre-jours", 1, 365, add);
-        if (cfg.isSet("couts.table")) {
-            ConfigurationSection table = cfg.getConfigurationSection("couts.table");
-            if (table == null) {
-                add.accept("config.yml : « couts.table » doit être une liste « joueurs: multiplicateur » (ex. 5: 1.0) — ignorée");
-            } else {
-                for (String k : table.getKeys(false)) {
-                    try {
-                        int n = Integer.parseInt(k.trim());
-                        if (n < 1) {
-                            add.accept("config.yml : « couts.table." + k + " » : le nombre de joueurs doit être ≥ 1");
-                        }
-                    } catch (NumberFormatException e) {
-                        add.accept("config.yml : « couts.table." + k + " » : la clé doit être un nombre de joueurs — ignorée");
-                        continue;
-                    }
-                    Object v = table.get(k);
-                    if (!(v instanceof Number num) || num.doubleValue() <= 0 || num.doubleValue() > 10) {
-                        add.accept("config.yml : « couts.table." + k + " » = « " + v + " » : un nombre entre 0,05 et 10 est attendu"
-                                + " — ×1 utilisé");
-                    }
-                }
-            }
-        }
+        // (la section « couts » d'un config.yml de « La Brume » modifié par l'admin est simplement ignorée)
         checkString(cfg, "lien-guide", add);
         checkString(cfg, "discord", add);
         // l'au revoir de l'arrêt (LeqgPlugin.stopMessage) : un texte vide ou d'un autre type donne celui par défaut
@@ -415,13 +390,6 @@ public final class ConfigFiles {
         }
     }
 
-    private static void checkBoolean(ConfigurationSection cfg, String key, Consumer<String> warn) {
-        if (cfg.isSet(key) && !(cfg.get(key) instanceof Boolean)) {
-            warn.accept("config.yml : « " + key + " » doit valoir true ou false (« " + cfg.get(key)
-                    + " » lu) — valeur par défaut utilisée");
-        }
-    }
-
     private static void checkInt(ConfigurationSection cfg, String key, int min, int max, Consumer<String> warn) {
         if (!cfg.isSet(key)) {
             return;
@@ -430,18 +398,6 @@ public final class ConfigFiles {
         if (!(v instanceof Integer || v instanceof Long)) {
             warn.accept("config.yml : « " + key + " » doit être un nombre entier (« " + v + " » lu) — valeur par défaut utilisée");
         } else if (((Number) v).longValue() < min || ((Number) v).longValue() > max) {
-            warn.accept("config.yml : « " + key + " » = " + v + " hors limites (" + min + " à " + max + ") — valeur ramenée dans les limites");
-        }
-    }
-
-    private static void checkNumber(ConfigurationSection cfg, String key, double min, double max, Consumer<String> warn) {
-        if (!cfg.isSet(key)) {
-            return;
-        }
-        Object v = cfg.get(key);
-        if (!(v instanceof Number n)) {
-            warn.accept("config.yml : « " + key + " » doit être un nombre (« " + v + " » lu) — valeur par défaut utilisée");
-        } else if (n.doubleValue() < min || n.doubleValue() > max || Double.isNaN(n.doubleValue())) {
             warn.accept("config.yml : « " + key + " » = " + v + " hors limites (" + min + " à " + max + ") — valeur ramenée dans les limites");
         }
     }

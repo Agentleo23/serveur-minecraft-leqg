@@ -19,9 +19,9 @@ class ProfilerTest {
 
     @Test
     void etiquetteCourteRegroupeLesLambdas() {
-        assertEquals("brume.MistRenderer.run", Profiler.label(frame("fr.leqg.brume.MistRenderer", "run")));
-        assertEquals("brume.GuardListener.lambda", Profiler.label(frame("fr.leqg.brume.GuardListener$1", "lambda$onMove$3")));
-        assertEquals("ProgressionModule.tick", Profiler.label(frame("fr.leqg.ProgressionModule", "tick")));
+        assertEquals("survie.SurvieModule.tick", Profiler.label(frame("fr.leqg.survie.SurvieModule", "tick")));
+        assertEquals("social.ChatListener.lambda", Profiler.label(frame("fr.leqg.social.ChatListener$1", "lambda$onChat$3")));
+        assertEquals("LeqgPlugin.onJoin", Profiler.label(frame("fr.leqg.LeqgPlugin", "onJoin")));
         assertEquals("CraftWorld.spawnParticle", Profiler.label(frame("org.bukkit.craftbukkit.CraftWorld", "spawnParticle")));
     }
 
@@ -34,7 +34,7 @@ class ProfilerTest {
         };
         assertTrue(Profiler.isIdle(idle));
         StackTraceElement[] busy = {
-                frame("fr.leqg.brume.MistRenderer", "run"),
+                frame("fr.leqg.survie.SurvieModule", "tick"),
                 frame("org.bukkit.craftbukkit.scheduler.CraftTask", "run"),
                 frame("net.minecraft.server.MinecraftServer", "tickServer"),
         };
@@ -43,7 +43,7 @@ class ProfilerTest {
 
     @Test
     void pourcentageDuneLigne() {
-        assertEquals(" 2.50 %  brume.MistRenderer.run", Profiler.line(Map.entry("brume.MistRenderer.run", 25), 1000));
+        assertEquals(" 2.50 %  survie.SurvieModule.tick", Profiler.line(Map.entry("survie.SurvieModule.tick", 25), 1000));
         assertEquals(" 0.00 %  x", Profiler.line(Map.entry("x", 3), 0));
     }
 

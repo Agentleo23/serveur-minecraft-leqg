@@ -12,7 +12,7 @@ import org.bukkit.configuration.ConfigurationSection;
  */
 public interface Module {
 
-    /** Identifiant court et stable ("progression", "brume", "monde", "chat", "voice"). */
+    /** Identifiant court et stable ("survie", "chat", "voice"). */
     String id();
 
     /**

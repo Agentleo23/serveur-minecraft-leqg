@@ -2,7 +2,7 @@ name: LEQG
 version: '${project.version}'
 main: fr.leqg.LeqgPlugin
 api-version: '26.3'
-description: 'LEQG : La Brume — survie à chunks, chapitres, PNJ, radio et vocal de proximité'
+description: 'LEQG — Survie : survie entre potes, tableau des coordonnées, chat et vocal de proximité, talkie-walkie'
 authors: [ LEQG ]
 website: https://github.com/Agentleo23/serveur-minecraft-leqg
 softdepend: [ voicechat ]
