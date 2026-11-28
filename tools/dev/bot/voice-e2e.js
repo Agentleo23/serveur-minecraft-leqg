@@ -1,6 +1,7 @@
 // Test de BOUT EN BOUT du vocal LEQG avec de faux clients Simple Voice Chat (svc-client.js).
 // 4 bots : Emetteur (parle, radio en main), Ecoutant (radio sur la même fréquence, à 200 blocs),
-// AdminEcoute (mode écoute, à 300 blocs), Voisin (radio sur la même fréquence, à 3 blocs de l'émetteur).
+// AdminEcoute (op, mode écoute, à 300 blocs), Voisin (radio sur la même fréquence, à 3 blocs de l'émetteur).
+// AdminEcoute doit être op : le module chat coupe l'écoute de qui n'a pas la permission leqg.ecoute.
 // Usage : node voice-e2e.js <port-jeu> <port-rcon> <dossier-de-travail> <classpath-OpusTool>
 // Prérequis serveur : LEQG + voicechat + LeqgTestHooks.jar (voice-e2e/build.sh), ViaVersion/ViaBackwards.
 const mineflayer = require('mineflayer');
@@ -64,10 +65,18 @@ async function makeBot(name) {
   return bot;
 }
 
+/** Plus longue pause entre deux trames envoyées par speak() (ms) : au-delà de fin-transmission-ms de voix.yml
+ *  (350), le serveur clôt la transmission et en ouvre une autre, ce qui n'est pas un défaut du plugin. */
+let maxSendGap = 0;
+
 /** L'émetteur « parle » : envoie les trames à 20 ms d'intervalle (comme un vrai client). */
 async function speak(svc, frames, firstSeq, { endWithEmpty = false } = {}) {
+  let last = Date.now();
   for (let i = 0; i < frames.length; i++) {
     svc.sendMic(frames[i], firstSeq + i);
+    const now = Date.now();
+    if (i > 0) maxSendGap = Math.max(maxSendGap, now - last);
+    last = now;
     await sleep(20);
   }
   if (endWithEmpty) svc.sendMic(Buffer.alloc(0), firstSeq + frames.length);
@@ -98,6 +107,7 @@ async function main() {
   await sleep(500);
   bots.P.setQuickBarSlot(1); // Voisin et Ecoutant gardent la radio dans le sac : ils écoutent sans émettre
   bots.R.setQuickBarSlot(1);
+  console.log(await r.cmd(`op ${N.A}`));   // sinon « écoute coupée (permission retirée) » au tour suivant
   console.log(await r.cmd(`testspy ${N.A} all`));
   await sleep(1500);
 
@@ -138,7 +148,8 @@ async function main() {
   const rEnd = rRadio.filter((s) => s.data.length === 0);
   record(rAudio.length >= 55, 'Ecoutant (200 blocs) reçoit la radio', `${rAudio.length}/60 trames, catégorie ${rAudio[0] && rAudio[0].category}`);
   record(rAudio.every((s) => s.category === 'leqg_radio' && s.sender === E), 'paquets radio : catégorie leqg_radio, émetteur correct');
-  record(rEnd.length === 1, 'fin de transmission : un paquet vide de fin de flux', `${rEnd.length}`);
+  record(rEnd.length === 1, 'fin de transmission : un paquet vide de fin de flux',
+    `${rEnd.length} (plus longue pause d'envoi du bot : ${maxSendGap} ms${maxSendGap > 350 ? ', plus que fin-transmission-ms : machine trop chargée, relancer' : ''})`);
   const seqs = rAudio.map((s) => s.seq);
   record(seqs.every((v, i) => i === 0 || v > seqs[i - 1]), 'numéros de séquence radio strictement croissants');
   record(since(m0, 'R').filter((s) => s.type === 2 && fromE(s)).length === 0, 'Ecoutant n\'entend PAS l\'émetteur en proximité (trop loin)');
@@ -245,6 +256,7 @@ async function main() {
   console.log(await r.cmd('leqg diag voice'));
   for (const k of Object.keys(svc)) svc[k].close();
   for (const k of Object.keys(bots)) bots[k].quit();
+  await r.cmd(`deop ${N.A}`);
   await sleep(500);
   r.close();
   const failed = results.filter((x) => !x.ok).length;

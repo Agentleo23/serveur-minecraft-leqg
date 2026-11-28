@@ -2,14 +2,21 @@
 //
 // Le défaut corrigé : mourir sur le bloc d'une tombe déjà là envoyait la nouvelle tombe tout droit vers le bas, à
 // travers le sol, jusqu'à la première grotte (18 et 47 blocs sous le Sanctuaire). Le pack coupe la « chute au sol »
-// (placement.ground: false) : la nouvelle tombe va sur un bloc voisin de la première. Et une tombe de noyé remonte à la
-// surface (water-top: true, water-bottom: false) au lieu de « couler » jusqu'à une eau trouvée bien plus bas.
+// (placement.ground: false) : la nouvelle tombe va juste au-dessus de la première, ou sur un bloc voisin. Et une tombe
+// de noyé remonte à la surface (water-top: true, water-bottom: false) au lieu de « couler » jusqu'à une eau trouvée bien
+// plus bas.
 //
-// Usage : node arret-tombes.js <port-jeu> <port-rcon> [spawn] [champ] [eau] [lave] [air]   (sans argument : tous)
+// Usage : node arret-tombes.js <port-jeu> <port-rcon> [spawn] [champ] [tete] [eau] [lave] [air]   (sans argument : tous)
 //   (serveur lancé par tools/dev/start-test-server.sh … --prod : GravesX avec les réglages du pack ; RCON « test »)
 //   spawn : deux morts sur le bloc du spawn du Sanctuaire → la 1re tombe sur ce bloc, la 2e sur un bloc voisin
-//           (au plus 1 bloc plus haut ou plus bas), pas sous le sol ; les deux se récupèrent (accroupi + clic droit)
+//           (au plus 1 bloc plus haut ou plus bas), pas sous le sol ; les deux se récupèrent (accroupi + clic droit).
+//           Pour la 2e mort, le bot est placé DANS le bloc de la 1re tombe : c'est ainsi que la tombe partait sous
+//           le sol, mais un vrai joueur ne peut pas y être (voir tete)
 //   champ : pareil sur un sol libre à une vingtaine de blocs du spawn
+//   tete  : deux morts au même bloc sur un autre sol libre, la 2e debout SUR la tête de la 1re tombe (y + 0,5),
+//           comme un vrai joueur revenu à cet endroit : où qu'il se tienne dans ce bloc, il touche la tête (un
+//           demi-bloc de haut) et monte dessus → la 2e tombe juste au-dessus de la 1re (même colonne, un bloc plus
+//           haut) ; récupération de la plus haute d'abord
 //   eau   : bassin d'eau de 3 × 3 × 3 (fond de pierre) creusé par RCON, deux morts au milieu → la 1re tombe remonte
 //           à la surface (water-top), la 2e reste dans le bassin, jamais en dessous ; récupération depuis le bord
 //   lave  : fosse de lave de 3 × 3 × 2 creusée par RCON ; le bot marche au bord puis meurt dans la lave → tombe sur la
@@ -134,15 +141,21 @@ async function loot(grave, from) {
 
 const near = (a, b, h = 1, v = 1) => a && b && Math.abs(a.x - b.x) <= h && Math.abs(a.z - b.z) <= h && Math.abs(a.y - b.y) <= v;
 
-async function twoDeaths(label, spot, stand) {
+/** Deux morts sur le même bloc. onHead : pour la 2e, le bot se tient SUR la tête de la 1re tombe (y + 0,5), sinon
+ *  DANS son bloc. Chaque tombe se récupère depuis le bloc au-dessus d'elle (debout sur la tête), la plus haute d'abord. */
+async function twoDeaths(label, spot, { onHead = false } = {}) {
   const g1 = await die(`${label}, 1re mort`, spot);
-  const g2 = await die(`${label}, 2e mort au même bloc`, spot);
+  const g2 = await die(`${label}, 2e mort au même bloc${onHead ? ', debout sur la tête de la 1re tombe' : ''}`,
+    onHead ? { x: spot.x, y: spot.y + 0.5, z: spot.z } : spot);
   check(!!g1 && g1.equals(new Vec3(spot.x, spot.y, spot.z)), `${label} : 1re tombe sur le bloc de la mort`, g1 ? fmt(g1) : 'aucune');
-  check(!!g2 && !g2.equals(g1 || new Vec3(0, -999, 0)) && near(g2, spot), `${label} : 2e tombe sur un bloc voisin (pas sous le sol)`,
-    g2 ? `${fmt(g2)} (écart ${g2.x - spot.x} ${g2.y - spot.y} ${g2.z - spot.z})` : 'aucune');
-  for (const [i, g] of [[1, g1], [2, g2]]) {
-    if (!g) continue;
-    const err = await loot(g, stand(g));
+  const gap = g2 ? `${fmt(g2)} (écart ${g2.x - spot.x} ${g2.y - spot.y} ${g2.z - spot.z})` : 'aucune';
+  if (onHead) {
+    check(!!g2 && g2.equals(new Vec3(spot.x, spot.y + 1, spot.z)), `${label} : 2e tombe juste au-dessus de la 1re`, gap);
+  } else {
+    check(!!g2 && !g2.equals(g1 || new Vec3(0, -999, 0)) && near(g2, spot), `${label} : 2e tombe sur un bloc voisin (pas sous le sol)`, gap);
+  }
+  for (const [i, g] of [[1, g1], [2, g2]].filter(([, g]) => g).sort((a, b) => b[1].y - a[1].y)) {
+    const err = await loot(g, { x: g.x, y: g.y + 1, z: g.z });
     check(!err, `${label} : tombe ${i} récupérée`, err || fmt(g));
   }
 }
@@ -164,20 +177,22 @@ async function main() {
   const sp = { x: sx, y: sy, z: sz };
   const box = { x1: (cx - 1) * 16, x2: (cx + 2) * 16 - 1, z1: (cz - 1) * 16, z2: (cz + 2) * 16 - 1 };
   await r.cmd(`forceload add ${box.x1} ${box.z1} ${box.x2} ${box.z2}`);
-  const spots = await freeSpots(sp, box, 10, 30, 4);
+  const spots = await freeSpots(sp, box, 10, 30, 5);
   console.log(`SPAWN ${fmt(sp)} ; sols libres : ${spots.map(fmt).join(' ; ') || 'aucun'}`);
   const fill = [];
 
   try {
     if (RUN('spawn')) {
-      // le bot récupère chaque tombe depuis le bloc au-dessus d'elle (debout sur la tête)
-      await twoDeaths('spawn du Sanctuaire', sp, (g) => ({ x: g.x, y: g.y + 1, z: g.z }));
+      await twoDeaths('spawn du Sanctuaire', sp);
     }
     if (RUN('champ')) {
       if (!check(spots.length >= 1, 'sol libre pour le champ', `${spots.length} trouvés`)) throw new Error('pas de sol libre');
-      await twoDeaths('champ', spots[0], (g) => ({ x: g.x, y: g.y + 1, z: g.z }));
+      await twoDeaths('champ', spots[0]);
     }
-    // (l'eau, la lave et la mort en l'air reprennent le sol du champ, nettoyé, s'il n'y en a pas d'autre)
+    // (la tête, l'eau, la lave et la mort en l'air reprennent le sol du champ, nettoyé, s'il n'y en a pas d'autre)
+    if (RUN('tete') && check(spots.length >= 1, 'sol libre pour la mort debout sur une tête', `${spots.length} trouvés`)) {
+      await twoDeaths('debout sur la tête', spots[4] || spots[0], { onHead: true });
+    }
     if (RUN('eau') && check(spots.length >= 1, 'sol libre pour le bassin', `${spots.length} trouvés`)) {
       const w = spots[1] || spots[0];
       fill.push(`${w.x - 1} ${w.y - 3} ${w.z - 1} ${w.x + 1} ${w.y - 1} ${w.z + 1}`);

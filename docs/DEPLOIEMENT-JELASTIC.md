@@ -126,6 +126,7 @@ Ouvre la configuration du conteneur → **Variables**. Recopie **chaque ligne** 
 | `SIMULATION_DISTANCE` | `6` |
 | `MAX_PLAYERS` | `10` |
 | `SPAWN_PROTECTION` | `0` |
+| `BROADCAST_RCON_TO_OPS` | `FALSE` |
 | `ENABLE_WHITELIST` | `TRUE` |
 | `OPEN_INBOUND_PORTS` | `25565,24454` |
 | `JELASTIC_EXPOSE` | `0` |
@@ -150,6 +151,9 @@ Ce que font les moins évidentes :
 - `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec sa
   protection vanilla (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
   quoi que ce soit au Sanctuaire (vérifié en test). Le plugin LEQG protège lui-même le Sanctuaire.
+- `BROADCAST_RCON_TO_OPS=FALSE` : les commandes envoyées avec `rcon-cli` (dans le Web SSH, ou par les scripts de
+  sauvegarde du § 8) ne s'affichent pas en jeu chez les ops. Sans elle, un op verrait trois lignes grises
+  « [Rcon : …] » à chaque sauvegarde. `rcon-cli` reçoit toujours ses réponses.
 - `ENABLE_WHITELIST=TRUE` : seuls les joueurs inscrits (et les ops) peuvent entrer. Sur une IP publique, des robots
   qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.
@@ -344,7 +348,9 @@ Le serveur installe **tout seul** la dernière version publiée du pack à chaqu
    (`head -4 /data/leqg-pack.txt`).
    Compare-la avec la date du dernier commit du pack sur GitHub : dans le dossier `dist` de la branche par défaut, la
    ligne de `leqg-server-pack.zip` montre son dernier commit (« Pack serveur reconstruit … » ou « Publication des
-   packs … ») et sa date. Le pack est construit juste avant ce commit : les deux dates sont proches.
+   packs … ») et sa date. Le pack est construit juste avant ce commit : les deux dates sont proches. **Seule la date
+   compte** : les deux numéros de commit sont normalement **différents**, et c'est normal (la ligne du serveur donne
+   le commit à partir duquel le pack a été construit, celui d'avant le commit qui l'a enregistré dans `dist`).
    - Date nettement plus ancienne : le serveur a encore l'ancien pack (cache de GitHub). Attends 5 minutes et
      redémarre de nouveau.
    - « avec des modifications non commitées » : le pack a été construit avec des fichiers qui ne sont pas sur GitHub.
@@ -363,7 +369,14 @@ Bon à savoir :
 - Un fichier **que tu as modifié** n'est jamais touché : si la mise à jour en apporte une autre version, la console
   et `leqg diag` affichent ⚠ « chat.yml : tu l'as modifié, donc le plugin n'y touche pas, mais il en apporte une
   version plus récente (modèle : plugins/LEQG/modeles/chat.yml) ». **Que faire d'un ⚠** : compare ton fichier avec
-  le modèle ; pour adopter la nouvelle version, supprime ton fichier (ou remplace-le par le modèle), tape
+  le modèle, dans le Web SSH (avec le nom du fichier du ⚠) :
+  ```
+  diff /data/plugins/LEQG/chat.yml /data/plugins/LEQG/modeles/chat.yml
+  ```
+  Les lignes qui commencent par « < » sont celles de ton fichier, celles qui commencent par « > » celles de la
+  nouvelle version (les lignes comme « 21c21 » ou « --- » disent seulement où). Tu peux aussi ouvrir les deux
+  fichiers dans le gestionnaire de fichiers du tableau de bord (bouton **Config** du conteneur → dossier
+  `/data/plugins/LEQG`). Pour adopter la nouvelle version, supprime ton fichier (ou remplace-le par le modèle), tape
   `rcon-cli "leqg reload"`, puis refais tes propres changements dans le nouveau fichier et retape
   `rcon-cli "leqg reload"` : le ⚠ disparaît. Détails : [guide de l'admin, § 5](ADMIN.md#5-les-fichiers-de-configuration).
 - Forcer la réinstallation du pack : ajouter `FORCE_GENERIC_PACK_UPDATE=TRUE`, redémarrer, puis retirer la variable.
@@ -485,12 +498,12 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 |---|---|
 | `server/leqg.env` | Les variables du conteneur (source unique pour Jelastic et Docker Compose). |
 | `server/docker-compose.yml` | Lancement sur un VPS / un PC avec Docker. |
-| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit va à côté de la première, la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
+| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit se pose juste au-dessus de la première (ou à côté, faute de place), la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
 | `dist/leqg-server-pack.zip` | Le pack serveur publié (téléchargé par `GENERIC_PACK`). |
 | `dist/LEQG-client.mrpack` | Le pack joueur (Minecraft 26.3 + Fabric Loader + Simple Voice Chat). |
 | `scripts/build.sh` | Compile le plugin (Maven, Java 25). |
-| `scripts/build-pack.sh` | Compile + fabrique `dist/leqg-server-pack.zip` (mêmes sources → même contenu ; seule la ligne « Pack construit le … » de `leqg-pack.txt`, avec la date et le commit, change). |
-| `scripts/compare-packs.py` | Compare deux packs serveur sans leur date de construction (utilisé par la CI et par « Publier les packs », qui garde le pack publié s'il ne diffère que par sa date). |
+| `scripts/build-pack.sh` | Compile + fabrique `dist/leqg-server-pack.zip` (mêmes sources → même contenu ; seule la ligne « Pack construit le … » de `leqg-pack.txt`, avec la date et le commit, change) et vérifie que le zip correspond à la liste d'empreintes de son `leqg-pack.txt`. |
+| `scripts/compare-packs.py` | Compare deux packs serveur sans leur date de construction : fichiers, noms et droits, après avoir vérifié chaque zip contre son `leqg-pack.txt` (utilisé par la CI et par « Publier les packs », qui garde le pack publié s'il ne diffère que par sa date). |
 | `scripts/build-mrpack.py` | Fabrique et vérifie `dist/LEQG-client.mrpack` (empreintes SHA-1/SHA-512 contrôlées). |
 | `scripts/check-config.py` | Vérifie la cohérence de tout ce qui précède (lancé par la CI). |
 | `scripts/ping-server.py` | Teste qu'un serveur répond (comme la liste des serveurs du jeu). |
@@ -508,6 +521,7 @@ mémoire de 6 Go comme 48 cloudlets), avec le pack construit depuis le plugin co
   (`/leqg diag` : « Tout est en ordre ✔ »), vocal démarré sur 24454/UDP, accents corrects dans le journal ;
 - `server.properties` produit : `spawn-protection=0`, `difficulty=normal`, `view-distance=8`,
   `simulation-distance=6`, `max-players=10`, `online-mode=true`, `white-list=true`, `enforce-whitelist=true`,
+  `broadcast-rcon-to-ops=false` (les ops ne voient pas les commandes des sauvegardes),
   MOTD sur deux lignes avec accents et icône (requête de statut identique à celle de la liste des serveurs du jeu) ;
   règles du jeu `pvp` et `allow_entering_nether_using_portals` à `true` ;
 - avec des joueurs de test : un inconnu est refusé par la liste blanche ; un op non inscrit entre ; un joueur ajouté

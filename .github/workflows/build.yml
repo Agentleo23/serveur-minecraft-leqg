@@ -54,8 +54,9 @@ jobs:
 
       - name: Le pack serveur publié est-il à jour ?
         # Simple avertissement : après une mise à jour de la branche par défaut, lancer « Publier les packs ».
-        # Compare les empreintes de tous les fichiers (leqg-pack.txt), sans la ligne « Pack construit le … »
-        # (date et commit de construction, différents à chaque construction).
+        # Compare les fichiers (empreintes de leqg-pack.txt, vérifiées sur le contenu de chaque zip), les noms et les
+        # droits des entrées, sans la ligne « Pack construit le … » (date et commit, différents à chaque construction).
+        # Un pack publié illisible ou qui ne correspond pas à son leqg-pack.txt (code 2) donne aussi l'avertissement.
         run: |
           if [ ! -f dist/leqg-server-pack.zip ]; then
             echo "::warning::dist/leqg-server-pack.zip absent : lancez le workflow « Publier les packs »."

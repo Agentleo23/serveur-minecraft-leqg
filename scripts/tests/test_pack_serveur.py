@@ -9,6 +9,7 @@ faux jar) : le vrai dist/ n'est jamais touché.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import re
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -36,66 +38,178 @@ def load(name: str, file: str):
 
 compare = load("compare_packs", "compare-packs.py")
 
+BUILD_A = "Pack construit le 28/11/2026 à 14:05 (heure de Zurich) depuis le commit 8e1ba8d"
+BUILD_B = "Pack construit le 01/12/2026 à 09:30 (heure de Zurich) depuis le commit 1234abc"
+FILES = {
+    "plugins/LEQG.jar": b"PK faux jar",
+    "plugins/voicechat/voicechat-server.properties": b"port=24454\n",
+    "leqg-sauvegarde.sh": b"#!/bin/bash\n",
+    "server-icon.png": b"\x89PNG faux",
+}
 
-def pack_txt(lines: list[str]) -> str:
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def manifest(files: dict[str, bytes] = FILES, build: str | None = BUILD_A, version: str = "1.0.0") -> str:
+    """leqg-pack.txt comme l'écrit build-pack.sh (build=None : pack d'avant la ligne de construction, 30462ac)."""
+    lines = ["LEQG — server pack « La Brume »",
+             "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
+             f"Plugin LEQG : version {version} (plugins/LEQG.jar)"]
+    lines += [build] if build else []
+    lines += ["", "SHA-256                                                           fichier"]
+    lines += [f"{sha(files[n])}  {n}" for n in sorted(files)]
     return "\n".join(lines) + "\n"
 
 
-def make_zip(path: Path, leqg_pack: str, extra: bytes = b"jar") -> Path:
+def make_pack(path: Path, files: dict[str, bytes] = FILES, *, leqg_pack: str | None = None,
+              build: str | None = BUILD_A, modes: dict[str, int] | None = None,
+              extra: dict[str, bytes] | None = None) -> Path:
+    """Petit pack écrit comme par build-pack.sh : entrées de dossiers, droits 755 pour les .sh et 644 sinon (Unix),
+    leqg-pack.txt qui note l'empreinte de chaque fichier. leqg_pack remplace ce leqg-pack.txt ; modes change les
+    droits d'une entrée ; extra ajoute des entrées (« nom/ » = dossier) que leqg-pack.txt ne note pas."""
+    entries = {**files, "leqg-pack.txt": (leqg_pack or manifest(files, build)).encode("utf-8"), **(extra or {})}
+    dirs = {"/".join(n.split("/")[:i]) + "/" for n in entries for i in range(1, n.rstrip("/").count("/") + 1)}
     with zipfile.ZipFile(path, "w") as z:
-        z.writestr("leqg-pack.txt", leqg_pack)
-        z.writestr("plugins/LEQG.jar", extra)
+        for name in sorted(dirs | set(entries)):
+            info = zipfile.ZipInfo(name, date_time=(2026, 11, 27, 0, 0, 0))
+            info.create_system = 3
+            if name.endswith("/"):
+                info.external_attr = (0o40755 << 16) | 0x10
+                z.writestr(info, b"")
+            else:
+                mode = (modes or {}).get(name, 0o100755 if name.endswith(".sh") else 0o100644)
+                info.external_attr = mode << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, entries[name])
     return path
-
-
-BASE = [
-    "LEQG — server pack « La Brume »",
-    "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
-    "Plugin LEQG : version 1.0.0 (plugins/LEQG.jar)",
-]
-SHAS = ["", "SHA-256                                                           fichier",
-        "a" * 64 + "  plugins/LEQG.jar"]
 
 
 class ComparaisonDesPacks(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
+        self.a = str(make_pack(self.dir / "a.zip"))
 
     def tearDown(self):
         self._tmp.cleanup()
 
+    def pack(self, name: str, *args, **kwargs) -> str:
+        return str(make_pack(self.dir / name, *args, **kwargs))
+
     def run_compare(self, *args):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = compare.main(list(args))
-        return code, out.getvalue()
+        return code, out.getvalue(), err.getvalue()
+
+    def assert_code(self, b: str, code: int, *expected: str):
+        """compare a.zip b.zip donne ce code, avec ces textes dans sa sortie (stdout pour 1, stderr pour 2) ; avec
+        --quiet, même code, rien sur stdout, et le message d'erreur d'un code 2 est toujours là."""
+        c, out, err = self.run_compare(self.a, b)
+        self.assertEqual(c, code, out + err)
+        for text in expected:
+            self.assertIn(text, out if code == 1 else err)
+        c, out, err_quiet = self.run_compare("--quiet", self.a, b)
+        self.assertEqual((c, out), (code, ""))
+        self.assertEqual(err_quiet, err)
 
     def test_seule_la_date_de_construction_differe(self):
-        a = make_zip(self.dir / "a.zip", pack_txt(BASE + ["Pack construit le 28/11/2026 à 14:05 (heure de Zurich)"
-                                                          " depuis le commit 8e1ba8d"] + SHAS))
-        b = make_zip(self.dir / "b.zip", pack_txt(BASE + ["Pack construit le 01/12/2026 à 09:30 (heure de Zurich)"
-                                                          " depuis le commit 1234abc"] + SHAS))
-        self.assertEqual(self.run_compare(str(a), str(b)), (0, ""))
+        self.assertEqual(self.run_compare(self.a, self.pack("b.zip", build=BUILD_B)), (0, "", ""))
         # un pack d'avant cette ligne (30462ac) a le même contenu qu'un pack neuf des mêmes fichiers
-        old = make_zip(self.dir / "old.zip", pack_txt(BASE + SHAS))
-        self.assertEqual(self.run_compare(str(old), str(b))[0], 0)
+        self.assertEqual(self.run_compare(self.pack("old.zip", build=None), self.a)[0], 0)
 
     def test_un_fichier_change(self):
-        a = make_zip(self.dir / "a.zip", pack_txt(BASE + SHAS))
-        b = make_zip(self.dir / "b.zip", pack_txt(BASE + SHAS[:-1] + ["b" * 64 + "  plugins/LEQG.jar"]))
-        code, out = self.run_compare(str(a), str(b))
-        self.assertEqual(code, 1)
-        self.assertIn("-" + "a" * 64, out)
-        self.assertIn("+" + "b" * 64, out)
-        self.assertEqual(self.run_compare("--quiet", str(a), str(b)), (1, ""))
+        b = self.pack("b.zip", {**FILES, "plugins/LEQG.jar": b"PK autre jar"}, build=BUILD_B)
+        self.assert_code(b, 1, "-" + sha(b"PK faux jar") + "  plugins/LEQG.jar",
+                         "+" + sha(b"PK autre jar") + "  plugins/LEQG.jar")
+
+    def test_une_ligne_d_en_tete_change(self):
+        b = self.pack("b.zip", leqg_pack=manifest(version="1.0.1"))
+        self.assert_code(b, 1, "+Plugin LEQG : version 1.0.1 (plugins/LEQG.jar)")
+
+    def test_fichier_en_plus_que_leqg_pack_ne_note_pas(self):
+        # ce que l'image copierait par-dessus le fichier de l'admin
+        b = self.pack("b.zip", extra={"plugins/LEQG/config.yml": b"prefix: 'pirate'\n"})
+        self.assert_code(b, 2, f"ERREUR : {b} ne correspond pas à son leqg-pack.txt",
+                         "plugins/LEQG/config.yml : dans le zip, mais pas dans leqg-pack.txt")
+
+    def test_fichier_en_plus_note_dans_leqg_pack(self):
+        files = {**FILES, "plugins/GravesX/config/zz.yml": b"a: 1\n"}
+        self.assert_code(self.pack("b.zip", files), 1, "+" + sha(b"a: 1\n") + "  plugins/GravesX/config/zz.yml",
+                         "Entrées seulement dans")
+
+    def test_fichier_absent_du_zip(self):
+        without_icon = {n: d for n, d in FILES.items() if n != "server-icon.png"}
+        b = self.pack("b.zip", without_icon, leqg_pack=manifest(FILES))
+        self.assert_code(b, 2, "server-icon.png : noté dans leqg-pack.txt, mais absent du zip")
+        # retiré du zip ET de leqg-pack.txt : un autre pack, cohérent
+        self.assert_code(self.pack("c.zip", without_icon), 1, "-" + sha(FILES["server-icon.png"]) + "  server-icon.png",
+                         "Entrées seulement dans " + self.a + " : server-icon.png")
+
+    def test_script_qui_perd_son_droit_d_execution(self):
+        b = self.pack("b.zip", modes={"leqg-sauvegarde.sh": 0o100644})
+        self.assert_code(b, 1, f"Droits différents pour leqg-sauvegarde.sh : -rwxr-xr-x dans {self.a}, -rw-r--r-- dans {b}")
+
+    def test_dossier_en_plus(self):
+        self.assert_code(self.pack("b.zip", extra={"plugins/Vide/": b""}), 1, "plugins/Vide/")
+
+    def test_octets_changes_sans_toucher_a_leqg_pack(self):
+        b = self.pack("b.zip", {**FILES, "plugins/LEQG.jar": b"PK jar modifie"}, leqg_pack=manifest(FILES))
+        self.assert_code(b, 2, "plugins/LEQG.jar : son contenu n'a pas l'empreinte notée dans leqg-pack.txt")
+
+    def test_empreinte_changee_dans_leqg_pack_seule(self):
+        edited = manifest().replace(sha(FILES["server-icon.png"]), "0" * 64)
+        self.assert_code(self.pack("b.zip", leqg_pack=edited), 2,
+                         "server-icon.png : son contenu n'a pas l'empreinte notée dans leqg-pack.txt")
+
+    def test_entree_en_double(self):
+        b = self.dir / "b.zip"
+        shutil.copy(self.a, b)
+        with warnings.catch_warnings(), zipfile.ZipFile(b, "a") as z:
+            warnings.simplefilter("ignore")      # zipfile prévient : « Duplicate name »
+            z.writestr("server-icon.png", FILES["server-icon.png"])
+        self.assert_code(str(b), 2, "server-icon.png : en double dans le zip")
 
     def test_pack_illisible(self):
         bad = self.dir / "bad.zip"
         bad.write_bytes(b"pas un zip")
-        a = make_zip(self.dir / "a.zip", pack_txt(BASE + SHAS))
-        self.assertEqual(self.run_compare(str(a), str(bad))[0], 2)
-        self.assertEqual(self.run_compare(str(a))[0], 2)
+        self.assert_code(str(bad), 2, f"ERREUR : pack illisible : {bad}")
+        # contenu abîmé (CRC faux)
+        broken = bytearray(Path(self.a).read_bytes())
+        with zipfile.ZipFile(self.a) as z:
+            info = z.getinfo("plugins/LEQG.jar")
+            start = info.header_offset + 30 + len(info.filename) + len(info.extra)
+        broken[start + info.compress_size // 2] ^= 0xFF
+        (self.dir / "crc.zip").write_bytes(bytes(broken))
+        self.assert_code(str(self.dir / "crc.zip"), 2, "pack illisible", "Bad CRC-32")
+        # sans leqg-pack.txt
+        no_txt = self.dir / "sans.zip"
+        with zipfile.ZipFile(no_txt, "w") as z:
+            z.writestr("plugins/LEQG.jar", b"PK faux jar")
+        self.assert_code(str(no_txt), 2, f"ERREUR : {no_txt} : pas de leqg-pack.txt dans le zip")
+
+    def test_les_deux_packs_abimes_sont_nommes(self):
+        bad = self.pack("bad.zip", extra={"x.txt": b"x"})
+        code, _, err = self.run_compare(bad, str(self.dir / "absent.zip"))
+        self.assertEqual(code, 2)
+        self.assertIn(f"ERREUR : {bad} ne correspond pas", err)
+        self.assertIn(f"ERREUR : pack illisible : {self.dir / 'absent.zip'}", err)
+
+    def test_arguments(self):
+        for args in ([self.a], [self.a, self.a, self.a], ["--quite", self.a, self.a], ["--check", self.a, self.a], []):
+            code, out, err = self.run_compare(*args)
+            self.assertEqual((code, out), (2, ""), args)
+            self.assertIn("Usage :", err)
+
+    def test_check_d_un_seul_pack(self):
+        self.assertEqual(self.run_compare("--check", self.a), (0, "", ""))
+        bad = self.pack("b.zip", extra={"plugins/LEQG/config.yml": b"x"})
+        code, out, err = self.run_compare("--check", bad)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("plugins/LEQG/config.yml : dans le zip, mais pas dans leqg-pack.txt", err)
+
 
 
 @unittest.skipUnless(OUTILS, "bash et git sont nécessaires")
@@ -106,8 +220,8 @@ class LigneDeConstruction(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name) / "depot"
         (self.root / "scripts" / "lib").mkdir(parents=True)
-        shutil.copy2(SCRIPTS / "build-pack.sh", self.root / "scripts" / "build-pack.sh")
-        shutil.copy2(SCRIPTS / "lib" / "common.sh", self.root / "scripts" / "lib" / "common.sh")
+        for script in ("build-pack.sh", "compare-packs.py", "lib/common.sh"):
+            shutil.copy2(SCRIPTS / script, self.root / "scripts" / script)
         pack = self.root / "server" / "pack"
         (pack / "plugins" / "voicechat").mkdir(parents=True)
         (pack / "plugins" / "voicechat" / "voicechat-server.properties").write_text("port=24454\n")
@@ -166,6 +280,17 @@ class LigneDeConstruction(unittest.TestCase):
         line = self.build()[3]
         self.assertTrue(line.endswith(f" depuis le commit {sha}"), line)
 
+    def test_lien_node_modules_d_un_worktree_ne_compte_pas(self):
+        """Le lien symbolique tools/dev/bot/node_modules que docs/dev/TESTING.md fait créer dans un worktree est
+        couvert par le vrai .gitignore du dépôt : le pack n'est pas dit « avec des modifications non commitées »."""
+        shutil.copy2(ROOT / ".gitignore", self.root / ".gitignore")
+        sha = self.commit_all()
+        bot = self.root / "tools" / "dev" / "bot"
+        bot.mkdir(parents=True)
+        (bot / "node_modules").symlink_to(self._tmp.name, target_is_directory=True)
+        line = self.build()[3]
+        self.assertTrue(line.endswith(f" depuis le commit {sha}"), line)
+
     def test_hors_d_un_depot_git(self):
         line = self.build()[3]
         self.assertTrue(line.endswith(", hors d'un dépôt git (commit inconnu)"), line)
@@ -176,6 +301,59 @@ class LigneDeConstruction(unittest.TestCase):
         self.build("b.zip")
         a, b = Path(self._tmp.name) / "a.zip", Path(self._tmp.name) / "b.zip"
         self.assertEqual(compare.main(["--quiet", str(a), str(b)]), 0)
+
+    def sabotage(self):
+        """Copie de build-pack.sh qui oublie un fichier (le premier) dans leqg-pack.txt."""
+        script = self.root / "scripts" / "build-pack.sh"
+        text = script.read_text(encoding="utf-8")
+        sabotage = text.replace("for f in files]\nwith open", "for f in files[1:]]\nwith open")
+        self.assertNotEqual(sabotage, text)
+        script.write_text(sabotage, encoding="utf-8")
+
+    def refused(self, *args: str) -> str:
+        """build-pack.sh échoue (code 1) sans annoncer de pack ni laisser de zip « .tmp » ; rend sa sortie d'erreur."""
+        r = subprocess.run(["bash", str(self.root / "scripts" / "build-pack.sh"), "--skip-build", *args],
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertNotIn("✔ Pack serveur", r.stdout)
+        tmp = [str(p) for p in Path(self._tmp.name).rglob("*.tmp")]
+        self.assertEqual(tmp, [], "zip temporaire laissé")
+        return r.stderr
+
+    def test_pack_qui_ne_correspond_pas_a_son_leqg_pack_refuse(self):
+        """build-pack.sh vérifie chaque pack construit (compare-packs.py --check) : une copie sabotée qui oublie un
+        fichier dans leqg-pack.txt échoue, le dit, et ne laisse aucun zip à la sortie."""
+        self.sabotage()
+        out = Path(self._tmp.name) / "p.zip"
+        err = self.refused("--output", str(out))
+        self.assertIn("ne correspond pas à son leqg-pack.txt", err)
+        self.assertIn("leqg-restauration.sh : dans le zip, mais pas dans leqg-pack.txt", err)
+        self.assertIn(f"ERREUR : pack refusé, {out} n'a pas été créé.", err)
+        self.assertFalse(out.exists())
+
+    def test_pack_refuse_le_pack_de_dist_reste_tel_quel(self):
+        """Sortie par défaut, dist/leqg-server-pack.zip : un pack refusé (fichier obligatoire absent, ou zip qui ne
+        correspond pas à son leqg-pack.txt) ne remplace jamais le pack qui y est déjà, celui qu'un « git commit -a »
+        publierait."""
+        build = ["bash", str(self.root / "scripts" / "build-pack.sh"), "--skip-build"]
+        r = subprocess.run(build, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Pack serveur : dist/leqg-server-pack.zip", r.stdout)
+        dist = self.root / "dist" / "leqg-server-pack.zip"
+        before = dist.read_bytes()
+        kept = "ERREUR : pack refusé, dist/leqg-server-pack.zip est resté tel quel."
+        icon = self.root / "server" / "pack" / "server-icon.png"
+        icon.unlink()
+        err = self.refused()
+        self.assertIn("ERREUR : server-icon.png manque dans le pack", err)
+        self.assertIn(kept, err)
+        self.assertEqual(dist.read_bytes(), before)
+        icon.write_bytes(b"\x89PNG faux")
+        self.sabotage()
+        err = self.refused()
+        self.assertIn("leqg-restauration.sh : dans le zip, mais pas dans leqg-pack.txt", err)
+        self.assertIn(kept, err)
+        self.assertEqual(dist.read_bytes(), before)
 
 
 def run_block(workflow: Path, step: str) -> str:
@@ -199,8 +377,8 @@ class PublicationDesPacks(unittest.TestCase):
         (self.repo / "scripts").mkdir(parents=True)
         shutil.copy2(SCRIPTS / "compare-packs.py", self.repo / "scripts" / "compare-packs.py")
         (self.repo / "dist").mkdir()
-        self.published = make_zip(self.repo / "dist" / "leqg-server-pack.zip", pack_txt(
-            BASE + ["Pack construit le 28/11/2026 à 14:05 (heure de Zurich) depuis le commit 8e1ba8d"] + SHAS)).read_bytes()
+        self.pack = self.repo / "dist" / "leqg-server-pack.zip"
+        self.published = make_pack(self.pack, build=BUILD_A).read_bytes()
         (self.repo / "dist" / "LEQG-client.mrpack").write_bytes(b"mrpack")
         self.git("init", "-q", "-b", "main")
         self.git("add", "-A")
@@ -226,27 +404,91 @@ class PublicationDesPacks(unittest.TestCase):
         return subprocess.run(["bash", str(self.script)], cwd=self.repo, env=env, capture_output=True, text=True,
                               timeout=60)
 
-    def test_meme_contenu_le_pack_publie_est_garde(self):
-        head = self.git("rev-parse", "HEAD", out=True)
-        make_zip(self.repo / "dist" / "leqg-server-pack.zip", pack_txt(
-            BASE + ["Pack construit le 01/12/2026 à 09:30 (heure de Zurich) depuis le commit 1234abc"] + SHAS))
-        r = self.run_step()
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("Rien de nouveau", r.stdout)
-        self.assertEqual((self.repo / "dist" / "leqg-server-pack.zip").read_bytes(), self.published)
-        self.assertEqual(self.git("rev-parse", "HEAD", out=True), head)   # aucun commit
-
-    def test_contenu_change_le_pack_est_publie(self):
-        make_zip(self.repo / "dist" / "leqg-server-pack.zip", pack_txt(
-            BASE + ["Pack construit le 01/12/2026 à 09:30 (heure de Zurich) depuis le commit 1234abc"]
-            + SHAS[:-1] + ["b" * 64 + "  plugins/LEQG.jar"]))
-        r = self.run_step()
+    def assert_published(self, r):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(self.git("log", "-1", "--format=%s", out=True), "Publication des packs (plugin 1.0.0)")
         self.assertEqual(self.git("rev-parse", "HEAD", out=True),
                          subprocess.run(["git", "rev-parse", "main"], cwd=self.remote, capture_output=True, text=True,
                                         check=True).stdout.strip())   # poussé sur la branche
         self.assertIn("Pack construit le 01/12/2026", (self.runner / "resume.md").read_text(encoding="utf-8"))
+
+    def test_meme_contenu_le_pack_publie_est_garde(self):
+        head = self.git("rev-parse", "HEAD", out=True)
+        make_pack(self.pack, build=BUILD_B)
+        r = self.run_step()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Rien de nouveau", r.stdout)
+        self.assertEqual(self.pack.read_bytes(), self.published)
+        self.assertEqual(self.git("rev-parse", "HEAD", out=True), head)   # aucun commit
+
+    def test_contenu_change_le_pack_est_publie(self):
+        make_pack(self.pack, {**FILES, "plugins/LEQG.jar": b"PK autre jar"}, build=BUILD_B)
+        self.assert_published(self.run_step())
+
+    def test_droits_changes_le_pack_est_publie(self):
+        make_pack(self.pack, build=BUILD_B, modes={"leqg-sauvegarde.sh": 0o100644})
+        self.assert_published(self.run_step())
+
+    def test_pack_publie_abime_est_remplace(self):
+        """Pack publié qui ne correspond pas à son leqg-pack.txt (zip retouché à la main) : compare-packs.py répond 2
+        en le nommant, et le nouveau pack le remplace, même avec les mêmes fichiers que lui."""
+        make_pack(self.pack, extra={"plugins/LEQG/config.yml": b"prefix: 'pirate'\n"})
+        self.git("commit", "-q", "-am", "pack retouché à la main")
+        make_pack(self.pack, build=BUILD_B)
+        r = self.run_step()
+        self.assertIn("pack-publie.zip ne correspond pas à son leqg-pack.txt", r.stderr)
+        self.assert_published(r)
+        with zipfile.ZipFile(self.pack) as z:
+            self.assertNotIn("plugins/LEQG/config.yml", z.namelist())
+
+
+@unittest.skipUnless(shutil.which("bash"), "bash est nécessaire")
+class VerificationDeLaCI(unittest.TestCase):
+    """L'étape « Le pack serveur publié est-il à jour ? » de la CI (build.yml) : un avertissement, jamais un échec ;
+    il dit ce qui diffère, ou quel pack ne correspond pas à son leqg-pack.txt."""
+    STEP = "Le pack serveur publié est-il à jour ?"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self._tmp.name)
+        (self.repo / "scripts").mkdir()
+        shutil.copy2(SCRIPTS / "compare-packs.py", self.repo / "scripts" / "compare-packs.py")
+        (self.repo / "dist").mkdir()
+        (self.repo / "plugin" / "target").mkdir(parents=True)
+        make_pack(self.repo / "plugin" / "target" / "leqg-server-pack.zip", build=BUILD_B)
+        self.published = self.repo / "dist" / "leqg-server-pack.zip"
+        self.script = self.repo / "etape.sh"
+        self.script.write_text("set -e\n" + run_block(ROOT / ".github" / "workflows" / "build.yml", self.STEP))
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_step(self) -> str:
+        r = subprocess.run(["bash", str(self.script)], cwd=self.repo, env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"},
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout + r.stderr
+
+    def test_pack_publie_a_jour(self):
+        make_pack(self.published, build=BUILD_A)
+        out = self.run_step()
+        self.assertIn("Le pack serveur publié est à jour", out)
+        self.assertNotIn("::warning::", out)
+
+    def test_pack_publie_different(self):
+        make_pack(self.published, modes={"leqg-sauvegarde.sh": 0o100644})
+        out = self.run_step()
+        self.assertIn("::warning::Le pack serveur publié (dist/) diffère de celui construit ici.", out)
+        self.assertIn("Droits différents pour leqg-sauvegarde.sh", out)
+
+    def test_pack_publie_abime(self):
+        make_pack(self.published, extra={"plugins/LEQG/config.yml": b"x"})
+        out = self.run_step()
+        self.assertIn("::warning::Le pack serveur publié (dist/) diffère", out)
+        self.assertIn("ERREUR : dist/leqg-server-pack.zip ne correspond pas à son leqg-pack.txt", out)
+
+    def test_pas_de_pack_publie(self):
+        self.assertIn("::warning::dist/leqg-server-pack.zip absent", self.run_step())
 
 
 if __name__ == "__main__":

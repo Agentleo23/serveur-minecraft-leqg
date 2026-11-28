@@ -35,6 +35,8 @@ REQUIRED = {
     "SIMULATION_DISTANCE": r"\d+",
     "SPAWN_PROTECTION": r"0",
     "TZ": r"[A-Za-z_]+/[A-Za-z_]+",
+    # sinon, chaque sauvegarde montre aux ops les retours de save-off / save-all / save-on (« [Rcon : …] »)
+    "BROADCAST_RCON_TO_OPS": r"FALSE",
 }
 
 
@@ -186,7 +188,8 @@ def main() -> int:
         print(f"  ✔ {msg}")
     for msg in r.errors:
         print(f"  ✘ {msg}")
-    print(f"{'✔ Configuration cohérente' if not r.errors else '✘ ' + str(len(r.errors)) + ' problème(s)'}"
+    n = len(r.errors)
+    print(f"{'✔ Configuration cohérente' if not n else f'✘ {n} problème' + ('s' if n > 1 else '')}"
           f" ({len(r.oks)} contrôles OK)")
     return 1 if r.errors else 0
 

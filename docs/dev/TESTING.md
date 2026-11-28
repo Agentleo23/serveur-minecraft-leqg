@@ -4,7 +4,7 @@
 
 | Outil | Rôle |
 |---|---|
-| `start-test-server.sh <dossier> <port> <port-rcon> <LEQG.jar> [options]` | Lance un serveur Paper 26.3 jetable (offline, RCON mot de passe `test`, vocal UDP = port+1000) en arrière-plan, attend « Done ». Log : `<dossier>/server.log`. Options : `--fresh` (monde neuf), `--no-via` (sans ViaVersion : pas de bots), `--sans-voicechat`, `--sans-gravesx` (tester l'absence d'un plugin tiers), `--prod` (production : distances de vue/simulation 8/6 au lieu de 6/4, **et** réglages des plugins du server pack `server/pack/plugins` — GravesX en français, Simple Voice Chat — copiés s'ils manquent, donc aussi juste après `--fresh`, qui efface le dossier). Variable `LEQG_TEST_XMX` (défaut `2G`) : mémoire Java, `4G` comme en production. |
+| `start-test-server.sh <dossier> <port> <port-rcon> <LEQG.jar> [options]` | Lance un serveur Paper 26.3 jetable (offline, RCON mot de passe `test`, vocal UDP = port+1000) en arrière-plan, et n'écrit `READY` qu'une fois que **ce** démarrage a écrit « Done » et que RCON répond : un bot ou une commande RCON peuvent suivre tout de suite, même après un redémarrage sans `--fresh`. Log : `<dossier>/server.log` (celui du démarrage précédent : `server.log.prev`). Options : `--fresh` (monde neuf), `--no-via` (sans ViaVersion : pas de bots), `--sans-voicechat`, `--sans-gravesx` (tester l'absence d'un plugin tiers), `--prod` (production : distances de vue/simulation 8/6 au lieu de 6/4, **et** réglages des plugins du server pack `server/pack/plugins` — GravesX en français, Simple Voice Chat — copiés s'ils manquent, donc aussi juste après `--fresh`, qui efface le dossier). Variable `LEQG_TEST_XMX` (défaut `2G`) : mémoire Java, `4G` comme en production. |
 | `stop-test-server.sh <dossier> <port-rcon>` | Arrête proprement le serveur (`stop` par RCON, sinon kill). |
 | `rcon.py --port <port-rcon> [--password <mdp>] [--host <hôte>] [--raw] "cmd1" "cmd2"...` | Exécute des commandes console et affiche les réponses complètes (ex. `leqg info`, `leqg diag` : une longue réponse arrive en plusieurs paquets de 4 Ko). Par défaut : port 25575, mot de passe `test` (celui du banc), codes `§` retirés ; `--raw` montre la réponse exacte du serveur (doit être du texte brut). Mot de passe refusé : « mot de passe RCON refusé » et code de sortie 2 ; serveur injoignable ou qui démarre encore : code 1. Le vrai `rcon-cli` de l'image itzg (`image-fs/usr-local-bin/rcon-cli` dans le scratchpad, si présent) transforme les `§` en couleurs ANSI : c'est ce que voit l'admin. |
 | `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> [n=5]` | Boucle « démarrer → modifier l'état en continu → `kill -9` au hasard » (n fois) puis vérifie que `data.yml` et `data.yml.bak` restent lisibles et que la partie se recharge. |
@@ -203,12 +203,23 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     `leqg reload` (voix.yml inchangé, puis recette du talkie changée) ou `graves reload` sont gardés. Le script vérifie
     le fichier de progrès après l'arrêt, qu'aucun progrès n'est annoncé de nouveau à la connexion suivante, l'au revoir
     de LEQG en français à l'arrêt, le talkie fabriqué avec la recette en place, et l'absence de recette de jeton de
-    tombe.
-  - `arret-tombes.js <port> <rcon> [spawn] [champ] [eau] [lave] [air]` (banc `--prod` ; sans argument : tous) : où
-    GravesX pose les tombes avec les réglages du pack. Deux morts sur le même bloc (spawn du Sanctuaire, puis en plein
-    champ) : la seconde va sur un bloc voisin, pas sous le sol. Noyade dans un bassin : à la surface. Lave : au bord de
-    la fosse. Mort 4 blocs en l'air : là où le joueur est mort. Chaque tombe se récupère, et le terrain creusé est
-    rebouché.
+    tombe. `graves reload` écrit dans la console « Error unloading IntegrationManager via unload():
+    org/skriptlang/skript/addon/SkriptAddon » et une longue pile d'erreurs : message connu de GravesX 2026.4.9.3 sans
+    Skript, sans conséquence. Aucun réglage ne le fait taire (`integration.skript.enabled: false` non plus : GravesX
+    cherche la méthode `unload` par réflexion, ce qui charge les types de toutes les méthodes d'`IntegrationManager`,
+    dont `getSkript()`). Un redémarrage applique aussi les réglages des tombes.
+  - `arret-tombes.js <port> <rcon> [spawn] [champ] [tete] [eau] [lave] [air]` (banc `--prod` ; sans argument : tous) :
+    où GravesX pose les tombes avec les réglages du pack. Deux morts sur le même bloc (spawn du Sanctuaire, puis en
+    plein champ), le bot placé dans le bloc de la première tombe : la seconde va sur un bloc voisin, pas sous le sol.
+    `tete` : comme un vrai joueur revenu au même endroit, le bot se tient sur la tête de la première tombe (un joueur
+    ne peut pas être dans son bloc) : la seconde va juste au-dessus. Noyade dans un bassin : à la surface. Lave : au
+    bord de la fosse. Mort 4 blocs en l'air : là où le joueur est mort. Chaque tombe se récupère, et le terrain creusé
+    est rebouché.
+  - `outils-annonces-ops.js <port> <rcon> <dossier-serveur> [pseudo]` (banc `--prod`) : un bot op est connecté
+    pendant que le vrai `server/pack/leqg-sauvegarde.sh` tourne contre le banc (`LEQG_DATA`, `rcon-cli` remplacé par
+    `rcon.py`). Il reçoit l'annonce grise « Sauvegarde du monde terminée ✔ », et, avec `broadcast-rcon-to-ops=false`
+    dans `server.properties` (variable `BROADCAST_RCON_TO_OPS` de `leqg.env`), aucune ligne « [Rcon: …] », ni en jeu ni
+    dans la console ; avec `true` (défaut du banc, contre-épreuve) : trois (save-off, save-all, save-on).
   - `smoke.js <port> [pseudo]` : simple connexion d'un bot (`MCV` = version du protocole, 1.20.4 par défaut).
   - `releve.js <port> <pseudo> <cx> <floorY> <cz> <sortie.json> [rayon=18]` : relevé des blocs autour d'un point,
     pour vérifier le Sanctuaire à l'œil.
@@ -224,7 +235,8 @@ Variable obligatoire : `LEQG_TEST_CACHE` = dossier contenant `paper.jar` (Paper 
 **Tester ce qui tournera vraiment** : lancer avec `--prod`, qui copie les réglages des plugins du server pack et prend
 les distances de production. (À la main : `cp -r server/pack/plugins/* <dossier>/plugins/` **après** un `--fresh`,
 jamais avant, puisque `--fresh` efface le dossier.) Les valeurs de `server.properties` de production sont les variables
-itzg de `server/leqg.env`.
+itzg de `server/leqg.env` ; le banc garde les autres valeurs par défaut de Minecraft, par exemple
+`broadcast-rcon-to-ops=true` (un op y voit les lignes « [Rcon: …] » des commandes RCON, pas en production).
 
 Le serveur est arrêté au bout d'une heure (`timeout 3600` dans le script). Le PID dans `<dossier>/server.pid` est celui
 de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" java`, utile pour `kill -9` ou `jcmd`).
@@ -251,7 +263,12 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
    `bot.activateItem()`, sinon l'objet part dans l'ancienne direction.
 5. **Vrai vocal testable** : `voice-e2e.js` + `svc-client.js` (faux client Simple Voice Chat scriptable). Construire les
    outils avec `tools/dev/bot/voice-e2e/build.sh <dossier>` (OpusTool + `LeqgTestHooks.jar`, à copier dans
-   `<dossier-serveur>/plugins/` : il ajoute `/testspy` et `/testmute`, pour le banc uniquement).
+   `<dossier-serveur>/plugins/` : il ajoute `/testspy` et `/testmute`, pour le banc uniquement), puis les trames de
+   test : `java -cp <voicechat-bukkit-2.6.27.jar>:<dossier>/opus OpusTool gen <dossier-de-travail>/tone.opus 100`
+   (le fichier que lisent `voice-e2e.js`, `social-e2e.js` et `noyau-barres.js`). `voice-e2e.js` rend son admin op :
+   le module chat coupe l'écoute de qui n'a pas la permission `leqg.ecoute`. Sa vérification « un paquet vide de fin
+   de flux » donne la plus longue pause d'envoi du bot : au-delà de 350 ms (`fin-transmission-ms`), la transmission
+   est coupée en deux par le serveur, comme prévu ; machine trop chargée, relancer.
 6. **Montures et élytres** : un cheval se pilote en envoyant soi-même des paquets `vehicle_move` ; `bot.elytraFly()`
    avec des fusées donne un vrai vol plané (réessayer s'il ne démarre pas). Voir `brume-montures.js`.
 7. **Bruit « explosion »** : ViaBackwards transforme la poussée de vitesse (repoussée de la Brume) en paquet
@@ -316,9 +333,15 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   Les annonces aux joueurs passent par `tellraw @a` (texte gris, sans « [Rcon] ») : les tests vérifient chaque composant
   (JSON valide, gris, jamais `say`) et que `suivi-des-modeles.txt`, `anciens/` et `modeles/` sont sauvegardés et
   restaurés avec la partie. Vérifié aussi sur un banc : le vrai script avec le vrai `rcon-cli` de l'image, et un bot qui
-  lit les annonces. `scripts/tests/test_pack_serveur.py` : ligne « Pack construit le … » de `leqg-pack.txt` (commit,
-  modifications non commitées, hors dépôt git), `scripts/compare-packs.py` et l'étape « Enregistrer dist/ » de « Publier
-  les packs », dans des dépôts git jetables. La même ligne, lue par `leqg diag` et `leqg info` : `PackInfoTest`.
+  lit les annonces ; un op ne voit pas les commandes du script grâce à `BROADCAST_RCON_TO_OPS=FALSE`
+  (`outils-annonces-ops.js`). `scripts/tests/test_pack_serveur.py` : ligne « Pack construit le … » de
+  `leqg-pack.txt` (commit, modifications non commitées, hors dépôt git, lien `node_modules` d'un worktree ignoré),
+  `scripts/compare-packs.py` (chaque zip comparé à son `leqg-pack.txt` : fichier en plus ou absent, contenu sans la
+  bonne empreinte, entrée en double, zip abîmé → code 2 ; puis noms et droits des entrées : un script qui perd son
+  droit d'exécution → code 1), la vérification de chaque pack par `build-pack.sh` (`compare-packs.py --check` ; un
+  pack refusé ne remplace jamais le fichier de sortie, `dist/leqg-server-pack.zip` par défaut), l'étape
+  « Enregistrer dist/ » de « Publier les packs » (un pack publié abîmé est remplacé) et l'avertissement de la CI,
+  dans des dépôts git jetables. La même ligne, lue par `leqg diag` et `leqg info` : `PackInfoTest`.
 - **Configs** : `robustesse-config.py … syntaxe|types|supprimer`, puis redémarrage ou `leqg reload`, puis
   `leqg diag config` (état de chaque fichier, ligne de l'erreur) et la console (avertissements par clé).
   Mises à jour des fichiers par un nouveau plugin : `ConfigUpdatesTest`, et `noyau-mises-a-jour.js` en jeu.
@@ -328,6 +351,22 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   `jfr print --events jdk.ExecutionSample charge.jfr` (ou `jfr summary`), ou
   `python3 tools/dev/robustesse-jfr.py charge.jfr` pour la part de LEQG par point d'entrée. La machine de test est
   partagée : les TPS mesurés ici sont pessimistes.
+
+## Répétition avec la vraie image Docker (pack servi en local)
+
+Pour essayer un pack pas encore publié avec l'image de production : `server/docker-compose.yml` plus une surcharge
+de test (autres ports publiés, `ONLINE_MODE=FALSE` et ViaVersion/ViaBackwards pour les bots, proxy de la machine),
+avec `GENERIC_PACK` qui vise un serveur http local (`python3 -m http.server`) au lieu de GitHub. Les commandes
+d'admin passent par `docker exec leqg-minecraft rcon-cli "…"`, comme dans le Web SSH.
+
+- **Après avoir copié un nouveau pack dans le dossier servi, faire `touch` sur le fichier.** L'image ne le
+  télécharge qu'avec « If-Modified-Since » (date du pack déjà dans `/data/packs/`) : le serveur de Python répond 304
+  si le fichier servi n'est pas plus récent, et l'image garde l'ancien pack sans rien dire (le journal n'a que
+  « Checking if generic packs are up to date », pas « Generic pack(s) are out of date. Re-applying… »). GitHub
+  (raw) répond 200 pour toute date passée : la production n'est pas concernée.
+- Vérifier ensuite le pack vraiment installé : `docker exec leqg-minecraft sha1sum /data/packs/*.zip` doit donner
+  le SHA-1 du zip servi (`sha1sum`), et `docker exec leqg-minecraft head -4 /data/leqg-pack.txt` sa ligne « Pack
+  construit le … ».
 
 ## Avec un vrai client Minecraft 26.3 (Fabric + Simple Voice Chat)
 

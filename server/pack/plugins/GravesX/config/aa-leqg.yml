@@ -11,6 +11,12 @@
 #  il n'a plus aucun effet.)
 #  Les messages du chat sont dans language/fr-FR.yml ; la langue par défaut
 #  (fr-FR) est réglée dans config.yml.
+#  Un changement de ces réglages s'applique au redémarrage du serveur.
+#  « graves reload » les applique aussi, mais GravesX écrit alors dans la
+#  console une longue erreur (« Error unloading IntegrationManager … »,
+#  « NoClassDefFoundError: org/skriptlang/skript/addon/SkriptAddon ») :
+#  message connu de GravesX quand Skript n'est pas installé, sans
+#  conséquence, et qu'aucun réglage ne fait taire.
 # ═══════════════════════════════════════════════════════════════
 settings:
   # Jeton de tombe (token.yml) : pas de recette. Il ne sert à rien ici (une tombe ne demande pas de
@@ -27,7 +33,8 @@ settings:
         # Pas de « chute au sol » : avec elle, quand un joueur meurt sur le bloc d'une tombe déjà là,
         # GravesX cherche plus bas dans la même colonne, à travers le sol, jusqu'à la première grotte
         # (sur le banc : 18 et 47 blocs sous le Sanctuaire, 51 sous un champ). Sans elle, la nouvelle
-        # tombe va sur un bloc voisin de la première, à la même hauteur (ou un bloc plus haut ou plus bas).
+        # tombe va juste au-dessus de la première quand il y a la place (le joueur se tenait sur sa tête),
+        # sinon sur un bloc voisin.
         # Revers : un joueur tué en plein saut ou en l'air garde sa tombe là où il est mort (au-dessus
         # du sol, à portée de main si c'était près du sol). La lave et le vide gardent leurs règles.
         ground: false

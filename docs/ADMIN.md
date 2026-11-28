@@ -201,7 +201,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | En spectateur, le clic droit sur le Cœur n'ouvre rien | Normal : Minecraft refuse ce clic aux spectateurs. Tape `/coeur`. |
 | Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier que le port **UDP 24454** est ouvert (guide de déploiement). |
 | Le talkie-walkie ne transmet pas | Il doit être **allumé** (clic droit) et **tenu en main** pour parler. Ceux qui écoutent doivent avoir un talkie allumé sur la **même fréquence** sur eux (inventaire, barre, main secondaire ; pas dans un coffre ou un sac). `leqg debug voice on` pour voir les transmissions. |
-| Un joueur ne retrouve pas sa tombe | Ses coordonnées sont dans son chat (« ☠ Ton équipement t'attend dans ta tombe : X …, Y …, Z … ») et dans `/graves`. Si une tombe occupait déjà l'endroit, la nouvelle est sur un bloc voisin. Un noyé la trouve à la surface de l'eau. S'il a été tué en l'air, elle reste là où il est mort. La boussole de la tombe disparaît à moins de 15 blocs de la tombe : c'est normal. Pour aller voir : `tp <toi> <x> <y> <z>`. |
+| Un joueur ne retrouve pas sa tombe | Ses coordonnées sont dans son chat (« ☠ Ton équipement t'attend dans ta tombe : X …, Y …, Z … ») et dans `/graves`. Si une tombe occupait déjà l'endroit, la nouvelle est juste au-dessus de la première, ou sur un bloc voisin s'il n'y avait pas la place. Un noyé la trouve à la surface de l'eau. S'il a été tué en l'air, elle reste là où il est mort. La boussole de la tombe disparaît à moins de 15 blocs de la tombe : c'est normal. Pour aller voir : `tp <toi> <x> <y> <z>`. |
 | Ça rame | `leqg diag serveur`, puis `leqg diag perf`. Au-dessus de 50 ms par tick, le serveur ne suit plus : baisser la distance de vue (guide de déploiement). |
 | Deux amis de la même maison : « Connection throttled! » | Le second s'est connecté moins de 4 s après le premier : attendre 5 s et recommencer. |
 | Le Sanctuaire a été abîmé | `leqg sanctuaire rebuild`. |
@@ -228,8 +228,11 @@ Ils sont dans `plugins/LEQG/` sur le serveur. Après une modification : `leqg re
   apporte une nouvelle version, il est remplacé au démarrage (une ligne dans la console) et l'ancien est gardé dans
   `plugins/LEQG/anciens/` (par exemple `anciens/chat-20261128-140512.yml`). **Un fichier que tu modifies n'est plus
   jamais mis à jour automatiquement** : le plugin pose sa propre version à côté, dans `plugins/LEQG/modeles/` (même
-  nom), pour que tu puisses comparer. `leqg diag config` le dit : ℹ « modifié par toi » tant que le plugin n'a rien
-  de neuf pour ce fichier, ⚠ « version plus récente » après une mise à jour qui le change (et ⚠ « diffère de la
+  nom), pour que tu puisses comparer. Dans le Web SSH, par exemple pour `chat.yml` :
+  `diff /data/plugins/LEQG/chat.yml /data/plugins/LEQG/modeles/chat.yml` ; les lignes qui commencent par « < »
+  sont les tiennes, celles qui commencent par « > » celles du plugin (ou ouvre les deux fichiers dans le
+  gestionnaire de fichiers du tableau de bord). `leqg diag config` le dit : ℹ « modifié par toi » tant que le
+  plugin n'a rien de neuf pour ce fichier, ⚠ « version plus récente » après une mise à jour qui le change (et ⚠ « diffère de la
   version de ce plugin » pour un fichier que tu avais modifié avant cette version de LEQG). Pour adopter la
   nouvelle version : supprime ton fichier (ou remplace-le par le modèle), tape `leqg reload`, puis refais tes
   changements dans le nouveau fichier et retape `leqg reload` : le ⚠ disparaît. Aucune commande du plugin n'écrit
