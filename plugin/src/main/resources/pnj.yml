@@ -463,7 +463,7 @@ reactions:
       - { pnj: forgeron, texte: "Hrmpf. Des lunes que mon enclume dort, et vous faites un raffut là-haut… Alors je suis descendu. Apportez du fer, du charbon et du cuivre : ma forge est à vous. Ne touchez à rien." }
       - { pnj: eclaireuse, texte: "BRAM ! Tu es vivant ! … Il fait semblant de ne pas m'entendre. C'est bien lui." }
     3:
-      - { pnj: eclaireuse, texte: "La Brume ne descend pas sous la roche, je l'ai vu de mes yeux ! Là-dessous, c'est à nous. … J'appelle la première galerie ! Vous avez entendu ? Je l'ai appelée !" }
+      - { pnj: eclaireuse, texte: "La Brume ne descend pas sous la roche, je l'ai vu de mes yeux ! Là-dessous, c'est à nous. … La première galerie est pour moi ! Vous avez entendu ? Je l'ai dit la première !" }
       - { pnj: forgeron, texte: "Les Profondeurs. Enfin du travail sérieux. Prenez des torches. Beaucoup de torches." }
     4:
       - { pnj: eclaireuse, texte: "Un endroit où la Brume ne va pas ? J'y cours ! Rapportez les bâtons des blazes… et les <dark_aqua>Yeux de l'Ombre</dark_aqua>, ces perles que portent les grands marcheurs. Avec une potion, promis, Bram." }

@@ -90,7 +90,7 @@ une fois pendant les 7 derniers jours. Le calcul est automatique.
 | Multiplicateur | ×0,45 | ×0,6 | ×0,75 | ×0,85 | ×1,0 | ×1,1 | ×1,2 | ×1,3 |
 
 Chaque quantité varie aussi de ±15 % pour que deux offrandes ne se ressemblent pas, avec un plafond de 192 objets
-par ligne. À 6 joueurs, une ligne demande au plus une centaine de blocs courants, ou au plus 7 objets rares.
+par ligne. À 6 joueurs, une ligne demande au plus 120 blocs courants (bûches, planches), ou au plus 7 objets rares.
 L'admin peut tout rendre plus facile ou plus dur avec `/leqg cout <valeur>` (par exemple `0.8` = 20 % de moins).
 
 ### Rien d'impossible
