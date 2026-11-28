@@ -616,4 +616,5 @@ le vérifier moi-même.
 La mise à jour 2.0.1 (§ 14 : talkie-walkie avec un bâton et une planche, vocal à 16 blocs) a été rejouée sur un
 serveur de test parti du pack 2.0.0 avec les trois datapacks : `voix.yml` et `survie.yml` remplacés tout seuls,
 `leqg diag` « Tout est en ordre ✔ », le talkie-walkie fabriqué dans l'inventaire et à l'établi avec un vrai client,
-et les recettes de Minecraft (épée et pelle en bois, bâtons, torches, pancartes) toujours les mêmes.
+un talkie-walkie de la 2.0.0 toujours allumé sur son canal, et les recettes de Minecraft (épée et pelle en bois,
+bâtons, torches, pancartes) toujours les mêmes.

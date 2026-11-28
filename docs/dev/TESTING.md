@@ -242,7 +242,11 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   suivi à jour, « LEQG 2.0.1 prêt », « Serveur vocal prêt : … (voix 16 blocs, chuchotement 4 blocs) »,
   `leqg diag` « Tout est en ordre ✔ » (avec deux lignes ℹ « … mis à jour … » dans la partie « Fichiers de
   configuration »), le bot revient (« Bon retour au QG ») et fabrique le talkie avec la nouvelle recette, plus avec
-  l'ancienne.
+  l'ancienne. Un talkie-walkie fait sous la 2.0.0 (`radio donner BotRadio 42` puis `/radio on`) est intact après la
+  mise à jour : `voice-persist.js` lit « Canal 42 (La Grande Question) — ● allumé ». (`voice-radio.js` finit lui aussi
+  par rendre à BotRadio un poste allumé sur le canal 42, pour enchaîner redémarrage et `voice-persist.js`.) Juste
+  après un démarrage, sur une machine chargée, `leqg diag` peut dire « ⚠ TPS … le serveur rame un peu (manque de
+  CPU ?) » : relancer la commande une minute plus tard.
 - **Recettes** : le talkie-walkie ne doit prendre la place d'aucune recette de Minecraft ni des datapacks du monde.
   Après un premier démarrage du banc (Paper a écrit son jar dans `versions/`) :
   `python3 -I tools/dev/recettes-conflits.py <dossier>/versions/26.3/paper-26.3.jar <dossier>/world/datapacks`
@@ -329,6 +333,24 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   (couleurs du tableau changées) sans tableau en double ; chat de proximité (« Personne ne t'entend… »), « ! » global,
   talkie-walkie (« Talkie-walkie allumé — canal 7 (Le QG) ») ; au revoir en français à l'arrêt, puis « Bon retour au
   QG » après le redémarrage, un seul tableau.
+- Vérifié ainsi pour la 2.0.1 (serveur parti du pack 2.0.0 puis mis à jour comme au § 14 du guide Minestrator,
+  Paper 26.3 build 264, trois datapacks, `lang:fr_fr`) : l'accueil donne la recette (« Le talkie-walkie (un bâton
+  au-dessus d'une planche, /radio) porte ta voix au loin. ») ; dans la grille 2 × 2 de l'inventaire, un bâton posé à
+  la main au-dessus d'une planche de sapin donne « 📻 Talkie-walkie (éteint) » ; le talkie-walkie est dans le livre de
+  recettes (onglet « Tout » et onglet Équipement), et un clic dessus remplit la grille ; deux planches → 4 « Bâton » ;
+  à l'établi, un bâton au-dessus d'une planche de chêne → talkie-walkie, et l'épée et la pelle en bois, 3 pancartes
+  en chêne et 4 torches se fabriquent comme d'habitude ; talkie en main, clic droit en l'air → « Talkie-walkie allumé
+  — canal 1 (Canal commun) », accroupi + clic droit → menu, préréglage « Le QG » → « Canal 7 — Le QG » ; avec un
+  second porteur (bot, `radio donner Ami1 7` puis `/radio on`), `leqg voix info` : « LEQGTest écoute [7] — en main :
+  canal 7 » et « Ami1 écoute [7] — en main : canal 7 » ; `/radio info` et l'aide de `/radio` (ligne « Fabrication :
+  un bâton au-dessus d'une planche de n'importe quel bois, dans ton inventaire ou à l'établi »).
+- Clics dans les menus (1280 × 720, `guiScale:2`) : inventaire sans le livre de recettes : grille 2 × 2 aux points
+  (676, 246), (712, 246), (676, 282), (712, 282), résultat (788, 266), barre d'objets (496 + 36 × n, 494), bouton du
+  livre (692, 334) ; livre ouvert, tout l'inventaire se décale de +154 px en x. Établi avec le livre ouvert (il garde
+  l'état du livre de l'inventaire) : case de la ligne l et de la colonne c (694 + 36 × c, 244 + 36 × l), résultat
+  (882, 280), barre (650 + 36 × n, 494). Poser un objet : clic gauche sur la pile, clic droit sur la case, clic gauche
+  sur la pile ; prendre le résultat : `xdotool keydown shift click 1 keyup shift`. Vérifier chaque étape par une
+  capture.
 
 ## Ce qu'on ne peut pas tester ici
 

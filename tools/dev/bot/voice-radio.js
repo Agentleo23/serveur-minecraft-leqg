@@ -373,6 +373,12 @@ async function main() {
   bot.chat('/radio info');
   record(!!(await waitMessage(/Tu n'as pas de talkie-walkie sur toi\. Fabrique-le dans ton inventaire ou à l'établi : un bâton au-dessus d'une planche de n'importe quel bois \(voir le livre de recettes\)\./, 3000, mark)),
     'sans talkie-walkie : « Fabrique-le dans ton inventaire ou à l\'établi : un bâton au-dessus d\'une planche… »');
+  // on lui rend un poste allumé sur le canal 42 : voice-persist.js le cherche après un redémarrage
+  await r.cmd(`radio donner ${NAME} 42`);
+  await sleep(600);
+  mark = messages.length;
+  bot.chat('/radio on');
+  record(!!(await waitMessage(/Talkie-walkie allumé/, 3000, mark)), 'poste rendu : allumé sur le canal 42 (pour voice-persist.js)');
   bot.quit();
   await sleep(500);
   r.close();
