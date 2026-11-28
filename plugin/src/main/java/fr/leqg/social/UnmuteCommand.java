@@ -32,7 +32,7 @@ final class UnmuteCommand extends LeqgCommand {
     @Override
     public void execute(CommandSender sender, String[] args) {
         if (args.length == 0) {
-            plugin.msg().send(sender, "<gray>Usage : <white>/unmute <joueur></white>");
+            plugin.msg().send(sender, "<gray>Usage : <white>/unmute \\<joueur></white>");
             return;
         }
         OfflinePlayer target = MuteCommand.resolve(args[0]);

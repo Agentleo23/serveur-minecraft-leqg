@@ -46,7 +46,7 @@ final class RadioCommand extends LeqgCommand {
             case "menu" -> withPlayer(sender, module::commandOpenMenu);
             case "freq", "frequence", "fréquence", "canal" -> withPlayer(sender, p -> {
                 if (args.length < 2) {
-                    module.msg().send(p, "<gray>Usage : <white>/radio freq <1–99></white>");
+                    module.msg().send(p, "<gray>Usage : <white>/radio freq \\<1–99></white>");
                     return;
                 }
                 OptionalInt f = Frequencies.parse(args[1]);
@@ -96,7 +96,7 @@ final class RadioCommand extends LeqgCommand {
         } else if (sender instanceof Player p) {
             target = p;
         } else {
-            module.msg().send(sender, "<gray>Usage (console) : <white>/radio donner <joueur> [fréquence]");
+            module.msg().send(sender, "<gray>Usage (console) : <white>radio donner \\<joueur> [fréquence]");
             return;
         }
         int frequency = module.config().defaultFrequency();

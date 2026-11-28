@@ -2,6 +2,7 @@ package fr.leqg.core.command;
 
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Msg;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -63,16 +64,50 @@ public final class CoreSubcommands {
             }
         });
 
-        admin.register(new Subcommand("bypass", "", "Ignorer la Brume et la protection du Sanctuaire (toi seul)") {
+        admin.register(new Subcommand("bypass", "[joueur]",
+                "Ignorer la Brume et la protection du Sanctuaire (toi, ou le joueur indiqué ; jusqu'à sa déconnexion)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
-                if (!(sender instanceof Player p)) {
-                    plugin.msg().send(sender, "<red>Commande réservée aux joueurs.");
+                Player target;
+                if (args.length >= 1) {
+                    target = Bukkit.getPlayerExact(args[0]);
+                    if (target == null) {
+                        target = Bukkit.getPlayer(args[0]);
+                    }
+                    if (target == null) {
+                        plugin.msg().send(sender, "<red>Joueur introuvable : <white><j></white> (il doit être connecté).",
+                                Msg.p("j", args[0]));
+                        return;
+                    }
+                } else if (sender instanceof Player p) {
+                    target = p;
+                } else {
+                    plugin.msg().send(sender, "<gray>Depuis la console : <white>leqg bypass \\<joueur></white>"
+                            + " (le joueur doit être connecté ; le bypass s'arrête à sa déconnexion).");
                     return;
                 }
-                boolean on = plugin.bypass().toggle(p.getUniqueId());
-                plugin.msg().send(p, on ? "<yellow>Bypass activé : la Brume ne t'arrête plus."
-                        : "<green>Bypass désactivé : tu joues comme les autres.");
+                boolean on = plugin.bypass().toggle(target.getUniqueId());
+                if (target.equals(sender)) {
+                    plugin.msg().send(target, on ? "<yellow>Bypass activé : la Brume ne t'arrête plus."
+                            : "<green>Bypass désactivé : tu joues comme les autres.");
+                    return;
+                }
+                plugin.msg().send(target, on ? "<yellow>Un admin t'a donné le bypass : la Brume ne t'arrête plus."
+                        : "<green>Bypass retiré par un admin : tu joues comme les autres.");
+                plugin.msg().send(sender, on ? "<yellow>Bypass activé pour <white><j></white> : la Brume ne l'arrête plus"
+                                + " (jusqu'à sa déconnexion)."
+                                : "<green>Bypass désactivé pour <white><j></white> : il joue comme les autres.",
+                        Msg.p("j", target.getName()));
+                plugin.getLogger().info("Bypass " + (on ? "activé" : "désactivé") + " pour " + target.getName()
+                        + " par " + sender.getName() + ".");
+            }
+
+            @Override
+            public List<String> complete(CommandSender sender, String[] args) {
+                if (args.length > 1) {
+                    return List.of();
+                }
+                return LeqgCommand.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args);
             }
         });
 
@@ -104,7 +139,8 @@ public final class CoreSubcommands {
             @Override
             public void execute(CommandSender sender, String[] args) {
                 if (args.length < 2) {
-                    plugin.msg().send(sender, "<gray>Lueurs : <yellow><n></yellow>. Usage : <white>/leqg lueurs <donner|retirer|definir> <n>",
+                    plugin.msg().send(sender, "<gray>Lueurs : <yellow><n></yellow>. Usage : <white>/leqg lueurs"
+                                    + " \\<donner|retirer|definir> \\<nombre>",
                             Msg.p("n", plugin.state().getLueurs()));
                     return;
                 }

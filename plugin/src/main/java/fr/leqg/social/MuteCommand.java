@@ -36,9 +36,9 @@ final class MuteCommand extends LeqgCommand {
     @Override
     public void execute(CommandSender sender, String[] args) {
         if (args.length == 0) {
-            plugin.msg().send(sender, "<gray>Usage : <white>/mute <joueur> [durée] [raison]</white> — durée : <white>10</white>"
+            plugin.msg().send(sender, "<gray>Usage : <white>/mute \\<joueur> [durée] [raison]</white> — durée : <white>10</white>"
                     + " (minutes), <white>30m</white>, <white>2h</white>, <white>1j</white> ; sans durée : permanent. "
-                    + "<dark_gray>(/unmute <joueur> pour annuler)");
+                    + "<dark_gray>(/unmute \\<joueur> pour annuler)");
             return;
         }
         OfflinePlayer target = resolve(args[0]);

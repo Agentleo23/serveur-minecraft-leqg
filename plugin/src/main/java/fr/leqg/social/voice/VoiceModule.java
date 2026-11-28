@@ -6,7 +6,6 @@ import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
-import fr.leqg.social.ActionBarGate;
 import fr.leqg.social.voice.Frequencies.FrequencySet;
 import fr.leqg.social.voice.VoiceSnapshot.PlayerVoiceState;
 import net.kyori.adventure.key.Key;
@@ -65,6 +64,8 @@ public final class VoiceModule implements Module {
     private static final long SPEAKER_WINDOW_MS = 500;
     /** Anti-rebond des clics droits (un clic peut produire deux événements). */
     private static final long DEBOUNCE_MS = 250;
+    /** Retour d'une action radio (allumé, canal...) : la barre d'action reste réservée 2,5 s face à l'indicateur d'écoute. */
+    private static final long RADIO_HOLD_MS = 2500;
 
     /** Son vanilla joué en allumant / éteignant le poste. */
     private static final Key TOGGLE_SOUND = Key.key("minecraft:block.lever.click");
@@ -469,11 +470,10 @@ public final class VoiceModule implements Module {
 
     /**
      * Barre d'action d'un message ponctuel du vocal : elle est « réservée » {@code holdMs} pour que l'indicateur
-     * permanent de /ecoute ne l'écrase pas aussitôt (voir {@link ActionBarGate}).
+     * permanent de /ecoute ne l'écrase pas aussitôt (voir {@link fr.leqg.core.ActionBars}).
      */
     private void actionBar(Player p, long holdMs, String text, TagResolver... resolvers) {
-        msg().actionBar(p, text, resolvers);
-        ActionBarGate.shared().hold(p.getUniqueId(), System.currentTimeMillis(), holdMs);
+        msg().actionBar(p, holdMs, text, resolvers);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -497,7 +497,7 @@ public final class VoiceModule implements Module {
         joinedAt.remove(id);
         modCheckDue.remove(id);
         lastClick.remove(id);
-        ActionBarGate.shared().forget(id);
+        fr.leqg.core.ActionBars.shared().forget(id);
         ctx.speakers().stopped(id);
         ctx.forget(id);
         try {
@@ -623,11 +623,11 @@ public final class VoiceModule implements Module {
         p.playSound(Sound.sound(TOGGLE_SOUND, Sound.Source.PLAYER, 0.6f, st.on() ? 1.3f : 0.8f), Sound.Emitter.self());
         if (st.on()) {
             String preset = config().presetName(st.frequency());
-            actionBar(p, ActionBarGate.DEFAULT_HOLD_MS, "<aqua>📻</aqua> <green>Talkie-walkie allumé</green> <gray>— canal <white><f></white><n>",
+            actionBar(p, RADIO_HOLD_MS, "<aqua>📻</aqua> <green>Talkie-walkie allumé</green> <gray>— canal <white><f></white><n>",
                     Msg.p("f", st.frequency()), Msg.p("n", preset == null ? "" : " (" + preset + ")"));
             warnIfMuteRadio(p);
         } else {
-            actionBar(p, ActionBarGate.DEFAULT_HOLD_MS, "<aqua>📻</aqua> <gray>Talkie-walkie éteint.");
+            actionBar(p, RADIO_HOLD_MS, "<aqua>📻</aqua> <gray>Talkie-walkie éteint.");
         }
     }
 
@@ -674,7 +674,7 @@ public final class VoiceModule implements Module {
             p.playSound(Sound.sound(MENU_SOUND, Sound.Source.PLAYER, 0.5f, 1.0f + now.frequency() / 99f),
                     Sound.Emitter.self());
             String preset = config().presetName(now.frequency());
-            actionBar(p, ActionBarGate.DEFAULT_HOLD_MS, "<aqua>📻</aqua> <gray>Canal <white><f></white><n>", Msg.p("f", now.frequency()),
+            actionBar(p, RADIO_HOLD_MS, "<aqua>📻</aqua> <gray>Canal <white><f></white><n>", Msg.p("f", now.frequency()),
                     Msg.p("n", preset == null ? "" : " — " + preset));
         }
     }

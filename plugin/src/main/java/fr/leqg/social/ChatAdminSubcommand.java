@@ -42,7 +42,7 @@ final class ChatAdminSubcommand extends Subcommand {
         switch (sub) {
             case "filtre", "filter", "test" -> testFilter(sender, Arrays.copyOfRange(args, 1, args.length));
             case "info" -> info(sender);
-            default -> plugin.msg().send(sender, "<gray>Usage : <white>/leqg chat [info|filtre <texte>]");
+            default -> plugin.msg().send(sender, "<gray>Usage : <white>/leqg chat [info|filtre \\<texte>]");
         }
     }
 
@@ -94,7 +94,7 @@ final class ChatAdminSubcommand extends Subcommand {
     private void testFilter(CommandSender sender, String[] words) {
         String text = String.join(" ", words).strip();
         if (text.isEmpty()) {
-            plugin.msg().send(sender, "<gray>Usage : <white>/leqg chat filtre <texte></white> <dark_gray>(n’envoie rien, n’alerte personne)");
+            plugin.msg().send(sender, "<gray>Usage : <white>/leqg chat filtre \\<texte></white> <dark_gray>(n’envoie rien, n’alerte personne)");
             return;
         }
         ChatSettings s = module.settings();

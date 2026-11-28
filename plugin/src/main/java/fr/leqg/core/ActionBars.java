@@ -1,4 +1,4 @@
-package fr.leqg.social;
+package fr.leqg.core;
 
 import java.util.Map;
 import java.util.UUID;
@@ -8,28 +8,29 @@ import java.util.concurrent.ConcurrentHashMap;
  * Priorité des barres d'action (logique pure, THREAD-SAFE).
  *
  * <p>Un joueur ne voit qu'UNE barre d'action à la fois : le dernier message envoyé remplace le précédent.
- * L'indicateur permanent de {@code /ecoute} (rafraîchi régulièrement) a donc la priorité LA PLUS BASSE :
- * tout message ponctuel (talkie-walkie allumé, canal changé, rappel de mute, avertissement de la Brume...)
- * « réserve » la barre de ce joueur pendant quelques secondes avec {@link #hold}, et l'indicateur attend la
- * fin de la réservation avant de se réafficher ({@link #isHeld}).</p>
+ * L'indicateur permanent de {@code /ecoute} (module chat, rafraîchi régulièrement) a donc la priorité LA PLUS
+ * BASSE : tout message ponctuel « réserve » la barre de ce joueur pendant quelques secondes ({@link #hold}),
+ * et l'indicateur attend la fin de la réservation avant de se réafficher ({@link #isHeld}).</p>
  *
- * <p>Ordre conseillé : avertissements de jeu (Brume, protections) et modération ≈ 3 s ; retour d'une action
- * du joueur (radio, progression de quête) ≈ 2,5 s ; indicateur d'écoute : seulement quand la barre est libre.
- * Les autres modules réservent la barre par {@code plugin.chat().reserveActionBar(joueur, ms)}.</p>
+ * <p><b>Rien à faire dans les modules</b> : {@link Msg#actionBar(org.bukkit.entity.Player, String,
+ * net.kyori.adventure.text.minimessage.tag.resolver.TagResolver...)} réserve automatiquement la barre
+ * {@link #DEFAULT_HOLD_MS} (avertissements de la Brume, quêtes, Nuit de Brume, coffres, protection du
+ * Sanctuaire, radio...). Pour une autre durée : {@code msg.actionBar(joueur, millis, texte, ...)}.
+ * Seul un affichage de fond (l'indicateur d'écoute) passe par {@code player.sendActionBar} sans réserver.</p>
  */
-public final class ActionBarGate {
+public final class ActionBars {
 
-    /** Réservation par défaut d'un message ponctuel (la barre vanilla reste lisible ~3 s). */
-    public static final long DEFAULT_HOLD_MS = 2500;
+    /** Réservation d'un message ponctuel : la barre vanilla reste lisible ~3 s. */
+    public static final long DEFAULT_HOLD_MS = 3000;
     /** Plafond d'une réservation (un module ne peut pas confisquer la barre). */
     public static final long MAX_HOLD_MS = 10_000;
 
-    private static final ActionBarGate SHARED = new ActionBarGate();
+    private static final ActionBars SHARED = new ActionBars();
 
     private final Map<UUID, Long> heldUntil = new ConcurrentHashMap<>();
 
-    /** Instance commune aux modules chat et voice (et aux autres modules, via ChatModule). */
-    public static ActionBarGate shared() {
+    /** Instance commune à tout le plugin (utilisée par {@link Msg#actionBar} et par l'indicateur d'écoute). */
+    public static ActionBars shared() {
         return SHARED;
     }
 
@@ -44,6 +45,9 @@ public final class ActionBarGate {
 
     /** true si un message plus important occupe encore la barre de {@code player}. */
     public boolean isHeld(UUID player, long nowMillis) {
+        if (player == null) {
+            return false;
+        }
         Long until = heldUntil.get(player);
         if (until == null) {
             return false;
@@ -55,14 +59,16 @@ public final class ActionBarGate {
         return true;
     }
 
-    /** Fin de réservation anticipée (ex. un message effacé). */
+    /** Fin de réservation anticipée (ex. l'admin vient de taper /ecoute : son état passe avant le reste). */
     public void release(UUID player) {
-        heldUntil.remove(player);
+        if (player != null) {
+            heldUntil.remove(player);
+        }
     }
 
     /** Déconnexion : rien ne doit traîner. */
     public void forget(UUID player) {
-        heldUntil.remove(player);
+        release(player);
     }
 
     public void clear() {
