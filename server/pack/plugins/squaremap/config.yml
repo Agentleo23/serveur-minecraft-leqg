@@ -21,14 +21,21 @@ settings:
     # pendant un rendu complet (/squaremap fullrender), une ligne d'avancement toutes les 15 secondes dans la console
     interval-seconds: 15
 world-settings:
+  # Seuls les trois mondes de la survie sont sur la carte : tout autre monde du serveur (par exemple un futur monde
+  # de mini-jeux) n'y apparaît pas, sans rien avoir à changer ici.
+  default:
+    map:
+      enabled: false
   # Les trois dimensions sont cartographiées, mais seulement là où quelqu'un est déjà passé (ou là où Chunky a
   # pré-généré le monde) : la carte ne dévoile rien de ce qui n'a jamais été chargé.
   "minecraft:overworld":
     map:
+      enabled: true
       display-name: Surface
       order: 0
   "minecraft:the_nether":
     map:
+      enabled: true
       display-name: Nether
       order: 1
       # sous le plafond de bedrock : la carte montre le sol des grottes du Nether, pas le plafond
@@ -36,5 +43,6 @@ world-settings:
       max-height: 100
   "minecraft:the_end":
     map:
+      enabled: true
       display-name: End
       order: 2

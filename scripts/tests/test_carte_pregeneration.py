@@ -67,13 +67,46 @@ class ReglagesDeLaCarte(unittest.TestCase):
         self.assertEqual(s["render-progress-logging"], {"interval-seconds": 15})
         worlds = cfg["world-settings"]
         # Paper 26.3 : les mondes s'appellent par leur clé (dossiers squaremap minecraft_overworld, …)
-        self.assertEqual(sorted(worlds), ["minecraft:overworld", "minecraft:the_end", "minecraft:the_nether"])
+        self.assertEqual(sorted(worlds), ["default", "minecraft:overworld", "minecraft:the_end", "minecraft:the_nether"])
         self.assertEqual([(worlds[w]["map"]["display-name"], worlds[w]["map"]["order"])
                           for w in ("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end")],
                          [("Surface", 0), ("Nether", 1), ("End", 2)])
         nether = worlds["minecraft:the_nether"]["map"]
         self.assertIs(nether["iterate-up"], True)     # sous le plafond de bedrock
         self.assertLess(nether["max-height"], 128)
+
+    @unittest.skipIf(yaml is None, "PyYAML nécessaire")
+    def test_seuls_les_mondes_de_la_survie(self):
+        """La carte est publique : un autre monde du serveur (le futur monde de mini-jeux, ou tout monde ajouté par un
+        datapack) n'y apparaît pas. Vérifié sur le banc : avec une dimension de test « leqgtest:minijeux » en plus,
+        /tiles/settings.json ne liste que Surface, Nether et End, et « squaremap fullrender leqgtest:minijeux » répond
+        que la carte n'est pas activée pour ce monde."""
+        worlds = yaml.safe_load(SQUAREMAP.read_text(encoding="utf-8"))["world-settings"]
+        self.assertEqual(worlds["default"], {"map": {"enabled": False}})    # rien d'autre : le reste, par défaut
+        for w in ("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"):
+            self.assertIs(worlds[w]["map"]["enabled"], True, w)
+        # le lecteur sans PyYAML de check-config.py lit les mêmes valeurs
+        values = checkcfg.yaml_values(SQUAREMAP.read_text(encoding="utf-8"))
+        self.assertEqual(values[("world-settings", "default", "map", "enabled")], "false")
+        for w in ("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"):
+            self.assertEqual(values[("world-settings", w, "map", "enabled")], "true", w)
+
+    def test_lecteur_yaml_sur_le_fichier_reecrit_par_squaremap(self):
+        """Au premier démarrage, squaremap réécrit le fichier (4 espaces, clés sans guillemets, listes) : le lecteur
+        de check-config.py y retrouve les mêmes réglages, les éléments de liste mis de côté."""
+        text = ("settings:\n    internal-webserver:\n        bind: 0.0.0.0\n        port: 25844\n"
+                "    web-address: http://localhost:8080\n"
+                "world-settings:\n    minecraft:overworld:\n        map:\n            enabled: true\n"
+                "            display-name: Surface\n    default:\n        map:\n            enabled: false\n"
+                "            visibility-limits:\n            -   type: world-border\n                enabled: 'false'\n"
+                "        player-tracker:\n            enabled: true\n")
+        values = checkcfg.yaml_values(text)
+        self.assertEqual(values[("settings", "internal-webserver", "port")], "25844")
+        self.assertEqual(values[("settings", "web-address")], "http://localhost:8080")
+        self.assertEqual(values[("world-settings", "minecraft:overworld", "map", "enabled")], "true")
+        self.assertEqual(values[("world-settings", "default", "map", "enabled")], "false")
+        self.assertEqual(values[("world-settings", "default", "player-tracker", "enabled")], "true")
+        self.assertNotIn(("world-settings", "default", "map", "visibility-limits", "enabled"), values)
 
     def test_chunky(self):
         text = CHUNKY.read_text(encoding="utf-8")
@@ -111,7 +144,22 @@ class ControlesDeCheckConfig(unittest.TestCase):
         rc, out = self.run_on_copy(lambda copy: None)
         self.assertEqual(rc, 0, out)
         self.assertIn("✔ pack : carte web sur le port 8080 (une seule ligne « port: »)", out)
+        self.assertIn("✔ pack : carte web limitée aux trois mondes de la survie (Surface, Nether, End)", out)
         self.assertIn("✔ pack : Chunky en français, reprise après un redémarrage", out)
+
+    def test_carte_de_tous_les_mondes_refusee(self):
+        """Sans « enabled: false » par défaut, tout nouveau monde (mini-jeux…) serait sur la carte publique ; sans
+        « enabled: true » pour un monde de la survie, il en disparaîtrait."""
+        cases = [
+            ("  default:\n    map:\n      enabled: false\n", "  default:\n    map:\n      enabled: true\n"),
+            ("  default:\n    map:\n      enabled: false\n", ""),
+            ("    map:\n      enabled: true\n      display-name: Surface\n", "    map:\n      display-name: Surface\n"),
+            ("    map:\n      enabled: true\n      display-name: End\n", "    map:\n      enabled: false\n      display-name: End\n"),
+        ]
+        for old, new in cases:
+            rc, out = self.run_on_copy(self.edit_squaremap(old, new))
+            self.assertEqual(rc, 1, (old, new, out))
+            self.assertIn("squaremap/config.yml doit avoir « enabled: false » sous world-settings → default → map", out)
 
     def test_seconde_ligne_port(self):
         rc, out = self.run_on_copy(self.edit_squaremap("    port: 8080\n", "    port: 8080\n    port: 8081\n"))
@@ -180,6 +228,7 @@ class VraiPack(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with zipfile.ZipFile(out) as z:
             manifest = z.read("leqg-pack.txt").decode("utf-8")
+            self.assertEqual(manifest.splitlines()[0], "LEQG — server pack")    # plus de « La Brume »
             for rel in ("plugins/squaremap/config.yml", "plugins/Chunky/config.yml"):
                 data = (PACK / rel).read_bytes()
                 self.assertEqual(z.read(rel), data, rel)

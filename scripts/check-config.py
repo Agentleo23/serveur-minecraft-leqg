@@ -89,6 +89,39 @@ def parse_env(path: Path, r: Report) -> tuple[dict[str, str], str | None]:
     return values, image
 
 
+YAML_KEY = re.compile(r"""^(\s*)(?:"([^"]+)"|'([^']+)'|([^\s#'"-][^#]*?))\s*:(?:\s+(.*?))?\s*$""")
+# Les trois mondes de la survie, par leur clé (Paper 26.3) : les seuls que la carte web doit montrer.
+SURVIVAL_WORLDS = ("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end")
+
+
+def yaml_values(text: str) -> dict[tuple[str, ...], str]:
+    """Valeurs d'un YAML simple (blocs indentés « clé: valeur », clés entre guillemets ou non) : chemin des clés →
+    valeur brute. Sans PyYAML, pour les quelques réglages du pack qu'il faut contrôler ; les listes sont ignorées."""
+    values: dict[tuple[str, ...], str] = {}
+    stack: list[tuple[int, str]] = []
+    in_list = None    # indentation d'un élément de liste (« - … ») : ses lignes sont sautées
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if in_list is not None and indent > in_list:
+            continue
+        in_list = None
+        if line.lstrip().startswith("-"):
+            in_list = indent
+            continue
+        m = YAML_KEY.match(line)
+        if not m:
+            continue
+        key, value = m.group(2) or m.group(3) or m.group(4), m.group(5)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, key))
+        if value is not None:
+            values[tuple(k for _, k in stack)] = value
+    return values
+
+
 def main() -> int:
     r = Report()
     env_path = ROOT / "server" / "leqg.env"
@@ -159,6 +192,16 @@ def main() -> int:
                 "pack : squaremap/config.yml doit avoir « bind: 0.0.0.0 »")
         r.check(re.search(r"^\s*language-file:\s*lang-fr\.yml\s*$", text, re.M) is not None,
                 "pack : carte web en français", "pack : squaremap/config.yml doit avoir « language-file: lang-fr.yml »")
+        # La carte est publique : un autre monde du serveur (par exemple un futur monde de mini-jeux) ne doit pas y
+        # apparaître. Carte coupée par défaut, rallumée pour les trois mondes de la survie seulement.
+        values = yaml_values(text)
+        enabled = {w: values.get(("world-settings", w, "map", "enabled")) for w in SURVIVAL_WORLDS}
+        r.check(values.get(("world-settings", "default", "map", "enabled")) == "false"
+                and all(v == "true" for v in enabled.values()),
+                "pack : carte web limitée aux trois mondes de la survie (Surface, Nether, End)",
+                "pack : squaremap/config.yml doit avoir « enabled: false » sous world-settings → default → map, et "
+                "« enabled: true » sous map pour " + ", ".join(SURVIVAL_WORLDS)
+                + f" (trouvé : default={values.get(('world-settings', 'default', 'map', 'enabled'))}, {enabled})")
     # Pré-génération (Chunky) : en français, et une tâche interrompue par un redémarrage reprend toute seule.
     ch = pack / "plugins" / "Chunky" / "config.yml"
     if r.check(ch.exists(), "pack : réglages de Chunky présents", "pack : plugins/Chunky/config.yml manquant"):
