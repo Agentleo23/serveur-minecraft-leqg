@@ -197,7 +197,7 @@ final class Displays {
     private void logCreated(String what, Location at, int strays) {
         plugin.debug().log("progression", () -> "affichage « " + what + " » absent (chunk rechargé, redémarrage ou suppression) : "
                 + "recréé en " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ()
-                + (strays > 0 ? ", " + strays + " ancien(s) supprimé(s)" : ""));
+                + (strays > 0 ? ", " + TextUtil.count(strays, "ancien supprimé", "anciens supprimés") : ""));
     }
 
     private TextDisplay spawnText(Location loc, String role, Component text, Display.Billboard billboard) {

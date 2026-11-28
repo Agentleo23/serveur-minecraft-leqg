@@ -15,7 +15,9 @@ import java.util.Set;
  *       règle du noyau ({@code ItemSpec.isPersonal}), rappelée ici pour expliquer au joueur pourquoi ;</li>
  *   <li>un objet spécial LEQG (talkie-walkie, page d'Aldric, récompense nommée…) ;</li>
  *   <li>un objet précieux (pommes dorées, carottes dorées, totem…) pour une ligne « au choix »
- *       (tag ou nourriture) : il n'est offert que si l'offrande le réclame nommément.</li>
+ *       (tag ou nourriture) : il n'est offert que si l'offrande le réclame nommément ;</li>
+ *   <li>avec le bouton « Déposer », l'équipement tenu en main secondaire (bouclier, totem, boussole…) : seul un clic
+ *       sur sa ligne l'offre ({@link #depositAllTakesOffHand}).</li>
  * </ul>
  * Sans ces règles, le bouton « Déposer » d'une offrande « Nourriture (au choix) » avalait par
  * exemple les carottes dorées que le Rite de la Forge venait d'offrir.
@@ -64,6 +66,13 @@ final class DepositRules {
      */
     static final Set<Material> NEVER_FRESH = EnumSet.of(Material.TRIDENT);
 
+    /**
+     * Objets qui s'empilent mais qu'on tient en main secondaire pour s'en servir (boussole, horloge, carte) : comme
+     * un bouclier, un totem ou un outil, c'est de l'équipement, que le bouton « Déposer » laisse dans cette main.
+     */
+    static final Set<Material> HELD_INSTRUMENTS = EnumSet.of(Material.COMPASS, Material.RECOVERY_COMPASS,
+            Material.CLOCK, Material.MAP, Material.FILLED_MAP);
+
     private DepositRules() {
     }
 
@@ -88,6 +97,18 @@ final class DepositRules {
             return Verdict.WORN;
         }
         return genericLine && PRECIOUS.contains(type) ? Verdict.PRECIOUS : Verdict.TAKE;
+    }
+
+    /**
+     * true si le bouton « Déposer » (toute l'offrande d'un coup) peut prendre ce que le joueur tient en main
+     * secondaire : seulement une pile de choses qu'on use (torches, nourriture, flèches…), jamais l'équipement qu'il
+     * y tient pour s'en servir (bouclier, totem, outil, boussole, carte, talkie…). Un clic sur la ligne de l'objet
+     * dans le menu, lui, le prend aussi dans la main secondaire.
+     *
+     * @param maxStackSize taille maximale d'une pile de cet objet (1 = il ne s'empile pas)
+     */
+    static boolean depositAllTakesOffHand(Material type, int maxStackSize) {
+        return maxStackSize > 1 && !HELD_INSTRUMENTS.contains(type);
     }
 
     /**

@@ -70,6 +70,33 @@ class DepositRulesTest {
         assertEquals("2 renommés, 1 enchanté, 2 usés, 3 précieux", all.describe());
     }
 
+    /**
+     * Bouton « Déposer » : dans la main secondaire, il prend une pile de choses qu'on use (torches, nourriture,
+     * flèches), jamais l'équipement qu'on y tient pour s'en servir. (Un clic sur la ligne de l'objet le prend.)
+     */
+    @Test
+    void depositAllLeavesTheEquipmentHeldInTheOffHand() {
+        // empilables, offerts depuis la main secondaire
+        assertTrue(DepositRules.depositAllTakesOffHand(Material.TORCH, 64));
+        assertTrue(DepositRules.depositAllTakesOffHand(Material.BREAD, 64));
+        assertTrue(DepositRules.depositAllTakesOffHand(Material.ARROW, 64));
+        assertTrue(DepositRules.depositAllTakesOffHand(Material.FIREWORK_ROCKET, 64));
+        assertTrue(DepositRules.depositAllTakesOffHand(Material.EGG, 16));
+        // une seule pièce : bouclier, totem, outils… jamais pris par « Déposer »
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.SHIELD, 1));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.TOTEM_OF_UNDYING, 1));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.IRON_PICKAXE, 1));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.SPYGLASS, 1));
+        // empilables, mais tenus pour s'en servir : boussole, horloge, carte
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.COMPASS, 64));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.RECOVERY_COMPASS, 64));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.CLOCK, 64));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.FILLED_MAP, 64));
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.MAP, 64));
+        // objet rendu non empilable par une donnée (taille maximale 1, comme le talkie) : une pièce d'équipement
+        assertFalse(DepositRules.depositAllTakesOffHand(Material.TORCH, 1));
+    }
+
     @Test
     void impossibleLinesAreDetected() {
         assertNull(DepositRules.impossibleReason(List.of(Material.OAK_LOG, Material.BIRCH_LOG), true));

@@ -147,6 +147,14 @@ public final class ItemSpec {
     }
 
     /**
+     * Indice de la main secondaire dans les cases de {@link #carriedSlots} (la dernière) : pour la retirer d'un
+     * prélèvement (le bouton « Déposer » du Cœur y laisse l'équipement tenu en main).
+     */
+    public static int offHandIndex(Object[] slots) {
+        return slots.length - 1;
+    }
+
+    /**
      * Combien prendre dans chaque case (logique pure) : les cases sont vidées dans l'ordre, seulement celles
      * qu'on a le droit de prendre, jusqu'à {@code max} objets en tout. La main secondaire est la dernière case
      * de {@link #carriedSlots} : ce qu'on tient en main n'est entamé qu'en dernier.

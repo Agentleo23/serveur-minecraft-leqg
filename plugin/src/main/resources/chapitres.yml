@@ -96,8 +96,10 @@ reglages:
     # Part des joueurs du monde principal qui doivent dormir pour passer la nuit
     # (gamerule players_sleeping_percentage, arrondi au-dessus, au moins 1 dormeur).
     # Avec 33 % : 1 dormeur suffit jusqu'à 3 joueurs, il en faut 2 de 4 à 6 joueurs.
-    # Appliqué quand le Sanctuaire est bâti (premier démarrage, remise à zéro) ;
-    # ensuite : /gamerule players_sleeping_percentage <valeur>.
+    # Ce pourcentage est posé sur le monde à chaque démarrage et à chaque
+    # /leqg reload (la console le dit quand il change) : c'est ici qu'on le
+    # change. Un /gamerule players_sleeping_percentage serait remplacé au
+    # démarrage suivant.
     pourcentage-sommeil: 33
 
   offrandes:

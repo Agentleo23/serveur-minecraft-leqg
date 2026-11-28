@@ -70,6 +70,21 @@ class ItemSpecTest {
     }
 
     @Test
+    void theDepositButtonCanLeaveTheOffHandAlone() {
+        // bouton « Déposer » du Cœur et bouclier neuf en main secondaire (ligne de 2 boucliers, 1 dans l'inventaire) :
+        // la case de la main secondaire est retirée du prélèvement, l'inventaire seul est entamé
+        int[] a = amounts(1, 0, 1);
+        boolean[] ok = takeable(a);
+        assertEquals(OFF_HAND, ItemSpec.offHandIndex(new Object[SLOTS]), "la main secondaire est la dernière case");
+        ok[ItemSpec.offHandIndex(new Object[a.length])] = false;
+        int[] plan = ItemSpec.takePlan(a, ok, 2);
+        assertEquals(1, plan[1]);
+        assertEquals(0, plan[OFF_HAND], "le bouclier tenu reste");
+        // un clic sur la ligne du bouclier, lui, prend aussi la main secondaire
+        assertEquals(1, ItemSpec.takePlan(a, takeable(a), 2)[OFF_HAND]);
+    }
+
+    @Test
     void neverMoreThanAskedNorMoreThanCarried() {
         int[] a = amounts(5, 16, 16);
         assertEquals(37, Arrays.stream(ItemSpec.takePlan(a, takeable(a), 100)).sum(), "tout ce qu'il y a, pas plus");
