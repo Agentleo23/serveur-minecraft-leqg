@@ -14,11 +14,12 @@ démarrer, et jouer.
 
 | Question | Réponse |
 |---|---|
-| Qu'est-ce que je dois acheter ? | **Des crédits Jelastic Cloud chez Infomaniak** (paiement à l'usage). L'essai gratuit de 14 jours **ne suffit pas** : il n'autorise ni les images Docker, ni les IP publiques, et se limite à 1 Go de RAM ([FAQ Infomaniak](https://faq.infomaniak.com/2262)). |
-| Combien ça coûte ? | ≈ **0,08 CHF par heure allumé** + ≈ **3,90 CHF par mois** pour l'adresse IP (facturée même éteint). Exemple : 70 h de jeu par mois ≈ **9 à 10 CHF/mois** hors TVA. Détails au [§ 11](#11-estimation-des-coûts). |
+| Qu'est-ce que je dois acheter ? | **Une seule chose : des crédits Jelastic Cloud chez Infomaniak** (prépayés, consommés à l'heure ; une première recharge de 20 CHF suffit pour environ deux mois de soirées). Rien d'autre : pas de nom de domaine, pas de plugin payant, l'image Docker et les launchers des joueurs sont gratuits. L'essai gratuit de 14 jours **ne suffit pas** : il n'autorise ni les images Docker, ni les IP publiques, et se limite à 1 Go de RAM ([FAQ Infomaniak](https://faq.infomaniak.com/2262)). Chaque joueur (toi compris) doit posséder **Minecraft: Java Edition** (compte Microsoft officiel). |
+| Combien ça coûte ? | ≈ **0,075 CHF par heure allumé** + **3,93 CHF par mois** pour l'adresse IP (facturée même éteint). **4 soirs de 4 h par semaine ≈ 9 à 10 CHF/mois** ; allumé 24 h/24 ≈ **59 CHF/mois** (hors TVA). Détails au [§ 11](#11-estimation-des-coûts). |
 | Quels ports ? | **25565/TCP** (le jeu) et **24454/UDP** (le vocal). |
 | Où sont les réglages ? | [`server/leqg.env`](../server/leqg.env) : LA liste des variables à recopier. |
 | Comment économiser ? | **Arrêter l'environnement entre les sessions** (bouton « Stop »). Seuls le disque au-delà de 20 Go et l'IP restent facturés. |
+| Qui peut entrer ? | Seulement les joueurs que tu inscris (**liste blanche**, indispensable sur une IP publique) : tu deviens op une fois par la console, puis `/whitelist add Pseudo` en jeu ([§ 6](#6-devenir-op-et-inscrire-les-joueurs-liste-blanche)). |
 | Les joueurs installent quoi ? | Le pack [`dist/LEQG-client.mrpack`](../dist/LEQG-client.mrpack) (Minecraft 26.3 + Fabric + Simple Voice Chat) : voir le [guide du joueur](GUIDE-JOUEUR.md). |
 
 ---
@@ -85,11 +86,12 @@ Un **cloudlet** = 128 Mo de RAM + 400 MHz de processeur. Pour ce conteneur :
 
 | Réglage | Valeur | Pourquoi |
 |---|---|---|
-| **Reserved Cloudlets** (réservés) | **40** (= 5 Go, 16 GHz) | Java réserve 4 Go dès le démarrage (`MEMORY=4G`) ; le conteneur entier consomme ≈ 4,6 à 4,8 Go (mesuré en test). Les cloudlets réservés sont moins chers que les dynamiques et facturés même inutilisés : on réserve donc ce qui sert tout le temps. |
-| **Scaling Limit** (limite) | **48** (= 6 Go) | Marge de sécurité pour les pics (beaucoup de chunks chargés). Au-delà de 40, les cloudlets sont « dynamiques » : payés seulement s'ils servent. **Ne descends pas sous 40** : si le conteneur manque de mémoire, le serveur est tué net. |
+| **Reserved Cloudlets** (réservés) | **40** (= 5 Go, 16 GHz) | Java prend ses 4 Go dès le démarrage (`MEMORY=4G`) et le conteneur entier consomme **≈ 4,7 à 4,9 Go en permanence** (mesuré avec l'image de production : 4,87 Go au repos, 4,86 Go avec 6 joueurs dont 4 qui explorent, pic 5,0 Go), soit 38 à 40 cloudlets. Les cloudlets réservés sont moins chers que les dynamiques et facturés même inutilisés : on réserve donc ce qui sert tout le temps. |
+| **Scaling Limit** (limite) | **48** (= 6 Go) | Marge de sécurité (≈ 1 Go) pour les pics. Au-delà de 40, les cloudlets sont « dynamiques » : payés seulement s'ils servent. **Ne descends pas sous 40** : si le conteneur dépasse sa limite, le serveur est tué net. |
 
-> 🧮 Pour économiser un peu : `MEMORY=3G` (au lieu de 4G) avec 32 réservés / limite 40. Confortable pour 5 joueurs,
-> un peu juste pour 8. Gain ≈ 1 CHF par mois (§ 11) : à toi de voir.
+> 🧮 Pendant le test (6 joueurs, génération de terrain), Java n'utilisait que 2,3 Go de ses 4 Go et le serveur
+> tournait à 20 TPS. Variante plus économe : `MEMORY=3G` avec 32 réservés / limite 40 (confortable pour 5 joueurs,
+> un peu juste pour 8). Gain ≈ 1 CHF par mois (§ 11) : la configuration 4G / 40 / 48 reste conseillée.
 
 ### 3.4 Disque
 Si l'assistant propose une **limite de disque** (Disk Limit), mets **20 Go** : c'est inclus dans le compte payant
@@ -125,10 +127,15 @@ Ouvre la configuration du conteneur → **Variables**. Recopie **chaque ligne** 
 | `MAX_PLAYERS` | `10` |
 | `SPAWN_PROTECTION` | `0` |
 | `ENABLE_WHITELIST` | `TRUE` |
-| `OPS` | **ton pseudo** (plusieurs : `Pseudo1,Pseudo2`, sans espace) — facultatif |
-| `WHITELIST` | **les pseudos des joueurs**, séparés par des virgules, sans espace — facultatif (sinon `/whitelist add` en jeu) |
 | `OPEN_INBOUND_PORTS` | `25565,24454` |
 | `JELASTIC_EXPOSE` | `0` |
+
+> 🚫 **N'ajoute pas** `OPS` ni `WHITELIST` (en commentaire dans `leqg.env`) : à chaque démarrage, l'image vérifie
+> chaque pseudo de ces variables sur un site externe (playerdb.co), et **un seul pseudo mal orthographié — ou ce
+> site en panne — empêche le serveur de démarrer** (il redémarre en boucle ; testé). On devient op et on inscrit les
+> joueurs autrement, sans ce risque : [§ 6](#6-devenir-op-et-inscrire-les-joueurs-liste-blanche).
+> N'ajoute pas non plus `PVP` ni `ALLOW_NETHER` : en Minecraft 26.3 ces réglages ne sont plus dans
+> `server.properties` (ce sont des règles du jeu, déjà actives par défaut) et ces variables n'ont plus d'effet.
 
 > ⚠️ **Certaines variables seront sans doute déjà là** : Jelastic reprend normalement celles déclarées par l'image
 > (`TYPE=VANILLA`, `VERSION=LATEST`, `EULA` vide, `PATH`, `JAVA_HOME`, `UID`, `GID`, `LANG`…). Dans ce cas,
@@ -139,8 +146,16 @@ Ce que font les moins évidentes :
 - `GENERIC_PACK` : le pack LEQG (plugin + réglages du vocal et des tombes + icône), re-vérifié à chaque démarrage.
 - `MODRINTH_PROJECTS` : télécharge Simple Voice Chat et GravesX **dans ces versions précises** ; `…_VERSION_TYPE=beta`
   est nécessaire car Simple Voice Chat 2.6.27 est publiée en « bêta » sur Modrinth.
-- `OPS` / `WHITELIST` : appliqués à chaque démarrage (ils **ajoutent** des joueurs, ils n'en retirent jamais).
+- `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec la
+  protection vanilla du spawn (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
+  quoi que ce soit au Sanctuaire (vérifié en test). Le plugin LEQG protège lui-même le Sanctuaire.
+- `ENABLE_WHITELIST=TRUE` : seuls les joueurs inscrits (et les ops) peuvent entrer. Sur une IP publique, des robots
+  qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.
+- Laissés à leur valeur par défaut : `online-mode=true` (seuls les comptes Minecraft officiels peuvent entrer) et
+  `enforce-secure-profile=true` (chat « signé » par Mojang ; le chat de proximité de LEQG le respecte : il choisit
+  qui reçoit le message et ajoute `[Proche]` / `[Global]` à l'affichage). Si un joueur coche « Chat sécurisé
+  uniquement » dans ses options de chat, il verra les messages sans cette mise en forme : c'est sans gravité.
 
 ### 3.7 Volume `/data`
 Dans **Volumes**, vérifie que `/data` est présent (Jelastic le crée automatiquement d'après l'image). C'est là que
@@ -165,7 +180,11 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
 3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Ajouter un serveur → l'IP. Tu dois voir le message
    « ≈ LEQG • La Brume ≈ » et l'icône. (Ou, si tu as Python : `python3 scripts/ping-server.py TON_IP`.)
-4. **Diagnostic complet** : une fois connecté en op, tape `/leqg diag` (TPS, mémoire, plugins, Sanctuaire…).
+4. **Deviens op** (une seule fois, [§ 6](#6-devenir-op-et-inscrire-les-joueurs-liste-blanche)) : tant que personne
+   n'est op ni inscrit, la liste blanche refuse tout le monde, toi compris (« You are not whitelisted on this
+   server! »). C'est normal.
+5. **Diagnostic complet** : une fois connecté en op, tape `/leqg diag` (TPS, mémoire, plugins, Sanctuaire…). La
+   dernière ligne doit dire « Tout est en ordre ✔ ». La même commande marche dans la console : `rcon-cli "leqg diag"`.
 
 ---
 
@@ -186,19 +205,33 @@ conteneurs Docker personnalisés, et une IP publique donne un accès direct à t
 
 ---
 
-## 6. Se connecter, devenir op, gérer la liste blanche
+## 6. Devenir op et inscrire les joueurs (liste blanche)
 
-- **Les joueurs** ajoutent le serveur avec l'**IP publique** (port 25565 par défaut, rien à préciser).
-- **Devenir op** : le plus simple est la variable `OPS` (§ 3.6) avant le premier démarrage. Sinon : **Web SSH** du
-  conteneur puis :
-  ```
-  rcon-cli op TonPseudo
-  ```
-- **Ajouter un joueur** : en jeu (op) `/whitelist add Pseudo` (immédiat, sans redémarrer), ou bien l'ajouter à la
-  variable `WHITELIST` (pris en compte au prochain démarrage). Retirer : `/whitelist remove Pseudo`.
-- **Console du serveur** (Web SSH) : `rcon-cli` tout seul ouvre une console interactive (quitter : Ctrl+D), ou
-  `rcon-cli "leqg info"` pour **une** commande (une seule commande par appel). Les commandes d'admin LEQG :
-  `/leqg aide`.
+La liste blanche est **active dès le premier démarrage** (`ENABLE_WHITELIST=TRUE`) : seuls les joueurs inscrits, et
+les ops, peuvent entrer. Les robots qui balaient Internet à la recherche de serveurs ouverts restent dehors.
+
+1. **Te rendre op (une seule fois)** : bouton **Web SSH** du conteneur (la console du conteneur s'ouvre dans le
+   navigateur), puis tape, avec ton pseudo exact :
+   ```
+   rcon-cli op TonPseudo
+   ```
+   Réponse attendue : `Made TonPseudo a server operator`. Un op entre même s'il n'est pas sur la liste blanche
+   (vérifié en test). Pour un deuxième admin : même commande avec son pseudo.
+2. **Inscrire tes amis** : connecte-toi, puis en jeu `/whitelist add Pseudo` pour chacun (effet immédiat, sans
+   redémarrer ; en cas de faute de frappe, le jeu répond simplement que ce joueur n'existe pas). Depuis la console :
+   `rcon-cli "whitelist add Pseudo"`. Vérifier : `/whitelist list` · retirer : `/whitelist remove Pseudo`.
+3. **Les joueurs** ajoutent le serveur avec l'**IP publique** (port 25565 par défaut, rien à préciser).
+
+> ⚠️ **Pourquoi pas les variables `OPS` / `WHITELIST` de l'image ?** Elles marchent, mais l'image revérifie chaque
+> pseudo sur un site externe (playerdb.co) **à chaque démarrage** : un pseudo mal orthographié, ou ce site en
+> panne, et le serveur ne démarre plus (journal : `Could not resolve user from Playerdb: …`, le conteneur redémarre
+> en boucle ; testé). Si tu les as utilisées quand même, corrige le pseudo fautif ou **supprime la variable** : les
+> ops et la liste blanche déjà enregistrés sont conservés (fichiers `/data/ops.json` et `/data/whitelist.json`).
+
+**Console du serveur** (Web SSH) : `rcon-cli` tout seul ouvre une console interactive (quitter : Ctrl+D), ou
+`rcon-cli "leqg info"` pour **une** commande (une seule commande par appel, entre guillemets si elle contient des
+espaces). Les commandes d'admin LEQG : `/leqg aide` ([guide de l'admin](ADMIN.md)).
+Désactiver le PvP entre amis, si vous le souhaitez : `/gamerule pvp false` (règle du jeu en 26.3).
 
 ---
 
@@ -258,6 +291,19 @@ son disque (et son IP s'il en a une) reste **facturé** tant qu'il existe, donc 
 
 ## 9. Mettre à jour le plugin LEQG (ou ses réglages)
 
+**D'où vient le pack ?** L'adresse de `GENERIC_PACK` contient `HEAD` :
+`https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip`.
+Pour GitHub, `HEAD` veut dire « la branche par défaut du dépôt » (aujourd'hui `claude/peaceful-wright-kgx9pd`,
+visible sur la page d'accueil du dépôt ; il n'y a pas de branche `main`). Le serveur télécharge donc, à chaque
+démarrage, **le fichier `dist/leqg-server-pack.zip` tel qu'il est sur la branche par défaut** : publier une mise à
+jour = enregistrer un nouveau `dist/leqg-server-pack.zip` sur cette branche. Rien d'autre ne compte (les autres
+branches sont ignorées). Conséquences :
+- si un jour la branche par défaut change (par exemple une branche `main` créée puis choisie par défaut dans
+  *Settings → General*), le serveur prendra le pack de la nouvelle branche au démarrage suivant : vérifie qu'il y est ;
+- le dépôt doit rester **public** et le fichier doit exister : sinon le téléchargement échoue et **le serveur ne
+  démarre plus** (le conteneur redémarre en boucle, journal : `Failed to download …` ; testé) → voir § 10 ;
+- GitHub garde le fichier en cache **5 minutes** : après une publication, attends 5 minutes avant de redémarrer.
+
 Le serveur installe **tout seul** la dernière version publiée du pack à chaque démarrage. Pour publier :
 
 1. Sur GitHub : onglet **Actions** → workflow **« Publier les packs »** → **Run workflow** (branche par défaut, déjà sélectionnée).
@@ -286,13 +332,16 @@ Bon à savoir :
 | Problème | Piste |
 |---|---|
 | Le conteneur s'arrête tout de suite | Journal : `Please accept the Minecraft EULA` → `EULA=TRUE`. `Failed to download` → GitHub ou Modrinth injoignable (voir plus bas). |
+| Le serveur redémarre en boucle, journal : `Could not resolve user from Playerdb: Xxx` | Un pseudo de la variable `OPS` ou `WHITELIST` est mal écrit (ou playerdb.co est en panne). **Supprime ces variables** (les listes déjà enregistrées sont gardées) et utilise `rcon-cli op` / `/whitelist add` ([§ 6](#6-devenir-op-et-inscrire-les-joueurs-liste-blanche)). |
 | Le serveur redémarre en boucle / est « tué » | Mémoire insuffisante : vérifie la **Scaling Limit** (48) ; `/leqg diag` affiche la mémoire. Ne pas mettre `MEMORY` plus haut que ~80 % de la limite. |
-| « You are not whitelisted on this server! » | `/whitelist add Pseudo` (op) ou la variable `WHITELIST`. |
+| « You are not whitelisted on this server! » | Pour toi : `rcon-cli op TonPseudo` dans le Web SSH. Pour un ami : `/whitelist add Pseudo` (op). Le pseudo doit être exact. |
+| « Connection throttled! Please wait before reconnecting. » | Deux connexions à moins de 4 secondes depuis la même box (amis chez la même personne) : attendre 5 secondes et réessayer. |
 | « Failed to verify username » | Le joueur n'utilise pas un compte Minecraft officiel (le serveur est en mode en ligne, normal). |
 | Impossible de se connecter du tout | Bonne IP ? Serveur démarré (`Done` dans le journal) ? Teste avec `python3 scripts/ping-server.py IP`. Pare-feu (§ 5). |
 | Le vocal ne marche pas (icône barrée) | Journal : `Voice chat server started at port 24454` présent ? UDP 24454 ouvert (§ 5) ? En jeu : `/voicechat test TonPseudo`. Message « version du mod vocal pas compatible » → réinstaller le pack joueur. |
 | Ça rame | `/leqg diag` (TPS) puis `/spark tps` ou `/spark profiler` (outil intégré à Paper). Vérifie que la limite de cloudlets n'est pas atteinte (graphiques **Statistics** du conteneur). |
-| GitHub ou Modrinth en panne au démarrage | Le serveur peut quand même démarrer avec ce qui est déjà installé : **supprime temporairement** la variable `GENERIC_PACK` (ou `MODRINTH_PROJECTS`), démarre, puis remets-la plus tard. ⚠️ Supprimer la variable, **pas** la laisser vide (une liste `MODRINTH_PROJECTS` vide désinstalle les plugins). |
+| GitHub en panne (ou dépôt devenu privé, branche renommée) : boucle avec `Failed to download …leqg-server-pack.zip` | Le dernier pack téléchargé est gardé dans le conteneur : remplace **temporairement** la valeur de `GENERIC_PACK` par `/data/packs/leqg-server-pack.zip` et redémarre (testé : le serveur démarre avec ce pack, sans Internet pour cette étape). Remets l'adresse GitHub quand tout est revenu. |
+| Modrinth en panne au démarrage | **Supprime temporairement** la variable `MODRINTH_PROJECTS` (les plugins déjà installés restent), démarre, puis remets-la plus tard. ⚠️ Supprimer la variable, **pas** la laisser vide (une liste vide désinstalle les plugins). |
 | Erreur de déploiement de l'image | L'image est basée sur Ubuntu 24.04, prise en charge par la plateforme depuis sa version 8.11.2 ([exigences](https://www.virtuozzo.com/application-platform-docs/container-image-requirements/)) : contacter le support Infomaniak si besoin. |
 
 Fichiers utiles (Web SSH) : `/data/logs/latest.log` (journal), `/data/plugins/LEQG/diagnostics/` (rapports
@@ -326,9 +375,14 @@ Avec la configuration conseillée (**40 réservés** → tranche 17–64) :
 | Une heure allumé | 40 × 0,001881 + 0,00539 | **≈ 0,08 CHF** |
 | Une soirée de 4 h | 4 × 0,0806 | **≈ 0,32 CHF** |
 | Un jour éteint | 24 × 0,00539 (IP) | ≈ 0,13 CHF |
-| **Un mois « 4 soirs × 4 h par semaine » (~70 h)** | 70 × 0,0752 + 3,93 (IP) | **≈ 9,20 CHF** |
-| Un mois allumé 24 h/24 | 730 × 0,0806 | ≈ 59 CHF |
+| **(a) Un mois « 4 soirs × 4 h par semaine »** (16 h × 52 / 12 ≈ 70 h) | 70 × 0,0752 + 3,93 (IP) | **≈ 9,20 CHF** |
+| (a) en comptant large (allumé ¼ h avant, heures entamées, pics « dynamiques ») ≈ 85 h | 85 × 0,0752 + 3,93 + ≈ 0,5 | ≈ 10,80 CHF |
+| **(b) Un mois allumé 24 h/24** | 730 × 0,0806 | **≈ 59 CHF** |
 | Variante `MEMORY=3G` (32 réservés), ~70 h | 70 × 0,0602 + 3,93 | ≈ 8,15 CHF |
+
+Pour 4 à 6 semaines de partie en soirées : **≈ 15 CHF au total** (hors TVA). Une recharge de **20 CHF** suffit ;
+active une alerte ou la recharge automatique pour ne jamais tomber à zéro : crédit épuisé, la plateforme arrête
+l'environnement (et peut le supprimer s'il reste longtemps impayé, avec le monde dedans).
 
 (Le chiffre souvent cité de **~0,0033 CHF/h par cloudlet** correspond à la tranche 1–3 cloudlets : avec 40 cloudlets,
 le prix unitaire tombe à 0,001881.) La TVA s'ajoute selon ton pays. L'**essai gratuit de 14 jours** permet de
@@ -346,10 +400,11 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
    ```
    git clone https://github.com/Agentleo23/serveur-minecraft-leqg.git
    cd serveur-minecraft-leqg/server
-   nano leqg.env            # compléter OPS et WHITELIST (enlever le « # »)
    docker compose up -d     # démarrer
    docker compose logs -f   # suivre le démarrage (Ctrl+C pour quitter)
+   docker exec -i leqg-minecraft rcon-cli op TonPseudo    # une fois « Done » affiché (§ 6)
    ```
+   Puis, en jeu, `/whitelist add Pseudo` pour chaque ami (§ 6).
 3. Ouvrir les ports du VPS : 25565/TCP et 24454/UDP (ex. `ufw allow 25565/tcp && ufw allow 24454/udp`, et dans le
    pare-feu de l'hébergeur s'il en a un).
 4. Console : `docker exec -i leqg-minecraft rcon-cli` · arrêt propre : `docker compose stop` · mise à jour du pack :
@@ -397,17 +452,31 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 ## Annexe B — Ce qui a été testé avant de t'envoyer ce guide
 
 Sur une machine de test, avec **la même image** (`itzg/minecraft-server:2026.11.1-java25`), le même `leqg.env` et
-le même `docker-compose.yml` : téléchargement de Paper 26.3 build 263, de Simple Voice Chat `bukkit-2.6.27` et de
-GravesX `2026.4.9.3` ; installation et **mises à jour** du pack (depuis un fichier et depuis une URL : pack inchangé →
-rien n'est réappliqué ; pack modifié → réappliqué ; fichier retiré du pack → supprimé du serveur ; monde, liste
-blanche et données LEQG conservés) ; MOTD sur deux lignes avec accents et icône (requête de statut identique à celle de la liste des serveurs du jeu) ; vocal démarré sur
-24454/UDP ; liste blanche appliquée (refus puis acceptation d'un joueur) ; messages du vocal et des tombes en
-français ; tombes « Pour toujours » ; `OPS` et `WHITELIST` appliqués au démarrage ; `rcon-cli` ; arrêt propre
-(`exit 0`, monde sauvegardé) ; **sauvegarde puis restauration** (la partie revient à l'état sauvegardé, le conteneur
-redémarre tout seul, une archive invalide est refusée sans rien toucher). Mémoire mesurée :
-≈ 4,6 Go pour le conteneur au repos avec `MEMORY=4G`.
-**Non testé** (impossible hors d'Infomaniak) : les écrans exacts du tableau de bord Jelastic, le pare-feu Jelastic,
-les Endpoints, et le vocal réel avec de vrais clients.
+le même `docker-compose.yml` (ports du conteneur 25565/TCP et 24454/UDP publiés comme sur un hébergeur, limite
+mémoire de 6 Go comme 48 cloudlets), avec le pack construit depuis le plugin complet (5 modules) :
+- **premier démarrage sur un `/data` vide en ≈ 80 s** : Paper 26.3 build 263, Simple Voice Chat `bukkit-2.6.27` et
+  GravesX `2026.4.9.3` téléchargés, pack LEQG appliqué, Sanctuaire construit, les 5 modules LEQG actifs
+  (`/leqg diag` : « Tout est en ordre ✔ »), vocal démarré sur 24454/UDP, accents corrects dans le journal ;
+- `server.properties` produit : `spawn-protection=0`, `difficulty=normal`, `view-distance=8`,
+  `simulation-distance=6`, `max-players=10`, `online-mode=true`, `white-list=true`, `enforce-whitelist=true`,
+  MOTD sur deux lignes avec accents et icône (requête de statut identique à celle de la liste des serveurs du jeu) ;
+  règles du jeu `pvp` et `allow_entering_nether_using_portals` à `true` ;
+- avec des joueurs de test : un inconnu est refusé par la liste blanche ; un op non inscrit entre ; un joueur ajouté
+  par `whitelist add` entre sans redémarrage ; un joueur **non op** ouvre le menu du Cœur à côté du point
+  d'apparition (et, contre-épreuve, **n'y arrive pas** avec `SPAWN_PROTECTION=16`) ;
+- `OPS` / `WHITELIST` : appliqués, mais revérifiés en ligne à chaque démarrage ; **un pseudo inexistant → le
+  serveur ne démarre plus** (d'où le § 6) ; adresse du pack introuvable → ne démarre plus non plus ; repli
+  `GENERIC_PACK=/data/packs/leqg-server-pack.zip` → démarre ;
+- redémarrages (pack inchangé → rien n'est réappliqué, monde et partie conservés), `rcon-cli` (aussi en root sans
+  mot de passe à fournir), arrêt propre (`exit 0`, mondes sauvegardés) ; **sauvegarde puis restauration** (la partie
+  revient à l'état sauvegardé, le conteneur redémarre tout seul, fichiers rendus au compte du serveur) ;
+- **mémoire du conteneur** (`MEMORY=4G`) : 4,87 Go au repos ; 4,66 → 4,86 Go pendant 2 min 30 avec 6 joueurs
+  dont 4 qui génèrent du terrain loin les uns des autres (pic 5,0 Go, Java 2,3 Go utilisés sur 4, 20 TPS).
+Les essais précédents ont aussi vérifié les mises à jour du pack (pack modifié → réappliqué ; fichier retiré du
+pack → supprimé du serveur), les messages du vocal et des tombes en français et les tombes « Pour toujours ».
+**Non testé** (impossible hors d'Infomaniak) : les écrans exacts du tableau de bord Jelastic, le Web SSH de
+Jelastic, le pare-feu Jelastic, les Endpoints, la consommation exacte mesurée par Jelastic, et le vocal réel avec de
+vrais clients.
 
 ## Sources
 
