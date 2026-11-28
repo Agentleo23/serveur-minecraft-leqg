@@ -186,6 +186,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **28/11/2026** (nuit) — **Phase 1 livrée en « express »** (choix du propriétaire, ses amis attendaient) : tout
+  fusionné (`leqg11/survie-r`, `leqg11/monde-r`, `leqg12/doc-*`), plugin 2.0.0 construit proprement (`mvn clean`),
+  pack serveur `47742272…` et pack joueur « LEQG » publiés, guide Minestrator réécrit (graine conseillée `leqg`).
+  Vérifié : tests hors jeu, réparations testées sur banc et vrai client, et un test rapide du pack fusionné sur un
+  serveur neuf monté comme sur Minestrator (4 lignes de datapacks, `leqg diag` « Tout est en ordre ✔ », graine,
+  carte limitée à Surface/Nether/End, vocal, Chunky). **Reste à faire** : la répétition complète du guide à la
+  lettre avec un vrai client et la relecture des docs ; corriger ce qu'elle trouve par une mise à jour (§ 12).
 - **28/11/2026** (soir) — Phase 1 : `leqg11/survie` et `leqg11/monde` construites et contre-vérifiées (problèmes
   mineurs seulement, réparations en cours sur `leqg11/survie-r` et `leqg11/monde-r`). Le propriétaire retire les
   datapacks de Stardust Labs (licence anti-IA) : ensemble final Tectonic + Dungeons and Taverns + Towns and Towers.
