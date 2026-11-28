@@ -68,6 +68,10 @@ final class LueurCommand extends LeqgCommand {
 
     private void aim(Player p) {
         BrumeService brume = plugin.brume();
+        if (plugin.state().isResetPending()) {
+            plugin.msg().send(p, BrumeModule.SUSPENDED);
+            return;
+        }
         if (!brume.isEnabled()) {
             module.chat(p, "resultat-brume-dissipee");
             return;
@@ -92,12 +96,12 @@ final class LueurCommand extends LeqgCommand {
         int cz = c[1];
         pending.put(p.getUniqueId(), new Target(cx, cz, System.currentTimeMillis() + cfg.lueurValidityMs));
         double dist = BorderMath.distanceToChunk(l.getX(), l.getZ(), cx, cz);
-        module.debug(() -> p.getName() + " (/lueur) : vise le chunk " + cx + ", " + cz + " (à ~" + Math.round(dist)
-                + " blocs, " + plugin.state().getLueurs() + " Lueur(s) en réserve)");
+        module.debug(() -> p.getName() + " (/lueur) : vise le chunk " + cx + ", " + cz + " (à ~" + blocks(dist)
+                + ", " + plugin.state().getLueurs() + " Lueur(s) en réserve)");
         String dir = Compass.withArticle(cx * 16 + 8 - l.getX(), cz * 16 + 8 - l.getZ());
-        plugin.msg().send(p, "<#B8BCC8>🌫 Vers <aqua><dir></aqua>, à <white>~<d> bloc<s></white>, la Brume recouvre : "
+        plugin.msg().send(p, "<#B8BCC8>🌫 Vers <aqua><dir></aqua>, à <white>~<d></white>, la Brume recouvre : "
                         + "<white><biome></white> <dark_gray>(chunk <x>, <z>)",
-                Msg.p("dir", dir == null ? "toi" : dir), Msg.p("d", Math.round(dist)), Msg.p("s", dist >= 2 ? "s" : ""),
+                Msg.p("dir", dir == null ? "toi" : dir), Msg.p("d", blocks(dist)),
                 Msg.c("biome", module.biomeName(cx, cz)), Msg.p("x", cx), Msg.p("z", cz));
         int lueurs = plugin.state().getLueurs();
         if (lueurs < BrumeService.LUEUR_COST_PER_CHUNK) {
@@ -110,6 +114,12 @@ final class LueurCommand extends LeqgCommand {
         }
         highlight(p, cx, cz, cfg.highlightSeconds);
         module.play(p, "minecraft:item.lodestone_compass.lock", 0.7f, 1.3f);
+    }
+
+    /** Distance arrondie au bloc, accordée sur le nombre AFFICHÉ : « 1 bloc », « 2 blocs » (1,6 → « 2 blocs »). */
+    static String blocks(double dist) {
+        long d = Math.round(dist);
+        return d + (d >= 2 ? " blocs" : " bloc");
     }
 
     private Component unlockButton(Player p, int cx, int cz, BrumeConfig cfg) {

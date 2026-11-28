@@ -43,6 +43,10 @@ final class BrumeCommand extends LeqgCommand {
     private void info(CommandSender sender) {
         LeqgPlugin plugin = module.plugin();
         BrumeService brume = plugin.brume();
+        if (plugin.state().isResetPending()) {
+            plugin.msg().send(sender, BrumeModule.SUSPENDED);
+            return;
+        }
         if (!brume.isEnabled()) {
             plugin.msg().send(sender, "<green>La Brume s'est dissipée : tout Valbrume est libre !");
             return;
