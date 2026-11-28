@@ -32,7 +32,7 @@ démarrer, et jouer.
  dist/leqg-server-pack.zip ──téléchargé──► Conteneur Docker itzg/minecraft-server:2026.11.1-java25
    • plugins/LEQG.jar                        au démarrage :
    • réglages vocal + tombes                  1. télécharge Paper 26.3 (build 263)
-   • icône du serveur                         2. installe le pack LEQG s'il a changé
+   • icône, scripts de sauvegarde             2. installe le pack LEQG s'il a changé
                                               3. télécharge Simple Voice Chat + GravesX (Modrinth)
  Modrinth ─────────────────téléchargé──►      4. écrit server.properties (MOTD, liste blanche…)
                                               5. lance le serveur
@@ -143,7 +143,8 @@ Ouvre la configuration du conteneur → **Variables**. Recopie **chaque ligne** 
 > autres (`PATH`, `JAVA_HOME`…).
 
 Ce que font les moins évidentes :
-- `GENERIC_PACK` : le pack LEQG (plugin + réglages du vocal et des tombes + icône), re-vérifié à chaque démarrage.
+- `GENERIC_PACK` : le pack LEQG (plugin + réglages du vocal et des tombes + icône + scripts de sauvegarde et de
+  restauration), re-vérifié à chaque démarrage.
 - `MODRINTH_PROJECTS` : télécharge Simple Voice Chat et GravesX **dans ces versions précises** ; `…_VERSION_TYPE=beta`
   est nécessaire car Simple Voice Chat 2.6.27 est publiée en « bêta » sur Modrinth.
 - `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec la
@@ -153,9 +154,11 @@ Ce que font les moins évidentes :
   qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.
 - Laissés à leur valeur par défaut : `online-mode=true` (seuls les comptes Minecraft officiels peuvent entrer) et
-  `enforce-secure-profile=true` (chat « signé » par Mojang ; le chat de proximité de LEQG le respecte : il choisit
-  qui reçoit le message et ajoute `[Proche]` / `[Global]` à l'affichage). Si un joueur active « Tchat sécurisé »
-  dans ses options du tchat, il verra les messages sans cette mise en forme : c'est sans gravité.
+  `enforce-secure-profile=true` (chat « signé » par Mojang). Le chat de proximité de LEQG choisit qui reçoit chaque
+  message et ajoute `[Proche]` / `[Global]` à l'affichage ; les messages pour tout le monde (`!`) et les lignes
+  censurées par le filtre partent comme messages du serveur. Demande aux joueurs de **laisser désactivée l'option
+  « Tchat sécurisé »** (options du tchat ; c'est le réglage par défaut) : activée, les messages des joueurs proches
+  s'affichent sans le nom de celui qui parle.
 
 ### 3.7 Volume `/data`
 Dans **Volumes**, vérifie que `/data` est présent (Jelastic le crée automatiquement d'après l'image). C'est là que
@@ -170,13 +173,26 @@ Donne un nom à l'environnement (ex. `leqg`) puis **Create**. Patiente quelques 
 
 Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du monde + construction du Sanctuaire).
 
-1. **Le journal** : bouton **Log** du conteneur (ou **Web SSH** puis `tail -f /data/logs/latest.log`, quitter avec
-   Ctrl+C). Tu dois voir, dans l'ordre :
+1. **Le journal du conteneur** : bouton **Log** du conteneur (tout ce que le conteneur affiche, comme
+   `docker logs`). Tu dois voir, dans l'ordre :
    - `[init] Generic pack(s) are out of date. Re-applying...` puis `Applying generic pack ...` → pack LEQG installé ;
    - `Downloaded /data/plugins/voicechat-bukkit-2.6.27.jar` et `…/GravesX-2026.4.9.3.jar` ;
    - `[LEQG] LEQG prêt — chapitre 1…` ;
    - `Done (…s)! For help, type "help"` → **le serveur est prêt** ;
    - `[voicechat] Voice chat server started at port 24454` → **le vocal est prêt**.
+
+   Les lignes `[init]`, `Applying generic pack` et `Downloaded` n'existent **que** dans ce journal du conteneur :
+   le fichier `/data/logs/latest.log` ne contient que le journal du serveur Minecraft lui-même. **Avec le Web SSH**,
+   vérifie plutôt le pack et les plugins installés :
+   ```
+   cat /data/leqg-pack.txt
+   ls /data/plugins
+   grep -E "LEQG prêt|Done \(|Voice chat server started" /data/logs/latest.log
+   ```
+   `leqg-pack.txt` décrit le pack LEQG installé (version du plugin et empreintes) ; `ls` doit montrer `LEQG.jar`,
+   `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` ; `grep` doit trouver « LEQG prêt », « Done » et
+   « Voice chat server started ». (Pour suivre le journal en direct : `tail -f /data/logs/latest.log`, quitter avec
+   Ctrl+C.)
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
 3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Nouveau serveur → l'IP. Tu dois voir le message
    « ≈ LEQG • La Brume ≈ » et l'icône. (Ou, si tu as Python : `python3 scripts/ping-server.py TON_IP`.)
@@ -263,11 +279,14 @@ Ce qui est sauvegardé, dans `/data` : `world/` (le monde ; en 26.3, le Nether e
 ```
 bash /data/leqg-sauvegarde.sh
 ```
-Le script suspend l'écriture du monde le temps de l'archive (le jeu continue), crée
+Le script suspend l'écriture des chunks le temps de l'archive (le jeu continue), crée
 `/data/sauvegardes/sauvegarde-AAAA-MM-JJ_HHhMM.tar.gz`, annonce « Sauvegarde du monde terminée ✔ » en jeu et ne garde
 que les 3 plus récentes sur le serveur. **Télécharge-la chez toi** de temps en temps : gestionnaire de fichiers du
 tableau de bord (bouton **Config** du conteneur → dossier `/data/sauvegardes` ; l'option de téléchargement peut se
 trouver dans le menu du fichier). Bonne habitude : une sauvegarde à la fin de chaque soirée, avant d'arrêter.
+Si elle échoue (le plus souvent : disque plein), le script le dit (« ✘ La sauvegarde a échoué… »), ne garde aucun
+fichier à moitié écrit et le serveur reprend l'écriture du monde normalement : libère de la place (§ 10) puis relance
+la sauvegarde.
 
 **Restaurer une sauvegarde** (revenir en arrière après un gros problème), dans le **Web SSH** :
 ```
@@ -275,11 +294,13 @@ bash /data/leqg-restauration.sh
 ```
 Sans rien de plus, il reprend la sauvegarde la plus récente de `/data/sauvegardes/` ; pour une autre archive (par
 exemple une que tu as renvoyée sur le serveur) : `bash /data/leqg-restauration.sh /data/sauvegardes/le-fichier.tar.gz`.
-Le script vérifie l'archive (il refuse tout fichier qui n'est pas une sauvegarde LEQG, sans rien toucher), met le
-monde actuel **de côté** dans `/data/avant-restauration-<date>/` (rien n'est effacé), installe la sauvegarde puis
-**arrête net** le serveur pour qu'il n'écrase pas ce qui vient d'être restauré. La connexion Web SSH se coupe alors :
-c'est normal. Le conteneur redémarre ensuite ; **s'il ne redémarre pas tout seul au bout d'une minute, clique sur
-Restart**. Quand tout va bien, supprime le dossier mis de côté : `rm -rf /data/avant-restauration-*`.
+Le script vérifie l'archive (il refuse tout fichier qui n'est pas une sauvegarde LEQG, sans rien toucher), prévient
+les joueurs, **gèle** le serveur (plus rien n'est écrit, ni le monde ni la partie), met le monde actuel **de côté**
+dans `/data/avant-restauration-<date>/` (rien n'est effacé), installe la sauvegarde puis **arrête net** le serveur
+gelé pour qu'il n'écrase pas ce qui vient d'être restauré. La connexion Web SSH se coupe alors : c'est normal (et si
+elle se coupe plus tôt, la restauration va quand même jusqu'au bout). Le conteneur redémarre ensuite ; **s'il ne
+redémarre pas tout seul au bout d'une minute, clique sur Restart**. Quand tout va bien, supprime le dossier mis de
+côté : `rm -rf /data/avant-restauration-*`.
 
 > ℹ️ Toujours lancer ces scripts avec `bash …` : l'image ne conserve pas le droit d'exécution des fichiers du pack.
 
@@ -342,6 +363,7 @@ Bon à savoir :
 | Ça rame | `/leqg diag` (TPS) puis `/spark tps` ou `/spark profiler` (outil intégré à Paper). Vérifie que la limite de cloudlets n'est pas atteinte (graphiques **Statistics** du conteneur). |
 | GitHub en panne (ou dépôt devenu privé, branche renommée) : boucle avec `Failed to download …leqg-server-pack.zip` | Le dernier pack téléchargé est gardé dans le conteneur : remplace **temporairement** la valeur de `GENERIC_PACK` par `/data/packs/leqg-server-pack.zip` et redémarre (testé : le serveur démarre avec ce pack, sans Internet pour cette étape). Remets l'adresse GitHub quand tout est revenu. |
 | Modrinth en panne au démarrage | **Supprime temporairement** la variable `MODRINTH_PROJECTS` (les plugins déjà installés restent), démarre, puis remets-la plus tard. ⚠️ Supprimer la variable, **pas** la laisser vide (une liste vide désinstalle les plugins). |
+| La sauvegarde dit « ✘ La sauvegarde a échoué (tar, code …) » | Le plus souvent, disque plein : `df -h /data`. Libère de la place (dossiers `/data/avant-restauration-*` devenus inutiles, vieilles sauvegardes déjà téléchargées chez toi) puis relance `bash /data/leqg-sauvegarde.sh`. Rien n'est cassé : aucun fichier à moitié écrit n'est gardé et le jeu a continué. |
 | Erreur de déploiement de l'image | L'image est basée sur Ubuntu 24.04, prise en charge par la plateforme depuis sa version 8.11.2 ([exigences](https://www.virtuozzo.com/application-platform-docs/container-image-requirements/)) : contacter le support Infomaniak si besoin. |
 
 Fichiers utiles (Web SSH) : `/data/logs/latest.log` (journal), `/data/plugins/LEQG/diagnostics/` (rapports
@@ -469,11 +491,15 @@ mémoire de 6 Go comme 48 cloudlets), avec le pack construit depuis le plugin co
   `GENERIC_PACK=/data/packs/leqg-server-pack.zip` → démarre ;
 - redémarrages (pack inchangé → rien n'est réappliqué, monde et partie conservés), `rcon-cli` (aussi en root sans
   mot de passe à fournir), arrêt propre (`exit 0`, mondes sauvegardés) ; **sauvegarde puis restauration** (la partie
-  revient à l'état sauvegardé, le conteneur redémarre tout seul, fichiers rendus au compte du serveur) ;
+  revient à l'état sauvegardé, le conteneur redémarre tout seul, fichiers rendus au compte du serveur), y compris
+  quand la sauvegarde automatique de Paper réécrit le monde pendant l'archive (monde de 1 Go) et quand celle de LEQG
+  tombe au milieu d'une restauration ; sauvegarde coupée en route (aucun fichier à moitié écrit n'est gardé, le jeu
+  continue) ou lancée deux fois en même temps (la deuxième est refusée) ;
 - **mémoire du conteneur** (`MEMORY=4G`) : 4,87 Go au repos ; 4,66 → 4,86 Go pendant 2 min 30 avec 6 joueurs
   dont 4 qui génèrent du terrain loin les uns des autres (pic 5,0 Go, Java 2,3 Go utilisés sur 4, 20 TPS).
 Les essais précédents ont aussi vérifié les mises à jour du pack (pack modifié → réappliqué ; fichier retiré du
-pack → supprimé du serveur), les messages du vocal et des tombes en français et les tombes « Pour toujours ».
+pack → supprimé du serveur), les messages du vocal et des tombes en français et les tombes qui ne disparaissent
+jamais.
 **Non testé** (impossible hors d'Infomaniak) : les écrans exacts du tableau de bord Jelastic, le Web SSH de
 Jelastic, le pare-feu Jelastic, les Endpoints, la consommation exacte mesurée par Jelastic, et le vocal réel avec de
 vrais clients.
