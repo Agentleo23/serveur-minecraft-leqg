@@ -69,6 +69,19 @@ class DiagSubcommandsTest {
     }
 
     @Test
+    void brumeArreteeEnModeSecurite() {
+        // data.yml illisible : la valeur par défaut « Brume active » ne doit jamais s'afficher
+        assertEquals("arrêtée (mode sécurité)", DiagSubcommands.brumeState(true, true, false, false));
+        assertEquals("arrêtée (mode sécurité)", DiagSubcommands.brumeState(true, true, false, true));
+        assertEquals("arrêtée (mode sécurité)", DiagSubcommands.brumeState(true, false, true, true));
+        assertEquals("active", DiagSubcommands.brumeState(false, true, false, true));
+        assertEquals("suspendue", DiagSubcommands.brumeState(false, false, true, false));
+        assertEquals("suspendue (partie remise à zéro : redémarre le serveur)",
+                DiagSubcommands.brumeState(false, false, true, true));
+        assertEquals("dissipée", DiagSubcommands.brumeState(false, false, false, false));
+    }
+
+    @Test
     void bilanAccordeEnNombre() {
         assertEquals("0 erreur", DiagSubcommands.count(0, "erreur"));
         assertEquals("1 erreur", DiagSubcommands.count(1, "erreur"));

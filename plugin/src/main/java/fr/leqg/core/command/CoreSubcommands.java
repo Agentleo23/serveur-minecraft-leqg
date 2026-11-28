@@ -22,18 +22,25 @@ public final class CoreSubcommands {
             public void execute(CommandSender sender, String[] args) {
                 var st = plugin.state();
                 plugin.msg().send(sender, "<gold><bold>État de la partie</bold>");
+                if (st.isLoadFailed()) {
+                    // data.yml illisible : rien n'a été lu, les chiffres ci-dessous sont ceux d'une partie vide
+                    plugin.msg().raw(sender, " <red>Mode sécurité : data.yml n'a pas été lu</red> <gray>(valeurs par défaut"
+                            + " ci-dessous, détail dans <white>leqg diag partie</white>).");
+                }
                 plugin.msg().raw(sender, " <gray>Chapitre :</gray> <white><c></white> <dark_gray>|</dark_gray> "
-                                + "<gray>Lueurs :</gray> <yellow><l></yellow> <dark_gray>(<t> gagnées)</dark_gray>",
-                        Msg.p("c", st.getChapter()), Msg.p("l", st.getLueurs()), Msg.p("t", st.getLueursEarnedTotal()));
+                                + "<gray>Lueurs :</gray> <yellow><l></yellow> <dark_gray>(<t>)</dark_gray>",
+                        Msg.p("c", st.getChapter()), Msg.p("l", st.getLueurs()), Msg.p("t", st.getLueursEarnedTotal()
+                                + (st.getLueursEarnedTotal() >= 2 ? " gagnées" : " gagnée")));
                 plugin.msg().raw(sender, " <gray>Brume :</gray> <white><b></white> <dark_gray>|</dark_gray> "
                                 + "<gray>Chunks libérés :</gray> <white><n></white> <dark_gray>|</dark_gray> <gray>Victoire :</gray> <white><v></white>",
-                        Msg.p("b", plugin.brume().isEnabled() ? "active"
-                                : st.isResetPending() ? "suspendue (partie remise à zéro : redémarre le serveur)" : "dissipée"),
+                        Msg.p("b", DiagSubcommands.brumeState(st.isLoadFailed(), plugin.brume().isEnabled(),
+                                st.isResetPending(), true)),
                         Msg.p("n", plugin.brume().unlockedCount()), Msg.p("v", st.isVictory() ? "oui" : "non"));
                 plugin.msg().raw(sender, " <gray>Sanctuaire :</gray> <white><s></white>",
-                        Msg.p("s", plugin.sanctuary().isBuilt()
+                        Msg.p("s", plugin.sanctuary().isStanding()
                                 ? plugin.sanctuary().world().getName() + " " + plugin.sanctuary().centerX() + " "
                                 + plugin.sanctuary().floorY() + " " + plugin.sanctuary().centerZ()
+                                + (plugin.sanctuary().isBuilt() ? "" : " (reconstruit à sa place au redémarrage)")
                                 : "non construit"));
                 plugin.msg().raw(sender, " <gray>Coûts :</gray> <white>×<m></white> <dark_gray>(manuel ×<mm>, joueurs actifs : <a>)</dark_gray>",
                         Msg.p("m", String.format(Locale.ROOT, "%.2f", st.effectiveCostMultiplier())),
