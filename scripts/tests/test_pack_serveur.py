@@ -225,6 +225,9 @@ class LigneDeConstruction(unittest.TestCase):
         pack = self.root / "server" / "pack"
         (pack / "plugins" / "voicechat").mkdir(parents=True)
         (pack / "plugins" / "voicechat" / "voicechat-server.properties").write_text("port=24454\n")
+        for plugin in ("squaremap", "Chunky"):      # fichiers exigés par build-pack.sh (carte web, pré-génération)
+            (pack / "plugins" / plugin).mkdir()
+            (pack / "plugins" / plugin / "config.yml").write_text("a: 1\n")
         (pack / "server-icon.png").write_bytes(b"\x89PNG faux")
         (pack / "leqg-restauration.sh").write_text("#!/bin/bash\n")
         (self.root / "plugin" / "target").mkdir(parents=True)

@@ -1,0 +1,40 @@
+# ═══ squaremap : la carte du monde dans le navigateur (réglages LEQG) ═══
+#
+# ⚠ À FAIRE UNE FOIS sur Minestrator, avant de démarrer le serveur :
+#   remplace 8080, sur la ligne « port: » plus bas, par ton DEUXIÈME port dédié (onglet Accès : un port libre,
+#   ni celui du jeu ni celui du vocal). La carte s'ouvre ensuite sur http://<adresse du serveur>:<ce port>/
+#
+# Seuls les réglages qui changent de ceux de squaremap sont ici : au démarrage, squaremap ajoute lui-même tous les
+# autres, avec leur valeur par défaut (et il réécrit ce fichier sans ces commentaires : c'est normal).
+config-version: 3
+settings:
+  # textes de la carte en français (fichier fourni par squaremap)
+  language-file: lang-fr.yml
+  # pas de recherche de mise à jour à chaque démarrage : les versions sont choisies et testées par LEQG
+  update-checker: false
+  internal-webserver:
+    enabled: true
+    # toutes les adresses de la machine : la carte est joignable depuis Internet par le port ci-dessous
+    bind: 0.0.0.0
+    port: 8080
+  render-progress-logging:
+    # pendant un rendu complet (/squaremap fullrender), une ligne d'avancement toutes les 15 secondes dans la console
+    interval-seconds: 15
+world-settings:
+  # Les trois dimensions sont cartographiées, mais seulement là où quelqu'un est déjà passé (ou là où Chunky a
+  # pré-généré le monde) : la carte ne dévoile rien de ce qui n'a jamais été chargé.
+  "minecraft:overworld":
+    map:
+      display-name: Surface
+      order: 0
+  "minecraft:the_nether":
+    map:
+      display-name: Nether
+      order: 1
+      # sous le plafond de bedrock : la carte montre le sol des grottes du Nether, pas le plafond
+      iterate-up: true
+      max-height: 100
+  "minecraft:the_end":
+    map:
+      display-name: End
+      order: 2
