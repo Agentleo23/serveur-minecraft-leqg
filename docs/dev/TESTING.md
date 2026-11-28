@@ -26,7 +26,7 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `coeur.js <port> <pseudo> <x> <y> <z> [actions…]` : clic droit sur le Cœur (x y z = bloc du Cœur), lecture du
     menu, puis les actions `clic:<case>`, `attendre:<ms>`, `fermer`, `ouvrir`.
   - `progression-boucle.js` : boucle du chapitre 1 (dépôt avec objets gardés, relance, offrande remplie, carte,
-    rite, récompenses hors ligne, refuge, victoire) ; monde neuf, `leqg debug progression on`.
+    Rite, récompenses hors ligne, refuge, victoire) ; monde neuf, `leqg debug progression on`.
   - `progression-carte.js` : menu du Cœur → carte de la Brume → double clic sur une frontière : 1 Lueur = 1 chunk
     (il faut au moins 1 Lueur).
   - `progression-donnees.js` : objets qui portent toujours des données (livre enchanté, potions, carte, fusée…) :
@@ -35,7 +35,7 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     chapitre 5 et reconstruction sur place.
   - `progression-arrivee.js [redemarrage]` (monde neuf : récit de l'Éveil au tout premier passage, après la
     transparence et l'accueil, une ligne toutes les 3 s, rien au retour ; un nouveau venu au chapitre III reçoit une
-    seule fois sa part des rites I et II, à ses pieds si son inventaire est plein, et la part des 4 rites après la
+    seule fois sa part des Rites I et II, à ses pieds si son inventaire est plein, et la part des 4 Rites après la
     victoire ; phase `redemarrage` après un redémarrage : rien de plus ; `SERVER_LOG=<dossier>/server.log` vérifie
     aussi le journal).
   - `progression-mainsecondaire.js` : main secondaire comptée et prise après l'inventaire par « Déposer » et par une

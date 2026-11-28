@@ -68,7 +68,7 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
    Exception : chaque module peut ajouter des méthodes PUBLIQUES à SA propre classe `XxxModule`.
 5. Objets spéciaux LEQG : toujours `Keys.markCustom(item)` (jamais acceptés en offrande/ingrédient).
    Entités gérées : PDC `Keys.ENTITY_ROLE` (String) pour les retrouver/nettoyer (ex. "pnj:oracle", "affichage:coeur").
-6. Config : chaque module a son/ses fichier(s) YAML dans `src/main/resources/` (commentés en français),
+6. Config : chaque module a son ou ses fichiers YAML dans `src/main/resources/` (commentés en français),
    chargés via `plugin.loadModuleConfig("xxx.yml")`. État persistant : `Module.load/save(ConfigurationSection)`
    (section `modules.<id>` de data.yml) + `plugin.state().markDirty()` après modification.
 7. Robustesse : un fichier de config erroné ne doit pas faire planter (log WARNING en français + valeur par défaut).
@@ -164,27 +164,27 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    qui tourne lentement (ex. HEART_OF_THE_SEA) ; recréés si absents (rôle PDC). Le bloc du Cœur est indestructible.
    Chaque objet déposé donne des points de contribution (`state.addContribution`).
 3. **Offrandes** (`chapitres.yml`) : par chapitre : nom, sous-titre, textes d'intro (pour titres/chat), pages de
-   journal, `offrandes` (nombre à remplir avant le rite), `lueurs-par-offrande`, `pool` d'objets
+   journal, `offrandes` (nombre à remplir avant le Rite), `lueurs-par-offrande`, `pool` d'objets
    (ItemSpec + quantité de base + poids), nombre d'objets par offrande (`objets-par-offrande`, 2 à 3 dans le
    `chapitres.yml` livré), `rite` (liste fixe) + `recompense-rite`
    (Lueurs + objets éventuels). Quantité finale = base × `state.effectiveCostMultiplier()` ± `variation` (15 %),
    arrondie joliment (`roundNice`, ≥ 1), plafonnée par le `max` de l'entrée, sinon par `quantite-max` (192) ; une
-   entrée `fixe` de rite garde sa quantité.
+   entrée `fixe` de Rite garde sa quantité.
    Génération sans doublon dans une même offrande. Une entrée de pool marquée `selon-biome: oui` (objet qui dépend
    d'un biome, d'une structure ou d'Orvin) n'est jamais tirée, ni à la relance, dans les
    `reglages.offrandes.premieres-sans-biome` (2) premières offrandes du chapitre 1.
    Remplir une offrande → Lueurs, son, message à tous,
-   `RequestCompleteEvent`, nouvelle offrande (ou le rite quand le quota est atteint). Rite rempli → chapitre suivant.
-   Chapitre 5 : pas de rite ; offrandes « bonus » illimitées (6 Lueurs) ; objectif affiché : vaincre le Dragon.
+   `RequestCompleteEvent`, nouvelle offrande (ou le Rite quand le quota est atteint). Rite rempli → chapitre suivant.
+   Chapitre 5 : pas de Rite ; offrandes « bonus » illimitées (6 Lueurs) ; objectif affiché : vaincre le Dragon.
    Contenu à écrire avec soin (équilibrage : une offrande ≈ 10-20 min de jeu à plusieurs au chapitre concerné,
    jamais 64 fois le même objet rare ; ch.1 bois/pierre/nourriture/laine/cuir ; ch.2 fer/charbon/cuivre/outils ;
-   ch.3 or/redstone/lapis/diamant/obsidienne (rite : de quoi faire un portail du Nether + diamants) ;
-   ch.4 bâtons de blaze, verrues du Nether, quartz, perles de l'Ender, etc. ; rite ch.4 : ce qu'il faut
+   ch.3 or/redstone/lapis/diamant/obsidienne (Rite : de quoi faire un portail du Nether + diamants) ;
+   ch.4 bâtons de blaze, verrues du Nether, quartz, perles de l'Ender, etc. ; Rite ch.4 : ce qu'il faut
    pour les yeux de l'Ender). Utiliser des tags (#logs, #wool, #planks...) pour éviter la loterie des biomes.
 4. **Chapitres** : `advanceChapter()` (public) : titres à tous, sons, lore dans le chat, récompense,
    `state.setChapterRaw(n)`, puis `ChapterChangeEvent(old, new, silent=false)`. Admin : `/leqg chapitre <n>` (silencieux possible).
    Tout premier passage d'un joueur au chapitre 1 (sans victoire) : il reçoit les lignes d'`intro` du chapitre 1, à
-   60 ticks d'écart, après l'accueil (70 ticks). Tout premier passage en cours de partie : sa part des rites déjà
+   60 ticks d'écart, après l'accueil (70 ticks). Tout premier passage en cours de partie : sa part des Rites déjà
    accomplis (chapitres précédents, les quatre après la victoire) passe par les récompenses en attente et lui est
    remise 100 ticks après son arrivée.
    Chapitre 5 : ouvrir le Sceau : 12 `END_PORTAL_FRAME` (orientés vers l'intérieur, sans œil) sur le pourtour 5×5
@@ -242,15 +242,15 @@ Fichiers : `brume/**`, `src/main/resources/brume.yml`, tests `src/test/java/fr/l
    via `locateNearestStructure(..., Structure.FORTRESS, ...)` ; agrandie à chaque `RequestCompleteEvent` du chapitre 4+.
    Taille mémorisée dans les données du module. Retour du Nether vers une zone de Brume → règle du point 1.
    Le verrou et la bordure changent tout de suite ; l'annonce d'ouverture (`nether-ouvert`) attend la fin du récit
-   du chapitre (`Narration.chapterNarrationEnd` + 1 s, rite compris), avant les réactions des Gardiens. Elle est
+   du chapitre (`Narration.chapterNarrationEnd` + 1 s, Rite compris), avant les réactions des Gardiens. Elle est
    abandonnée si la partie change entre-temps (remise à zéro, victoire, Brume dissipée, autre chapitre).
 8. **Victoire / Brume désactivée** : plus aucune restriction ni particule ; bordure du Nether retirée (taille max).
    Remise à zéro en attente (`isResetPending()`) : la Brume est suspendue, ce n'est pas une Brume dissipée. Nether
    scellé, bordure gardée, carte fermée jusqu'au redémarrage.
 9. Admin `/leqg brume <info|on|off|liberer [rayon]|verrouiller|frontiere|nether [info|recalculer|agrandir <blocs>]>`
-   (liberer = chunk(s) autour de soi, cause ADMIN ; en console : `liberer <cx> <cz> [rayon]`).
+   (liberer = le chunk où l'on est et ceux du rayon donné, cause ADMIN ; en console : `liberer <cx> <cz> [rayon]`).
 
-## 7. Module MONDE (`fr.leqg.monde`) — PNJ, quêtes, marchand, coffres de Brume, Nuits de Brume
+## 7. Module MONDE (`fr.leqg.monde`) — PNJ, quêtes, marchand, Coffres de Brume, Nuits de Brume
 
 Fichiers : `monde/**`, `src/main/resources/{pnj.yml,quetes.yml,marchand.yml,coffres.yml,evenements.yml}`,
 tests `src/test/java/fr/leqg/monde/**`.
@@ -268,7 +268,7 @@ tests `src/test/java/fr/leqg/monde/**`.
    son pool (filtré par chapitre min). Types : `livrer` (objets ItemSpec, rendus au PNJ), `chasser` (tuer N mobs de
    types donnés), `miner` (casser N blocs de types donnés — ignorer les blocs posés par des joueurs si simple :
    métadonnée/PDC de chunk ou liste récente), `explorer` (un joueur entre dans un biome de la liste), `coffres`
-   (ouvrir N coffres de Brume), `pecher` (N prises). Progression **commune à l'équipe**. Récompenses : Lueurs,
+   (ouvrir N Coffres de Brume), `pecher` (N prises). Progression **commune à l'équipe**. Récompenses : Lueurs,
    objets, XP, contribution. Annonce à tous, nouvelle quête ensuite. Commande `/quetes` (liste + progression).
    Un bloc posé par un joueur reste suivi quand un piston le déplace. `apres-victoire: false` : quête plus proposée
    après la victoire (et remplacée si elle est en cours).

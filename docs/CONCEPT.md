@@ -13,7 +13,7 @@ l'End**. La partie dure **4 à 5 semaines** à raison de quelques soirées par s
 Les principes de départ :
 - **Coopératif** : la progression est commune. Tout le monde dépose au même Cœur, les Lueurs et les quêtes sont
   partagées, et on décide ensemble où agrandir le territoire.
-- **Pas de farm pénible** : des demandes variées et en quantités modestes, mises en commun et ajustées au nombre de
+- **Pas de corvée** : des demandes variées et en quantités modestes, mises en commun et ajustées au nombre de
   joueurs. Un objet introuvable dans votre coin se **relance**.
 - **Vanilla** : aucun mod de contenu. Seul le mod Simple Voice Chat est demandé, pour le vocal. Tout le reste est
   un plugin côté serveur.
@@ -145,7 +145,7 @@ vraie partie. Si le rythme ne convient pas, l'admin ajuste avec `/leqg cout`.
   victoire.
 - **Le Sanctuaire est un refuge** : les monstres n'y attaquent pas les joueurs, sauf si on les provoque. On peut
   réapparaître la nuit sans se faire tuer aussitôt.
-- **Les tombes** gardent le stuff et l'XP à l'endroit de la mort, sans limite de temps.
+- **Les tombes** gardent l'équipement et l'XP à l'endroit de la mort, sans limite de temps.
 
 ## 6. L'histoire
 

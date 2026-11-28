@@ -6,9 +6,9 @@ Ce guide sert pendant la partie. La mise en ligne est expliquée dans
 dans [CONCEPT.md](CONCEPT.md).
 
 Les commandes `/leqg …` marchent en jeu (si tu es **op**) **et** depuis la console du serveur, sans le `/` (sauf
-`sanctuaire ici` et `voix test`, qui se font en jeu). Sur Jelastic, la console, c'est le **Web SSH** du conteneur :
-`rcon-cli "leqg diag"` envoie **une** commande (entre guillemets), et `rcon-cli` tout seul ouvre une console
-interactive (quitter : Ctrl+D). En console, les réponses sont en texte simple, sans couleurs, et les noms d'objets
+`sanctuaire ici`, `coffre ici`, `coffre page <n>` et `voix test`, qui se font en jeu). Sur Jelastic, la console,
+c'est le **Web SSH** du conteneur : `rcon-cli "leqg diag"` envoie **une** commande (entre guillemets), et
+`rcon-cli` tout seul ouvre une console interactive (quitter : Ctrl+D). En console, les réponses sont en texte simple, sans couleurs, et les noms d'objets
 et de biomes y restent en anglais (« Torch », « Forest ») : en jeu, chacun les voit dans la langue de son jeu.
 
 ---
