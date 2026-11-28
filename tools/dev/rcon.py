@@ -27,10 +27,14 @@ try:
     s = socket.create_connection((a.host, a.port), timeout=20)
 except OSError as e:
     sys.exit(f'serveur RCON injoignable ({a.host}:{a.port}) : {e}')
-s.sendall(pkt(1, 3, a.password))
+try:
+    s.sendall(pkt(1, 3, a.password))
+    auth = recv(s)
+except (EOFError, OSError) as e:   # port ouvert mais serveur pas encore prêt (conteneur qui démarre…)
+    sys.exit(f'serveur RCON injoignable ({a.host}:{a.port}) : connexion fermée pendant l\'authentification ({e!r})')
 # Réponse à l'authentification : l'identifiant -1 veut dire « refusé » (le serveur garde pourtant la connexion
 # ouverte et répondrait ensuite par des réponses vides : il faut s'arrêter là).
-if recv(s)[0] == -1:
+if auth[0] == -1:
     print(f'mot de passe RCON refusé ({a.host}:{a.port})', file=sys.stderr)
     sys.exit(2)
 for k, c in enumerate(a.cmds, start=2):

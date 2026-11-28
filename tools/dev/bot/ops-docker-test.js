@@ -178,8 +178,13 @@ async function main() {
   } else {
     check(false, 'menu /graves ouvert');
   }
-  // 5 bis) Boussole donnée à la réapparition (GravesX la retire dès que la tombe est ouverte).
-  const compass = bot.inventory.items().find((i) => /compass/.test(i.name));
+  // 5 bis) Boussole donnée à la réapparition (GravesX la retire dès que la tombe est ouverte). Elle arrive parfois
+  // un peu après la réapparition : on l'attend jusqu'à 5 s.
+  let compass = null;
+  for (let i = 0; i < 25 && !compass; i++) {
+    compass = bot.inventory.items().find((it) => /compass/.test(it.name));
+    if (!compass) await sleep(200);
+  }
   const compassText = compass ? itemText(compass) : '';
   console.log('BOUSSOLE', compassText || '(aucune)');
   check(compassText.includes('Boussole de la tombe (' + NAME + ')'), 'boussole : « Boussole de la tombe (' + NAME + ') »', compassText);
