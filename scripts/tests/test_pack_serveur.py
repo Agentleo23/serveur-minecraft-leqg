@@ -166,6 +166,17 @@ class LigneDeConstruction(unittest.TestCase):
         line = self.build()[3]
         self.assertTrue(line.endswith(f" depuis le commit {sha}"), line)
 
+    def test_lien_node_modules_d_un_worktree_ne_compte_pas(self):
+        """Le lien symbolique tools/dev/bot/node_modules que docs/dev/TESTING.md fait créer dans un worktree est
+        couvert par le vrai .gitignore du dépôt : le pack n'est pas dit « avec des modifications non commitées »."""
+        shutil.copy2(ROOT / ".gitignore", self.root / ".gitignore")
+        sha = self.commit_all()
+        bot = self.root / "tools" / "dev" / "bot"
+        bot.mkdir(parents=True)
+        (bot / "node_modules").symlink_to(self._tmp.name, target_is_directory=True)
+        line = self.build()[3]
+        self.assertTrue(line.endswith(f" depuis le commit {sha}"), line)
+
     def test_hors_d_un_depot_git(self):
         line = self.build()[3]
         self.assertTrue(line.endswith(", hors d'un dépôt git (commit inconnu)"), line)

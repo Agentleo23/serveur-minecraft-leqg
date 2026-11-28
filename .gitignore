@@ -1,6 +1,7 @@
 # Build
 plugin/target/
-**/node_modules/
+# Sans « / » final : couvre aussi le lien symbolique node_modules des worktrees (docs/dev/TESTING.md)
+**/node_modules
 # Serveurs de test locaux
 /test-server*/
 /server/data/
