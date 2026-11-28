@@ -126,6 +126,7 @@ Ouvre la configuration du conteneur → **Variables**. Recopie **chaque ligne** 
 | `SIMULATION_DISTANCE` | `6` |
 | `MAX_PLAYERS` | `10` |
 | `SPAWN_PROTECTION` | `0` |
+| `BROADCAST_RCON_TO_OPS` | `FALSE` |
 | `ENABLE_WHITELIST` | `TRUE` |
 | `OPEN_INBOUND_PORTS` | `25565,24454` |
 | `JELASTIC_EXPOSE` | `0` |
@@ -150,6 +151,9 @@ Ce que font les moins évidentes :
 - `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec sa
   protection vanilla (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
   quoi que ce soit au Sanctuaire (vérifié en test). Le plugin LEQG protège lui-même le Sanctuaire.
+- `BROADCAST_RCON_TO_OPS=FALSE` : les commandes envoyées avec `rcon-cli` (dans le Web SSH, ou par les scripts de
+  sauvegarde du § 8) ne s'affichent pas en jeu chez les ops. Sans elle, un op verrait trois lignes grises
+  « [Rcon : …] » à chaque sauvegarde. `rcon-cli` reçoit toujours ses réponses.
 - `ENABLE_WHITELIST=TRUE` : seuls les joueurs inscrits (et les ops) peuvent entrer. Sur une IP publique, des robots
   qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.

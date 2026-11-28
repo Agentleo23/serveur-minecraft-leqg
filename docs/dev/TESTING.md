@@ -209,6 +209,11 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     champ) : la seconde va sur un bloc voisin, pas sous le sol. Noyade dans un bassin : à la surface. Lave : au bord de
     la fosse. Mort 4 blocs en l'air : là où le joueur est mort. Chaque tombe se récupère, et le terrain creusé est
     rebouché.
+  - `outils-annonces-ops.js <port> <rcon> <dossier-serveur> [pseudo]` (banc `--prod`) : un bot op est connecté
+    pendant que le vrai `server/pack/leqg-sauvegarde.sh` tourne contre le banc (`LEQG_DATA`, `rcon-cli` remplacé par
+    `rcon.py`). Il reçoit l'annonce grise « Sauvegarde du monde terminée ✔ », et, avec `broadcast-rcon-to-ops=false`
+    dans `server.properties` (variable `BROADCAST_RCON_TO_OPS` de `leqg.env`), aucune ligne « [Rcon: …] », ni en jeu ni
+    dans la console ; avec `true` (défaut du banc, contre-épreuve) : trois (save-off, save-all, save-on).
   - `smoke.js <port> [pseudo]` : simple connexion d'un bot (`MCV` = version du protocole, 1.20.4 par défaut).
   - `releve.js <port> <pseudo> <cx> <floorY> <cz> <sortie.json> [rayon=18]` : relevé des blocs autour d'un point,
     pour vérifier le Sanctuaire à l'œil.
@@ -224,7 +229,8 @@ Variable obligatoire : `LEQG_TEST_CACHE` = dossier contenant `paper.jar` (Paper 
 **Tester ce qui tournera vraiment** : lancer avec `--prod`, qui copie les réglages des plugins du server pack et prend
 les distances de production. (À la main : `cp -r server/pack/plugins/* <dossier>/plugins/` **après** un `--fresh`,
 jamais avant, puisque `--fresh` efface le dossier.) Les valeurs de `server.properties` de production sont les variables
-itzg de `server/leqg.env`.
+itzg de `server/leqg.env` ; le banc garde les autres valeurs par défaut de Minecraft, par exemple
+`broadcast-rcon-to-ops=true` (un op y voit les lignes « [Rcon: …] » des commandes RCON, pas en production).
 
 Le serveur est arrêté au bout d'une heure (`timeout 3600` dans le script). Le PID dans `<dossier>/server.pid` est celui
 de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" java`, utile pour `kill -9` ou `jcmd`).
@@ -316,7 +322,8 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   Les annonces aux joueurs passent par `tellraw @a` (texte gris, sans « [Rcon] ») : les tests vérifient chaque composant
   (JSON valide, gris, jamais `say`) et que `suivi-des-modeles.txt`, `anciens/` et `modeles/` sont sauvegardés et
   restaurés avec la partie. Vérifié aussi sur un banc : le vrai script avec le vrai `rcon-cli` de l'image, et un bot qui
-  lit les annonces. `scripts/tests/test_pack_serveur.py` : ligne « Pack construit le … » de `leqg-pack.txt` (commit,
+  lit les annonces ; un op ne voit pas les commandes du script grâce à `BROADCAST_RCON_TO_OPS=FALSE`
+  (`outils-annonces-ops.js`). `scripts/tests/test_pack_serveur.py` : ligne « Pack construit le … » de `leqg-pack.txt` (commit,
   modifications non commitées, hors dépôt git, lien `node_modules` d'un worktree ignoré), `scripts/compare-packs.py`
   (chaque zip comparé à son `leqg-pack.txt` : fichier en plus ou absent, contenu sans la bonne empreinte, entrée en
   double, zip abîmé → code 2 ; puis noms et droits des entrées : un script qui perd son droit d'exécution → code 1),

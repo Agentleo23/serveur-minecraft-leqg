@@ -194,14 +194,14 @@ class CheckConfigTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(checkcfg.main(), 0)
 
-    @unittest.skipUnless(shutil.which("bash"), "bash nécessaire")
-    def test_syntax_error_in_pack_script_is_reported(self):
+    def run_on_copy(self, change):
+        """check-config.py sur une copie de server/ et docs/ modifiée par change(copie) : (code, sortie)."""
         root = SCRIPTS.parent
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d)
             for sub in ("server", "docs"):
                 shutil.copytree(root / sub, copy / sub)
-            (copy / "server" / "pack" / "leqg-restauration.sh").write_text("if then\n", encoding="utf-8")
+            change(copy)
             old_root, checkcfg.ROOT = checkcfg.ROOT, copy
             try:
                 out = io.StringIO()
@@ -209,8 +209,29 @@ class CheckConfigTests(unittest.TestCase):
                     rc = checkcfg.main()
             finally:
                 checkcfg.ROOT = old_root
+        return rc, out.getvalue()
+
+    @unittest.skipUnless(shutil.which("bash"), "bash nécessaire")
+    def test_syntax_error_in_pack_script_is_reported(self):
+        rc, out = self.run_on_copy(lambda copy: (copy / "server" / "pack" / "leqg-restauration.sh").write_text(
+            "if then\n", encoding="utf-8"))
         self.assertEqual(rc, 1)
-        self.assertIn("erreur de syntaxe dans leqg-restauration.sh", out.getvalue())
+        self.assertIn("erreur de syntaxe dans leqg-restauration.sh", out)
+
+    def test_rcon_lines_hidden_from_ops_is_required(self):
+        """BROADCAST_RCON_TO_OPS=FALSE : sans elle, chaque sauvegarde montre aux ops trois lignes « [Rcon : …] »."""
+        def edit(new_line):
+            def change(copy):
+                env = copy / "server" / "leqg.env"
+                text = env.read_text(encoding="utf-8")
+                self.assertIn("\nBROADCAST_RCON_TO_OPS=FALSE\n", text)
+                env.write_text(text.replace("\nBROADCAST_RCON_TO_OPS=FALSE\n", new_line), encoding="utf-8")
+            return change
+        for new_line in ("\n", "\nBROADCAST_RCON_TO_OPS=TRUE\n"):
+            rc, out = self.run_on_copy(edit(new_line))
+            self.assertEqual(rc, 1, new_line)
+            self.assertIn("leqg.env : BROADCAST_RCON_TO_OPS manquant ou invalide", out)
+            self.assertIn("✘ 1 problème (", out)    # accord, jamais « problème(s) »
 
 
 class IconTests(unittest.TestCase):
