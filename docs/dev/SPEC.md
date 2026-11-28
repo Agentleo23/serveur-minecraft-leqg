@@ -139,6 +139,11 @@ corvée : quantités modestes et variées, mises en commun, ajustées au nombre 
   (sur l'écran de mort : nouvel essai toutes les 2 s pendant 3 minutes, et de toute façon 1 s après sa réapparition,
   `PlayerPostRespawnEvent` et `RespawnDelivery`, jamais avant les 100 ticks ni deux fois ; data.yml est écrit juste
   après la remise). Après la victoire et pendant une remise à zéro, `QuestManager.lueursReward` donne 0 Lueur.
+  Les réponses en lecture seule le disent : en mode sécurité, `leqg info`, `leqg diag partie`, `leqg lueurs` et
+  `leqg cout` (sans valeur) précisent que leurs chiffres sont des valeurs par défaut, et la console ne donne pas de
+  chapitre au démarrage ; pendant une remise à zéro en attente, `leqg info`, `leqg diag partie` et `leqg lueurs` que
+  ce sont déjà ceux de la nouvelle partie (`leqg cout` : la remise à zéro garde le multiplicateur et les joueurs
+  actifs).
   Nether : une partie neuve qui trouve une bordure centrée en 0, 0 et plus petite que celle de Minecraft la reprend
   (`bordure-posee: true`).
 - `Msg.RESET_REFUSED` : la réponse commune de toute sous-commande `/leqg` refusée entre « leqg reset confirmer » et
@@ -230,16 +235,25 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    dans les cadres et l'entrée dans le portail.
 5. **HUD** : BossBar (chapitre + progression de l'offrande), tableau latéral (Lueurs, chapitre, offrande %, chunks
    libérés, joueurs en ligne), en-tête/pied de la liste des joueurs. `/hud` pour masquer/afficher (par joueur).
-   `refreshHud()` public, appelé par les autres modules.
+   `refreshHud()` public, appelé par les autres modules. Entre « leqg reset confirmer » et le redémarrage, le chapitre,
+   les Lueurs et les chunks sont déjà ceux de la nouvelle partie (à zéro) alors que l'ancien monde est toujours là :
+   ni la BossBar, ni le tableau (« ❖ Partie remise à zéro », « Nouvelle partie au redémarrage », joueurs en ligne,
+   commandes), ni la liste des joueurs (`resetSidebarLines`, `resetTabHeader`, `resetTabFooter`), ni le menu du Cœur
+   (chapitre, Lueurs, classement) n'en montrent aucun.
 6. **Commandes joueurs** : `/journal` (livre écrit : pages des chapitres atteints), `/classement`, `/coeur` (infos de
-   l'offrande à distance, lecture seule).
+   l'offrande à distance, lecture seule). Pendant une remise à zéro en attente, la première page du journal et
+   `/classement` disent la remise à zéro au lieu des chiffres de la nouvelle partie.
 7. **Protection du Sanctuaire** (`sanctuary.isInside`) pour qui ne contourne pas : casser/poser, seaux, explosions
    (retirer les blocs protégés des listes), feu, pistons entrant/sortant, endermen, piétinement. Exceptions : yeux de
    l'Ender dans les cadres, portail de l'End.
 8. **Victoire** : mort de l'EnderDragon (monde de l'End) la première fois → héros = contributeurs + joueurs présents
    dans l'End (`ProgressionModule.victoryHeroes` ; liste vide, cas de `/leqg victoire` sans offrande ni joueur dans
-   l'End : joueurs connectés hors spectateurs ; sans eux, aucun nom, sans ligne « Héros de Valbrume », Hall
-   « Valbrume est libérée de la Brume »), `state.setHeroes`, `state.setVictory(true)`, `brume().setEnabled(false)`,
+   l'End : joueurs connectés ; sans eux, aucun nom, sans ligne « Héros de Valbrume », Hall « Valbrume est libérée de
+   la Brume », réponse et console « personne n'a fait d'offrande et aucun joueur n'est en jeu (les spectateurs ne
+   comptent pas) », récit `victoire.messages-sans-heros` de `chapitres.yml` (ou `victoire.messages` s'il est absent
+   ou vide), où Elya ne parle pas de noms gravés). Un spectateur ne compte jamais : ni dans l'End (ni gravé, ni gerbe
+   de fusées, ni retour attendu pour le feu d'artifice du Sanctuaire), ni parmi les connectés ; celui qui a fait des
+   offrandes reste un héros. `state.setHeroes`, `state.setVictory(true)`, `brume().setEnabled(false)`,
    `VictoryEvent`, titres, feux d'artifice au Sanctuaire pour les joueurs présents, Hall des héros (`TextDisplay` au
    sud de la plateforme). Avant la victoire, le Hall affiche le classement des contributions ; pendant une remise à
    zéro en attente : « Une toute nouvelle aventure commence au redémarrage du serveur », avec les héros d'une partie
