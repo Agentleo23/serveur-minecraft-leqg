@@ -329,7 +329,8 @@ branches sont ignorées). Conséquences :
 Le serveur installe **tout seul** la dernière version publiée du pack à chaque démarrage. Pour publier :
 
 1. Sur GitHub : onglet **Actions** → workflow **« Publier les packs »** → **Run workflow** (branche par défaut, déjà sélectionnée).
-   Il recompile le plugin (avec ses tests), fabrique `dist/leqg-server-pack.zip` et le publie s'il a changé.
+   Il recompile le plugin (avec ses tests), fabrique `dist/leqg-server-pack.zip` (et le pack joueur
+   `dist/LEQG-client.mrpack`) et les publie s'ils ont changé.
    *(Un développeur peut aussi lancer `scripts/build-pack.sh` puis committer `dist/`.)*
 2. Attends **~5 minutes** (GitHub garde le fichier en cache 5 min).
 3. Dans Jelastic : **Restart** du conteneur. Dans le journal : `Generic pack(s) are out of date. Re-applying...`.
