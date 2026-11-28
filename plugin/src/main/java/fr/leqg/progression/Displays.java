@@ -83,16 +83,19 @@ final class Displays {
             return;
         }
         if (!valid(coeurText) && ready(coeurTextLoc())) {
-            removeStrays(coeurTextLoc(), ROLE_TEXT);
+            int strays = removeStrays(coeurTextLoc(), ROLE_TEXT);
             coeurText = spawnText(coeurTextLoc(), ROLE_TEXT, lastCoeur, Display.Billboard.CENTER);
+            logCreated("texte du Cœur", coeurTextLoc(), strays);
         }
         if (!valid(coeurItem) && ready(coeurItemLoc())) {
-            removeStrays(coeurItemLoc(), ROLE_ITEM);
+            int strays = removeStrays(coeurItemLoc(), ROLE_ITEM);
             coeurItem = spawnItem(coeurItemLoc());
+            logCreated("cœur de la mer tournant", coeurItemLoc(), strays);
         }
         if (!valid(hall) && ready(hallLoc())) {
-            removeStrays(hallLoc(), ROLE_HALL);
+            int strays = removeStrays(hallLoc(), ROLE_HALL);
             hall = spawnText(hallLoc(), ROLE_HALL, lastHall, Display.Billboard.VERTICAL);
+            logCreated("Hall des héros", hallLoc(), strays);
         }
     }
 
@@ -175,13 +178,23 @@ final class Displays {
         return w.getChunkAt(cx, cz).isEntitiesLoaded();
     }
 
-    private void removeStrays(Location loc, String role) {
+    /** Supprime les restes portant ce rôle dans le chunk. @return nombre d'entités supprimées */
+    private int removeStrays(Location loc, String role) {
         Chunk chunk = loc.getChunk();
+        int n = 0;
         for (Entity e : chunk.getEntities()) {
             if (role.equals(roleOf(e)) && !isCurrent(e)) {
                 e.remove();
+                n++;
             }
         }
+        return n;
+    }
+
+    private void logCreated(String what, Location at, int strays) {
+        plugin.debug().log("progression", () -> "affichage « " + what + " » absent (chunk rechargé, redémarrage ou suppression) : "
+                + "recréé en " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ()
+                + (strays > 0 ? ", " + strays + " ancien(s) supprimé(s)" : ""));
     }
 
     private TextDisplay spawnText(Location loc, String role, Component text, Display.Billboard billboard) {
