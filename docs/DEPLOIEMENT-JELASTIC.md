@@ -489,7 +489,7 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 |---|---|
 | `server/leqg.env` | Les variables du conteneur (source unique pour Jelastic et Docker Compose). |
 | `server/docker-compose.yml` | Lancement sur un VPS / un PC avec Docker. |
-| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit va à côté de la première, la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
+| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit va juste à côté de la première, parfois juste au-dessus, la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
 | `dist/leqg-server-pack.zip` | Le pack serveur publié (téléchargé par `GENERIC_PACK`). |
 | `dist/LEQG-client.mrpack` | Le pack joueur (Minecraft 26.3 + Fabric Loader + Simple Voice Chat). |
 | `scripts/build.sh` | Compile le plugin (Maven, Java 25). |

@@ -203,7 +203,11 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     `leqg reload` (voix.yml inchangé, puis recette du talkie changée) ou `graves reload` sont gardés. Le script vérifie
     le fichier de progrès après l'arrêt, qu'aucun progrès n'est annoncé de nouveau à la connexion suivante, l'au revoir
     de LEQG en français à l'arrêt, le talkie fabriqué avec la recette en place, et l'absence de recette de jeton de
-    tombe.
+    tombe. `graves reload` écrit dans la console « Error unloading IntegrationManager via unload():
+    org/skriptlang/skript/addon/SkriptAddon » et une longue pile d'erreurs : message connu de GravesX 2026.4.9.3 sans
+    Skript, sans conséquence. Aucun réglage ne le fait taire (`integration.skript.enabled: false` non plus : GravesX
+    cherche la méthode `unload` par réflexion, ce qui charge les types de toutes les méthodes d'`IntegrationManager`,
+    dont `getSkript()`). Un redémarrage applique aussi les réglages des tombes.
   - `arret-tombes.js <port> <rcon> [spawn] [champ] [eau] [lave] [air]` (banc `--prod` ; sans argument : tous) : où
     GravesX pose les tombes avec les réglages du pack. Deux morts sur le même bloc (spawn du Sanctuaire, puis en plein
     champ) : la seconde va sur un bloc voisin, pas sous le sol. Noyade dans un bassin : à la surface. Lave : au bord de
