@@ -58,7 +58,9 @@ Hall des héros). Nether et End ouverts dès le début, comme en vanilla.
 - Plugins : **Chunky** 1.5.66 (pré-génération du monde), **squaremap** 1.4.4 pour Paper 26.3 (carte web, sur un
   2e port dédié Minestrator).
 - **Choix du propriétaire** : **PvP activé** (défaut vanilla), **Phantoms gardés** (ne pas toucher `doInsomnia`),
-  **carte web : oui**.
+  **carte web : oui**. Après le premier soir (28/11) : **vocal à 16 blocs, chuchotement à 4 blocs** (Simple Voice
+  Chat : `max_voice_distance=16.0`, `whisper_distance=4.0` ; le chat écrit reste à 48 blocs) et **talkie-walkie très
+  simple, utilisable dès le début** : 1 bâton posé sur 1 planche de n'importe quel bois (grille 2×2) → version 2.0.1.
 
 Travail lancé (session du 28/11/2026) : un workflow construit deux branches **locales** `leqg11/survie` (plugin) et
 `leqg11/monde` (datapacks, Chunky, squaremap, `server/pack`, `build-pack.sh`), chacune contre-vérifiée puis réparée
@@ -186,6 +188,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **28/11/2026** (nuit, plus tard) — Le propriétaire et ses amis jouent sur Minestrator (« tout fonctionne bien »).
+  Demandes : vocal 16 / chuchotement 4 (il l'a modifié à la main dans `plugins/voicechat/voicechat-server.properties`)
+  et recette du talkie-walkie simple → 2.0.1 en cours sur la branche locale `leqg14/radio-simple` (workflow :
+  construire, contre-vérifier, réparer). La vérification complète à la lettre de la 2.0.0 a été arrêtée : la refaire
+  sur la 2.0.1 publiée.
 - **28/11/2026** (nuit) — **Phase 1 livrée en « express »** (choix du propriétaire, ses amis attendaient) : tout
   fusionné (`leqg11/survie-r`, `leqg11/monde-r`, `leqg12/doc-*`), plugin 2.0.0 construit proprement (`mvn clean`),
   pack serveur `47742272…` et pack joueur « LEQG » publiés, guide Minestrator réécrit (graine conseillée `leqg`).
