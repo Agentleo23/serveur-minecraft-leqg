@@ -46,9 +46,18 @@ class DefaultChatConfigTest {
         assertTrue(settings.commands().team().containsAll(List.of("teammsg", "tm")));
         assertTrue(settings.commands().pub().contains("me"));
         assertEquals(2, settings.transparency().lines().size());
-        assertTrue(settings.transparency().lines().getFirst().contains("Rien n’est enregistré"));
         assertTrue(settings.join().enabled());
         assertEquals(40, settings.spy().indicatorTicks());
+    }
+
+    /** Règlement : le vocal n'est jamais enregistré, le chat écrit reste dans le journal (texte livré = texte de secours). */
+    @Test
+    void transparenceFideleAuReglement() {
+        String first = settings.transparency().lines().getFirst();
+        assertTrue(first.contains("Le vocal n’est jamais enregistré"), first);
+        assertTrue(first.contains("le chat écrit reste dans le journal du serveur"), first);
+        assertFalse(first.toLowerCase(java.util.Locale.ROOT).contains("rien n’est enregistré"), "promesse fausse : le chat est journalisé");
+        assertEquals(ChatSettings.DEF_TRANSPARENCY, settings.transparency().lines(), "texte de secours différent du chat.yml livré");
     }
 
     @Test

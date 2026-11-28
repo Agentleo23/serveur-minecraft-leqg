@@ -11,7 +11,7 @@ const port = parseInt(process.argv[2] || '25654');
 const rconPort = parseInt(process.argv[3] || '25754');
 const noSvc = process.argv[4] === 'sans-svc';
 const GUIDE = 'https://github.com/Agentleo23/serveur-minecraft-leqg/blob/HEAD/docs/GUIDE-JOUEUR.md';
-const TRANSPARENCE = '◆ Vocal de proximité actif (mod Simple Voice Chat). Pour la modération, le staff peut écouter les conversations. Rien n’est enregistré. [Guide du joueur]';
+const TRANSPARENCE = '◆ Vocal de proximité actif (mod Simple Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. Le vocal n’est jamais enregistré ; le chat écrit reste dans le journal du serveur. [Guide du joueur]';
 
 function rawCapture(bot) {
   bot.raw = [];
@@ -43,7 +43,7 @@ async function main() {
   check(tr.length === 1 && L.E(tr[0]).trim() === TRANSPARENCE, 'transparence : texte exact, une seule fois', tr.map((x) => L.E(x)).join(' || '));
   check(has(s, /◆ Ici, le chat est de proximité : seuls les joueurs à moins de 48 blocs te lisent\. Commence par ! \(ou \/g\) pour parler à tout le monde\./, t0),
     'transparence : ligne du chat de proximité');
-  const rawTr = s.raw.find((x) => x.json.includes('Rien') && x.json.includes('enregistr'));
+  const rawTr = s.raw.find((x) => x.json.includes('jamais enregistr'));
   check(rawTr && rawTr.json.includes('open_url') && rawTr.json.includes(GUIDE), 'transparence : [Guide du joueur] ouvre le guide', rawTr ? '' : 'message brut introuvable');
 
   // détection du mod (~15 s)
