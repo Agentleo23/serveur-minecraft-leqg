@@ -9,7 +9,11 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.data.Directional;
 import org.bukkit.block.data.type.EndPortalFrame;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -33,6 +37,8 @@ import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -338,6 +344,40 @@ final class SanctuaryProtection implements Listener {
         // le corail, la glace ou la terre labourée ne « s'effacent » pas dans le Sanctuaire
         if (inside(e.getBlock()) && e.getBlock().getType() != Material.FIRE && e.getBlock().getType() != Material.SNOW) {
             e.setCancelled(true);
+        }
+    }
+
+    // ── le Sanctuaire est un refuge : on y réapparaît, les monstres n'y chassent pas ──
+
+    /**
+     * Un monstre ne prend pas pour cible un joueur qui se tient dans le Sanctuaire (sauf si ce joueur
+     * vient de l'attaquer). Sans cela, la nuit, un Éveillé qui réapparaît les mains vides au Sanctuaire
+     * pouvait être tué aussitôt par les zombies venus de la Brume.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTarget(EntityTargetLivingEntityEvent e) {
+        if (e.getEntity() instanceof Enemy && e.getTarget() instanceof Player p
+                && e.getReason() != EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY
+                && plugin.sanctuary().isInside(p.getLocation())) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** Appelé toutes les 2 s : les monstres qui poursuivaient un joueur jusque dans le Sanctuaire renoncent. */
+    void calmMonsters() {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt()) {
+            return;
+        }
+        Location c = s.at(0.5, 1, 0.5);
+        World w = c.getWorld();
+        if (w == null || !w.isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)) {
+            return;
+        }
+        for (Mob m : w.getNearbyEntitiesByType(Mob.class, c, 32)) {
+            if (m instanceof Enemy && m.getTarget() instanceof Player p && s.isInside(p.getLocation())) {
+                m.setTarget(null);
+            }
         }
     }
 }

@@ -77,6 +77,7 @@ public final class ProgressionModule implements Module {
     private SanctuaryBuilder builder;
     private Hud hud;
     private Displays displays;
+    private SanctuaryProtection protection;
 
     private ConfigurationSection savedData = new MemoryConfiguration();
     /** Préférences /hud lues au chargement, appliquées dès que le Hud existe. */
@@ -90,6 +91,12 @@ public final class ProgressionModule implements Module {
     private final List<BukkitTask> tasks = new ArrayList<>();
     private final Set<BukkitTask> oneShots = new HashSet<>();
     private final Map<UUID, Boolean> dragonKilledSeen = new HashMap<>();
+    /**
+     * Étape de la mise en scène : incrémentée à chaque rite, changement de chapitre ou victoire.
+     * Les annonces différées d'une étape dépassée sont abandonnées (sinon « Le Rite commence : … »
+     * pouvait s'afficher après le rite, avec la liste de l'offrande du chapitre suivant).
+     */
+    private int stage;
     private boolean hudDirty = true;
     private boolean enabled;
 
@@ -137,7 +144,8 @@ public final class ProgressionModule implements Module {
 
         var pm = plugin.getServer().getPluginManager();
         pm.registerEvents(new ProgressionListener(plugin, this), plugin);
-        pm.registerEvents(new SanctuaryProtection(plugin), plugin);
+        protection = new SanctuaryProtection(plugin);
+        pm.registerEvents(protection, plugin);
         ProgressionCommands.register(plugin, this);
 
         applyHudSettings();
@@ -161,6 +169,8 @@ public final class ProgressionModule implements Module {
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             hudDirty = true; // joueurs en ligne, Lueurs dépensées ailleurs...
             safely("affichages du Sanctuaire", displays::ensure);
+            safely("feu d'artifice de la victoire", this::checkPendingShow);
+            safely("refuge du Sanctuaire", protection::calmMonsters);
         }, 40L, 40L));
         tasks.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> safely("rotation du Cœur", displays::rotate),
                 25L, Displays.rotatePeriodTicks()));
@@ -537,6 +547,8 @@ public final class ProgressionModule implements Module {
         plugin.state().setChapterRaw(target);
         completedInChapter = 0;
         current = generate(target, false);
+        int myStage = ++stage; // les annonces encore prévues pour l'étape précédente sont abandonnées
+        Offering first = current;
         if (target >= GameState.MAX_CHAPTER) {
             ensureSealOpen();
         } else if (old >= GameState.MAX_CHAPTER) {
@@ -546,9 +558,9 @@ public final class ProgressionModule implements Module {
         Bukkit.getPluginManager().callEvent(new ChapterChangeEvent(old, target, silent));
         if (!silent) {
             if (ceremonyDelay > 0) {
-                later(ceremonyDelay, () -> chapterCeremony(target));
+                later(ceremonyDelay, () -> chapterCeremony(target, myStage, first));
             } else {
-                chapterCeremony(target);
+                chapterCeremony(target, myStage, first);
             }
         }
         plugin.getLogger().info("Chapitre " + old + " → " + target + (silent ? " (silencieux)" : "") + ".");
@@ -657,14 +669,16 @@ public final class ProgressionModule implements Module {
         List<Component> parts = new ArrayList<>();
         int total = 0;
         int points = 0;
+        int kept = 0;
         List<Offering.Line> lines = off.lines();
         for (int i = 0; i < lines.size(); i++) {
             Offering.Line l = lines.get(i);
             if ((onlyLine >= 0 && i != onlyLine) || l.complete()) {
                 continue;
             }
-            int taken = l.item().take(p.getInventory(), l.remaining());
+            int taken = take(p.getInventory(), l.item(), l.remaining());
             if (taken <= 0) {
+                kept += countKept(p.getInventory(), l.item());
                 continue;
             }
             l.add(taken);
@@ -673,7 +687,10 @@ public final class ProgressionModule implements Module {
             parts.add(Component.text(taken + " × ", NamedTextColor.WHITE).append(l.item().displayName().color(NamedTextColor.WHITE)));
         }
         if (total == 0) {
-            plugin.msg().send(p, onlyLine >= 0
+            plugin.msg().send(p, kept > 0
+                    ? "<gray>Le Cœur ne prend jamais tes objets enchantés ou renommés, ni tes trésors (pommes et carottes "
+                    + "dorées…) quand l'offrande laisse le choix. <dark_gray>(Apporte des objets ordinaires.)"
+                    : onlyLine >= 0
                     ? "<gray>Tu n'as pas cet objet sur toi."
                     : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(les objets doivent être dans ton inventaire)");
             p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
@@ -703,6 +720,62 @@ public final class ProgressionModule implements Module {
         refreshHud();
         refreshMenus();
         return total;
+    }
+
+    /** true si cet objet (qui correspond à la ligne) doit rester dans l'inventaire : voir {@link DepositRules}. */
+    private static boolean keptByOwner(ItemStack it, ItemSpec spec) {
+        var meta = it.getItemMeta();
+        boolean enchanted = meta != null && meta.hasEnchants();
+        boolean renamed = meta != null && meta.hasCustomName();
+        return DepositRules.keeps(it.getType(), enchanted, renamed, spec.kind() != ItemSpec.Kind.MATERIAL);
+    }
+
+    /** Objets de l'inventaire de stockage que le Cœur accepterait pour cette ligne. */
+    int countOffrable(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
+        int n = 0;
+        for (ItemStack it : inv.getStorageContents()) {
+            if (spec.matches(it) && !keptByOwner(it, spec)) {
+                n += it.getAmount();
+            }
+        }
+        return n;
+    }
+
+    /** Objets qui correspondent à la ligne mais que le Cœur laisse à leur propriétaire. */
+    private int countKept(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
+        int n = 0;
+        for (ItemStack it : inv.getStorageContents()) {
+            if (spec.matches(it) && keptByOwner(it, spec)) {
+                n += it.getAmount();
+            }
+        }
+        return n;
+    }
+
+    /** Comme {@link ItemSpec#take}, sans jamais prendre ce que {@link DepositRules} protège. */
+    private int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max) {
+        if (max <= 0) {
+            return 0;
+        }
+        ItemStack[] contents = inv.getStorageContents();
+        int taken = 0;
+        for (int i = 0; i < contents.length && taken < max; i++) {
+            ItemStack it = contents[i];
+            if (!spec.matches(it) || keptByOwner(it, spec)) {
+                continue;
+            }
+            int t = Math.min(it.getAmount(), max - taken);
+            taken += t;
+            if (t >= it.getAmount()) {
+                contents[i] = null;
+            } else {
+                it.setAmount(it.getAmount() - t);
+            }
+        }
+        if (taken > 0) {
+            inv.setStorageContents(contents);
+        }
+        return taken;
     }
 
     /**
@@ -874,6 +947,8 @@ public final class ProgressionModule implements Module {
 
     private void startRite(ChaptersConfig.ChapterDef ch) {
         current = generate(ch.number(), true);
+        Offering rite = current;
+        int myStage = ++stage;
         plugin.state().markDirty();
         plugin.msg().titleAll("<light_purple><bold><rite></bold></light_purple>", "<gray>Le Cœur attend son offrande finale…",
                 10, 70, 20, Msg.p("rite", ch.rite().name()));
@@ -881,12 +956,22 @@ public final class ProgressionModule implements Module {
             p.playSound(p, Sound.BLOCK_BELL_USE, 1f, 0.8f);
             p.playSound(p, Sound.BLOCK_END_PORTAL_FRAME_FILL, 1f, 0.7f);
         }
+        // Le rite peut être rempli (ou passé par un admin) avant la fin de son annonce : on se tait alors.
+        java.util.function.BooleanSupplier still = () -> stage == myStage && current == rite;
         long delay = 30;
         for (String line : ch.rite().announce()) {
-            later(delay, () -> Bukkit.getServer().sendMessage(Msg.mm(line)));
+            later(delay, () -> {
+                if (still.getAsBoolean()) {
+                    Bukkit.getServer().sendMessage(Msg.mm(line));
+                }
+            });
             delay += 50;
         }
-        later(delay, () -> announceOffering(true));
+        later(delay, () -> {
+            if (still.getAsBoolean()) {
+                announceOffering(true);
+            }
+        });
     }
 
     /** Annonce l'offrande en cours à tous, avec un lien cliquable vers le menu. */
@@ -952,6 +1037,7 @@ public final class ProgressionModule implements Module {
 
     private void giveRewards(Player p, List<String> rewards) {
         List<Component> names = new ArrayList<>();
+        boolean dropped = false;
         for (String raw : rewards) {
             Reward rw = rewardItem(raw);
             if (rw == null) {
@@ -964,7 +1050,8 @@ public final class ProgressionModule implements Module {
                 ItemStack stack = rw.prototype().clone();
                 stack.setAmount(Math.min(perStack, left));
                 for (ItemStack rest : p.getInventory().addItem(stack).values()) {
-                    p.getWorld().dropItemNaturally(p.getLocation(), rest);
+                    dropFor(p, rest);
+                    dropped = true;
                 }
             }
         }
@@ -972,6 +1059,25 @@ public final class ProgressionModule implements Module {
             plugin.msg().send(p, "<gray>Les Gardiens te remettent : <list>",
                     Msg.c("list", Component.join(JoinConfiguration.separator(Component.text(", ", NamedTextColor.GRAY)), names)));
         }
+        if (dropped) {
+            plugin.msg().send(p, "<yellow>Ton inventaire est plein : le reste t'attend à tes pieds. "
+                    + "<gray>Toi seul peux le ramasser, et il ne disparaîtra pas.");
+            p.playSound(p, Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.6f);
+        }
+    }
+
+    /**
+     * Récompense qui ne tient pas dans l'inventaire : posée aux pieds du joueur, réservée à lui
+     * (un voisin ne la ramasse pas), sans limite de durée et à l'abri du feu et de la lave.
+     */
+    private static void dropFor(Player p, ItemStack stack) {
+        p.getWorld().dropItem(p.getLocation(), stack, it -> {
+            it.setOwner(p.getUniqueId());
+            it.setUnlimitedLifetime(true);
+            it.setInvulnerable(true);
+            it.setCanMobPickup(false);
+            it.setPickupDelay(10);
+        });
     }
 
     private @Nullable Reward rewardItem(String raw) {
@@ -1008,7 +1114,10 @@ public final class ProgressionModule implements Module {
     //  Mise en scène
     // ════════════════════════════════════════════════════════════
 
-    private void chapterCeremony(int chapter) {
+    private void chapterCeremony(int chapter, int myStage, Offering first) {
+        if (stage != myStage || plugin.state().getChapter() != chapter) {
+            return; // un autre changement de chapitre (ou la victoire) est passé entre-temps
+        }
         ChaptersConfig.ChapterDef ch = config.chapter(chapter);
         plugin.msg().titleAll(ch.title(), ch.titleSub(), 20, 100, 30);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -1021,10 +1130,19 @@ public final class ProgressionModule implements Module {
         coeurParticles(Particle.REVERSE_PORTAL, 120);
         long delay = 50;
         for (String line : ch.intro()) {
-            later(delay, () -> Bukkit.getServer().sendMessage(Msg.mm(line)));
+            later(delay, () -> {
+                if (stage == myStage) {
+                    Bukkit.getServer().sendMessage(Msg.mm(line));
+                }
+            });
             delay += 60;
         }
-        later(delay + 20, () -> announceOffering(false));
+        // si la première offrande a déjà été remplie pendant le récit, la suivante a eu sa propre annonce
+        later(delay + 20, () -> {
+            if (stage == myStage && current == first) {
+                announceOffering(false);
+            }
+        });
     }
 
     private void coeurParticles(Particle particle, int count) {
@@ -1096,14 +1214,23 @@ public final class ProgressionModule implements Module {
             p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1f);
             p.playSound(p, Sound.BLOCK_BEACON_ACTIVATE, 1f, 1.2f);
         }
+        int myStage = ++stage;
         long delay = 60;
         for (String line : s.victoryMessages()) {
-            later(delay, () -> Bukkit.getServer().sendMessage(Msg.mm(line)));
+            later(delay, () -> {
+                if (stage == myStage && plugin.state().isVictory()) {
+                    Bukkit.getServer().sendMessage(Msg.mm(line));
+                }
+            });
             delay += 70;
         }
-        later(delay, () -> plugin.msg().broadcast("<gold>✦ Héros de Valbrume :</gold> <white><names>",
-                Msg.p("names", list.isEmpty() ? "—" : String.join(", ", list))));
-        launchFireworks(s.fireworks());
+        later(delay, () -> {
+            if (stage == myStage && plugin.state().isVictory()) {
+                plugin.msg().broadcast("<gold>✦ Héros de Valbrume :</gold> <white><names>",
+                        Msg.p("names", list.isEmpty() ? "—" : String.join(", ", list)));
+            }
+        });
+        celebrate(s.fireworks());
         refreshHud();
         refreshMenus();
         return true;
@@ -1114,6 +1241,9 @@ public final class ProgressionModule implements Module {
         if (!plugin.state().isVictory()) {
             return false;
         }
+        stage++; // plus de récit de victoire ni de feux d'artifice en attente
+        showPendingUntil = 0;
+        returningHeroes.clear();
         plugin.state().setVictory(false);
         plugin.state().setHeroes(List.of());
         plugin.brume().setEnabled(true);
@@ -1122,16 +1252,98 @@ public final class ProgressionModule implements Module {
         return true;
     }
 
+    private static final Color[] FIREWORK_COLORS = {Color.fromRGB(0xE0C3FC), Color.fromRGB(0x8EC5FC), Color.fromRGB(0xFFD86B),
+            Color.fromRGB(0xFFFFFF), Color.fromRGB(0xC08CFF), Color.fromRGB(0x9BE7A6)};
+
+    /** Délai pendant lequel le feu d'artifice du Sanctuaire attend le retour des héros (ils sont dans l'End). */
+    private static final long SHOW_WAIT_MS = 20 * 60 * 1000L;
+    /** Feu d'artifice du Sanctuaire encore à tirer (0 = aucun) : heure limite, en ms. */
+    private long showPendingUntil;
+    /** Les héros qui étaient dans l'End à la victoire : le feu d'artifice part quand l'un d'eux revient. */
+    private final Set<UUID> returningHeroes = new HashSet<>();
+
+    /** Quelqu'un est-il au Sanctuaire pour voir le spectacle ? */
+    private boolean someoneAtSanctuary() {
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt()) {
+            return false;
+        }
+        Location c = s.at(0.5, 1, 0.5);
+        return c.getWorld() != null && c.getWorld().isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)
+                && !c.getNearbyPlayers(64).isEmpty();
+    }
+
+    /**
+     * Au moment de la victoire, les héros sont dans l'End : une gerbe de fusées autour de chacun d'eux,
+     * puis le grand feu d'artifice du Sanctuaire dès que quelqu'un y revient (ou tout de suite s'il y a du monde).
+     */
+    private void celebrate(int total) {
+        int myStage = stage;
+        int n = 0;
+        returningHeroes.clear();
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getEnvironment() != World.Environment.THE_END) {
+                continue;
+            }
+            for (Player p : w.getPlayers()) {
+                returningHeroes.add(p.getUniqueId());
+                for (int i = 0; i < 8; i++) {
+                    final int k = n++;
+                    later(30 + i * 10L, () -> {
+                        if (stage == myStage && plugin.state().isVictory() && p.isOnline() && p.getWorld().equals(w)) {
+                            double angle = k * 2.399;
+                            spawnRocket(p.getLocation().add(Math.cos(angle) * 4, 1, Math.sin(angle) * 4), k);
+                        }
+                    });
+                }
+            }
+        }
+        if (someoneAtSanctuary()) {
+            launchFireworks(total);
+        }
+        if (!returningHeroes.isEmpty()) {
+            showPendingUntil = System.currentTimeMillis() + SHOW_WAIT_MS;
+        }
+    }
+
+    /** Appelé régulièrement : tire le feu d'artifice en attente dès que quelqu'un revient au Sanctuaire. */
+    private void checkPendingShow() {
+        if (showPendingUntil == 0) {
+            return;
+        }
+        if (!plugin.state().isVictory() || System.currentTimeMillis() > showPendingUntil) {
+            showPendingUntil = 0;
+            return;
+        }
+        Sanctuary s = plugin.sanctuary();
+        if (!s.isBuilt()) {
+            return;
+        }
+        Location c = s.at(0.5, 1, 0.5);
+        for (UUID id : returningHeroes) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.getWorld().equals(c.getWorld()) && p.getLocation().distanceSquared(c) <= 64 * 64) {
+                showPendingUntil = 0;
+                returningHeroes.clear();
+                plugin.msg().broadcast("<gold>✦</gold> <gray>Le Sanctuaire fête le retour de ses héros !");
+                launchFireworks(config.settings().fireworks());
+                return;
+            }
+        }
+    }
+
     private void launchFireworks(int total) {
         Sanctuary s = plugin.sanctuary();
         if (!s.isBuilt() || total <= 0) {
             return;
         }
-        Color[] colors = {Color.fromRGB(0xE0C3FC), Color.fromRGB(0x8EC5FC), Color.fromRGB(0xFFD86B),
-                Color.fromRGB(0xFFFFFF), Color.fromRGB(0xC08CFF), Color.fromRGB(0x9BE7A6)};
+        int myStage = stage;
         for (int i = 0; i < total; i++) {
             final int k = i;
             later(40 + i * 8L, () -> {
+                if (stage != myStage || !plugin.state().isVictory()) {
+                    return;
+                }
                 Location c = s.at(0.5, 1, 0.5);
                 World w = c.getWorld();
                 if (w == null || !w.isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)
@@ -1140,20 +1352,28 @@ public final class ProgressionModule implements Module {
                 }
                 double angle = k * 2.399; // angle d'or : réparti tout autour de la plateforme
                 double radius = 3 + (k % 5);
-                Location at = c.clone().add(Math.cos(angle) * radius, 0.5, Math.sin(angle) * radius);
-                w.spawn(at, Firework.class, fw -> {
-                    fw.getPersistentDataContainer().set(Keys.ENTITY_ROLE, PersistentDataType.STRING, ROLE_FIREWORK);
-                    FireworkMeta meta = fw.getFireworkMeta();
-                    meta.addEffect(FireworkEffect.builder()
-                            .with(FireworkEffect.Type.values()[k % FireworkEffect.Type.values().length])
-                            .withColor(colors[k % colors.length], colors[(k + 2) % colors.length])
-                            .withFade(colors[(k + 4) % colors.length])
-                            .trail(true).flicker(k % 2 == 0).build());
-                    meta.setPower(1 + (k % 2));
-                    fw.setFireworkMeta(meta);
-                });
+                spawnRocket(c.clone().add(Math.cos(angle) * radius, 0.5, Math.sin(angle) * radius), k);
             });
         }
+    }
+
+    /** Une fusée de la victoire (inoffensive : voir ProgressionListener#onFireworkDamage). */
+    private static void spawnRocket(Location at, int k) {
+        World w = at.getWorld();
+        if (w == null || !w.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)) {
+            return;
+        }
+        w.spawn(at, Firework.class, fw -> {
+            fw.getPersistentDataContainer().set(Keys.ENTITY_ROLE, PersistentDataType.STRING, ROLE_FIREWORK);
+            FireworkMeta meta = fw.getFireworkMeta();
+            meta.addEffect(FireworkEffect.builder()
+                    .with(FireworkEffect.Type.values()[k % FireworkEffect.Type.values().length])
+                    .withColor(FIREWORK_COLORS[k % FIREWORK_COLORS.length], FIREWORK_COLORS[(k + 2) % FIREWORK_COLORS.length])
+                    .withFade(FIREWORK_COLORS[(k + 4) % FIREWORK_COLORS.length])
+                    .trail(true).flicker(k % 2 == 0).build());
+            meta.setPower(1 + (k % 2));
+            fw.setFireworkMeta(meta);
+        });
     }
 
     // ════════════════════════════════════════════════════════════
