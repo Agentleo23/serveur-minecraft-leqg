@@ -65,10 +65,11 @@ async function makeBot(name) {
   return bot;
 }
 
-/** L'émetteur « parle » : envoie les trames à 20 ms d'intervalle (comme un vrai client). */
 /** Plus longue pause entre deux trames envoyées par speak() (ms) : au-delà de fin-transmission-ms de voix.yml
  *  (350), le serveur clôt la transmission et en ouvre une autre, ce qui n'est pas un défaut du plugin. */
 let maxSendGap = 0;
+
+/** L'émetteur « parle » : envoie les trames à 20 ms d'intervalle (comme un vrai client). */
 async function speak(svc, frames, firstSeq, { endWithEmpty = false } = {}) {
   let last = Date.now();
   for (let i = 0; i < frames.length; i++) {
