@@ -77,6 +77,8 @@ final class CoeurMenu implements InventoryHolder {
         ChaptersConfig.ChapterDef ch = module.config().chapter(chapter);
         boolean near = module.isNearCoeur(viewer);
         boolean victory = st.isVictory();
+        // remise à zéro en attente : l'offrande en mémoire est celle de l'ancienne partie, on ne la montre plus
+        boolean reset = st.isResetPending() && !victory;
         Offering off = module.current();
 
         ItemStack border = pane(Material.PURPLE_STAINED_GLASS_PANE);
@@ -94,6 +96,10 @@ final class CoeurMenu implements InventoryHolder {
         chLore.add("");
         if (victory) {
             chLore.add("<gold>✦ Valbrume est libérée !");
+        } else if (reset) {
+            chLore.add("<yellow>Partie remise à zéro :");
+            chLore.add("<gray>la nouvelle aventure commence");
+            chLore.add("<gray>au redémarrage du serveur.");
         } else if (ch.quota() <= 0) {
             if (ch.objective() != null) {
                 chLore.add("<light_purple>Objectif : <white>" + esc(ch.objective()));
@@ -110,6 +116,8 @@ final class CoeurMenu implements InventoryHolder {
 
         if (victory) {
             renderVictory();
+        } else if (reset) {
+            renderSleeping();
         } else if (off != null) {
             renderOffering(viewer, ch, off, near);
         }
@@ -118,6 +126,11 @@ final class CoeurMenu implements InventoryHolder {
         if (victory) {
             inventory.setItem(SLOT_DEPOSIT, item(Material.NETHER_STAR, "<gold>Le Cœur rayonne",
                     List.of("<gray>Il n'a plus besoin d'offrandes.", "<gray>Merci, Éveillé !"), true));
+        } else if (reset) {
+            // le clic explique encore pourquoi (voir ProgressionModule.deposit)
+            inventory.setItem(SLOT_DEPOSIT, item(Material.GRAY_DYE, "<gray>Le Cœur sommeille",
+                    List.of("<gray>Pas d'offrande avant", "<gray>le redémarrage du serveur.", "",
+                            "<dark_gray>Tes objets restent à toi."), false));
         } else if (near) {
             inventory.setItem(SLOT_DEPOSIT, item(Material.HOPPER, "<green><bold>Déposer</bold>",
                     List.of("<gray>Offre au Cœur tout ce qui sert", "<gray>dans ton inventaire.", "",
@@ -130,8 +143,11 @@ final class CoeurMenu implements InventoryHolder {
         }
 
         // ── rangée du bas ──
-        inventory.setItem(SLOT_MAP, item(Material.FILLED_MAP, "<aqua>Carte de la Brume",
-                List.of("<gray>Dépense les Lueurs de l'équipe", "<gray>pour libérer des chunks.", "", "<yellow>Clic : ouvrir la carte"), false));
+        inventory.setItem(SLOT_MAP, item(Material.FILLED_MAP, "<aqua>Carte de la Brume", victory
+                ? List.of("<gray>La Brume s'est dissipée :", "<gray>tout Valbrume est libre.", "", "<yellow>Clic : ouvrir la carte")
+                : reset ? List.of("<gray>La Brume est suspendue", "<gray>jusqu'au redémarrage du serveur.")
+                : List.of("<gray>Dépense les Lueurs de l'équipe", "<gray>pour libérer des chunks.", "", "<yellow>Clic : ouvrir la carte"),
+                false));
 
         List<Map.Entry<String, Integer>> top = st.leaderboard();
         List<String> boardLore = new ArrayList<>();
@@ -148,7 +164,8 @@ final class CoeurMenu implements InventoryHolder {
 
         ItemStack lueurs = item(Material.GLOWSTONE_DUST, "<yellow>✦ " + st.getLueurs() + " " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
                         + " <gray>(équipe)",
-                List.of("<gray>1 Lueur = 1 chunk libéré de la Brume.", "<gray>Lueurs gagnées depuis le début : <white>" + st.getLueursEarnedTotal(),
+                List.of(victory ? "<gray>Plus besoin de Lueurs : la Brume est partie." : "<gray>1 Lueur = 1 chunk libéré de la Brume.",
+                        "<gray>Lueurs gagnées depuis le début : <white>" + st.getLueursEarnedTotal(),
                         "<gray>Chunks libérés : <white>" + plugin.brume().unlockedCount()), st.getLueurs() > 0);
         lueurs.setAmount(Math.max(1, Math.min(64, st.getLueurs())));
         inventory.setItem(SLOT_LUEURS, lueurs);
@@ -156,7 +173,15 @@ final class CoeurMenu implements InventoryHolder {
         inventory.setItem(SLOT_JOURNAL, item(Material.WRITABLE_BOOK, "<#c9b6ff>Journal des Éveillés",
                 List.of("<gray>Relire l'histoire de Valbrume", "<gray>et les conseils d'Elya.", "", "<yellow>Clic : ouvrir"), false));
 
-        renderReroll(near, victory, off);
+        renderReroll(near, victory || reset, off);
+    }
+
+    /** Partie remise à zéro, en attendant le redémarrage : plus d'offrande à remplir ni à relancer. */
+    private void renderSleeping() {
+        inventory.setItem(22, item(Material.CRYING_OBSIDIAN, "<light_purple><bold>Le Cœur sommeille</bold>",
+                List.of("<gray>La partie vient d'être remise à zéro.", "<gray>Une toute nouvelle aventure commence",
+                        "<gray>au redémarrage du serveur."), false));
+        lineSlots = new int[0];
     }
 
     private void renderOffering(Player viewer, ChaptersConfig.ChapterDef ch, Offering off, boolean near) {
@@ -303,7 +328,7 @@ final class CoeurMenu implements InventoryHolder {
             }
             case SLOT_REROLL -> {
                 Offering off = module.current();
-                if (off == null || off.isRite() || plugin.state().isVictory()) {
+                if (off == null || off.isRite() || plugin.state().isVictory() || plugin.state().isResetPending()) {
                     return;
                 }
                 if (System.currentTimeMillis() < rerollConfirmUntil) {

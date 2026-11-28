@@ -305,6 +305,9 @@ public final class NpcManager implements Listener {
             x.remove();
             return;
         }
+        if (plugin.state().isResetPending()) {
+            return; // partie remise à zéro : les Gardiens restent où ils sont, le redémarrage les remettra en place
+        }
         if (shouldExist(id) && nearAnchor(x, id)) {
             tracked.put(id, x.getUniqueId()); // orphelin à sa place : on l'adopte
             plugin.state().markDirty();

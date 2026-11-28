@@ -153,7 +153,7 @@ public final class NightManager implements Listener {
 
     /** L'aube se lève : fin de la Nuit de Brume (bilan), si c'est bien l'aube de SA nuit. */
     public void onDawn(World w) {
-        if (!active) {
+        if (!active || stoppedByReset()) {
             return;
         }
         if (isOver(w.getFullTime())) {
@@ -217,6 +217,26 @@ public final class NightManager implements Listener {
         plugin.state().markDirty();
         int n = unbuffLoaded();
         plugin.debug().log("monde", () -> "Victoire : Nuit de Brume arrêtée sans bilan — monstres renforcés rendus normaux : " + n);
+    }
+
+    /**
+     * Partie remise à zéro (« leqg reset confirmer », en attendant le redémarrage) : une Nuit de Brume en cours
+     * s'arrête comme à la victoire, sans bilan ni message (sa récompense ne serait pas comptée, et la Brume est
+     * suspendue), et les monstres renforcés redeviennent normaux.
+     *
+     * @return true si la Nuit vient d'être arrêtée (ou n'a plus lieu d'être)
+     */
+    private boolean stoppedByReset() {
+        if (!plugin.state().isResetPending()) {
+            return false;
+        }
+        if (active) {
+            active = false;
+            int n = unbuffLoaded();
+            plugin.debug().log("monde", () -> "Partie remise à zéro : Nuit de Brume arrêtée sans bilan — monstres renforcés"
+                    + " rendus normaux : " + n);
+        }
+        return true;
     }
 
     /** Termine la Nuit de Brume ; si {@code evaluate}, fait le bilan et récompense l'équipe. */
@@ -326,7 +346,7 @@ public final class NightManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent event) {
-        if (!active || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) {
+        if (!active || stoppedByReset() || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM) {
             return;
         }
         LivingEntity le = event.getEntity();
@@ -337,7 +357,7 @@ public final class NightManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDeath(EntityDeathEvent event) {
-        if (!active) {
+        if (!active || stoppedByReset()) {
             return;
         }
         LivingEntity dead = event.getEntity();
@@ -411,6 +431,7 @@ public final class NightManager implements Listener {
         if (event.getBedEnterResult() != PlayerBedEnterEvent.BedEnterResult.OK || !plugin.brume().isOverworld(p.getWorld())) {
             return;
         }
+        stoppedByReset(); // partie remise à zéro : plus de Nuit de Brume, le lit marche
         if (!active) {
             World w = p.getWorld();
             long day = DayPhase.dayOf(w.getFullTime());
@@ -427,7 +448,7 @@ public final class NightManager implements Listener {
 
     /** Ambiance : quelques volutes de cendre blanche autour de chaque Éveillé (appelé toutes les 2 s). */
     public void ambient() {
-        if (!active || !config.ambient()) {
+        if (!active || stoppedByReset() || !config.ambient()) {
             return;
         }
         for (Player p : plugin.brume().overworld().getPlayers()) {

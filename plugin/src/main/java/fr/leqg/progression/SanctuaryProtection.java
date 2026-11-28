@@ -58,8 +58,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * (créatif, spectateur ou /leqg bypass) : casser/poser, seaux, explosions, feu, pistons, endermen,
  * piétinement, liquides et arbres qui débordent, outils qui transforment les blocs…
  *
- * <p>Exceptions voulues : poser des yeux de l'Ender dans les cadres du Sceau et entrer dans le portail
- * (aucun de ces gestes n'est bloqué ici). Le bloc du Cœur est indestructible, même en créatif.</p>
+ * <p>Exceptions voulues : poser des yeux de l'Ender dans les cadres du Sceau (sauf entre « leqg reset confirmer »
+ * et le redémarrage) et entrer dans le portail. Le bloc du Cœur est indestructible, même en créatif. La protection
+ * reste active pendant une remise à zéro en attente : l'ancien Sanctuaire est encore debout jusqu'au redémarrage.</p>
  */
 final class SanctuaryProtection implements Listener {
 
@@ -77,9 +78,13 @@ final class SanctuaryProtection implements Listener {
 
     // ── utilitaires ──
 
+    /**
+     * Bloc dans la zone protégée. Aussi entre « leqg reset confirmer » et le redémarrage : l'ancien Sanctuaire est
+     * encore debout (voir {@link Sanctuary#isStanding()}), personne ne doit pouvoir l'abîmer avant sa reconstruction.
+     */
     private boolean inside(Block b) {
         Sanctuary s = plugin.sanctuary();
-        if (b == null || !s.isBuilt() || !b.getWorld().equals(s.world())) {
+        if (b == null || !s.isStanding() || !b.getWorld().equals(s.world())) {
             return false;
         }
         int r = Sanctuary.HALF_SIZE + Sanctuary.PROTECTION_MARGIN;
@@ -98,6 +103,27 @@ final class SanctuaryProtection implements Listener {
         if (last == null || now - last > 1500) {
             lastWarn.put(p.getUniqueId(), now);
             plugin.msg().actionBar(p, "<#c9b6ff>✦ Les Gardiens protègent le Sanctuaire.</#c9b6ff>");
+        }
+    }
+
+    /** Message (dans le chat) d'un œil refusé par le Sceau de l'ancienne partie. */
+    static final String SEAL_FROZEN = "<gray>La partie vient d'être remise à zéro : le Sceau ne se remplit plus."
+            + " <white>Garde ton œil</white> pour la nouvelle aventure, au redémarrage du serveur.";
+
+    /**
+     * Entre « leqg reset confirmer » et le redémarrage, le Sceau de l'ancienne partie ne prend plus d'œil : la
+     * reconstruction le referme (l'œil serait perdu) et le portail ne doit pas s'allumer pendant que tout est figé.
+     */
+    private boolean sealFrozen(Block b) {
+        return plugin.state().isResetPending() && inside(b);
+    }
+
+    private void notice(Player p, String text) {
+        long now = System.currentTimeMillis();
+        Long last = lastWarn.get(p.getUniqueId());
+        if (last == null || now - last > 1500) {
+            lastWarn.put(p.getUniqueId(), now);
+            plugin.msg().send(p, text);
         }
     }
 
@@ -130,6 +156,10 @@ final class SanctuaryProtection implements Listener {
         Material placed = e.getBlockPlaced().getType();
         if (e.getItemInHand().getType() == Material.ENDER_EYE
                 && (placed == Material.END_PORTAL_FRAME || placed == Material.END_PORTAL)) {
+            if (sealFrozen(e.getBlockPlaced()) && !bypass(e.getPlayer())) {
+                e.setCancelled(true);
+                notice(e.getPlayer(), SEAL_FROZEN);
+            }
             return;
         }
         if (inside(e.getBlockPlaced()) && !bypass(e.getPlayer())) {
@@ -230,7 +260,15 @@ final class SanctuaryProtection implements Listener {
             return;
         }
         if (isEyeInsertion(e.getBlock(), e.getBlockData())) {
-            return; // exception : yeux de l'Ender dans les cadres du Sceau
+            // Paper 26.3 signale ici l'œil posé par un joueur (EnderEyeItem → EntityChangeBlockEvent)
+            if (!sealFrozen(e.getBlock())) {
+                return; // exception : yeux de l'Ender dans les cadres du Sceau
+            }
+            if (e.getEntity() instanceof Player p && !bypass(p)) {
+                e.setCancelled(true);
+                notice(p, SEAL_FROZEN);
+                return;
+            }
         }
         if (e.getEntity() instanceof Player p && bypass(p)) {
             return;
@@ -366,7 +404,7 @@ final class SanctuaryProtection implements Listener {
     /** Appelé toutes les 2 s : les monstres qui poursuivaient un joueur jusque dans le Sanctuaire renoncent. */
     void calmMonsters() {
         Sanctuary s = plugin.sanctuary();
-        if (!s.isBuilt()) {
+        if (!s.isStanding()) {
             return;
         }
         Location c = s.at(0.5, 1, 0.5);

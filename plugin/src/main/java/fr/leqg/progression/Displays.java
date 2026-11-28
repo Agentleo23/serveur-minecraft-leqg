@@ -77,9 +77,12 @@ final class Displays {
         }
     }
 
-    /** Recrée les affichages absents (appelé régulièrement). */
+    /**
+     * Recrée les affichages absents (appelé régulièrement). Aussi entre « leqg reset confirmer » et le redémarrage :
+     * l'ancien Sanctuaire est encore debout (voir {@link fr.leqg.core.Sanctuary#isStanding()}), son Cœur garde son texte.
+     */
     void ensure() {
-        if (!plugin.sanctuary().isBuilt()) {
+        if (!plugin.sanctuary().isStanding()) {
             return;
         }
         if (!valid(coeurText) && ready(coeurTextLoc())) {
@@ -104,7 +107,7 @@ final class Displays {
      * sinon la liste des affichages absents (vide = tout est là).
      */
     @Nullable java.util.List<String> missing() {
-        if (!plugin.sanctuary().isBuilt() || !ready(coeurTextLoc())) {
+        if (!plugin.sanctuary().isStanding() || !ready(coeurTextLoc())) {
             return null;
         }
         java.util.List<String> out = new java.util.ArrayList<>();
