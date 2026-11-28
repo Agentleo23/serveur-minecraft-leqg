@@ -194,9 +194,10 @@ class ChapitresYmlTest {
         }
     }
 
-    /** Toutes les lignes de récit de chapitres.yml (intros, annonces des rites, victoire). */
+    /** Toutes les lignes de récit de chapitres.yml (intros, annonces des rites, victoire avec et sans héros). */
     private static List<String> narrationLines() {
         List<String> all = new java.util.ArrayList<>(yml.getStringList("reglages.victoire.messages"));
+        all.addAll(yml.getStringList("reglages.victoire.messages-sans-heros"));
         for (int n = 1; n <= 5; n++) {
             all.addAll(yml.getStringList("chapitres." + n + ".intro"));
             all.addAll(yml.getStringList("chapitres." + n + ".rite.annonce"));
@@ -272,15 +273,36 @@ class ChapitresYmlTest {
             assertEquals(new HashSet<>(speakers).size(), speakers.size(), "ch. " + n + " : un Gardien parle deux fois : " + speakers);
             assertTrue(speakers.size() >= 2, "ch. " + n + " : au moins un Gardien réagit : " + speakers);
         }
-        List<String> victory = new java.util.ArrayList<>();
-        for (String line : yml.getStringList("reglages.victoire.messages")) {
-            String id = speaker(line, p);
-            if (id != null) {
-                victory.add(id);
+        // le récit de la victoire, avec des héros gravés ou sans aucun nom (victoire simulée) : mêmes réactions ensuite
+        for (String key : List.of("reglages.victoire.messages", "reglages.victoire.messages-sans-heros")) {
+            List<String> victory = new java.util.ArrayList<>();
+            for (String line : yml.getStringList(key)) {
+                String id = speaker(line, p);
+                if (id != null) {
+                    victory.add(id);
+                }
             }
+            victory.addAll(reactionSpeakers(p.getMapList("reactions.victoire")));
+            assertEquals(new HashSet<>(victory).size(), victory.size(), key + " : un Gardien parle deux fois : " + victory);
+            assertTrue(victory.containsAll(List.of("oracle", "eclaireuse", "forgeron", "marchand")), key + " : tous les Gardiens : " + victory);
         }
-        victory.addAll(reactionSpeakers(p.getMapList("reactions.victoire")));
-        assertEquals(new HashSet<>(victory).size(), victory.size(), "victoire : un Gardien parle deux fois : " + victory);
-        assertTrue(victory.containsAll(List.of("oracle", "eclaireuse", "forgeron", "marchand")), "victoire : tous les Gardiens : " + victory);
+    }
+
+    /**
+     * Sans aucun nom gravé (victoire simulée par l'admin sans offrande ni joueur en jeu), le récit ne parle pas de noms
+     * gravés ; sinon c'est le même récit, ligne pour ligne (même durée : les Gardiens réagissent au même moment).
+     */
+    @Test
+    void victoryStoryWithoutHeroesNeverMentionsEngravedNames() {
+        List<String> usual = yml.getStringList("reglages.victoire.messages");
+        List<String> noHero = yml.getStringList("reglages.victoire.messages-sans-heros");
+        assertEquals(usual.size(), noHero.size());
+        assertTrue(String.join("\n", usual).contains("Vos noms sont gravés au <gold>Hall des héros</gold>"));
+        for (String line : noHero) {
+            assertFalse(line.contains("gravé") || line.contains("noms") || line.contains("Hall"), line);
+        }
+        for (int i = 0; i < usual.size() - 1; i++) {
+            assertEquals(usual.get(i), noHero.get(i), "seule la réplique d'Elya change : ligne " + (i + 1));
+        }
     }
 }

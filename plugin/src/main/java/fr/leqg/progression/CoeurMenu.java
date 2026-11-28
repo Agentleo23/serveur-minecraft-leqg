@@ -92,13 +92,15 @@ final class CoeurMenu implements InventoryHolder {
         // ── chapitre ──
         String color = ch.color();
         List<String> chLore = new ArrayList<>();
-        chLore.add("<gray><i>" + esc(ch.subtitle()) + "</i>");
-        chLore.add("");
+        if (!reset) {
+            chLore.add("<gray><i>" + esc(ch.subtitle()) + "</i>");
+            chLore.add("");
+        }
         if (victory) {
             chLore.add("<gold>✦ Valbrume est libérée !");
         } else if (reset) {
-            chLore.add("<yellow>Partie remise à zéro :");
-            chLore.add("<gray>la nouvelle aventure commence");
+            // le chapitre est déjà celui de la nouvelle partie : on ne le montre pas (comme le tableau latéral)
+            chLore.add("<gray>La nouvelle aventure commence");
             chLore.add("<gray>au redémarrage du serveur.");
         } else if (ch.quota() <= 0) {
             if (ch.objective() != null) {
@@ -112,8 +114,9 @@ final class CoeurMenu implements InventoryHolder {
             chLore.add("<gray>Offrandes remplies : <white>" + module.offeringsCompletedInChapter() + " / " + ch.quota());
             chLore.add("<gray>Ensuite : <light_purple>" + (ch.rite() != null ? esc(ch.rite().name()) : "le chapitre suivant"));
         }
-        inventory.setItem(SLOT_CHAPTER, item(ch.icon(), "<" + color + "><bold>Chapitre " + ProgressionModule.roman(chapter)
-                + " — " + esc(ch.name()) + "</bold>", chLore, true));
+        inventory.setItem(SLOT_CHAPTER, item(ch.icon(), reset ? "<yellow><bold>Partie remise à zéro</bold>"
+                : "<" + color + "><bold>Chapitre " + ProgressionModule.roman(chapter) + " — " + esc(ch.name()) + "</bold>",
+                chLore, true));
 
         if (victory) {
             renderVictory();
@@ -154,23 +157,33 @@ final class CoeurMenu implements InventoryHolder {
 
         List<Map.Entry<String, Integer>> top = st.leaderboard();
         List<String> boardLore = new ArrayList<>();
-        for (int i = 0; i < top.size() && i < 3; i++) {
-            boardLore.add("<gray>" + (i + 1) + ". <white>" + esc(top.get(i).getKey()) + "</white> — <yellow>" + top.get(i).getValue());
+        if (reset) {
+            // les contributions sont déjà celles de la nouvelle partie (aucune) : rien à classer d'ici le redémarrage
+            boardLore.add("<gray>Il repart de zéro avec la");
+            boardLore.add("<gray>nouvelle partie, au redémarrage.");
+        } else {
+            for (int i = 0; i < top.size() && i < 3; i++) {
+                boardLore.add("<gray>" + (i + 1) + ". <white>" + esc(top.get(i).getKey()) + "</white> — <yellow>" + top.get(i).getValue());
+            }
+            if (top.isEmpty()) {
+                boardLore.add("<gray><i>Personne n'a encore rien offert…");
+            }
+            boardLore.add("");
+            boardLore.add("<gray>Tes points : <yellow>" + st.getContribution(viewer.getUniqueId()));
+            boardLore.add("<yellow>Clic : classement complet");
         }
-        if (top.isEmpty()) {
-            boardLore.add("<gray><i>Personne n'a encore rien offert…");
-        }
-        boardLore.add("");
-        boardLore.add("<gray>Tes points : <yellow>" + st.getContribution(viewer.getUniqueId()));
-        boardLore.add("<yellow>Clic : classement complet");
         inventory.setItem(SLOT_BOARD, item(Material.GOLDEN_HELMET, "<gold>Classement des Éveillés", boardLore, false));
 
-        ItemStack lueurs = item(Material.GLOWSTONE_DUST, "<yellow>✦ " + st.getLueurs() + " " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
+        ItemStack lueurs = reset
+                // Lueurs et chunks libérés sont déjà ceux de la nouvelle partie (à zéro) : pas de chiffres
+                ? item(Material.GLOWSTONE_DUST, "<yellow>✦ Lueurs de l'équipe",
+                        List.of("<gray>Elles repartent de zéro avec la", "<gray>nouvelle partie, au redémarrage."), false)
+                : item(Material.GLOWSTONE_DUST, "<yellow>✦ " + st.getLueurs() + " " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
                         + " <gray>(équipe)",
                 List.of(victory ? "<gray>Plus besoin de Lueurs : la Brume est partie." : "<gray>1 Lueur = 1 chunk libéré de la Brume.",
                         "<gray>Lueurs gagnées depuis le début : <white>" + st.getLueursEarnedTotal(),
                         "<gray>Chunks libérés : <white>" + plugin.brume().unlockedCount()), st.getLueurs() > 0);
-        lueurs.setAmount(Math.max(1, Math.min(64, st.getLueurs())));
+        lueurs.setAmount(reset ? 1 : Math.max(1, Math.min(64, st.getLueurs())));
         inventory.setItem(SLOT_LUEURS, lueurs);
 
         inventory.setItem(SLOT_JOURNAL, item(Material.WRITABLE_BOOK, "<#c9b6ff>Journal des Éveillés",

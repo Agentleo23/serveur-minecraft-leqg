@@ -49,17 +49,94 @@ class RemiseEtVictoireTest {
         assertEquals("aucun héros gravé au Sanctuaire", ProgressionModule.heroesEngraved(0));
     }
 
+    private static ProgressionModule.Present playing(String name) {
+        return new ProgressionModule.Present(name, false);
+    }
+
+    private static ProgressionModule.Present spectator(String name) {
+        return new ProgressionModule.Present(name, true);
+    }
+
     /** « leqg victoire » (secours de l'admin si le combat contre le Dragon tourne mal) : qui est gravé au Hall. */
     @Test
     void forcedVictoryHeroes() {
         // ceux qui ont fait des offrandes, puis ceux qui sont dans l'End, sans doublon
-        assertEquals(List.of("Lina", "Noé", "Sam"),
-                ProgressionModule.victoryHeroes(List.of("Lina", "Noé", "Lina", "Sam"), List.of("Zoé")));
-        // personne n'a rien offert ni n'est dans l'End : les joueurs connectés (hors spectateurs, filtrés avant)
-        assertEquals(List.of("Heros", "Zoé"), ProgressionModule.victoryHeroes(List.of(), List.of("Heros", "Zoé")));
+        assertEquals(List.of("Lina", "Noé", "Sam", "Zoé"), ProgressionModule.victoryHeroes(List.of("Lina", "Noé", "Lina", "Sam"),
+                List.of(playing("Zoé"), playing("Lina")), List.of(playing("Tom"))));
+        // personne n'a rien offert ni n'est dans l'End : les joueurs connectés
+        assertEquals(List.of("Heros", "Zoé"), ProgressionModule.victoryHeroes(List.of(), List.of(),
+                List.of(playing("Heros"), playing("Zoé"))));
         // personne non plus en ligne : aucun nom (ni « — » ni ligne vide)
-        assertTrue(ProgressionModule.victoryHeroes(List.of(), List.of()).isEmpty());
-        assertTrue(ProgressionModule.victoryHeroes(Arrays.asList(null, " "), Arrays.asList("", null)).isEmpty());
+        assertTrue(ProgressionModule.victoryHeroes(List.of(), List.of(), List.of()).isEmpty());
+        assertTrue(ProgressionModule.victoryHeroes(Arrays.asList(null, " "), Arrays.asList(playing(""), null),
+                Arrays.asList(playing(null), null)).isEmpty());
+    }
+
+    /** L'admin qui regarde en spectateur n'est jamais gravé : ni dans l'End, ni parmi les connectés. */
+    @Test
+    void spectatorsAreNeverHeroes() {
+        // l'admin regarde le combat depuis l'End : seuls les combattants sont gravés
+        assertEquals(List.of("Lina", "Noé"), ProgressionModule.victoryHeroes(List.of("Lina"),
+                List.of(spectator("Admin"), playing("Noé")), List.of(spectator("Admin"), playing("Noé"))));
+        // seul un spectateur dans l'End, sans offrande : il n'est pas gravé, les joueurs en jeu le sont
+        assertEquals(List.of("Sam"), ProgressionModule.victoryHeroes(List.of(),
+                List.of(spectator("Admin")), List.of(spectator("Admin"), playing("Sam"))));
+        // seulement des spectateurs (dans l'End ou ailleurs) : aucun nom
+        assertTrue(ProgressionModule.victoryHeroes(List.of(), List.of(spectator("Admin")),
+                List.of(spectator("Admin"), spectator("Modo"))).isEmpty());
+        // celui qui a fait des offrandes reste un héros, même s'il regarde la fin en spectateur
+        assertEquals(List.of("Admin"), ProgressionModule.victoryHeroes(List.of("Admin"),
+                List.of(spectator("Admin")), List.of(spectator("Admin"))));
+    }
+
+    /** Sans aucun nom gravé : la même raison dans la réponse de « leqg victoire » et dans la console. */
+    @Test
+    void noHeroReasonSaysWhoCounts() {
+        String t = ProgressionModule.NO_HERO_REASON;
+        assertEquals("personne n'a fait d'offrande et aucun joueur n'est en jeu (les spectateurs ne comptent pas)", t);
+        assertFalse(t.contains("personne n'est connecté"), t);
+        noPluralMarks(t);
+    }
+
+    /** « Déposer » laisse ce que le joueur tient en main secondaire : une phrase juste pour un bouclier comme pour un lit. */
+    @Test
+    void offHandSentenceFitsEveryItem() {
+        String bed = Msg.plain(Msg.mm(ProgressionModule.HELD_LEFT, Msg.p("item", "Lit rouge")));
+        assertEquals("Ce que tu tiens en main secondaire (Lit rouge) reste à toi : pour l'offrir, clique sur sa ligne dans"
+                + " le menu du Cœur.", bed);
+        assertFalse(ProgressionModule.HELD_LEFT.contains("équipement"), ProgressionModule.HELD_LEFT);
+        String odd = Msg.plain(Msg.mm(ProgressionModule.HELD_LEFT, Msg.p("item", "<red>Bouclier")));
+        assertTrue(odd.contains("(<red>Bouclier)"), odd); // un nom d'objet n'est jamais lu comme du MiniMessage
+    }
+
+    /**
+     * Entre « leqg reset confirmer » et le redémarrage, le chapitre, les Lueurs et les chunks sont déjà ceux de la
+     * nouvelle partie (à zéro) : le tableau latéral, la liste des joueurs, le journal et /classement n'en montrent rien.
+     */
+    @Test
+    void resetDisplaysShowNoNewGameNumbers() {
+        StringBuilder sb = new StringBuilder();
+        for (net.kyori.adventure.text.Component c : ProgressionModule.resetSidebarLines(3)) {
+            sb.append(Msg.plain(c)).append('\n');
+        }
+        String side = sb.toString();
+        assertEquals("\n❖ Partie remise à zéro\nNouvelle partie au redémarrage\n☺ En ligne : 3\n \n/coeur · /journal · /hud\n", side);
+        String header = Msg.plain(ProgressionModule.resetTabHeader());
+        assertEquals("\nLEQG — La Brume\nPartie remise à zéro\n", header);
+        String footer = Msg.plain(ProgressionModule.resetTabFooter());
+        assertEquals("\nUne toute nouvelle aventure commence au redémarrage du serveur\n"
+                + "/journal · /coeur · /classement · /brume · /hud\n", footer);
+        String journal = Msg.plain(Msg.mm(ProgressionModule.RESET_JOURNAL_PAGE));
+        assertTrue(journal.contains("Partie remise à zéro."), journal);
+        assertTrue(journal.contains("Une toute nouvelle aventure commence au redémarrage du serveur."), journal);
+        String board = Msg.plain(Msg.mm(ProgressionModule.RESET_LEADERBOARD));
+        assertEquals(" Partie remise à zéro : le classement repart de zéro avec la nouvelle partie, qui commence au"
+                + " redémarrage du serveur.", board);
+        for (String t : List.of(side, header, footer, journal, board)) {
+            assertFalse(t.contains("Chapitre") || t.contains("Lueur") || t.contains("Chunk") || t.contains("chunk"), t);
+            assertFalse(t.contains("À toi de jouer") || t.contains("offert"), t);
+            noPluralMarks(t);
+        }
     }
 
     @Test

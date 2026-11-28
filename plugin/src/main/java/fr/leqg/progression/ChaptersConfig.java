@@ -29,7 +29,17 @@ public final class ChaptersConfig {
             int firstOfferingsWithoutBiome,
             boolean hudBar, boolean hudSidebar, boolean hudTab, String sidebarTitle,
             boolean welcome,
-            String victoryTitle, String victorySubtitle, List<String> victoryMessages, int fireworks) {
+            String victoryTitle, String victorySubtitle, List<String> victoryMessages,
+            List<String> victoryMessagesNoHero, int fireworks) {
+
+        /**
+         * Le récit de la victoire. Sans aucun nom gravé au Hall des héros (victoire simulée sans offrande ni joueur en
+         * jeu), « messages-sans-heros », qui ne parle pas des noms gravés ; s'il est absent ou vide (fichier modifié
+         * avant son ajout), « messages ».
+         */
+        public List<String> victoryStory(boolean noHero) {
+            return noHero && !victoryMessagesNoHero.isEmpty() ? victoryMessagesNoHero : victoryMessages;
+        }
     }
 
     /** Rite de fin de chapitre. */
@@ -161,6 +171,7 @@ public final class ChaptersConfig {
                 rd.string(v, "titre", "<gold><bold>Valbrume est libérée !</bold></gold>"),
                 rd.string(v, "sous-titre", "<gray>L'Ombre Ailée est tombée.</gray>"),
                 List.copyOf(rd.strings(v, "messages")),
+                List.copyOf(rd.strings(v, "messages-sans-heros")),
                 rd.integer(v, "feux-artifice", 40, 0, 200));
 
         Map<Integer, ChapterDef> chapters = new java.util.HashMap<>();

@@ -140,6 +140,13 @@ reglages:
       - "<gray><i>Un grand silence tombe sur Valbrume… puis, au Sanctuaire, le Cœur s'embrase d'une lumière blanche qui monte jusqu'au ciel.</i></gray>"
       - "<gray><i>Partout, la Brume se déchire comme un vieux voile. Les collines reparaissent, les rivières chantent de nouveau, et le vent rapporte des voix qu'on croyait perdues.</i></gray>"
       - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Regardez… Valbrume respire. Aldric serait fier de vous : là où il a échoué seul, vous avez réussi ensemble. Vos noms sont gravés au <gold>Hall des héros</gold> ; Valbrume se souviendra des <gradient:#8ec5fc:#e0c3fc>Éveillés de LEQG</gradient>.</#ece4ff>"
+    # Le même récit quand aucun nom n'est gravé au Hall des héros (seulement possible avec une victoire
+    # simulée par « /leqg victoire », sans offrande ni joueur en jeu) : Elya n'y parle pas des noms gravés.
+    # Absent ou vide : « messages » ci-dessus.
+    messages-sans-heros:
+      - "<gray><i>Un grand silence tombe sur Valbrume… puis, au Sanctuaire, le Cœur s'embrase d'une lumière blanche qui monte jusqu'au ciel.</i></gray>"
+      - "<gray><i>Partout, la Brume se déchire comme un vieux voile. Les collines reparaissent, les rivières chantent de nouveau, et le vent rapporte des voix qu'on croyait perdues.</i></gray>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Regardez… Valbrume respire. Aldric serait fier de vous : là où il a échoué seul, vous avez réussi ensemble. Valbrume se souviendra des <gradient:#8ec5fc:#e0c3fc>Éveillés de LEQG</gradient>.</#ece4ff>"
     # Nombre de feux d'artifice tirés au Sanctuaire (s'il y a du monde autour).
     feux-artifice: 40
 

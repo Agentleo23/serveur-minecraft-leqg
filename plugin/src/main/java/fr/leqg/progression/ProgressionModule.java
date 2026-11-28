@@ -923,7 +923,7 @@ public final class ProgressionModule implements Module {
             DepositRules.Tally lineKept = new DepositRules.Tally();
             int offrable = scan(inv, l.item(), lineKept);
             int taken = take(inv, l.item(), remaining, keepHeld);
-            // l'équipement de la main secondaire aurait servi à cette ligne : le joueur est prévenu
+            // l'objet tenu en main secondaire aurait servi à cette ligne : le joueur est prévenu
             boolean heldWanted = keepHeld && taken < remaining && verdictOf(held, l.item()) == DepositRules.Verdict.TAKE;
             heldLeft |= heldWanted;
             kept.addAll(lineKept);
@@ -931,7 +931,7 @@ public final class ProgressionModule implements Module {
             debug(() -> p.getName() + " dépose — ligne " + line + " « " + l.spec() + " » : il en manque " + remaining
                     + ", " + TextUtil.count(offrable, "offrable", "offrables") + " sur lui, " + taken + " pris"
                     + (lineKept.isEmpty() ? "" : " (gardés exprès : " + lineKept.describe() + ")")
-                    + (heldWanted ? " (équipement de la main secondaire laissé : clic sur la ligne pour l'offrir)" : ""));
+                    + (heldWanted ? " (objet de la main secondaire laissé : clic sur la ligne pour l'offrir)" : ""));
             if (taken <= 0) {
                 continue;
             }
@@ -1000,10 +1000,16 @@ public final class ProgressionModule implements Module {
         return total;
     }
 
-    /** Après « Déposer » : l'équipement tenu en main secondaire est resté, et comment l'offrir quand même. */
+    /**
+     * Après « Déposer » : ce que le joueur tient en main secondaire est resté, et comment l'offrir quand même. Le même
+     * texte pour tout ce que « Déposer » y laisse : bouclier ou totem, mais aussi lit, wagonnet ou ragoût
+     * ({@link DepositRules#depositAllTakesOffHand}).
+     */
+    static final String HELD_LEFT = "<gray>Ce que tu tiens en main secondaire (<white><item></white>) reste à toi : pour"
+            + " l'offrir, <yellow>clique sur sa ligne</yellow> dans le menu du Cœur.";
+
     private void sendHeldLeft(Player p, ItemStack held) {
-        plugin.msg().send(p, "<gray>Ton équipement en main secondaire (<white><item></white>) reste à toi : pour l'offrir, "
-                + "<yellow>clique sur sa ligne</yellow> dans le menu du Cœur.", Msg.c("item", held.effectiveName()));
+        plugin.msg().send(p, HELD_LEFT, Msg.c("item", held.effectiveName()));
     }
 
     private String distanceToCoeur(Player p) {
@@ -1696,30 +1702,29 @@ public final class ProgressionModule implements Module {
             plugin.getLogger().info("Victoire ignorée : partie remise à zéro, redémarrage attendu.");
             return false;
         }
-        List<String> fighters = new ArrayList<>();
+        List<String> offered = new ArrayList<>();
         for (Map.Entry<String, Integer> e : plugin.state().leaderboard()) {
-            fighters.add(e.getKey());
+            offered.add(e.getKey());
         }
+        List<Present> inEnd = new ArrayList<>();
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() == World.Environment.THE_END) {
                 for (Player p : w.getPlayers()) {
-                    fighters.add(p.getName());
+                    inEnd.add(Present.of(p));
                 }
             }
         }
-        List<String> online = new ArrayList<>();
+        List<Present> online = new ArrayList<>();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
-                online.add(p.getName());
-            }
+            online.add(Present.of(p));
         }
-        List<String> list = victoryHeroes(fighters, online);
+        List<String> list = victoryHeroes(offered, inEnd, online);
         plugin.state().setHeroes(list);
         plugin.state().setVictory(true);
         plugin.brume().setEnabled(false);
         plugin.state().save(false);
-        plugin.getLogger().info("VICTOIRE" + (simulated ? " (simulée par un admin)" : "") + " — héros : "
-                + (list.isEmpty() ? "aucun (personne n'a fait d'offrande, personne n'est connecté)" : String.join(", ", list)));
+        plugin.getLogger().info("VICTOIRE" + (simulated ? " (simulée par un admin)" : "") + " — "
+                + (list.isEmpty() ? "aucun héros gravé : " + NO_HERO_REASON : "héros : " + String.join(", ", list)));
         Bukkit.getPluginManager().callEvent(new VictoryEvent(list));
 
         ChaptersConfig.Settings s = config.settings();
@@ -1730,7 +1735,8 @@ public final class ProgressionModule implements Module {
         }
         int myStage = ++stage;
         long delay = 60;
-        for (String line : s.victoryMessages()) {
+        // aucun nom gravé (victoire simulée sans offrande ni joueur en jeu) : le récit ne parle pas des noms gravés
+        for (String line : s.victoryStory(list.isEmpty())) {
             later(delay, () -> {
                 if (stageStill(myStage) && plugin.state().isVictory()) {
                     Bukkit.getServer().sendMessage(Msg.mm(line));
@@ -1753,25 +1759,45 @@ public final class ProgressionModule implements Module {
     }
 
     /**
+     * Pourquoi aucun nom n'est gravé (réponse de « leqg victoire » et console) : seulement possible avec une victoire
+     * simulée sur une partie sans offrande, quand les seuls connectés sont des spectateurs (ou que personne ne l'est).
+     */
+    static final String NO_HERO_REASON = "personne n'a fait d'offrande et aucun joueur n'est en jeu"
+            + " (les spectateurs ne comptent pas)";
+
+    /** Un joueur présent à la victoire, dans l'End ou simplement connecté : son pseudo, et s'il est spectateur. */
+    record Present(String name, boolean spectator) {
+        static Present of(Player p) {
+            return new Present(p.getName(), p.getGameMode() == org.bukkit.GameMode.SPECTATOR);
+        }
+    }
+
+    /**
      * Les héros gravés au Hall à la victoire : ceux qui ont fait des offrandes au Cœur (classement) puis les joueurs
      * présents dans l'End, sans doublon. Si la liste est vide (« leqg victoire » sur une partie sans offrande, personne
-     * dans l'End), les joueurs connectés qui ne sont pas spectateurs ; et sans eux, aucun nom.
+     * dans l'End), les joueurs connectés ; et sans eux, aucun nom. Un spectateur (l'admin qui regarde le combat) ne
+     * compte jamais, ni dans l'End ni parmi les connectés ; celui qui a fait des offrandes reste un héros.
      */
-    static List<String> victoryHeroes(List<String> fighters, List<String> onlinePlaying) {
+    static List<String> victoryHeroes(List<String> offered, List<Present> inEnd, List<Present> online) {
         LinkedHashSet<String> heroes = new LinkedHashSet<>();
-        for (String n : fighters) {
+        for (String n : offered) {
             if (n != null && !n.isBlank()) {
                 heroes.add(n);
             }
         }
+        addPlaying(heroes, inEnd);
         if (heroes.isEmpty()) {
-            for (String n : onlinePlaying) {
-                if (n != null && !n.isBlank()) {
-                    heroes.add(n);
-                }
-            }
+            addPlaying(heroes, online);
         }
         return new ArrayList<>(heroes);
+    }
+
+    private static void addPlaying(Set<String> heroes, List<Present> present) {
+        for (Present p : present) {
+            if (p != null && !p.spectator() && p.name() != null && !p.name().isBlank()) {
+                heroes.add(p.name());
+            }
+        }
     }
 
     /** Annule la victoire (admin) : la Brume revient. Les effets des autres modules ne sont pas annulés. */
@@ -1813,7 +1839,8 @@ public final class ProgressionModule implements Module {
 
     /**
      * Au moment de la victoire, les héros sont dans l'End : une gerbe de fusées autour de chacun d'eux,
-     * puis le grand feu d'artifice du Sanctuaire dès que quelqu'un y revient (ou tout de suite s'il y a du monde).
+     * puis le grand feu d'artifice du Sanctuaire dès que l'un d'eux y revient (ou tout de suite s'il y a du monde).
+     * Un spectateur dans l'End n'est pas un héros ({@link #victoryHeroes}) : ni fusées ni retour attendu pour lui.
      */
     private void celebrate(int total) {
         int myStage = stage;
@@ -1824,6 +1851,9 @@ public final class ProgressionModule implements Module {
                 continue;
             }
             for (Player p : w.getPlayers()) {
+                if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+                    continue;
+                }
                 returningHeroes.add(p.getUniqueId());
                 for (int i = 0; i < 8; i++) {
                     final int k = n++;
@@ -1968,41 +1998,77 @@ public final class ProgressionModule implements Module {
             barName = Msg.mm("<" + color + ">Chapitre <roman> · <name></" + color + "> <dark_gray>—</dark_gray> <white><step></white> <gray><pct> %", r);
         }
 
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.empty());
-        lines.add(Msg.mm("<gray>Chapitre <white><roman></white> · <" + color + "><name>", r));
-        lines.add(Msg.mm("<yellow>✦ Lueurs : <white><lueurs>", r));
-        if (victory) {
-            lines.add(Msg.mm("<gold>❖ Valbrume libérée !"));
-        } else if (reset) {
-            lines.add(Msg.mm("<gray>❖ En attente du redémarrage"));
-        } else if (current != null && current.isRite()) {
-            lines.add(Msg.mm("<light_purple>❖ Rite : <white><pct> %", r));
-        } else if (ch.quota() <= 0) {
-            lines.add(Msg.mm("<light_purple>❖ Bonus : <white><pct> %", r));
+        List<Component> lines;
+        Component header;
+        Component footer;
+        if (reset) {
+            // le chapitre, les Lueurs et les chunks sont déjà ceux de la NOUVELLE partie (à zéro), alors que l'ancien
+            // monde, son Sanctuaire et ses chunks libérés sont toujours là : le tableau et la liste n'en montrent rien
+            lines = resetSidebarLines(Bukkit.getOnlinePlayers().size());
+            header = resetTabHeader();
+            footer = resetTabFooter();
         } else {
-            lines.add(Msg.mm("<light_purple>❖ <step> · <white><pct> %", r));
-        }
-        lines.add(Msg.mm("<aqua>☁ Chunks libérés : <white><chunks>", r));
-        lines.add(Msg.mm("<green>☺ En ligne : <white><online>", r));
-        if (!victory && chapter >= GameState.MAX_CHAPTER && ch.objective() != null) {
-            lines.add(Msg.mm("<dark_purple>☠ Vaincre l'Ombre Ailée"));
-        }
-        lines.add(Component.text(" "));
-        lines.add(Msg.mm("<dark_gray>/coeur · /journal · /hud"));
+            lines = new ArrayList<>();
+            lines.add(Component.empty());
+            lines.add(Msg.mm("<gray>Chapitre <white><roman></white> · <" + color + "><name>", r));
+            lines.add(Msg.mm("<yellow>✦ Lueurs : <white><lueurs>", r));
+            if (victory) {
+                lines.add(Msg.mm("<gold>❖ Valbrume libérée !"));
+            } else if (current != null && current.isRite()) {
+                lines.add(Msg.mm("<light_purple>❖ Rite : <white><pct> %", r));
+            } else if (ch.quota() <= 0) {
+                lines.add(Msg.mm("<light_purple>❖ Bonus : <white><pct> %", r));
+            } else {
+                lines.add(Msg.mm("<light_purple>❖ <step> · <white><pct> %", r));
+            }
+            lines.add(Msg.mm("<aqua>☁ Chunks libérés : <white><chunks>", r));
+            lines.add(Msg.mm("<green>☺ En ligne : <white><online>", r));
+            if (!victory && chapter >= GameState.MAX_CHAPTER && ch.objective() != null) {
+                lines.add(Msg.mm("<dark_purple>☠ Vaincre l'Ombre Ailée"));
+            }
+            lines.add(Component.text(" "));
+            lines.add(Msg.mm(SIDEBAR_HELP));
 
-        Component header = Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG — La Brume</bold></gradient>\n<gray>Chapitre <roman> · <"
-                + color + "><name></" + color + ">\n", r);
-        Component footer = Msg.mm("\n<yellow>✦ <lueurs> " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
-                + "</yellow> <dark_gray>·</dark_gray> <aqua><chunks> "
-                + TextUtil.plural(plugin.brume().unlockedCount(), "chunk libéré", "chunks libérés") + "</aqua> "
-                + "<dark_gray>·</dark_gray> " + (victory ? "<gold>Valbrume libérée</gold>"
-                : reset ? "<gray>Partie remise à zéro</gray>" : "<light_purple><step> · <pct> %</light_purple>")
-                + "\n<dark_gray>/journal · /coeur · /classement · /brume · /hud</dark_gray>\n", r);
+            header = Msg.mm("\n" + TAB_TITLE + "\n<gray>Chapitre <roman> · <" + color + "><name></" + color + ">\n", r);
+            footer = Msg.mm("\n<yellow>✦ <lueurs> " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
+                    + "</yellow> <dark_gray>·</dark_gray> <aqua><chunks> "
+                    + TextUtil.plural(plugin.brume().unlockedCount(), "chunk libéré", "chunks libérés") + "</aqua> "
+                    + "<dark_gray>·</dark_gray> " + (victory ? "<gold>Valbrume libérée</gold>"
+                    : "<light_purple><step> · <pct> %</light_purple>")
+                    + "\n" + TAB_HELP + "\n", r);
+        }
 
         hud.apply(new Hud.Model(barName, (float) progress, victory ? BossBar.Color.YELLOW : ch.barColor(),
                 Msg.mm(config.settings().sidebarTitle()), lines, header, footer), Bukkit.getOnlinePlayers());
         displays.update(coeurDisplayText(r, progress, color, victory, ch), hallText());
+    }
+
+    /** Titre de la liste des joueurs (Tab), et les commandes rappelées en bas du tableau et de la liste. */
+    private static final String TAB_TITLE = "<gradient:#8ec5fc:#e0c3fc><bold>LEQG — La Brume</bold></gradient>";
+    private static final String SIDEBAR_HELP = "<dark_gray>/coeur · /journal · /hud";
+    private static final String TAB_HELP = "<dark_gray>/journal · /coeur · /classement · /brume · /hud</dark_gray>";
+
+    /**
+     * Le tableau latéral entre « leqg reset confirmer » et le redémarrage : ni chapitre, ni Lueurs, ni chunks libérés
+     * (ceux de la nouvelle partie, encore à zéro), seulement la remise à zéro, les joueurs en ligne et les commandes.
+     */
+    static List<Component> resetSidebarLines(int online) {
+        return List.of(Component.empty(),
+                Msg.mm("<gray>❖ Partie remise à zéro"),
+                Msg.mm("<white>Nouvelle partie au redémarrage"),
+                Msg.mm("<green>☺ En ligne : <white><online>", Msg.p("online", online)),
+                Component.text(" "),
+                Msg.mm(SIDEBAR_HELP));
+    }
+
+    /** En-tête de la liste des joueurs pendant une remise à zéro en attente (sans le chapitre de la nouvelle partie). */
+    static Component resetTabHeader() {
+        return Msg.mm("\n" + TAB_TITLE + "\n<gray>Partie remise à zéro\n");
+    }
+
+    /** Pied de la liste des joueurs pendant une remise à zéro en attente (sans Lueurs ni chunks). */
+    static Component resetTabFooter() {
+        return Msg.mm("\n<white>Une toute nouvelle aventure commence au redémarrage du serveur</white>\n" + TAB_HELP + "\n");
     }
 
     private Component coeurDisplayText(net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[] r, double progress,
@@ -2241,20 +2307,29 @@ public final class ProgressionModule implements Module {
         });
     }
 
+    /** Première page du journal entre « leqg reset confirmer » et le redémarrage (à la place du chapitre et des chiffres). */
+    static final String RESET_JOURNAL_PAGE = "<dark_purple><bold>Journal des\nÉveillés</bold></dark_purple>\n\n"
+            + "<black>Partie remise à zéro.</black>\n\n<dark_gray>Une toute nouvelle aventure commence au redémarrage du"
+            + " serveur.</dark_gray>\n\n<gray><i>Tenu par Elya l'Oracle</i></gray>";
+
     /** Ouvre le journal (livre) : pages des chapitres atteints. */
     void openJournal(Player p) {
         GameState st = plugin.state();
         int chapter = st.getChapter();
         List<Component> pages = new ArrayList<>();
-        // après la victoire (ou pendant une remise à zéro), l'offrande en mémoire n'a plus de sens : pas de pourcentage
-        String step = st.isVictory() ? "<dark_purple>Valbrume est libérée !</dark_purple>"
-                : resetPending() ? "Partie remise à zéro" : "<step> : <black><pct> %</black>";
-        pages.add(Msg.mm("<dark_purple><bold>Journal des\nÉveillés</bold></dark_purple>\n\n<black>Chapitre actuel :</black>\n"
-                        + "<dark_blue><roman> — <name></dark_blue>\n\n<dark_gray>Lueurs : <black><l></black>\nChunks libérés : <black><c></black>\n"
-                        + step + "</dark_gray>\n\n<gray><i>Tenu par Elya l'Oracle</i></gray>",
-                Msg.p("roman", roman(chapter)), Msg.p("name", chapterName(chapter)), Msg.p("l", st.getLueurs()),
-                Msg.p("c", plugin.brume().unlockedCount()), Msg.p("step", stepLabel()),
-                Msg.p("pct", TextUtil.percent(currentOfferingProgress()))));
+        if (resetPending()) {
+            // chapitre, Lueurs et chunks sont déjà ceux de la nouvelle partie (à zéro) : comme le tableau, on n'en dit rien
+            pages.add(Msg.mm(RESET_JOURNAL_PAGE));
+        } else {
+            // après la victoire, l'offrande en mémoire n'a plus de sens : pas de pourcentage
+            String step = st.isVictory() ? "<dark_purple>Valbrume est libérée !</dark_purple>" : "<step> : <black><pct> %</black>";
+            pages.add(Msg.mm("<dark_purple><bold>Journal des\nÉveillés</bold></dark_purple>\n\n<black>Chapitre actuel :</black>\n"
+                            + "<dark_blue><roman> — <name></dark_blue>\n\n<dark_gray>Lueurs : <black><l></black>\nChunks libérés : <black><c></black>\n"
+                            + step + "</dark_gray>\n\n<gray><i>Tenu par Elya l'Oracle</i></gray>",
+                    Msg.p("roman", roman(chapter)), Msg.p("name", chapterName(chapter)), Msg.p("l", st.getLueurs()),
+                    Msg.p("c", plugin.brume().unlockedCount()), Msg.p("step", stepLabel()),
+                    Msg.p("pct", TextUtil.percent(currentOfferingProgress()))));
+        }
         for (int n = GameState.MIN_CHAPTER; n <= chapter; n++) {
             for (String page : config.chapter(n).journal()) {
                 pages.add(Msg.mm(page));
@@ -2268,10 +2343,20 @@ public final class ProgressionModule implements Module {
         p.playSound(p, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1f);
     }
 
+    /** /classement entre « leqg reset confirmer » et le redémarrage. */
+    static final String RESET_LEADERBOARD = " <gray>Partie remise à zéro : le classement repart de zéro avec la"
+            + " nouvelle partie, qui commence au redémarrage du serveur.";
+
     /** Classement des contributions (chat, lisible aussi en console). */
     void sendLeaderboard(org.bukkit.command.CommandSender to) {
         List<Map.Entry<String, Integer>> top = plugin.state().leaderboard();
         plugin.msg().send(to, "<gold><bold>Classement des Éveillés</bold></gold> <dark_gray>(points de contribution au Cœur)");
+        if (resetPending()) {
+            // les contributions sont déjà celles de la nouvelle partie (aucune) : pas de « À toi de jouer ! » au Cœur
+            // qui sommeille
+            plugin.msg().raw(to, RESET_LEADERBOARD);
+            return;
+        }
         if (top.isEmpty()) {
             plugin.msg().raw(to, " <gray><i>Personne n'a encore rien offert au Cœur. À toi de jouer !");
             return;

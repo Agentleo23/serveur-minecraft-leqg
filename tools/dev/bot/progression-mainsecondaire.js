@@ -214,7 +214,7 @@ function rerollUntil (pred, tries = 60) {
     let l4 = line('SHIELD');
     check('« Déposer » laisse le bouclier neuf de la main secondaire', l4.done === 0 && offHand(bot).name === 'shield',
       `${l4.done}/${l4.req}, main secondaire ${JSON.stringify(offHand(bot))} ; ${last(bot)}`);
-    check('message : l\'équipement reste, clic sur sa ligne pour l\'offrir', bot.inbox.some((x) => /Ton équipement en main secondaire/.test(x) &&
+    check('message : ce que tu tiens en main secondaire reste, clic sur sa ligne pour l\'offrir', bot.inbox.some((x) => /Ce que tu tiens en main secondaire/.test(x) &&
       /Shield|Bouclier/.test(x) && /clique sur sa ligne/.test(x)), last(bot));
     check('pas de « Tu n\'as rien sur toi » (il a bien un bouclier)', !bot.inbox.some((x) => /Tu n'as rien sur toi/.test(x)), last(bot));
     w = await openCoeur(bot, coeur);

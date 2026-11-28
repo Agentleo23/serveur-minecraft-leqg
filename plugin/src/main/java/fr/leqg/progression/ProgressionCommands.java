@@ -73,7 +73,7 @@ final class ProgressionCommands {
                 List<String> heroes = plugin.state().getHeroes();
                 plugin.msg().send(sender, heroes.isEmpty()
                                 ? "<green>Victoire déclenchée : la Brume se dissipe.</green> <gray>Aucun nom gravé au Hall des"
-                                + " héros : personne n'a fait d'offrande et personne n'est connecté."
+                                + " héros : " + ProgressionModule.NO_HERO_REASON + "."
                                 : "<green>Victoire déclenchée : la Brume se dissipe.</green> <gray><g> au Hall des héros :"
                                 + " <white><names>",
                         Msg.p("g", heroes.size() >= 2 ? "Gravés" : "Gravé"), Msg.p("names", String.join(", ", heroes)));

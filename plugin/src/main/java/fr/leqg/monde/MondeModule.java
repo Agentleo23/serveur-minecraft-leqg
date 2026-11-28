@@ -377,7 +377,8 @@ public final class MondeModule implements Module, Listener {
         // (« leqg reset confirmer » remet aussi la victoire à faux : la suite se tait)
         BooleanSupplier still = () -> dialogues.isMoment(moment) && plugin.state().isVictory()
                 && !plugin.state().isResetPending();
-        long t = Narration.victoryNarrationEnd(Narration.victoryMessages(chapitres)) + npcConfig.reactionDelayTicks();
+        long t = Narration.victoryNarrationEnd(Narration.victoryMessages(chapitres, event.getHeroes().isEmpty()))
+                + npcConfig.reactionDelayTicks();
         long reveal = chests.victoryRevealTicks(dialogues.reactionStep());
         if (reveal > 0) {
             Bukkit.getScheduler().runTaskLater(plugin, safe("pages d'Aldric à la victoire", () -> {

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -47,5 +48,40 @@ class NarrationTest {
         assertEquals(y.getStringList("reglages.victoire.messages").size(), Narration.victoryMessages(y));
         assertEquals(0, Narration.introLines(new YamlConfiguration(), 2));
         assertEquals(0, Narration.victoryMessages(new YamlConfiguration()));
+    }
+
+    /**
+     * Sans aucun héros gravé, le module progression raconte « messages-sans-heros » (s'il en a), sinon « messages » :
+     * les Gardiens attendent la fin de ce récit-là.
+     */
+    @Test
+    void victoryWithoutHeroesCountsTheStoryReallyTold() throws Exception {
+        YamlConfiguration shipped = new YamlConfiguration();
+        try (var in = NarrationTest.class.getClassLoader().getResourceAsStream("chapitres.yml")) {
+            assertNotNull(in);
+            shipped.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+        assertEquals(shipped.getStringList("reglages.victoire.messages-sans-heros").size(),
+                Narration.victoryMessages(shipped, true));
+        assertEquals(Narration.victoryMessages(shipped), Narration.victoryMessages(shipped, false));
+
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("reglages.victoire.messages", List.of("a", "b", "c"));
+        assertEquals(3, Narration.victoryMessages(y, true), "clé absente (fichier modifié avant son ajout) : « messages »");
+        y.set("reglages.victoire.messages-sans-heros", List.of());
+        assertEquals(3, Narration.victoryMessages(y, true), "liste vide : « messages »");
+        y.set("reglages.victoire.messages-sans-heros", List.of("a", "b", "c", "d", "e"));
+        assertEquals(5, Narration.victoryMessages(y, true));
+        assertEquals(3, Narration.victoryMessages(y, false), "avec des héros : toujours « messages »");
+        y.set("reglages.victoire.messages-sans-heros", "une seule ligne");
+        assertEquals(1, Narration.victoryMessages(y, true), "une ligne seule, comme ChaptersConfig la raconte");
+        y.set("reglages.victoire.messages-sans-heros", 12);
+        assertEquals(3, Narration.victoryMessages(y, true), "ni liste ni texte : ignorée, comme ChaptersConfig");
+
+        // valeur seulement dans les valeurs par défaut (le jar) : le fichier de l'admin ne l'a pas, on raconte « messages »
+        YamlConfiguration admin = new YamlConfiguration();
+        admin.set("reglages.victoire.messages", List.of("x"));
+        admin.setDefaults(shipped);
+        assertEquals(1, Narration.victoryMessages(admin, true));
     }
 }

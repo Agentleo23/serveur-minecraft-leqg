@@ -53,4 +53,21 @@ public final class Narration {
     public static int victoryMessages(ConfigurationSection chapitres) {
         return chapitres.getStringList("reglages.victoire.messages").size();
     }
+
+    /**
+     * Idem, pour le récit que raconte vraiment le module progression : sans aucun héros gravé, celui de
+     * « messages-sans-heros » s'il en a dans le fichier (lu comme {@code ChaptersConfig} : une ligne seule compte pour
+     * une), sinon celui de « messages ».
+     */
+    public static int victoryMessages(ConfigurationSection chapitres, boolean noHero) {
+        String key = "reglages.victoire.messages-sans-heros";
+        if (noHero && chapitres.isSet(key)) {
+            int n = chapitres.isList(key) ? chapitres.getStringList(key).size()
+                    : chapitres.get(key) instanceof String s && !s.isBlank() ? 1 : 0;
+            if (n > 0) {
+                return n;
+            }
+        }
+        return victoryMessages(chapitres);
+    }
 }

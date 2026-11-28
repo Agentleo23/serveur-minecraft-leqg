@@ -162,6 +162,50 @@ class ChaptersConfigTest {
         assertWarned(warnings, "reglages.offrandes.premieres-sans-biome", "hors limites");
     }
 
+    /**
+     * Récit de la victoire sans aucun nom gravé (victoire simulée sans offrande ni joueur en jeu) :
+     * « messages-sans-heros », et « messages » s'il est absent ou vide (chapitres.yml modifié avant son ajout).
+     */
+    @Test
+    void victoryStoryWithoutHeroes() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        ChaptersConfig.Settings s = ChaptersConfig.load(shipped(), warnings::add, sp -> true, m -> true).settings();
+        assertTrue(warnings.isEmpty(), warnings.toString());
+        assertEquals(3, s.victoryMessages().size());
+        assertEquals(3, s.victoryMessagesNoHero().size());
+        assertEquals(s.victoryMessages(), s.victoryStory(false), "avec des héros : le récit habituel");
+        assertEquals(s.victoryMessagesNoHero(), s.victoryStory(true), "sans héros : l'autre récit");
+        assertTrue(s.victoryStory(false).getLast().contains("Vos noms sont gravés"));
+        assertFalse(String.join("\n", s.victoryStory(true)).contains("gravé"), "sans héros, Elya ne parle pas de noms gravés");
+
+        // fichier modifié avant l'ajout de la clé : le récit habituel, sans avertissement
+        YamlConfiguration old = shipped();
+        old.set("reglages.victoire.messages-sans-heros", null);
+        warnings.clear();
+        ChaptersConfig.Settings o = ChaptersConfig.load(old, warnings::add, sp -> true, m -> true).settings();
+        assertTrue(o.victoryMessagesNoHero().isEmpty());
+        assertEquals(o.victoryMessages(), o.victoryStory(true));
+        assertTrue(warnings.isEmpty(), warnings.toString());
+
+        // liste vide : idem
+        old.set("reglages.victoire.messages-sans-heros", List.of());
+        assertEquals(o.victoryMessages(), ChaptersConfig.load(old, w -> { }, sp -> true, m -> true).settings().victoryStory(true));
+
+        // une seule ligne au lieu d'une liste : gardée, avec un avertissement qui nomme la clé
+        old.set("reglages.victoire.messages-sans-heros", "Valbrume respire.");
+        warnings.clear();
+        ChaptersConfig.Settings one = ChaptersConfig.load(old, warnings::add, sp -> true, m -> true).settings();
+        assertEquals(List.of("Valbrume respire."), one.victoryStory(true));
+        assertWarned(warnings, "reglages.victoire.messages-sans-heros", "liste");
+
+        // une section ou un nombre : ignoré (récit habituel), avec un avertissement
+        old.set("reglages.victoire.messages-sans-heros", 12);
+        warnings.clear();
+        ChaptersConfig.Settings bad = ChaptersConfig.load(old, warnings::add, sp -> true, m -> true).settings();
+        assertEquals(bad.victoryMessages(), bad.victoryStory(true));
+        assertWarned(warnings, "reglages.victoire.messages-sans-heros", "liste");
+    }
+
     @Test
     void ritesAlreadyDoneDependOnTheChapterAndTheVictory() throws Exception {
         ChaptersConfig cfg = ChaptersConfig.load(shipped(), w -> { }, s -> true, m -> true);
