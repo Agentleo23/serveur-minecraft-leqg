@@ -22,6 +22,14 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `noyau-commandes.js` (`PORT`, `RCON`, `BOT`) : `/lq` et `/leqg aide` d'un joueur sans permission (« Tu n'as pas
     la permission. » et ses commandes), aide complète pour un op, `leqg diag xyz` (« Section inconnue »), en jeu et
     par RCON.
+  - `noyau-mises-a-jour.js <phase>` (`PORT`, `RCON`, `SERVER_DIR=<dossier>`, `STATE=<fichier>` ; phases dans l'ordre de
+    l'en-tête, qui dit quand arrêter ou relancer le serveur : `modifier`, `apres`, `redemarrage`, `adopter`,
+    `jar <plugin.jar> <sortie.jar>`, `modifier2`, `nouvelle`) : mise à jour des `plugins/LEQG/*.yml` par un nouveau
+    plugin. Partir d'un monde neuf avec l'ancien plugin (`git show 8185b7a:dist/leqg-server-pack.zip`). Vérifie :
+    fichier jamais modifié mis à jour (copie dans `anciens/`, nouvelle transparence reçue par un bot) ; fichier modifié
+    intact, avec son modèle dans `modeles/` et le ⚠ de `leqg diag config` ; rien de plus au redémarrage suivant ;
+    adoption par suppression + `leqg reload` ; avec un plugin plus récent, fichier suivi mis à jour et ⚠ « version plus
+    récente » pour le fichier modifié.
 - **Progression** (tous avec `PORT`, `RCON`, sauf `coeur.js`)
   - `coeur.js <port> <pseudo> <x> <y> <z> [actions…]` : clic droit sur le Cœur (x y z = bloc du Cœur), lecture du
     menu, puis les actions `clic:<case>`, `attendre:<ms>`, `fermer`, `ouvrir`.
@@ -32,22 +40,38 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `progression-donnees.js` : objets qui portent toujours des données (livre enchanté, potions, carte, fusée…) :
     le Cœur les juge-t-il « personnels » ? (`leqg debug progression on`).
   - `progression-reset.js avant|apres` (`STATE=<fichier>` ; redémarrer entre les deux) : remise à zéro depuis le
-    chapitre 5 et reconstruction sur place. `avant` vérifie aussi que l'ancien Sanctuaire reste protégé jusqu'au
-    redémarrage : menu « Le Cœur sommeille », dépôt refusé, aucune bûche prise, bloc cassé ou posé et œil dans le
-    Sceau refusés, affichages et Gardiens toujours là. Seuls les affichages et les Gardiens de LEQG sont comptés
-    (étiquette `leqg:role`), pas l'hologramme d'une tombe GravesX.
+    chapitre 5 et reconstruction sur place. `avant` accomplit d'abord le Rite IV pendant l'absence d'un joueur connu,
+    puis vérifie que l'ancien Sanctuaire reste protégé jusqu'au redémarrage (menu « Le Cœur sommeille », dépôt refusé,
+    aucune bûche prise, bloc cassé ou posé et œil dans le Sceau refusés, affichages et Gardiens toujours là), que
+    `leqg diag progression` dit en une ligne ce qui est abandonné (ni ancienne offrande, ni compteurs, ni récompenses
+    promises, ni commande refusée), que `leqg requete info` ne liste plus l'ancienne offrande et que le Hall annonce la
+    nouvelle aventure au lieu d'inviter à offrir ; `apres` : offrande 1/8, compteurs à zéro, plus de récompense mise de
+    côté, Hall de la nouvelle partie. Seuls les affichages et les Gardiens de LEQG sont comptés (étiquette `leqg:role`),
+    pas l'hologramme d'une tombe GravesX.
   - `progression-recit-reset.js chapitre|rite|victoire|arrivee` (`PORT`, `RCON` ; une phase par démarrage,
     redémarrer le serveur entre deux) : une remise à zéro pendant une mise en scène. Après « La partie vient d'être
     remise à zéro par l'admin », plus rien de l'ancienne partie n'est raconté : ni récit, ni offrande, ni Rite, ni
     victoire, ni réaction des Gardiens, ni accueil d'un nouveau venu.
+    Phase `victoire` : la réponse de `leqg victoire` donne les héros gravés, et le Hall les garde jusqu'au redémarrage
+    en annonçant la nouvelle aventure.
   - `progression-arrivee.js [redemarrage]` (monde neuf : récit de l'Éveil au tout premier passage, après la
     transparence et l'accueil, une ligne toutes les 3 s, rien au retour ; un nouveau venu au chapitre III reçoit une
     seule fois sa part des Rites I et II, à ses pieds si son inventaire est plein, et la part des 4 Rites après la
     victoire ; phase `redemarrage` après un redémarrage : rien de plus ; `SERVER_LOG=<dossier>/server.log` vérifie
     aussi le journal).
+  - `progression-reapparition.js [rapide|aussitot|reparti|lent|tout|arret-avant|arret-apres]`
+    (`SERVER_LOG=<dossier>/server.log` facultatif ; un Rite par scénario, monde neuf ; `tout` = rapide, aussitot,
+    reparti, lent, environ 8 min) : un joueur tué quitte depuis l'écran de mort, un Rite est accompli pendant son
+    absence, il revient sur l'écran de mort. Sa part n'arrive qu'à sa réapparition (`rapide` : au bout de 10 s ;
+    `lent` : 3 min 30, au-delà des nouveaux essais), environ 1 s après, une seule fois, avec « Pendant ton absence… »,
+    ou à l'heure prévue de la remise s'il réapparaît avant (`aussitot`, après la transparence et l'accueil) ; rien n'est
+    perdu s'il repart encore (`reparti`) ou si le serveur s'arrête (`arret-avant` envoie `stop` pendant qu'il attend ;
+    redémarrer, puis `arret-apres`) ; rien de plus ensuite (10 s après, nouvelle mort, reconnexion). Même règle en test
+    unitaire : `RespawnDeliveryTest`.
   - `progression-mainsecondaire.js` : main secondaire comptée et prise après l'inventaire par « Déposer » et par une
     livraison à Elya ; talkie, objet renommé, bouclier usé, pomme dorée sur une ligne « au choix » et armure jamais
-    pris.
+    pris ; un bouclier neuf tenu en main secondaire (ligne de boucliers) est laissé par « Déposer », qui le dit (« Ton
+    équipement en main secondaire… »), puis pris par un clic sur sa ligne.
   - `progression-premieres.js` : aucun objet `selon-biome` dans les offrandes 1/8 et 2/8 du chapitre I, relances
     admin et joueur comprises ; ils reviennent à 3/8.
   - `progression-sommeil.js` : 3 bots ; à 33 %, 1 dormeur fait lever le jour ; témoin à 34 % : non.
@@ -103,15 +127,30 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     zone libre, au bord sud d'un chunk ; chapitre 2 ou plus) : un minerai posé, poussé ou tiré par un piston, même
     dans le chunk voisin, ne compte pas pour une quête « miner ».
   - `monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]` (`SERVER_LOG` facultatif ; irréversible : à lancer
-    en dernier, sur un monde à part) : après la victoire, plus de Nuit de Brume, quêtes d'avant remplacées, Gardiens
-    et Orvin sans Brume présente.
-  - `monde-remise-a-zero.js avant|apres` (`PORT`, `RCON`, `STATE=<fichier>` ; monde neuf, redémarrer entre les
-    deux) : `avant` passe au chapitre II, pose un Coffre de Brume, donne une chasse à Sila, une livraison à Bram et
-    une quête de coffres à Elya, les fait avancer, puis « leqg reset confirmer » : le coffre s'ouvre comme un coffre
-    ordinaire (butin là, ni annonce, ni page, ni quête), un zombie abattu et une livraison accroupi ne comptent plus
-    (rien n'est pris, « …les quêtes reprendront après le redémarrage du serveur. »), les sous-commandes du monde qui
-    changeraient la partie sont refusées (aussi `/leqg coffre ici` en jeu), les consultations répondent ; `apres` :
-    `leqg diag` sans problème, quêtes, coffres et pages repartis de zéro, Sanctuaire au même endroit, sans doublon.
+    en dernier, sur un monde à part) : après la victoire, plus de Nuit de Brume, quêtes d'avant remplacées
+    (`leqg quete liste` les marque « avant la victoire seulement », sans ✔), Gardiens et Orvin sans Brume présente.
+  - `monde-remise-a-zero.js avant|apres` (`PORT`, `RCON`, `STATE=<fichier>`, `SERVER_DIR=<dossier>` conseillé ; monde
+    neuf, redémarrer entre les deux) : `avant` passe au chapitre II, pose deux Coffres de Brume (A et B), donne une
+    chasse à Sila, une livraison à Bram et une quête de coffres à Elya, les fait avancer, puis le bot tape `/lueur` et,
+    d'une seule connexion RCON, `leqg brume liberer <cx> <cz>` suivi de « leqg reset confirmer » : après l'annonce de la
+    remise à zéro, ni « La Brume recule… » ni Coffre de Brume posé ou annoncé, et le contour de `/lueur` s'éteint. Le
+    coffre A s'ouvre comme un coffre ordinaire (butin là, ni annonce, ni page, ni quête) et le devient aussitôt (plus
+    d'étincelles, une trémie le vide, il se casse) ; B, jamais ouvert, garde ses étincelles et refuse encore de se
+    casser (« Ce coffre garde encore son secret… »). Un zombie abattu et une livraison accroupi ne comptent plus (rien
+    n'est pris), Bram, `/quetes` et le bouton [Quête] de Sila répondent « …les quêtes reprendront après le redémarrage
+    du serveur. » sans barre d'avancement, les sous-commandes du monde qui changeraient la partie sont refusées (aussi
+    `/leqg coffre ici` en jeu), les consultations répondent et rappellent la remise à zéro, et `leqg pnj liste` ne dit
+    jamais « Sanctuaire non construit » (le bot parti : « à l'ancien Sanctuaire jusqu'au redémarrage »). Avec
+    `SERVER_DIR`, coffres.yml (un coffre à chaque libération) et evenements.yml (une Nuit de Brume chaque soir dès le
+    chapitre 1) sont réglés juste avant la remise à zéro puis remis tels quels : ni coffre ni Nuit de Brume pendant la
+    remise à zéro. `apres` : `leqg diag` sans problème (un avertissement de TPS du banc toléré), quêtes, coffres et
+    pages repartis de zéro, `/quetes` et les consultations sans remise à zéro, le coffre B se casse comme un coffre
+    ordinaire, Sanctuaire au même endroit, sans doublon.
+  - `monde-coffre-ouverture.js` (`PORT`, `RCON`, `BOT`, `SERVER_DIR=<dossier>` facultatif ; hors remise à zéro, avant la
+    victoire) : première ouverture de deux Coffres de Brume pour la quête « elya-souvenirs-enfouis » : étincelles tant
+    qu'ils sont fermés, annonce, barre d'action et quête qui avancent, `leqg coffre liste`, puis plus d'étincelles et le
+    coffre se casse ; au deuxième, « Quête accomplie ! » puis « Elya propose une nouvelle quête ». Avec `SERVER_DIR`
+    (coffres.yml réglé puis remis), pages d'Aldric n°1 et n°2 et « Une Lueur s'échappe du coffre » à chaque fois.
   - `monde-repl.js <port> <dossier-de-travail> [pseudo]` : bot pilotable (instruction lue dans
     `<dossier>/<pseudo>.cmd`, tout ce qu'il reçoit écrit dans `<dossier>/<pseudo>.log`), sans verdict.
 - **Chat et vocal**
@@ -150,18 +189,32 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     par la liste blanche puis `whitelist add`, Simple Voice Chat en français, mort → tombe GravesX : messages du
     chat, menu `/graves`, boussole, hologramme lu par le bot et par RCON, récupération accroupi + clic droit, objets
     et expérience rendus ; aucun « (e) », « (s) », « ✘ » ni « 12.5x » ; `--sans-liste-blanche` sur le banc lancé avec
-    `--prod`). Le bot est tué par un squelette et réapparaît un instant après, comme un vrai joueur : ni cause de
-    mort ni « Skeleton » sur la tombe, avis de décès signé « Valbrume ».
+    `--prod`). Le bot meurt sur un sol libre à plus de 18 blocs du spawn, loin de toute tombe, tué par un squelette, et
+    réapparaît un instant après, comme un vrai joueur : sa boussole est cherchée dès la réapparition (GravesX la retire
+    dès qu'on change de bloc à moins de 15 blocs de la tombe). Ni cause de mort ni « Skeleton » sur la tombe, avis de
+    décès signé « Valbrume », sans « Objets : 0 » ni « Expérience : 0 ».
   - `deploiement-docker-test.js <port> <rcon> <mdp> <x> <y> <z> [charge-bots] [charge-secondes]` (dans le conteneur
     Docker : inconnu refusé, op non inscrit accepté, joueur inscrit non op qui ouvre le Cœur près du spawn ; x y z =
     bloc du Cœur = centre du Sanctuaire + (0, 2, -6) ; la charge facultative mesure la mémoire). Les deux s'arrêtent
     avec « mot de passe RCON refusé » si le mot de passe est faux.
+  - `arret-progres.js <port> <rcon> <dossier-serveur> arret|retour|reload|graves` (banc `--prod` ; `DEUX=1` : deux
+    bots ; redémarrer le serveur entre `arret` et `retour`) : les progrès (advancements) gagnés juste avant `stop`,
+    `leqg reload` (voix.yml inchangé, puis recette du talkie changée) ou `graves reload` sont gardés. Le script vérifie
+    le fichier de progrès après l'arrêt, qu'aucun progrès n'est annoncé de nouveau à la connexion suivante, l'au revoir
+    de LEQG en français à l'arrêt, le talkie fabriqué avec la recette en place, et l'absence de recette de jeton de
+    tombe.
+  - `arret-tombes.js <port> <rcon> [spawn] [champ] [eau] [lave] [air]` (banc `--prod` ; sans argument : tous) : où
+    GravesX pose les tombes avec les réglages du pack. Deux morts sur le même bloc (spawn du Sanctuaire, puis en plein
+    champ) : la seconde va sur un bloc voisin, pas sous le sol. Noyade dans un bassin : à la surface. Lave : au bord de
+    la fosse. Mort 4 blocs en l'air : là où le joueur est mort. Chaque tombe se récupère, et le terrain creusé est
+    rebouché.
   - `smoke.js <port> [pseudo]` : simple connexion d'un bot (`MCV` = version du protocole, 1.20.4 par défaut).
   - `releve.js <port> <pseudo> <cx> <floorY> <cz> <sortie.json> [rayon=18]` : relevé des blocs autour d'un point,
     pour vérifier le Sanctuaire à l'œil.
 - **Bibliothèques** (pas des scénarios) : `brume-lib.js` (bots et RCON, variables `PORT`, `RCON`, `BOT`),
-  `social-lib.js`, `rcon-client.js` (une réponse de plus de 4096 octets n'est lue qu'en partie), `svc-client.js`
-  (faux client Simple Voice Chat).
+  `social-lib.js`, `rcon-client.js` (une réponse de plus de 4096 octets n'est lue qu'en partie), `progression-lib.js`
+  (texte d'un affichage du Sanctuaire, Hall ou Cœur, lu par RCON morceau par morceau : `data get` tronque les longues
+  réponses), `svc-client.js` (faux client Simple Voice Chat).
 
 Variable obligatoire : `LEQG_TEST_CACHE` = dossier contenant `paper.jar` (Paper 26.3 build 263),
 `libraries/` et `mojang-cache/` (copiés d'un premier démarrage, accélère les suivants), `plugins/`
@@ -220,6 +273,12 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
 
 - **Persistance** : `node robustesse-jeu.js <port> <rcon> jouer`, puis arrêt propre et redémarrage → `leqg info`,
   `leqg diag`, `diff` de `data.yml` (seuls les champs `vu:` changent).
+- **Arrêt et rechargements** : dans Paper 26.3, ajouter ou retirer une recette relit depuis le disque les progrès des
+  joueurs connectés. LEQG ne touche plus à la recette du talkie à l'arrêt, et au `leqg reload` seulement si elle a
+  changé (`RecipeSpecTest`), joueurs sauvegardés d'abord. Le pack coupe la recette du jeton de tombe de GravesX.
+  `arret-progres.js arret|retour|reload|graves` le vérifie (arrêt avec deux joueurs, rechargements de LEQG et de
+  GravesX). L'au revoir en français aux joueurs encore connectés à l'arrêt (`message-arret` de config.yml) :
+  `ArretServeurTest`.
 - **Plantage** : `sauvegarde-auto-secondes: 10` dans `plugins/LEQG/config.yml`, puis `robustesse-crash.sh … 5`.
   data.yml est écrit en fichier temporaire, forcé sur le disque, puis renommé ; la version précédente est copiée en
   `data.yml.bak`. Perte maximale = l'intervalle de sauvegarde automatique.
@@ -227,15 +286,21 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   restauration depuis `data.yml.bak` (ERREUR dans la console + avertissement dans `leqg diag partie`), le fichier abîmé
   est gardé en `data.yml.illisible-<date>`. Si les deux sont illisibles : **mode sécurité** (modules arrêtés, rien
   n'est écrit, joueurs non-op refusés avec un message de maintenance).
+  `leqg info` montre alors le Sanctuaire « inconnu (mode sécurité : data.yml n'a pas été lu) », et les sous-commandes
+  `/leqg` des modules arrêtés répondent « Mode sécurité : cette partie de LEQG est arrêtée » au lieu de « Sous-commande
+  inconnue » ; `leqg aide` les liste à part (`SousCommandesDesModulesTest`).
 - **Remise à zéro** : `leqg reset confirmer` → Brume suspendue, progression figée (Lueurs, chapitre, chunks,
-  contributions…) et commandes de progression refusées jusqu'au redémarrage ; au redémarrage, nouvelle partie et
-  Sanctuaire reconstruit à sa place (Sceau fermé, Cœur neuf, pas de PNJ ni d'affichage en double).
-  `progression-reset.js avant|apres` le vérifie. Jusqu'au redémarrage, l'ancien Sanctuaire reste protégé et plus
-  rien de l'ancienne partie n'est raconté : `progression-reset.js avant` et `progression-recit-reset.js` le
+  contributions…) et commandes de progression refusées jusqu'au redémarrage, ainsi que
+  `leqg lueurs donner|retirer|definir` et `leqg cout <x>` ; au redémarrage, nouvelle partie et Sanctuaire reconstruit
+  à sa place (Sceau fermé, Cœur neuf, pas de PNJ ni d'affichage en double).
+  `progression-reset.js avant|apres` le vérifie ; `RemiseEtVictoireTest` vérifie ce que disent alors
+  `leqg diag progression`, `leqg requete info` et le Hall. Jusqu'au redémarrage, l'ancien Sanctuaire reste protégé et
+  plus rien de l'ancienne partie n'est raconté : `progression-reset.js avant` et `progression-recit-reset.js` le
   vérifient. Le Nether reste scellé et sa bordure ne bouge pas jusqu'au redémarrage, puis la nouvelle partie la
-  reprend : `brume-remise-a-zero.js avant|apres` le vérifie. Les quêtes, les Coffres de Brume et les commandes
-  admin du monde (`leqg quete … passer`, `leqg evenement nuit`…) sont figés eux aussi (`MondeCommandsTest`,
-  `monde-remise-a-zero.js avant|apres` en jeu).
+  reprend : `brume-remise-a-zero.js avant|apres` le vérifie. Les quêtes, les Coffres de Brume et les commandes admin du
+  monde (`leqg quete … passer`, `leqg evenement nuit`…) sont figés eux aussi, et ce qui était prévu juste avant (annonce
+  d'un chunk libéré, Coffre de Brume à poser, quête suivante, conversation d'un Gardien, tirage d'une Nuit de Brume) ne
+  vient plus (`MondeCommandsTest`, `RemiseAZeroTest`, `UnlockEffectsTest`, `monde-remise-a-zero.js avant|apres` en jeu).
 - **Sauvegarde et restauration (scripts du pack)** : `python3 -m unittest discover -s scripts/tests -v` lance les
   vrais `server/pack/leqg-sauvegarde.sh` et `leqg-restauration.sh` sur un faux `/data` (variable `LEQG_DATA`,
   réservée aux tests), avec un faux `rcon-cli` et un faux « java » qui réécrit `data.yml` toutes les 20 ms
@@ -247,8 +312,15 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   fichier factice de 1 Go dans `world/` ; restauration lancée ~2 s avant la sauvegarde automatique de LEQG (date de
   `plugins/LEQG/data.yml`), en suivant l'état de java (`grep State /proc/$(pgrep -x java)/status` :
   `T (stopped)` = gelé).
+  Les annonces aux joueurs passent par `tellraw @a` (texte gris, sans « [Rcon] ») : les tests vérifient chaque composant
+  (JSON valide, gris, jamais `say`) et que `suivi-des-modeles.txt`, `anciens/` et `modeles/` sont sauvegardés et
+  restaurés avec la partie. Vérifié aussi sur un banc : le vrai script avec le vrai `rcon-cli` de l'image, et un bot qui
+  lit les annonces. `scripts/tests/test_pack_serveur.py` : ligne « Pack construit le … » de `leqg-pack.txt` (commit,
+  modifications non commitées, hors dépôt git), `scripts/compare-packs.py` et l'étape « Enregistrer dist/ » de « Publier
+  les packs », dans des dépôts git jetables. La même ligne, lue par `leqg diag` et `leqg info` : `PackInfoTest`.
 - **Configs** : `robustesse-config.py … syntaxe|types|supprimer`, puis redémarrage ou `leqg reload`, puis
   `leqg diag config` (état de chaque fichier, ligne de l'erreur) et la console (avertissements par clé).
+  Mises à jour des fichiers par un nouveau plugin : `ConfigUpdatesTest`, et `noyau-mises-a-jour.js` en jeu.
 - **Plugins tiers absents** : `--sans-voicechat`, `--sans-gravesx` → `leqg diag` explique ce qui manque.
 - **Charge** : `LEQG_TEST_XMX=4G start-test-server.sh … --prod`, `node robustesse-jeu.js <port> <rcon> charge 10`,
   et un profil JFR : `jcmd <pid-jvm> JFR.start duration=480s settings=profile filename=charge.jfr`, puis

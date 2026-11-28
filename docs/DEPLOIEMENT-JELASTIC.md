@@ -190,10 +190,10 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    ls /data/plugins
    grep -E "LEQG prêt|Done \(|Voice chat server started" /data/logs/latest.log
    ```
-   `leqg-pack.txt` décrit le pack LEQG installé (version du plugin et empreintes) ; `ls` doit montrer `LEQG.jar`,
-   `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` ; `grep` doit trouver « LEQG prêt », « Done » et
-   « Voice chat server started ». (Pour suivre le journal en direct : `tail -f /data/logs/latest.log`, quitter avec
-   Ctrl+C.)
+   `leqg-pack.txt` décrit le pack LEQG installé (version du plugin, date et commit de construction, empreintes) ;
+   `ls` doit montrer `LEQG.jar`, `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` ; `grep` doit trouver
+   « LEQG prêt », « Done » et « Voice chat server started ». (Pour suivre le journal en direct :
+   `tail -f /data/logs/latest.log`, quitter avec Ctrl+C.)
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
 3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Nouveau serveur → l'IP. Tu dois voir le message
    « ≈ LEQG • La Brume ≈ » et l'icône. (Ou, si tu as Python : `python3 scripts/ping-server.py TON_IP`.)
@@ -261,7 +261,10 @@ Désactiver le PvP entre amis, si vous le souhaitez : `/gamerule pvp false` (rè
 | **Redémarrer** pour une mise à jour | Bouton **Restart** du conteneur | Idem (le pack est re-vérifié). |
 
 - À l'arrêt, l'image envoie proprement la commande `stop` au serveur (sauvegarde du monde, des tombes et des données
-  LEQG). Par précaution, tu peux taper `/save-all` en jeu juste avant de cliquer sur Stop.
+  LEQG). Les joueurs encore connectés voient « Le serveur s'arrête pour le moment. Tu pourras revenir dès que l'admin
+  l'aura relancé. À bientôt ! » (texte réglable : `message-arret` dans `plugins/LEQG/config.yml`), et ils gardent les
+  progrès Minecraft gagnés juste avant. Par précaution, tu peux taper `/save-all` en jeu juste avant de cliquer sur
+  Stop.
 - **Ne supprime pas l'environnement** : supprimer = perdre le monde (fais une sauvegarde avant, § 8).
 - **Garde l'IP** : si tu la détaches puis en remets une, l'adresse change et il faut la redonner aux joueurs.
 - Peur d'oublier d'éteindre ? Allumé 24 h/24, le serveur coûte ≈ 1,9 CHF par jour. Si le Marketplace de ton tableau
@@ -281,10 +284,11 @@ Ce qui est sauvegardé, dans `/data` : `world/` (le monde ; en 26.3, le Nether e
 bash /data/leqg-sauvegarde.sh
 ```
 Le script suspend l'écriture des chunks le temps de l'archive (le jeu continue), crée
-`/data/sauvegardes/sauvegarde-AAAA-MM-JJ_HHhMM.tar.gz`, annonce « Sauvegarde du monde terminée ✔ » en jeu et ne garde
-que les 3 plus récentes sur le serveur. **Télécharge-la chez toi** de temps en temps : gestionnaire de fichiers du
-tableau de bord (bouton **Config** du conteneur → dossier `/data/sauvegardes` ; l'option de téléchargement peut se
-trouver dans le menu du fichier). Bonne habitude : une sauvegarde à la fin de chaque soirée, avant d'arrêter.
+`/data/sauvegardes/sauvegarde-AAAA-MM-JJ_HHhMM.tar.gz`, annonce « Sauvegarde du monde terminée ✔ » en jeu (texte
+gris) et ne garde que les 3 plus récentes sur le serveur. **Télécharge-la chez toi** de temps en temps : gestionnaire
+de fichiers du tableau de bord (bouton **Config** du conteneur → dossier `/data/sauvegardes` ; l'option de
+téléchargement peut se trouver dans le menu du fichier). Bonne habitude : une sauvegarde à la fin de chaque soirée,
+avant d'arrêter.
 Si elle échoue (le plus souvent : disque plein), le script le dit (« ✘ La sauvegarde a échoué… »), ne garde aucun
 fichier à moitié écrit et le serveur reprend l'écriture du monde normalement : libère de la place (§ 10) puis relance
 la sauvegarde.
@@ -334,14 +338,34 @@ Le serveur installe **tout seul** la dernière version publiée du pack à chaqu
    *(Un développeur peut aussi lancer `scripts/build-pack.sh` puis committer `dist/`.)*
 2. Attends **~5 minutes** (GitHub garde le fichier en cache 5 min).
 3. Dans Jelastic : **Restart** du conteneur. Dans le journal : `Generic pack(s) are out of date. Re-applying...`.
-4. Vérifier la version installée (Web SSH) : `cat /data/leqg-pack.txt` (version du plugin + empreintes).
+4. **Vérifier que le serveur tourne avec le dernier pack** : dans le Web SSH, `rcon-cli "leqg diag"` (ou
+   `rcon-cli "leqg info"`) affiche « Pack serveur : construit le JJ/MM/AAAA à HH:MM (heure de Zurich) depuis le
+   commit abc1234 » ; la même date est dans `/data/leqg-pack.txt`, ligne « Pack construit le … »
+   (`head -4 /data/leqg-pack.txt`).
+   Compare-la avec la date du dernier commit du pack sur GitHub : dans le dossier `dist` de la branche par défaut, la
+   ligne de `leqg-server-pack.zip` montre son dernier commit (« Pack serveur reconstruit … » ou « Publication des
+   packs … ») et sa date. Le pack est construit juste avant ce commit : les deux dates sont proches.
+   - Date nettement plus ancienne : le serveur a encore l'ancien pack (cache de GitHub). Attends 5 minutes et
+     redémarre de nouveau.
+   - « avec des modifications non commitées » : le pack a été construit avec des fichiers qui ne sont pas sur GitHub.
+     Il faut le reconstruire (étape 1).
+   - « date de construction inconnue » : pack d'avant cette ligne ; « inconnu » : plugin installé à la main, sans pack.
 
 Bon à savoir :
 - L'image retire d'abord les fichiers de l'ancien pack (liste dans `/data/manifest.txt`) puis copie le nouveau.
   Le plugin garde toujours le **même nom** (`plugins/LEQG.jar`) : pas de doublon possible.
 - Les **réglages du vocal et des tombes** viennent du pack : une modification faite à la main sur le serveur dans ces
   fichiers est remplacée à la prochaine mise à jour du pack. Pour un changement durable, modifier `server/pack/`.
-- Les réglages du plugin LEQG (`plugins/LEQG/*.yml`) et la partie (`data.yml`) ne sont **jamais** touchés par le pack.
+- La partie (`data.yml`) n'est **jamais** touchée par une mise à jour. Les réglages du plugin (`plugins/LEQG/*.yml`)
+  que tu n'as **jamais modifiés** suivent le plugin : au démarrage qui suit la mise à jour, chaque fichier dont le
+  plugin apporte une nouvelle version est remplacé (la console écrit « chat.yml mis à jour avec la nouvelle version
+  du plugin (tu ne l'avais pas modifié)… ») et l'ancien est gardé dans `plugins/LEQG/anciens/`.
+- Un fichier **que tu as modifié** n'est jamais touché : si la mise à jour en apporte une autre version, la console
+  et `leqg diag` affichent ⚠ « chat.yml : tu l'as modifié, donc le plugin n'y touche pas, mais il en apporte une
+  version plus récente (modèle : plugins/LEQG/modeles/chat.yml) ». **Que faire d'un ⚠** : compare ton fichier avec
+  le modèle ; pour adopter la nouvelle version, supprime ton fichier (ou remplace-le par le modèle), tape
+  `rcon-cli "leqg reload"`, puis refais tes propres changements dans le nouveau fichier et retape
+  `rcon-cli "leqg reload"` : le ⚠ disparaît. Détails : [guide de l'admin, § 5](ADMIN.md#5-les-fichiers-de-configuration).
 - Forcer la réinstallation du pack : ajouter `FORCE_GENERIC_PACK_UPDATE=TRUE`, redémarrer, puis retirer la variable.
 - **Changer de version de l'image** (rare) : bouton **Redeploy** du conteneur → nouveau tag → cocher
   **Keep volumes data** ([doc](https://www.virtuozzo.com/application-platform-docs/container-redeploy/)).
@@ -461,11 +485,12 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 |---|---|
 | `server/leqg.env` | Les variables du conteneur (source unique pour Jelastic et Docker Compose). |
 | `server/docker-compose.yml` | Lancement sur un VPS / un PC avec Docker. |
-| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
+| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit va à côté de la première, la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
 | `dist/leqg-server-pack.zip` | Le pack serveur publié (téléchargé par `GENERIC_PACK`). |
 | `dist/LEQG-client.mrpack` | Le pack joueur (Minecraft 26.3 + Fabric Loader + Simple Voice Chat). |
 | `scripts/build.sh` | Compile le plugin (Maven, Java 25). |
-| `scripts/build-pack.sh` | Compile + fabrique `dist/leqg-server-pack.zip` (reproductible). |
+| `scripts/build-pack.sh` | Compile + fabrique `dist/leqg-server-pack.zip` (mêmes sources → même contenu ; seule la ligne « Pack construit le … » de `leqg-pack.txt`, avec la date et le commit, change). |
+| `scripts/compare-packs.py` | Compare deux packs serveur sans leur date de construction (utilisé par la CI et par « Publier les packs », qui garde le pack publié s'il ne diffère que par sa date). |
 | `scripts/build-mrpack.py` | Fabrique et vérifie `dist/LEQG-client.mrpack` (empreintes SHA-1/SHA-512 contrôlées). |
 | `scripts/check-config.py` | Vérifie la cohérence de tout ce qui précède (lancé par la CI). |
 | `scripts/ping-server.py` | Teste qu'un serveur répond (comme la liste des serveurs du jeu). |

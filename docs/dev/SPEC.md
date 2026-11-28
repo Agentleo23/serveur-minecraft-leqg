@@ -111,6 +111,18 @@ corvée : quantités modestes et variées, mises en commun, ajustées au nombre 
   syntaxe, fichier vide → contenu du jar utilisé en entier + avertissement français (ligne, cause) ; fichier en
   Windows-1252 → lu quand même. État visible dans `/leqg diag config`. Les modules signalent eux-mêmes les MAUVAISES
   VALEURS (type, bornes) en nommant la clé, via `plugin.debug().problem(...)`.
+- Mises à jour des fichiers de configuration (`ConfigUpdates`, appelé par `ConfigFiles.load` après une lecture sans
+  erreur) : `plugins/LEQG/suivi-des-modeles.txt` note, par fichier, le SHA-256 de la version du jar dont il est issu
+  (à la création, ou quand le fichier est identique à la version du jar). Fichier identique à sa version notée (ou,
+  sans suivi, à une version des packs publiés avant ce mécanisme : `PublishedConfigs`, liste figée) alors que le jar
+  en apporte une autre : copie dans `anciens/<nom>-<date>.yml`, remplacé de façon atomique, une ligne INFO. Fichier
+  modifié : jamais touché, version du jar dans `modeles/<nom>`, ⚠ dans `leqg diag config` (et un WARNING au
+  démarrage) si le jar a changé depuis la version notée (sans suivi ni version publiée reconnue : ⚠ dans le diag et
+  une ligne INFO). Suivi illisible ou écriture impossible : rien n'est remplacé, avec un avertissement. Jamais
+  data.yml, jamais un fichier vide ou en erreur ; un fichier lu en Windows-1252 n'est jamais remplacé. Un module ne
+  doit jamais écrire dans ses fichiers de configuration (il passerait pour « modifié par l'admin »).
+- `PackInfo` : `leqg diag` et `leqg info` lisent la ligne « Pack construit le … » de `leqg-pack.txt` (dossier du
+  serveur), écrite par `scripts/build-pack.sh`.
 - data.yml : écriture atomique + forcée sur le disque, copie de secours `data.yml.bak`, restauration automatique ;
   si tout est illisible : mode sécurité (`state().isLoadFailed()` : aucun module ne démarre). Après
   `/leqg reset confirmer` (`state().isResetPending()`) : les mutateurs de `GameState` et `BrumeService.unlock/lock`
@@ -118,13 +130,25 @@ corvée : quantités modestes et variées, mises en commun, ajustées au nombre 
   changement que le noyau a refusé. Pendant ce temps, `Sanctuary.isStanding()` reste vrai (l'ancien Sanctuaire est
   debout, `isBuilt()` est faux) : `isCoeur()`, `isInside()`, la protection, le refuge et les affichages s'en servent.
   Toute mise en scène différée doit retester `isResetPending()` avant de parler (progression : `stageStill(étape)` ;
-  monde : le `BooleanSupplier still` des réactions). Le module monde gèle aussi les quêtes (`advance` et `deliver`
-  ne font rien), les Coffres de Brume (ouverts comme des coffres ordinaires) et ses sous-commandes admin qui
-  changeraient la partie (`MondeCommands.changesState`, comme `BrumeAdmin.changesState`). À la connexion d'un
-  joueur : message de transparence à 40 ticks, accueil à 70, récompenses mises de côté à 100 (nouvel essai toutes
-  les 2 s s'il est sur l'écran de mort ; data.yml est écrit juste après la remise). Après la victoire et pendant
-  une remise à zéro, `QuestManager.lueursReward` donne 0 Lueur. Nether : une partie neuve qui trouve une bordure
-  centrée en 0, 0 et plus petite que celle de Minecraft la reprend (`bordure-posee: true`).
+  brume : `UnlockEffects.staged` ; monde : le `BooleanSupplier still` des réactions, `BrumeChestManager.spawnStillWanted`,
+  `QuestManager.announceNextQuest`, `DialogueService.conversationGoesOn` et `NightRules.shouldStart`, qui retestent
+  aussi la victoire là où elle compte). Le module monde gèle aussi les quêtes (`advance` et `deliver` ne font rien),
+  les Coffres de Brume (un coffre ouvert devient aussitôt un coffre ordinaire : `BrumeChestManager.opening`) et ses
+  sous-commandes admin qui changeraient la partie (`MondeCommands.changesState`, comme `BrumeAdmin.changesState`).
+  À la connexion d'un joueur : message de transparence à 40 ticks, accueil à 70, récompenses mises de côté à 100
+  (sur l'écran de mort : nouvel essai toutes les 2 s pendant 3 minutes, et de toute façon 1 s après sa réapparition,
+  `PlayerPostRespawnEvent` et `RespawnDelivery`, jamais avant les 100 ticks ni deux fois ; data.yml est écrit juste
+  après la remise). Après la victoire et pendant une remise à zéro, `QuestManager.lueursReward` donne 0 Lueur.
+  Nether : une partie neuve qui trouve une bordure centrée en 0, 0 et plus petite que celle de Minecraft la reprend
+  (`bordure-posee: true`).
+- `Msg.RESET_REFUSED` : la réponse commune de toute sous-commande `/leqg` refusée entre « leqg reset confirmer » et
+  le redémarrage (parfois suivie d'une précision). Le noyau s'en sert (`leqg lueurs` et `leqg cout` avec une valeur),
+  et les constantes `RESET_REFUSED` de la progression, de la brume et du monde y renvoient : un nouveau refus
+  l'utilise aussi, au lieu d'un texte à lui. (Côté joueurs, `/lueur` et `/brume` disent que la Brume est suspendue :
+  `BrumeModule.SUSPENDED`.)
+- `AdminCommand.MODULE_SUBCOMMANDS` : chaque sous-commande `/leqg` enregistrée par un module doit y figurer, avec son
+  module (`SousCommandesDesModulesTest` le vérifie sur le code). Si ce module n'a pas démarré (mode sécurité,
+  erreur), `/leqg` le dit au lieu de « Sous-commande inconnue ».
 - `/leqg diag perf [secondes]` : profil du thread principal (part de LEQG par point d'entrée), sans outil externe.
 - Événements (`fr.leqg.core.event`) : `ChunkUnlockEvent(cause START|LUEUR|ADMIN|REWARD)`, `ChapterChangeEvent(old,new,silent)`,
   `RequestCompleteEvent(chapter, rite, lueurs, player)`, `VictoryEvent(heroes)`.
@@ -163,13 +187,17 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    4 piliers + lanternes, Sceau décoratif 5×5, socle + Cœur (bloc `CRYING_OBSIDIAN` conseillé),
    bancs/décor léger. Puis `state.setSanctuary(...)`, spawn du monde = `sanctuary.spawn()`, gamerule
    `RESPAWN_RADIUS`=0, `PLAYERS_SLEEPING_PERCENTAGE` (config `pourcentage-sommeil`, défaut 33 : 1 dormeur jusqu'à
-   3 joueurs, 2 de 4 à 6), et `brume().unlockSquare(centre, rayon 1, null, START)`.
+   3 joueurs, 2 de 4 à 6), reposé sur le monde principal à chaque démarrage et à chaque `/leqg reload` s'il a changé
+   (une ligne dans la console), et `brume().unlockSquare(centre, rayon 1, null, START)`.
    Commande admin pour reconstruire / déplacer (`/leqg sanctuaire rebuild|ici|tp`).
 2. **Le Cœur** : clic droit sur le bloc → menu (inventaire 54 cases) : offrande en cours (une case par objet avec
    progression « 12 / 32 » en lore), bouton **Déposer** (prend dans l'inventaire, puis dans la main secondaire, tout ce
-   qui sert, jamais l'armure, avec les règles de `DepositRules` ; répartition par `ItemSpec.takePlan`),
-   **Carte de la Brume** (`plugin.brumeModule().openMap(p)`), **Classement**, **Journal**, **Relancer l'offrande**
-   (nombre limité par offrande, config), infos chapitre + Lueurs. Le dépôt n'est possible qu'au Cœur (≤ 6 blocs).
+   qui sert, jamais l'armure, avec les règles de `DepositRules` ; dans la main secondaire, seulement une pile qui
+   n'est pas de l'équipement, `DepositRules.depositAllTakesOffHand` : ni bouclier, totem, outil, ni boussole, horloge
+   ou carte, qu'un clic sur leur ligne prend ; répartition par `ItemSpec.takePlan`, case de la main secondaire
+   `ItemSpec.offHandIndex`), **Carte de la Brume** (`plugin.brumeModule().openMap(p)`), **Classement**, **Journal**,
+   **Relancer l'offrande** (nombre limité par offrande, config), infos chapitre + Lueurs. Le dépôt n'est possible
+   qu'au Cœur (≤ 6 blocs).
    Au-dessus du Cœur : `TextDisplay` (titre chapitre + progression de l'offrande, mis à jour) et `ItemDisplay`
    qui tourne lentement (ex. HEART_OF_THE_SEA) ; recréés si absents (rôle PDC). Le bloc du Cœur est indestructible.
    Chaque objet déposé donne des points de contribution (`state.addContribution`).
@@ -209,9 +237,13 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    (retirer les blocs protégés des listes), feu, pistons entrant/sortant, endermen, piétinement. Exceptions : yeux de
    l'Ender dans les cadres, portail de l'End.
 8. **Victoire** : mort de l'EnderDragon (monde de l'End) la première fois → héros = contributeurs + joueurs présents
-   dans l'End, `state.setHeroes`, `state.setVictory(true)`, `brume().setEnabled(false)`, `VictoryEvent`, titres,
-   feux d'artifice au Sanctuaire pour les joueurs présents, Hall des héros (`TextDisplay` au sud de la plateforme).
-   Avant la victoire, le Hall affiche le classement des contributions. Admin : `/leqg victoire` (simulation).
+   dans l'End (`ProgressionModule.victoryHeroes` ; liste vide, cas de `/leqg victoire` sans offrande ni joueur dans
+   l'End : joueurs connectés hors spectateurs ; sans eux, aucun nom, sans ligne « Héros de Valbrume », Hall
+   « Valbrume est libérée de la Brume »), `state.setHeroes`, `state.setVictory(true)`, `brume().setEnabled(false)`,
+   `VictoryEvent`, titres, feux d'artifice au Sanctuaire pour les joueurs présents, Hall des héros (`TextDisplay` au
+   sud de la plateforme). Avant la victoire, le Hall affiche le classement des contributions ; pendant une remise à
+   zéro en attente : « Une toute nouvelle aventure commence au redémarrage du serveur », avec les héros d'une partie
+   gagnée. Admin : `/leqg victoire` (simulation).
 9. `chapterName(int)` et `openCoeurMenu(Player)` publics (déjà en stub).
 
 ## 6. Module BRUME (`fr.leqg.brume`) — faire respecter la Brume

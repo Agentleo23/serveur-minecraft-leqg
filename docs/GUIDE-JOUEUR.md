@@ -45,8 +45,9 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 
 1. **Clic droit sur le Cœur** : le menu montre l'**offrande** demandée (une liste d'objets). Tout le monde peut
    déposer et la progression est commune.
-   - **Déposer** prend dans ton inventaire, puis dans ta main secondaire, tout ce qui sert (jamais ton armure).
-     Clique sur un objet de la liste pour ne déposer que celui-là. Il faut être à moins de 6 blocs du Cœur.
+   - **Déposer** prend dans ton inventaire, puis dans ta main secondaire, tout ce qui sert : jamais ton armure, ni
+     l'équipement que tu tiens en main secondaire (bouclier, totem, boussole…). Clique sur un objet de la liste pour
+     ne déposer que celui-là, même s'il est dans ta main secondaire. Il faut être à moins de 6 blocs du Cœur.
    - Le Cœur ne prend **jamais** un objet **usé, enchanté ou renommé** : ta pioche préférée reste avec toi. Pour
      offrir un outil, il doit être neuf. Pour une ligne « au choix » (par exemple « Nourriture »), il garde aussi
      tes objets précieux (pommes dorées, carottes dorées, totem…) : ils ne partent que si l'offrande les demande
@@ -63,9 +64,10 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas, mais qui ne
    demande que des objets qu'on peut toujours obtenir. Il ouvre le chapitre suivant, et chaque offrande rapporte
    alors encore plus de Lueurs. Chaque Rite donne aussi des objets à **chaque joueur**, même absent (il les reçoit
-   à sa prochaine connexion, quelques secondes après le message d'accueil). Un ami qui arrive en cours de partie
-   reçoit, à sa toute première connexion, sa part des Rites déjà accomplis. Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser,
-   et il ne disparaît pas.
+   à sa prochaine connexion, quelques secondes après le message d'accueil, ou dès qu'il réapparaît s'il revient sur
+   l'écran de mort). Un ami qui arrive en cours de partie reçoit, à sa toute première connexion, sa part des Rites
+   déjà accomplis. Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser, et il ne
+   disparaît pas.
 
 | Chapitre | Ce qui change |
 |---|---|
@@ -120,8 +122,11 @@ seulement près de lui).
   récompense. Après la victoire, il n'y en a plus.
 - **Tombes** : à ta mort, ton équipement et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé.
   Elle ne disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si
-  tu as dormi dedans. Les messages des tombes suivent la langue de ton jeu. La tombe ne dit pas ce qui t'a tué :
-  c'est le message de mort, dans le chat, qui le dit.
+  tu as dormi dedans, avec une **boussole de la tombe** qui la montre. La boussole disparaît quand tu arrives à moins
+  de 15 blocs de ta tombe : regarde autour de toi. Les coordonnées sont aussi dans le chat et dans `/graves`. Si une
+  tombe occupe déjà l'endroit, la nouvelle se met juste à côté. Si tu t'es noyé, ta tombe remonte à la surface de
+  l'eau ; si tu es mort en plein saut ou en l'air, elle reste là où tu es mort. Les messages des tombes suivent la
+  langue de ton jeu. La tombe ne dit pas ce qui t'a tué : c'est le message de mort, dans le chat, qui le dit.
 
 ## 3. 📻 Le talkie-walkie
 

@@ -109,10 +109,12 @@ L'admin peut tout rendre plus facile ou plus dur avec `/leqg cout <valeur>` (par
   chaque offrande remplie à partir du chapitre IV.
 
 ### Ce qui protège les objets des joueurs
-« Déposer » cherche dans l'inventaire puis dans la main secondaire, jamais dans l'armure portée. Il ne prend jamais
-un objet **usé, enchanté ou renommé**, ni un talkie-walkie. Pour une ligne « au choix » (par exemple
-« Nourriture »), il garde aussi les objets précieux comme les pommes dorées, les carottes dorées ou un totem. Ils ne
-sont acceptés que si l'offrande les demande nommément.
+« Déposer » cherche dans l'inventaire puis dans la main secondaire, jamais dans l'armure portée ; dans la main
+secondaire, il ne prend que ce qui s'empile et s'use (torches, nourriture, flèches…), jamais l'équipement qu'on y
+tient (bouclier, totem, outil, boussole, carte) : un clic sur sa ligne l'offre. Il ne prend jamais un objet **usé,
+enchanté ou renommé**, ni un talkie-walkie. Pour une ligne « au choix » (par exemple « Nourriture »), il garde aussi
+les objets précieux comme les pommes dorées, les carottes dorées ou un totem. Ils ne sont acceptés que si l'offrande
+les demande nommément.
 
 ### La durée visée
 Estimations à 5-6 joueurs, en temps de jeu actif sur les objectifs :
