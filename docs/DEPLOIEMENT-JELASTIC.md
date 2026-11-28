@@ -521,6 +521,7 @@ mémoire de 6 Go comme 48 cloudlets), avec le pack construit depuis le plugin co
   (`/leqg diag` : « Tout est en ordre ✔ »), vocal démarré sur 24454/UDP, accents corrects dans le journal ;
 - `server.properties` produit : `spawn-protection=0`, `difficulty=normal`, `view-distance=8`,
   `simulation-distance=6`, `max-players=10`, `online-mode=true`, `white-list=true`, `enforce-whitelist=true`,
+  `broadcast-rcon-to-ops=false` (les ops ne voient pas les commandes des sauvegardes),
   MOTD sur deux lignes avec accents et icône (requête de statut identique à celle de la liste des serveurs du jeu) ;
   règles du jeu `pvp` et `allow_entering_nether_using_portals` à `true` ;
 - avec des joueurs de test : un inconnu est refusé par la liste blanche ; un op non inscrit entre ; un joueur ajouté
