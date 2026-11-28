@@ -30,6 +30,17 @@ final class BrumeAdmin {
     /** Entre « /leqg reset confirmer » et le redémarrage : le texte commun du noyau, comme les autres modules. */
     private static final String RESET_REFUSED = fr.leqg.core.Msg.RESET_REFUSED;
 
+    /**
+     * Ligne de {@code leqg brume info} entre « leqg reset confirmer » et le redémarrage (comme celle de {@code leqg info}) :
+     * chunks libérés, frontière et Lueurs sont déjà ceux de la nouvelle partie, à zéro, alors que l'ancien monde est
+     * toujours là.
+     */
+    static final String RESET_INFO_NOTE = " <yellow>Partie remise à zéro :</yellow> <gray>chunks libérés, frontière et"
+            + " Lueurs ci-dessous sont déjà ceux de la nouvelle partie, qui commence au redémarrage du serveur.";
+
+    /** « Ton chunk » pendant une remise à zéro en attente : rien n'est encore libéré, et la Brume est suspendue partout. */
+    static final String RESET_HERE = "Brume suspendue jusqu'au redémarrage";
+
     private BrumeAdmin() {
     }
 
@@ -99,6 +110,9 @@ final class BrumeAdmin {
             state = "active";
         }
         plugin.msg().send(sender, "<gold><bold>La Brume</bold>");
+        if (plugin.state().isResetPending()) {
+            plugin.msg().raw(sender, RESET_INFO_NOTE); // les chiffres ci-dessous sont déjà à zéro : le dire
+        }
         plugin.msg().raw(sender, " <gray>État :</gray> <white><s></white> <dark_gray>|</dark_gray> <gray>Chunks libérés :</gray> "
                         + "<white><n></white> <dark_gray>|</dark_gray> <gray>Frontière :</gray> <yellow><f></yellow> "
                         + "<dark_gray>|</dark_gray> <gray>Lueurs :</gray> <yellow><l></yellow>",
@@ -112,7 +126,8 @@ final class BrumeAdmin {
             Location l = p.getLocation();
             int cx = l.getBlockX() >> 4;
             int cz = l.getBlockZ() >> 4;
-            String here = brume.isUnlocked(cx, cz) ? "libéré" : (brume.isFrontier(cx, cz) ? "Brume (frontière)" : "Brume");
+            String here = plugin.state().isResetPending() ? RESET_HERE
+                    : brume.isUnlocked(cx, cz) ? "libéré" : (brume.isFrontier(cx, cz) ? "Brume (frontière)" : "Brume");
             plugin.msg().raw(sender, " <gray>Ton chunk :</gray> <white><x>, <z></white> <dark_gray>—</dark_gray> <white><h></white> "
                             + "<dark_gray>(<b>)</dark_gray>",
                     Msg.p("x", cx), Msg.p("z", cz), Msg.p("h", here), Msg.c("b", module.biomeName(cx, cz)));

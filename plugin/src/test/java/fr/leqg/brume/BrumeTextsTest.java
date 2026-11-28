@@ -31,6 +31,20 @@ class BrumeTextsTest {
         assertFalse(text.contains("libre"), text);
     }
 
+    /**
+     * « leqg brume info » pendant une remise à zéro en attente : chunks libérés, frontière et Lueurs sont déjà ceux de
+     * la nouvelle partie (à zéro), et c'est dit, comme dans « leqg info » ; « Ton chunk » ne dit pas « Brume ».
+     */
+    @Test
+    void infoPendantUneRemiseAZero() {
+        String t = Msg.plain(Msg.mm(BrumeAdmin.RESET_INFO_NOTE));
+        assertEquals(" Partie remise à zéro : chunks libérés, frontière et Lueurs ci-dessous sont déjà ceux de la nouvelle"
+                + " partie, qui commence au redémarrage du serveur.", t);
+        // les bancs lisent « Chunks libérés : N » dans leqg brume info : pas de faux positif
+        assertFalse(t.matches("(?s).*(Chunks libérés :|Frontière :|Lueurs :).*"), t);
+        assertEquals("Brume suspendue jusqu'au redémarrage", BrumeAdmin.RESET_HERE);
+    }
+
     @Test
     void commandesQuiChangeraientLaPartie() {
         String[] none = new String[0];

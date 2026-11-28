@@ -2,7 +2,8 @@
 //   node brume-remise-a-zero.js avant : chapitre 4 (bordure posée) et un portail allumé, « leqg reset confirmer », puis :
 //        bordure du Nether inchangée, Nether scellé (le portail allumé ne mène nulle part, le briquet n'en crée pas),
 //        « suspendue (remise à zéro en attente) » partout (leqg brume info, diag, console, /lueur, /brume, carte), les
-//        sous-commandes « leqg brume » qui changeraient la partie refusées.
+//        chiffres de « leqg brume info » dits déjà ceux de la nouvelle partie, les sous-commandes « leqg brume » qui
+//        changeraient la partie refusées.
 //   (redémarrer le serveur)
 //   node brume-remise-a-zero.js apres : chapitre 1, Nether scellé, ancienne bordure toujours là et reprise par la
 //        nouvelle partie (« leqg brume nether » : « bordure de la partie précédente reprise »), « leqg brume off » la
@@ -105,8 +106,12 @@ async function avant () {
   const b1 = border();
   check('remise à zéro : bordure du Nether inchangée', b1 === b0, `${b0} → ${b1}`);
   const info = rcon('leqg brume info');
-  check('leqg brume info : « suspendue (remise à zéro en attente) »', /État : suspendue \(remise à zéro en attente\)/.test(info), info.split('\n')[2]);
-  check('leqg brume info : Nether scellé jusqu\'au redémarrage', /Nether : scellé jusqu'au redémarrage/.test(info), info.split('\n')[3]);
+  const infoLine = (re) => (info.split('\n').find((l) => re.test(l)) || '').trim();
+  check('leqg brume info : « suspendue (remise à zéro en attente) »', /État : suspendue \(remise à zéro en attente\)/.test(info), infoLine(/État :/));
+  check('leqg brume info : chunks libérés, frontière et Lueurs dits « déjà ceux de la nouvelle partie »',
+    /Partie remise à zéro : chunks libérés, frontière et Lueurs ci-dessous sont déjà ceux de la nouvelle partie, qui commence au redémarrage du serveur\./.test(info),
+    infoLine(/Partie remise à zéro/));
+  check('leqg brume info : Nether scellé jusqu\'au redémarrage', /Nether : scellé jusqu'au redémarrage/.test(info), infoLine(/Nether :/));
   check('leqg info : Brume « suspendue »', /Brume : suspendue/.test(rcon('leqg info')));
   const diag = rcon('leqg diag brume');
   check('leqg diag brume : Nether scellé, bordure gardée', /Nether scellé jusqu'au redémarrage/.test(diag) && /bordure gardée/.test(diag),
