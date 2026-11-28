@@ -93,6 +93,18 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
   `isInside(loc)`, `block(dx,dy,dz)`, `at(dx,dy,dz)`.
 - `SpyService` (écoute admin, thread-safe), `MuteService` (mutes chat+vocal, thread-safe, persistant), `Bypass`.
 - `ItemSpec` : "OAK_LOG", "#logs", "@nourriture", suffixe "|Nom affiché" ; `matches`, `count`, `take`, `displayName`, `icon`.
+  Les objets « personnels » (`ItemSpec.isPersonal` : usés, enchantés ou renommés) ne correspondent JAMAIS : « Déposer »
+  n'avale pas la pioche avec laquelle on mine.
+- Robustesse (noyau) : `plugin.loadModuleConfig(f)` ne lève jamais d'exception — fichier absent → recréé ; erreur de
+  syntaxe, fichier vide → contenu du jar utilisé en entier + avertissement français (ligne, cause) ; fichier en
+  Windows-1252 → lu quand même. État visible dans `/leqg diag config`. Les modules signalent eux-mêmes les MAUVAISES
+  VALEURS (type, bornes) en nommant la clé, via `plugin.debug().problem(...)`.
+- data.yml : écriture atomique + forcée sur le disque, copie de secours `data.yml.bak`, restauration automatique ;
+  si tout est illisible : mode sécurité (`state().isLoadFailed()` : aucun module ne démarre). Après
+  `/leqg reset confirmer` (`state().isResetPending()`) : les mutateurs de `GameState` et `BrumeService.unlock/lock`
+  sont ignorés jusqu'au redémarrage — un module ne doit pas jouer de mise en scène (titres, événements) pour un
+  changement que le noyau a refusé.
+- `/leqg diag perf [secondes]` : profil du thread principal (part de LEQG par point d'entrée), sans outil externe.
 - Événements (`fr.leqg.core.event`) : `ChunkUnlockEvent(cause START|LUEUR|ADMIN|REWARD)`, `ChapterChangeEvent(old,new,silent)`,
   `RequestCompleteEvent(chapter, rite, lueurs, player)`, `VictoryEvent(heroes)`.
 - Commandes : `LeqgCommand` (base de commande joueur), `Subcommand` (sous-commande /leqg).

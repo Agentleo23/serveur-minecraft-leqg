@@ -93,6 +93,9 @@ public final class BrumeService {
      * @return false s'il était déjà libéré
      */
     public boolean unlock(int chunkX, int chunkZ, @Nullable Player by, ChunkUnlockEvent.Cause cause) {
+        if (plugin.state().frozen("chunks libérés")) {
+            return false; // partie remise à zéro : la nouvelle partie repartira de sa zone de départ
+        }
         if (!plugin.state().unlockedChunksMutable().add(ChunkKey.of(chunkX, chunkZ))) {
             return false;
         }
@@ -116,6 +119,9 @@ public final class BrumeService {
 
     /** Remet un chunk dans la Brume (admin). */
     public boolean lock(int chunkX, int chunkZ) {
+        if (plugin.state().frozen("chunks libérés")) {
+            return false;
+        }
         boolean removed = plugin.state().unlockedChunksMutable().remove(ChunkKey.of(chunkX, chunkZ));
         if (removed) {
             plugin.state().markDirty();
