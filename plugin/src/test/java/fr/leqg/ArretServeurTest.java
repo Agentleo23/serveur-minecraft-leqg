@@ -1,0 +1,59 @@
+package fr.leqg;
+
+import fr.leqg.core.Msg;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Au revoir en français à l'arrêt du serveur (config.yml, « message-arret »), au lieu de « Server closed ». */
+class ArretServeurTest {
+
+    private static YamlConfiguration embeddedConfig() throws Exception {
+        try (InputStream in = ArretServeurTest.class.getClassLoader().getResourceAsStream("config.yml")) {
+            assertNotNull(in, "config.yml doit être dans les ressources");
+            return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void fichierLivre_memeTexteQueLeCode() throws Exception {
+        YamlConfiguration cfg = embeddedConfig();
+        assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, cfg.getString("message-arret"));
+        assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg));
+    }
+
+    @Test
+    void texteParDefaut_francaisEtSansBalisesRestantes() {
+        String plain = Msg.plain(Msg.mm(LeqgPlugin.DEFAULT_STOP_MESSAGE));
+        assertEquals("Le serveur s'arrête pour le moment.\nTu pourras revenir dès que l'admin l'aura relancé. À bientôt !", plain);
+        assertFalse(plain.contains("<") || plain.contains(">"), plain);
+        assertFalse(plain.matches("(?s).*\\((e|s|x)\\).*"), "pas d'accord à l'ancienne : " + plain);
+    }
+
+    @Test
+    void valeurAbsenteVideOuPasUnTexte_texteParDefaut() {
+        YamlConfiguration cfg = new YamlConfiguration();
+        assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg), "clé absente");
+        assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(null), "pas de config");
+        cfg.set("message-arret", "   ");
+        assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg), "texte vide");
+        cfg.set("message-arret", 42);
+        assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg), "nombre");
+    }
+
+    @Test
+    void texteDeLAdmin_garde() {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.set("message-arret", "<yellow>Pause café, on revient vite !");
+        assertEquals("<yellow>Pause café, on revient vite !", LeqgPlugin.stopMessage(cfg));
+        assertTrue(Msg.plain(Msg.mm(LeqgPlugin.stopMessage(cfg))).startsWith("Pause café"));
+    }
+}

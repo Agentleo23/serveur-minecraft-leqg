@@ -147,6 +147,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (Bukkit.isStopping()) {
+            sayGoodbye(); // seulement à l'arrêt du serveur (jamais au rechargement ni quand un module rate son démarrage)
+        }
         List<Module> reversed = new ArrayList<>(modules);
         Collections.reverse(reversed);
         for (Module module : reversed) {
@@ -163,6 +166,43 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
             state.save(true);
         }
         instance = null;
+    }
+
+    /** Au revoir par défaut (config.yml, « message-arret »). */
+    static final String DEFAULT_STOP_MESSAGE = "<gold>Le serveur s'arrête pour le moment.</gold><newline>"
+            + "<gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !";
+
+    /**
+     * Arrêt du serveur : chaque joueur encore connecté part avec un au revoir en français (sinon le jeu affiche
+     * « Server closed », en anglais), avant l'arrêt des modules.
+     *
+     * <p>Dans Paper 26.3, la déconnexion n'est traitée qu'au tick suivant : à l'arrêt, c'est après « Saving players »
+     * (Paper sauvegarde alors les joueurs comme d'habitude) et après l'arrêt de LEQG, dont les écouteurs de
+     * PlayerQuitEvent ne sont donc pas appelés. Jusque-là, le joueur reste dans la liste des connectés.</p>
+     */
+    private void sayGoodbye() {
+        net.kyori.adventure.text.Component message;
+        try {
+            message = Msg.mm(stopMessage(getConfig()));
+        } catch (RuntimeException e) {
+            message = Msg.mm(DEFAULT_STOP_MESSAGE);
+        }
+        for (Player p : new ArrayList<>(Bukkit.getOnlinePlayers())) {
+            try {
+                p.kick(message);
+            } catch (Throwable t) {
+                getLogger().log(Level.WARNING, "Au revoir impossible pour " + p.getName() + " à l'arrêt", t);
+            }
+        }
+    }
+
+    /**
+     * Texte MiniMessage de l'au revoir (config.yml, « message-arret ») : le texte par défaut si la clé manque, est vide
+     * ou n'est pas un texte.
+     */
+    static String stopMessage(org.bukkit.configuration.ConfigurationSection cfg) {
+        Object v = cfg == null ? null : cfg.get("message-arret");
+        return v instanceof String s && !s.isBlank() ? s : DEFAULT_STOP_MESSAGE;
     }
 
     /**

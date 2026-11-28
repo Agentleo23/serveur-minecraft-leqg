@@ -30,6 +30,11 @@ couts:
     7: 1.2
     8: 1.3
 
+# Au revoir affiché aux joueurs encore connectés quand l'admin arrête le serveur (format MiniMessage,
+# <newline> = retour à la ligne). Sans lui, le jeu affiche « Server closed », en anglais.
+# Vide : texte par défaut ci-dessous.
+message-arret: "<gold>Le serveur s'arrête pour le moment.</gold><newline><gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !"
+
 # Lien vers le guide joueur (installation du mod vocal, etc.)
 lien-guide: "https://github.com/Agentleo23/serveur-minecraft-leqg/blob/HEAD/docs/GUIDE-JOUEUR.md"
 # Lien d'invitation Discord LEQG affiché en jeu (laisser vide pour ne rien afficher)
