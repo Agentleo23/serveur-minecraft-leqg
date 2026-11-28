@@ -466,8 +466,9 @@ reactions:
       - { pnj: eclaireuse, texte: "La Brume ne descend pas sous la roche, je l'ai vu de mes yeux ! Là-dessous, c'est à nous. … La première galerie est pour moi ! Vous avez entendu ? Je l'ai dit la première !" }
       - { pnj: forgeron, texte: "Les Profondeurs. Enfin du travail sérieux. Prenez des torches. Beaucoup de torches." }
     4:
-      - { pnj: eclaireuse, texte: "Un endroit où la Brume ne va pas ? J'y cours ! Rapportez les bâtons des blazes… et les <dark_aqua>Yeux de l'Ombre</dark_aqua>, ces perles que portent les grands marcheurs. Avec une potion, promis, Bram." }
+      # Bram d'abord : Sila lui répond (« promis, Bram »).
       - { pnj: forgeron, texte: "Mettez de l'or sur vous. Ne demandez pas pourquoi. … Bon. Les Piglins vous laisseront tranquilles. Et buvez votre potion AVANT la lave." }
+      - { pnj: eclaireuse, texte: "Un endroit où la Brume ne va pas ? J'y cours ! Rapportez les bâtons des blazes… et les <dark_aqua>Yeux de l'Ombre</dark_aqua>, ces perles que portent les grands marcheurs. Avec une potion, promis, Bram." }
     5:
       - { pnj: forgeron, texte: "J'ai affûté tout ce qui pouvait l'être. Prenez des flèches, de quoi manger, un seau d'eau… et pas de lit là-bas, croyez-moi. Revenez entiers. C'est un ordre." }
       - { pnj: eclaireuse, texte: "Dernière ligne droite, les marmottes ! Après ça, je veux une fête. Une vraie. Avec des gâteaux." }
