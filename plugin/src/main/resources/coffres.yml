@@ -19,7 +19,8 @@ apparition:
   max-non-ouverts: 40
   # distance (blocs) d'où l'on voit les étincelles d'appel
   portee-particules: 96
-  nom: "<#b8c6db>Coffre de Brume"
+  # titre de la fenêtre du coffre : une couleur sombre, lisible sur le gris clair des fenêtres
+  nom: "<#3a4a66>Coffre de Brume"
 
 ouverture:
   # chance qu'une Lueur s'échappe du coffre à l'ouverture (elle rejoint les Lueurs de l'équipe)
@@ -34,6 +35,8 @@ textes:
   lueur-bonus: "<yellow>✦ Une Lueur s'échappe du coffre et file rejoindre le Cœur ! <gray>(+<n> Lueur<s>)"
   page-trouvee: "<gold>📜 <white><joueur></white> a trouvé la Page perdue d'Aldric n°<n> : <yellow>« <titre> »</yellow> <dark_gray>(<n>/<total>)"
   casser-interdit: "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"
+  # le même message après la victoire (la Brume n'est plus là)
+  casser-interdit-victoire: "<gray>Ce coffre garde encore son secret… <white>ouvre-le d'abord</white> !"
   aucune-page: "Nous n'avons encore aucune page d'Aldric. Elles dorment dans les Coffres de Brume… Ouvre-les, et rapporte-moi ses mots."
   lire-pages: "Voici ce que la Brume nous a rendu de lui. Pages retrouvées : <pages> sur <pages-total>. Lis doucement."
   toutes-pages: "<gold><bold>📖 Le journal d'Aldric est complet !</bold></gold> <gray>Les dix pages sont réunies. Le Cœur s'illumine : <yellow>+<n> Lueurs ✦"

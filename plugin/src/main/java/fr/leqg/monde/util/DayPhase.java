@@ -11,7 +11,9 @@ import java.util.List;
  * </pre>
  *
  * <p>Le suivi ({@link Tracker}) raisonne par changement de phase, pas par franchissement exact
- * d'une heure : un saut de temps (lit, /time set) produit bien l'événement attendu.</p>
+ * d'une heure : un saut de temps (lit, /time set) produit bien l'événement attendu. Il reçoit le temps
+ * ABSOLU du monde : le numéro du jour lui montre aussi une nuit sautée sans avoir été vue (lit dès le
+ * crépuscule, ou en plein jour sous l'orage).</p>
  */
 public enum DayPhase {
     DAY, DUSK, NIGHT, DAWN;
@@ -20,6 +22,21 @@ public enum DayPhase {
     public static final long NIGHT_START = 13000;
     public static final long DAWN_START = 23000;
     public static final long DAY_LENGTH = 24000;
+
+    /** Numéro du jour d'un temps absolu (0 pour 0–23999, gère les négatifs). */
+    public static long dayOf(long fullTime) {
+        return Math.floorDiv(fullTime, DAY_LENGTH);
+    }
+
+    /** Nom français de la phase (diagnostics). */
+    public String label() {
+        return switch (this) {
+            case DAY -> "jour";
+            case DUSK -> "crépuscule";
+            case NIGHT -> "nuit";
+            case DAWN -> "aube";
+        };
+    }
 
     public static DayPhase of(long time) {
         long t = Math.floorMod(time, DAY_LENGTH);
@@ -69,15 +86,36 @@ public enum DayPhase {
         return out;
     }
 
-    /** Suivi de la phase d'un monde, alimenté périodiquement par le temps relatif. */
+    /** Suivi de la phase d'un monde, alimenté périodiquement par le temps ABSOLU ({@code World#getFullTime}). */
     public static final class Tracker {
         private DayPhase last;
+        private long lastDay;
 
-        /** @return les transitions depuis le dernier appel (aucune au tout premier appel) */
-        public List<Transition> update(long time) {
-            DayPhase now = of(time);
-            List<Transition> out = last == null ? List.of() : transitions(last, now);
+        /**
+         * @param fullTime temps absolu du monde (le numéro du jour compte, pas seulement l'heure)
+         * @return les transitions depuis le dernier appel (aucune au tout premier appel)
+         */
+        public List<Transition> update(long fullTime) {
+            DayPhase now = of(fullTime);
+            long day = dayOf(fullTime);
+            List<Transition> out;
+            if (last == null) {
+                out = List.of();
+            } else if (day > lastDay && (last == DAY || last == DUSK)) {
+                // nuit sautée sans avoir été vue (lit dès le crépuscule, ou de jour sous l'orage) : le marchand
+                // repart s'il était encore là, puis l'aube se lève quand même
+                out = new ArrayList<>(3);
+                if (last == DAY) {
+                    out.add(Transition.DUSK);
+                }
+                out.add(Transition.DAWN);
+                out.addAll(transitions(DAY, now));
+            } else {
+                // NUIT → JOUR est déjà une aube ; AUBE → JOUR (minuit passé normalement) n'en donne pas une deuxième
+                out = transitions(last, now);
+            }
             last = now;
+            lastDay = day;
             return out;
         }
 

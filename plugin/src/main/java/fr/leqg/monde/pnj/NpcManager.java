@@ -34,7 +34,10 @@ import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.EntityTransformEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
+import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EntityEquipment;
@@ -75,6 +78,8 @@ public final class NpcManager implements Listener {
     private final Map<UUID, Integer> appliedVersion = new HashMap<>();
     private final Map<UUID, Long> lastClick = new HashMap<>();
     private final Map<UUID, Long> lastHit = new HashMap<>();
+    /** Tick serveur du dernier clic droit de chaque joueur sur un Gardien (tous les Gardiens, Orvin compris). */
+    private final Map<UUID, Integer> npcClickTick = new HashMap<>();
     private int appearanceVersion = 1;
 
     public NpcManager(LeqgPlugin plugin, MondeModule module, NpcConfig config) {
@@ -453,6 +458,12 @@ public final class NpcManager implements Listener {
         };
     }
 
+    /** Nom du Gardien en texte simple (« Elya », « Sila »…) pour les messages d'administration. */
+    public String displayName(String id) {
+        NpcConfig.NpcDef def = config.npc(id);
+        return def == null || def.name() == null || def.name().isBlank() ? id : def.name();
+    }
+
     /** Nom coloré du Gardien (au-dessus de sa tête et dans le chat). */
     public Component nameComponent(String id) {
         NpcConfig.NpcDef def = config.npc(id);
@@ -535,6 +546,8 @@ public final class NpcManager implements Listener {
             return;
         }
         event.setCancelled(true);
+        // le même clic arrive aussi, dans ce tick, comme un « utiliser l'objet en main » (voir onItemUseAfterNpcClick)
+        npcClickTick.put(event.getPlayer().getUniqueId(), Bukkit.getCurrentTick());
         if (event.getHand() != EquipmentSlot.HAND) {
             return;
         }
@@ -547,6 +560,37 @@ public final class NpcManager implements Listener {
         lastClick.put(p.getUniqueId(), now);
         plugin.debug().log("monde", () -> p.getName() + " parle à " + id + (p.isSneaking() ? " (accroupi)" : ""));
         module.dialogues().onClick(p, id, p.isSneaking());
+    }
+
+    /**
+     * Le mannequin ne « consomme » pas le clic du côté du client : après l'interaction avec le Gardien, le client
+     * envoie aussi « utiliser l'objet en main », que Paper transmet dans le même tick comme un clic droit dans le
+     * vide (ou sur le bloc derrière le Gardien). Sans ce garde-fou, parler à Elya éteint le talkie-walkie, ouvre
+     * le menu des fréquences par-dessus une livraison, lance un œil de l'Ender ou une perle, fait manger…
+     * Seul l'objet de CE clic est bloqué (même tick ou le suivant) : le clic d'après marche normalement.
+     * Pas de ignoreCancelled : Bukkit marque déjà « annulé » un clic dans le vide.
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onItemUseAfterNpcClick(PlayerInteractEvent event) {
+        Action action = event.getAction();
+        if (action != Action.RIGHT_CLICK_AIR && action != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        Integer tick = npcClickTick.get(event.getPlayer().getUniqueId());
+        if (tick == null || !sameClick(tick, Bukkit.getCurrentTick())) {
+            return;
+        }
+        event.setUseItemInHand(Event.Result.DENY);
+        if (action == Action.RIGHT_CLICK_BLOCK) {
+            event.setUseInteractedBlock(Event.Result.DENY);
+        }
+        plugin.debug().log("monde", () -> event.getPlayer().getName() + " : objet en main non utilisé (clic sur un Gardien, "
+                + action + ", " + (event.getItem() == null ? "main vide" : event.getItem().getType().name().toLowerCase(Locale.ROOT)) + ")");
+    }
+
+    /** Le clic sur l'objet suit le clic sur le Gardien dans le même tick (ou le suivant, si les paquets se chevauchent). */
+    public static boolean sameClick(int npcTick, int now) {
+        return now >= npcTick && now - npcTick <= 1;
     }
 
     /**
@@ -637,6 +681,7 @@ public final class NpcManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         lastClick.remove(event.getPlayer().getUniqueId());
         lastHit.remove(event.getPlayer().getUniqueId());
+        npcClickTick.remove(event.getPlayer().getUniqueId());
     }
 
     // ════════════════════════════════════════════════════════════

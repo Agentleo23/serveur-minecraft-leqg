@@ -44,7 +44,16 @@ textes:
   rien-a-vendre: "<gray>Orvin fouille son sac… « Tout est parti, l'ami ! Repasse à ma prochaine visite. »"
   rupture: "<gray>« Ah ! Un de tes amis a pris le dernier, l'ami. La vie est cruelle. » <dark_gray>(rupture de stock)"
   trop-loin: "<gray>Approche-toi d'Orvin pour voir ses marchandises : il est au Sanctuaire jusqu'au crépuscule."
-  titre-menu: "<dark_green>Le bric-à-brac d'Orvin"
+  # titre de la fenêtre d'échange : une couleur sombre, lisible sur le gris clair des fenêtres
+  titre-menu: "<#1e5a28>Le bric-à-brac d'Orvin"
+  # après la victoire, la Brume est vaincue : Orvin ne repart plus « dans la Brume »
+  apres-victoire:
+    au-revoir:
+      - "Bon ! La journée s'achève et la route m'attend. À la prochaine, les Éveillés !"
+      - "Je file avant que Bram ne remarque qu'il lui manque une pince. Au revoir !"
+      - "Merci pour les affaires ! Gardez quelques émeraudes au chaud pour ma prochaine visite."
+      - "Sans la Brume, les chemins sont si faciles que j'en perds tout mon mystère. À bientôt !"
+    depart: "<gray>Orvin remballe son bric-à-brac et reprend la route…"
 
 sons:
   arrivee: "minecraft:entity.wandering_trader.yes"

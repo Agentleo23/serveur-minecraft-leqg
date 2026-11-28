@@ -216,11 +216,17 @@ public final class MerchantManager implements Listener {
         plugin.state().markDirty();
         module.npcs().despawn(NpcConfig.MARCHAND);
         if (announce) {
-            String farewell = texts.pick("textes.au-revoir",
+            // après la victoire, la Brume n'est plus là : Orvin reprend simplement la route
+            boolean victory = plugin.state().isVictory();
+            String farewell = victory
+                    ? texts.pick("textes.apres-victoire.au-revoir",
+                    "Bon ! La journée s'achève et la route m'attend. À la prochaine, les Éveillés !", rnd)
+                    : texts.pick("textes.au-revoir",
                     "Bon ! La journée s'achève et la Brume m'appelle. À la prochaine, les Éveillés !", rnd);
             module.dialogues().broadcastLine(NpcConfig.MARCHAND, farewell);
-            plugin.msg().broadcast(texts.get("textes.depart",
-                    "<gray>Orvin remballe son bric-à-brac et disparaît dans la Brume…"));
+            plugin.msg().broadcast(victory
+                    ? texts.get("textes.apres-victoire.depart", "<gray>Orvin remballe son bric-à-brac et reprend la route…")
+                    : texts.get("textes.depart", "<gray>Orvin remballe son bric-à-brac et disparaît dans la Brume…"));
         }
     }
 
@@ -296,7 +302,7 @@ public final class MerchantManager implements Listener {
         merchant.setRecipes(recipes);
         MerchantView view = MenuType.MERCHANT.builder()
                 .merchant(merchant)
-                .title(Msg.mm(texts.get("textes.titre-menu", "<dark_green>Le bric-à-brac d'Orvin")))
+                .title(Msg.mm(texts.get("textes.titre-menu", "<#1e5a28>Le bric-à-brac d'Orvin")))
                 .checkReachable(false)
                 .build(p);
         p.openInventory(view);

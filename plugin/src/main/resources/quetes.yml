@@ -21,6 +21,10 @@
 #      necessite: { biomes: [forest, plains], structures: [mineshaft] }
 #    (ex. des chênes pour des pommes, une mine abandonnée pour des araignées venimeuses)
 #
+#  apres-victoire (facultatif, true par défaut) : false = la quête n'est plus proposée une fois la partie
+#    gagnée (préparatifs du combat final, Coffres de Brume qui n'apparaissent plus…) ; si elle est en cours
+#    à la victoire, le Gardien en propose une autre.
+#
 #  Les quantités de livrer/chasser/miner/pecher s'adaptent au nombre de joueurs actifs
 #  (même multiplicateur que les offrandes du Cœur ; voir config.yml). « adapter: false » pour figer.
 #  Récompense : lueurs (pour l'équipe), xp et objets (pour chaque participant en ligne), contribution
@@ -437,6 +441,8 @@ quetes:
     pnj: eclaireuse
     type: explorer
     chapitre-min: 5
+    # avant la victoire seulement : après, le pays de l'Ombre n'a plus de secret pour vous
+    apres-victoire: false
     poids: 6
     titre: "Le pays de l'Ombre"
     description: "Franchissez le Sceau et posez le pied au pays de l'Ombre Ailée."
@@ -659,7 +665,7 @@ quetes:
     titre: "Le quartz des cendres"
     description: "Dans les Terres Brûlées, extrayez du minerai de quartz."
     intro: "Là-bas, dans les Terres Brûlées, il y a une pierre blanche qui pousse dans la roche rouge. Du quartz. Ramène-m'en."
-    fin: "Blanc comme la Brume, mais en mieux : ça ne mange personne. Bien."
+    fin: "Blanc comme la Brume, mais en mieux : ça n'a jamais mangé personne. Bien."
     objectifs:
       - { cibles: ["NETHER_QUARTZ_ORE"], quantite: 20, nom: "Minerai de quartz du Nether" }
     recompense:
@@ -706,6 +712,8 @@ quetes:
     pnj: forgeron
     type: livrer
     chapitre-min: 5
+    # préparatifs du combat final : plus proposée après la victoire
+    apres-victoire: false
     poids: 10
     titre: "Des flèches pour l'Ombre"
     description: "Apportez plumes et silex : Bram forgera des pointes de flèche pour le combat final."
@@ -724,6 +732,8 @@ quetes:
     pnj: forgeron
     type: livrer
     chapitre-min: 5
+    # préparatifs du combat final : plus proposée après la victoire
+    apres-victoire: false
     poids: 8
     titre: "Le blindage"
     description: "Apportez du fer et de l'or : Bram renforcera les armures avant le grand départ."
@@ -782,6 +792,8 @@ quetes:
     type: coffres
     chapitre-min: 1
     chapitre-max: 5
+    # plus de Coffres de Brume une fois la Brume vaincue
+    apres-victoire: false
     poids: 8
     titre: "Les souvenirs enfouis"
     description: "Ouvrez des Coffres de Brume (ils apparaissent parfois quand on libère un chunk)."
@@ -909,6 +921,8 @@ quetes:
     type: coffres
     chapitre-min: 3
     chapitre-max: 5
+    # plus de Coffres de Brume une fois la Brume vaincue
+    apres-victoire: false
     poids: 6
     titre: "Les murmures d'Aldric"
     description: "Ouvrez encore des Coffres de Brume : les mots d'Aldric y dorment."
@@ -959,6 +973,8 @@ quetes:
     pnj: oracle
     type: chasser
     chapitre-min: 5
+    # la veillée d'avant le combat final : plus proposée après la victoire
+    apres-victoire: false
     poids: 8
     titre: "La dernière veillée"
     description: "Une dernière nuit de garde : abattez des créatures hostiles autour du Sanctuaire."

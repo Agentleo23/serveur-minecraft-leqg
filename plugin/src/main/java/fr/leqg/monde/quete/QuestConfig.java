@@ -135,7 +135,8 @@ public final class QuestConfig {
         return new QuestDef(id, giver, type, min, max, c.number(m, q + "poids", 10, 0, 1_000_000),
                 title, Yaml.str(m, "description", ""), Yaml.str(m, "intro", ""), Yaml.str(m, "fin", ""),
                 objectives, reward, c.bool(m, q + "adapter", type.scalable()), c.bool(m, q + "dans-territoire", false),
-                keys(Yaml.strList(need, "biomes")), keys(Yaml.strList(need, "structures")));
+                keys(Yaml.strList(need, "biomes")), keys(Yaml.strList(need, "structures")),
+                c.bool(m, q + "apres-victoire", true));
     }
 
     /** Clés de registre normalisées (minuscules, sans espaces, vides retirées). */

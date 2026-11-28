@@ -286,7 +286,8 @@ public final class BrumeChestManager implements Listener {
         if (!(spot.getState() instanceof Chest chest)) {
             return false;
         }
-        chest.customName(Msg.mm(texts.get("apparition.nom", "<#b8c6db>Coffre de Brume")));
+        // titre de la fenêtre du coffre : sombre, lisible sur le gris clair des fenêtres (comme les titres vanilla)
+        chest.customName(Msg.mm(texts.get("apparition.nom", "<#3a4a66>Coffre de Brume")));
         chest.getPersistentDataContainer().set(chestKey, PersistentDataType.INTEGER, chapter);
         fill(chest.getSnapshotInventory(), chapter);
         chest.update(true, false);
@@ -459,8 +460,9 @@ public final class BrumeChestManager implements Listener {
             return;
         }
         event.setCancelled(true);
-        plugin.msg().actionBar(event.getPlayer(), texts.get("textes.casser-interdit",
-                "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"));
+        plugin.msg().actionBar(event.getPlayer(), plugin.state().isVictory()
+                ? texts.get("textes.casser-interdit-victoire", "<gray>Ce coffre garde encore son secret… <white>ouvre-le d'abord</white> !")
+                : texts.get("textes.casser-interdit", "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"));
     }
 
     @EventHandler(ignoreCancelled = true)
