@@ -865,10 +865,10 @@ public final class ProgressionModule implements Module {
             debug(() -> p.getName() + " : rien de pris. Demandé : " + requestedSummary(off, onlyLine)
                     + " — inventaire : " + inventorySummary(inv));
             if (!kept.isEmpty()) {
-                plugin.msg().send(p, "<gray>Le Cœur a laissé dans ton sac <white><n></white> objet<s> qu'il ne prend jamais, "
-                                + "exprès <dark_gray>(<why>)</dark_gray> : tes objets <white>usés</white>, <white>enchantés</white> "
-                                + "ou <white>renommés</white>, tes objets spéciaux, et tes trésors (pommes et carottes dorées…) "
-                                + "quand l'offrande laisse le choix, restent à toi. <yellow>Apporte des objets neufs et ordinaires.",
+                plugin.msg().send(p, "<gray>Le Cœur a laissé exprès <white><n></white> objet<s> dans ton inventaire "
+                                + "<dark_gray>(<why>)</dark_gray> : il ne prend jamais tes objets <white>usés</white>, <white>enchantés</white> "
+                                + "ou <white>renommés</white>, ni tes objets spéciaux, ni tes trésors (pommes et carottes dorées…) "
+                                + "quand l'offrande laisse le choix. <yellow>Apporte des objets neufs et ordinaires.",
                         Msg.p("n", kept.total()), Msg.p("s", kept.total() >= 2 ? "s" : ""), Msg.p("why", kept.describe()));
             } else {
                 plugin.msg().send(p, onlyLine >= 0
@@ -885,7 +885,7 @@ public final class ProgressionModule implements Module {
         plugin.msg().send(p, "<light_purple>✦</light_purple> Le Cœur accepte ton offrande : <list> <dark_gray>(+<pts> point<s> de contribution)",
                 Msg.c("list", list), Msg.p("pts", points), Msg.p("s", points >= 2 ? "s" : ""));
         if (!kept.isEmpty()) {
-            plugin.msg().send(p, "<dark_gray>Gardés exprès dans ton sac : <why> (le Cœur ne prend jamais les objets usés, "
+            plugin.msg().send(p, "<dark_gray>Gardés exprès dans ton inventaire : <why> (le Cœur ne prend jamais les objets usés, "
                     + "enchantés, renommés ou précieux).", Msg.p("why", kept.describe()));
         }
         if (config.settings().announceDeposits()) {
@@ -1843,7 +1843,8 @@ public final class ProgressionModule implements Module {
             }
             if (first) {
                 plugin.msg().send(p, "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
-                                + "<gray>Le Cœur de Valbrume compte sur toi. Tape <yellow>/journal</yellow> pour découvrir l'histoire.",
+                                + "<gray>Le Cœur de Valbrume compte sur toi : <yellow>clic droit</yellow> sur le Cœur pour voir"
+                                + " son offrande, <yellow>/brume</yellow> pour la carte, <yellow>/journal</yellow> pour l'histoire.",
                         Msg.p("name", p.getName()));
             }
             if (plugin.state().isVictory()) {
@@ -1913,7 +1914,7 @@ public final class ProgressionModule implements Module {
                 }
             }
             plugin.msg().raw(to, rank > 0
-                            ? " <gray>Toi : <white><r><e></white> place, <yellow><p></yellow> points."
+                            ? " <gray>Toi : <white><r><e></white> place <dark_gray>(score : <yellow><p></yellow>)</dark_gray>."
                             : " <gray>Toi : pas encore d'offrande. Le Cœur t'attend !",
                     Msg.p("r", rank), Msg.p("e", rank == 1 ? "re" : "e"), Msg.p("p", mine));
         }

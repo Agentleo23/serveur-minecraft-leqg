@@ -142,8 +142,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
             }
         }, autosaveTicks, autosaveTicks);
 
-        getLogger().info("LEQG prêt — chapitre " + state.getChapter() + ", " + brume.unlockedCount()
-                + " chunk(s) libérés de la Brume, " + state.getLueurs() + " Lueur(s).");
+        getLogger().info("LEQG prêt — chapitre " + state.getChapter() + ", chunks libérés de la Brume : " + brume.unlockedCount()
+                + ", Lueurs en réserve : " + state.getLueurs() + ".");
     }
 
     @Override

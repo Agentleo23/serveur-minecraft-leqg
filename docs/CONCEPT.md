@@ -32,7 +32,7 @@ Les principes de départ :
                  après N offrandes : le Rite ──► chapitre suivant
 ```
 
-- **Le Cœur** demande une **offrande** : 2 à 4 objets tirés au hasard dans la liste du chapitre (bûches, fer,
+- **Le Cœur** demande une **offrande** : 2 ou 3 objets tirés au hasard dans la liste du chapitre (bûches, fer,
   nourriture, lanternes, diamants…). Chacun dépose ce qu'il a ; la progression est commune.
 - Une offrande remplie donne des **Lueurs** à l'équipe. **1 Lueur = 1 chunk libéré**, au choix, sur la carte de la
   Brume (`/brume`) ou en visant la Brume (`/lueur`). Le biome d'une case est indiqué avant de la libérer.
@@ -90,7 +90,7 @@ une fois pendant les 7 derniers jours. Le calcul est automatique.
 | Multiplicateur | ×0,45 | ×0,6 | ×0,75 | ×0,85 | ×1,0 | ×1,1 | ×1,2 | ×1,3 |
 
 Chaque quantité varie aussi de ±15 % pour que deux offrandes ne se ressemblent pas, avec un plafond de 192 objets
-par ligne. À 6 joueurs, une ligne demande au plus une centaine de blocs courants, ou au plus 7 objets rares.
+par ligne. À 6 joueurs, une ligne demande au plus 120 blocs courants (bûches, planches), ou au plus 7 objets rares.
 L'admin peut tout rendre plus facile ou plus dur avec `/leqg cout <valeur>` (par exemple `0.8` = 20 % de moins).
 
 ### Rien d'impossible
@@ -167,5 +167,6 @@ gravés au Sanctuaire.
   monde (mais pas d'une dimension à l'autre).
 - **Chat écrit de proximité** (48 blocs), et `!` ou `/g` pour écrire à tout le monde.
 - **Modération** : un admin peut écouter tout le vocal et lire tout le chat (`/ecoute`) pour arrêter les insultes,
-  et couper le chat et le micro d'un joueur (`/mute`). **Rien n'est enregistré.** Les joueurs en sont prévenus dans
-  le règlement et à chaque connexion. C'est obligatoire : on n'écoute pas les gens à leur insu.
+  et couper le chat et le micro d'un joueur (`/mute`). **Le vocal n'est jamais enregistré** (le chat écrit, lui,
+  reste dans le journal du serveur, comme sur tout serveur Minecraft). Les joueurs en sont prévenus dans le
+  règlement et à chaque connexion. C'est obligatoire : on n'écoute pas les gens à leur insu.

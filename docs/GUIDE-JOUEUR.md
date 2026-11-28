@@ -16,13 +16,14 @@ proximité et les talkie-walkies. Le reste du jeu est 100 % vanilla.
    ou le fichier partagé sur le Discord).
 3. Dans Modrinth App : **+** (Créer une instance) → **Importer depuis un fichier** → choisis `LEQG-client.mrpack`.
    Le pack installe automatiquement Minecraft 26.3, Fabric et Simple Voice Chat.
-4. Lance l'instance **LEQG** → Multijoueur → Ajouter un serveur → l'adresse donnée par l'admin.
+4. Lance l'instance **LEQG** → Multijoueur → Nouveau serveur → l'adresse donnée par l'admin.
 
 (Ça marche aussi avec **Prism Launcher** : *Ajouter une instance → Importer → le fichier .mrpack*.)
 
 ### Méthode manuelle
 1. Installe **Fabric** pour Minecraft 26.3 : <https://fabricmc.net/use/installer/>.
-2. Télécharge **Simple Voice Chat** (version Fabric pour 26.3) : <https://modrinth.com/plugin/simple-voice-chat>.
+2. Télécharge **Simple Voice Chat** (version Fabric pour 26.3, de préférence la 2.6.27 comme le serveur) :
+   <https://modrinth.com/plugin/simple-voice-chat>.
 3. Mets le fichier `.jar` dans le dossier `mods` de Minecraft (`%appdata%\.minecraft\mods` sous Windows).
 4. Lance Minecraft avec le profil **Fabric 26.3**.
 
@@ -57,7 +58,7 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 2. Une offrande remplie donne des **Lueurs ✦** à toute l'équipe.
 3. **1 Lueur = 1 chunk (16 × 16 blocs) libéré.** Vous choisissez ensemble où agrandir le territoire :
    - `/brume` (ou le bouton du menu du Cœur) : la **carte de la Brume**. Le haut, c'est le nord. Clique sur une
-     case jaune pour la libérer : son biome est indiqué avant.
+     case jaune, puis une seconde fois pour confirmer : son biome est indiqué avant.
    - `/lueur` : vise le morceau de Brume que tu regardes, puis clique sur « Libérer » pour confirmer.
 4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas, mais qui ne
    demande que des objets qu'on peut toujours obtenir. Il ouvre le chapitre suivant, et chaque offrande rapporte
@@ -109,7 +110,8 @@ seulement près de lui).
 - **Pages perdues d'Aldric** : 10 pages du journal du dernier Éveillé, cachées dans ces coffres. Toutes les
   trouver rapporte une récompense.
 - **Nuits de Brume** (dès le chapitre 2) : certaines nuits, les monstres sont plus coriaces, mais ils lâchent deux
-  fois plus de butin et d'XP. Si l'équipe en a battu assez, l'aube apporte une récompense.
+  fois plus de butin et d'XP. Impossible de dormir pour sauter ces nuits-là. Si l'équipe a abattu assez de monstres,
+  l'aube apporte une récompense.
 - **Tombes** : à ta mort, ton stuff et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé. Elle ne
   disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si tu as
   dormi dedans. Les messages des tombes suivent la langue de ton jeu.
@@ -122,7 +124,7 @@ connexion :
 |   | | |
 |---|---|---|
 | | Paratonnerre | |
-| Lingot de fer | Redstone | Lingot de fer |
+| Lingot de fer | Poudre de redstone | Lingot de fer |
 | Lingot de fer | Lingot de cuivre | Lingot de fer |
 
 - **Clic droit** : allumer / éteindre. **Accroupi + clic droit** : choisir la **fréquence** (1 à 99, avec des
@@ -139,8 +141,8 @@ connexion :
 
 - Par défaut, ton message n'est lu que par les joueurs **proches**, à moins de 48 blocs (chat de proximité).
 - Pour parler à **tout le monde** : commence ton message par `!` (ex. `!quelqu'un a du fer ?`) ou utilise `/g <message>`.
-- Si tu as coché « Afficher uniquement le chat sécurisé » dans les options du chat, les messages s'affichent sans
-  les étiquettes [Proche] / [Global]. Ce n'est pas grave.
+- Si tu as activé « Tchat sécurisé » dans les options du tchat, les messages s'affichent sans les étiquettes
+  [Proche] / [Global]. Ce n'est pas grave.
 
 ## 5. Commandes utiles
 

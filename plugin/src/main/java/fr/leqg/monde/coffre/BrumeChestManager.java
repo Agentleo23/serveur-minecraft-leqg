@@ -575,7 +575,7 @@ public final class BrumeChestManager implements Listener {
             return;
         }
         module.dialogues().say(p, npcId, List.of(texts.get("textes.lire-pages",
-                "Voici ce que la Brume nous a rendu de lui : <pages> page(s) sur <pages-total>. Lis doucement.")), null);
+                "Voici ce que la Brume nous a rendu de lui. Pages retrouvées : <pages> sur <pages-total>. Lis doucement.")), null);
         p.openBook(pagesBook());
     }
 

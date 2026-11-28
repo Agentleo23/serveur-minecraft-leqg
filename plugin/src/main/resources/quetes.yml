@@ -164,7 +164,7 @@ quetes:
     chapitre-max: 3
     poids: 8
     titre: "Les plaines dorées"
-    description: "Libérez la Brume jusqu'à une plaine ou une prairie, puis posez-y le pied."
+    description: "Repoussez la Brume jusqu'à une plaine ou une prairie, puis posez-y le pied."
     intro: "J'ai aperçu de l'herbe haute à travers la Brume. Des plaines, peut-être ! Libérez le chemin et allez voir. Si vous croisez des chevaux, ils sont à moi."
     fin: "Des plaines à perte de vue ! On pourra y faire paître des moutons… et courir. Surtout courir."
     objectifs:

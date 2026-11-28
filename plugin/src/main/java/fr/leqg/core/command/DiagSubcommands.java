@@ -81,7 +81,7 @@ public final class DiagSubcommands {
                 if (toFile) {
                     File out = writeReport(plugin, report);
                     if (out != null) {
-                        plugin.msg().send(sender, "<gray>Rapport écrit dans <white><f></white> (à envoyer pour obtenir de l'aide).",
+                        plugin.msg().send(sender, "<gray>Rapport écrit dans <white>plugins/<f></white> (à envoyer pour obtenir de l'aide).",
                                 Msg.p("f", plugin.getDataFolder().getName() + "/diagnostics/" + out.getName()));
                     } else {
                         plugin.msg().send(sender, "<red>Impossible d'écrire le rapport (voir la console).");

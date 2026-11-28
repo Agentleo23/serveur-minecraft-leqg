@@ -75,7 +75,7 @@ final class RadioCommand extends LeqgCommand {
         msg.raw(sender, " <yellow>Clic droit</yellow> <gray>avec le poste : allumer / éteindre");
         msg.raw(sender, " <yellow>Accroupi + clic droit</yellow> <gray>: menu de fréquence");
         msg.raw(sender, " <yellow>/radio on</yellow><gray>, </gray><yellow>/radio off</yellow><gray>, </gray><yellow>/radio freq 7</yellow><gray>, </gray><yellow>/radio menu</yellow>");
-        msg.raw(sender, " <dark_gray>En main : tu parles dans le poste. Dans le sac : tu écoutes la fréquence.");
+        msg.raw(sender, " <dark_gray>En main : tu parles dans le poste. Dans l'inventaire : tu écoutes la fréquence.");
         if (sender.hasPermission("leqg.admin")) {
             msg.raw(sender, " <gold>/radio donner [joueur] [fréquence]</gold> <gray>: offrir un talkie-walkie (admin)");
         }

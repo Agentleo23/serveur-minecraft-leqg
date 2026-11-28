@@ -8,7 +8,8 @@ dans [CONCEPT.md](CONCEPT.md).
 Les commandes `/leqg …` marchent en jeu (si tu es **op**) **et** depuis la console du serveur, sans le `/` (sauf
 `sanctuaire ici` et `voix test`, qui se font en jeu). Sur Jelastic, la console, c'est le **Web SSH** du conteneur :
 `rcon-cli "leqg diag"` envoie **une** commande (entre guillemets), et `rcon-cli` tout seul ouvre une console
-interactive (quitter : Ctrl+D). En console, les réponses sont en texte simple, sans couleurs.
+interactive (quitter : Ctrl+D). En console, les réponses sont en texte simple, sans couleurs, et les noms d'objets
+et de biomes y restent en anglais (« Torch », « Forest ») : en jeu, chacun les voit dans la langue de son jeu.
 
 ---
 
@@ -42,7 +43,7 @@ Le PvP est actif par défaut (règle de jeu de Minecraft 26.3). Pour le couper :
 | `/ecoute` | Bascule l'écoute de **tout le serveur** ↔ désactivée. Tu lis tout le chat (même loin) et tu **entends tout le vocal**. |
 | `/ecoute <joueur>` | N'écouter qu'un joueur. |
 | `/ecoute off` · `/ecoute info` | Arrêter l'écoute · voir l'état. |
-| `/mute <joueur> [durée] [raison]` | Coupe le **chat ET le micro** du joueur. Durées : `10` (minutes), `30m`, `2h`, `1j`, `1h30` (1 minute au minimum). Sans durée : permanent. Alias `/muet`. |
+| `/mute <joueur> [durée] [raison]` | Coupe le **chat ET le micro** du joueur. Durées : `10` (minutes), `30m`, `2h`, `1j`, `1h30` (en minutes entières, un an au plus). Sans durée, ou avec `0` ou `perm` : permanent. Alias `/muet`. |
 | `/unmute <joueur>` | Rend la parole. Alias `/demute`. |
 | `/leqg chat` | État du chat : proximité, filtre, admins en écoute, et **tous** les mutes en cours. |
 | `/leqg chat filtre <texte>` | Teste le filtre d'insultes sans rien envoyer. |
@@ -51,11 +52,14 @@ Le PvP est actif par défaut (règle de jeu de Minecraft 26.3). Pour le couper :
 - Pendant l'écoute, la barre d'action affiche **🎧 Écoute** et le nom de ceux qui parlent au micro (🎙), à une
   demi-seconde près. Elle passe après les autres messages (Brume, radio, quêtes, mute…), qui restent lisibles
   environ 3 s avant qu'elle revienne.
-- Tu entends une seule fois chaque voix : à moins de 48 blocs, c'est la proximité normale, sans doublon. Sans le mod
-  Simple Voice Chat, `/ecoute` ne couvre que le chat écrit, et la commande le dit.
+- Tu entends une seule fois chaque voix : à moins de 48 blocs, c'est la proximité normale, sans doublon. Pour
+  entendre, il te faut le mod Simple Voice Chat sur ton jeu : sans lui, `/ecoute` ne couvre que le chat écrit (la
+  commande ne le précise que si c'est le vocal du serveur qui manque).
 - Les messages privés (`/msg`, `/tell`, `/w`) te sont aussi copiés pendant l'écoute.
-- **Rien n'est enregistré** : c'est de l'écoute en direct. C'est écrit dans le règlement et rappelé à
-  chaque connexion. N'utilise l'écoute que pour la modération.
+- **Le vocal n'est jamais enregistré** : l'écoute se fait en direct. C'est écrit dans le règlement et rappelé à
+  chaque connexion. Le chat écrit et les commandes (`/msg` compris) sont, eux, notés dans le journal du serveur
+  (`logs/latest.log`), comme sur tout serveur Minecraft : le règlement le dit aussi. N'utilise l'écoute que pour la
+  modération.
 
 **Les mutes**
 - On peut muter un joueur **hors ligne** s'il est déjà venu une fois. La réponse se termine alors par
@@ -267,7 +271,8 @@ de déploiement.
     reconstruit **à la même place** (Sceau fermé, portail de l'End éteint, Cœur neuf, sans PNJ en double), et les
     Gardiens repartent de zéro. Si le monde a été régénéré entre-temps, un nouvel emplacement est cherché.
   - Ce qui reste du monde : les constructions et les inventaires des joueurs (talkies, Pages d'Aldric, butin), les
-    Coffres de Brume déjà posés et les portails du Nether déjà allumés. Les mutes sont gardés.
+    Coffres de Brume déjà posés, les portails du Nether déjà allumés et la bordure du Nether (recalculée quand le
+    chapitre 4 rouvre le Nether). Les mutes sont gardés.
 - **Repartir d'un monde tout neuf** : fais d'abord une sauvegarde, puis arrête le serveur. Supprime le dossier
   `world` (en 26.3, le Nether et l'End sont dedans, dans `world/dimensions/`) et les fichiers
   `plugins/LEQG/data.yml` et `plugins/LEQG/data.yml.bak`, puis redémarre. Les tombes en cours sont dans

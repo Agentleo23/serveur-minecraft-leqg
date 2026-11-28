@@ -88,7 +88,8 @@ reglages:
     abattre-arbres: true
     # Zone libérée de la Brume au départ : (2 × rayon + 1)² chunks.
     rayon-depart: 1
-    # Gamerule players_sleeping_percentage (34 % ≈ 2 joueurs sur 6 suffisent).
+    # Gamerule players_sleeping_percentage. Minecraft arrondit au-dessus : avec 34 %, il faut
+    # 1 dormeur sur 2, 2 sur 3 à 5, 3 sur 6 (33 % donnerait 2 sur 6).
     pourcentage-sommeil: 34
 
   offrandes:
@@ -283,7 +284,7 @@ chapitres:
       - "<dark_blue><bold>III. Les Profondeurs</bold></dark_blue>\n\n<dark_red>Sila</dark_red>, l'éclaireuse, l'a juré : la Brume s'arrête à la roche.\n\nSous Valbrume s'étendent des galeries que nul n'a foulées depuis des siècles."
       - "Le Cœur réclame les trésors de la terre : or, redstone, lapis, améthyste, et ces fameux diamants qui ne brillent que tout au fond, près de la lave."
       - "On murmure qu'<dark_purple>Aldric</dark_purple>, le dernier Éveillé avant vous, est descendu plus bas que quiconque.\n\nIl a échoué, seul. Ses <bold>Pages perdues</bold> dorment dans les Coffres de Brume."
-      - "<dark_green><bold>Conseils</bold></dark_green>\n\n• Les diamants se cachent tout en bas (vers Y -58).\n\n• L'obsidienne naît de l'eau versée sur la lave… avec une pioche en diamant.\n\n• Le Rite demandera de quoi bâtir un portail."
+      - "<dark_green><bold>Conseils</bold></dark_green>\n\n• Les diamants se cachent tout en bas (vers Y -58).\n\n• L'obsidienne naît de l'eau versée sur la lave… et ne se mine qu'à la pioche en diamant.\n\n• Le Rite demandera de quoi bâtir un portail."
     offrandes: 10
     lueurs-par-offrande: 3
     objets-par-offrande: { min: 2, max: 3 }
@@ -302,7 +303,7 @@ chapitres:
       - { objet: "STRING", quantite: 16, poids: 3 }
       - { objet: "GLOW_BERRIES", quantite: 8, poids: 2, points: 2 }
       - { objet: "GLOW_INK_SAC", quantite: 4, poids: 2, points: 3 }
-      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 1 }   # grottes de spéléothèmes seulement (ni Orvin, ni coffres)
+      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 1 }   # grottes de spéléothèmes, ou Orvin (dès le chapitre 3) ; pas dans les coffres
       - { objet: "MOSS_BLOCK", quantite: 16, poids: 2 }
       - { objet: "CLOCK", quantite: 2, poids: 3, points: 12 }
       - { objet: "PISTON", quantite: 4, poids: 3, points: 4 }
@@ -338,7 +339,7 @@ chapitres:
     couleur-barre: red
     titre: "<gradient:#ff6b4a:#ffd0a8><bold>Chapitre IV — Les Terres Brûlées</bold></gradient>"
     titre-sous: "<gray>Les portails peuvent enfin s'allumer…</gray>"
-    # puis Sila et Bram réagissent (pnj.yml > reactions > chapitre > 4)
+    # puis Bram et Sila réagissent (pnj.yml > reactions > chapitre > 4)
     intro:
       - "<gray><i>Le Cœur s'embrase d'une lueur rouge. Quelque part, un portail frissonne…</i></gray>"
       - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Le verre noir répond enfin au Cœur : vos portails vers le <red>Nether</red> peuvent s'allumer. Au-delà du feu s'étendent les <red>Terres Brûlées</red>, où l'Ombre Ailée a enfermé les <gold>Flammes captives</gold> — les blazes — dans ses forteresses. Elles vous attendent… et elles ont faim.</#ece4ff>"

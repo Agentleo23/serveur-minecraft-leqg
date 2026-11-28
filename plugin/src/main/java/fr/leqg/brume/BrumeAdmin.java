@@ -177,7 +177,7 @@ final class BrumeAdmin {
         }
         Player by = sender instanceof Player p ? p : null;
         int n = plugin.brume().unlockSquare(cx, cz, radius, by, ChunkUnlockEvent.Cause.ADMIN);
-        plugin.msg().send(sender, "<green><n> chunk(s) libéré(s) autour du chunk <x>, <z> <dark_gray>(rayon <r>, "
+        plugin.msg().send(sender, "<green>Chunks libérés autour du chunk <x>, <z> : <n> <dark_gray>(rayon <r>, "
                         + "<t> au total)",
                 Msg.p("n", n), Msg.p("x", cx), Msg.p("z", cz), Msg.p("r", radius), Msg.p("t", plugin.brume().unlockedCount()));
     }
@@ -230,7 +230,7 @@ final class BrumeAdmin {
         }
         List<Long> list = new ArrayList<>(set);
         list.sort(Comparator.comparingDouble(k -> Math.hypot(ChunkKey.x(k) - ox, ChunkKey.z(k) - oz)));
-        plugin.msg().send(sender, "<gold><n> chunk(s) de frontière (libérables).</gold> <gray>Les plus proches :",
+        plugin.msg().send(sender, "<gold>Chunks de frontière (libérables) : <n>.</gold> <gray>Les plus proches :",
                 Msg.p("n", list.size()));
         int shown = 0;
         for (long k : list) {

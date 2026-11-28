@@ -103,7 +103,7 @@ final class CoeurMenu implements InventoryHolder {
             chLore.add("<light_purple>Le Rite est arrivé ! <gray>Remplis-le pour ouvrir le chapitre suivant.");
         } else {
             chLore.add("<gray>Offrandes remplies : <white>" + module.offeringsCompletedInChapter() + " / " + ch.quota());
-            chLore.add("<gray>Ensuite viendra <light_purple>" + (ch.rite() != null ? esc(ch.rite().name()) : "le chapitre suivant"));
+            chLore.add("<gray>Ensuite : <light_purple>" + (ch.rite() != null ? esc(ch.rite().name()) : "le chapitre suivant"));
         }
         inventory.setItem(SLOT_CHAPTER, item(ch.icon(), "<" + color + "><bold>Chapitre " + ProgressionModule.roman(chapter)
                 + " — " + esc(ch.name()) + "</bold>", chLore, true));
@@ -122,7 +122,7 @@ final class CoeurMenu implements InventoryHolder {
             inventory.setItem(SLOT_DEPOSIT, item(Material.HOPPER, "<green><bold>Déposer</bold>",
                     List.of("<gray>Offre au Cœur tout ce qui sert", "<gray>dans ton inventaire.", "",
                             "<dark_gray>Seuls les objets demandés sont pris,", "<dark_gray>et jamais plus que nécessaire.",
-                            "<dark_gray>Jamais tes objets enchantés, renommés", "<dark_gray>ou précieux (pommes dorées…)."), false));
+                            "<dark_gray>Jamais tes objets usés, enchantés,", "<dark_gray>renommés ou précieux (pommes dorées…)."), false));
         } else {
             inventory.setItem(SLOT_DEPOSIT, item(Material.BARRIER, "<red>Trop loin du Cœur",
                     List.of("<gray>Approche-toi à moins de <white>" + (int) module.config().settings().depositDistance()

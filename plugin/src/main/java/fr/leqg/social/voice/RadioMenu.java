@@ -131,9 +131,9 @@ public final class RadioMenu implements InventoryHolder {
         inventory.setItem(SLOT_HELP, button(Material.BOOK, "<gold>Comment ça marche ?", List.of(
                 "<gray>Tiens le talkie-walkie <white>en main</white> et parle :",
                 "<gray>tous ceux qui ont un poste <white>allumé</white> sur le",
-                "<gray>même canal t'entendent, où qu'ils soient.",
+                "<gray>même canal t'entendent, de très loin.",
                 "",
-                "<gray>Dans ton sac, il reste à l'écoute.",
+                "<gray>Dans ton inventaire, il reste à l'écoute.",
                 "<dark_gray>Le mod Simple Voice Chat est nécessaire.")));
         inventory.setItem(SLOT_CLOSE, button(Material.BARRIER, "<red>Fermer", List.of()));
     }
