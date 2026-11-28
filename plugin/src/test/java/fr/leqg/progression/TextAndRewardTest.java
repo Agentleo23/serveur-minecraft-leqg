@@ -39,6 +39,26 @@ class TextAndRewardTest {
     }
 
     @Test
+    void countAgreesTheNoun() {
+        assertEquals("0 bloc remodelé", TextUtil.count(0, "bloc remodelé", "blocs remodelés"));
+        assertEquals("1 chunk libéré", TextUtil.count(1, "chunk libéré", "chunks libérés"));
+        assertEquals("9 chunks libérés", TextUtil.count(9, "chunk libéré", "chunks libérés"));
+        assertEquals("1 héros gravé", TextUtil.count(1, "héros gravé", "héros gravés"));
+        assertEquals("2 héros gravés", TextUtil.count(2L, "héros gravé", "héros gravés"));
+    }
+
+    /** « leqg requete info » et « leqg diag » : relances faites et restantes, sans « (s) » ni ambiguïté. */
+    @Test
+    void rerollsAreLabelledClearly() {
+        assertEquals("relances faites : 0 (2 restantes)", TextUtil.rerolls(0, 2));
+        assertEquals("relances faites : 1 (1 restante)", TextUtil.rerolls(1, 2));
+        assertEquals("relances faites : 2 (aucune restante)", TextUtil.rerolls(2, 2));
+        assertEquals("relances faites : 0 (aucune restante)", TextUtil.rerolls(0, 0), "relances-par-offrande: 0");
+        assertEquals("relances faites : 3 (aucune restante)", TextUtil.rerolls(3, 2), "réglage baissé depuis");
+        assertEquals("relances faites : 0 (5 restantes)", TextUtil.rerolls(-1, 5));
+    }
+
+    @Test
     void wrapNames() {
         List<String> lines = TextUtil.wrapNames(List.of("Alice", "Bob", "Charlotte", "Dé"), " · ", 12);
         assertEquals(List.of("Alice · Bob", "Charlotte", "Dé"), lines);

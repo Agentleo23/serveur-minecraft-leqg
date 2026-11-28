@@ -3,7 +3,8 @@
 // héros, réactions des Gardiens, pages d'Aldric, accueil d'un nouveau venu…).
 //   node progression-recit-reset.js chapitre : « leqg chapitre 4 » (avec mise en scène), « leqg reset confirmer » 2 s après
 //   node progression-recit-reset.js rite     : « leqg requete rite » (annonce du rite), remise à zéro 1,5 s après
-//   node progression-recit-reset.js victoire : « leqg chapitre 5 silencieux », « leqg victoire », remise à zéro 2 s après
+//   node progression-recit-reset.js victoire : « leqg chapitre 5 silencieux », « leqg victoire », remise à zéro 2 s après ;
+//                                              le Hall annonce la nouvelle aventure et garde les héros gravés
 //   node progression-recit-reset.js arrivee  : un nouveau joueur arrive (accueil + récit de l'Éveil au chapitre 1),
 //                                              remise à zéro 1 s après : il ne reçoit que l'accueil « remise à zéro »
 // Chaque phase fait une remise à zéro : redémarrer le serveur avant la suivante. Les témoins écoutent ensuite 25 à
@@ -12,6 +13,7 @@
 // Variables : PORT, RCON (voir brume-lib.js), VERBOSE=1 pour tout afficher.
 const L = require('./brume-lib');
 const { rcon, createBot, waitSpawn, sleep, check, summary } = L;
+const { displayText } = require('./progression-lib');
 
 const phase = process.argv[2] || 'chapitre';
 const RESET_LINE = /La partie vient d'être remise à zéro par l'admin/;
@@ -56,6 +58,7 @@ async function settle (log, quiet = 4000, max = 25000) {
   let listenMs = 25000;
   const reset = () => { const out = rcon('leqg reset confirmer'); resetAt = Date.now(); console.log('> leqg reset confirmer\n' + out.trim()); };
   let nouveau = null;
+  let heroes = null;
   if (phase === 'chapitre') {
     rcon('leqg chapitre 1 silencieux');
     await sleep(1000);
@@ -69,7 +72,10 @@ async function settle (log, quiet = 4000, max = 25000) {
   } else if (phase === 'victoire') {
     rcon('leqg chapitre 5 silencieux');
     await sleep(1500);
-    console.log('> leqg victoire\n' + rcon('leqg victoire').trim());
+    const won = rcon('leqg victoire');
+    console.log('> leqg victoire\n' + won.trim());
+    heroes = (won.match(/Gravés? au Hall des héros : ([^\n]*)/) || [0, ''])[1].trim();
+    check('leqg victoire : la réponse donne les héros gravés', heroes.length > 0, won.trim());
     await sleep(2000);
     reset();
     listenMs = 35000;
@@ -96,6 +102,13 @@ async function settle (log, quiet = 4000, max = 25000) {
   check('la remise à zéro est annoncée', after.some((e) => RESET_LINE.test(e.m)));
   check(`rien de l'ancienne partie n'est raconté après la remise à zéro (${phase})`, leaks.length === 0,
     leaks.map((e) => `[${e.who}] ${e.m}`).join(' ⏎ ').slice(0, 900));
+  if (heroes) {
+    const hall = displayText('affichage:hall');
+    check('Hall pendant la remise à zéro : la nouvelle aventure, et les héros de la partie gagnée',
+      hall !== null && /Une toute nouvelle aventure commence\nau redémarrage du serveur/.test(hall) &&
+        heroes.split(', ').every((h) => new RegExp('Héros de la partie précédente :[^]*' + h).test(hall)) && !/soyez les premiers/.test(hall),
+      `${JSON.stringify(hall)} (héros : ${heroes})`);
+  }
   if (nouveau) {
     const mine = after.filter((e) => e.who === nouveau.username);
     check('le nouveau venu reçoit l\'accueil « remise à zéro »', mine.some((e) => /La partie vient d'être remise à zéro : une toute nouvelle aventure/.test(e.m)),

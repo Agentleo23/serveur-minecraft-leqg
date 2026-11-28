@@ -1,12 +1,16 @@
 // Remise à zéro depuis le chapitre 5 (module progression).
-//   node progression-reset.js avant  : chapitre 5, 12 yeux + portail allumé, « leqg reset confirmer », puis vérifie
-//                                      que tout est refusé proprement jusqu'au redémarrage, et que l'ancien Sanctuaire
-//                                      reste protégé : clic droit sur le Cœur bûches en main (menu « Le Cœur sommeille »,
-//                                      dépôt refusé, aucune bûche posée), bloc cassé ou posé, œil dans le Sceau refusés,
-//                                      affichages et Gardiens toujours là
+//   node progression-reset.js avant  : Rite IV accompli pendant l'absence d'un joueur connu (sa part est mise de côté),
+//                                      chapitre 5, 12 yeux + portail allumé, « leqg reset confirmer », puis vérifie
+//                                      que tout est refusé proprement jusqu'au redémarrage, que « leqg diag progression »
+//                                      et « leqg requete info » ne parlent plus de l'ancienne offrande (ni compteurs, ni
+//                                      récompenses promises, ni commande refusée), que le Hall n'invite plus à offrir,
+//                                      et que l'ancien Sanctuaire reste protégé : clic droit sur le Cœur bûches en main
+//                                      (menu « Le Cœur sommeille », dépôt refusé, aucune bûche posée), bloc cassé ou
+//                                      posé, œil dans le Sceau refusés, affichages et Gardiens toujours là
 //   (redémarrer le serveur)
 //   node progression-reset.js apres  : un seul Sanctuaire, au même endroit, Sceau fermé, pas de portail,
-//                                      chapitre 1, Gardiens et affichages sans doublon
+//                                      chapitre 1 (offrande 1/8, compteurs à zéro, plus de récompense mise de côté),
+//                                      Hall de la nouvelle partie, Gardiens et affichages sans doublon
 // Seuls les affichages et les Gardiens de LEQG sont comptés (étiquette PDC « leqg:role » : affichage:coeur,
 // affichage:hall, affichage:coeur-objet, pnj:…) : un hologramme de tombe GravesX laissé par un autre test ne gêne pas.
 // Variables : PORT, RCON (voir brume-lib.js), STATE (fichier d'état, sinon $TMPDIR ou /tmp/progression-reset-etat.json).
@@ -14,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const L = require('./brume-lib');
 const { rcon, createBot, waitSpawn, sleep, check, summary, Vec3 } = L;
+const { displayText } = require('./progression-lib');
 
 const NAME = process.env.BOT || 'BotReset';
 const phase = process.argv[2] || 'avant';
@@ -91,6 +96,21 @@ async function hold (bot, name) {
   await sleep(6000); // Gardiens et affichages recréés
 
   if (phase === 'avant') {
+    // un joueur connu, absent pendant le Rite IV : sa part est mise de côté (abandonnée par la remise à zéro)
+    const absent = createBot('Absent');
+    await waitSpawn(absent);
+    await sleep(6500);
+    absent.quit();
+    await sleep(1500);
+    rcon('leqg chapitre 4 silencieux');
+    await sleep(800);
+    rcon('leqg requete rite');
+    await sleep(800);
+    rcon('leqg requete skip'); // Rite IV accompli : chapitre 5
+    await sleep(2000);
+    const pending = rcon('leqg diag progression');
+    check('avant la remise à zéro : récompenses de Rite mises de côté pour l\'absent', /Récompenses de Rite mises de côté pour \d+ joueurs? : remises à (son|leur) retour/.test(pending),
+      (pending.match(/Récompenses de Rite[^\n]*/) || ['(ligne absente)'])[0]);
     rcon('leqg chapitre 5 silencieux');
     await sleep(1000);
     // 12 yeux posés et portail allumé, comme après un vrai remplissage
@@ -117,7 +137,20 @@ async function hold (bot, name) {
     }
     const infoOut = rcon('leqg requete info');
     check('« leqg requete info » reste lisible', /figé jusqu'au redémarrage/.test(infoOut), infoOut.trim().slice(0, 200));
+    check('« leqg requete info » : la partie repart du chapitre I, plus les lignes de l\'ancienne offrande',
+      /repartira alors du chapitre I, sans l'offrande en cours/.test(infoOut) && !/\d+\/\d+ \[/.test(infoOut) && !/relances|récompense :/.test(infoOut),
+      infoOut.trim().slice(0, 300));
+    const diag = rcon('leqg diag progression');
+    check('« leqg diag progression » : une ligne claire sur ce qui est abandonné', /Au redémarrage, la partie repart du chapitre I ; l'offrande en cours, les récompenses mises de côté et les compteurs d'offrandes sont abandonnés/.test(diag),
+      (diag.match(/[^\n]*remise à zéro[^\n]*/) || ['(ligne absente)'])[0]);
+    const misleading = diag.split('\n').filter((l) => /date du chapitre|requete reroll|Offrande \d+\/\d+|Rite du chapitre :|depuis le début|Récompenses de Rite mises de côté|\(s\)/.test(l));
+    check('« leqg diag progression » : ni ancienne offrande, ni commande refusée, ni récompenses promises', misleading.length === 0,
+      misleading.join(' ⏎ '));
     await sleep(2500); // tâche périodique des affichages
+    const hall = displayText('affichage:hall');
+    check('Hall : « Une toute nouvelle aventure commence au redémarrage du serveur », plus d\'invitation à offrir',
+      hall !== null && /Une toute nouvelle aventure commence\nau redémarrage du serveur/.test(hall) && !/soyez les premiers|Les plus généreux/.test(hall),
+      JSON.stringify(hall));
     const during = entities(s);
     console.log('PENDANT', JSON.stringify(during));
     check('affichages toujours là pendant la remise à zéro (2 textes, 1 cœur de la mer)', during.textes === 2 && during.objets === 1, JSON.stringify(during));
@@ -187,6 +220,14 @@ async function hold (bot, name) {
     check('Cœur neuf en place', /Cœur : crying_obsidian/.test(s.info), s.info.trim().slice(-80));
     const ch = rcon('leqg chapitre');
     check('chapitre 1', /I — L'Éveil/.test(ch), ch.trim().slice(0, 120));
+    const diag = rcon('leqg diag progression');
+    check('nouvelle partie : offrande 1/8, compteurs à zéro, récompenses de l\'ancienne partie abandonnées',
+      /Chapitre 1 \(L'Éveil\) — Offrande 1\/8 : 0 %/.test(diag) && /— 0 offrande remplie depuis le début/.test(diag)
+        && !/Récompenses de Rite mises de côté|remise à zéro/.test(diag),
+      (diag.match(/[^\n]*Chapitre 1[^\n]*/) || ['(ligne absente)'])[0]);
+    const hall = displayText('affichage:hall');
+    check('Hall de la nouvelle partie : personne n\'a encore rien offert', hall !== null && /Personne n'a encore rien offert/.test(hall),
+      JSON.stringify(hall));
     check('affichages sans doublon (1 texte du Cœur + 1 Hall, 1 cœur de la mer)', after.ent.textes === 2 && after.ent.objets === 1, JSON.stringify(after.ent));
     check('Gardiens sans doublon (2 au chapitre 1 : Elya et Sila)', after.ent.gardiens === 2, `${JSON.stringify(before.ent)} → ${JSON.stringify(after.ent)}`);
     // un deuxième Sanctuaire ailleurs ? (affichages de LEQG entre 31 et 300 blocs de l'ancien)

@@ -104,7 +104,8 @@ final class CoeurMenu implements InventoryHolder {
             if (ch.objective() != null) {
                 chLore.add("<light_purple>Objectif : <white>" + esc(ch.objective()));
             }
-            chLore.add("<gray>Offrandes bonus : <yellow>" + ch.lueursPerOffering() + " Lueurs</yellow> chacune");
+            chLore.add("<gray>Offrandes bonus : <yellow>" + TextUtil.count(ch.lueursPerOffering(), "Lueur", "Lueurs")
+                    + "</yellow> chacune");
         } else if (off != null && off.isRite()) {
             chLore.add("<light_purple>Le Rite est arrivé ! <gray>Remplis-le pour ouvrir le chapitre suivant.");
         } else {
@@ -132,8 +133,10 @@ final class CoeurMenu implements InventoryHolder {
                     List.of("<gray>Pas d'offrande avant", "<gray>le redémarrage du serveur.", "",
                             "<dark_gray>Tes objets restent à toi."), false));
         } else if (near) {
+            // la main secondaire : ses piles (torches, nourriture…), jamais l'équipement qu'on y tient (voir deposit)
             inventory.setItem(SLOT_DEPOSIT, item(Material.HOPPER, "<green><bold>Déposer</bold>",
-                    List.of("<gray>Offre au Cœur tout ce qui sert", "<gray>dans ton inventaire.", "",
+                    List.of("<gray>Offre au Cœur tout ce qui sert", "<gray>dans ton inventaire et ta main",
+                            "<gray>secondaire (sauf ton équipement).", "",
                             "<dark_gray>Seuls les objets demandés sont pris,", "<dark_gray>et jamais plus que nécessaire.",
                             "<dark_gray>Jamais tes objets usés, enchantés,", "<dark_gray>renommés ou précieux (pommes dorées…)."), false));
         } else {
@@ -194,7 +197,7 @@ final class CoeurMenu implements InventoryHolder {
             title = "<light_purple><bold>" + esc(ch.rite().name()) + "</bold>";
             icon = Material.NETHER_STAR;
             lore.add("<gray>L'offrande finale du chapitre.");
-            lore.add("<gray>Récompense : <yellow>+" + ch.rite().lueurs() + " Lueurs</yellow>"
+            lore.add("<gray>Récompense : <yellow>+" + TextUtil.count(ch.rite().lueurs(), "Lueur", "Lueurs") + "</yellow>"
                     + (ch.rite().rewards().isEmpty() ? "" : " <gray>et des cadeaux pour chacun"));
             lore.add("<gray>Puis : <white>chapitre suivant !");
         } else {
@@ -251,10 +254,12 @@ final class CoeurMenu implements InventoryHolder {
         List<String> lore = new ArrayList<>();
         lore.add("<gray>L'Ombre Ailée est tombée,");
         lore.add("<gray>la Brume s'est dissipée.");
-        lore.add("");
-        lore.add("<gold>Héros : <white>" + heroes.size());
-        for (String line : TextUtil.wrapNames(heroes, ", ", 30)) {
-            lore.add("<white>" + esc(line));
+        if (!heroes.isEmpty()) { // aucun nom gravé : victoire forcée par l'admin sans personne pour la voir
+            lore.add("");
+            lore.add("<gold>Héros : <white>" + heroes.size());
+            for (String line : TextUtil.wrapNames(heroes, ", ", 30)) {
+                lore.add("<white>" + esc(line));
+            }
         }
         inventory.setItem(22, item(Material.NETHER_STAR, "<gradient:#ffd86b:#fff6c9><bold>Valbrume est libérée !</bold>", lore, true));
         lineSlots = new int[0];

@@ -48,6 +48,21 @@ public final class TextUtil {
         return Math.abs(n) >= 2 ? pluralForm : singular;
     }
 
+    /** Le nombre suivi du nom accordé : « 1 chunk libéré », « 9 chunks libérés », « 0 bloc remodelé ». */
+    public static String count(long n, String singular, String pluralForm) {
+        return n + " " + (Math.abs(n) >= 2 ? pluralForm : singular);
+    }
+
+    /**
+     * Relances d'une offrande, pour l'admin (leqg requete info, leqg diag) : « relances faites : 0 (2 restantes) »,
+     * « relances faites : 2 (aucune restante) ».
+     */
+    public static String rerolls(int done, int max) {
+        int left = Math.max(0, max - Math.max(0, done));
+        return "relances faites : " + Math.max(0, done) + " ("
+                + (left == 0 ? "aucune restante" : count(left, "restante", "restantes")) + ")";
+    }
+
     /**
      * Répartit des noms en lignes d'au plus {@code maxChars} caractères, séparés par {@code sep}.
      */

@@ -92,9 +92,11 @@ final class SanctuaryBuilder {
         }
 
         String describe() {
-            return String.format(Locale.ROOT, "(%d, %d) %s : note %.1f = relief %d, %d point(s) d'arbre sur la plateforme, "
-                            + "arbres autour %d %% (%d/%d)%s%s", x, z, biome, score, relief, centerTrees, woodPercent(), wood, ring,
-                    darkChunks > 0 ? ", " + darkChunks + " chunk(s) de forêt noire" : "", wooded() ? "" : " — TROP PEU DE BOIS");
+            return String.format(Locale.ROOT, "(%d, %d) %s : note %.1f = relief %d, %s sur la plateforme, "
+                            + "arbres autour %d %% (%d/%d)%s%s", x, z, biome, score, relief,
+                    TextUtil.count(centerTrees, "point d'arbre", "points d'arbre"), woodPercent(), wood, ring,
+                    darkChunks > 0 ? ", " + TextUtil.count(darkChunks, "chunk de forêt noire", "chunks de forêt noire") : "",
+                    wooded() ? "" : " — TROP PEU DE BOIS");
         }
     }
 
@@ -175,11 +177,11 @@ final class SanctuaryBuilder {
             }
             long elapsed = System.currentTimeMillis() - t0;
             if (evaluated >= s.maxCandidates() && best != null && best.wooded()) {
-                stop = s.maxCandidates() + " candidats examinés";
+                stop = TextUtil.count(s.maxCandidates(), "candidat examiné", "candidats examinés");
                 break;
             }
             if (evaluated >= s.maxCandidates() * 4 || (elapsed > SEARCH_BUDGET_MS && best != null)) {
-                stop = "limite de recherche atteinte (" + evaluated + " candidats, " + elapsed + " ms)";
+                stop = "limite de recherche atteinte (" + TextUtil.count(evaluated, "candidat", "candidats") + ", " + elapsed + " ms)";
                 break;
             }
         }
@@ -200,12 +202,12 @@ final class SanctuaryBuilder {
                     best = c;
                 }
             }
-            stop += ", puis " + secondChoice.size() + " candidat(s) de second choix";
+            stop += ", puis " + TextUtil.count(secondChoice.size(), "candidat", "candidats") + " de second choix";
         }
         long ms = System.currentTimeMillis() - t0;
         if (best != null) {
-            log.info("Recherche de l'emplacement : " + evaluated + " candidat(s) examiné(s) (" + water
-                    + " sur l'eau), " + ms + " ms, arrêt : " + stop + ".");
+            log.info("Recherche de l'emplacement : " + TextUtil.count(evaluated, "candidat examiné", "candidats examinés")
+                    + " (" + water + " sur l'eau), " + ms + " ms, arrêt : " + stop + ".");
             log.info("Meilleur emplacement : " + best.describe());
             if (!best.wooded()) {
                 log.warning("Aucun emplacement boisé trouvé autour du spawn : le Sanctuaire sera bâti au meilleur endroit "
@@ -467,9 +469,10 @@ final class SanctuaryBuilder {
         int cleaned = cleanupFloating(world, cx, cz, floorY, r + 10);
 
         long ms = (System.nanoTime() - start) / 1_000_000;
-        String summary = String.format(Locale.ROOT,
-                "%d blocs remodelés, %d blocs d'arbres abattus, %d plantes/feuillages flottants retirés, %d ms",
-                changed, felled, cleaned, ms);
+        String summary = TextUtil.count(changed, "bloc remodelé", "blocs remodelés") + ", "
+                + TextUtil.count(felled, "bloc d'arbre abattu", "blocs d'arbres abattus") + ", "
+                + TextUtil.count(cleaned, "plante ou feuillage flottant retiré", "plantes ou feuillages flottants retirés")
+                + ", " + ms + " ms";
         log.info("Sanctuaire construit en " + cx + " " + floorY + " " + cz + " : " + summary);
         return summary;
     }

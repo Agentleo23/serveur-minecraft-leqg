@@ -66,9 +66,17 @@ final class ProgressionCommands {
                             : "<gray>Il n'y a pas de victoire à annuler.");
                     return;
                 }
-                plugin.msg().send(sender, module.triggerVictory(true)
-                        ? "<green>Victoire déclenchée : la Brume se dissipe, le Hall des héros est gravé."
-                        : "<gray>La victoire a déjà eu lieu. <dark_gray>(/leqg victoire annuler pour revenir en arrière)");
+                if (!module.triggerVictory(true)) {
+                    plugin.msg().send(sender, "<gray>La victoire a déjà eu lieu. <dark_gray>(/leqg victoire annuler pour revenir en arrière)");
+                    return;
+                }
+                List<String> heroes = plugin.state().getHeroes();
+                plugin.msg().send(sender, heroes.isEmpty()
+                                ? "<green>Victoire déclenchée : la Brume se dissipe.</green> <gray>Aucun nom gravé au Hall des"
+                                + " héros : personne n'a fait d'offrande et personne n'est connecté."
+                                : "<green>Victoire déclenchée : la Brume se dissipe.</green> <gray><g> au Hall des héros :"
+                                + " <white><names>",
+                        Msg.p("g", heroes.size() >= 2 ? "Gravés" : "Gravé"), Msg.p("names", String.join(", ", heroes)));
             }
 
             @Override
@@ -87,7 +95,9 @@ final class ProgressionCommands {
         plugin.msg().send(to, "<light_purple><bold>Le Cœur</bold></light_purple> <gray>— Chapitre <white><r> · <n></white> — <s>",
                 Msg.p("r", ProgressionModule.roman(chapter)), Msg.p("n", ch.name()), Msg.p("s", module.stepLabel()));
         if (st.isResetPending()) {
-            plugin.msg().raw(to, " <yellow>Partie remise à zéro : tout est figé jusqu'au redémarrage du serveur.");
+            // l'offrande en mémoire est celle de l'ancienne partie : on ne la détaille plus
+            plugin.msg().raw(to, ProgressionModule.RESET_OFFERING_INFO);
+            return;
         }
         if (st.isVictory()) {
             plugin.msg().raw(to, " <gold>Valbrume est libérée : plus d'offrande.");
@@ -104,10 +114,12 @@ final class ProgressionCommands {
                     Msg.p("spec", l.spec()));
         }
         int lueurs = off.isRite() && ch.rite() != null ? ch.rite().lueurs() : ch.lueursPerOffering();
-        plugin.msg().raw(to, " <gray>Progression : <white><p> %</white> · récompense : <yellow><l> <lw></yellow> · relances : <white><rr></white>"
+        // « relances faites : 0 (2 restantes) » ; le Rite ne se relance pas (seul l'admin peut en tirer un neuf)
+        plugin.msg().raw(to, " <gray>Progression : <white><p> %</white> · récompense : <yellow><l> <lw></yellow><rr>"
                         + " · offrandes remplies ce chapitre : <white><c></white><gray><quota>",
                 Msg.p("p", TextUtil.percent(off.progress())), Msg.p("l", lueurs),
-                Msg.p("lw", TextUtil.plural(lueurs, "Lueur", "Lueurs")), Msg.p("rr", off.rerolls()),
+                Msg.p("lw", TextUtil.plural(lueurs, "Lueur", "Lueurs")),
+                Msg.p("rr", off.isRite() ? "" : " · " + TextUtil.rerolls(off.rerolls(), module.config().settings().rerollsPerOffering())),
                 Msg.p("c", module.offeringsCompletedInChapter()), Msg.p("quota", ch.quota() > 0 ? "/" + ch.quota() : " (bonus)"));
     }
 
@@ -360,7 +372,8 @@ final class ProgressionCommands {
                     plugin.msg().send(target, "<gray>Bienvenue au Sanctuaire.");
                     if (target != sender) {
                         plugin.msg().send(sender, "<green><j> est de retour au Sanctuaire.", Msg.p("j", target.getName()));
-                        plugin.getLogger().info(target.getName() + " ramené(e) au Sanctuaire par " + sender.getName() + ".");
+                        plugin.getLogger().info("Retour au Sanctuaire de " + target.getName() + ", à la demande de "
+                                + sender.getName() + ".");
                     }
                 }
                 case "rebuild", "reconstruire" -> {

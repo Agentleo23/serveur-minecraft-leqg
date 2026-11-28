@@ -87,6 +87,8 @@ public final class ProgressionModule implements Module {
     private long completedTotal;
     private final Set<UUID> knownPlayers = new HashSet<>();
     private final Map<UUID, List<String>> pendingRewards = new HashMap<>();
+    /** Remises qui ont trouvé l'écran de mort : elles se font à la réapparition (les récompenses restent ci-dessus). */
+    private final RespawnDelivery awaitingRespawn = new RespawnDelivery();
 
     private final List<BukkitTask> tasks = new ArrayList<>();
     private final Set<BukkitTask> oneShots = new HashSet<>();
@@ -132,6 +134,7 @@ public final class ProgressionModule implements Module {
         } else if (plugin.state().getChapter() >= GameState.MAX_CHAPTER) {
             ensureSealOpen();
         }
+        applySleepPercentage(plugin.brume().overworld()); // (déjà posé si le Sanctuaire vient d'être bâti)
 
         if (current == null || current.chapter() != plugin.state().getChapter() || current.isComplete()) {
             if (current != null && current.chapter() != plugin.state().getChapter()) {
@@ -206,6 +209,7 @@ public final class ProgressionModule implements Module {
     @Override
     public void reload() {
         config = loadConfig();
+        applySleepPercentage(plugin.brume().overworld());
         applyHudSettings();
         hud.stop();
         hud.start();
@@ -305,9 +309,12 @@ public final class ProgressionModule implements Module {
         }
         linesChecked = checked;
         linesImpossible = impossible;
-        plugin.getLogger().info("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes"
-                + (impossible == 0 ? " (les " + checked + " lignes d'offrandes et de rites acceptent toutes un objet neuf)."
-                : " — " + impossible + " ligne(s) IMPOSSIBLE(S) à remplir, voir les avertissements ci-dessus."));
+        plugin.getLogger().info("chapitres.yml chargé : 5 chapitres, " + TextUtil.count(entries, "objet possible", "objets possibles")
+                + " dans les offrandes" + (impossible == 0
+                ? " (" + TextUtil.count(checked, "ligne d'offrande ou de rite vérifiée", "lignes d'offrandes et de rites vérifiées")
+                + " : un objet neuf remplit chacune)."
+                : " — " + TextUtil.count(impossible, "ligne IMPOSSIBLE", "lignes IMPOSSIBLES")
+                + " à remplir, voir les avertissements ci-dessus."));
         return cfg;
     }
 
@@ -390,6 +397,29 @@ public final class ProgressionModule implements Module {
             + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
 
     /**
+     * Ligne de « leqg diag progression » entre « /leqg reset confirmer » et le redémarrage, à la place de l'offrande et
+     * des compteurs de l'ancienne partie (et sans conseil de commande : elles sont refusées jusque-là).
+     */
+    static final String RESET_DIAG = "Partie remise à zéro : redémarre le serveur. Au redémarrage, la partie repart du"
+            + " chapitre I ; l'offrande en cours, les récompenses mises de côté et les compteurs d'offrandes sont"
+            + " abandonnés (d'ici là, tout est figé)";
+
+    /** Même chose pour « leqg requete info » (MiniMessage), à la place des lignes de l'ancienne offrande. */
+    static final String RESET_OFFERING_INFO = " <yellow>Partie remise à zéro : tout est figé jusqu'au redémarrage du"
+            + " serveur.</yellow> <gray>La partie repartira alors du chapitre I, sans l'offrande en cours.";
+
+    /** « leqg diag » : les récompenses de Rite mises de côté, et pour combien de joueurs. */
+    static String pendingRewardsLine(int players) {
+        return "Récompenses de Rite mises de côté pour " + TextUtil.count(players, "joueur", "joueurs")
+                + (players >= 2 ? " : remises à leur retour" : " : remises à son retour");
+    }
+
+    /** « leqg diag » après la victoire : « 1 héros gravé au Sanctuaire », « aucun héros gravé… ». */
+    static String heroesEngraved(int n) {
+        return (n <= 0 ? "aucun héros gravé" : TextUtil.count(n, "héros gravé", "héros gravés")) + " au Sanctuaire";
+    }
+
+    /**
      * true entre « /leqg reset confirmer » et le redémarrage : le noyau refuse alors tout changement de la
      * partie, le module ne joue donc aucune mise en scène (titres, récit, événements) ni changement d'étape.
      */
@@ -435,8 +465,10 @@ public final class ProgressionModule implements Module {
         int floorY = builder.computeFloorY(world, site.x(), site.z());
         plugin.getLogger().info("Emplacement retenu : " + site.x() + " " + floorY + " " + site.z() + " (biome " + site.biome()
                 + ", note " + String.format(java.util.Locale.ROOT, "%.1f", site.score()) + ", arbres autour "
-                + site.woodPercent() + " %" + (site.darkChunks() > 0 ? ", " + site.darkChunks() + " chunk(s) de forêt noire" : "")
-                + ", " + site.evaluated() + " emplacement(s) examiné(s), " + (System.currentTimeMillis() - t0) + " ms)");
+                + site.woodPercent() + " %" + (site.darkChunks() > 0
+                ? ", " + TextUtil.count(site.darkChunks(), "chunk de forêt noire", "chunks de forêt noire") : "")
+                + ", " + TextUtil.count(site.evaluated(), "emplacement examiné", "emplacements examinés") + ", "
+                + (System.currentTimeMillis() - t0) + " ms)");
         builder.build(world, site.x(), floorY, site.z(),
                 new SanctuaryBuilder.Options(s.blendWidth(), s.clearHeight(), true, s.fellTrees()),
                 plugin.state().getChapter() >= GameState.MAX_CHAPTER);
@@ -464,8 +496,8 @@ public final class ProgressionModule implements Module {
         int y = st.getSanctuaryY();
         int z = st.getSanctuaryZ();
         int marks = builder.sanctuaryMarks(w, x, y, z);
-        debug(() -> "nouvelle partie : ancien Sanctuaire " + worldName + " " + x + " " + y + " " + z + ", " + marks
-                + " repère(s) retrouvé(s) sur " + SanctuaryBuilder.MARKS);
+        debug(() -> "nouvelle partie : ancien Sanctuaire " + worldName + " " + x + " " + y + " " + z + ", "
+                + TextUtil.count(marks, "repère retrouvé", "repères retrouvés") + " sur " + SanctuaryBuilder.MARKS);
         if (marks < 2) {
             plugin.getLogger().info("Ancien Sanctuaire introuvable en " + x + " " + y + " " + z
                     + " (monde régénéré ?) : recherche d'un nouvel emplacement.");
@@ -488,7 +520,8 @@ public final class ProgressionModule implements Module {
         plugin.getLogger().info(wood.describe() + ".");
         // seuil sur le total : le chunk du Sanctuaire (vidé par la plateforme) y compte pour presque rien
         if (wood.logs() < 20) {
-            plugin.debug().problem(id(), "Très peu de bois dans les chunks de départ (" + wood.logs() + " bûches) : il faudra "
+            plugin.debug().problem(id(), "Très peu de bois dans les chunks de départ (" + TextUtil.count(wood.logs(), "bûche", "bûches")
+                    + ") : il faudra "
                     + "libérer vite un chunk boisé (/leqg lueurs donner 1), ou repartir d'une autre graine.");
         }
     }
@@ -499,12 +532,37 @@ public final class ProgressionModule implements Module {
         Location spawn = plugin.sanctuary().spawn();
         world.setSpawnLocation(spawn);
         world.setGameRule(GameRules.RESPAWN_RADIUS, 0);
-        world.setGameRule(GameRules.PLAYERS_SLEEPING_PERCENTAGE, config.settings().sleepPercentage());
+        applySleepPercentage(world);
         int n = plugin.brume().unlockSquare(plugin.sanctuary().centerChunkX(), plugin.sanctuary().centerChunkZ(),
                 config.settings().startRadius(), null, ChunkUnlockEvent.Cause.START);
         plugin.state().save(false);
         plugin.getLogger().info("Sanctuaire prêt : spawn en " + spawn.getBlockX() + " " + spawn.getBlockY() + " "
-                + spawn.getBlockZ() + ", " + n + " chunk(s) libéré(s) au départ.");
+                + spawn.getBlockZ() + ", " + TextUtil.count(n, "chunk libéré", "chunks libérés") + " au départ.");
+    }
+
+    /**
+     * Le réglage « pourcentage-sommeil » de chapitres.yml, posé sur le monde (gamerule players_sleeping_percentage) :
+     * au démarrage, à chaque /leqg reload et quand le Sanctuaire est bâti, s'il a changé (une ligne dans la console).
+     * Ainsi une modification de chapitres.yml ou un nouveau réglage par défaut arrive bien dans le monde.
+     */
+    private void applySleepPercentage(@Nullable World world) {
+        if (world == null || config == null) {
+            return;
+        }
+        int wanted = config.settings().sleepPercentage();
+        Integer before = world.getGameRuleValue(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+        if (before != null && before == wanted) {
+            return;
+        }
+        world.setGameRule(GameRules.PLAYERS_SLEEPING_PERCENTAGE, wanted);
+        plugin.getLogger().info(sleepRuleLine(before, wanted));
+    }
+
+    /** Ligne de la console quand le pourcentage de sommeil du monde change. */
+    static String sleepRuleLine(@Nullable Integer before, int wanted) {
+        return "Sommeil : " + wanted + " % des joueurs du monde principal doivent dormir pour passer la nuit (gamerule"
+                + " players_sleeping_percentage " + (before == null ? "" : before + " → ") + wanted
+                + ", réglage pourcentage-sommeil de chapitres.yml).";
     }
 
     /** Reconstruit le Sanctuaire sur place (sans retoucher le terrain autour). */
@@ -543,7 +601,8 @@ public final class ProgressionModule implements Module {
         }
         int placed = builder.openSeal(s.world(), s.centerX(), s.floorY(), s.centerZ());
         if (placed > 0) {
-            plugin.getLogger().info("Sceau du Sanctuaire ouvert : " + placed + " cadre(s) de portail de l'End posé(s).");
+            plugin.getLogger().info("Sceau du Sanctuaire ouvert : " + TextUtil.count(placed, "cadre de portail de l'End posé",
+                    "cadres de portail de l'End posés") + ".");
         }
     }
 
@@ -564,27 +623,30 @@ public final class ProgressionModule implements Module {
         for (int n = GameState.MIN_CHAPTER; n <= GameState.MAX_CHAPTER; n++) {
             entries += config.chapter(n).pool().size();
         }
-        d.ok("chapitres.yml chargé : 5 chapitres, " + entries + " objets possibles dans les offrandes");
-        d.check(linesImpossible == 0, "Chaque ligne des offrandes et des rites accepte un objet neuf (" + linesChecked
-                        + " lignes vérifiées)",
-                linesImpossible + " ligne(s) de chapitres.yml impossible(s) à remplir (détail dans la console et plus bas) : "
-                        + "corriger chapitres.yml puis /leqg reload");
-        if (resetPending()) {
-            d.warn("Partie remise à zéro : redémarre le serveur (d'ici là, offrandes, chapitres et victoire sont figés)");
-        }
+        d.ok("chapitres.yml chargé : 5 chapitres, " + TextUtil.count(entries, "objet possible", "objets possibles")
+                + " dans les offrandes");
+        d.check(linesImpossible == 0, "Chaque ligne des offrandes et des rites accepte un objet neuf ("
+                        + TextUtil.count(linesChecked, "ligne vérifiée", "lignes vérifiées") + ")",
+                TextUtil.count(linesImpossible, "ligne de chapitres.yml impossible", "lignes de chapitres.yml impossibles")
+                        + " à remplir (détail dans la console et plus bas) : corriger chapitres.yml puis /leqg reload");
 
         int ch = plugin.state().getChapter();
-        ChaptersConfig.ChapterDef def = config.chapter(ch);
-        String step = current.isRite() ? "Rite du chapitre"
-                : def.hasRite() ? "Offrande " + Math.min(completedInChapter + 1, def.quota()) + "/" + def.quota()
-                : "Offrande bonus";
-        d.info("Chapitre " + ch + " (" + def.name() + ") — " + step + " : " + Math.round(current.progress() * 100)
-                + " %, " + current.lines().size() + " objet(s), "
-                + Math.max(0, config.settings().rerollsPerOffering() - current.rerolls()) + " relance(s) restante(s) — "
-                + completedTotal + " offrande(s) remplie(s) depuis le début");
-        if (current.chapter() != ch) {
-            d.warn("L'offrande en cours date du chapitre " + current.chapter() + " (chapitre actuel : " + ch
-                    + ") : /leqg requete reroll");
+        if (resetPending()) {
+            // l'offrande et les compteurs en mémoire sont ceux de l'ancienne partie : rien d'autre à en dire
+            d.warn(RESET_DIAG);
+        } else {
+            ChaptersConfig.ChapterDef def = config.chapter(ch);
+            String step = current.isRite() ? "Rite du chapitre"
+                    : def.hasRite() ? "Offrande " + Math.min(completedInChapter + 1, def.quota()) + "/" + def.quota()
+                    : "Offrande bonus";
+            d.info("Chapitre " + ch + " (" + def.name() + ") — " + step + " : " + Math.round(current.progress() * 100)
+                    + " %, " + TextUtil.count(current.lines().size(), "objet", "objets")
+                    + (current.isRite() ? "" : ", " + TextUtil.rerolls(current.rerolls(), config.settings().rerollsPerOffering()))
+                    + " — " + TextUtil.count(completedTotal, "offrande remplie", "offrandes remplies") + " depuis le début");
+            if (current.chapter() != ch) {
+                d.warn("L'offrande en cours date du chapitre " + current.chapter() + " (chapitre actuel : " + ch
+                        + ") : /leqg requete reroll");
+            }
         }
 
         Sanctuary s = plugin.sanctuary();
@@ -621,7 +683,7 @@ public final class ProgressionModule implements Module {
                 List<String> missing = displays.missing();
                 if (missing != null) {
                     d.check(missing.isEmpty(), "Affichages du Cœur et du Hall des héros présents",
-                            "Affichage(s) absent(s) : " + String.join(", ", missing)
+                            (missing.size() >= 2 ? "Affichages absents : " : "Affichage absent : ") + String.join(", ", missing)
                                     + " (recréés seuls sous 2 s, sinon /leqg sanctuaire affichages)");
                 }
             } else {
@@ -631,12 +693,13 @@ public final class ProgressionModule implements Module {
         boolean tasksOk = tasks.size() >= 4 && tasks.stream().noneMatch(BukkitTask::isCancelled);
         d.check(tasksOk, "Tâches actives : HUD, affichages, rotation du Cœur, surveillance du Dragon",
                 "Une tâche du module est arrêtée : redémarrer le serveur");
-        if (!pendingRewards.isEmpty()) {
-            d.info(pendingRewards.size() + " joueur(s) absent(s) recevront une récompense de rite à leur retour");
+        if (!pendingRewards.isEmpty() && !resetPending()) {
+            // (pendant une remise à zéro, ces récompenses sont abandonnées : voir RESET_DIAG)
+            d.info(pendingRewardsLine(pendingRewards.size()));
         }
         if (plugin.state().isVictory()) {
             d.check(!plugin.brume().isEnabled(), "Victoire : la Brume est dissipée, "
-                            + plugin.state().getHeroes().size() + " héros gravés au Sanctuaire",
+                            + heroesEngraved(plugin.state().getHeroes().size()),
                     "Victoire enregistrée mais la Brume est encore active : /leqg brume off");
         }
     }
@@ -845,6 +908,12 @@ public final class ProgressionModule implements Module {
         int points = 0;
         DepositRules.Tally kept = new DepositRules.Tally();
         org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        // Le bouton « Déposer » (toute l'offrande) laisse l'équipement tenu en main secondaire (bouclier, totem,
+        // boussole…) : il n'y prend qu'une pile de torches, de nourriture, de flèches… Un clic sur la ligne le prend.
+        ItemStack held = inv.getItemInOffHand();
+        boolean keepHeld = onlyLine < 0 && !held.isEmpty()
+                && !DepositRules.depositAllTakesOffHand(held.getType(), held.getMaxStackSize());
+        boolean heldLeft = false;
         List<Offering.Line> lines = off.lines();
         for (int i = 0; i < lines.size(); i++) {
             Offering.Line l = lines.get(i);
@@ -854,12 +923,16 @@ public final class ProgressionModule implements Module {
             int remaining = l.remaining();
             DepositRules.Tally lineKept = new DepositRules.Tally();
             int offrable = scan(inv, l.item(), lineKept);
-            int taken = take(inv, l.item(), remaining);
+            int taken = take(inv, l.item(), remaining, keepHeld);
+            // l'équipement de la main secondaire aurait servi à cette ligne : le joueur est prévenu
+            boolean heldWanted = keepHeld && taken < remaining && verdictOf(held, l.item()) == DepositRules.Verdict.TAKE;
+            heldLeft |= heldWanted;
             kept.addAll(lineKept);
             final int line = i + 1;
             debug(() -> p.getName() + " dépose — ligne " + line + " « " + l.spec() + " » : il en manque " + remaining
-                    + ", " + offrable + " offrable(s) sur lui, " + taken + " pris"
-                    + (lineKept.isEmpty() ? "" : " (gardés exprès : " + lineKept.describe() + ")"));
+                    + ", " + TextUtil.count(offrable, "offrable", "offrables") + " sur lui, " + taken + " pris"
+                    + (lineKept.isEmpty() ? "" : " (gardés exprès : " + lineKept.describe() + ")")
+                    + (heldWanted ? " (équipement de la main secondaire laissé : clic sur la ligne pour l'offrir)" : ""));
             if (taken <= 0) {
                 continue;
             }
@@ -877,13 +950,16 @@ public final class ProgressionModule implements Module {
                                 + "ou <white>renommés</white>, ni tes objets spéciaux, ni tes trésors (pommes et carottes dorées…) "
                                 + "quand l'offrande laisse le choix. <yellow>Apporte des objets neufs et ordinaires.",
                         Msg.p("n", kept.total()), Msg.p("s", kept.total() >= 2 ? "s" : ""), Msg.p("why", kept.describe()));
-            } else {
+            } else if (!heldLeft) {
                 plugin.msg().send(p, onlyLine >= 0
                         ? "<gray>Tu n'as pas cet objet sur toi. <dark_gray>(Il doit être dans ton inventaire ou dans ta main "
                         + "secondaire, pas dans un coffre ni un sac.)"
                         : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(Les objets doivent être dans ton "
                         + "inventaire ou dans ta main secondaire. Le Cœur ne prend jamais tes objets usés, enchantés, renommés "
                         + "ou précieux : ils restent à toi.)");
+            }
+            if (heldLeft) {
+                sendHeldLeft(p, held);
             }
             p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
             return 0;
@@ -897,6 +973,9 @@ public final class ProgressionModule implements Module {
             plugin.msg().send(p, "<dark_gray>Gardés exprès dans ton inventaire : <why> (le Cœur ne prend jamais les objets usés, "
                     + "enchantés, renommés ou précieux).", Msg.p("why", kept.describe()));
         }
+        if (heldLeft) {
+            sendHeldLeft(p, held);
+        }
         if (config.settings().announceDeposits()) {
             Component c = plugin.msg().prefix().append(Msg.mm("<gray><name> a offert <list> au Cœur.",
                     Msg.p("name", p.getName()), Msg.c("list", list)));
@@ -909,8 +988,8 @@ public final class ProgressionModule implements Module {
         }
         final int fTotal = total;
         final int fPoints = points;
-        debug(() -> p.getName() + " a déposé " + fTotal + " objet(s), +" + fPoints + " point(s) ; offrande à "
-                + TextUtil.percent(off.progress()) + " %");
+        debug(() -> p.getName() + " a déposé " + TextUtil.count(fTotal, "objet", "objets") + ", +"
+                + TextUtil.count(fPoints, "point", "points") + " ; offrande à " + TextUtil.percent(off.progress()) + " %");
         p.playSound(p, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.5f);
         p.playSound(p, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
         coeurParticles(Particle.END_ROD, 24);
@@ -920,6 +999,12 @@ public final class ProgressionModule implements Module {
         refreshHud();
         refreshMenus();
         return total;
+    }
+
+    /** Après « Déposer » : l'équipement tenu en main secondaire est resté, et comment l'offrir quand même. */
+    private void sendHeldLeft(Player p, ItemStack held) {
+        plugin.msg().send(p, "<gray>Ton équipement en main secondaire (<white><item></white>) reste à toi : pour l'offrir, "
+                + "<yellow>clique sur sa ligne</yellow> dans le menu du Cœur.", Msg.c("item", held.effectiveName()));
     }
 
     private String distanceToCoeur(Player p) {
@@ -1037,8 +1122,11 @@ public final class ProgressionModule implements Module {
     /**
      * Comme {@link ItemSpec#take} (inventaire, puis main secondaire), sans jamais prendre ce que {@link DepositRules}
      * protège : les mêmes règles valent pour l'objet tenu dans la main secondaire.
+     *
+     * @param keepHeld true = ne pas toucher à la main secondaire (bouton « Déposer » et équipement tenu en main,
+     *                 voir {@link DepositRules#depositAllTakesOffHand})
      */
-    private static int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max) {
+    private static int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max, boolean keepHeld) {
         if (max <= 0) {
             return 0;
         }
@@ -1048,6 +1136,9 @@ public final class ProgressionModule implements Module {
         for (int i = 0; i < slots.length; i++) {
             ok[i] = verdictOf(slots[i], spec) == DepositRules.Verdict.TAKE;
             amounts[i] = ok[i] ? slots[i].getAmount() : 0;
+        }
+        if (keepHeld) {
+            ok[ItemSpec.offHandIndex(slots)] = false;
         }
         return ItemSpec.applyTakePlan(inv, slots, ItemSpec.takePlan(amounts, ok, max));
     }
@@ -1133,7 +1224,8 @@ public final class ProgressionModule implements Module {
                 s.variation(), s.globalMax(), random);
         if (drawn.isEmpty()) {
             plugin.msg().send(p, "<gray>Le Cœur n'a rien d'autre à demander pour l'instant.");
-            debug(() -> p.getName() + " : relance impossible, rien d'autre à tirer (pool " + pool.size() + " entrée(s))");
+            debug(() -> p.getName() + " : relance impossible, rien d'autre à tirer (pool de "
+                    + TextUtil.count(pool.size(), "entrée", "entrées") + ")");
             return false;
         }
         String before = requestedSummary(off, -1);
@@ -1141,7 +1233,8 @@ public final class ProgressionModule implements Module {
         off.incrementRerolls();
         debug(() -> p.getName() + " relance l'offrande (" + off.rerolls() + "/" + s.rerollsPerOffering() + ") : "
                 + before + " → " + requestedSummary(off, -1) + " (gardés car entamés : " + kept.size() + ", tirés dans "
-                + pool.size() + " entrée(s)" + (pool == fresh ? " jamais vues" : ", reprises comprises") + ")");
+                + TextUtil.count(pool.size(), "entrée", "entrées") + (pool == fresh
+                ? (pool.size() >= 2 ? " jamais vues" : " jamais vue") : ", reprises comprises") + ")");
         plugin.state().markDirty();
         plugin.msg().broadcast("<gray><name> a relancé l'offrande. Le Cœur réclame désormais : <list>",
                 Msg.p("name", p.getName()), Msg.c("list", currentOfferingSummary()));
@@ -1180,8 +1273,8 @@ public final class ProgressionModule implements Module {
                 plugin.state().addLueurs(l);
             }
             plugin.msg().broadcast("<gradient:#e0c3fc:#8ec5fc><bold><rite> accompli !</bold></gradient> <gray>Le Cœur s'illumine"
-                            + (l > 0 ? " et libère <yellow><l> Lueurs</yellow>." : "."),
-                    Msg.p("rite", rite.name()), Msg.p("l", l));
+                            + (l > 0 ? " et libère <yellow><l> <lw></yellow>." : "."),
+                    Msg.p("rite", rite.name()), Msg.p("l", l), Msg.p("lw", TextUtil.plural(l, "Lueur", "Lueurs")));
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.playSound(p, Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1f);
             }
@@ -1324,27 +1417,30 @@ public final class ProgressionModule implements Module {
                 waiting.add(name != null ? name : id.toString());
             }
         }
-        debug(() -> "récompenses du rite « " + rite.name() + " » " + rite.rewards() + " : remises à " + given.size()
-                + " joueur(s) en ligne " + given + ", mises de côté pour " + waiting.size() + " absent(s) " + waiting);
+        debug(() -> "récompenses du rite « " + rite.name() + " » " + rite.rewards() + " : remises à "
+                + TextUtil.count(given.size(), "joueur en ligne", "joueurs en ligne") + " " + given + ", mises de côté pour "
+                + TextUtil.count(waiting.size(), "absent", "absents") + " " + waiting);
         plugin.state().markDirty();
     }
 
     /**
-     * Remet les récompenses en attente (connexion).
+     * Remet les récompenses mises de côté quand le joueur est là et vivant. Sur l'écran de mort (il s'est déconnecté
+     * mort, ou vient de mourir), son inventaire va être vidé : on attend qu'il réapparaisse (nouvel essai toutes les
+     * 2 s pendant 3 minutes, et de toute façon à sa réapparition, voir {@link #onRespawn}). Rien n'est perdu s'il part
+     * avant ou si le serveur s'arrête : tout reste mis de côté (et sauvegardé) jusqu'à sa prochaine connexion.
      *
      * @param pastRites nombre de rites dont la part vient d'être mise de côté pour ce nouveau venu (0 = retour
      *                  d'un joueur absent)
-     */
-    /**
-     * Remet les récompenses mises de côté quand le joueur est là et vivant. Sur l'écran de mort (il s'est déconnecté
-     * mort, ou vient de mourir), son inventaire va être vidé : on attend qu'il réapparaisse. Rien n'est perdu s'il part
-     * avant ou si le serveur s'arrête : tout reste mis de côté (et sauvegardé) jusqu'à sa prochaine connexion.
+     * @param retries   nouveaux essais encore permis s'il est sur l'écran de mort
      */
     private void deliverWhenReady(Player p, int pastRites, int retries) {
         if (!p.isConnected()) {
             return;
         }
         if (p.isDead()) {
+            if (pendingRewards.containsKey(p.getUniqueId())) {
+                awaitingRespawn.dead(p.getUniqueId(), pastRites);
+            }
             if (retries > 0) {
                 later(PENDING_RETRY, () -> deliverWhenReady(p, pastRites, retries - 1));
             }
@@ -1353,7 +1449,28 @@ public final class ProgressionModule implements Module {
         deliverPending(p, pastRites);
     }
 
+    /**
+     * Le joueur réapparaît (après l'écran de mort) : si sa remise attendait ce moment, elle a lieu un instant après,
+     * quel que soit le temps passé sur l'écran de mort. Jamais avant l'heure de la remise prévue à la connexion (donc
+     * toujours après le message de transparence et l'accueil), et jamais deux fois : {@link #deliverPending} retire
+     * les récompenses de la liste avant de les donner.
+     */
+    void onRespawn(Player p) {
+        Integer pastRites = awaitingRespawn.respawned(p.getUniqueId());
+        if (pastRites != null) {
+            debug(() -> p.getName() + " réapparaît : ses récompenses mises de côté lui sont remises dans "
+                    + RESPAWN_DELAY / 20.0 + " s");
+            later(RESPAWN_DELAY, () -> deliverWhenReady(p, pastRites, 0));
+        }
+    }
+
+    /** Le joueur part : ce qui attendait sa réapparition attend maintenant sa prochaine connexion (rien n'est perdu). */
+    void onQuit(Player p) {
+        awaitingRespawn.forget(p.getUniqueId());
+    }
+
     void deliverPending(Player p, int pastRites) {
+        awaitingRespawn.forget(p.getUniqueId());
         if (resetPending()) {
             // l'ancienne partie est finie : ses récompenses ne sont plus dues (elles ne sont pas sauvegardées non plus)
             if (pendingRewards.containsKey(p.getUniqueId())) {
@@ -1580,23 +1697,30 @@ public final class ProgressionModule implements Module {
             plugin.getLogger().info("Victoire ignorée : partie remise à zéro, redémarrage attendu.");
             return false;
         }
-        LinkedHashSet<String> heroes = new LinkedHashSet<>();
+        List<String> fighters = new ArrayList<>();
         for (Map.Entry<String, Integer> e : plugin.state().leaderboard()) {
-            heroes.add(e.getKey());
+            fighters.add(e.getKey());
         }
         for (World w : Bukkit.getWorlds()) {
             if (w.getEnvironment() == World.Environment.THE_END) {
                 for (Player p : w.getPlayers()) {
-                    heroes.add(p.getName());
+                    fighters.add(p.getName());
                 }
             }
         }
-        List<String> list = new ArrayList<>(heroes);
+        List<String> online = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.getGameMode() != org.bukkit.GameMode.SPECTATOR) {
+                online.add(p.getName());
+            }
+        }
+        List<String> list = victoryHeroes(fighters, online);
         plugin.state().setHeroes(list);
         plugin.state().setVictory(true);
         plugin.brume().setEnabled(false);
         plugin.state().save(false);
-        plugin.getLogger().info("VICTOIRE" + (simulated ? " (simulée par un admin)" : "") + " — héros : " + String.join(", ", list));
+        plugin.getLogger().info("VICTOIRE" + (simulated ? " (simulée par un admin)" : "") + " — héros : "
+                + (list.isEmpty() ? "aucun (personne n'a fait d'offrande, personne n'est connecté)" : String.join(", ", list)));
         Bukkit.getPluginManager().callEvent(new VictoryEvent(list));
 
         ChaptersConfig.Settings s = config.settings();
@@ -1615,16 +1739,40 @@ public final class ProgressionModule implements Module {
             });
             delay += 70;
         }
-        later(delay, () -> {
-            if (stageStill(myStage) && plugin.state().isVictory()) {
-                plugin.msg().broadcast("<gold>✦ Héros de Valbrume :</gold> <white><names>",
-                        Msg.p("names", list.isEmpty() ? "—" : String.join(", ", list)));
-            }
-        });
+        if (!list.isEmpty()) { // aucun nom (personne pour la voir) : pas de ligne vide
+            later(delay, () -> {
+                if (stageStill(myStage) && plugin.state().isVictory()) {
+                    plugin.msg().broadcast("<gold>✦ Héros de Valbrume :</gold> <white><names>",
+                            Msg.p("names", String.join(", ", list)));
+                }
+            });
+        }
         celebrate(s.fireworks());
         refreshHud();
         refreshMenus();
         return true;
+    }
+
+    /**
+     * Les héros gravés au Hall à la victoire : ceux qui ont fait des offrandes au Cœur (classement) puis les joueurs
+     * présents dans l'End, sans doublon. Si la liste est vide (« leqg victoire » sur une partie sans offrande, personne
+     * dans l'End), les joueurs connectés qui ne sont pas spectateurs ; et sans eux, aucun nom.
+     */
+    static List<String> victoryHeroes(List<String> fighters, List<String> onlinePlaying) {
+        LinkedHashSet<String> heroes = new LinkedHashSet<>();
+        for (String n : fighters) {
+            if (n != null && !n.isBlank()) {
+                heroes.add(n);
+            }
+        }
+        if (heroes.isEmpty()) {
+            for (String n : onlinePlaying) {
+                if (n != null && !n.isBlank()) {
+                    heroes.add(n);
+                }
+            }
+        }
+        return new ArrayList<>(heroes);
     }
 
     /** Annule la victoire (admin) : la Brume revient. Les effets des autres modules ne sont pas annulés. */
@@ -1847,7 +1995,8 @@ public final class ProgressionModule implements Module {
         Component header = Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG — La Brume</bold></gradient>\n<gray>Chapitre <roman> · <"
                 + color + "><name></" + color + ">\n", r);
         Component footer = Msg.mm("\n<yellow>✦ <lueurs> " + TextUtil.plural(st.getLueurs(), "Lueur", "Lueurs")
-                + "</yellow> <dark_gray>·</dark_gray> <aqua><chunks> chunks libérés</aqua> "
+                + "</yellow> <dark_gray>·</dark_gray> <aqua><chunks> "
+                + TextUtil.plural(plugin.brume().unlockedCount(), "chunk libéré", "chunks libérés") + "</aqua> "
                 + "<dark_gray>·</dark_gray> " + (victory ? "<gold>Valbrume libérée</gold>"
                 : reset ? "<gray>Partie remise à zéro</gray>" : "<light_purple><step> · <pct> %</light_purple>")
                 + "\n<dark_gray>/journal · /coeur · /classement · /brume · /hud</dark_gray>\n", r);
@@ -1876,24 +2025,24 @@ public final class ProgressionModule implements Module {
                 + "\n<gray><i>Clic droit pour offrir</i></gray>", r);
     }
 
+    /**
+     * Les héros de la partie gagnée, relevés à chaque rafraîchissement du HUD : « leqg reset confirmer » les efface
+     * de l'état, le Hall les montre encore jusqu'au redémarrage.
+     */
+    private List<String> heroesOfWonGame = List.of();
+
     private Component hallText() {
         GameState st = plugin.state();
+        if (resetPending()) {
+            return hallResetText(heroesOfWonGame);
+        }
+        heroesOfWonGame = st.isVictory() ? List.copyOf(st.getHeroes()) : List.of();
         if (st.isVictory()) {
-            StringBuilder sb = new StringBuilder("<gradient:#ffd86b:#fff6c9><bold>✦ Hall des héros ✦</bold></gradient>\n"
-                    + "<gray><i>Ici sont gravés les noms des Éveillés\nqui ont libéré Valbrume de la Brume</i></gray>\n");
-            List<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> rs = new ArrayList<>();
-            List<String> lines = TextUtil.wrapNames(st.getHeroes(), " · ", 34);
-            for (int i = 0; i < lines.size() && i < 12; i++) {
-                sb.append("\n<white><h").append(i).append("></white>");
-                rs.add(Msg.p("h" + i, lines.get(i)));
-            }
             String date = st.getVictoryAt() > 0
                     ? java.time.Instant.ofEpochMilli(st.getVictoryAt()).atZone(ZoneId.systemDefault()).toLocalDate()
                     .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                     : LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-            sb.append("\n\n<dark_gray>— le <date> —</dark_gray>");
-            rs.add(Msg.p("date", date));
-            return Msg.mm(sb.toString(), rs.toArray(new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0]));
+            return hallVictoryText(st.getHeroes(), date);
         }
         StringBuilder sb = new StringBuilder("<gold><bold>⚑ Hall des Éveillés ⚑</bold></gold>\n"
                 + "<gray><i>Les plus généreux envers le Cœur</i></gray>\n");
@@ -1908,6 +2057,49 @@ public final class ProgressionModule implements Module {
                     .append("> <white><n").append(i).append("></white> <dark_gray>—</dark_gray> <yellow><p").append(i).append("></yellow>");
             rs.add(Msg.p("n" + i, top.get(i).getKey()));
             rs.add(Msg.p("p" + i, top.get(i).getValue()));
+        }
+        return Msg.mm(sb.toString(), rs.toArray(new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0]));
+    }
+
+    /** Les noms en lignes de « <white><h0></white> »… (12 lignes au plus), ajoutés à {@code sb} et {@code rs}. */
+    private static void appendNames(StringBuilder sb, List<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> rs,
+                                    List<String> names) {
+        List<String> lines = TextUtil.wrapNames(names, " · ", 34);
+        for (int i = 0; i < lines.size() && i < 12; i++) {
+            sb.append("\n<white><h").append(i).append("></white>");
+            rs.add(Msg.p("h" + i, lines.get(i)));
+        }
+    }
+
+    /**
+     * Le Hall après la victoire : les noms des héros et la date. Sans aucun nom (victoire forcée par l'admin, sans
+     * offrande ni joueur pour la voir), il dit seulement que Valbrume est libérée.
+     */
+    static Component hallVictoryText(List<String> heroes, String date) {
+        List<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> rs = new ArrayList<>();
+        StringBuilder sb = new StringBuilder("<gradient:#ffd86b:#fff6c9><bold>✦ Hall des héros ✦</bold></gradient>\n");
+        if (TextUtil.wrapNames(heroes, " · ", 34).isEmpty()) {
+            sb.append("<gray><i>Valbrume est libérée de la Brume</i></gray>");
+        } else {
+            sb.append("<gray><i>Ici sont gravés les noms des Éveillés\nqui ont libéré Valbrume de la Brume</i></gray>\n");
+            appendNames(sb, rs, heroes);
+        }
+        sb.append("\n\n<dark_gray>— le <date> —</dark_gray>");
+        rs.add(Msg.p("date", date));
+        return Msg.mm(sb.toString(), rs.toArray(new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0]));
+    }
+
+    /**
+     * Le Hall entre « leqg reset confirmer » et le redémarrage, comme le texte du Cœur : une nouvelle aventure commence
+     * au redémarrage (plus d'invitation à offrir). Si l'ancienne partie était gagnée, ses héros restent affichés.
+     */
+    static Component hallResetText(List<String> heroesOfWonGame) {
+        List<net.kyori.adventure.text.minimessage.tag.resolver.TagResolver> rs = new ArrayList<>();
+        StringBuilder sb = new StringBuilder("<gold><bold>⚑ Hall des Éveillés ⚑</bold></gold>\n"
+                + "<gray><i>Une toute nouvelle aventure commence\nau redémarrage du serveur</i></gray>");
+        if (!TextUtil.wrapNames(heroesOfWonGame, " · ", 34).isEmpty()) {
+            sb.append("\n\n<gold>Héros de la partie précédente :</gold>");
+            appendNames(sb, rs, heroesOfWonGame);
         }
         return Msg.mm(sb.toString(), rs.toArray(new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0]));
     }
@@ -1932,9 +2124,14 @@ public final class ProgressionModule implements Module {
      * ont gardé pour un absent) : après le message de transparence (40 ticks) et l'accueil (70 ticks), jamais mêlée à eux.
      */
     static final long PENDING_DELAY = WELCOME_DELAY + 30;
-    /** Joueur sur l'écran de mort à ce moment-là : nouvel essai toutes les 2 s, pendant 3 minutes au plus. */
+    /**
+     * Joueur sur l'écran de mort à ce moment-là : nouvel essai toutes les 2 s, pendant 3 minutes au plus ; au-delà,
+     * la remise se fait à sa réapparition ({@link #RESPAWN_DELAY} ticks après).
+     */
     static final long PENDING_RETRY = 40;
     static final int PENDING_RETRIES = 90;
+    /** Après la réapparition : le temps que l'écran de mort se ferme et que le monde s'affiche. */
+    static final long RESPAWN_DELAY = 20;
     /** Écart entre deux lignes de récit, comme pendant la mise en scène d'un chapitre. */
     static final long NARRATION_SPACING = 60;
 
@@ -1990,6 +2187,8 @@ public final class ProgressionModule implements Module {
     }
 
     void onJoin(Player p) {
+        // une réapparition ne remet rien avant l'heure de la remise prévue ci-dessous (après l'accueil)
+        awaitingRespawn.joined(p.getUniqueId());
         boolean first = knownPlayers.add(p.getUniqueId());
         int pastRites = first ? setAsidePastRiteRewards(p) : 0;
         plugin.state().markDirty();

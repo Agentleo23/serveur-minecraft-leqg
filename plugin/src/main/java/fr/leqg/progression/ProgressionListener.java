@@ -1,5 +1,6 @@
 package fr.leqg.progression;
 
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Keys;
 import org.bukkit.World;
@@ -88,8 +89,15 @@ final class ProgressionListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
+        module.onQuit(e.getPlayer());
         module.hud().detach(e.getPlayer());
         module.refreshHud();
+    }
+
+    /** Réapparition après l'écran de mort : les récompenses mises de côté qui attendaient ce moment (voir le module). */
+    @EventHandler
+    public void onRespawn(PlayerPostRespawnEvent e) {
+        module.onRespawn(e.getPlayer());
     }
 
     // ── affichages : supprimer les restes éventuels (crash, ancienne version...) ──
