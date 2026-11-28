@@ -26,7 +26,8 @@ public final class CoreSubcommands {
                         Msg.p("c", st.getChapter()), Msg.p("l", st.getLueurs()), Msg.p("t", st.getLueursEarnedTotal()));
                 plugin.msg().raw(sender, " <gray>Brume :</gray> <white><b></white> <dark_gray>|</dark_gray> "
                                 + "<gray>Chunks libérés :</gray> <white><n></white> <dark_gray>|</dark_gray> <gray>Victoire :</gray> <white><v></white>",
-                        Msg.p("b", plugin.brume().isEnabled() ? "active" : "dissipée"),
+                        Msg.p("b", plugin.brume().isEnabled() ? "active"
+                                : st.isResetPending() ? "suspendue (partie remise à zéro : redémarre le serveur)" : "dissipée"),
                         Msg.p("n", plugin.brume().unlockedCount()), Msg.p("v", st.isVictory() ? "oui" : "non"));
                 plugin.msg().raw(sender, " <gray>Sanctuaire :</gray> <white><s></white>",
                         Msg.p("s", plugin.sanctuary().isBuilt()
@@ -140,11 +141,21 @@ public final class CoreSubcommands {
                             + " Le monde n'est pas régénéré. Tape <white>/leqg reset confirmer</white> puis redémarre le serveur.");
                     return;
                 }
+                if (plugin.state().isResetPending()) {
+                    plugin.msg().send(sender, "<yellow>La partie est déjà remise à zéro : <white>redémarre le serveur</white>.");
+                    return;
+                }
                 plugin.state().resetAll();
                 plugin.state().save(true);
+                plugin.getLogger().warning("Partie remise à zéro par " + sender.getName() + " : redémarrer le serveur.");
+                plugin.msg().broadcast("<gold>La partie vient d'être remise à zéro par l'admin.</gold> <gray>Le serveur va"
+                        + " redémarrer : une toute nouvelle aventure commence bientôt !");
                 plugin.msg().send(sender, "<yellow>Partie remise à zéro. <white>Redémarre le serveur maintenant</white> :"
                         + " le Sanctuaire sera reconstruit et chaque module repartira de zéro. En attendant, la Brume est"
-                        + " suspendue. <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
+                        + " suspendue et la progression est figée. <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
+                plugin.msg().raw(sender, "<gray>Restent dans le monde : les blocs de l'ancien Sanctuaire s'il est reconstruit"
+                        + " ailleurs, les coffres de Brume déjà posés, la bordure du Nether, les objets des joueurs (talkies,"
+                        + " pages d'Aldric, butin) et leur inventaire. Voir docs/ADMIN.md.");
             }
         });
     }

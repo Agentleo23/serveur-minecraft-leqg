@@ -9,10 +9,15 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -22,7 +27,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
@@ -33,15 +40,37 @@ import java.util.stream.Collectors;
  * ses propres données dans la section "modules.&lt;id&gt;" via {@link Module#load}/{@link Module#save}.</p>
  *
  * <p>Toute modification appelle {@link #markDirty()} : l'autosave écrit alors le fichier.</p>
+ *
+ * <p>Robustesse : écriture atomique (fichier temporaire puis renommage), copie de secours de la version
+ * précédente ({@code data.yml.bak}), écritures asynchrones jamais réordonnées (une vieille sauvegarde
+ * n'écrase jamais une plus récente). Si data.yml est illisible au démarrage, la copie de secours est
+ * utilisée ; si elle l'est aussi, la partie passe en <b>mode sécurité</b> ({@link #isLoadFailed()}) :
+ * rien n'est écrit (les fichiers abîmés restent intacts pour être réparés) et les modules ne démarrent pas.</p>
  */
 public final class GameState {
 
     public static final int MIN_CHAPTER = 1;
     public static final int MAX_CHAPTER = 5;
 
+    private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
     private final LeqgPlugin plugin;
     private final File file;
-    private boolean dirty;
+    /** Écrit depuis le thread principal ET depuis l'écriture asynchrone (échec → à refaire). */
+    private volatile boolean dirty;
+    /** Numéro de la dernière sauvegarde préparée (thread principal). */
+    private final AtomicLong saveSeq = new AtomicLong();
+    /** Numéro de la dernière sauvegarde écrite sur le disque (sous le verrou de {@link #writeAtomically}). */
+    private long writtenSeq;
+    /** data.yml ET sa copie de secours illisibles : rien n'est écrit, les modules ne démarrent pas. */
+    private boolean loadFailed;
+    /** Explication du chargement pour /leqg diag (restauration depuis la copie de secours...), null si normal. */
+    private String loadNotice;
+    /** Modifications refusées pendant la remise à zéro (une seule ligne de journal par type). */
+    private final Set<String> frozenLogged = ConcurrentHashMap.newKeySet();
+    private volatile long lastSavePrepareMicros;
+    /** false si data.yml était illisible au chargement : il ne doit alors PAS remplacer la bonne copie de secours. */
+    private volatile boolean fileTrusted = true;
 
     // ── Progression globale ──
     private int chapter = MIN_CHAPTER;
@@ -89,22 +118,50 @@ public final class GameState {
     // ════════════════════════════════════════════════════════════
 
     public void load() {
+        File bak = backupFile();
         if (!file.exists()) {
+            if (bak.exists()) {
+                plugin.getLogger().warning("data.yml absent mais " + bak.getName() + " existe : une NOUVELLE partie commence."
+                        + " Pour reprendre l'ancienne : arrête le serveur, renomme " + bak.getName() + " en data.yml, redémarre.");
+                loadNotice = "data.yml était absent au démarrage : nouvelle partie (l'ancienne copie de secours "
+                        + bak.getName() + " existe encore)";
+            }
             plugin.getLogger().info("Aucune partie existante : une nouvelle partie va commencer.");
             return;
         }
-        YamlConfiguration yml = new YamlConfiguration();
-        try {
-            yml.load(file);
-        } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, "data.yml illisible ! Une copie est conservée sous data.yml.broken", e);
-            try {
-                Files.copy(file.toPath(), new File(file.getParentFile(), "data.yml.broken").toPath(),
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException ignored) {
-                // rien de plus à faire
-            }
+        YamlConfiguration yml = tryLoad(file);
+        if (yml == null && file.length() == 0 && !bak.exists()) {
+            // fichier vide et aucune copie de secours : rien à protéger, nouvelle partie
+            plugin.getLogger().warning("data.yml est vide (aucune copie de secours) : une nouvelle partie va commencer.");
             return;
+        }
+        if (yml == null) {
+            fileTrusted = false;
+            File broken = new File(file.getParentFile(), "data.yml.illisible-" + LocalDateTime.now().format(FILE_TS));
+            try {
+                Files.copy(file.toPath(), broken.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                plugin.getLogger().warning("Copie de data.yml illisible impossible : " + e.getMessage());
+            }
+            YamlConfiguration fromBackup = bak.exists() ? tryLoad(bak) : null;
+            if (fromBackup == null) {
+                loadFailed = true;
+                loadNotice = "data.yml illisible (copie : " + broken.getName() + ") et aucune copie de secours utilisable";
+                plugin.getLogger().severe("════════════════════════════════════════════════════════════════");
+                plugin.getLogger().severe("data.yml est illisible et aucune copie de secours n'est utilisable.");
+                plugin.getLogger().severe("LEQG passe en MODE SÉCURITÉ : modules arrêtés, rien n'est écrit, seuls les");
+                plugin.getLogger().severe("opérateurs peuvent se connecter. Répare data.yml (copie : " + broken.getName() + ")");
+                plugin.getLogger().severe("ou restaure une sauvegarde (bash /data/leqg-restauration.sh), puis redémarre.");
+                plugin.getLogger().severe("════════════════════════════════════════════════════════════════");
+                return;
+            }
+            yml = fromBackup;
+            dirty = true; // réécrire tout de suite un data.yml sain (la copie de secours, elle, n'est pas touchée)
+            loadNotice = "data.yml était illisible : partie restaurée depuis " + bak.getName() + " (sauvegarde précédente)."
+                    + " Le fichier abîmé est conservé sous " + broken.getName();
+            plugin.getLogger().severe("data.yml illisible : la partie est restaurée depuis " + bak.getName()
+                    + " (sauvegarde précédente : au plus une sauvegarde automatique de jeu perdue)."
+                    + " Le fichier abîmé est conservé sous " + broken.getName() + ".");
         }
         chapter = clampChapter(yml.getInt("chapitre", MIN_CHAPTER));
         lueurs = Math.max(0, yml.getInt("lueurs", 0));
@@ -173,6 +230,48 @@ public final class GameState {
                 + lueurs + " Lueurs.");
     }
 
+    /** Lit un fichier d'état, ou null s'il est illisible (erreur journalisée en français, sans pile d'appels). */
+    private YamlConfiguration tryLoad(File f) {
+        YamlConfiguration yml = new YamlConfiguration();
+        try {
+            yml.load(f);
+            if (yml.getKeys(false).isEmpty()) {
+                // vide (0 octet après une coupure de courant) ou sans aucune donnée (rempli de zéros...) : illisible.
+                // LEQG n'écrit jamais de fichier vide, donc ce n'est jamais une « vraie » partie.
+                plugin.getLogger().severe(f.getName() + " ne contient aucune donnée de partie (" + f.length() + " octets).");
+                return null;
+            }
+            return yml;
+        } catch (InvalidConfigurationException e) {
+            plugin.getLogger().severe(f.getName() + " illisible (YAML invalide) : " + ConfigFiles.describe(e));
+        } catch (IOException e) {
+            plugin.getLogger().severe(f.getName() + " illisible : " + e.getClass().getSimpleName() + " " + e.getMessage());
+        } catch (RuntimeException e) {
+            plugin.getLogger().severe(f.getName() + " illisible : " + e);
+        }
+        return null;
+    }
+
+    /** Copie de secours : la version précédente de data.yml (remplacée à chaque sauvegarde réussie). */
+    public File backupFile() {
+        return new File(file.getParentFile(), file.getName() + ".bak");
+    }
+
+    /** true si data.yml et sa copie de secours étaient illisibles : mode sécurité, rien n'est écrit. */
+    public boolean isLoadFailed() {
+        return loadFailed;
+    }
+
+    /** Remarque sur le chargement pour /leqg diag (restauration, mode sécurité...), null si tout était normal. */
+    public String loadNotice() {
+        return loadNotice;
+    }
+
+    /** Durée (µs) de la préparation de la dernière sauvegarde sur le thread principal. */
+    public long lastSavePrepareMicros() {
+        return lastSavePrepareMicros;
+    }
+
     /** Section de données d'un module, telle que chargée (jamais null). */
     public ConfigurationSection moduleSection(String id) {
         return moduleSections.computeIfAbsent(id, k -> new MemoryConfiguration());
@@ -183,6 +282,11 @@ public final class GameState {
      * l'écriture disque se fait en asynchrone sauf si {@code sync}.
      */
     public void save(boolean sync) {
+        if (loadFailed) {
+            dirty = false; // mode sécurité : on ne touche pas aux fichiers abîmés
+            return;
+        }
+        long t0 = System.nanoTime();
         YamlConfiguration yml = new YamlConfiguration();
         yml.options().setHeader(List.of(
                 "État de la partie LEQG — généré automatiquement.",
@@ -235,7 +339,9 @@ public final class GameState {
 
         String data = yml.saveToString();
         dirty = false;
-        Runnable write = () -> writeAtomically(data);
+        long seq = saveSeq.incrementAndGet();
+        lastSavePrepareMicros = (System.nanoTime() - t0) / 1000;
+        Runnable write = () -> writeAtomically(data, seq);
         if (sync || !plugin.isEnabled()) {
             write.run();
         } else {
@@ -268,24 +374,53 @@ public final class GameState {
     private volatile long lastSaveAt;
     private volatile String lastSaveError;
 
-    private synchronized void writeAtomically(String data) {
+    /**
+     * Écrit data.yml de façon atomique (fichier .tmp puis renommage) après avoir copié la version précédente en
+     * data.yml.bak. Les écritures asynchrones peuvent se croiser : {@code seq} garantit qu'une sauvegarde plus
+     * ancienne n'écrase jamais une plus récente (elle est alors simplement ignorée).
+     */
+    private synchronized void writeAtomically(String data, long seq) {
+        if (seq <= writtenSeq) {
+            return; // une sauvegarde plus récente est déjà sur le disque
+        }
         try {
             File dir = file.getParentFile();
             if (!dir.exists() && !dir.mkdirs()) {
                 throw new IOException("Impossible de créer " + dir);
             }
             File tmp = new File(dir, file.getName() + ".tmp");
-            Files.writeString(tmp.toPath(), data, StandardCharsets.UTF_8);
-            try {
-                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            // écrit puis force l'écriture physique AVANT le renommage : après une coupure de courant (et pas
+            // seulement un plantage du processus), data.yml n'est jamais un fichier vide ou à moitié écrit
+            try (FileChannel ch = FileChannel.open(tmp.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                    StandardOpenOption.TRUNCATE_EXISTING)) {
+                ByteBuffer buf = ByteBuffer.wrap(data.getBytes(StandardCharsets.UTF_8));
+                while (buf.hasRemaining()) {
+                    ch.write(buf);
+                }
+                ch.force(true);
             }
+            if (file.exists() && fileTrusted) {
+                File bakTmp = new File(dir, file.getName() + ".bak.tmp");
+                Files.copy(file.toPath(), bakTmp.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                move(bakTmp, backupFile());
+            }
+            move(tmp, file);
+            fileTrusted = true;
+            writtenSeq = seq;
             lastSaveAt = System.currentTimeMillis();
             lastSaveError = null;
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             lastSaveError = e.getClass().getSimpleName() + ": " + e.getMessage();
-            plugin.getLogger().log(Level.SEVERE, "Impossible d'écrire data.yml", e);
+            dirty = true; // la prochaine sauvegarde automatique réessaiera
+            plugin.getLogger().log(Level.SEVERE, "Impossible d'écrire data.yml (nouvel essai à la prochaine sauvegarde)", e);
+        }
+    }
+
+    private static void move(File from, File to) throws IOException {
+        try {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -319,6 +454,22 @@ public final class GameState {
         return resetPending;
     }
 
+    /**
+     * Après {@code /leqg reset confirmer} et jusqu'au redémarrage, l'état de la NOUVELLE partie est figé : ce qui
+     * se passe encore dans l'ancienne (offrande remplie, quête rendue, Lueurs, chapitre...) ne doit pas la polluer.
+     *
+     * @return true si la modification doit être ignorée
+     */
+    boolean frozen(String what) {
+        if (!resetPending) {
+            return false;
+        }
+        if (frozenLogged.add(what)) {
+            plugin.getLogger().info("Partie remise à zéro, en attente du redémarrage : modification ignorée (" + what + ").");
+        }
+        return true;
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Chapitre / victoire
     // ════════════════════════════════════════════════════════════
@@ -332,6 +483,9 @@ public final class GameState {
      * {@link fr.leqg.core.event.ChapterChangeEvent}), passer par le module progression.
      */
     public void setChapterRaw(int chapter) {
+        if (frozen("chapitre")) {
+            return;
+        }
         this.chapter = clampChapter(chapter);
         markDirty();
     }
@@ -349,6 +503,9 @@ public final class GameState {
     }
 
     public void setVictory(boolean victory) {
+        if (frozen("victoire")) {
+            return;
+        }
         this.victory = victory;
         this.victoryAt = victory ? System.currentTimeMillis() : 0;
         markDirty();
@@ -359,6 +516,9 @@ public final class GameState {
     }
 
     public void setHeroes(List<String> list) {
+        if (frozen("héros")) {
+            return;
+        }
         heroes.clear();
         heroes.addAll(list);
         markDirty();
@@ -374,6 +534,9 @@ public final class GameState {
 
     /** Ajoute (ou retire si négatif) des Lueurs. Les gains positifs comptent dans le total gagné. */
     public void addLueurs(int amount) {
+        if (frozen("Lueurs")) {
+            return;
+        }
         if (amount > 0) {
             lueursEarnedTotal += amount;
         }
@@ -382,12 +545,18 @@ public final class GameState {
     }
 
     public void setLueurs(int amount) {
+        if (frozen("Lueurs")) {
+            return;
+        }
         lueurs = Math.max(0, amount);
         markDirty();
     }
 
     /** Retire des Lueurs si possible. @return true si le solde était suffisant. */
     public boolean spendLueurs(int amount) {
+        if (frozen("Lueurs")) {
+            return false;
+        }
         if (amount < 0 || lueurs < amount) {
             return false;
         }
@@ -409,6 +578,9 @@ public final class GameState {
     }
 
     void setBrumeEnabledRaw(boolean enabled) {
+        if (frozen("Brume active/inactive")) {
+            return;
+        }
         this.brumeEnabled = enabled;
         markDirty();
     }
@@ -446,6 +618,9 @@ public final class GameState {
      * y = niveau des blocs du sol de la plateforme (les joueurs se tiennent à y+1).
      */
     public void setSanctuary(String world, int x, int y, int z) {
+        if (frozen("emplacement du Sanctuaire")) {
+            return;
+        }
         this.sanctuaryWorld = world;
         this.sanctuaryX = x;
         this.sanctuaryY = y;
@@ -455,6 +630,9 @@ public final class GameState {
     }
 
     public void clearSanctuary() {
+        if (frozen("emplacement du Sanctuaire")) {
+            return;
+        }
         this.sanctuaryBuilt = false;
         markDirty();
     }
@@ -470,6 +648,9 @@ public final class GameState {
     }
 
     public void addContribution(UUID id, String name, int points) {
+        if (frozen("contributions")) {
+            return;
+        }
         if (points <= 0) {
             return;
         }
@@ -512,13 +693,24 @@ public final class GameState {
 
     public double getManualCostMultiplier() {
         return Double.isNaN(manualCostMultiplier)
-                ? plugin.getConfig().getDouble("couts.multiplicateur", 1.0)
+                ? clampMultiplier(plugin.getConfig().getDouble("couts.multiplicateur", 1.0))
                 : manualCostMultiplier;
     }
 
     public void setManualCostMultiplier(double value) {
-        this.manualCostMultiplier = Math.max(0.05, Math.min(10.0, value));
+        if (frozen("multiplicateur des coûts")) {
+            return;
+        }
+        this.manualCostMultiplier = clampMultiplier(value);
         markDirty();
+    }
+
+    /** Multiplicateur raisonnable : entre ×0,05 et ×10 (NaN / infini → ×1). */
+    public static double clampMultiplier(double value) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            return 1.0;
+        }
+        return Math.max(0.05, Math.min(10.0, value));
     }
 
     /** Multiplicateur appliqué aux quantités demandées (manuel × auto selon joueurs actifs). */
@@ -564,7 +756,7 @@ public final class GameState {
                 }
             }
         }
-        return best;
+        return clampMultiplier(best); // une valeur absurde de couts.table (0, négative...) ne casse pas les offrandes
     }
 
     // ════════════════════════════════════════════════════════════

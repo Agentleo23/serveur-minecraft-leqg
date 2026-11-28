@@ -1,0 +1,334 @@
+package fr.leqg.core;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Chargement robuste des fichiers YAML du plugin (config.yml et ceux des modules) + leur état pour /leqg diag.
+ *
+ * <ul>
+ *   <li>Fichier absent → recréé depuis le jar (commenté), message dans la console.</li>
+ *   <li>Erreur de syntaxe YAML → avertissement en français (fichier, ligne, colonne, cause probable) et le
+ *       contenu EMBARQUÉ dans le jar est utilisé à la place (toutes les clés, listes et sections comprises) :
+ *       le module tourne normalement avec ses valeurs par défaut jusqu'à la correction + {@code /leqg reload}.</li>
+ *   <li>Fichier correct → les clés manquantes prennent la valeur du jar ({@code setDefaults}).</li>
+ * </ul>
+ */
+public final class ConfigFiles {
+
+    /** État du dernier chargement d'un fichier. */
+    public enum Kind { OK, RECREATED, NOT_UTF8, SYNTAX_ERROR, READ_ERROR }
+
+    public record Status(String file, Kind kind, String detail, String time) {
+    }
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final Pattern LINE_COL = Pattern.compile("line (\\d+), column (\\d+)");
+
+    private final JavaPlugin plugin;
+    private final Map<String, Status> statuses = Collections.synchronizedMap(new LinkedHashMap<>());
+    /** Avertissements de valeurs (types, bornes) du noyau, par fichier. */
+    private final Map<String, List<String>> valueWarnings = Collections.synchronizedMap(new LinkedHashMap<>());
+
+    public ConfigFiles(JavaPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /**
+     * Charge (et crée si absent) un fichier de configuration, par ex. "brume.yml". Ne lève jamais d'exception :
+     * au pire, le contenu embarqué dans le jar (ou une configuration vide s'il n'y en a pas) est renvoyé.
+     */
+    public YamlConfiguration load(String fileName) {
+        Logger log = plugin.getLogger();
+        File file = new File(plugin.getDataFolder(), fileName);
+        YamlConfiguration embedded = embedded(fileName);
+        boolean recreated = false;
+        if (!file.exists() && embedded != null) {
+            try {
+                plugin.saveResource(fileName, false);
+                recreated = true;
+                log.info(fileName + " absent : fichier par défaut (commenté) recréé dans " + plugin.getDataFolder().getName() + "/.");
+            } catch (RuntimeException e) {
+                log.warning(fileName + " absent et impossible à recréer (" + e.getMessage() + ") : valeurs par défaut utilisées.");
+            }
+        }
+        YamlConfiguration cfg = new YamlConfiguration();
+        Status status;
+        if (!file.exists()) {
+            status = new Status(fileName, Kind.READ_ERROR, "fichier absent", now());
+            if (embedded != null) {
+                cfg = copyOf(embedded);
+            }
+        } else {
+            try {
+                byte[] bytes = Files.readAllBytes(file.toPath());
+                String text = decode(bytes);
+                boolean notUtf8 = text == null;
+                if (notUtf8) {
+                    // enregistré en « ANSI » (Windows-1252) par un éditeur Windows : on le lit quand même, accents compris
+                    text = new String(bytes, Charset.forName("windows-1252"));
+                    log.warning("⚠ " + fileName + " n'est pas enregistré en UTF-8 (lu en Windows-1252, accents gardés)."
+                            + " Ré-enregistre-le en UTF-8 pour éviter les surprises.");
+                }
+                cfg.loadFromString(text);
+                if (cfg.getKeys(false).isEmpty() && embedded != null && !embedded.getKeys(false).isEmpty()) {
+                    log.warning("⚠ " + fileName + " est vide (aucune clé) : valeurs par défaut utilisées. Supprime-le pour"
+                            + " le recréer, ou remets son contenu, puis /leqg reload.");
+                    status = new Status(fileName, Kind.READ_ERROR, "fichier vide", now());
+                    cfg = copyOf(embedded);
+                } else if (notUtf8) {
+                    status = new Status(fileName, Kind.NOT_UTF8, "lu en Windows-1252", now());
+                } else {
+                    status = new Status(fileName, recreated ? Kind.RECREATED : Kind.OK, recreated ? "recréé depuis le jar" : "", now());
+                }
+            } catch (InvalidConfigurationException e) {
+                String detail = describe(e);
+                log.warning("⚠ " + fileName + " : erreur de syntaxe YAML (" + detail + "). Le fichier est IGNORÉ et les valeurs"
+                        + " par défaut sont utilisées. Corrige-le puis tape /leqg reload (voir /leqg diag).");
+                status = new Status(fileName, Kind.SYNTAX_ERROR, detail, now());
+                cfg = embedded != null ? copyOf(embedded) : new YamlConfiguration();
+            } catch (IOException | RuntimeException e) {
+                String detail = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " : " + e.getMessage());
+                log.warning("⚠ " + fileName + " illisible (" + detail + ") : valeurs par défaut utilisées.");
+                status = new Status(fileName, Kind.READ_ERROR, detail, now());
+                cfg = embedded != null ? copyOf(embedded) : new YamlConfiguration();
+            }
+        }
+        if (embedded != null) {
+            cfg.setDefaults(embedded);
+        }
+        statuses.put(fileName, status);
+        return cfg;
+    }
+
+    /** Mémorise les avertissements de valeurs d'un fichier (remplace les précédents), affichés par /leqg diag. */
+    public void setValueWarnings(String fileName, List<String> warnings) {
+        valueWarnings.put(fileName, List.copyOf(warnings));
+    }
+
+    public List<Status> statuses() {
+        synchronized (statuses) {
+            return new ArrayList<>(statuses.values());
+        }
+    }
+
+    public List<String> valueWarnings(String fileName) {
+        return valueWarnings.getOrDefault(fileName, List.of());
+    }
+
+    private YamlConfiguration embedded(String fileName) {
+        try (InputStream in = plugin.getResource(fileName)) {
+            if (in == null) {
+                return null;
+            }
+            YamlConfiguration y = new YamlConfiguration();
+            y.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+            return y;
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            plugin.getLogger().warning("Fichier embarqué " + fileName + " illisible : " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** Décode en UTF-8 strict (BOM retiré) ; null si les octets ne sont pas de l'UTF-8 valide. */
+    static String decode(byte[] bytes) {
+        int start = bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF ? 3 : 0;
+        try {
+            return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, start, bytes.length - start)).toString();
+        } catch (CharacterCodingException e) {
+            return null;
+        }
+    }
+
+    private static YamlConfiguration copyOf(YamlConfiguration source) {
+        YamlConfiguration y = new YamlConfiguration();
+        try {
+            y.loadFromString(source.saveToString());
+        } catch (InvalidConfigurationException e) {
+            // impossible : le texte vient d'être produit par la même bibliothèque
+        }
+        return y;
+    }
+
+    private static String now() {
+        return LocalTime.now().format(TIME);
+    }
+
+    /**
+     * Décrit une erreur YAML en français : « ligne 12, colonne 5 : tabulation interdite (utiliser des espaces) ».
+     * Garde la cause d'origine (anglais) en dernier recours.
+     */
+    public static String describe(Throwable e) {
+        String msg = e.getMessage() == null ? "" : e.getMessage();
+        if (e.getCause() != null && e.getCause().getMessage() != null && !msg.contains("line ")) {
+            msg = e.getCause().getMessage();
+        }
+        String where = "";
+        Matcher m = LINE_COL.matcher(msg);
+        String lastLine = null;
+        String lastCol = null;
+        while (m.find()) { // la DERNIÈRE position citée est celle de l'erreur
+            lastLine = m.group(1);
+            lastCol = m.group(2);
+        }
+        if (lastLine != null) {
+            where = "ligne " + lastLine + ", colonne " + lastCol;
+        }
+        String cause = explain(msg);
+        if (where.isEmpty()) {
+            return cause;
+        }
+        return where + " : " + cause;
+    }
+
+    static String explain(String raw) {
+        String m = raw.toLowerCase(Locale.ROOT);
+        if (m.contains("(tab)") || m.contains("found character '\t'")) {
+            return "tabulation interdite (utiliser des espaces pour indenter)";
+        }
+        if (m.contains("mapping values are not allowed")) {
+            return "« : » inattendu (texte à mettre entre guillemets, ou indentation incorrecte)";
+        }
+        if (m.contains("could not find expected ':'")) {
+            return "« : » manquant après une clé (ou guillemet mal fermé)";
+        }
+        if (m.contains("did not find expected key") || m.contains("expected <block end>")) {
+            return "indentation incorrecte (aligner les clés avec des espaces)";
+        }
+        if (m.contains("found unexpected end of stream") || m.contains("while scanning a quoted scalar")) {
+            return "guillemet ouvert mais jamais fermé";
+        }
+        if (m.contains("while parsing a flow") || m.contains("flow sequence") || m.contains("flow mapping")) {
+            return "crochet [ ou accolade { ouvert mais jamais fermé (texte à mettre entre guillemets ?)";
+        }
+        if (m.contains("found duplicate key")) {
+            return "clé présente deux fois";
+        }
+        if (m.contains("unknown escape character") || m.contains("found unknown escape")) {
+            return "caractère « \\ » invalide entre guillemets doubles (utiliser des guillemets simples)";
+        }
+        if (m.contains("not a valid yaml") || m.contains("top level is not a map")) {
+            return "le fichier doit commencer par des clés « nom: valeur »";
+        }
+        String first = raw.strip().split("\\R", 2)[0];
+        return first.isEmpty() ? "YAML invalide" : "YAML invalide (" + first + ")";
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Vérification des valeurs de config.yml (logique pure, testée)
+    // ════════════════════════════════════════════════════════════
+
+    /**
+     * Vérifie les types et bornes des clés du noyau dans config.yml. Chaque problème est signalé à {@code warn}
+     * (en français, avec le nom de la clé) ; les lecteurs utilisent de toute façon des valeurs bornées.
+     */
+    public static List<String> validateCore(ConfigurationSection cfg, Consumer<String> warn) {
+        List<String> out = new ArrayList<>();
+        Consumer<String> add = s -> {
+            out.add(s);
+            warn.accept(s);
+        };
+        checkString(cfg, "prefix", add);
+        checkInt(cfg, "sauvegarde-auto-secondes", 10, 3600, add);
+        checkNumber(cfg, "couts.multiplicateur", 0.05, 10, add);
+        checkBoolean(cfg, "couts.auto-joueurs-actifs", add);
+        checkInt(cfg, "couts.fenetre-jours", 1, 365, add);
+        if (cfg.isSet("couts.table")) {
+            ConfigurationSection table = cfg.getConfigurationSection("couts.table");
+            if (table == null) {
+                add.accept("config.yml : « couts.table » doit être une liste « joueurs: multiplicateur » (ex. 5: 1.0) — ignorée");
+            } else {
+                for (String k : table.getKeys(false)) {
+                    try {
+                        int n = Integer.parseInt(k.trim());
+                        if (n < 1) {
+                            add.accept("config.yml : « couts.table." + k + " » : le nombre de joueurs doit être ≥ 1");
+                        }
+                    } catch (NumberFormatException e) {
+                        add.accept("config.yml : « couts.table." + k + " » : la clé doit être un nombre de joueurs — ignorée");
+                        continue;
+                    }
+                    Object v = table.get(k);
+                    if (!(v instanceof Number num) || num.doubleValue() <= 0 || num.doubleValue() > 10) {
+                        add.accept("config.yml : « couts.table." + k + " » = « " + v + " » : un nombre entre 0,05 et 10 est attendu"
+                                + " — ×1 utilisé");
+                    }
+                }
+            }
+        }
+        checkString(cfg, "lien-guide", add);
+        checkString(cfg, "discord", add);
+        return out;
+    }
+
+    private static void checkString(ConfigurationSection cfg, String key, Consumer<String> warn) {
+        if (cfg.isSet(key) && !(cfg.get(key) instanceof String)) {
+            warn.accept("config.yml : « " + key + " » doit être un texte (entre guillemets) — valeur par défaut utilisée");
+        }
+    }
+
+    private static void checkBoolean(ConfigurationSection cfg, String key, Consumer<String> warn) {
+        if (cfg.isSet(key) && !(cfg.get(key) instanceof Boolean)) {
+            warn.accept("config.yml : « " + key + " » doit valoir true ou false (« " + cfg.get(key)
+                    + " » lu) — valeur par défaut utilisée");
+        }
+    }
+
+    private static void checkInt(ConfigurationSection cfg, String key, int min, int max, Consumer<String> warn) {
+        if (!cfg.isSet(key)) {
+            return;
+        }
+        Object v = cfg.get(key);
+        if (!(v instanceof Integer || v instanceof Long)) {
+            warn.accept("config.yml : « " + key + " » doit être un nombre entier (« " + v + " » lu) — valeur par défaut utilisée");
+        } else if (((Number) v).longValue() < min || ((Number) v).longValue() > max) {
+            warn.accept("config.yml : « " + key + " » = " + v + " hors limites (" + min + " à " + max + ") — valeur ramenée dans les limites");
+        }
+    }
+
+    private static void checkNumber(ConfigurationSection cfg, String key, double min, double max, Consumer<String> warn) {
+        if (!cfg.isSet(key)) {
+            return;
+        }
+        Object v = cfg.get(key);
+        if (!(v instanceof Number n)) {
+            warn.accept("config.yml : « " + key + " » doit être un nombre (« " + v + " » lu) — valeur par défaut utilisée");
+        } else if (n.doubleValue() < min || n.doubleValue() > max || Double.isNaN(n.doubleValue())) {
+            warn.accept("config.yml : « " + key + " » = " + v + " hors limites (" + min + " à " + max + ") — valeur ramenée dans les limites");
+        }
+    }
+
+    /** Entier borné lu dans la config (valeur par défaut si absent ou mauvais type). */
+    public static long boundedLong(ConfigurationSection cfg, String key, long def, long min, long max) {
+        Object v = cfg.get(key);
+        long n = v instanceof Number num ? num.longValue() : def;
+        return Math.max(min, Math.min(max, n));
+    }
+}

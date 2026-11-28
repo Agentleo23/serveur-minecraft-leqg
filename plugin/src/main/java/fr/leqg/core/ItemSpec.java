@@ -6,6 +6,8 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Tag;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.PlayerInventory;
 import org.jetbrains.annotations.Nullable;
 
@@ -104,7 +106,7 @@ public final class ItemSpec {
     }
 
     public boolean matches(ItemStack item) {
-        if (item == null || item.isEmpty() || Keys.isCustom(item)) {
+        if (item == null || item.isEmpty() || Keys.isCustom(item) || isPersonal(item)) {
             return false;
         }
         Material type = item.getType();
@@ -113,6 +115,24 @@ public final class ItemSpec {
             case TAG -> tag != null && tag.isTagged(type);
             case FOOD -> type.isEdible();
         };
+    }
+
+    /**
+     * Objet « personnel » : usé, enchanté ou renommé. Il n'est JAMAIS pris par une offrande : le bouton Déposer ne
+     * doit pas avaler la pioche avec laquelle on mine (et un outil presque cassé ne vaut pas un neuf).
+     */
+    public static boolean isPersonal(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) {
+            return false; // objet « neuf » (aucune donnée en plus) : cas de presque tout ce qu'on dépose
+        }
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return false;
+        }
+        if (meta.hasCustomName() || meta.hasEnchants()) {
+            return true;
+        }
+        return meta instanceof Damageable d && d.hasDamage() && d.getDamage() > 0;
     }
 
     /** Nombre d'objets correspondants dans l'inventaire de stockage (36 cases, hors armure/main gauche). */

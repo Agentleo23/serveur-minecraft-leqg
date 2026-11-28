@@ -3,6 +3,7 @@ package fr.leqg;
 import fr.leqg.brume.BrumeModule;
 import fr.leqg.core.Bypass;
 import fr.leqg.core.BrumeService;
+import fr.leqg.core.ConfigFiles;
 import fr.leqg.core.Debug;
 import fr.leqg.core.GameState;
 import fr.leqg.core.Module;
@@ -18,17 +19,17 @@ import fr.leqg.progression.ProgressionModule;
 import fr.leqg.social.ChatModule;
 import fr.leqg.social.voice.VoiceModule;
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -55,6 +56,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private MuteService mutes;
     private Bypass bypass;
     private Debug debug;
+    private ConfigFiles configFiles;
+    private YamlConfiguration coreConfig;
     private AdminCommand adminCommand;
 
     private ProgressionModule progressionModule;
@@ -76,11 +79,11 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         instance = this;
-        saveDefaultConfig();
+        this.debug = new Debug(this);
+        this.configFiles = new ConfigFiles(this);
         reloadConfig();
 
         this.msg = new Msg(this);
-        this.debug = new Debug(this);
         this.state = new GameState(this, new File(getDataFolder(), "data.yml"));
         this.state.load();
         this.brume = new BrumeService(this);
@@ -106,6 +109,12 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         modules.add(voiceModule);
 
         for (Module module : modules) {
+            if (state.isLoadFailed()) {
+                // mode sécurité : sans état fiable, aucun module ne doit toucher au monde (Sanctuaire reconstruit...)
+                moduleStatus.put(module.id(), false);
+                moduleErrors.put(module.id(), "non démarré : data.yml illisible (mode sécurité)");
+                continue;
+            }
             try {
                 module.load(state.moduleSection(module.id()));
                 module.enable();
@@ -115,12 +124,17 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
                 moduleStatus.put(module.id(), false);
                 moduleErrors.put(module.id(), t.getClass().getSimpleName() + ": " + t.getMessage());
                 getLogger().log(Level.SEVERE, "Le module '" + module.id() + "' n'a pas pu démarrer", t);
+                try {
+                    module.disable(); // pas d'écouteurs ni de tâches à moitié démarrés
+                } catch (Throwable t2) {
+                    getLogger().log(Level.WARNING, "Nettoyage du module '" + module.id() + "' après l'échec", t2);
+                }
             }
         }
 
         registerCommand("leqg", "Administration du serveur LEQG", List.of("lq"), adminCommand);
 
-        long autosaveTicks = Math.max(20L, getConfig().getLong("sauvegarde-auto-secondes", 60) * 20L);
+        long autosaveTicks = ConfigFiles.boundedLong(getConfig(), "sauvegarde-auto-secondes", 60, 10, 3600) * 20L;
         Bukkit.getScheduler().runTaskTimer(this, () -> {
             if (state.isDirty()) {
                 state.save(false);
@@ -169,24 +183,55 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     /**
      * Charge (et crée si absent) un fichier de configuration de module, par ex. "brume.yml".
-     * Les valeurs par défaut du fichier embarqué dans le jar sont utilisées pour toute clé manquante.
+     * Les valeurs par défaut du fichier embarqué dans le jar sont utilisées pour toute clé manquante ;
+     * si le fichier a une erreur de syntaxe YAML, tout son contenu embarqué est utilisé (avertissement en
+     * français avec la ligne fautive, visible aussi dans {@code /leqg diag}). Ne lève jamais d'exception.
      */
     public YamlConfiguration loadModuleConfig(String fileName) {
-        File file = new File(getDataFolder(), fileName);
-        if (!file.exists() && getResource(fileName) != null) {
-            saveResource(fileName, false);
-        }
-        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(file);
-        InputStream defaults = getResource(fileName);
-        if (defaults != null) {
-            cfg.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(defaults, StandardCharsets.UTF_8)));
-        }
-        return cfg;
+        return configFiles.load(fileName);
     }
 
-    @EventHandler
+    /** config.yml, chargé de façon robuste (voir {@link #loadModuleConfig}). */
+    @Override
+    public FileConfiguration getConfig() {
+        if (coreConfig == null) {
+            reloadConfig();
+        }
+        return coreConfig;
+    }
+
+    @Override
+    public void reloadConfig() {
+        if (configFiles == null) {
+            configFiles = new ConfigFiles(this);
+        }
+        YamlConfiguration cfg = configFiles.load("config.yml");
+        configFiles.setValueWarnings("config.yml", ConfigFiles.validateCore(cfg, w -> getLogger().warning("⚠ " + w)));
+        coreConfig = cfg;
+    }
+
+    /** État des fichiers de configuration (pour /leqg diag). */
+    public ConfigFiles configFiles() {
+        return configFiles;
+    }
+
+    /**
+     * Mode sécurité (data.yml illisible) : seuls les opérateurs restent, pour réparer sans que la partie ne
+     * continue sans Brume ni sauvegarde. (Vérifié à la connexion, sur le thread principal.)
+     */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
-        state.touchPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+        Player p = event.getPlayer();
+        if (state.isLoadFailed()) {
+            if (!p.isOp()) {
+                p.kick(Msg.mm("<gold>LEQG est en maintenance</gold><newline><gray>La sauvegarde de la partie doit être"
+                        + " réparée par l'admin. Reviens un peu plus tard !"));
+                return;
+            }
+            msg.send(p, "<red><bold>MODE SÉCURITÉ</bold></red> <gray>: data.yml est illisible, les modules"
+                    + " LEQG sont arrêtés et rien n'est sauvegardé. Voir <white>/leqg diag</white> et la console.");
+        }
+        state.touchPlayer(p.getUniqueId(), p.getName());
     }
 
     @EventHandler
