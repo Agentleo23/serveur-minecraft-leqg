@@ -6,6 +6,9 @@ Il te faut **Minecraft Java Edition** (version **26.3**) et **un seul mod** : *S
 proximité et les talkie-walkies. Le reste du jeu est 100 % vanilla.
 
 > ⚠️ Les versions Bedrock (console, téléphone, Windows « Bedrock ») ne peuvent pas rejoindre le serveur.
+>
+> Il faut un vrai compte **Minecraft: Java Edition**. Le serveur est sur liste blanche : envoie ton pseudo exact à
+> l'admin pour qu'il t'inscrive avant ta première connexion.
 
 ### Méthode facile (recommandée) : Modrinth App + pack LEQG
 1. Installe **Modrinth App** : <https://modrinth.com/app> (gratuit, Windows / macOS / Linux) et connecte ton compte Microsoft.
@@ -31,6 +34,7 @@ Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Le
   « activation vocale » dans le menu.
 - Dans le jeu, on entend les gens **proches** (jusqu'à environ 48 blocs). Plus on est loin, moins on entend.
 - Pas de micro ? Tu peux jouer quand même avec le chat écrit.
+- Si tu te connectes sans le mod, le serveur te le rappelle une fois, environ 15 s après ton arrivée.
 
 ## 2. Le principe du jeu
 
@@ -41,16 +45,24 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
    déposer et la progression est commune.
    - **Déposer** prend dans ton inventaire tout ce qui sert. Clique sur un objet de la liste pour ne déposer
      que celui-là. Il faut être à moins de 6 blocs du Cœur.
+   - Le Cœur ne prend **jamais** un objet **usé, enchanté ou renommé** : ta pioche préférée reste avec toi. Pour
+     offrir un outil, il doit être neuf. Pour une ligne « au choix » (par exemple « Nourriture »), il garde aussi
+     tes objets précieux (pommes dorées, carottes dorées, totem…) : ils ne partent que si l'offrande les demande
+     nommément.
    - **Relancer** remplace les objets que personne n'a commencés (2 fois par offrande, double-clic pour
-     confirmer). C'est utile si un objet est introuvable dans votre coin.
+     confirmer). Les objets déjà entamés restent. C'est utile si un objet est introuvable dans votre coin (sable,
+     canne à sucre, spéléothèmes…).
    - `/coeur` montre l'offrande de loin (lecture seule).
 2. Une offrande remplie donne des **Lueurs ✦** à toute l'équipe.
 3. **1 Lueur = 1 chunk (16 × 16 blocs) libéré.** Vous choisissez ensemble où agrandir le territoire :
    - `/brume` (ou le bouton du menu du Cœur) : la **carte de la Brume**. Le haut, c'est le nord. Clique sur une
      case jaune pour la libérer : son biome est indiqué avant.
    - `/lueur` : vise le morceau de Brume que tu regardes, puis clique sur « Libérer » pour confirmer.
-4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas. Il ouvre le
-   chapitre suivant, et chaque offrande rapporte alors encore plus de Lueurs.
+4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas, mais qui ne
+   demande que des objets qu'on peut toujours obtenir. Il ouvre le chapitre suivant, et chaque offrande rapporte
+   alors encore plus de Lueurs. Chaque Rite donne aussi des objets à **chaque joueur**, même absent (il les reçoit
+   à sa prochaine connexion). Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser,
+   et il ne disparaît pas.
 
 | Chapitre | Ce qui change |
 |---|---|
@@ -60,7 +72,18 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 | 4. Les Terres Brûlées | **Le Nether s'ouvre** (avant, les portails ne s'allument pas) |
 | 5. L'Œil | Le Sceau du Sanctuaire s'ouvre sur un portail de l'End : remplissez ses 12 cadres avec des yeux de l'Ender, puis **battez le Dragon** |
 
-Quand le Dragon tombe, la Brume se dissipe pour de bon et vos noms sont gravés au Sanctuaire. 🐉
+Pour le chapitre 5, il faut **12 yeux de l'Ender**, soit 12 perles de l'Ender et 6 bâtons de blaze. Pas besoin de
+chercher un fort : le portail est au Sanctuaire. Les perles se trouvent sur les endermen (la nuit, ou dans la
+forêt biscornue, la forêt bleue du Nether), en troc avec les Piglins, ou chez Orvin.
+
+Quand le Dragon tombe, un feu d'artifice éclate autour des héros, la Brume se dissipe pour de bon et vos noms sont
+gravés au Sanctuaire. 🐉
+
+**Astuces**
+- Pas de moutons dans le coin ? 4 ficelles (araignées) donnent 1 laine à l'établi.
+- La Brume ne retient que les joueurs : les animaux et les monstres la traversent.
+- **Le Sanctuaire est un refuge** : les monstres n'y attaquent pas les joueurs, sauf si tu les frappes. Dehors, le
+  danger est normal.
 
 La barre en haut de l'écran et le tableau à droite montrent le chapitre, l'offrande en cours, les Lueurs et les
 chunks libérés. `/hud` les masque ou les réaffiche.
@@ -75,7 +98,8 @@ chunks libérés. `/hud` les masque ou les réaffiche.
 
 **Clic droit** sur un Gardien pour lui parler : des choix cliquables apparaissent dans le chat (Parler, Quête,
 Histoire…). Pour une quête de **livraison**, **accroupis-toi + clic droit** sur le Gardien pour lui remettre les
-objets. Chez Orvin, choisis « Échanger » pour ouvrir sa boutique.
+objets. Un **clic droit sur Orvin** ouvre directement sa boutique (le choix « Échanger » du chat marche aussi, mais
+seulement près de lui).
 
 ### Bonus à découvrir
 - **Coffres de Brume** : en libérant des chunks, il arrive qu'un coffre apparaisse (des particules l'indiquent).
@@ -84,11 +108,13 @@ objets. Chez Orvin, choisis « Échanger » pour ouvrir sa boutique.
 - **Nuits de Brume** (dès le chapitre 2) : certaines nuits, les monstres sont plus coriaces, mais ils lâchent deux
   fois plus de butin et d'XP. Si l'équipe en a battu assez, l'aube apporte une récompense.
 - **Tombes** : à ta mort, ton stuff et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé. Elle ne
-  disparaît jamais : prends ton temps pour aller la chercher.
+  disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si tu as
+  dormi dedans. Les messages des tombes suivent la langue de ton jeu.
 
 ## 3. 📻 Le talkie-walkie
 
-Il se fabrique à l'**établi** (la recette est aussi dans le livre de recettes) :
+Il se fabrique à l'**établi**. La recette est aussi dans le livre de recettes, onglet Équipement, dès ta première
+connexion :
 
 |   | | |
 |---|---|---|
@@ -99,14 +125,19 @@ Il se fabrique à l'**établi** (la recette est aussi dans le livre de recettes)
 - **Clic droit** : allumer / éteindre. **Accroupi + clic droit** : choisir la **fréquence** (1 à 99, avec des
   canaux tout prêts : 1 « Canal commun », 99 « Urgence »…).
 - Pour **parler** à la radio, tiens le talkie-walkie **en main** et parle normalement.
-- Tu **entends** la radio si tu as un talkie-walkie **allumé** sur la même fréquence dans ton inventaire,
-  même à l'autre bout du monde (pas d'une dimension à l'autre).
+- Tu **entends** la radio si tu as un talkie-walkie **allumé** sur la même fréquence **sur toi** (inventaire,
+  barre d'outils ou main secondaire), même à l'autre bout du monde (pas d'une dimension à l'autre). Rangé dans un
+  coffre, une boîte de shulker, le coffre de l'Ender ou un sac, il ne capte rien.
+- À ta mort, il part dans ta tombe et revient tel quel (allumé ou non, même fréquence). Le bouton « Déposer » du
+  Cœur ne le prend jamais.
 - `/radio` (ou `/talkie`) : infos et réglages (`/radio freq 7`, `/radio on`, `/radio off`, `/radio menu`).
 
 ## 4. 💬 Le chat écrit
 
 - Par défaut, ton message n'est lu que par les joueurs **proches**, à moins de 48 blocs (chat de proximité).
 - Pour parler à **tout le monde** : commence ton message par `!` (ex. `!quelqu'un a du fer ?`) ou utilise `/g <message>`.
+- Si tu as coché « Afficher uniquement le chat sécurisé » dans les options du chat, les messages s'affichent sans
+  les étiquettes [Proche] / [Global]. Ce n'est pas grave.
 
 ## 5. Commandes utiles
 
