@@ -64,11 +64,17 @@ import java.util.function.Consumer;
  *   <li>Première ouverture : annonce, quêtes « coffres », Lueur bonus éventuelle, et peut-être la page
  *       suivante du journal d'Aldric (1 → 10, dans l'ordre de découverte).</li>
  *   <li>Un coffre jamais ouvert ne se casse pas, ne se vide pas par une trémie et résiste aux explosions.</li>
+ *   <li>Entre « leqg reset confirmer » et le redémarrage, l'ouvrir en fait aussitôt un coffre ordinaire (sans rien
+ *       raconter), et un coffre prévu juste avant la remise à zéro n'est ni posé ni annoncé.</li>
  * </ul>
  */
 public final class BrumeChestManager implements Listener {
 
     private static final BlockFace[] FACES = {BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST};
+
+    /** « leqg coffre liste » et « leqg diag monde » entre « leqg reset confirmer » et le redémarrage. */
+    static final String RESET_NOTE = "Partie remise à zéro : ces compteurs sont ceux de l'ancienne partie et repartent"
+            + " de zéro au redémarrage ; un coffre ouvert d'ici là devient un coffre ordinaire";
 
     /** Un coffre pas encore ouvert. */
     private record Pending(String world, int x, int y, int z, int chapter) {
@@ -193,9 +199,17 @@ public final class BrumeChestManager implements Listener {
         int cx = event.getChunkX();
         int cz = event.getChunkZ();
         String who = event.getPlayer() == null ? null : event.getPlayer().getName();
+        boolean victoryAtUnlock = plugin.state().isVictory();
         // chargement asynchrone : la carte de la Brume peut libérer un chunk lointain ; le coffre apparaît un
         // court instant après l'annonce de la libération (envoyée au tick suivant par le module Brume)
         w.getChunkAtAsync(cx, cz, true).thenAccept(chunk -> runLater(() -> {
+            // la partie a pu changer pendant l'attente (SPEC §3) : après « leqg reset confirmer », le coffre serait
+            // posé avec le butin du chapitre 1 et annoncé après la remise à zéro ; après la victoire, plus de coffres
+            if (!spawnStillWanted(plugin.state().isResetPending(), victoryAtUnlock, plugin.state().isVictory())) {
+                plugin.debug().log("monde", () -> "Coffre de Brume abandonné dans le chunk " + cx + "," + cz + " : "
+                        + (plugin.state().isResetPending() ? "partie remise à zéro" : "victoire") + " pendant l'attente");
+                return;
+            }
             Block spot = findSpot(w, cx, cz);
             if (spot == null) {
                 plugin.debug().log("monde", () -> "Pas de place pour un Coffre de Brume dans le chunk " + cx + "," + cz);
@@ -208,6 +222,19 @@ public final class BrumeChestManager implements Listener {
             plugin.debug().problem("monde", "Chargement du chunk " + cx + "," + cz + " impossible pour un coffre : " + t);
             return null;
         });
+    }
+
+    /**
+     * Le coffre prévu à la libération d'un chunk doit-il encore être posé (et annoncé) au moment de la pose ? Jamais
+     * pendant une remise à zéro, ni si la victoire est arrivée pendant l'attente (la Brume vaincue n'abandonne plus de
+     * coffre). Logique pure, testée.
+     *
+     * @param resetPending    « leqg reset confirmer » attend le redémarrage
+     * @param victoryAtUnlock la partie était déjà gagnée à la libération du chunk
+     * @param victoryNow      la partie est gagnée maintenant
+     */
+    public static boolean spawnStillWanted(boolean resetPending, boolean victoryAtUnlock, boolean victoryNow) {
+        return !resetPending && (victoryAtUnlock || !victoryNow);
     }
 
     /** Exécute sur le thread principal, une demi-seconde plus tard (quel que soit le thread appelant). */
@@ -370,16 +397,35 @@ public final class BrumeChestManager implements Listener {
     //  Ouverture
     // ════════════════════════════════════════════════════════════
 
+    /** Ce que fait l'ouverture d'un Coffre de Brume encore fermé. */
+    public enum Opening {
+        /** un spectateur jette un œil : le coffre reste à découvrir (page, Lueur et quête restent à trouver) */
+        NONE,
+        /**
+         * partie remise à zéro : il devient tout de suite un coffre ordinaire (plus d'étincelles, il se casse, une
+         * trémie le vide, une explosion l'emporte), sans annonce, page, Lueur ni quête
+         */
+        ORDINARY,
+        /** première ouverture : annonce, quêtes « coffres », Lueur bonus éventuelle, Page d'Aldric éventuelle */
+        FIRST
+    }
+
+    /** Logique pure, testée : voir {@link Opening}. */
+    public static Opening opening(boolean spectator, boolean resetPending) {
+        if (spectator) {
+            return Opening.NONE;
+        }
+        return resetPending ? Opening.ORDINARY : Opening.FIRST;
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onOpen(InventoryOpenEvent event) {
         if (!(event.getPlayer() instanceof Player p) || unopened.isEmpty()) {
             return;
         }
-        if (p.getGameMode() == GameMode.SPECTATOR) {
-            return; // un spectateur jette un œil sans « ouvrir » le coffre (page, Lueur et quête restent à trouver)
-        }
-        if (plugin.state().isResetPending()) {
-            return; // partie remise à zéro : le coffre s'ouvre comme un coffre ordinaire (ni annonce, ni page, ni quête)
+        Opening kind = opening(p.getGameMode() == GameMode.SPECTATOR, plugin.state().isResetPending());
+        if (kind == Opening.NONE) {
+            return;
         }
         InventoryHolder h = event.getInventory().getHolder(false);
         List<Block> blocks = new ArrayList<>(2);
@@ -395,9 +441,16 @@ public final class BrumeChestManager implements Listener {
         }
         for (Block b : blocks) {
             Pending pending = unopened.remove(keyOf(b));
-            if (pending != null) {
-                firstOpen(p, b, event.getInventory());
+            if (pending == null) {
+                continue;
             }
+            if (kind == Opening.ORDINARY) {
+                // (rien à sauvegarder : pendant une remise à zéro, la section du module reste vide)
+                plugin.debug().log("monde", () -> "Coffre de Brume " + pending.key() + " ouvert par " + p.getName()
+                        + " pendant la remise à zéro : désormais un coffre ordinaire");
+                continue;
+            }
+            firstOpen(p, b, event.getInventory());
         }
     }
 
@@ -465,7 +518,8 @@ public final class BrumeChestManager implements Listener {
             return;
         }
         event.setCancelled(true);
-        plugin.msg().actionBar(event.getPlayer(), plugin.state().isVictory()
+        // après la victoire, la Brume n'est plus là ; pendant une remise à zéro, elle est suspendue
+        plugin.msg().actionBar(event.getPlayer(), plugin.state().isVictory() || plugin.state().isResetPending()
                 ? texts.get("textes.casser-interdit-victoire", "<gray>Ce coffre garde encore son secret… <white>ouvre-le d'abord</white> !")
                 : texts.get("textes.casser-interdit", "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"));
     }
@@ -689,6 +743,9 @@ public final class BrumeChestManager implements Listener {
         out.add("Coffres de Brume : apparus " + spawnedTotal + ", ouverts " + openedTotal + ", en attente " + unopened.size()
                 + " — Pages d'Aldric : " + pagesFound + "/" + pagesTotal()
                 + (chestsWithoutPage > 0 ? " (coffres sans page : " + chestsWithoutPage + ")" : ""));
+        if (plugin.state().isResetPending()) {
+            out.add(RESET_NOTE);
+        }
         int n = 0;
         for (Pending p : unopened.values()) {
             if (n++ >= 8) {

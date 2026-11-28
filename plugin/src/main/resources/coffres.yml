@@ -6,6 +6,8 @@
 #  À la première ouverture : annonce, quêtes « coffres », Lueur bonus éventuelle, et parfois une
 #  Page perdue d'Aldric (pages 1 → 10 dans l'ordre de découverte).
 #  Un coffre jamais ouvert ne peut être ni cassé, ni vidé par une trémie, ni détruit par une explosion.
+#  Entre « /leqg reset confirmer » et le redémarrage, l'ouvrir en fait aussitôt un coffre ordinaire (sans
+#  annonce, page, Lueur ni quête), et aucun nouveau coffre n'apparaît.
 #  Admin : /leqg coffre ici | <x> <y> <z> [monde] | liste | pages [n] | page <n>
 #  Après modification :  /leqg reload
 # ═══════════════════════════════════════════════════════════════
@@ -35,7 +37,7 @@ textes:
   lueur-bonus: "<yellow>✦ Une Lueur s'échappe du coffre et file rejoindre le Cœur ! <gray>(+<n> Lueur<s>)"
   page-trouvee: "<gold>📜 <white><joueur></white> a trouvé la Page perdue d'Aldric n°<n> : <yellow>« <titre> »</yellow> <dark_gray>(<n>/<total>)"
   casser-interdit: "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"
-  # le même message après la victoire (la Brume n'est plus là)
+  # le même message après la victoire (la Brume n'est plus là) et pendant une remise à zéro (elle est suspendue)
   casser-interdit-victoire: "<gray>Ce coffre garde encore son secret… <white>ouvre-le d'abord</white> !"
   aucune-page: "Nous n'avons encore aucune page d'Aldric. Elles dorment dans les Coffres de Brume… Ouvre-les, et rapporte-moi ses mots."
   lire-pages: "Voici ce que la Brume nous a rendu de lui. Pages retrouvées : <pages> sur <pages-total>. Lis doucement."

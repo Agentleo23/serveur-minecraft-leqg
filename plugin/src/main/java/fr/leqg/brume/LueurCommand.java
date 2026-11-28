@@ -174,7 +174,9 @@ final class LueurCommand extends LeqgCommand {
 
             @Override
             public void run() {
-                if (n++ >= pulses || !p.isOnline() || !module.territory().isOverworld(p.getWorld())) {
+                // (partie remise à zéro entre-temps : plus rien à libérer, le contour s'éteint)
+                if (n++ >= pulses || !p.isOnline() || !module.territory().isOverworld(p.getWorld())
+                        || plugin.state().isResetPending()) {
                     stopHighlight(p.getUniqueId());
                     return;
                 }

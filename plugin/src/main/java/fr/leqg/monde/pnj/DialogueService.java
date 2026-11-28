@@ -237,13 +237,18 @@ public final class DialogueService {
         }
         TagResolver r = resolvers(p);
         List<String> copy = List.copyOf(lines);
+        boolean resetAtStart = plugin.state().isResetPending();
+        boolean victoryAtStart = plugin.state().isVictory();
         BukkitRunnable runnable = new BukkitRunnable() {
             private int i;
 
             @Override
             public void run() {
                 Player pl = Bukkit.getPlayer(u);
-                if (pl == null) {
+                // « leqg reset confirmer » ou la victoire pendant la conversation : la suite parlerait de l'ancienne
+                // partie (ou d'une Brume qui n'est plus là) ; elle s'arrête là, sans les options
+                if (pl == null || !conversationGoesOn(resetAtStart, plugin.state().isResetPending(), victoryAtStart,
+                        plugin.state().isVictory())) {
                     cancel();
                     running.remove(u);
                     return;
@@ -264,6 +269,16 @@ public final class DialogueService {
             }
         };
         running.put(u, runnable.runTaskTimer(plugin, 0L, config.lineDelayTicks()));
+    }
+
+    /**
+     * Une conversation commencée avec un Gardien continue-t-elle ? Oui, sauf si « leqg reset confirmer » ou la
+     * victoire est arrivé depuis son début (SPEC §3). Une conversation commencée pendant la remise à zéro, ou après
+     * la victoire, va au bout. Logique pure, testée.
+     */
+    public static boolean conversationGoesOn(boolean resetAtStart, boolean resetNow, boolean victoryAtStart,
+                                             boolean victoryNow) {
+        return (resetAtStart || !resetNow) && (victoryAtStart || !victoryNow);
     }
 
     /** Réplique formatée : « Nom » + texte (couleur du Gardien). */

@@ -417,7 +417,7 @@ public final class MondeModule implements Module, Listener {
                 + (quests.invalidQuests().isEmpty() ? "" : " — invalides : " + String.join(", ", quests.invalidQuests())));
         if (!plugin.sanctuary().isBuilt()) {
             d.warn(plugin.state().isResetPending()
-                    ? "Partie remise à zéro : les Gardiens restent où ils sont jusqu'au redémarrage"
+                    ? "Partie remise à zéro : les Gardiens restent où ils sont et les quêtes sont figées jusqu'au redémarrage"
                     : "Sanctuaire pas encore construit : les Gardiens attendent (nouvel essai toutes les 5 s)");
         } else {
             for (String id : NpcConfig.IDS) {

@@ -80,6 +80,10 @@ public final class QuestManager implements Listener {
     /** Les PNJ qui donnent des quêtes. */
     public static final List<String> GIVERS = List.of(NpcConfig.ECLAIREUSE, NpcConfig.FORGERON, NpcConfig.ORACLE);
 
+    /** Texte d'origine de « textes.remise-a-zero » (quetes.yml) : entre « leqg reset confirmer » et le redémarrage. */
+    public static final String RESET_TEXT =
+            "<gray>La partie vient d'être remise à zéro : les quêtes reprendront après le redémarrage du serveur.";
+
     /** Cibles résolues d'un objectif (côté Bukkit). */
     private record Matcher(Set<EntityType> entities, boolean anyMonster, Set<Material> blocks, List<ItemSpec> items,
                            Set<NamespacedKey> biomes, Component name) {
@@ -220,6 +224,11 @@ public final class QuestManager implements Listener {
 
     private void problem(String text) {
         plugin.debug().problem("monde", "quetes.yml : " + text);
+    }
+
+    /** « Les quêtes reprendront après le redémarrage du serveur » (quetes.yml). */
+    private String resetText() {
+        return texts.get("textes.remise-a-zero", RESET_TEXT);
     }
 
     /** Résout « necessite » (biomes / structures à trouver près de la zone libérée). @return false si inutilisable */
@@ -1052,8 +1061,7 @@ public final class QuestManager implements Listener {
         }
         if (plugin.state().isResetPending()) {
             // partie remise à zéro : rien n'est pris (la quête disparaîtra au redémarrage)
-            plugin.msg().send(p, texts.get("textes.remise-a-zero",
-                    "<gray>La partie vient d'être remise à zéro : les quêtes reprendront après le redémarrage du serveur."));
+            plugin.msg().send(p, resetText());
             return 0;
         }
         Entity npc = module.npcs().entity(giver);
@@ -1199,13 +1207,23 @@ public final class QuestManager implements Listener {
         // nouvelle quête après un petit délai
         pendingRoll.add(giver);
         String done = def.id();
+        boolean victoryAtCompletion = plugin.state().isVictory();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             pendingRoll.remove(giver);
             if (!active.containsKey(giver) && isGiver(giver)) {
-                // partie remise à zéro entre-temps : la quête est tirée sans être annoncée (tout repart au redémarrage)
-                roll(giver, done, !plugin.state().isResetPending());
+                roll(giver, done, announceNextQuest(plugin.state().isResetPending(), victoryAtCompletion,
+                        plugin.state().isVictory()));
             }
         }, Math.max(1, config.newQuestDelaySeconds()) * 20L);
+    }
+
+    /**
+     * La quête suivante, tirée quelques secondes après l'achèvement, est-elle annoncée à tous ? Non si la partie a été
+     * remise à zéro entre-temps (tout repart au redémarrage), ni si la victoire est arrivée pendant l'attente (son
+     * récit a la parole ; la nouvelle quête est dans /quetes). Logique pure, testée.
+     */
+    public static boolean announceNextQuest(boolean resetPending, boolean victoryAtCompletion, boolean victoryNow) {
+        return !resetPending && (victoryAtCompletion || !victoryNow);
     }
 
     /**
@@ -1300,6 +1318,9 @@ public final class QuestManager implements Listener {
 
     /** Option « Quête » d'un dialogue : le PNJ présente sa quête, puis le détail s'affiche. */
     public void present(Player p, String giver) {
+        if (frozenFor(p, giver)) {
+            return;
+        }
         QuestDef def = activeDef(giver);
         if (def == null) {
             module.dialogues().noQuest(p, giver);
@@ -1309,8 +1330,26 @@ public final class QuestManager implements Listener {
         module.dialogues().say(p, giver, lines, () -> showDetails(p, giver));
     }
 
+    /**
+     * Partie remise à zéro (jusqu'au redémarrage) : les quêtes sont figées, leur avancement ne bougera plus ; on le
+     * dit (« …reprendront après le redémarrage du serveur ») au lieu de montrer la quête, puis les options.
+     *
+     * @return true si c'est le cas (rien d'autre à montrer)
+     */
+    private boolean frozenFor(Player p, String giver) {
+        if (!plugin.state().isResetPending()) {
+            return false;
+        }
+        plugin.msg().send(p, resetText());
+        module.dialogues().sendOptions(p, giver);
+        return true;
+    }
+
     /** Détail de la quête (objectifs, récompense), bouton « Donner » pour une livraison, puis les options. */
     private void showDetails(Player p, String giver) {
+        if (frozenFor(p, giver)) {
+            return;
+        }
         QuestDef def = activeDef(giver);
         if (def == null) {
             module.dialogues().sendOptions(p, giver);
@@ -1379,6 +1418,11 @@ public final class QuestManager implements Listener {
     /** /quetes : toutes les quêtes en cours. */
     public void sendOverview(CommandSender to) {
         plugin.msg().send(to, texts.get("textes.liste-titre", "<gold><bold>Quêtes des Gardiens</bold></gold> <dark_gray>(progression commune)"));
+        if (plugin.state().isResetPending()) {
+            // partie remise à zéro : les quêtes de l'ancienne partie sont figées, puis oubliées au redémarrage
+            plugin.msg().raw(to, " " + resetText());
+            return;
+        }
         boolean any = false;
         for (String giver : GIVERS) {
             if (!isGiver(giver) || !active.containsKey(giver)) {

@@ -278,12 +278,15 @@ class RulesTest {
 
     @Test
     void nightRules() {
-        assertTrue(NightRules.shouldStart(true, 2, 2, false, false, 0.15, 0.1));
-        assertFalse(NightRules.shouldStart(true, 2, 2, false, false, 0.15, 0.2));
-        assertFalse(NightRules.shouldStart(true, 1, 2, false, false, 1.0, 0.0), "pas avant le chapitre 2");
-        assertFalse(NightRules.shouldStart(true, 3, 2, true, false, 1.0, 0.0), "jamais deux nuits de suite");
-        assertFalse(NightRules.shouldStart(false, 3, 2, false, false, 1.0, 0.0), "désactivée");
-        assertFalse(NightRules.shouldStart(true, 5, 2, false, true, 1.0, 0.0), "plus aucune après la victoire");
+        assertTrue(NightRules.shouldStart(true, 2, 2, false, false, false, 0.15, 0.1));
+        assertFalse(NightRules.shouldStart(true, 2, 2, false, false, false, 0.15, 0.2));
+        assertFalse(NightRules.shouldStart(true, 1, 2, false, false, false, 1.0, 0.0), "pas avant le chapitre 2");
+        assertFalse(NightRules.shouldStart(true, 3, 2, true, false, false, 1.0, 0.0), "jamais deux nuits de suite");
+        assertFalse(NightRules.shouldStart(false, 3, 2, false, false, false, 1.0, 0.0), "désactivée");
+        assertFalse(NightRules.shouldStart(true, 5, 2, false, true, false, 1.0, 0.0), "plus aucune après la victoire");
+        // remise à zéro en attente : le chapitre est revenu à 1, mais « chapitre-min: 1 » ne doit rien déclencher
+        assertTrue(NightRules.shouldStart(true, 1, 1, false, false, false, 1.0, 0.0), "chapitre-min: 1, partie normale");
+        assertFalse(NightRules.shouldStart(true, 1, 1, false, false, true, 1.0, 0.0), "aucune pendant une remise à zéro");
         assertEquals(9, NightRules.killGoal(20, 0.45, true));
         assertEquals(20, NightRules.killGoal(20, 0.45, false));
         assertEquals(1, NightRules.killGoal(1, 0.1, true));

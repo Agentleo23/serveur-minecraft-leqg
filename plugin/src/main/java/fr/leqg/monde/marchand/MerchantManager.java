@@ -398,10 +398,7 @@ public final class MerchantManager implements Listener {
 
     public List<String> describe() {
         List<String> out = new ArrayList<>();
-        out.add("Orvin : " + (present ? "au Sanctuaire (arrivé le jour " + arrivalDay + ")" : "en voyage")
-                + (firstVisitDue ? " — première visite promise" : "")
-                + (lastVisitDay == Long.MIN_VALUE ? (present ? " — sa première visite" : " — jamais venu")
-                : " — visite précédente : jour " + lastVisitDay));
+        out.add(summary(present, arrivalDay, firstVisitDue, lastVisitDay, plugin.state().isResetPending()));
         if (present) {
             for (Map.Entry<String, Integer> e : stockUsed.entrySet()) {
                 OfferDef def = config.offer(e.getKey());
@@ -409,6 +406,25 @@ public final class MerchantManager implements Listener {
             }
         }
         return out;
+    }
+
+    /**
+     * Première ligne de « leqg marchand info » (logique pure, testée). Partie remise à zéro : plus aucune visite avant
+     * le redémarrage (le Sanctuaire sera reconstruit), Orvin présent repart sans un mot au crépuscule, et ce qui
+     * était promis ou daté dans l'ancienne partie est oublié par la nouvelle.
+     *
+     * @param lastVisitDay jour de la visite précédente, {@link Long#MIN_VALUE} s'il n'est jamais venu
+     */
+    public static String summary(boolean present, long arrivalDay, boolean firstVisitDue, long lastVisitDay,
+                                 boolean resetPending) {
+        if (resetPending) {
+            return "Orvin : " + (present ? "au Sanctuaire jusqu'au crépuscule ou au redémarrage (arrivé le jour "
+                    + arrivalDay + ")" : "en voyage") + " — partie remise à zéro : plus de visite avant le redémarrage";
+        }
+        return "Orvin : " + (present ? "au Sanctuaire (arrivé le jour " + arrivalDay + ")" : "en voyage")
+                + (firstVisitDue ? " — première visite promise" : "")
+                + (lastVisitDay == Long.MIN_VALUE ? (present ? " — sa première visite" : " — jamais venu")
+                : " — visite précédente : jour " + lastVisitDay);
     }
 
     public MerchantConfig config() {
