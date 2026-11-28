@@ -249,9 +249,11 @@ de déploiement.
     reconstruit **à la même place**, Sceau fermé, et les Gardiens repartent de zéro.
   - Ce qui reste du monde : les constructions et les inventaires des joueurs (talkies, Pages d'Aldric, butin), les
     Coffres de Brume déjà posés et les portails du Nether déjà allumés. Les mutes sont gardés.
-- **Repartir d'un monde tout neuf** : arrêter le serveur, supprimer les dossiers `world`, `world_nether`,
-  `world_the_end` et les fichiers `plugins/LEQG/data.yml` et `plugins/LEQG/data.yml.bak`, puis redémarrer. Le premier
-  démarrage d'un monde neuf prend environ une minute (recherche de l'emplacement et construction du Sanctuaire).
+- **Repartir d'un monde tout neuf** : fais d'abord une sauvegarde, puis arrête le serveur. Supprime le dossier
+  `world` (en 26.3, le Nether et l'End sont dedans, dans `world/dimensions/`) et les fichiers
+  `plugins/LEQG/data.yml` et `plugins/LEQG/data.yml.bak`, puis redémarre. Les tombes en cours sont dans
+  `plugins/GravesX/data/` : supprime-les aussi. Le premier démarrage d'un monde neuf prend environ une minute
+  (recherche de l'emplacement et construction du Sanctuaire).
   Si tu as aussi installé une nouvelle version du plugin, supprime les autres fichiers `.yml` de `plugins/LEQG/`
   pour repartir de ses réglages (voir §5).
 
