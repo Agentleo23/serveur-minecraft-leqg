@@ -854,6 +854,29 @@ public final class VoiceModule implements Module {
         return joined != null && System.currentTimeMillis() - joined < grace ? null : Boolean.FALSE;
     }
 
+    /** true si les admins en /ecoute entendent aussi le vocal (voix.yml : ecoute.active). */
+    public boolean isSpyVoiceEnabled() {
+        return config().spyEnabled();
+    }
+
+    /**
+     * true si le joueur entend le vocal (mod installé ET connexion vocale établie), false si on sait que non
+     * (pas de mod, ou mod qui n'arrive pas à se connecter), null si inconnu (vocal absent, ou joueur connecté
+     * depuis trop peu de temps). Thread principal.
+     */
+    public Boolean isVoiceConnected(Player player) {
+        Boolean mod = hasVoiceMod(player);
+        if (!Boolean.TRUE.equals(mod)) {
+            return mod;
+        }
+        if (backend.linkInfo(player.getUniqueId()).connected()) {
+            return Boolean.TRUE;
+        }
+        Long joined = joinedAt.get(player.getUniqueId());
+        long grace = config().modCheckDelaySeconds() * 1000L;
+        return joined != null && System.currentTimeMillis() - joined < grace ? null : Boolean.FALSE;
+    }
+
     /** Fabrique un talkie-walkie éteint réglé sur {@code frequency} (récompense de quête, marchand...). */
     public ItemStack createRadio(int frequency) {
         if (items == null) {

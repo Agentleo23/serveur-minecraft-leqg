@@ -72,9 +72,7 @@ final class EcouteCommand extends LeqgCommand {
                     return;
                 }
                 spy.listenTarget(admin.getUniqueId(), target.getUniqueId());
-                plugin.msg().send(admin, "<aqua>🎧 Écoute ciblée : <white><n></white>.</aqua> <gray>Tu lis ses messages et tu "
-                                + "entends sa voix, où qu’il soit." + voiceNote() + "</gray> <dark_gray>/ecoute off pour arrêter.",
-                        Msg.p("n", target.getName()));
+                plugin.msg().send(admin, targetText(module.spyVoice(admin)), Msg.p("n", target.getName()));
                 plugin.getLogger().info("[Écoute] " + admin.getName() + " écoute " + target.getName() + ".");
                 module.refreshIndicatorNow(admin);
             }
@@ -83,11 +81,37 @@ final class EcouteCommand extends LeqgCommand {
 
     private void all(Player admin) {
         plugin.spy().listenAll(admin.getUniqueId());
-        plugin.msg().send(admin, "<aqua>🎧 Écoute activée : tout le serveur.</aqua> <gray>Tu lis tout le chat (hors de portée :"
-                + " <dark_aqua>👂 [Écoute]</dark_aqua>, messages privés compris) et tu entends tout le vocal."
-                + voiceNote() + "</gray> <dark_gray>/ecoute pour revenir à la proximité.");
+        plugin.msg().send(admin, allText(module.spyVoice(admin)));
         plugin.getLogger().info("[Écoute] " + admin.getName() + " écoute tout le serveur.");
         module.refreshIndicatorNow(admin);
+    }
+
+    /** Confirmation de « /ecoute » (tout le serveur) : « et tu entends tout le vocal » seulement s'il l'entend. */
+    static String allText(ChatModule.SpyVoice voice) {
+        String note = voiceNote(voice);
+        return "<aqua>🎧 Écoute activée : tout le serveur.</aqua> <gray>Tu lis tout le chat (hors de portée :"
+                + " <dark_aqua>👂 [Écoute]</dark_aqua>, messages privés compris)"
+                + (note.isEmpty() ? " et tu entends tout le vocal." : "." + note)
+                + "</gray> <dark_gray>/ecoute pour revenir à la proximité.";
+    }
+
+    /** Confirmation de « /ecoute &lt;joueur&gt; » (balise {@code <n>} = le joueur écouté). */
+    static String targetText(ChatModule.SpyVoice voice) {
+        String note = voiceNote(voice);
+        return "<aqua>🎧 Écoute ciblée : <white><n></white>.</aqua> <gray>Tu lis ses messages"
+                + (note.isEmpty() ? " et tu entends sa voix, où qu’il soit." : ", où qu’il soit." + note)
+                + "</gray> <dark_gray>/ecoute off pour arrêter.";
+    }
+
+    /** Ce qui empêche l'admin d'entendre le vocal (vide s'il l'entend, ou si on ne le sait pas encore). */
+    static String voiceNote(ChatModule.SpyVoice voice) {
+        return switch (voice) {
+            case OK -> "";
+            case SERVER_OFF -> " <dark_gray>(Vocal indisponible pour l’instant : seul le chat écrit est concerné.)</dark_gray>";
+            case NO_MOD -> " <dark_gray>(Tu n’as pas le mod vocal : seul le chat écrit te parvient.)</dark_gray>";
+            case NOT_CONNECTED -> " <dark_gray>(Ton mod vocal n’est pas connecté : seul le chat écrit te parvient"
+                    + " pour l’instant.)</dark_gray>";
+        };
     }
 
     private void off(Player admin) {
@@ -99,10 +123,6 @@ final class EcouteCommand extends LeqgCommand {
             plugin.getLogger().info("[Écoute] " + admin.getName() + " a arrêté l'écoute.");
         }
         module.refreshIndicatorNow(admin);
-    }
-
-    private String voiceNote() {
-        return module.voiceAvailable() ? "" : " <dark_gray>(Vocal indisponible pour l’instant : seul le chat écrit est concerné.)</dark_gray>";
     }
 
     @Override
