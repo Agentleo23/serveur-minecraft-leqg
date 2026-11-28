@@ -24,15 +24,24 @@ settings:
         time: -1
 
       # ── Textes visibles en jeu, traduits en français ──
+      # Tournures sans accord ni élision (« Tombe : Éloïse », jamais « Tombe de Éloïse »). GravesX écrit
+      # les coordonnées au centre du bloc (ex. -472.5) : on les présente « X …, Y …, Z … ».
       hologram:
+        # Ligne 2 : durée de vie restante (ici, toujours « Ne disparaît jamais », voir time.infinite).
+        # GravesX y ajoutait l'état de la protection (« ✘ ») : elle n'est pas utilisée ici, on ne l'affiche pas.
+        # Ligne 3 : cause de la mort (causes traduites dans language/fr-FR.yml ; un monstre garde le nom
+        # que lui donne le serveur, en anglais : « Zombie », « Skeleton »…).
         line:
-          - "&7Tombe de %owner_name_display% &c☠"
-          - "&7%time_alive_remaining_formatted% &r| %state_protection%"
-          - "&fTombé(e) : &c%killer_name_display%"
+          - "&7Tombe : &f%owner_name_display% &c☠"
+          - "&7%time_alive_remaining_formatted%"
+          - "&fCause : &c%killer_name_display%"
+      # Boussole donnée à la réapparition, qui montre la tombe.
       compass:
-        name: "Tombe de %owner_name%"
+        name: "Boussole de la tombe (%owner_name%)"
+        lore:
+          - "&7%world_formatted% : X %x%, Y %y%, Z %z%"
       obituary:
-        title: "&cAvis de décès de %owner_name%"
+        title: "&cAvis de décès : %owner_name%"
         line:
           - "      Avis de décès      "
           - "-------------------"
@@ -49,24 +58,24 @@ settings:
         lore:
           - "&7Date : %time_creation_formatted%"
       head:
-        name: "&eTête de %owner_name%"
+        name: "&eTête : %owner_name%"
         lore:
-          - "&7Tombé(e) : %killer_name%"
+          - "&7Cause : %killer_name%"
           - "&7Date : %time_creation_formatted%"
       zombie:
-        name: "Zombie de %owner_name%"
+        name: "Zombie (%owner_name%)"
       time:
         second: "&7%second%&fs "
         minute: "&7%minute%&fmin "
         hour: "&7%hour%&fh "
         day: "&7%day%&fj "
-        infinite: "&7Pour toujours"
+        infinite: "&7Ne disparaît jamais"
         date: "dd/MM/yyyy"
       gui:
         menu:
           list:
             title: "Tes tombes"
-            name: "Tombe de %owner_name%"
+            name: "Tombe : %owner_name%"
             empty: "Tu n'as aucune tombe."
             lore:
               - "&7Créée il y a %time_lived_formatted%"
@@ -77,7 +86,7 @@ settings:
                 lore:
                   - "Objets : &f%item%"
                   - "Niveaux : &f%level%"
-                  - "Lieu de la mort : &f%world_formatted%, %x%x, %y%y, %z%z"
+                  - "Lieu de la mort : &f%world_formatted%, X %x%, Y %y%, Z %z%"
               1:
                 name: "Téléportation"
                 lore:
