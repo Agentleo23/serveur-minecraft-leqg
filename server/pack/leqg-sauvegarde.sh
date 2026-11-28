@@ -11,11 +11,14 @@
 #  la partie LEQG (plugins/LEQG/), les tombes (plugins/GravesX/data/), la liste blanche,
 #  les ops et les bannissements. Garde les 3 plus récentes (variable GARDER pour changer).
 #  Pour restaurer : bash /data/leqg-restauration.sh [archive]  (voir ce script).
+#  En cas d'échec ou d'interruption : aucun fichier à moitié écrit n'est gardé, et le
+#  serveur reprend l'écriture du monde (save-on).
 # ═══════════════════════════════════════════════════════════════════════
 set -euo pipefail
 umask 022
-cd /data
-DEST=/data/sauvegardes
+DATA="${LEQG_DATA:-/data}"   # dossier du serveur (autre valeur : tests uniquement)
+cd "$DATA"
+DEST="$DATA/sauvegardes"
 GARDER="${GARDER:-3}"
 NOM="sauvegarde-$(date +%Y-%m-%d_%Hh%M).tar.gz"
 ELEMENTS=(world plugins/LEQG plugins/GravesX/data whitelist.json ops.json banned-players.json banned-ips.json)
@@ -25,24 +28,64 @@ for e in "${ELEMENTS[@]}"; do
   [ -e "$e" ] && presents+=("$e")
 done
 if [ ! -d world ]; then
-  echo "✘ Pas de dossier /data/world : rien à sauvegarder (le serveur a-t-il déjà démarré une fois ?)." >&2
+  echo "✘ Pas de dossier $DATA/world : rien à sauvegarder (le serveur a-t-il déjà démarré une fois ?)." >&2
   exit 1
 fi
 mkdir -p "$DEST"
 
-# Serveur allumé : on fige l'écriture du monde le temps de l'archive (puis on la relance).
-en_marche=0
+# Une seule sauvegarde (ou restauration) à la fois, par exemple avec deux onglets Web SSH.
+if command -v flock >/dev/null 2>&1 && exec 9>"$DEST/.verrou"; then
+  if ! flock -n 9; then
+    echo "✘ Une sauvegarde ou une restauration est déjà en cours : attends qu'elle se termine." >&2
+    exit 1
+  fi
+fi
+# Restes d'une sauvegarde interrompue (conteneur redémarré pendant l'archive…) : place libérée.
+rm -f "$DEST"/sauvegarde-*.tar.gz.tmp
+
+en_marche=0   # 1 = le serveur a répondu : chunks figés pendant l'archive
+reussi=0
+fin() {
+  # À la sortie, quelle qu'en soit la raison (réussite, erreur, Ctrl+C, connexion coupée) :
+  # jamais de fichier .tmp laissé derrière soi, et le serveur réécrit de nouveau le monde.
+  local rc=$?
+  set +e
+  if [ "$reussi" != 1 ]; then
+    rm -f "$DEST/$NOM.tmp"
+    if [ "$en_marche" = 1 ]; then
+      rcon-cli "say Sauvegarde du monde interrompue ✘ : la partie continue normalement." >/dev/null 2>&1
+    fi
+  fi
+  # Toujours, même si « save-off » n'a pas répondu (sans effet si l'écriture n'était pas coupée).
+  rcon-cli "save-on" >/dev/null 2>&1
+  exit "$rc"
+}
+trap fin EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# Serveur allumé : on fige l'écriture des chunks le temps de l'archive (le jeu continue).
 if rcon-cli "save-off" >/dev/null 2>&1; then
   en_marche=1
-  trap 'rcon-cli "save-on" >/dev/null 2>&1 || true' EXIT
   rcon-cli "save-all flush" >/dev/null
   rcon-cli "leqg save" >/dev/null 2>&1 || true
   sleep 2
-  echo "… serveur allumé : écritures suspendues pendant la sauvegarde"
+  echo "… serveur allumé : écriture des chunks suspendue pendant la sauvegarde"
 fi
 
-tar czf "$DEST/$NOM.tmp" "${presents[@]}"
+# Même chunks figés, Paper réécrit level.dat et quelques fichiers de données (sauvegarde automatique toutes les
+# 5 min), et les données d'un joueur qui se déconnecte. GNU tar répond alors 1 (« file changed as we read it »)
+# alors que l'archive est complète et utilisable : ces fichiers sont remplacés d'un coup, jamais à moitié.
+# Seul un code ≥ 2 est une vraie erreur (disque plein, fichier illisible…).
+rc=0
+tar --warning=no-file-changed --warning=no-file-removed -czf "$DEST/$NOM.tmp" "${presents[@]}" || rc=$?
+if [ "$rc" -ge 2 ]; then
+  echo "✘ La sauvegarde a échoué (tar, code $rc) : rien n'a été gardé. Vérifie la place libre (df -h /data), puis réessaie dans une minute." >&2
+  exit 1
+fi
 mv "$DEST/$NOM.tmp" "$DEST/$NOM"
+reussi=1
 if [ "$en_marche" = 1 ]; then
   rcon-cli "say Sauvegarde du monde terminée ✔" >/dev/null 2>&1 || true
 fi
