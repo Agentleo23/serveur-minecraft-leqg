@@ -74,7 +74,9 @@ final class RadioListener implements Listener {
             return;
         }
         if (event.useItemInHand() == Event.Result.DENY) {
-            return; // une autre règle a interdit l'utilisation de l'objet ici
+            // une autre règle a interdit l'utilisation de l'objet ici (ex. clic droit sur un Gardien : le module
+            // monde refuse l'objet en main, sinon le talkie s'éteindrait en même temps que le dialogue s'ouvre)
+            return;
         }
         boolean sneaking = player.isSneaking();
         // Un clic dans le vide peut arriver en RIGHT_CLICK_BLOCK avec le bloc déjà refusé (lancer de rayon du
