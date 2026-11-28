@@ -61,6 +61,20 @@ class ArretServeurTest {
         }
     }
 
+    /** La dernière ligne du démarrage dans la console : la version, l'édition et les modules actifs. */
+    @Test
+    void ligneDeDemarrage() {
+        assertEquals("LEQG 2.0.0 prêt (édition Survie) — modules actifs : survie, chat, voice.",
+                LeqgPlugin.readyLine("2.0.0", java.util.List.of("survie", "chat", "voice")));
+        assertEquals("LEQG 2.0.0 prêt (édition Survie) — module actif : chat.",
+                LeqgPlugin.readyLine("2.0.0", java.util.List.of("chat")));
+        assertEquals("LEQG 2.0.0 prêt (édition Survie) — aucun module actif.",
+                LeqgPlugin.readyLine("2.0.0", java.util.List.of()));
+        String safe = LeqgPlugin.safeModeReadyLine();
+        assertTrue(safe.startsWith("LEQG prêt, en MODE SÉCURITÉ"), safe);
+        assertFalse(safe.contains("Lueur") || safe.contains("chapitre") || safe.contains("chunk"), safe);
+    }
+
     @Test
     void texteDeLAdmin_garde() {
         YamlConfiguration cfg = new YamlConfiguration();

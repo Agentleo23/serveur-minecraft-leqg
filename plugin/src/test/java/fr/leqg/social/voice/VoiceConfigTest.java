@@ -40,7 +40,8 @@ class VoiceConfigTest {
         assertEquals("Canal commun", c.presetName(1));
         assertEquals("Urgence", c.presetName(99));
         assertNull(c.presetName(50));
-        assertEquals("CRYING_OBSIDIAN", c.presets().get(4).icon());
+        assertEquals("CAMPFIRE", c.presets().get(4).icon());
+        assertEquals("Le QG", c.presetName(7));
         assertTrue(c.effectEnabled());
         assertEquals(RadioEffect.Settings.DEFAULT, c.effect());
         assertEquals(1, c.openBeep().size());

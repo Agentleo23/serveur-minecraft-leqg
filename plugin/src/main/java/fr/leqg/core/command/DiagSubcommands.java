@@ -5,18 +5,15 @@ import fr.leqg.core.ConfigFiles;
 import fr.leqg.core.ConfigUpdates;
 import fr.leqg.core.Debug;
 import fr.leqg.core.Diagnostics;
-import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.PackInfo;
 import fr.leqg.core.Profiler;
-import fr.leqg.progression.TextUtil;
+import fr.leqg.core.TextUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,7 +30,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
@@ -52,8 +48,12 @@ public final class DiagSubcommands {
     private static final java.util.Set<String> LAST_PERF_WORDS = java.util.Set.of("dernier", "resultat", "résultat", "last");
     /** Sections de « leqg diag » en plus des modules (« file » = ancien nom de « fichier »). */
     static final List<String> SECTIONS = List.of("serveur", "partie", "config", "fichier", "perf");
-    /** Sanctuaire en mode sécurité (leqg info, leqg diag partie) : debout dans le monde, mais data.yml n'a pas été lu. */
-    static final String SANCTUARY_UNKNOWN = "inconnu (mode sécurité : data.yml n'a pas été lu)";
+    /**
+     * Fichiers de configuration de l'ancienne édition « La Brume » : s'ils traînent encore dans plugins/LEQG (mise à
+     * jour d'un serveur existant), ils ne sont plus lus ; {@code leqg diag config} le dit, sans les toucher.
+     */
+    static final List<String> LEGACY_FILES = List.of("brume.yml", "chapitres.yml", "coffres.yml", "evenements.yml",
+            "marchand.yml", "pnj.yml", "quetes.yml");
     /** Dernier profil terminé (thread principal), null avant le premier. */
     private static volatile List<String> lastPerf;
     private static volatile String lastPerfAt = "";
@@ -293,7 +293,8 @@ public final class DiagSubcommands {
     private static void server(LeqgPlugin plugin, Diagnostics d) {
         d.info("══ Serveur ══");
         d.info("Minecraft " + Bukkit.getMinecraftVersion() + " — " + Bukkit.getName() + " " + Bukkit.getVersion());
-        d.info("Java " + System.getProperty("java.version") + " — LEQG " + plugin.getPluginMeta().getVersion());
+        d.info("Java " + System.getProperty("java.version") + " — plugin LEQG " + plugin.getPluginMeta().getVersion()
+                + " (" + CoreSubcommands.EDITION + ")");
         d.info("Pack serveur : " + PackInfo.describe(plugin));
         double[] tps = Bukkit.getTPS();
         double tps1 = tps.length > 0 ? Math.min(20.0, tps[0]) : 20.0;
@@ -361,69 +362,32 @@ public final class DiagSubcommands {
         if (!others.isEmpty()) {
             d.info("Autres plugins : " + String.join(", ", others));
         }
-        Map<String, Integer> roles = new TreeMap<>();
         for (World w : Bukkit.getWorlds()) {
-            String border = w.getEnvironment() == World.Environment.NETHER
+            String border = w.getWorldBorder().getSize() < 59_000_000
                     ? String.format(Locale.ROOT, ", bordure %.0f blocs", w.getWorldBorder().getSize()) : "";
             int chunks = w.getChunkCount();
             int tiles = w.getTileEntityCount();
             d.info("Monde " + w.getName() + " (" + w.getEnvironment().name().toLowerCase(Locale.ROOT) + ") : "
-                    + chunks + " " + TextUtil.plural(chunks, "chunk chargé", "chunks chargés") + ", "
-                    + count(w.getEntityCount(), "entité") + ", " + tiles + " " + TextUtil.plural(tiles, "bloc-entité", "blocs-entités")
+                    + TextUtil.count(chunks, "chunk chargé", "chunks chargés") + ", "
+                    + count(w.getEntityCount(), "entité") + ", " + TextUtil.count(tiles, "bloc-entité", "blocs-entités")
                     + ", " + count(w.getPlayerCount(), "joueur") + border);
-            for (Entity e : w.getEntities()) {
-                String role = e.getPersistentDataContainer().get(Keys.ENTITY_ROLE, PersistentDataType.STRING);
-                if (role != null) {
-                    roles.merge(role, 1, Integer::sum);
-                }
-            }
-        }
-        if (!roles.isEmpty()) {
-            StringBuilder sb = new StringBuilder();
-            roles.forEach((r, n) -> sb.append(sb.isEmpty() ? "" : ", ").append(r).append(n > 1 ? " ×" + n : ""));
-            d.info("Entités LEQG chargées : " + sb);
-        } else {
-            d.info("Entités LEQG chargées : aucune (Sanctuaire non chargé ?)");
         }
     }
 
     private static void game(LeqgPlugin plugin, Diagnostics d) {
         var st = plugin.state();
         d.info("══ Partie ══");
-        long earned = st.getLueursEarnedTotal();
-        int unlocked = plugin.brume().unlockedCount();
-        d.info((st.isLoadFailed() ? "Partie non lue (mode sécurité), valeurs par défaut : "
-                : st.isResetPending() ? "Nouvelle partie (elle commence au redémarrage) : " : "")
-                + "Chapitre " + st.getChapter() + " — " + st.getLueurs() + " " + (st.getLueurs() >= 2 ? "Lueurs" : "Lueur")
-                + " (" + earned + " " + (earned >= 2 ? "gagnées" : "gagnée") + " au total) — "
-                + unlocked + " " + (unlocked >= 2 ? "chunks libérés" : "chunk libéré"));
-        d.info("Brume : " + brumeState(st.isLoadFailed(), plugin.brume().isEnabled(), st.isResetPending(), false)
-                + " — victoire : "
-                + (st.isVictory() ? "oui" : "non") + String.format(Locale.ROOT, " — coûts ×%.2f", st.effectiveCostMultiplier()));
-        if (st.isLoadFailed()) {
-            // data.yml n'a pas été lu : l'emplacement du Sanctuaire (qui est bien debout) n'est pas connu
-            d.info("Sanctuaire : " + SANCTUARY_UNKNOWN);
-        } else if (plugin.sanctuary().isBuilt()) {
-            d.ok("Sanctuaire en " + plugin.sanctuary().world().getName() + " " + plugin.sanctuary().centerX() + " "
-                    + plugin.sanctuary().floorY() + " " + plugin.sanctuary().centerZ());
-            boolean spawnUnlocked = plugin.brume().isUnlocked(plugin.sanctuary().centerChunkX(), plugin.sanctuary().centerChunkZ());
-            d.check(spawnUnlocked || !plugin.brume().isEnabled(), "Le chunk du Sanctuaire est libre",
-                    "Le chunk du Sanctuaire est dans la Brume ! (/leqg brume liberer depuis le Sanctuaire)");
-        } else if (plugin.sanctuary().isStanding()) {
-            d.info("Ancien Sanctuaire en " + plugin.sanctuary().centerX() + " " + plugin.sanctuary().floorY() + " "
-                    + plugin.sanctuary().centerZ() + " : protégé jusqu'au redémarrage, qui le reconstruit à sa place");
-        } else {
-            d.warn("Sanctuaire pas encore construit");
-        }
+        d.info(playersLine(st.isLoadFailed(), st.knownPlayerCount(), plugin.mutes().all().size(),
+                Bukkit.getOnlinePlayers().size()));
         if (st.isLoadFailed()) {
             d.error("MODE SÉCURITÉ : " + st.loadNotice() + ". Modules arrêtés, rien n'est sauvegardé, seuls les opérateurs"
                     + " peuvent entrer. Répare data.yml (ou restaure une sauvegarde) puis redémarre.");
         } else if (st.loadNotice() != null) {
             d.warn("Au démarrage : " + st.loadNotice());
         }
-        if (st.isResetPending()) {
-            d.warn("Partie remise à zéro : REDÉMARRE le serveur pour commencer la nouvelle partie (Brume suspendue,"
-                    + " progression figée en attendant)");
+        if (st.legacyCopy() != null) {
+            d.info("data.yml venait de « La Brume » : son ancienne version est gardée dans " + st.legacyCopy()
+                    + " (chapitre, Lueurs et chunks ne servent plus)");
         }
         File f = st.file();
         long ago = st.getLastSaveAt() == 0 ? -1 : (System.currentTimeMillis() - st.getLastSaveAt()) / 1000;
@@ -466,7 +430,7 @@ public final class DiagSubcommands {
         }
         if (unreadable) {
             return new Diagnostics.Line(Diagnostics.Level.ERROR, base + " — illisible elle aussi au démarrage :"
-                    + " LEQG n'a rien pu restaurer (réparer data.yml ou restaurer une sauvegarde : docs/ADMIN.md, partie 6)");
+                    + " LEQG n'a rien pu restaurer (réparer data.yml ou restaurer une sauvegarde : docs/ADMIN.md, partie « Sauvegardes »)");
         }
         // apparue après le démarrage (l'admin répare) : elle sera essayée au prochain démarrage
         return new Diagnostics.Line(Diagnostics.Level.WARN, base + " — pas encore essayée : au prochain démarrage, LEQG"
@@ -474,22 +438,13 @@ public final class DiagSubcommands {
     }
 
     /**
-     * État de la Brume pour {@code leqg info} et {@code leqg diag partie}. En mode sécurité, data.yml n'a pas été lu
-     * et les modules sont arrêtés : la Brume ne tourne pas, quoi que disent les valeurs par défaut.
-     *
-     * @param details avec la consigne de redémarrage quand une remise à zéro attend (leqg info)
+     * Première ligne de {@code leqg diag partie} : joueurs déjà venus, muets et en ligne. En mode sécurité, data.yml
+     * n'a pas été lu : ces nombres sont ceux d'un serveur vide, on le dit.
      */
-    static String brumeState(boolean safeMode, boolean enabled, boolean resetPending, boolean details) {
-        if (safeMode) {
-            return "arrêtée (mode sécurité)";
-        }
-        if (enabled) {
-            return "active";
-        }
-        if (resetPending) {
-            return details ? "suspendue (partie remise à zéro : redémarre le serveur)" : "suspendue";
-        }
-        return "dissipée";
+    static String playersLine(boolean safeMode, int known, int muted, int online) {
+        return (safeMode ? "État non lu (mode sécurité), valeurs par défaut : " : "")
+                + TextUtil.count(known, "joueur déjà venu", "joueurs déjà venus") + " — "
+                + TextUtil.count(muted, "muet", "muets") + " — " + online + " en ligne";
     }
 
     /** « 1 erreur », « 3 avertissements » (« 0 erreur » au singulier, comme en français). */
@@ -544,6 +499,33 @@ public final class DiagSubcommands {
                 d.warn(w);
             }
         }
+        String legacy = legacyFilesLine(presentLegacyFiles(plugin.getDataFolder()));
+        if (legacy != null) {
+            d.info(legacy);
+        }
+    }
+
+    /** Fichiers de « La Brume » encore présents dans plugins/LEQG (jamais lus, jamais touchés). */
+    static List<String> presentLegacyFiles(File folder) {
+        List<String> out = new ArrayList<>();
+        for (String name : LEGACY_FILES) {
+            if (new File(folder, name).isFile()) {
+                out.add(name);
+            }
+        }
+        return out;
+    }
+
+    /** Ligne ℹ de {@code leqg diag config} pour les fichiers de « La Brume » restés là, null s'il n'y en a aucun. */
+    static @Nullable String legacyFilesLine(List<String> present) {
+        if (present.isEmpty()) {
+            return null;
+        }
+        return present.size() >= 2
+                ? String.join(", ", present) + " : fichiers de l'ancienne édition « La Brume », plus utilisés par LEQG"
+                + " (gardés tels quels ; tu peux les supprimer)"
+                : present.getFirst() + " : fichier de l'ancienne édition « La Brume », plus utilisé par LEQG (gardé tel"
+                + " quel ; tu peux le supprimer)";
     }
 
     /**

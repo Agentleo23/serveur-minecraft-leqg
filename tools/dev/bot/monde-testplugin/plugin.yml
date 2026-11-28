@@ -1,9 +1,0 @@
-name: MondeTest
-version: '1.0'
-main: fr.leqg.mtest.MondeTestPlugin
-api-version: '26.3'
-depend: [ LEQG ]
-commands:
-  mtest:
-    description: Outils de test du module monde (banc local uniquement)
-    permission: leqg.admin

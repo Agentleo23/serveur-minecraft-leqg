@@ -124,7 +124,7 @@ class ConfigUpdatesTest {
         assertFalse(ConfigUpdates.isConfigName("../chat.yml"));
         assertFalse(ConfigUpdates.isConfigName("modeles/chat.yml"));
         assertFalse(ConfigUpdates.isConfigName("data.yml.bak"));
-        assertTrue(ConfigUpdates.isConfigName("chapitres.yml"));
+        assertTrue(ConfigUpdates.isConfigName("survie.yml"));
         write("data.yml", V1);
         record("data.yml", V1);
         ConfigUpdates.Result r = updates().check("data.yml", V1, V2, true);
@@ -384,13 +384,13 @@ class ConfigUpdatesTest {
     @Test
     void textesSansParenthesesDAccord() {
         for (ConfigUpdates.State s : ConfigUpdates.State.values()) {
-            String t = ConfigUpdates.describe(new ConfigUpdates.Result("pnj.yml", s, "plugins/LEQG/modeles/pnj.yml", "IOException"));
+            String t = ConfigUpdates.describe(new ConfigUpdates.Result("survie.yml", s, "plugins/LEQG/modeles/survie.yml", "IOException"));
             if (t != null) {
                 assertFalse(t.contains("(s)") || t.contains("(e)") || t.contains("§"), t);
-                assertTrue(t.startsWith("pnj.yml"), t);
+                assertTrue(t.startsWith("survie.yml"), t);
             }
         }
-        String noModel = ConfigUpdates.describe(new ConfigUpdates.Result("pnj.yml", ConfigUpdates.State.EDITED_NEWER, null,
+        String noModel = ConfigUpdates.describe(new ConfigUpdates.Result("survie.yml", ConfigUpdates.State.EDITED_NEWER, null,
                 "AccessDeniedException"));
         assertTrue(noModel.contains("modèle non écrit : AccessDeniedException"), noModel);
     }
@@ -399,17 +399,25 @@ class ConfigUpdatesTest {
 
     @Test
     void lesFichiersDuPluginSontSuivisEtLesVersionsPublieesBienFormees() throws Exception {
-        List<String> files = List.of("brume.yml", "chapitres.yml", "chat.yml", "coffres.yml", "config.yml",
-                "evenements.yml", "marchand.yml", "pnj.yml", "quetes.yml", "voix.yml");
-        assertEquals(Set.copyOf(files), PublishedConfigs.HASHES.keySet());
-        for (String f : files) {
+        // les fichiers que le plugin livre (survie.yml est né avec le suivi : il n'a pas de version publiée avant lui)
+        List<String> shipped = List.of("chat.yml", "config.yml", "survie.yml", "voix.yml");
+        for (String f : shipped) {
             assertTrue(ConfigUpdates.isConfigName(f), f);
             try (InputStream in = getClass().getClassLoader().getResourceAsStream(f)) {
                 assertNotNull(in, "fichier du plugin absent : " + f);
             }
+        }
+        // la liste figée des packs publiés : seulement les fichiers encore livrés (ceux de « La Brume » en sont retirés)
+        assertEquals(Set.of("chat.yml", "config.yml", "voix.yml"), PublishedConfigs.HASHES.keySet());
+        for (String f : PublishedConfigs.HASHES.keySet()) {
+            assertTrue(shipped.contains(f), "version publiée d'un fichier qui n'est plus livré : " + f);
             for (String h : PublishedConfigs.HASHES.get(f)) {
                 assertTrue(h.matches("[0-9a-f]{64}"), f + " : " + h);
             }
+        }
+        for (String gone : List.of("brume.yml", "chapitres.yml", "coffres.yml", "evenements.yml", "marchand.yml",
+                "pnj.yml", "quetes.yml")) {
+            assertNull(getClass().getClassLoader().getResource(gone), "plus livré : " + gone);
         }
         // chat.yml du pack 83a521b (message de transparence « Rien n'est enregistré ») : mis à jour sans suivi
         assertTrue(PublishedConfigs.HASHES.get("chat.yml")

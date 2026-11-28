@@ -150,7 +150,7 @@ public final class Profiler {
         return list.subList(0, Math.min(n, list.size()));
     }
 
-    /** Ligne de rapport « 1,2 % brume.MistRenderer.run ». */
+    /** Ligne de rapport « 1,2 % survie.SurvieModule.tick ». */
     public static String line(Map.Entry<String, Integer> e, int samples) {
         return String.format(Locale.ROOT, "%5.2f %%  %s", samples == 0 ? 0 : 100.0 * e.getValue() / samples, e.getKey());
     }

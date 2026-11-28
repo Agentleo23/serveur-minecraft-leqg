@@ -18,7 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
-const { rcon, check, summary, createBot, waitSpawn, sleep } = require('./brume-lib');
+const { rcon, check, summary, createBot, waitSpawn, sleep } = require('./bot-lib');
 
 const PHASE = process.argv[2];
 const DIR = process.env.SERVER_DIR;

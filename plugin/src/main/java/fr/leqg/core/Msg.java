@@ -17,7 +17,7 @@ import java.time.Duration;
 /**
  * Messages en MiniMessage (https://docs.advntr.dev/minimessage/format).
  *
- * <p>Exemple : {@code msg.send(player, "Tu as <gold><n></gold> Lueurs", Msg.p("n", 3))}.
+ * <p>Exemple : {@code msg.send(player, "Salut <white><j></white> !", Msg.p("j", player.getName()))}.
  * Toujours passer les textes venant des joueurs via {@link #p(String, Object)} (échappé, jamais interprété).
  * Pour écrire un {@code <mot>} littéral dans un texte (aide, usage), l'échapper : {@code "\\<joueur>"}
  * (sinon un placeholder ou une balise du même nom le remplace).</p>
@@ -29,14 +29,6 @@ import java.time.Duration;
 public final class Msg {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
-
-    /**
-     * Réponse commune des commandes qui changeraient la partie entre « /leqg reset confirmer » et le redémarrage :
-     * {@link GameState} ignorerait le changement (la nouvelle partie est figée), on le dit plutôt que de répondre
-     * comme si cela avait marché. Le même texte partout (noyau, progression, brume, monde).
-     */
-    public static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
-            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
 
     private final LeqgPlugin plugin;
     private Component prefix = Component.empty();
@@ -117,7 +109,7 @@ public final class Msg {
 
     /**
      * Barre d'action ponctuelle : elle « réserve » la barre de ce joueur {@link ActionBars#DEFAULT_HOLD_MS} pour que
-     * l'indicateur permanent de /ecoute ne l'écrase pas aussitôt (avertissement de la Brume, quête, protection...).
+     * l'indicateur permanent de /ecoute ne l'écrase pas aussitôt (talkie-walkie, rappel de mute...).
      */
     public void actionBar(Player player, String text, TagResolver... resolvers) {
         actionBar(player, ActionBars.DEFAULT_HOLD_MS, text, resolvers);

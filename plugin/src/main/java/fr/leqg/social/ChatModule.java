@@ -7,6 +7,7 @@ import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
 import fr.leqg.core.SpyService;
+import fr.leqg.core.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -165,7 +166,7 @@ public final class ChatModule implements Module {
         this.settings = s;
         plugin.getLogger().info("Chat : proximité " + (s.proximity().enabled() ? ChatFormats.radiusText(s) + " blocs" : "désactivée")
                 + ", préfixe global « " + s.proximity().globalPrefix() + " », filtre "
-                + (s.filter().enabled() ? fr.leqg.progression.TextUtil.count(f.size(), "entrée", "entrées") + " (" + s.filter().action().name().toLowerCase(Locale.ROOT) + ")"
+                + (s.filter().enabled() ? TextUtil.count(f.size(), "entrée", "entrées") + " (" + s.filter().action().name().toLowerCase(Locale.ROOT) + ")"
                 : "désactivé") + ".");
     }
 
@@ -433,7 +434,10 @@ public final class ChatModule implements Module {
         ChatSettings s = settings;
         Player recipient = pc.type() == PrivateCommand.Type.DIRECT ? Bukkit.getPlayerExact(pc.target()) : null;
         UUID recipientId = recipient != null ? recipient.getUniqueId() : null;
-        Team team = pc.type() == PrivateCommand.Type.TEAM ? sender.getScoreboard().getEntryTeam(sender.getName()) : null;
+        // les équipes du tableau PRINCIPAL, celles que le jeu utilise pour /teammsg (le joueur peut afficher un autre
+        // tableau, celui de son tableau latéral par exemple)
+        Team team = pc.type() == PrivateCommand.Type.TEAM
+                ? Bukkit.getScoreboardManager().getMainScoreboard().getEntryTeam(sender.getName()) : null;
         if (pc.type() == PrivateCommand.Type.DIRECT && recipient == null && !pc.target().startsWith("@")) {
             return; // destinataire introuvable : le jeu refusera le message, rien à copier
         }
@@ -816,7 +820,7 @@ public final class ChatModule implements Module {
         } else if (f.isEmpty()) {
             d.warn("Filtre d'insultes actif mais liste vide");
         } else {
-            d.ok("Filtre : " + fr.leqg.progression.TextUtil.count(f.size(), "mot ou expression", "mots ou expressions") + ", action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
+            d.ok("Filtre : " + TextUtil.count(f.size(), "mot ou expression", "mots ou expressions") + ", action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
                     + " », messages privés " + (s.filter().privateMessages() ? "inclus" : "exclus"));
         }
         for (String w : configWarnings) {
@@ -829,10 +833,10 @@ public final class ChatModule implements Module {
         int online = Bukkit.getOnlinePlayers().size();
         if (online > 0) {
             d.check(age < 2000 && snap.size() == online,
-                    "Instantané à jour (" + fr.leqg.progression.TextUtil.count(snap.size(), "joueur", "joueurs") + ", il y a " + age + " ms)",
-                    "Instantané figé ou incomplet (" + snap.size() + "/" + fr.leqg.progression.TextUtil.count(online, "joueur", "joueurs") + ", il y a " + age + " ms)");
+                    "Instantané à jour (" + TextUtil.count(snap.size(), "joueur", "joueurs") + ", il y a " + age + " ms)",
+                    "Instantané figé ou incomplet (" + snap.size() + "/" + TextUtil.count(online, "joueur", "joueurs") + ", il y a " + age + " ms)");
         }
-        d.ok("Message de transparence : " + fr.leqg.progression.TextUtil.count(s.transparency().lines().size(), "ligne", "lignes") + " à chaque connexion");
+        d.ok("Message de transparence : " + TextUtil.count(s.transparency().lines().size(), "ligne", "lignes") + " à chaque connexion");
         List<String> spies = plugin.spy().spies().stream()
                 .map(id -> {
                     Player p = Bukkit.getPlayer(id);

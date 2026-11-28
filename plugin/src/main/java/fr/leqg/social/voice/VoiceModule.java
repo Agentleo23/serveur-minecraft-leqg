@@ -6,6 +6,7 @@ import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
+import fr.leqg.core.TextUtil;
 import fr.leqg.social.voice.Frequencies.FrequencySet;
 import fr.leqg.social.voice.VoiceSnapshot.PlayerVoiceState;
 import net.kyori.adventure.key.Key;
@@ -854,14 +855,6 @@ public final class VoiceModule implements Module {
         Bukkit.getScheduler().runTaskLater(plugin, () -> play(p.getUniqueId(), closeCues), 20L);
     }
 
-    boolean isCoeur(Block block) {
-        try {
-            return plugin.sanctuary().isCoeur(block);
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
-
     // ════════════════════════════════════════════════════════════
     //  Accès internes (listener, menu, commandes, extension SVC)
     // ════════════════════════════════════════════════════════════
@@ -997,7 +990,7 @@ public final class VoiceModule implements Module {
                     noMod.add(p.getName());
                 }
             }
-            d.info(fr.leqg.progression.TextUtil.count(connected, "joueur connecté", "joueurs connectés") + " au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
+            d.info(TextUtil.count(connected, "joueur connecté", "joueurs connectés") + " au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
         }
         d.check(recipeRegistered || !cfg.recipeEnabled(), cfg.recipeEnabled() ? "Recette du talkie-walkie enregistrée"
                 : "Recette du talkie-walkie désactivée (voix.yml)", "Recette du talkie-walkie absente");
@@ -1008,12 +1001,12 @@ public final class VoiceModule implements Module {
                 radios++;
             }
         }
-        d.info(fr.leqg.progression.TextUtil.count(radios, "joueur", "joueurs") + " avec une radio allumée, "
-                + fr.leqg.progression.TextUtil.count(ctx.transmissions().activeFrequencies().size(), "transmission", "transmissions")
-                + " en cours, " + fr.leqg.progression.TextUtil.count(backend.activeCodecs(), "codec", "codecs"));
+        d.info(TextUtil.count(radios, "joueur", "joueurs") + " avec une radio allumée, "
+                + TextUtil.count(ctx.transmissions().activeFrequencies().size(), "transmission", "transmissions")
+                + " en cours, " + TextUtil.count(backend.activeCodecs(), "codec", "codecs"));
         VoiceStats st = ctx.stats();
         if (st.errors.sum() > 0) {
-            d.warn(fr.leqg.progression.TextUtil.count(st.errors.sum(), "erreur", "erreurs") + " de traitement vocal — dernière : " + st.lastError());
+            d.warn(TextUtil.count(st.errors.sum(), "erreur", "erreurs") + " de traitement vocal — dernière : " + st.lastError());
         }
         for (String w : configWarnings) {
             d.warn("voix.yml : " + w);

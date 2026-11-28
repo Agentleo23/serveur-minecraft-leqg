@@ -67,7 +67,7 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
     static final String DEF_PRIVATE = "<dark_aqua>👂 [Privé]</dark_aqua> <gray><de> → <a> »</gray> <gray><message>";
     static final String DEF_TEAM = "<dark_aqua>👂 [Équipe]</dark_aqua> <gray><de> »</gray> <gray><message>";
     static final String DEF_ALERT = "<red>⚠ Filtre</red> <dark_gray>»</dark_gray> <white><joueur></white> <gray>: « <original> »</gray> <dark_gray>(<mots>)</dark_gray>";
-    static final String DEF_BLOCKED = "<red>Ton message n’est pas parti : il contient un mot interdit.</red> <gray>On reste cool entre Éveillés 😉";
+    static final String DEF_BLOCKED = "<red>Ton message n’est pas parti : il contient un mot interdit.</red> <gray>On reste cool entre potes 😉";
     /** Transparence : texte imposé si chat.yml n'en fournit pas (le message est obligatoire). */
     static final List<String> DEF_TRANSPARENCY = List.of(
             "<gray>🎙 <white>Vocal de proximité actif</white> (mod Simple Voice Chat). Pour la modération, le staff peut"

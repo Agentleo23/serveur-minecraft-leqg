@@ -1,34 +1,16 @@
 # ═══════════════════════════════════════════════════════════════
 #  LEQG — configuration générale
-#  Les autres fichiers (brume.yml, chapitres.yml, quetes.yml, chat.yml,
-#  voix.yml, ...) règlent chaque module. Après modification :  /leqg reload
+#  Les autres fichiers règlent chaque module : survie.yml (tableau à
+#  droite, liste des joueurs, accueil, sommeil), chat.yml (chat écrit),
+#  voix.yml (vocal et talkie-walkie). Après modification :  /leqg reload
 # ═══════════════════════════════════════════════════════════════
 
 # Préfixe des messages (format MiniMessage : https://docs.advntr.dev/minimessage/format)
 prefix: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <dark_gray>»</dark_gray> "
 
-# Sauvegarde automatique de l'état du jeu (secondes, de 10 à 3600).
-# Une nouvelle valeur s'applique dès /leqg reload.
+# Sauvegarde automatique de l'état du serveur (data.yml : mutes, réglages des joueurs), en secondes,
+# de 10 à 3600. Le monde, lui, est sauvegardé par Minecraft. Une nouvelle valeur s'applique dès /leqg reload.
 sauvegarde-auto-secondes: 60
-
-# Coûts des offrandes au Cœur.
-couts:
-  # Multiplicateur manuel (aussi réglable en jeu : /leqg cout <valeur>)
-  multiplicateur: 1.0
-  # Adapte automatiquement les quantités au nombre de joueurs "actifs"
-  # (joueurs connectés au moins une fois pendant les X derniers jours).
-  auto-joueurs-actifs: true
-  fenetre-jours: 7
-  # nombre de joueurs actifs -> multiplicateur (au-delà du dernier : dernier)
-  table:
-    1: 0.45
-    2: 0.6
-    3: 0.75
-    4: 0.85
-    5: 1.0
-    6: 1.1
-    7: 1.2
-    8: 1.3
 
 # Au revoir affiché aux joueurs encore connectés quand l'admin arrête le serveur (format MiniMessage,
 # <newline> = retour à la ligne). Sans lui, le jeu affiche « Server closed », en anglais.

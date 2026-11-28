@@ -3,6 +3,7 @@ package fr.leqg.social;
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
+import fr.leqg.core.TextUtil;
 import fr.leqg.core.command.LeqgCommand;
 import fr.leqg.core.command.Subcommand;
 import org.bukkit.Bukkit;
@@ -59,7 +60,7 @@ final class ChatAdminSubcommand extends Subcommand {
         InsultFilter f = module.filter();
         plugin.msg().raw(sender, " <gray>Filtre :</gray> <white><f></white>",
                 Msg.p("f", s.filter().enabled()
-                        ? fr.leqg.progression.TextUtil.count(f.size(), "mot ou expression", "mots ou expressions") + ", action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
+                        ? TextUtil.count(f.size(), "mot ou expression", "mots ou expressions") + ", action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
                         + " », messages privés " + (s.filter().privateMessages() ? "inclus" : "exclus")
                         : "désactivé"));
         List<String> spies = new ArrayList<>();
@@ -87,7 +88,7 @@ final class ChatAdminSubcommand extends Subcommand {
         ChatSnapshot snap = module.snapshot();
         plugin.msg().raw(sender, " <gray>Instantané :</gray> <white><n></white> <dark_gray>(il y a <a> ms)</dark_gray>"
                         + " <dark_gray>| vocal : <v></dark_gray>",
-                Msg.p("n", fr.leqg.progression.TextUtil.count(snap.size(), "joueur", "joueurs")), Msg.p("a", now - snap.takenAt()),
+                Msg.p("n", TextUtil.count(snap.size(), "joueur", "joueurs")), Msg.p("a", now - snap.takenAt()),
                 Msg.p("v", module.voiceAvailable() ? "disponible" : "indisponible"));
     }
 

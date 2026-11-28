@@ -54,7 +54,7 @@ public record VoiceConfig(
     public static final Map<Character, String> DEFAULT_INGREDIENTS = defaultIngredients();
 
     public static final String DEFAULT_MOD_MISSING = "<gold>🎙</gold> <yellow>Tu n'as pas le mod <white>Simple Voice Chat</white> :"
-            + " sans lui, tu n'entends pas les autres Éveillés et ton talkie-walkie reste muet.</yellow> <lien>";
+            + " sans lui, tu n'entends pas les autres joueurs et ton talkie-walkie reste muet.</yellow> <lien>";
     public static final String DEFAULT_MOD_DISCONNECTED = "<gold>🎙</gold> <yellow>Ton mod vocal est bien là, mais il n'arrive pas"
             + " à se connecter au serveur vocal. Appuie sur <white>V</white> pour vérifier, ou préviens un admin.</yellow> <lien>";
 

@@ -74,8 +74,8 @@ final class RadioListener implements Listener {
             return;
         }
         if (event.useItemInHand() == Event.Result.DENY) {
-            // une autre règle a interdit l'utilisation de l'objet ici (ex. clic droit sur un Gardien : le module
-            // monde refuse l'objet en main, sinon le talkie s'éteindrait en même temps que le dialogue s'ouvre)
+            // une autre règle (un autre plugin, une protection...) a interdit l'utilisation de l'objet ici : le
+            // talkie ne doit pas s'allumer ou s'éteindre en même temps que cette autre action
             return;
         }
         boolean sneaking = player.isSneaking();
@@ -83,7 +83,7 @@ final class RadioListener implements Listener {
         // serveur) : le bloc ne réagira pas, donc la radio doit réagir.
         if (action == Action.RIGHT_CLICK_BLOCK && !sneaking && event.useInteractedBlock() != Event.Result.DENY
                 && isInteractive(event.getClickedBlock())) {
-            return; // porte, coffre, Cœur... : on laisse le bloc réagir normalement
+            return; // porte, coffre, établi... : on laisse le bloc réagir normalement
         }
         event.setUseItemInHand(Event.Result.DENY);
         if (action == Action.RIGHT_CLICK_BLOCK) {
@@ -102,9 +102,6 @@ final class RadioListener implements Listener {
     private boolean isInteractive(Block block) {
         if (block == null) {
             return false;
-        }
-        if (module.isCoeur(block)) {
-            return true;
         }
         Material m = block.getType();
         if (INTERACTIVE.contains(m) || Tag.DOORS.isTagged(m) || Tag.TRAPDOORS.isTagged(m) || Tag.FENCE_GATES.isTagged(m)

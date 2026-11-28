@@ -6,7 +6,7 @@
 // Usage : PORT=25661 RCON=25761 node noyau-barres.js <x-bord-est> <z> <y-sol> <fichier-trames-opus>
 //   x-bord-est = première colonne de blocs DANS la Brume à l'est (zone libre à l'ouest), z = rangée de test.
 const fs = require('fs');
-const L = require('./brume-lib');
+const L = require('./bot-lib');
 const { SvcClient } = require('./svc-client');
 const { rcon, check, createBot, waitSpawn, sleep, Vec3 } = L;
 

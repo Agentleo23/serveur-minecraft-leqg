@@ -117,11 +117,11 @@ class PlainConsoleTest {
 
     @Test
     void motEchappeResteLitteralMemeAvecUnPlaceholderDuMemeNom() {
-        // le bug de « /leqg lueurs » : « <n> » de l'usage était remplacé par le nombre de Lueurs
-        assertEquals("Lueurs : 0. Usage : /leqg lueurs <donner|retirer|definir> 0",
-                Msg.plain(Msg.mm("Lueurs : <n>. Usage : /leqg lueurs <donner|retirer|definir> <n>", Msg.p("n", 0))));
-        assertEquals("Lueurs : 0. Usage : /leqg lueurs <donner|retirer|definir> <nombre>",
-                Msg.plain(Msg.mm("Lueurs : <n>. Usage : /leqg lueurs \\<donner|retirer|definir> \\<nombre>", Msg.p("n", 0))));
+        // un ancien bug : « <n> » d'un usage était remplacé par le nombre passé en placeholder sous le même nom
+        assertEquals("Joueurs : 0. Usage : /radio freq 0",
+                Msg.plain(Msg.mm("Joueurs : <n>. Usage : /radio freq <n>", Msg.p("n", 0))));
+        assertEquals("Joueurs : 0. Usage : /radio freq <n>",
+                Msg.plain(Msg.mm("Joueurs : <n>. Usage : /radio freq \\<n>", Msg.p("n", 0))));
         assertEquals("/mute <joueur> et <n>", Msg.plain(Msg.mm("/mute \\<joueur> et \\<n>", Msg.p("n", 5))));
     }
 }

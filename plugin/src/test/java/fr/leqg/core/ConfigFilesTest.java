@@ -81,13 +81,38 @@ class ConfigFilesTest {
         String all = String.join("\n", seen);
         assertTrue(all.contains("« prefix »"), all);
         assertTrue(all.contains("« sauvegarde-auto-secondes » doit être un nombre entier"), all);
-        assertTrue(all.contains("« couts.multiplicateur » = -3 hors limites"), all);
-        assertTrue(all.contains("« couts.auto-joueurs-actifs » doit valoir true ou false"), all);
-        assertTrue(all.contains("« couts.fenetre-jours » = 0 hors limites"), all);
-        assertTrue(all.contains("« couts.table.deux »"), all);
-        assertTrue(all.contains("« couts.table.3 »"), all);
-        assertFalse(all.contains("couts.table.4"), all);
+        // la section « couts » d'un ancien config.yml (« La Brume ») n'est plus lue : aucun avertissement pour elle
+        assertFalse(all.contains("couts"), all);
+        assertEquals(2, seen.size(), all);
         assertTrue(seen.stream().allMatch(s -> s.startsWith("config.yml : ")), all);
+    }
+
+    /** Un config.yml de « La Brume » modifié par l'admin (gardé tel quel) : sa section « couts » est ignorée sans bruit. */
+    @Test
+    void ancienConfigDeLaBrumeSansAvertissement() throws Exception {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.loadFromString("""
+                prefix: "<gold>LEQG</gold> » "
+                sauvegarde-auto-secondes: 60
+                couts:
+                  multiplicateur: 1.0
+                  auto-joueurs-actifs: true
+                  fenetre-jours: 7
+                  table:
+                    1: 0.45
+                    5: 1.0
+                discord: "https://discord.gg/exemple"
+                """);
+        assertEquals(List.of(), ConfigFiles.validateCore(cfg, w -> { }));
+    }
+
+    @Test
+    void configLivreSansLaBrume() throws Exception {
+        String text = new String(ConfigFilesTest.class.getClassLoader().getResourceAsStream("config.yml").readAllBytes(),
+                StandardCharsets.UTF_8);
+        assertFalse(text.contains("couts") || text.contains("Brume") || text.contains("offrande") || text.contains("Cœur"),
+                text);
+        assertTrue(text.contains("survie.yml"), "config.yml présente les fichiers des modules");
     }
 
     /** L'au revoir de l'arrêt : un mauvais type ou un texte vide donne celui par défaut, et l'admin en est prévenu. */
@@ -159,20 +184,11 @@ class ConfigFilesTest {
 
     @Test
     void encodageDetecte() {
-        assertEquals("brume: « épaisse »", ConfigFiles.decode("brume: « épaisse »".getBytes(StandardCharsets.UTF_8)));
+        assertEquals("titre: « Été »", ConfigFiles.decode("titre: « Été »".getBytes(StandardCharsets.UTF_8)));
         byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'a', ':', ' ', '1'};
         assertEquals("a: 1", ConfigFiles.decode(bom));
         // « é » enregistré par un éditeur Windows en ANSI (Windows-1252) : pas de l'UTF-8
-        assertEquals(null, ConfigFiles.decode("nom: Élya".getBytes(java.nio.charset.Charset.forName("windows-1252"))));
-    }
-
-    @Test
-    void multiplicateurBorne() {
-        assertEquals(0.05, GameState.clampMultiplier(-3));
-        assertEquals(10.0, GameState.clampMultiplier(500));
-        assertEquals(1.0, GameState.clampMultiplier(Double.NaN));
-        assertEquals(1.0, GameState.clampMultiplier(Double.POSITIVE_INFINITY));
-        assertEquals(0.75, GameState.clampMultiplier(0.75));
+        assertEquals(null, ConfigFiles.decode("nom: Élodie".getBytes(java.nio.charset.Charset.forName("windows-1252"))));
     }
 
     private static YamlConfiguration embeddedConfig() throws Exception {

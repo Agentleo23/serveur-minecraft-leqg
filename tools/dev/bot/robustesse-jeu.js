@@ -7,7 +7,7 @@
 // Le résumé (état attendu) est écrit en JSON sur la dernière ligne (« ETAT {...} »).
 process.env.PORT = process.argv[2] || '25656';
 process.env.RCON = process.argv[3] || '25756';
-const { rcon, createBot, waitSpawn, sleep, Vec3 } = require('./brume-lib');
+const { rcon, createBot, waitSpawn, sleep, Vec3 } = require('./bot-lib');
 
 const mode = process.argv[4] || 'jouer';
 

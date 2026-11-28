@@ -21,8 +21,8 @@ import java.util.logging.Level;
  * Outils de débogage pour les admins.
  *
  * <ul>
- *   <li><b>Journal détaillé par module</b> : {@code plugin.debug().log("brume", () -> "texte")} n'écrit rien
- *       tant que l'admin n'a pas fait {@code /leqg debug brume on}. Alors le message part dans la console
+ *   <li><b>Journal détaillé par module</b> : {@code plugin.debug().log("survie", () -> "texte")} n'écrit rien
+ *       tant que l'admin n'a pas fait {@code /leqg debug survie on}. Alors le message part dans la console
  *       ET chez les admins qui suivent le débogage (ceux qui ont lancé la commande).</li>
  *   <li><b>Problèmes</b> : {@code plugin.debug().problem("monde", "quete X : objet inconnu")} mémorise les
  *       dernières anomalies (config invalide, entité manquante...) affichées par {@code /leqg diag}, et les

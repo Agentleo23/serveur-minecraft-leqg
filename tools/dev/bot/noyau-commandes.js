@@ -2,7 +2,7 @@
 // (pas d'en-tête « Commandes d'administration » vide). Op : l'aide d'administration. Puis « leqg diag xyz » (faute de
 // frappe) : « Section inconnue », jamais « Tout est en ordre », en jeu comme par RCON.
 // Usage : PORT=<jeu> RCON=<rcon> node noyau-commandes.js   (BOT=<pseudo>, défaut Joueur1)
-const { rcon, check, summary, createBot, waitSpawn, sleep } = require('./brume-lib');
+const { rcon, check, summary, createBot, waitSpawn, sleep } = require('./bot-lib');
 
 const NAME = process.env.BOT || 'Joueur1';
 

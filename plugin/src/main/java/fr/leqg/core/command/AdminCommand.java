@@ -28,11 +28,6 @@ public final class AdminCommand extends LeqgCommand {
      * {@code SousCommandesDesModulesTest} échoue sinon.
      */
     static final Map<String, String> MODULE_SUBCOMMANDS = Map.ofEntries(
-            Map.entry("chapitre", "progression"), Map.entry("requete", "progression"),
-            Map.entry("sanctuaire", "progression"), Map.entry("victoire", "progression"),
-            Map.entry("brume", "brume"),
-            Map.entry("pnj", "monde"), Map.entry("quete", "monde"), Map.entry("coffre", "monde"),
-            Map.entry("marchand", "monde"), Map.entry("evenement", "monde"),
             Map.entry("chat", "chat"),
             Map.entry("voix", "voice"));
 
@@ -145,21 +140,15 @@ public final class AdminCommand extends LeqgCommand {
 
     /**
      * Commandes des joueurs qui existent en ce moment (celles des modules démarrés), pour orienter un joueur qui tape
-     * /leqg : /coeur, /brume, /quetes, /journal, /radio.
+     * /leqg : /hud, /g, /radio.
      */
     static List<String> playerCommands(Predicate<String> moduleActive) {
         List<String> out = new ArrayList<>();
-        if (moduleActive.test("progression")) {
-            out.add("/coeur");
+        if (moduleActive.test("survie")) {
+            out.add("/hud");
         }
-        if (moduleActive.test("brume")) {
-            out.add("/brume");
-        }
-        if (moduleActive.test("monde")) {
-            out.add("/quetes");
-        }
-        if (moduleActive.test("progression")) {
-            out.add("/journal");
+        if (moduleActive.test("chat")) {
+            out.add("/g");
         }
         if (moduleActive.test("voice")) {
             out.add("/radio");
