@@ -8,12 +8,13 @@
 // (protocole 1.20.4, cf. docs/dev/TESTING.md).
 //
 // Étapes : 1) refus par la liste blanche  2) /whitelist add via RCON puis connexion
-//          3) message Simple Voice Chat traduit (bot sans le mod)  4) mort → tombe GravesX
-//          avec messages en français (client en fr_fr)  5) menu /graves en français
-//          6) hologramme de la tombe, lu par le bot ET par RCON (« Tombe : <pseudo> »,
-//          « Ne disparaît jamais », « Cause : … », plus de « ✘ »)
-//          7) le bot ouvre sa tombe (titre « Tombe : <pseudo> ») puis la récupère (accroupi + clic droit) :
-//          « Tombe récupérée (…) : X …, Y …, Z … », « Expérience récupérée… », objets rendus.
+//          3) message Simple Voice Chat traduit (bot sans le mod)  4) mort tué par un squelette (« damage … by »)
+//          → tombe GravesX avec messages en français (client en fr_fr), sans « Tu as péri » ni nom de monstre
+//          en anglais (« Skeleton »)  5) menu /graves en français
+//          6) hologramme de la tombe, lu par le bot ET par RCON (« Tombe : <pseudo> », « Ne disparaît jamais »,
+//          plus de « Cause : … » ni de « ✘ »)
+//          7) le bot ouvre sa tombe (titre « Tombe : <pseudo> », avis de décès signé « Valbrume », sans cause)
+//          puis la récupère (accroupi + clic droit) : « Tombe récupérée (…) : X …, Y …, Z … », objets rendus.
 // Aucun texte ne doit contenir « (e) », « (s) », « (x) » ni des coordonnées « 12.5x » à l'ancienne.
 const mineflayer = require('mineflayer');
 const net = require('net');
@@ -28,6 +29,8 @@ const NAME = ARGS[3] || 'Eveille';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Accords à l'ancienne (« tombé(e) », « objet(s) », « niveau(x) ») ou coordonnées « 12.5x, 70.5y ».
 const BAD = /\((e|s|x)\)|\d\.5[xyz]\b/;
+// Nom que le serveur donne au monstre tueur (en anglais : GravesX ne sait pas le traduire).
+const MOB = 'Skeleton';
 const results = [];
 const check = (ok, label, detail = '') => {
   results.push({ ok, label });
@@ -147,16 +150,25 @@ async function main() {
   const svc = messages.slice(before).join(' || ');
   check(/Il te faut le mod/.test(svc), 'Simple Voice Chat parle français (translations.properties du pack)', svc || '(aucun message)');
 
-  // 4) Mort avec des objets et de l'expérience → tombe GravesX + message en français.
+  // 4) Mort avec des objets et de l'expérience, tué par un squelette → tombe GravesX + message en français.
+  //    (GravesX nomme alors le tueur « Skeleton » : aucun de nos textes ne doit l'afficher.)
   await rcon(['clear ' + NAME, 'give ' + NAME + ' minecraft:oak_log 16', 'give ' + NAME + ' minecraft:bread 5',
-    'xp set ' + NAME + ' 5 levels']);
+    'xp set ' + NAME + ' 5 levels', 'kill @e[type=minecraft:skeleton,tag=leqg_test_tueur]',
+    `execute at ${NAME} run summon minecraft:skeleton ~2 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["leqg_test_tueur"]}`]);
   await sleep(1500);
   const before2 = messages.length;
-  await rcon(['kill ' + NAME]);
+  const dmg = await rcon([`damage ${NAME} 100 minecraft:mob_attack by @e[type=minecraft:skeleton,tag=leqg_test_tueur,limit=1]`]);
   await sleep(6000);
+  await rcon(['kill @e[type=minecraft:skeleton,tag=leqg_test_tueur]']);
   const after = messages.slice(before2).join(' || ');
+  // les lignes de GravesX commencent par son préfixe « ☠ » (le message de mort de Minecraft, lui, est traduit par
+  // le jeu de chaque joueur : mineflayer l'écrit en anglais, on ne le regarde pas)
+  const gravesLines = messages.slice(before2).filter((m) => m.startsWith('☠'));
+  console.log('MORT', dmg.join(' / '), '→', after || '(aucun message)');
   check(/t'attend dans ta tombe : X -?\d/.test(after), 'GravesX annonce la tombe en français (fr-FR.yml du pack)', after || '(aucun message)');
   check(!BAD.test(after), 'message de la tombe sans « (e) / (s) » ni coordonnées « 12.5x »', after);
+  check(gravesLines.length > 0 && !gravesLines.some((m) => m.includes(MOB) || /cause/i.test(m) || /Tu as péri/.test(m)),
+    `messages de GravesX sans « Tu as péri », sans cause ni « ${MOB} »`, gravesLines.join(' || ') || '(aucun)');
   const m = after.match(/X (-?[\d.]+), Y (-?[\d.]+), Z (-?[\d.]+)/);
   const grave = m ? new Vec3(Math.floor(+m[1]), Math.floor(+m[2]), Math.floor(+m[3])) : null;
   console.log('TOMBE', grave ? grave.toString() : '(position inconnue)');
@@ -212,7 +224,7 @@ async function main() {
     for (const [qui, holo] of [['bot', holoBot], ['RCON', holoRcon]]) {
       check(holo.includes('Tombe : ' + NAME), `hologramme (${qui}) : « Tombe : ${NAME} »`, JSON.stringify(holo));
       check(/Ne disparaît jamais/.test(holo), `hologramme (${qui}) : la tombe n'expire jamais (« Ne disparaît jamais »)`, JSON.stringify(holo));
-      check(/Cause : /.test(holo), `hologramme (${qui}) : « Cause : … »`, JSON.stringify(holo));
+      check(!/Cause/.test(holo) && !holo.includes(MOB), `hologramme (${qui}) sans cause ni « ${MOB} »`, JSON.stringify(holo));
       check(!BAD.test(holo) && !holo.includes('✘') && !/Tombé/.test(holo),
         `hologramme (${qui}) sans « ✘ », « Tombé(e) », « (e) » ni « (s) »`, JSON.stringify(holo));
     }
@@ -230,6 +242,12 @@ async function main() {
         const gtitle = typeof graveWin.title === 'string' ? graveWin.title : JSON.stringify(graveWin.title);
         console.log('TOMBE OUVERTE', gtitle);
         check(gtitle.includes('Tombe : ') && gtitle.includes(NAME), 'titre de la tombe : « Tombe : ' + NAME + ' »', gtitle);
+        // avis de décès (livre écrit rangé dans la tombe) : signé « Valbrume », sans cause ni nom anglais
+        const obit = graveWin.slots.slice(0, graveWin.inventoryStart).find((it) => it && it.name === 'written_book');
+        const obitText = obit ? JSON.stringify(obit.nbt || {}) + ' ' + itemText(obit) : '';
+        console.log('AVIS DE DÉCÈS', obitText.slice(0, 600) || '(aucun)');
+        check(/Valbrume/.test(obitText) && /Avis de décès/.test(obitText) && !obitText.includes(MOB) && !/Cause/.test(obitText),
+          `avis de décès signé « Valbrume », sans cause ni « ${MOB} »`, obitText.slice(0, 300) || '(pas de livre dans la tombe)');
         bot.closeWindow(graveWin);
       } else {
         check(false, 'la tombe s\'ouvre (clic droit)');
