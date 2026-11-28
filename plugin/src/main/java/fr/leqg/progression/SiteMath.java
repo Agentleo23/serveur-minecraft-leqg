@@ -161,6 +161,36 @@ public final class SiteMath {
         return ground;
     }
 
+    /**
+     * Bûches du chunk le moins boisé AUTOUR du Sanctuaire : {@code logs[i][j]} = bûches du chunk (i, j) d'une grille
+     * carrée centrée sur le chunk du Sanctuaire. Le chunk central est exclu : la plateforme et les arbres abattus
+     * le vident toujours. -1 s'il n'y a pas de chunk voisin (rayon 0).
+     */
+    public static int poorestNeighbourLogs(int[][] logs) {
+        int c = logs.length / 2;
+        int poorest = Integer.MAX_VALUE;
+        for (int i = 0; i < logs.length; i++) {
+            for (int j = 0; j < logs[i].length; j++) {
+                if (i != c || j != c) {
+                    poorest = Math.min(poorest, logs[i][j]);
+                }
+            }
+        }
+        return poorest == Integer.MAX_VALUE ? -1 : poorest;
+    }
+
+    /**
+     * « Bois dans les 9 chunks de départ : 292 bûches (le moins boisé des 8 chunks autour du Sanctuaire : 12),
+     * 1504 blocs de feuilles » (console et diagnostic du Sanctuaire).
+     */
+    public static String startWoodText(int chunks, int logs, int poorestNeighbour, int leaves) {
+        String poorest = poorestNeighbour < 0 ? ""
+                : " (le moins boisé des " + (chunks - 1) + " chunks autour du Sanctuaire : " + poorestNeighbour + ")";
+        return (chunks >= 2 ? "Bois dans les " + chunks + " chunks de départ : " : "Bois dans le chunk de départ : ")
+                + logs + " bûche" + (logs >= 2 ? "s" : "") + poorest + ", " + leaves + " bloc" + (leaves >= 2 ? "s" : "")
+                + " de feuilles";
+    }
+
     /** Petit bruit déterministe dans [0, 1) pour varier les matériaux d'une case (x, z, sel). */
     public static double noise(int x, int z, int salt) {
         long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL ^ salt * 0x165667B19E3779F9L;

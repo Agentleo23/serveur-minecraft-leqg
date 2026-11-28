@@ -485,8 +485,8 @@ public final class ProgressionModule implements Module {
     private void reportStartWood(World world, int x, int z) {
         int radius = Math.max(1, config.settings().startRadius());
         SanctuaryBuilder.Wood wood = builder.countStartWood(world, x >> 4, z >> 4, radius);
-        plugin.getLogger().info("Bois dans les " + wood.chunks() + " chunks de départ : " + wood.logs() + " bûches (chunk le plus pauvre : "
-                + wood.poorestChunkLogs() + "), " + wood.leaves() + " blocs de feuilles.");
+        plugin.getLogger().info(wood.describe() + ".");
+        // seuil sur le total : le chunk du Sanctuaire (vidé par la plateforme) y compte pour presque rien
         if (wood.logs() < 20) {
             plugin.debug().problem(id(), "Très peu de bois dans les chunks de départ (" + wood.logs() + " bûches) : il faudra "
                     + "libérer vite un chunk boisé (/leqg lueurs donner 1), ou repartir d'une autre graine.");
