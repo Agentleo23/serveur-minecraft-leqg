@@ -51,8 +51,11 @@ final class SurvivalWorlds {
         } catch (RuntimeException e) {
             key = "";
         }
-        World main = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst();
-        return isAutomatic(key, world.getName(), main == null ? null : main.getName());
+        if (MAIN_KEYS.contains(key)) {
+            return true; // le cas courant, sans parcourir la liste des mondes
+        }
+        List<World> all = Bukkit.getWorlds();
+        return isAutomatic(key, world.getName(), all.isEmpty() ? null : all.getFirst().getName());
     }
 
     /**
