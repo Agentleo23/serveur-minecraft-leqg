@@ -45,6 +45,13 @@ rm -f "$DEST"/sauvegarde-*.tar.gz.tmp
 
 en_marche=0   # 1 = le serveur a répondu : chunks figés pendant l'archive
 reussi=0
+# Message aux joueurs, en gris (« say » l'aurait préfixé de « [Rcon] »). Minecraft 26.3 lit le composant en SNBT :
+# les clés entre guillemets (comme en JSON) y sont valides. Ne fait jamais échouer le script.
+annoncer() {
+  local t="${1//\\/\\\\}"
+  t="${t//\"/\\\"}"
+  rcon-cli "tellraw @a {\"text\":\"$t\",\"color\":\"gray\"}" >/dev/null 2>&1
+}
 fin() {
   # À la sortie, quelle qu'en soit la raison (réussite, erreur, Ctrl+C, connexion coupée) :
   # jamais de fichier .tmp laissé derrière soi, et le serveur réécrit de nouveau le monde.
@@ -53,7 +60,7 @@ fin() {
   if [ "$reussi" != 1 ]; then
     rm -f "$DEST/$NOM.tmp"
     if [ "$en_marche" = 1 ]; then
-      rcon-cli "say Sauvegarde du monde interrompue ✘ : la partie continue normalement." >/dev/null 2>&1
+      annoncer "Sauvegarde du monde interrompue ✘ : la partie continue normalement."
     fi
   fi
   # Toujours, même si « save-off » n'a pas répondu (sans effet si l'écriture n'était pas coupée).
@@ -92,7 +99,7 @@ fi
 mv "$DEST/$NOM.tmp" "$DEST/$NOM"
 reussi=1
 if [ "$en_marche" = 1 ]; then
-  rcon-cli "say Sauvegarde du monde terminée ✔" >/dev/null 2>&1 || true
+  annoncer "Sauvegarde du monde terminée ✔" || true
 fi
 
 # Ménage : on ne garde que les GARDER plus récentes.

@@ -64,6 +64,13 @@ fi
 
 # Messages qui ne peuvent pas faire échouer le script (connexion Web SSH coupée, par exemple).
 dire() { printf '%s\n' "$*" 2>/dev/null || true; }
+# Message aux joueurs, en gris (« say » l'aurait préfixé de « [Rcon] »). Minecraft 26.3 lit le composant en SNBT :
+# les clés entre guillemets (comme en JSON) y sont valides. Ne fait jamais échouer le script.
+annoncer() {
+  local t="${1//\\/\\\\}"
+  t="${t//\"/\\\"}"
+  rcon-cli "tellraw @a {\"text\":\"$t\",\"color\":\"gray\"}" >/dev/null 2>&1
+}
 
 save_off=0   # 1 = « save-off » envoyé
 gele=0       # 1 = java gelé par ce script
@@ -77,7 +84,7 @@ liberer() {
     # Rien n'a bougé : le serveur repart comme avant.
     pkill -CONT -x java
     rcon-cli "save-on" >/dev/null 2>&1
-    rcon-cli "say Restauration annulée : la partie continue." >/dev/null 2>&1
+    annoncer "Restauration annulée : la partie continue."
     dire "✘ Restauration annulée avant tout changement : le serveur repart comme avant." >&2
   elif [ "$gele" = 1 ]; then
     # Jamais de serveur qui repart sur des fichiers à moitié échangés : arrêt net (message d'abord, le
@@ -102,7 +109,7 @@ en_marche=0
 save_off=1
 if rcon-cli "save-off" >/dev/null 2>&1; then
   en_marche=1
-  rcon-cli "say Restauration d'une sauvegarde : le serveur redémarre dans quelques secondes…" >/dev/null 2>&1 || true
+  annoncer "Restauration d'une sauvegarde : le serveur redémarre dans quelques secondes…" || true
   sleep 1   # le temps que le message parte vers les joueurs
 fi
 if [ "$en_marche" = 1 ] || pgrep -x java >/dev/null 2>&1; then
