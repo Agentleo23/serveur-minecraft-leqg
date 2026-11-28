@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════════════════
-#  LEQG « La Brume » — restaurer une sauvegarde (fichier du server pack)
+#  LEQG — restaurer une sauvegarde (fichier du server pack)
 #
 #  À lancer (en root) quand il faut revenir à une sauvegarde faite par leqg-sauvegarde.sh :
 #    • Jelastic : Web SSH du conteneur →  bash /data/leqg-restauration.sh [archive]

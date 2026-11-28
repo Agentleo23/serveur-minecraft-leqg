@@ -8,7 +8,8 @@ Contrôles :
     sans guillemets ni commentaire en fin de ligne, sans « $ »), variables indispensables ;
   • server/docker-compose.yml : même image épinglée, ports 25565/TCP et 24454/UDP, volume /data ;
   • server/pack/ : port du vocal = port publié, enregistrement interdit, pas de données de partie,
-    scripts de sauvegarde / restauration sans erreur de syntaxe (bash -n) ;
+    scripts de sauvegarde / restauration sans erreur de syntaxe (bash -n), carte web (squaremap : une seule
+    ligne « port: », bind 0.0.0.0, en français), pré-génération (Chunky : en français, reprise au redémarrage) ;
   • docs/DEPLOIEMENT-JELASTIC.md : cite la même image et le même port vocal.
 """
 from __future__ import annotations
@@ -88,6 +89,39 @@ def parse_env(path: Path, r: Report) -> tuple[dict[str, str], str | None]:
     return values, image
 
 
+YAML_KEY = re.compile(r"""^(\s*)(?:"([^"]+)"|'([^']+)'|([^\s#'"-][^#]*?))\s*:(?:\s+(.*?))?\s*$""")
+# Les trois mondes de la survie, par leur clé (Paper 26.3) : les seuls que la carte web doit montrer.
+SURVIVAL_WORLDS = ("minecraft:overworld", "minecraft:the_nether", "minecraft:the_end")
+
+
+def yaml_values(text: str) -> dict[tuple[str, ...], str]:
+    """Valeurs d'un YAML simple (blocs indentés « clé: valeur », clés entre guillemets ou non) : chemin des clés →
+    valeur brute. Sans PyYAML, pour les quelques réglages du pack qu'il faut contrôler ; les listes sont ignorées."""
+    values: dict[tuple[str, ...], str] = {}
+    stack: list[tuple[int, str]] = []
+    in_list = None    # indentation d'un élément de liste (« - … ») : ses lignes sont sautées
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if in_list is not None and indent > in_list:
+            continue
+        in_list = None
+        if line.lstrip().startswith("-"):
+            in_list = indent
+            continue
+        m = YAML_KEY.match(line)
+        if not m:
+            continue
+        key, value = m.group(2) or m.group(3) or m.group(4), m.group(5)
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, key))
+        if value is not None:
+            values[tuple(k for _, k in stack)] = value
+    return values
+
+
 def main() -> int:
     r = Report()
     env_path = ROOT / "server" / "leqg.env"
@@ -142,6 +176,40 @@ def main() -> int:
             f"pack : port du vocal = {props.get('port')!r} (24454 attendu, comme dans le compose)")
     r.check(props.get("allow_recording") == "false", "pack : enregistrement du vocal interdit",
             "pack : allow_recording doit valoir false (règlement : le vocal n'est jamais enregistré)")
+    # Carte web (squaremap) : une seule ligne « port: » (celle que l'admin remplace par son port dédié), un port
+    # valide qui n'est ni celui du jeu ni celui du vocal, joignable de partout, textes en français.
+    sq = pack / "plugins" / "squaremap" / "config.yml"
+    if r.check(sq.exists(), "pack : réglages de la carte web présents",
+               "pack : plugins/squaremap/config.yml manquant (carte web)"):
+        text = sq.read_text(encoding="utf-8")
+        ports = re.findall(r"^\s*port:\s*(\S+)\s*$", text, re.M)
+        web = int(ports[0]) if len(ports) == 1 and ports[0].isdigit() else None
+        r.check(web is not None and 1024 <= web <= 65535 and str(web) not in ("25565", props.get("port")),
+                f"pack : carte web sur le port {web} (une seule ligne « port: »)",
+                f"pack : squaremap/config.yml doit avoir UNE ligne « port: » avec un port libre (trouvé : {ports})")
+        r.check(re.search(r"^\s*bind:\s*0\.0\.0\.0\s*$", text, re.M) is not None,
+                "pack : carte web joignable de partout (bind 0.0.0.0)",
+                "pack : squaremap/config.yml doit avoir « bind: 0.0.0.0 »")
+        r.check(re.search(r"^\s*language-file:\s*lang-fr\.yml\s*$", text, re.M) is not None,
+                "pack : carte web en français", "pack : squaremap/config.yml doit avoir « language-file: lang-fr.yml »")
+        # La carte est publique : un autre monde du serveur (par exemple un futur monde de mini-jeux) ne doit pas y
+        # apparaître. Carte coupée par défaut, rallumée pour les trois mondes de la survie seulement.
+        values = yaml_values(text)
+        enabled = {w: values.get(("world-settings", w, "map", "enabled")) for w in SURVIVAL_WORLDS}
+        r.check(values.get(("world-settings", "default", "map", "enabled")) == "false"
+                and all(v == "true" for v in enabled.values()),
+                "pack : carte web limitée aux trois mondes de la survie (Surface, Nether, End)",
+                "pack : squaremap/config.yml doit avoir « enabled: false » sous world-settings → default → map, et "
+                "« enabled: true » sous map pour " + ", ".join(SURVIVAL_WORLDS)
+                + f" (trouvé : default={values.get(('world-settings', 'default', 'map', 'enabled'))}, {enabled})")
+    # Pré-génération (Chunky) : en français, et une tâche interrompue par un redémarrage reprend toute seule.
+    ch = pack / "plugins" / "Chunky" / "config.yml"
+    if r.check(ch.exists(), "pack : réglages de Chunky présents", "pack : plugins/Chunky/config.yml manquant"):
+        text = ch.read_text(encoding="utf-8")
+        r.check(re.search(r"^continue-on-restart:\s*true\s*$", text, re.M) is not None
+                and re.search(r"^language:\s*fr\s*$", text, re.M) is not None,
+                "pack : Chunky en français, reprise après un redémarrage",
+                "pack : Chunky/config.yml doit avoir « language: fr » et « continue-on-restart: true »")
     r.check((pack / "server-icon.png").exists(), "pack : icône présente", "pack : server-icon.png manquant")
     icon = (pack / "server-icon.png").read_bytes()[:24] if (pack / "server-icon.png").exists() else b""
     r.check(icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[16:24] == b"\x00\x00\x00\x40\x00\x00\x00\x40",

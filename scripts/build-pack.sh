@@ -4,7 +4,8 @@
 #
 #  Contenu du zip (copié dans /data du conteneur par l'image itzg, variable GENERIC_PACK) :
 #    plugins/LEQG.jar        le plugin, sous un nom FIXE (une mise à jour remplace l'ancien)
-#    server/pack/**          les fichiers fixes (icône, configs du vocal et des tombes...)
+#    server/pack/**          les fichiers fixes (icône, configs du vocal, des tombes, de la carte web
+#                            squaremap et de la pré-génération Chunky...)
 #    leqg-pack.txt           description du pack (version, date et commit de construction,
 #                            empreintes SHA-256) ; leqg diag et leqg info en affichent la date
 #
@@ -27,7 +28,7 @@ while [ $# -gt 0 ]; do
     --skip-build) SKIP_BUILD=1 ;;
     --output) OUTPUT="$2"; shift ;;
     --output=*) OUTPUT="${1#--output=}" ;;
-    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "Option inconnue : $1 (voir --help)" >&2; exit 2 ;;
   esac
   shift
@@ -135,7 +136,7 @@ for dirpath, dirnames, filenames in os.walk(stage):
 files.sort()
 
 lines = [
-    "LEQG — server pack « La Brume »",
+    "LEQG — server pack",
     "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
     f"Plugin LEQG : version {version} (plugins/LEQG.jar)",
     build_line(),
@@ -186,7 +187,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         sys.exit(f"ERREUR : fichier corrompu dans le zip : {bad}")
     names = z.namelist()
     for required in ("plugins/LEQG.jar", "plugins/voicechat/voicechat-server.properties", "server-icon.png",
-                     "leqg-restauration.sh"):
+                     "leqg-restauration.sh", "plugins/squaremap/config.yml", "plugins/Chunky/config.yml"):
         if required not in names:
             sys.exit(f"ERREUR : {required} manque dans le pack")
     for n in names:

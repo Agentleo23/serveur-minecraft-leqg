@@ -54,7 +54,7 @@ def sha(data: bytes) -> str:
 
 def manifest(files: dict[str, bytes] = FILES, build: str | None = BUILD_A, version: str = "1.0.0") -> str:
     """leqg-pack.txt comme l'écrit build-pack.sh (build=None : pack d'avant la ligne de construction, 30462ac)."""
-    lines = ["LEQG — server pack « La Brume »",
+    lines = ["LEQG — server pack",
              "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
              f"Plugin LEQG : version {version} (plugins/LEQG.jar)"]
     lines += [build] if build else []
@@ -225,6 +225,9 @@ class LigneDeConstruction(unittest.TestCase):
         pack = self.root / "server" / "pack"
         (pack / "plugins" / "voicechat").mkdir(parents=True)
         (pack / "plugins" / "voicechat" / "voicechat-server.properties").write_text("port=24454\n")
+        for plugin in ("squaremap", "Chunky"):      # fichiers exigés par build-pack.sh (carte web, pré-génération)
+            (pack / "plugins" / plugin).mkdir()
+            (pack / "plugins" / plugin / "config.yml").write_text("a: 1\n")
         (pack / "server-icon.png").write_bytes(b"\x89PNG faux")
         (pack / "leqg-restauration.sh").write_text("#!/bin/bash\n")
         (self.root / "plugin" / "target").mkdir(parents=True)

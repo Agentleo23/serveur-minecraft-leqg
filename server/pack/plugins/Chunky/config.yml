@@ -1,0 +1,13 @@
+# ═══ Chunky : pré-génération du monde (réglages LEQG) ═══
+# Commandes et rayon conseillé : voir le guide d'installation (§ « Pré-générer le monde »).
+# https://github.com/pop4959/Chunky/wiki/Configuration
+
+version: 2
+# messages de Chunky en français
+language: fr
+# une pré-génération interrompue par un redémarrage du serveur reprend toute seule au démarrage suivant
+continue-on-restart: true
+force-load-existing-chunks: false
+silent: false
+# un message d'avancement toutes les 15 secondes (au lieu de chaque seconde) dans la console
+update-interval: 15
