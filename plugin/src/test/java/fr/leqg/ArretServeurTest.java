@@ -49,6 +49,18 @@ class ArretServeurTest {
         assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg), "nombre");
     }
 
+    /** « message-arret: » sans rien derrière, ou « ~ » : comme une clé absente, l'au revoir par défaut. */
+    @Test
+    void valeurYamlVide_texteParDefaut() throws Exception {
+        for (String nothing : new String[]{"message-arret:\n", "message-arret: ~\n"}) {
+            YamlConfiguration cfg = new YamlConfiguration();
+            cfg.loadFromString(nothing);
+            assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg), nothing);
+            cfg.setDefaults(embeddedConfig()); // comme getConfig() : le config.yml du jar en valeurs par défaut
+            assertEquals(LeqgPlugin.DEFAULT_STOP_MESSAGE, LeqgPlugin.stopMessage(cfg), nothing);
+        }
+    }
+
     @Test
     void texteDeLAdmin_garde() {
         YamlConfiguration cfg = new YamlConfiguration();

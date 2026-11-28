@@ -114,6 +114,15 @@ class ConfigFilesTest {
         YamlConfiguration absent = new YamlConfiguration();
         absent.setDefaults(embeddedConfig());
         assertTrue(ConfigFiles.validateCore(absent, w -> { }).isEmpty());
+        // « message-arret: » sans rien derrière (ou « ~ ») : YAML le lit comme absent, donc pas d'avertissement non plus
+        // (le commentaire de config.yml ne promet l'avertissement que pour un texte vide "", ou autre chose qu'un texte)
+        for (String nothing : List.of("message-arret:\n", "message-arret: ~\n")) {
+            YamlConfiguration cfg = new YamlConfiguration();
+            cfg.loadFromString(nothing);
+            cfg.setDefaults(embeddedConfig());
+            assertFalse(cfg.isSet("message-arret"), nothing);
+            assertTrue(ConfigFiles.validateCore(cfg, w -> { }).isEmpty(), nothing);
+        }
     }
 
     /** Le fichier recréé est nommé dans le même dossier que les autres messages et les docs : plugins/LEQG/. */
