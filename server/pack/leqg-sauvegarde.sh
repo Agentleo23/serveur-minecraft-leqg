@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════════════════
-#  LEQG « La Brume » — sauvegarde du monde et de la partie (fichier du server pack)
+#  LEQG — sauvegarde du monde et de la partie (fichier du server pack)
 #
 #  À lancer, serveur allumé ou éteint (toujours avec « bash » : l'image ne garde pas le
 #  droit d'exécution des fichiers du pack) :

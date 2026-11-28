@@ -1,5 +1,8 @@
 # ═══════════════════════════════════════════════════════════════════════
-#  LEQG « La Brume » — serveur Minecraft (Paper 26.3) avec Docker Compose
+#  LEQG — serveur Minecraft (Paper 26.3) avec Docker Compose
+#
+#  ⚠ Pas à jour pour « LEQG — Survie » : ni datapacks du monde, ni Chunky, ni squaremap (carte
+#  web). L'hébergement choisi est Minestrator : docs/DEPLOIEMENT-MINESTRATOR.md.
 #
 #  Pour un VPS (ou un PC) avec Docker :
 #     cd server

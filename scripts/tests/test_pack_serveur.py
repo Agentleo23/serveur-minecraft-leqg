@@ -54,7 +54,7 @@ def sha(data: bytes) -> str:
 
 def manifest(files: dict[str, bytes] = FILES, build: str | None = BUILD_A, version: str = "1.0.0") -> str:
     """leqg-pack.txt comme l'écrit build-pack.sh (build=None : pack d'avant la ligne de construction, 30462ac)."""
-    lines = ["LEQG — server pack « La Brume »",
+    lines = ["LEQG — server pack",
              "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
              f"Plugin LEQG : version {version} (plugins/LEQG.jar)"]
     lines += [build] if build else []

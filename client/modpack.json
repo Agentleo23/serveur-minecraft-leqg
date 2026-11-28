@@ -1,8 +1,8 @@
 {
   "_commentaire": "Définition du pack joueur LEQG (dist/LEQG-client.mrpack). Après modification : python3 scripts/build-mrpack.py",
-  "name": "LEQG — La Brume",
+  "name": "LEQG",
   "versionId": "1.0.0",
-  "summary": "Minecraft 26.3 + Fabric + Simple Voice Chat : tout ce qu'il faut pour rejoindre le serveur LEQG « La Brume ».",
+  "summary": "Minecraft 26.3 + Fabric + Simple Voice Chat : tout ce qu'il faut pour rejoindre le serveur LEQG.",
   "minecraft": "26.3",
   "_commentaire_loader": "Version épinglée (testée) : « latest-stable » prendrait toute nouvelle version publiée par Fabric. Simple Voice Chat 2.6.27+26.3 demande fabricloader >= 0.19.3.",
   "fabric_loader": "0.20.1",
@@ -15,7 +15,7 @@
   ],
   "server": {
     "_commentaire": "Facultatif : nom + adresse du serveur pour qu'il apparaisse tout seul dans « Multijoueur » (fichier servers.dat). Laisser l'adresse vide pour ne rien ajouter.",
-    "name": "LEQG — La Brume",
+    "name": "LEQG",
     "address": ""
   }
 }

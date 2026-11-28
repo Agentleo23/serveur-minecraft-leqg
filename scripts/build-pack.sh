@@ -136,7 +136,7 @@ for dirpath, dirnames, filenames in os.walk(stage):
 files.sort()
 
 lines = [
-    "LEQG — server pack « La Brume »",
+    "LEQG — server pack",
     "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
     f"Plugin LEQG : version {version} (plugins/LEQG.jar)",
     build_line(),
