@@ -280,7 +280,7 @@ async function main(rcon) {
   t = await say('Proche2', '/msg Proche1 psst', 1000);
   check('muet : pas de /msg', !has(bots.Proche1, 'psst', t) && has(bots.Proche2, 'Tu es muet', t));
   const info = await rcon.cmd('leqg chat');
-  check('/leqg chat : liste les muets et l\'écoute', info.includes('Proche2 (5 min') && info.includes('Admin : tout le serveur'), info.replace(/\n/g, ' | '));
+  check('/leqg chat : liste les muets et l\'écoute', /Proche2 — encore \d+ min/.test(info) && info.includes('Admin : tout le serveur'), info.replace(/\n/g, ' | '));
   t = Date.now();
   const un = await rcon.cmd('unmute Proche2');
   await sleep(1000);

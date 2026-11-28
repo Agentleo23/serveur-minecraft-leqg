@@ -48,9 +48,13 @@ final class BrumeCommand extends LeqgCommand {
             return;
         }
         int frontier = BrumeAdmin.frontierCount(brume);
-        plugin.msg().send(sender, "<#B8BCC8>🌫 <white><n></white> chunk(s) repris à la Brume · <yellow><f></yellow> libérable(s) "
-                        + "· <gold>✦ <l></gold> Lueur(s) en réserve",
-                Msg.p("n", brume.unlockedCount()), Msg.p("f", frontier), Msg.p("l", plugin.state().getLueurs()));
+        int unlocked = brume.unlockedCount();
+        int lueurs = plugin.state().getLueurs();
+        plugin.msg().send(sender, "<#B8BCC8>🌫 <white><n></white> repris à la Brume · <yellow><f></yellow> "
+                        + "· <gold>✦ <l></gold> en réserve",
+                Msg.p("n", unlocked + (unlocked > 1 ? " chunks" : " chunk")),
+                Msg.p("f", frontier + (frontier > 1 ? " libérables" : " libérable")),
+                Msg.p("l", lueurs + (lueurs > 1 ? " Lueurs" : " Lueur")));
         if (sender instanceof Player p && module.territory().isOverworld(p.getWorld())) {
             Location l = p.getLocation();
             int cx = l.getBlockX() >> 4;

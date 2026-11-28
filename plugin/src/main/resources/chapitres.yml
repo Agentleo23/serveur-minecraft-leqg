@@ -49,9 +49,10 @@
 
 reglages:
   sanctuaire:
-    # Au tout premier démarrage, le Sanctuaire est construit au premier chunk
-    # (en spirale autour du spawn du monde) dont le biome est dans la liste
-    # ci-dessous et dont la surface n'est pas de l'eau.
+    # Au tout premier démarrage, le Sanctuaire est construit près du spawn du
+    # monde (recherche en spirale), sur un chunk dont le biome est dans la liste
+    # ci-dessous, sans eau en surface et ENTOURÉ DE BOIS (les 8 chunks voisins
+    # sont examinés). Après « /leqg reset confirmer », il est reconstruit à sa place.
     # ⚠ Uniquement des biomes BOISÉS : on démarre sur 3×3 chunks, et sans arbre
     # pas d'établi, pas d'outils, pas de première offrande. Les plaines
     # (plains, sunflower_plains) et la prairie (meadow) n'ont presque aucun
@@ -69,9 +70,13 @@ reglages:
       - old_growth_spruce_taiga
       - savanna
       - dark_forest
-    # Note d'un emplacement = relief (en blocs) + ½ par arbre gênant.
-    # Un emplacement dont la note est ≤ à cette valeur est accepté tout de suite ;
-    # sinon on garde le meilleur parmi les « candidats-max » premiers examinés.
+    # Note d'un emplacement (plus elle est basse, mieux c'est) = relief (en blocs)
+    # + ½ par arbre à abattre sur la plateforme, + 40 s'il n'y a presque pas de
+    # bois dans les 8 chunks voisins (départ sans bois), + un peu si le bois est
+    # rare ou la forêt trop fermée, + 3 par chunk de forêt noire.
+    # Un emplacement BOISÉ dont la note est ≤ à cette valeur est accepté tout de
+    # suite ; sinon on garde le meilleur parmi les « candidats-max » emplacements
+    # boisés examinés.
     note-acceptee: 4
     candidats-max: 24
     # Largeur (en blocs) du talus qui raccorde la plateforme au terrain naturel.

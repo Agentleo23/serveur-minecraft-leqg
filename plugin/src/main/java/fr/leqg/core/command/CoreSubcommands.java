@@ -187,11 +187,12 @@ public final class CoreSubcommands {
                 plugin.msg().broadcast("<gold>La partie vient d'être remise à zéro par l'admin.</gold> <gray>Le serveur va"
                         + " redémarrer : une toute nouvelle aventure commence bientôt !");
                 plugin.msg().send(sender, "<yellow>Partie remise à zéro. <white>Redémarre le serveur maintenant</white> :"
-                        + " le Sanctuaire sera reconstruit et chaque module repartira de zéro. En attendant, la Brume est"
+                        + " le Sanctuaire sera reconstruit à sa place (Sceau refermé, Cœur neuf) et chaque module repartira de zéro."
+                        + " En attendant, la Brume est"
                         + " suspendue et la progression est figée. <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
-                plugin.msg().raw(sender, "<gray>Restent dans le monde : les blocs de l'ancien Sanctuaire s'il est reconstruit"
-                        + " ailleurs, les coffres de Brume déjà posés, la bordure du Nether, les objets des joueurs (talkies,"
-                        + " pages d'Aldric, butin) et leur inventaire. Voir docs/ADMIN.md.");
+                plugin.msg().raw(sender, "<gray>Restent dans le monde : les constructions, les coffres de Brume déjà posés,"
+                        + " les portails du Nether déjà allumés, la bordure du Nether, les objets des joueurs (talkies,"
+                        + " pages d'Aldric, butin) et leur inventaire. Les mutes sont gardés. Voir docs/ADMIN.md.");
             }
         });
     }

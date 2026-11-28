@@ -35,7 +35,7 @@ textes:
   page-trouvee: "<gold>📜 <white><joueur></white> a trouvé la Page perdue d'Aldric n°<n> : <yellow>« <titre> »</yellow> <dark_gray>(<n>/<total>)"
   casser-interdit: "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"
   aucune-page: "Nous n'avons encore aucune page d'Aldric. Elles dorment dans les Coffres de Brume… Ouvre-les, et rapporte-moi ses mots."
-  lire-pages: "Voici ce que la Brume nous a rendu de lui : <pages> page(s) sur <pages-total>. Lis doucement."
+  lire-pages: "Voici ce que la Brume nous a rendu de lui. Pages retrouvées : <pages> sur <pages-total>. Lis doucement."
   toutes-pages: "<gold><bold>📖 Le journal d'Aldric est complet !</bold></gold> <gray>Les dix pages sont réunies. Le Cœur s'illumine : <yellow>+<n> Lueurs ✦"
   toutes-pages-victoire: "<gold><bold>📖 Le journal d'Aldric est complet !</bold></gold> <gray>Chaque Éveillé reçoit le Carnet d'Aldric."
   toutes-pages-elya: "Aldric… Te voilà entier, enfin. Merci, Éveillés : grâce à vous, la Brume n'aura pas eu son nom."

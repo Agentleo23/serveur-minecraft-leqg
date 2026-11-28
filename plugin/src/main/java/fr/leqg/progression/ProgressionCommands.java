@@ -6,6 +6,7 @@ import fr.leqg.core.Msg;
 import fr.leqg.core.Sanctuary;
 import fr.leqg.core.command.LeqgCommand;
 import fr.leqg.core.command.Subcommand;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -303,7 +304,7 @@ final class ProgressionCommands {
         private final ProgressionModule module;
 
         SanctuarySub(LeqgPlugin plugin, ProgressionModule module) {
-            super("sanctuaire", "<info|tp|rebuild|ici|sceau <ouvrir|fermer>|affichages|diagnostic>",
+            super("sanctuaire", "<info|tp [joueur]|rebuild|ici|sceau <ouvrir|fermer>|affichages|diagnostic>",
                     "Le Sanctuaire : infos, téléportation, reconstruction, déplacement, Sceau");
             this.plugin = plugin;
             this.module = module;
@@ -338,11 +339,28 @@ final class ProgressionCommands {
                             Msg.p("c", s.coeurBlock().getType().name().toLowerCase(Locale.ROOT)));
                 }
                 case "tp" -> {
-                    if (sender instanceof Player p) {
-                        p.teleport(s.spawn());
-                        plugin.msg().send(p, "<gray>Bienvenue au Sanctuaire.");
+                    Player target;
+                    if (args.length >= 2) {
+                        target = Bukkit.getPlayerExact(args[1]);
+                        if (target == null) {
+                            plugin.msg().send(sender, "<red>Joueur introuvable : <white><j></white> <gray>(il doit être connecté).",
+                                    Msg.p("j", args[1]));
+                            return;
+                        }
+                    } else if (sender instanceof Player p) {
+                        target = p;
                     } else {
-                        plugin.msg().send(sender, "<red>Commande réservée aux joueurs.");
+                        plugin.msg().send(sender, "<gray>Depuis la console : <white>leqg sanctuaire tp \\<joueur>");
+                        return;
+                    }
+                    if (target.isInsideVehicle()) {
+                        target.leaveVehicle();
+                    }
+                    target.teleport(s.spawn());
+                    plugin.msg().send(target, "<gray>Bienvenue au Sanctuaire.");
+                    if (target != sender) {
+                        plugin.msg().send(sender, "<green><j> a été ramené(e) au Sanctuaire.", Msg.p("j", target.getName()));
+                        plugin.getLogger().info(target.getName() + " ramené(e) au Sanctuaire par " + sender.getName() + ".");
                     }
                 }
                 case "rebuild", "reconstruire" -> {
@@ -403,6 +421,9 @@ final class ProgressionCommands {
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("ici")) {
                 return LeqgCommand.filter(List.of("confirmer"), args);
+            }
+            if (args.length == 2 && args[0].equalsIgnoreCase("tp")) {
+                return LeqgCommand.filter(Bukkit.getOnlinePlayers().stream().map(Player::getName).toList(), args);
             }
             return List.of();
         }

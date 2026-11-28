@@ -144,7 +144,7 @@ messages:
   liberation-plusieurs: "<#9AE6B4>✦</#9AE6B4> <gray>La Brume recule :</gray> <white><n></white> <gray>chunks libérés d'un coup !</gray>"
   liberation-plusieurs-joueur: "<#9AE6B4>✦</#9AE6B4> <white><joueur></white> <gray>repousse la Brume :</gray> <white><n></white> <gray>chunks libérés d'un coup !</gray>"
   # Résultats d'une tentative de libération (carte, /lueur).
-  resultat-ok: "<green>✦ La lumière du Cœur chasse la Brume ! <gray>Il reste <yellow><lueurs></yellow> Lueur(s) à l'équipe."
+  resultat-ok: "<green>✦ La lumière du Cœur chasse la Brume ! <gray>Lueurs restantes à l'équipe : <yellow><lueurs></yellow>."
   resultat-deja-libre: "<yellow>Ce chunk est déjà libéré de la Brume."
   resultat-pas-adjacent: "<red>Trop loin dans la Brume :</red> <gray>libère d'abord un chunk voisin de vos terres."
   resultat-pas-assez: "<red>Il vous faut une Lueur pour repousser la Brume.</red> <gray>Faites une offrande au Cœur pour en gagner !"

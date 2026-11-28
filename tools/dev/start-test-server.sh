@@ -7,7 +7,9 @@
 #   --no-via          do not install ViaVersion/ViaBackwards (no mineflayer bots then)
 #   --sans-voicechat  start WITHOUT Simple Voice Chat (removes its jar from <dir>/plugins)
 #   --sans-gravesx    start WITHOUT GravesX (removes its jar from <dir>/plugins)
-#   --prod            production view/simulation distances (8/6, like server/leqg.env) instead of 6/4
+#   --prod            production view/simulation distances (8/6, like server/leqg.env) instead of 6/4, AND the
+#                     production plugin configs of the server pack (server/pack/plugins: GravesX, voicechat),
+#                     copied when missing (so also right after --fresh, which wipes <dir>)
 # Environment: LEQG_TEST_XMX (default 2G) = Java heap, e.g. LEQG_TEST_XMX=4G like production (MEMORY=4G).
 set -euo pipefail
 TOOLS=$(cd "$(dirname "$0")" && pwd); CACHE="${LEQG_TEST_CACHE:?définir LEQG_TEST_CACHE (dossier avec paper.jar, libraries/, mojang-cache/, plugins/, testplugins/)}"
@@ -16,6 +18,10 @@ FRESH=0; VIA=1; NOVC=0; NOGRAVES=0; PROD=0
 for a in "$@"; do case $a in --fresh) FRESH=1;; --no-via) VIA=0;; --sans-voicechat) NOVC=1;; --sans-gravesx) NOGRAVES=1;; --prod) PROD=1;; esac; done
 if [ "$FRESH" = 1 ]; then rm -rf "$DIR"; fi
 mkdir -p "$DIR/plugins/voicechat"
+if [ "$PROD" = 1 ]; then
+  REPO=$(cd "$TOOLS/../.." && pwd)
+  cp -r --update=none "$REPO"/server/pack/plugins/. "$DIR/plugins/"
+fi
 cp --update=none "$CACHE/paper.jar" "$DIR/paper.jar"
 [ -d "$DIR/libraries" ] || cp -r "$CACHE/libraries" "$DIR/libraries"
 [ -d "$DIR/cache" ] || cp -r "$CACHE/mojang-cache" "$DIR/cache"

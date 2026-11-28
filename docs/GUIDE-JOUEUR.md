@@ -82,7 +82,8 @@ gravés au Sanctuaire. 🐉
 
 **Astuces**
 - Pas de moutons dans le coin ? 4 ficelles (araignées) donnent 1 laine à l'établi.
-- La Brume ne retient que les joueurs : les animaux et les monstres la traversent.
+- La Brume ne retient que les joueurs : les animaux et les monstres la traversent. Un cheval, un bateau ou un
+  wagonnet s'arrête au bord, avec toi en selle, et un vol en élytres aussi.
 - **Le Sanctuaire est un refuge** : les monstres n'y attaquent pas les joueurs, sauf si tu les frappes. Dehors, le
   danger est normal.
 
@@ -95,7 +96,8 @@ chunks libérés. `/hud` les masque ou les réaffiche.
   exploration, pêche, livraisons… Elles rapportent des Lueurs bonus. La progression est partagée par toute
   l'équipe (`/quetes`).
 - **Orvin le marchand** passe certains matins à partir du chapitre 2 et repart le soir. Il vend ce qui manque
-  dans votre coin (pousses d'arbres, sable, canne à sucre…).
+  dans votre coin (pousses d'arbres, sable, canne à sucre, cuir, éclats d'améthyste, spéléothèmes, blocs du
+  Nether…) et achète vos surplus contre des émeraudes.
 
 **Clic droit** sur un Gardien pour lui parler : des choix cliquables apparaissent dans le chat (Parler, Quête,
 Histoire…). Pour une quête de **livraison**, **accroupis-toi + clic droit** sur le Gardien pour lui remettre les

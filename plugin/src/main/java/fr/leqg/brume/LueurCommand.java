@@ -104,8 +104,9 @@ final class LueurCommand extends LeqgCommand {
             plugin.msg().raw(p, " <red>Il vous faut 1 Lueur</red> <gray>— faites une offrande au Cœur pour en gagner. <carte>",
                     Msg.c("carte", mapButton()));
         } else {
-            plugin.msg().raw(p, " <gold>✦ <l></gold> <gray>Lueur(s) en réserve.</gray> <bouton> <carte>",
-                    Msg.p("l", lueurs), Msg.c("bouton", unlockButton(p, cx, cz, cfg)), Msg.c("carte", mapButton()));
+            plugin.msg().raw(p, " <gold>✦ <l></gold> <gray>en réserve.</gray> <bouton> <carte>",
+                    Msg.p("l", lueurs + (lueurs > 1 ? " Lueurs" : " Lueur")), Msg.c("bouton", unlockButton(p, cx, cz, cfg)),
+                    Msg.c("carte", mapButton()));
         }
         highlight(p, cx, cz, cfg.highlightSeconds);
         module.play(p, "minecraft:item.lodestone_compass.lock", 0.7f, 1.3f);
