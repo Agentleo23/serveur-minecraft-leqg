@@ -1,0 +1,418 @@
+package fr.leqg.core;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Mise à jour automatique des fichiers de configuration jamais modifiés : chaque cas de la décision, sur un vrai
+ * dossier temporaire (installation neuve, fichier identique, ancienne version jamais modifiée, fichier modifié, sans
+ * suivi, version du plugin changée ou non, suivi illisible ou abîmé, écriture impossible).
+ */
+class ConfigUpdatesTest {
+
+    private static final byte[] V1 = "# v1\nmessage: \"Rien n'est enregistré.\"\n".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] V2 = "# v2\nmessage: \"Le vocal n'est jamais enregistré.\"\n".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] MINE = "# v1\nmessage: \"Mon texte à moi.\"\n".getBytes(StandardCharsets.UTF_8);
+    private static final String NAME = "chat.yml";
+
+    @TempDir
+    Path dir;
+    private final List<String> logs = new ArrayList<>();
+    private Logger logger;
+
+    @BeforeEach
+    void logger() {
+        logger = Logger.getAnonymousLogger();
+        logger.setUseParentHandlers(false);
+        logger.setLevel(Level.ALL);
+        logger.addHandler(new Handler() {
+            @Override
+            public void publish(LogRecord r) {
+                logs.add(r.getLevel().getName() + " " + r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+    }
+
+    private ConfigUpdates updates() {
+        return updates(Map.of());
+    }
+
+    private ConfigUpdates updates(Map<String, Set<String>> published) {
+        return new ConfigUpdates(dir.toFile(), logger, "plugins/LEQG", published,
+                () -> LocalDateTime.of(2026, 11, 28, 14, 5, 12));
+    }
+
+    private Path file(String name) {
+        return dir.resolve(name);
+    }
+
+    private void write(String name, byte[] content) throws Exception {
+        Files.createDirectories(file(name).getParent());
+        Files.write(file(name), content);
+    }
+
+    private byte[] read(String name) throws Exception {
+        return Files.readAllBytes(file(name));
+    }
+
+    private void record(String name, byte[] version) throws Exception {
+        write(ConfigUpdates.RECORD_FILE, ConfigUpdates.formatRecord(Map.of(name, ConfigUpdates.sha256(version)))
+                .getBytes(StandardCharsets.UTF_8));
+    }
+
+    private Map<String, String> recorded() throws Exception {
+        return ConfigUpdates.parseRecord(Files.readAllLines(file(ConfigUpdates.RECORD_FILE)));
+    }
+
+    private long count(String level) {
+        return logs.stream().filter(l -> l.startsWith(level + " ")).count();
+    }
+
+    // ── décision pure ──
+
+    @Test
+    void decisionSelonLesEmpreintes() {
+        Set<String> none = Set.of();
+        assertEquals(ConfigUpdates.Decision.UP_TO_DATE, ConfigUpdates.decide("b", "b", null, none));
+        assertEquals(ConfigUpdates.Decision.UP_TO_DATE, ConfigUpdates.decide("b", "b", "a", none));
+        assertEquals(ConfigUpdates.Decision.UPDATE, ConfigUpdates.decide("a", "b", "a", none), "version notée, jamais modifié");
+        assertEquals(ConfigUpdates.Decision.EDITED, ConfigUpdates.decide("x", "b", "b", none), "modifié sur la version actuelle");
+        assertEquals(ConfigUpdates.Decision.EDITED_NEWER, ConfigUpdates.decide("x", "b", "a", none), "modifié, plugin plus récent");
+        assertEquals(ConfigUpdates.Decision.UNTRACKED, ConfigUpdates.decide("x", "b", null, none), "sans suivi, inconnu");
+        assertEquals(ConfigUpdates.Decision.UPDATE, ConfigUpdates.decide("a", "b", null, Set.of("a")), "sans suivi, version publiée");
+        // avec un suivi, les versions publiées ne comptent plus : un ancien fichier remis par l'admin est respecté
+        assertEquals(ConfigUpdates.Decision.EDITED, ConfigUpdates.decide("a", "b", "b", Set.of("a")));
+    }
+
+    @Test
+    void jamaisDataYmlNiUnNomBizarre() throws Exception {
+        assertFalse(ConfigUpdates.isConfigName("data.yml"));
+        assertFalse(ConfigUpdates.isConfigName("plugin.yml"));
+        assertFalse(ConfigUpdates.isConfigName("../chat.yml"));
+        assertFalse(ConfigUpdates.isConfigName("modeles/chat.yml"));
+        assertFalse(ConfigUpdates.isConfigName("data.yml.bak"));
+        assertTrue(ConfigUpdates.isConfigName("chapitres.yml"));
+        write("data.yml", V1);
+        record("data.yml", V1);
+        ConfigUpdates.Result r = updates().check("data.yml", V1, V2, true);
+        assertEquals(ConfigUpdates.State.NO_TRACKING, r.state());
+        assertArrayEquals(V1, read("data.yml"));
+        assertFalse(Files.exists(dir.resolve(ConfigUpdates.OLD_DIR)));
+    }
+
+    // ── installation neuve, fichier identique ──
+
+    @Test
+    void installationNeuveNoteLaVersion() throws Exception {
+        write(NAME, V2); // ce que ConfigFiles vient de recréer depuis le jar
+        ConfigUpdates.Result r = updates().created(NAME, V2);
+        assertEquals(ConfigUpdates.State.CREATED, r.state());
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+        assertNull(ConfigUpdates.describe(r));
+        assertFalse(Files.exists(dir.resolve(ConfigUpdates.OLD_DIR)));
+        assertFalse(Files.exists(dir.resolve(ConfigUpdates.MODEL_DIR)));
+        assertTrue(logs.isEmpty(), logs.toString());
+    }
+
+    @Test
+    void fichierIdentiqueEstNoteEtRienNeBouge() throws Exception {
+        write(NAME, V2);
+        ConfigUpdates u = updates();
+        assertEquals(ConfigUpdates.State.UP_TO_DATE, u.check(NAME, V2, V2, true).state());
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+        File rec = file(ConfigUpdates.RECORD_FILE).toFile();
+        assertTrue(rec.setLastModified(1_000_000_000_000L));
+        // redémarrage suivant, version du plugin inchangée : rien n'est réécrit
+        assertEquals(ConfigUpdates.State.UP_TO_DATE, updates().check(NAME, V2, V2, true).state());
+        assertEquals(1_000_000_000_000L, rec.lastModified());
+        assertArrayEquals(V2, read(NAME));
+        assertTrue(logs.isEmpty(), logs.toString());
+    }
+
+    // ── ancienne version jamais modifiée ──
+
+    @Test
+    void ancienneVersionJamaisModifieeEstMiseAJour() throws Exception {
+        write(NAME, V1);
+        record(NAME, V1);
+        ConfigUpdates.Result r = updates().check(NAME, V1, V2, true);
+        assertEquals(ConfigUpdates.State.UPDATED, r.state());
+        assertArrayEquals(V2, read(NAME));
+        assertEquals("plugins/LEQG/anciens/chat-20261128-140512.yml", r.path());
+        assertArrayEquals(V1, read("anciens/chat-20261128-140512.yml"));
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+        assertEquals(1, count("INFO"), logs.toString());
+        assertTrue(logs.getFirst().contains("chat.yml mis à jour avec la nouvelle version du plugin"), logs.toString());
+        assertTrue(logs.getFirst().contains("plugins/LEQG/anciens/chat-20261128-140512.yml"), logs.toString());
+        assertFalse(Files.exists(dir.resolve("chat.yml.tmp")));
+        // deuxième redémarrage : plus rien à faire
+        ConfigUpdates.Result again = updates().check(NAME, read(NAME), V2, true);
+        assertEquals(ConfigUpdates.State.UP_TO_DATE, again.state());
+        try (var files = Files.list(dir.resolve(ConfigUpdates.OLD_DIR))) {
+            assertEquals(1, files.count());
+        }
+        assertEquals(1, logs.size(), logs.toString());
+    }
+
+    @Test
+    void deuxMisesAJourLaMemeSecondeGardentLesDeuxCopies() throws Exception {
+        write(NAME, V1);
+        record(NAME, V1);
+        updates().check(NAME, V1, V2, true);
+        byte[] v3 = "# v3\n".getBytes(StandardCharsets.UTF_8);
+        ConfigUpdates.Result r = updates().check(NAME, V2, v3, true);
+        assertEquals(ConfigUpdates.State.UPDATED, r.state());
+        assertEquals("plugins/LEQG/anciens/chat-20261128-140512-2.yml", r.path());
+        assertArrayEquals(V1, read("anciens/chat-20261128-140512.yml"));
+        assertArrayEquals(V2, read("anciens/chat-20261128-140512-2.yml"));
+    }
+
+    @Test
+    void sansSuiviUneVersionPublieeEstMiseAJour() throws Exception {
+        write(NAME, V1);
+        ConfigUpdates.Result r = updates(Map.of(NAME, Set.of(ConfigUpdates.sha256(V1)))).check(NAME, V1, V2, true);
+        assertEquals(ConfigUpdates.State.UPDATED, r.state());
+        assertArrayEquals(V2, read(NAME));
+        assertArrayEquals(V1, read("anciens/chat-20261128-140512.yml"));
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+    }
+
+    @Test
+    void unFichierLuEnWindows1252NestJamaisRemplace() throws Exception {
+        write(NAME, V1);
+        record(NAME, V1);
+        ConfigUpdates.Result r = updates().check(NAME, V1, V2, false);
+        assertEquals(ConfigUpdates.State.UNTRACKED, r.state());
+        assertArrayEquals(V1, read(NAME));
+    }
+
+    // ── fichier modifié par l'admin ──
+
+    @Test
+    void fichierModifieSurLaVersionActuelleNestPasTouche() throws Exception {
+        write(NAME, MINE);
+        record(NAME, V2);
+        ConfigUpdates.Result r = updates().check(NAME, MINE, V2, true);
+        assertEquals(ConfigUpdates.State.EDITED, r.state());
+        assertArrayEquals(MINE, read(NAME));
+        assertEquals("plugins/LEQG/modeles/chat.yml", r.path());
+        assertArrayEquals(V2, read("modeles/chat.yml"));
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+        assertTrue(logs.isEmpty(), "rien dans la console pour un fichier modifié à jour : " + logs);
+        String text = ConfigUpdates.describe(r);
+        assertTrue(text.startsWith("chat.yml modifié par toi : le plugin n'y touche jamais"), text);
+    }
+
+    @Test
+    void fichierModifieEtNouvelleVersionAvertitUneSeuleFois() throws Exception {
+        write(NAME, MINE);
+        record(NAME, V1);
+        ConfigUpdates u = updates();
+        ConfigUpdates.Result r = u.check(NAME, MINE, V2, true);
+        assertEquals(ConfigUpdates.State.EDITED_NEWER, r.state());
+        assertArrayEquals(MINE, read(NAME));
+        assertArrayEquals(V2, read("modeles/chat.yml"));
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V1)), recorded(), "la version d'origine reste notée");
+        assertEquals(1, count("WARNING"), logs.toString());
+        String warning = logs.getFirst();
+        assertTrue(warning.contains("chat.yml : tu l'as modifié"), warning);
+        assertTrue(warning.contains("plus récente (modèle : plugins/LEQG/modeles/chat.yml)"), warning);
+        assertTrue(warning.contains("supprime chat.yml (ou remplace-le par le modèle), tape /leqg reload"), warning);
+        // /leqg reload : même situation, pas de deuxième ligne dans la console
+        assertEquals(ConfigUpdates.State.EDITED_NEWER, u.check(NAME, MINE, V2, true).state());
+        assertEquals(1, logs.size(), logs.toString());
+    }
+
+    @Test
+    void adopterLaNouvelleVersionEnRemplacantParLeModele() throws Exception {
+        write(NAME, MINE);
+        record(NAME, V1);
+        ConfigUpdates u = updates();
+        u.check(NAME, MINE, V2, true);
+        // l'admin copie le modèle à la place de son fichier puis /leqg reload
+        write(NAME, read("modeles/chat.yml"));
+        assertEquals(ConfigUpdates.State.UP_TO_DATE, u.check(NAME, read(NAME), V2, true).state());
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+        assertFalse(Files.exists(dir.resolve("modeles/chat.yml")), "le modèle identique ne sert plus");
+        // puis refait ses changements : modifié sur la version actuelle, plus d'avertissement
+        assertEquals(ConfigUpdates.State.EDITED, u.check(NAME, MINE, V2, true).state());
+    }
+
+    @Test
+    void adopterEnSupprimantLeFichier() throws Exception {
+        write(NAME, MINE);
+        record(NAME, V1);
+        ConfigUpdates u = updates();
+        u.check(NAME, MINE, V2, true);
+        Files.delete(file(NAME));
+        write(NAME, V2); // ConfigFiles le recrée depuis le jar
+        assertEquals(ConfigUpdates.State.CREATED, u.created(NAME, V2).state());
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+        assertFalse(Files.exists(dir.resolve("modeles/chat.yml")));
+    }
+
+    @Test
+    void leModeleSuitLaVersionDuPlugin() throws Exception {
+        write(NAME, MINE);
+        record(NAME, V1);
+        updates().check(NAME, MINE, V1, true);
+        assertArrayEquals(V1, read("modeles/chat.yml"));
+        updates().check(NAME, MINE, V2, true); // pack suivant
+        assertArrayEquals(V2, read("modeles/chat.yml"));
+        assertArrayEquals(MINE, read(NAME));
+    }
+
+    // ── sans suivi (fichiers créés avant ce mécanisme) ──
+
+    @Test
+    void sansSuiviUnFichierModifieRecoitUneNotePlusDouce() throws Exception {
+        write(NAME, MINE);
+        ConfigUpdates.Result r = updates(Map.of(NAME, Set.of(ConfigUpdates.sha256(V1)))).check(NAME, MINE, V2, true);
+        assertEquals(ConfigUpdates.State.UNTRACKED, r.state());
+        assertArrayEquals(MINE, read(NAME));
+        assertArrayEquals(V2, read("modeles/chat.yml"));
+        assertEquals(0, count("WARNING"), logs.toString());
+        assertEquals(1, count("INFO"), logs.toString());
+        String text = ConfigUpdates.describe(r);
+        assertTrue(text.contains("impossible de savoir s'il a les dernières corrections"), text);
+        assertTrue(text.contains("modèle : plugins/LEQG/modeles/chat.yml"), text);
+        assertFalse(Files.exists(file(ConfigUpdates.RECORD_FILE)), "rien à noter pour un fichier dont on ignore l'origine");
+    }
+
+    @Test
+    void sansSuiviUnFichierIdentiqueEstNote() throws Exception {
+        write(NAME, V2);
+        assertEquals(ConfigUpdates.State.UP_TO_DATE, updates().check(NAME, V2, V2, true).state());
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V2)), recorded());
+    }
+
+    // ── erreurs : on retombe sur l'ancien comportement (rien n'est remplacé) ──
+
+    @Test
+    void suiviAbimeRienNestRemplace() throws Exception {
+        write(NAME, V1);
+        byte[] broken = "chat.yml: pas-une-empreinte\n".getBytes(StandardCharsets.UTF_8);
+        write(ConfigUpdates.RECORD_FILE, broken);
+        ConfigUpdates u = updates(Map.of(NAME, Set.of(ConfigUpdates.sha256(V1))));
+        ConfigUpdates.Result r = u.check(NAME, V1, V2, true);
+        assertEquals(ConfigUpdates.State.NO_TRACKING, r.state());
+        assertArrayEquals(V1, read(NAME), "même une version publiée n'est pas remplacée");
+        assertArrayEquals(broken, read(ConfigUpdates.RECORD_FILE), "le suivi abîmé est laissé tel quel");
+        assertEquals("ligne 1 abîmée", u.recordProblem());
+        assertEquals(1, count("WARNING"), logs.toString());
+        assertTrue(logs.getFirst().contains("Supprime-le puis tape /leqg reload"), logs.toString());
+        assertEquals(ConfigUpdates.State.NO_TRACKING, u.created("voix.yml", V2).state());
+        assertEquals(1, logs.size(), "un seul avertissement : " + logs);
+        // l'admin supprime le suivi abîmé : tout repart
+        Files.delete(file(ConfigUpdates.RECORD_FILE));
+        assertEquals(ConfigUpdates.State.UPDATED, u.check(NAME, V1, V2, true).state());
+        assertNull(u.recordProblem());
+    }
+
+    @Test
+    void suiviIllisible() throws Exception {
+        write(NAME, V1);
+        Files.createDirectories(file(ConfigUpdates.RECORD_FILE)); // un dossier à la place du fichier
+        ConfigUpdates u = updates();
+        assertEquals(ConfigUpdates.State.NO_TRACKING, u.check(NAME, V1, V2, true).state());
+        assertArrayEquals(V1, read(NAME));
+        assertNotNull(u.recordProblem());
+        assertTrue(ConfigUpdates.recordProblemText(u.recordProblem()).startsWith("suivi-des-modeles.txt illisible ("));
+    }
+
+    @Test
+    void suiviEcritSousWindowsToujoursLisible() {
+        String hash = ConfigUpdates.sha256(V2);
+        Map<String, String> m = ConfigUpdates.parseRecord(List.of("﻿# en-tête\r", "", "chat.yml : " + hash.toUpperCase() + "\r"));
+        assertEquals(Map.of(NAME, hash), m);
+        assertThrows(IllegalArgumentException.class, () -> ConfigUpdates.parseRecord(List.of("chat.yml: " + hash, "n'importe quoi")));
+        Map<String, String> two = new HashMap<>(Map.of("voix.yml", hash, NAME, ConfigUpdates.sha256(V1)));
+        assertEquals(two, ConfigUpdates.parseRecord(List.of(ConfigUpdates.formatRecord(two).split("\n"))));
+    }
+
+    @Test
+    void miseAJourImpossibleLaisseLeFichierTelQuel() throws Exception {
+        write(NAME, V1);
+        record(NAME, V1);
+        write(ConfigUpdates.OLD_DIR, "un fichier, pas un dossier".getBytes(StandardCharsets.UTF_8));
+        ConfigUpdates u = updates();
+        ConfigUpdates.Result r = u.check(NAME, V1, V2, true);
+        assertEquals(ConfigUpdates.State.UPDATE_FAILED, r.state());
+        assertArrayEquals(V1, read(NAME));
+        assertEquals(Map.of(NAME, ConfigUpdates.sha256(V1)), recorded(), "rien n'est noté : on réessaiera");
+        assertEquals(1, count("WARNING"), logs.toString());
+        assertTrue(ConfigUpdates.describe(r).contains("supprime chat.yml puis tape /leqg reload"), ConfigUpdates.describe(r));
+        u.check(NAME, V1, V2, true);
+        assertEquals(1, logs.size(), "pas de deuxième avertissement à /leqg reload : " + logs);
+    }
+
+    // ── textes ──
+
+    @Test
+    void textesSansParenthesesDAccord() {
+        for (ConfigUpdates.State s : ConfigUpdates.State.values()) {
+            String t = ConfigUpdates.describe(new ConfigUpdates.Result("pnj.yml", s, "plugins/LEQG/modeles/pnj.yml", "IOException"));
+            if (t != null) {
+                assertFalse(t.contains("(s)") || t.contains("(e)") || t.contains("§"), t);
+                assertTrue(t.startsWith("pnj.yml"), t);
+            }
+        }
+        String noModel = ConfigUpdates.describe(new ConfigUpdates.Result("pnj.yml", ConfigUpdates.State.EDITED_NEWER, null,
+                "AccessDeniedException"));
+        assertTrue(noModel.contains("modèle non écrit : AccessDeniedException"), noModel);
+    }
+
+    // ── les vrais fichiers du plugin ──
+
+    @Test
+    void lesFichiersDuPluginSontSuivisEtLesVersionsPublieesBienFormees() throws Exception {
+        List<String> files = List.of("brume.yml", "chapitres.yml", "chat.yml", "coffres.yml", "config.yml",
+                "evenements.yml", "marchand.yml", "pnj.yml", "quetes.yml", "voix.yml");
+        assertEquals(Set.copyOf(files), PublishedConfigs.HASHES.keySet());
+        for (String f : files) {
+            assertTrue(ConfigUpdates.isConfigName(f), f);
+            try (InputStream in = getClass().getClassLoader().getResourceAsStream(f)) {
+                assertNotNull(in, "fichier du plugin absent : " + f);
+            }
+            for (String h : PublishedConfigs.HASHES.get(f)) {
+                assertTrue(h.matches("[0-9a-f]{64}"), f + " : " + h);
+            }
+        }
+        // chat.yml du pack 83a521b (message de transparence « Rien n'est enregistré ») : mis à jour sans suivi
+        assertTrue(PublishedConfigs.HASHES.get("chat.yml")
+                .contains("eb0a9ac7bef4b0bfb8220cc1c406314bd556b90feefb231234027c119d218653"));
+    }
+}

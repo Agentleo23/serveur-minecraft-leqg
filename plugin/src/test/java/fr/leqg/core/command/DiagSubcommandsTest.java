@@ -1,5 +1,6 @@
 package fr.leqg.core.command;
 
+import fr.leqg.core.ConfigUpdates;
 import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Msg;
 import org.junit.jupiter.api.Test;
@@ -88,5 +89,37 @@ class DiagSubcommandsTest {
         assertEquals("2 erreurs", DiagSubcommands.count(2, "erreur"));
         assertEquals("1 avertissement", DiagSubcommands.count(1, "avertissement"));
         assertEquals("12 avertissements", DiagSubcommands.count(12, "avertissement"));
+        assertEquals("1 tick", DiagSubcommands.count(1, "tick"));
+        assertEquals("0 octet", DiagSubcommands.count(0, "octet"));
+        assertEquals("430 octets", DiagSubcommands.count(430, "octet"));
+    }
+
+    @Test
+    void sanctuaireInconnuEnModeSecurite() {
+        // il est debout dans le monde : seul data.yml n'a pas été lu (ni « non construit », ni avertissement)
+        assertEquals("inconnu (mode sécurité : data.yml n'a pas été lu)", DiagSubcommands.SANCTUARY_UNKNOWN);
+        assertFalse(DiagSubcommands.SANCTUARY_UNKNOWN.contains("construit"));
+    }
+
+    @Test
+    void lignesDeMiseAJourDesFichiers() {
+        assertEquals(null, DiagSubcommands.updateLine(null));
+        assertEquals(null, DiagSubcommands.updateLine(new ConfigUpdates.Result("chat.yml", ConfigUpdates.State.UP_TO_DATE, null, null)));
+        assertEquals(null, DiagSubcommands.updateLine(new ConfigUpdates.Result("chat.yml", ConfigUpdates.State.CREATED, null, null)));
+        Diagnostics.Line newer = DiagSubcommands.updateLine(new ConfigUpdates.Result("chat.yml",
+                ConfigUpdates.State.EDITED_NEWER, "plugins/LEQG/modeles/chat.yml", null));
+        assertEquals(Diagnostics.Level.WARN, newer.level());
+        assertTrue(newer.text().contains("plugins/LEQG/modeles/chat.yml"), newer.text());
+        assertTrue(newer.text().contains("/leqg reload"), newer.text());
+        assertEquals(Diagnostics.Level.WARN, DiagSubcommands.updateLine(new ConfigUpdates.Result("pnj.yml",
+                ConfigUpdates.State.UNTRACKED, "plugins/LEQG/modeles/pnj.yml", null)).level());
+        assertEquals(Diagnostics.Level.WARN, DiagSubcommands.updateLine(new ConfigUpdates.Result("pnj.yml",
+                ConfigUpdates.State.UPDATE_FAILED, null, "IOException")).level());
+        Diagnostics.Line updated = DiagSubcommands.updateLine(new ConfigUpdates.Result("chat.yml",
+                ConfigUpdates.State.UPDATED, "plugins/LEQG/anciens/chat-20261128-140512.yml", null));
+        assertEquals(Diagnostics.Level.INFO, updated.level()); // pas un avertissement : c'est fait
+        assertTrue(updated.text().contains("anciens/chat-20261128-140512.yml"), updated.text());
+        assertEquals(Diagnostics.Level.INFO, DiagSubcommands.updateLine(new ConfigUpdates.Result("chat.yml",
+                ConfigUpdates.State.EDITED, "plugins/LEQG/modeles/chat.yml", null)).level());
     }
 }

@@ -2,6 +2,7 @@ package fr.leqg.core.command;
 
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Msg;
+import fr.leqg.core.PackInfo;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -37,7 +38,8 @@ public final class CoreSubcommands {
                                 st.isResetPending(), true)),
                         Msg.p("n", plugin.brume().unlockedCount()), Msg.p("v", st.isVictory() ? "oui" : "non"));
                 plugin.msg().raw(sender, " <gray>Sanctuaire :</gray> <white><s></white>",
-                        Msg.p("s", plugin.sanctuary().isStanding()
+                        Msg.p("s", st.isLoadFailed() ? DiagSubcommands.SANCTUARY_UNKNOWN // debout, mais data.yml non lu
+                                : plugin.sanctuary().isStanding()
                                 ? plugin.sanctuary().world().getName() + " " + plugin.sanctuary().centerX() + " "
                                 + plugin.sanctuary().floorY() + " " + plugin.sanctuary().centerZ()
                                 + (plugin.sanctuary().isBuilt() ? "" : " (reconstruit à sa place au redémarrage)")
@@ -52,6 +54,7 @@ public final class CoreSubcommands {
                             .append("</").append(e.getValue() ? "green" : "red").append("> ");
                 }
                 plugin.msg().raw(sender, " <gray>Modules :</gray> " + mods);
+                plugin.msg().raw(sender, " <gray>Pack serveur :</gray> <white><p></white>", Msg.p("p", PackInfo.describe(plugin)));
             }
         });
 
@@ -131,6 +134,9 @@ public final class CoreSubcommands {
             @Override
             public void execute(CommandSender sender, String[] args) {
                 if (args.length >= 1) {
+                    if (refuseChange(plugin, sender)) {
+                        return;
+                    }
                     try {
                         double v = Double.parseDouble(args[0].replace(',', '.'));
                         plugin.state().setManualCostMultiplier(v);
@@ -158,6 +164,9 @@ public final class CoreSubcommands {
                     plugin.msg().send(sender, "<gray>Lueurs : <yellow><n></yellow>. Usage : <white>/leqg lueurs"
                                     + " \\<donner|retirer|definir> \\<nombre>",
                             Msg.p("n", plugin.state().getLueurs()));
+                    return;
+                }
+                if (refuseChange(plugin, sender)) {
                     return;
                 }
                 int n;
@@ -216,6 +225,34 @@ public final class CoreSubcommands {
             }
         });
     }
+
+    /**
+     * {@code leqg lueurs} et {@code leqg cout} avec une valeur : entre « leqg reset confirmer » et le redémarrage,
+     * {@link fr.leqg.core.GameState} ignorerait le changement (partie figée), et en mode sécurité rien n'est
+     * sauvegardé : il serait perdu sans le dire. On refuse en l'expliquant (sans valeur, la commande affiche toujours).
+     *
+     * @return true si la commande a été refusée
+     */
+    private static boolean refuseChange(LeqgPlugin plugin, CommandSender sender) {
+        String refusal = changeRefusal(plugin.state().isLoadFailed(), plugin.state().isResetPending());
+        if (refusal == null) {
+            return false;
+        }
+        plugin.msg().send(sender, refusal);
+        return true;
+    }
+
+    /** Réponse d'un changement refusé (null = accepté) : mode sécurité, ou remise à zéro en attente du redémarrage. */
+    static String changeRefusal(boolean safeMode, boolean resetPending) {
+        if (safeMode) {
+            return SAFE_MODE_NO_CHANGE;
+        }
+        return resetPending ? Msg.RESET_REFUSED : null;
+    }
+
+    /** Mode sécurité : data.yml n'a pas été lu et rien n'est sauvegardé, un changement serait perdu au redémarrage. */
+    static final String SAFE_MODE_NO_CHANGE = "<red>Mode sécurité : rien n'a été changé.</red> <gray>data.yml n'a pas"
+            + " été lu et rien n'est sauvegardé : répare-le puis redémarre le serveur (voir <white>leqg diag partie</white>).";
 
     private static void refuseInSafeMode(LeqgPlugin plugin, CommandSender sender, boolean reset) {
         List<String> lines = safeModeRefusal(reset);

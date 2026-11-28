@@ -5,14 +5,17 @@
 #  Contenu du zip (copié dans /data du conteneur par l'image itzg, variable GENERIC_PACK) :
 #    plugins/LEQG.jar        le plugin, sous un nom FIXE (une mise à jour remplace l'ancien)
 #    server/pack/**          les fichiers fixes (icône, configs du vocal et des tombes...)
-#    leqg-pack.txt           description du pack (versions, empreintes SHA-256)
+#    leqg-pack.txt           description du pack (version, date et commit de construction,
+#                            empreintes SHA-256) ; leqg diag et leqg info en affichent la date
 #
 #  Usage :  scripts/build-pack.sh                 build Maven (avec tests) + zip
 #           scripts/build-pack.sh --skip-build    zip seulement (jar déjà construit)
 #           scripts/build-pack.sh --output F.zip  autre fichier de sortie
 #
-#  Le zip est reproductible (ordre des fichiers, dates et droits fixes) : mêmes
-#  sources → même zip. L'image itzg ne ré-applique le pack que si son SHA-1 change.
+#  Le zip est reproductible (ordre des fichiers, dates et droits fixes) : mêmes sources →
+#  même contenu, à la ligne « Pack construit le … » de leqg-pack.txt près (date, commit).
+#  Pour comparer deux packs : scripts/compare-packs.py A.zip B.zip (cette ligne mise de côté).
+#  L'image itzg ne ré-applique le pack que si son SHA-1 change.
 # ═══════════════════════════════════════════════════════════════
 set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
@@ -24,7 +27,7 @@ while [ $# -gt 0 ]; do
     --skip-build) SKIP_BUILD=1 ;;
     --output) OUTPUT="$2"; shift ;;
     --output=*) OUTPUT="${1#--output=}" ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) echo "Option inconnue : $1 (voir --help)" >&2; exit 2 ;;
   esac
   shift
@@ -74,13 +77,44 @@ find "$STAGE" \( -name '.DS_Store' -o -name '*~' -o -name '*.swp' -o -name '.git
 mkdir -p "$STAGE/plugins"
 cp "$JAR" "$STAGE/plugins/LEQG.jar"
 
-# 4. Description du pack + zip reproductible
-mkdir -p "$(dirname "$OUTPUT")"
-python3 -I - "$STAGE" "$OUTPUT" "$VERSION" <<'PY'
-import hashlib, os, sys, zipfile
+# 4. Commit de construction (pour la ligne « Pack construit le … » de leqg-pack.txt ; jamais dans le jar).
+#    Modifications non commitées hors dist/ (fichiers suivis ou nouveaux, sauf les caches de Python) :
+#    le pack ne correspond alors pas exactement au commit, la ligne le dit.
+COMMIT=""
+DIRTY=0
+if command -v git >/dev/null 2>&1 && git -C "$LEQG_ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+  COMMIT="$(git -C "$LEQG_ROOT" rev-parse --short HEAD 2>/dev/null || true)"
+  changes="$(git -C "$LEQG_ROOT" status --porcelain --untracked-files=normal -- . ':(exclude)dist' 2>/dev/null || true)"
+  changes="$(printf '%s\n' "$changes" | grep -v -e '__pycache__/' -e '^$' || true)"
+  if [ -n "$changes" ]; then
+    DIRTY=1
+  fi
+fi
 
-stage, out, version = sys.argv[1], sys.argv[2], sys.argv[3]
+# 5. Description du pack + zip reproductible
+mkdir -p "$(dirname "$OUTPUT")"
+python3 -I - "$STAGE" "$OUTPUT" "$VERSION" "$COMMIT" "$DIRTY" <<'PY'
+import hashlib, os, sys, zipfile
+from datetime import datetime, timezone
+
+stage, out, version, commit, dirty = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] == "1"
 FIXED_DATE = (2026, 11, 27, 0, 0, 0)   # date fixe = zip reproductible
+
+def build_line():
+    """« Pack construit le JJ/MM/AAAA à HH:MM (heure de Zurich) depuis le commit abc1234 » : leqg diag l'affiche,
+    scripts/compare-packs.py la met de côté (même début de ligne : « Pack construit le »)."""
+    try:
+        from zoneinfo import ZoneInfo
+        now, zone = datetime.now(ZoneInfo("Europe/Zurich")), "heure de Zurich"
+    except Exception:  # pas de base des fuseaux horaires sur cette machine
+        now, zone = datetime.now(timezone.utc), "UTC"
+    line = f"Pack construit le {now:%d/%m/%Y} à {now:%H:%M} ({zone})"
+    if not commit:
+        return line + ", hors d'un dépôt git (commit inconnu)"
+    line += f" depuis le commit {commit}"
+    if dirty:
+        line += ", avec des modifications non commitées (hors dist/)"
+    return line
 
 def sha256(path):
     h = hashlib.sha256()
@@ -101,6 +135,7 @@ lines = [
     "LEQG — server pack « La Brume »",
     "Généré par scripts/build-pack.sh : décrit ce que le pack a installé dans /data.",
     f"Plugin LEQG : version {version} (plugins/LEQG.jar)",
+    build_line(),
 ]
 source = os.environ.get("LEQG_PACK_SOURCE", "").strip()
 if source:
@@ -134,7 +169,7 @@ with zipfile.ZipFile(tmp, "w") as z:
 os.replace(tmp, out)
 PY
 
-# 5. Vérification et résumé
+# 6. Vérification et résumé
 python3 -I - "$OUTPUT" <<'PY'
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:

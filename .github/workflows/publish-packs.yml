@@ -53,6 +53,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Le pack porte sa date de construction (ligne « Pack construit le … » de leqg-pack.txt) : s'il ne
+          # diffère du pack publié QUE par elle, le pack publié est gardé (pas de commit ni de réinstallation pour rien).
+          if git cat-file -e HEAD:dist/leqg-server-pack.zip 2>/dev/null; then
+            git show HEAD:dist/leqg-server-pack.zip > "$RUNNER_TEMP/pack-publie.zip"
+            if python3 scripts/compare-packs.py --quiet "$RUNNER_TEMP/pack-publie.zip" dist/leqg-server-pack.zip; then
+              git checkout -- dist/leqg-server-pack.zip
+            fi
+          fi
           git add dist/leqg-server-pack.zip dist/LEQG-client.mrpack
           if git diff --cached --quiet; then
             echo "Rien de nouveau : les packs publiés sont déjà à jour."

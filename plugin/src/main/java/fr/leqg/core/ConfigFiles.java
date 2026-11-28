@@ -4,11 +4,11 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
@@ -37,6 +37,9 @@ import java.util.regex.Pattern;
  *       contenu EMBARQUÉ dans le jar est utilisé à la place (toutes les clés, listes et sections comprises) :
  *       le module tourne normalement avec ses valeurs par défaut jusqu'à la correction + {@code /leqg reload}.</li>
  *   <li>Fichier correct → les clés manquantes prennent la valeur du jar ({@code setDefaults}).</li>
+ *   <li>Fichier correct que l'admin n'a jamais modifié, alors que le jar en apporte une nouvelle version →
+ *       remplacé par cette version (l'ancien est gardé) ; un fichier modifié n'est jamais touché, mais
+ *       {@code /leqg diag config} signale qu'une version plus récente existe ({@link ConfigUpdates}).</li>
  * </ul>
  */
 public final class ConfigFiles {
@@ -54,9 +57,15 @@ public final class ConfigFiles {
     private final Map<String, Status> statuses = Collections.synchronizedMap(new LinkedHashMap<>());
     /** Avertissements de valeurs (types, bornes) du noyau, par fichier. */
     private final Map<String, List<String>> valueWarnings = Collections.synchronizedMap(new LinkedHashMap<>());
+    /** Mises à jour des fichiers que l'admin n'a jamais modifiés (suivi des versions du plugin). */
+    private final ConfigUpdates updates;
+    /** Ce que le suivi a constaté au dernier chargement de chaque fichier (absent : fichier en erreur...). */
+    private final Map<String, ConfigUpdates.Result> updateResults = Collections.synchronizedMap(new LinkedHashMap<>());
 
     public ConfigFiles(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.updates = new ConfigUpdates(plugin.getDataFolder(), plugin.getLogger(),
+                "plugins/" + plugin.getDataFolder().getName());
     }
 
     /**
@@ -66,14 +75,17 @@ public final class ConfigFiles {
     public YamlConfiguration load(String fileName) {
         Logger log = plugin.getLogger();
         File file = new File(plugin.getDataFolder(), fileName);
-        YamlConfiguration embedded = embedded(fileName);
+        byte[] jarBytes = resourceBytes(fileName);
+        YamlConfiguration embedded = parseEmbedded(fileName, jarBytes);
         boolean recreated = false;
         if (!file.exists() && embedded != null) {
             try {
-                plugin.saveResource(fileName, false);
+                // en entier ou pas du tout (jamais de fichier à moitié écrit si le disque est plein)
+                Files.createDirectories(plugin.getDataFolder().toPath());
+                ConfigUpdates.writeAtomically(file, jarBytes);
                 recreated = true;
                 log.info(fileName + " absent : fichier par défaut (commenté) recréé dans " + plugin.getDataFolder().getName() + "/.");
-            } catch (RuntimeException e) {
+            } catch (IOException | RuntimeException e) {
                 log.warning(fileName + " absent et impossible à recréer (" + e.getMessage() + ") : valeurs par défaut utilisées.");
             }
         }
@@ -81,6 +93,7 @@ public final class ConfigFiles {
         Status status;
         if (!file.exists()) {
             status = new Status(fileName, Kind.READ_ERROR, "fichier absent", now());
+            updateResults.remove(fileName);
             if (embedded != null) {
                 cfg = copyOf(embedded);
             }
@@ -106,16 +119,22 @@ public final class ConfigFiles {
                 } else {
                     status = new Status(fileName, recreated ? Kind.RECREATED : Kind.OK, recreated ? "recréé depuis le jar" : "", now());
                 }
+                ConfigUpdates.Result tracked = track(fileName, bytes, embedded != null ? jarBytes : null, recreated, status.kind());
+                if (tracked != null && tracked.state() == ConfigUpdates.State.UPDATED) {
+                    cfg = parseOr(jarBytes, embedded); // le fichier contient désormais la nouvelle version du plugin
+                }
             } catch (InvalidConfigurationException e) {
                 String detail = describe(e);
                 log.warning("⚠ " + fileName + " : erreur de syntaxe YAML (" + detail + "). Le fichier est IGNORÉ et les valeurs"
                         + " par défaut sont utilisées. Corrige-le puis tape /leqg reload (voir /leqg diag).");
                 status = new Status(fileName, Kind.SYNTAX_ERROR, detail, now());
+                updateResults.remove(fileName); // jamais remplacé : c'est à l'admin de le corriger
                 cfg = embedded != null ? copyOf(embedded) : new YamlConfiguration();
             } catch (IOException | RuntimeException e) {
                 String detail = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " : " + e.getMessage());
                 log.warning("⚠ " + fileName + " illisible (" + detail + ") : valeurs par défaut utilisées.");
                 status = new Status(fileName, Kind.READ_ERROR, detail, now());
+                updateResults.remove(fileName);
                 cfg = embedded != null ? copyOf(embedded) : new YamlConfiguration();
             }
         }
@@ -168,17 +187,79 @@ public final class ConfigFiles {
         return valueWarnings.getOrDefault(fileName, List.of());
     }
 
-    private YamlConfiguration embedded(String fileName) {
+    /**
+     * Ce que le suivi des mises à jour a constaté au dernier chargement d'un fichier (à jour, mis à jour, modifié par
+     * l'admin...), null s'il n'y a pas de suivi pour lui (fichier en erreur, absent du jar...).
+     */
+    public @Nullable ConfigUpdates.Result update(String fileName) {
+        return updateResults.get(fileName);
+    }
+
+    /** Problème du fichier de suivi des mises à jour (illisible, abîmé), null si tout va bien. */
+    public @Nullable String trackingProblem() {
+        return updates.recordProblem();
+    }
+
+    /**
+     * Suivi des mises à jour d'un fichier lu sans erreur (jamais d'un fichier vide, illisible ou en erreur de
+     * syntaxe : c'est à l'admin de le corriger). Ne lève jamais d'exception : au pire, le fichier reste tel quel.
+     */
+    private ConfigUpdates.@Nullable Result track(String fileName, byte[] current, byte @Nullable [] jar, boolean recreated,
+                                                 Kind kind) {
+        if (jar == null || !(kind == Kind.OK || kind == Kind.RECREATED || kind == Kind.NOT_UTF8)) {
+            updateResults.remove(fileName);
+            return null;
+        }
+        try {
+            ConfigUpdates.Result r = recreated ? updates.created(fileName, jar)
+                    : updates.check(fileName, current, jar, kind == Kind.OK);
+            updateResults.put(fileName, r);
+            return r;
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("⚠ Suivi des mises à jour de " + fileName + " impossible (" + e
+                    + ") : le fichier est gardé tel quel.");
+            updateResults.remove(fileName);
+            return null;
+        }
+    }
+
+    /** Le fichier embarqué dans le jar, tel quel (null s'il n'existe pas ou ne peut pas être lu). */
+    private byte @Nullable [] resourceBytes(String fileName) {
         try (InputStream in = plugin.getResource(fileName)) {
-            if (in == null) {
-                return null;
-            }
-            YamlConfiguration y = new YamlConfiguration();
-            y.load(new InputStreamReader(in, StandardCharsets.UTF_8));
-            return y;
-        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            return in == null ? null : in.readAllBytes();
+        } catch (IOException | RuntimeException e) {
             plugin.getLogger().warning("Fichier embarqué " + fileName + " illisible : " + e.getMessage());
             return null;
+        }
+    }
+
+    private @Nullable YamlConfiguration parseEmbedded(String fileName, byte @Nullable [] bytes) {
+        if (bytes == null) {
+            return null;
+        }
+        try {
+            YamlConfiguration y = new YamlConfiguration();
+            y.loadFromString(new String(bytes, StandardCharsets.UTF_8));
+            return y;
+        } catch (InvalidConfigurationException | RuntimeException e) {
+            plugin.getLogger().warning("Fichier embarqué " + fileName + " illisible : " + e.getMessage());
+            return null;
+        }
+    }
+
+    private YamlConfiguration embedded(String fileName) {
+        return parseEmbedded(fileName, resourceBytes(fileName));
+    }
+
+    /** Lit la version du plugin qui vient d'être installée (ou, au pire, sa copie déjà lue). */
+    private static YamlConfiguration parseOr(byte[] bytes, YamlConfiguration fallback) {
+        try {
+            YamlConfiguration y = new YamlConfiguration();
+            String text = decode(bytes);
+            y.loadFromString(text != null ? text : new String(bytes, StandardCharsets.UTF_8));
+            return y;
+        } catch (InvalidConfigurationException | RuntimeException e) {
+            return copyOf(fallback);
         }
     }
 

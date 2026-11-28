@@ -54,14 +54,16 @@ jobs:
 
       - name: Le pack serveur publié est-il à jour ?
         # Simple avertissement : après une mise à jour de la branche par défaut, lancer « Publier les packs ».
+        # Compare les empreintes de tous les fichiers (leqg-pack.txt), sans la ligne « Pack construit le … »
+        # (date et commit de construction, différents à chaque construction).
         run: |
           if [ ! -f dist/leqg-server-pack.zip ]; then
             echo "::warning::dist/leqg-server-pack.zip absent : lancez le workflow « Publier les packs »."
-          elif ! cmp -s <(unzip -p dist/leqg-server-pack.zip leqg-pack.txt) <(unzip -p plugin/target/leqg-server-pack.zip leqg-pack.txt); then
+          elif ! python3 scripts/compare-packs.py --quiet dist/leqg-server-pack.zip plugin/target/leqg-server-pack.zip; then
             echo "::warning::Le pack serveur publié (dist/) diffère de celui construit ici. Une fois sur la branche par défaut, lancez le workflow « Publier les packs » puis redémarrez le serveur."
-            diff <(unzip -p dist/leqg-server-pack.zip leqg-pack.txt) <(unzip -p plugin/target/leqg-server-pack.zip leqg-pack.txt) || true
+            python3 scripts/compare-packs.py dist/leqg-server-pack.zip plugin/target/leqg-server-pack.zip || true
           else
-            echo "Le pack serveur publié est à jour."
+            echo "Le pack serveur publié est à jour (même contenu ; seule la ligne « Pack construit le … » peut différer)."
           fi
 
       - name: Mettre les fichiers produits à disposition

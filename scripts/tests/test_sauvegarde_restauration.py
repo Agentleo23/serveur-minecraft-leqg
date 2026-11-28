@@ -11,6 +11,7 @@ la sauvegarde automatique de LEQG : c'est la course que la restauration doit gag
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import shutil
 import signal
@@ -121,6 +122,12 @@ class ScriptsDuPack(unittest.TestCase):
         (root / "world" / "region" / "r.0.0.mca").write_bytes(os.urandom(4096))
         (root / "plugins" / "LEQG").mkdir(parents=True, exist_ok=True)
         (root / "plugins" / "LEQG" / "data.yml").write_text(state + "\n")
+        # suivi des mises à jour des fichiers de configuration, anciennes versions et modèles : avec la partie
+        (root / "plugins" / "LEQG" / "suivi-des-modeles.txt").write_text(f"chat.yml: {'a' * 64}\n# {state}\n")
+        for sub in ("anciens", "modeles"):
+            (root / "plugins" / "LEQG" / sub).mkdir(exist_ok=True)
+        (root / "plugins" / "LEQG" / "anciens" / "chat-20261128-140512.yml").write_text(f"# ancien {state}\n")
+        (root / "plugins" / "LEQG" / "modeles" / "pnj.yml").write_text(f"# modèle {state}\n")
         (root / "plugins" / "GravesX" / "data").mkdir(parents=True, exist_ok=True)
         (root / "plugins" / "GravesX" / "data" / "graves.mv.db").write_bytes(b"h2 " + state.encode())
         for f in ("whitelist.json", "ops.json", "banned-players.json", "banned-ips.json"):
@@ -187,6 +194,20 @@ class ScriptsDuPack(unittest.TestCase):
     def archives(self) -> list[str]:
         return sorted(p.name for p in (self.data / "sauvegardes").glob("sauvegarde-*"))
 
+    def annonces(self) -> list[str]:
+        """Textes annoncés aux joueurs : toujours par « tellraw @a » en gris, jamais par « say » (« [Rcon] … »)."""
+        log = self.log()
+        self.assertFalse(any(l.startswith("rcon say") for l in log), log)
+        out = []
+        for l in log:
+            if l.startswith("rcon tellraw"):
+                self.assertTrue(l.startswith("rcon tellraw @a {"), l)
+                component = json.loads(l[len("rcon tellraw @a "):])   # composant valide (JSON, donc SNBT aussi)
+                self.assertEqual(component["color"], "gray", l)
+                self.assertEqual(set(component), {"text", "color"}, l)
+                out.append(component["text"])
+        return out
+
     # ── sauvegarde ──
     def test_sauvegarde_accepte_le_code_1_de_tar(self):
         # Paper réécrit level.dat pendant l'archive → GNU tar répond 1, l'archive est pourtant complète.
@@ -202,9 +223,12 @@ class ScriptsDuPack(unittest.TestCase):
         self.assertIn("world/level.dat", members)
         self.assertIn("plugins/LEQG/data.yml", members)
         self.assertIn("plugins/GravesX/data/graves.mv.db", members)
+        for f in ("suivi-des-modeles.txt", "anciens/chat-20261128-140512.yml", "modeles/pnj.yml"):
+            self.assertIn("plugins/LEQG/" + f, members)   # le suivi des fichiers de configuration est sauvegardé
         log = self.log()
         self.assertIn("rcon save-off", log)
-        self.assertIn("rcon say Sauvegarde du monde terminée ✔", log)
+        self.assertIn('rcon tellraw @a {"text":"Sauvegarde du monde terminée ✔","color":"gray"}', log)
+        self.assertEqual(self.annonces(), ["Sauvegarde du monde terminée ✔"])
         self.assertEqual(log[-1], "rcon save-on")
 
     def test_sauvegarde_vraie_erreur_ne_laisse_rien(self):
@@ -214,7 +238,7 @@ class ScriptsDuPack(unittest.TestCase):
         self.assertIn("La sauvegarde a échoué (tar, code 2)", r.stderr)
         self.assertEqual(self.archives(), [])          # ni archive, ni .tmp
         log = self.log()
-        self.assertTrue(any(l.startswith("rcon say Sauvegarde du monde interrompue") for l in log), log)
+        self.assertEqual(self.annonces(), ["Sauvegarde du monde interrompue ✘ : la partie continue normalement."])
         self.assertEqual(log[-1], "rcon save-on")
 
     def test_sauvegarde_coupee_en_route(self):
@@ -226,7 +250,7 @@ class ScriptsDuPack(unittest.TestCase):
         self.assertEqual(rc, 129)
         self.assertEqual(self.archives(), [])
         log = self.log()
-        self.assertTrue(any(l.startswith("rcon say Sauvegarde du monde interrompue") for l in log), log)
+        self.assertEqual(self.annonces(), ["Sauvegarde du monde interrompue ✘ : la partie continue normalement."])
         self.assertEqual(log[-1], "rcon save-on")
 
     def test_sauvegarde_supprime_un_vieux_tmp_et_garde_les_3_dernieres(self):
@@ -248,7 +272,7 @@ class ScriptsDuPack(unittest.TestCase):
         r = self.run_script(SAUVEGARDE, extra_env={"FAUX_SERVEUR": "off"})
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(len(self.archives()), 1)
-        self.assertFalse(any(l.startswith("rcon say") for l in self.log()), self.log())
+        self.assertEqual(self.annonces(), [])   # serveur éteint : personne à prévenir
 
     def test_sauvegarde_refusee_si_le_serveur_tourne_sans_repondre(self):
         # java tourne mais RCON ne répond pas (démarrage) : pas d'archive d'un monde en cours d'écriture.
@@ -280,6 +304,10 @@ class ScriptsDuPack(unittest.TestCase):
         time.sleep(0.3)                                   # une éventuelle écriture tardive aurait eu lieu
         self.assertEqual(self.data_yml(), "lueurs: 22")
         self.assertEqual((self.data / "world" / "level.dat").read_bytes(), b"level lueurs: 22")
+        leqg = self.data / "plugins" / "LEQG"             # suivi des fichiers de configuration restauré avec la partie
+        self.assertIn("# lueurs: 22", (leqg / "suivi-des-modeles.txt").read_text())
+        self.assertEqual((leqg / "anciens" / "chat-20261128-140512.yml").read_text(), "# ancien lueurs: 22\n")
+        self.assertEqual((leqg / "modeles" / "pnj.yml").read_text(), "# modèle lueurs: 22\n")
         self.assertEqual(self.java_state(), "parti")
         log = self.log()
         stop = next(i for i, l in enumerate(log) if l.startswith("pkill -STOP -x java"))
@@ -288,6 +316,9 @@ class ScriptsDuPack(unittest.TestCase):
         self.assertIn("data.yml=lueurs: 523", log[stop])  # gelé AVANT l'échange
         self.assertIn("data.yml=lueurs: 22", log[kill])   # tué APRÈS l'installation
         self.assertLess(stop, kill)
+        # joueurs prévenus avant le gel, en gris et sans « [Rcon] »
+        self.assertEqual(self.annonces(), ["Restauration d'une sauvegarde : le serveur redémarre dans quelques secondes…"])
+        self.assertLess(next(i for i, l in enumerate(log) if l.startswith("rcon tellraw")), stop)
         anciens = list(self.data.glob("avant-restauration-*"))
         self.assertEqual(len(anciens), 1)
         self.assertEqual((anciens[0] / "plugins" / "LEQG" / "data.yml").read_text().strip(), "lueurs: 523")
@@ -314,6 +345,8 @@ exec /usr/bin/env PATH=/usr/bin:/bin mkdir "$@"
         r = self.run_script(RESTAURATION, str(archive))
         self.assertIn("Restauration annulée", r.stderr)
         self.assertTrue(any(l.startswith("pkill -CONT -x java") for l in self.log()), self.log())
+        self.assertEqual(self.annonces(), ["Restauration d'une sauvegarde : le serveur redémarre dans quelques secondes…",
+                                           "Restauration annulée : la partie continue."])
         self.assert_server_resumed_untouched(r)
 
     def test_restauration_annulee_si_le_premier_deplacement_echoue(self):

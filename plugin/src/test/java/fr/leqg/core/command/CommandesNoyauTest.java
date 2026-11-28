@@ -44,6 +44,29 @@ class CommandesNoyauTest {
     }
 
     @Test
+    void lueursEtCoutRefusesPendantUneRemiseAZero() {
+        // GameState.frozen() ignorerait le changement : on le dit, avec le texte des commandes des modules
+        String refused = CoreSubcommands.changeRefusal(false, true);
+        assertEquals(Msg.RESET_REFUSED, refused);
+        assertEquals("Partie remise à zéro : redémarre d'abord le serveur. (Rien n'a été changé : la nouvelle partie"
+                + " commencera au redémarrage.)", Msg.plain(Msg.mm(refused)));
+        assertEquals("<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
+                + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)", refused); // couleurs comprises
+        assertEquals(null, CoreSubcommands.changeRefusal(false, false), "partie normale : le changement passe");
+    }
+
+    @Test
+    void lueursEtCoutRefusesEnModeSecurite() {
+        // rien n'est sauvegardé en mode sécurité : le changement serait perdu au redémarrage
+        for (boolean resetPending : new boolean[]{false, true}) {
+            String text = Msg.plain(Msg.mm(CoreSubcommands.changeRefusal(true, resetPending)));
+            assertTrue(text.startsWith("Mode sécurité : rien n'a été changé."), text);
+            assertTrue(text.contains("leqg diag partie"), text);
+            assertFalse(text.contains("(s)") || text.contains("§"), text);
+        }
+    }
+
+    @Test
     void joueurSansPermissionOrienteVersSesCommandes() {
         assertEquals(List.of("/coeur", "/brume", "/quetes", "/journal", "/radio"), AdminCommand.playerCommands(id -> true));
         assertEquals(List.of(), AdminCommand.playerCommands(id -> false)); // mode sécurité : aucun module démarré
