@@ -122,6 +122,12 @@ class ScriptsDuPack(unittest.TestCase):
         (root / "world" / "region" / "r.0.0.mca").write_bytes(os.urandom(4096))
         (root / "plugins" / "LEQG").mkdir(parents=True, exist_ok=True)
         (root / "plugins" / "LEQG" / "data.yml").write_text(state + "\n")
+        # suivi des mises à jour des fichiers de configuration, anciennes versions et modèles : avec la partie
+        (root / "plugins" / "LEQG" / "suivi-des-modeles.txt").write_text(f"chat.yml: {'a' * 64}\n# {state}\n")
+        for sub in ("anciens", "modeles"):
+            (root / "plugins" / "LEQG" / sub).mkdir(exist_ok=True)
+        (root / "plugins" / "LEQG" / "anciens" / "chat-20261128-140512.yml").write_text(f"# ancien {state}\n")
+        (root / "plugins" / "LEQG" / "modeles" / "pnj.yml").write_text(f"# modèle {state}\n")
         (root / "plugins" / "GravesX" / "data").mkdir(parents=True, exist_ok=True)
         (root / "plugins" / "GravesX" / "data" / "graves.mv.db").write_bytes(b"h2 " + state.encode())
         for f in ("whitelist.json", "ops.json", "banned-players.json", "banned-ips.json"):
@@ -217,6 +223,8 @@ class ScriptsDuPack(unittest.TestCase):
         self.assertIn("world/level.dat", members)
         self.assertIn("plugins/LEQG/data.yml", members)
         self.assertIn("plugins/GravesX/data/graves.mv.db", members)
+        for f in ("suivi-des-modeles.txt", "anciens/chat-20261128-140512.yml", "modeles/pnj.yml"):
+            self.assertIn("plugins/LEQG/" + f, members)   # le suivi des fichiers de configuration est sauvegardé
         log = self.log()
         self.assertIn("rcon save-off", log)
         self.assertIn('rcon tellraw @a {"text":"Sauvegarde du monde terminée ✔","color":"gray"}', log)
@@ -296,6 +304,10 @@ class ScriptsDuPack(unittest.TestCase):
         time.sleep(0.3)                                   # une éventuelle écriture tardive aurait eu lieu
         self.assertEqual(self.data_yml(), "lueurs: 22")
         self.assertEqual((self.data / "world" / "level.dat").read_bytes(), b"level lueurs: 22")
+        leqg = self.data / "plugins" / "LEQG"             # suivi des fichiers de configuration restauré avec la partie
+        self.assertIn("# lueurs: 22", (leqg / "suivi-des-modeles.txt").read_text())
+        self.assertEqual((leqg / "anciens" / "chat-20261128-140512.yml").read_text(), "# ancien lueurs: 22\n")
+        self.assertEqual((leqg / "modeles" / "pnj.yml").read_text(), "# modèle lueurs: 22\n")
         self.assertEqual(self.java_state(), "parti")
         log = self.log()
         stop = next(i for i, l in enumerate(log) if l.startswith("pkill -STOP -x java"))

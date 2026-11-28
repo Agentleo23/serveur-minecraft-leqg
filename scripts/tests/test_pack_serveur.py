@@ -178,5 +178,76 @@ class LigneDeConstruction(unittest.TestCase):
         self.assertEqual(compare.main(["--quiet", str(a), str(b)]), 0)
 
 
+def run_block(workflow: Path, step: str) -> str:
+    """Le script « run: | » d'une étape d'un workflow GitHub Actions, tel que le runner l'exécute."""
+    text = workflow.read_text(encoding="utf-8")
+    block = text.split("- name: " + step, 1)[1].split("run: |", 1)[1].split("\n      - name:", 1)[0]
+    return "\n".join(l[10:] if l.startswith("          ") else l.strip() for l in block.splitlines())
+
+
+@unittest.skipUnless(OUTILS and shutil.which("unzip"), "bash, git et unzip sont nécessaires")
+class PublicationDesPacks(unittest.TestCase):
+    """L'étape « Enregistrer dist/ » de « Publier les packs », dans un dépôt git jetable (dépôt distant local)."""
+    STEP = "Enregistrer dist/ sur la branche par défaut (seulement si ça a changé)"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.remote = base / "distant.git"
+        self.repo = base / "depot"
+        subprocess.run(["git", "init", "-q", "--bare", str(self.remote)], check=True)
+        (self.repo / "scripts").mkdir(parents=True)
+        shutil.copy2(SCRIPTS / "compare-packs.py", self.repo / "scripts" / "compare-packs.py")
+        (self.repo / "dist").mkdir()
+        self.published = make_zip(self.repo / "dist" / "leqg-server-pack.zip", pack_txt(
+            BASE + ["Pack construit le 28/11/2026 à 14:05 (heure de Zurich) depuis le commit 8e1ba8d"] + SHAS)).read_bytes()
+        (self.repo / "dist" / "LEQG-client.mrpack").write_bytes(b"mrpack")
+        self.git("init", "-q", "-b", "main")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "départ")
+        self.git("remote", "add", "origin", str(self.remote))
+        self.git("push", "-q", "origin", "HEAD:main")
+        self.script = base / "etape.sh"
+        self.script.write_text("set -e\n" + run_block(ROOT / ".github" / "workflows" / "publish-packs.yml", self.STEP))
+        self.runner = base / "runner"
+        self.runner.mkdir()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def git(self, *args, out=False):
+        r = subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "-c", "commit.gpgsign=false", *args], cwd=self.repo, check=True, capture_output=True, text=True)
+        return r.stdout.strip() if out else None
+
+    def run_step(self):
+        env = {"PATH": "/usr/bin:/bin", "HOME": str(self.runner), "RUNNER_TEMP": str(self.runner),
+               "GITHUB_STEP_SUMMARY": str(self.runner / "resume.md"), "GITHUB_REF_NAME": "main", "LANG": "C.UTF-8"}
+        return subprocess.run(["bash", str(self.script)], cwd=self.repo, env=env, capture_output=True, text=True,
+                              timeout=60)
+
+    def test_meme_contenu_le_pack_publie_est_garde(self):
+        head = self.git("rev-parse", "HEAD", out=True)
+        make_zip(self.repo / "dist" / "leqg-server-pack.zip", pack_txt(
+            BASE + ["Pack construit le 01/12/2026 à 09:30 (heure de Zurich) depuis le commit 1234abc"] + SHAS))
+        r = self.run_step()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Rien de nouveau", r.stdout)
+        self.assertEqual((self.repo / "dist" / "leqg-server-pack.zip").read_bytes(), self.published)
+        self.assertEqual(self.git("rev-parse", "HEAD", out=True), head)   # aucun commit
+
+    def test_contenu_change_le_pack_est_publie(self):
+        make_zip(self.repo / "dist" / "leqg-server-pack.zip", pack_txt(
+            BASE + ["Pack construit le 01/12/2026 à 09:30 (heure de Zurich) depuis le commit 1234abc"]
+            + SHAS[:-1] + ["b" * 64 + "  plugins/LEQG.jar"]))
+        r = self.run_step()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.git("log", "-1", "--format=%s", out=True), "Publication des packs (plugin 1.0.0)")
+        self.assertEqual(self.git("rev-parse", "HEAD", out=True),
+                         subprocess.run(["git", "rev-parse", "main"], cwd=self.remote, capture_output=True, text=True,
+                                        check=True).stdout.strip())   # poussé sur la branche
+        self.assertIn("Pack construit le 01/12/2026", (self.runner / "resume.md").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()
