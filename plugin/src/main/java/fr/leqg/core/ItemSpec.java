@@ -135,10 +135,81 @@ public final class ItemSpec {
         return meta instanceof Damageable d && d.hasDamage() && d.getDamage() > 0;
     }
 
-    /** Nombre d'objets correspondants dans l'inventaire de stockage (36 cases, hors armure/main gauche). */
+    /**
+     * Les cases où l'on cherche ce qu'un joueur apporte : les 36 cases de l'inventaire (barre d'action comprise),
+     * puis la main secondaire en dernier. Jamais les cases d'armure : on ne déshabille personne.
+     */
+    public static ItemStack[] carriedSlots(PlayerInventory inv) {
+        ItemStack[] storage = inv.getStorageContents();
+        ItemStack[] all = java.util.Arrays.copyOf(storage, storage.length + 1);
+        all[storage.length] = inv.getItemInOffHand();
+        return all;
+    }
+
+    /**
+     * Combien prendre dans chaque case (logique pure) : les cases sont vidées dans l'ordre, seulement celles
+     * qu'on a le droit de prendre, jusqu'à {@code max} objets en tout. La main secondaire est la dernière case
+     * de {@link #carriedSlots} : ce qu'on tient en main n'est entamé qu'en dernier.
+     *
+     * @param amounts  nombre d'objets dans chaque case
+     * @param takeable true si la case peut être prise
+     * @return objets à prendre dans chaque case (même longueur que {@code amounts})
+     */
+    public static int[] takePlan(int[] amounts, boolean[] takeable, int max) {
+        int[] plan = new int[amounts.length];
+        int left = Math.max(0, max);
+        for (int i = 0; i < amounts.length && left > 0; i++) {
+            if (i < takeable.length && takeable[i] && amounts[i] > 0) {
+                plan[i] = Math.min(amounts[i], left);
+                left -= plan[i];
+            }
+        }
+        return plan;
+    }
+
+    /**
+     * Retire de l'inventaire les objets prévus par {@code plan} (cases de {@link #carriedSlots}) : l'inventaire
+     * de stockage est réécrit d'un coup, la main secondaire avec {@code setItemInOffHand}.
+     *
+     * @return quantité retirée
+     */
+    public static int applyTakePlan(PlayerInventory inv, ItemStack[] slots, int[] plan) {
+        ItemStack[] storage = java.util.Arrays.copyOf(slots, slots.length - 1);
+        int taken = 0;
+        boolean storageChanged = false;
+        for (int i = 0; i < storage.length; i++) {
+            if (plan[i] <= 0) {
+                continue;
+            }
+            taken += plan[i];
+            storageChanged = true;
+            storage[i] = remove(storage[i], plan[i]);
+        }
+        if (storageChanged) {
+            inv.setStorageContents(storage);
+        }
+        int off = slots.length - 1;
+        if (plan[off] > 0) {
+            taken += plan[off];
+            inv.setItemInOffHand(remove(slots[off], plan[off]));
+        }
+        return taken;
+    }
+
+    /** La pile après en avoir retiré {@code n} objets (null si elle est vide). */
+    private static @Nullable ItemStack remove(ItemStack stack, int n) {
+        if (n >= stack.getAmount()) {
+            return null;
+        }
+        ItemStack rest = stack.clone();
+        rest.setAmount(stack.getAmount() - n);
+        return rest;
+    }
+
+    /** Nombre d'objets correspondants sur le joueur : inventaire et main secondaire (jamais l'armure). */
     public int count(PlayerInventory inv) {
         int n = 0;
-        for (ItemStack it : inv.getStorageContents()) {
+        for (ItemStack it : carriedSlots(inv)) {
             if (matches(it)) {
                 n += it.getAmount();
             }
@@ -147,7 +218,7 @@ public final class ItemSpec {
     }
 
     /**
-     * Retire jusqu'à {@code max} objets correspondants de l'inventaire de stockage.
+     * Retire jusqu'à {@code max} objets correspondants : inventaire, puis main secondaire (jamais l'armure).
      *
      * @return quantité réellement retirée
      */
@@ -155,23 +226,14 @@ public final class ItemSpec {
         if (max <= 0) {
             return 0;
         }
-        ItemStack[] contents = inv.getStorageContents();
-        int taken = 0;
-        for (int i = 0; i < contents.length && taken < max; i++) {
-            ItemStack it = contents[i];
-            if (!matches(it)) {
-                continue;
-            }
-            int t = Math.min(it.getAmount(), max - taken);
-            taken += t;
-            if (t >= it.getAmount()) {
-                contents[i] = null;
-            } else {
-                it.setAmount(it.getAmount() - t);
-            }
+        ItemStack[] slots = carriedSlots(inv);
+        int[] amounts = new int[slots.length];
+        boolean[] ok = new boolean[slots.length];
+        for (int i = 0; i < slots.length; i++) {
+            ok[i] = matches(slots[i]);
+            amounts[i] = ok[i] ? slots[i].getAmount() : 0;
         }
-        inv.setStorageContents(contents);
-        return taken;
+        return applyTakePlan(inv, slots, takePlan(amounts, ok, max));
     }
 
     /** Nom affichable (traduit côté client pour un matériau). */

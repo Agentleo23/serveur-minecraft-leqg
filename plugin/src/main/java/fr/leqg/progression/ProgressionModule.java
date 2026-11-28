@@ -872,9 +872,11 @@ public final class ProgressionModule implements Module {
                         Msg.p("n", kept.total()), Msg.p("s", kept.total() >= 2 ? "s" : ""), Msg.p("why", kept.describe()));
             } else {
                 plugin.msg().send(p, onlyLine >= 0
-                        ? "<gray>Tu n'as pas cet objet sur toi. <dark_gray>(Il doit être dans ton inventaire, pas dans un coffre ni un sac.)"
+                        ? "<gray>Tu n'as pas cet objet sur toi. <dark_gray>(Il doit être dans ton inventaire ou dans ta main "
+                        + "secondaire, pas dans un coffre ni un sac.)"
                         : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(Les objets doivent être dans ton "
-                        + "inventaire. Le Cœur ne prend jamais tes objets usés, enchantés, renommés ou précieux : ils restent à toi.)");
+                        + "inventaire ou dans ta main secondaire. Le Cœur ne prend jamais tes objets usés, enchantés, renommés "
+                        + "ou précieux : ils restent à toi.)");
             }
             p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
             return 0;
@@ -939,10 +941,10 @@ public final class ProgressionModule implements Module {
         return sb.isEmpty() ? "—" : sb.toString();
     }
 
-    /** « OAK_LOG ×12, IRON_PICKAXE ×1 (usé) … » : le contenu de l'inventaire (pour le débogage). */
+    /** « OAK_LOG ×12, IRON_PICKAXE ×1 (usé) … » : l'inventaire et la main secondaire (pour le débogage). */
     private static String inventorySummary(org.bukkit.inventory.PlayerInventory inv) {
         Map<String, Integer> counts = new java.util.TreeMap<>();
-        for (ItemStack it : inv.getStorageContents()) {
+        for (ItemStack it : ItemSpec.carriedSlots(inv)) {
             if (it == null || it.isEmpty()) {
                 continue;
             }
@@ -996,7 +998,7 @@ public final class ProgressionModule implements Module {
         return v == DepositRules.Verdict.TAKE ? DepositRules.Verdict.OTHER : v;
     }
 
-    /** Objets de l'inventaire de stockage que le Cœur accepterait pour cette ligne (« Sur toi : N »). */
+    /** Objets sur le joueur (inventaire et main secondaire) que le Cœur accepterait pour cette ligne (« Sur toi : N »). */
     int countOffrable(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
         return scan(inv, spec, null);
     }
@@ -1008,10 +1010,13 @@ public final class ProgressionModule implements Module {
         return t;
     }
 
-    /** Compte les objets offrables pour la ligne et, si {@code kept} n'est pas null, ceux gardés exprès. */
+    /**
+     * Compte les objets offrables pour la ligne et, si {@code kept} n'est pas null, ceux gardés exprès. On regarde
+     * l'inventaire et la main secondaire (torches, nourriture…), jamais l'armure portée.
+     */
     private static int scan(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, @Nullable DepositRules.Tally kept) {
         int n = 0;
-        for (ItemStack it : inv.getStorageContents()) {
+        for (ItemStack it : ItemSpec.carriedSlots(inv)) {
             DepositRules.Verdict v = verdictOf(it, spec);
             if (v == DepositRules.Verdict.TAKE) {
                 n += it.getAmount();
@@ -1022,30 +1027,22 @@ public final class ProgressionModule implements Module {
         return n;
     }
 
-    /** Comme {@link ItemSpec#take}, sans jamais prendre ce que {@link DepositRules} protège. */
+    /**
+     * Comme {@link ItemSpec#take} (inventaire, puis main secondaire), sans jamais prendre ce que {@link DepositRules}
+     * protège : les mêmes règles valent pour l'objet tenu dans la main secondaire.
+     */
     private static int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max) {
         if (max <= 0) {
             return 0;
         }
-        ItemStack[] contents = inv.getStorageContents();
-        int taken = 0;
-        for (int i = 0; i < contents.length && taken < max; i++) {
-            ItemStack it = contents[i];
-            if (verdictOf(it, spec) != DepositRules.Verdict.TAKE) {
-                continue;
-            }
-            int t = Math.min(it.getAmount(), max - taken);
-            taken += t;
-            if (t >= it.getAmount()) {
-                contents[i] = null;
-            } else {
-                it.setAmount(it.getAmount() - t);
-            }
+        ItemStack[] slots = ItemSpec.carriedSlots(inv);
+        int[] amounts = new int[slots.length];
+        boolean[] ok = new boolean[slots.length];
+        for (int i = 0; i < slots.length; i++) {
+            ok[i] = verdictOf(slots[i], spec) == DepositRules.Verdict.TAKE;
+            amounts[i] = ok[i] ? slots[i].getAmount() : 0;
         }
-        if (taken > 0) {
-            inv.setStorageContents(contents);
-        }
-        return taken;
+        return ItemSpec.applyTakePlan(inv, slots, ItemSpec.takePlan(amounts, ok, max));
     }
 
     /**
