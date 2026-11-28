@@ -26,8 +26,8 @@ donne des **Lueurs** (monnaie d'équipe partagée). **1 Lueur = 1 chunk libéré
 
 Victoire = Dragon de l'End tué → la Brume se dissipe (monde entier libre), feu d'artifice, Hall des héros.
 
-Durée visée : 4 à 6 semaines à 5-6 joueurs, 3-4 soirs/semaine (~30-40 h). Pas de farm pénible :
-quantités modestes et variées, mises en commun, ajustées au nombre de joueurs actifs.
+Durée visée : 4 à 5 semaines à 5-6 joueurs, 3-4 soirs/semaine (~30-38 h, voir `docs/CONCEPT.md` §4). Pas de
+corvée : quantités modestes et variées, mises en commun, ajustées au nombre de joueurs actifs.
 
 ## 1. Environnement de dev
 
@@ -68,7 +68,7 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
    Exception : chaque module peut ajouter des méthodes PUBLIQUES à SA propre classe `XxxModule`.
 5. Objets spéciaux LEQG : toujours `Keys.markCustom(item)` (jamais acceptés en offrande/ingrédient).
    Entités gérées : PDC `Keys.ENTITY_ROLE` (String) pour les retrouver/nettoyer (ex. "pnj:oracle", "affichage:coeur").
-6. Config : chaque module a son/ses fichier(s) YAML dans `src/main/resources/` (commentés en français),
+6. Config : chaque module a son ou ses fichiers YAML dans `src/main/resources/` (commentés en français),
    chargés via `plugin.loadModuleConfig("xxx.yml")`. État persistant : `Module.load/save(ConfigurationSection)`
    (section `modules.<id>` de data.yml) + `plugin.state().markDirty()` après modification.
 7. Robustesse : un fichier de config erroné ne doit pas faire planter (log WARNING en français + valeur par défaut).
@@ -102,6 +102,9 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
   (module chat, seul à écrire par `player.sendActionBar`) attend la fin de la réservation. Aucun module n'a rien à
   faire de plus : avertissements de la Brume, quêtes, Nuit de Brume, coffres, protection, radio restent lisibles.
 - `ItemSpec` : "OAK_LOG", "#logs", "@nourriture", suffixe "|Nom affiché" ; `matches`, `count`, `take`, `displayName`, `icon`.
+  `count` et `take` regardent les 36 cases de l'inventaire puis la main secondaire (`carriedSlots`), jamais
+  l'armure ; `takePlan` (logique pure) répartit le prélèvement, `applyTakePlan` le réécrit (`setStorageContents`,
+  `setItemInOffHand`).
   Les objets « personnels » (`ItemSpec.isPersonal` : usés, enchantés ou renommés) ne correspondent JAMAIS : « Déposer »
   n'avale pas la pioche avec laquelle on mine.
 - Robustesse (noyau) : `plugin.loadModuleConfig(f)` ne lève jamais d'exception — fichier absent → recréé ; erreur de
@@ -150,30 +153,40 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    l'air au-dessus (≈10 blocs), fondations jusqu'au sol, plateforme jolie (pierre taillée, mousse, variations),
    4 piliers + lanternes, Sceau décoratif 5×5, socle + Cœur (bloc `CRYING_OBSIDIAN` conseillé),
    bancs/décor léger. Puis `state.setSanctuary(...)`, spawn du monde = `sanctuary.spawn()`, gamerule
-   `RESPAWN_RADIUS`=0, `PLAYERS_SLEEPING_PERCENTAGE` (config, défaut 34), et `brume().unlockSquare(centre, rayon 1, null, START)`.
+   `RESPAWN_RADIUS`=0, `PLAYERS_SLEEPING_PERCENTAGE` (config `pourcentage-sommeil`, défaut 33 : 1 dormeur jusqu'à
+   3 joueurs, 2 de 4 à 6), et `brume().unlockSquare(centre, rayon 1, null, START)`.
    Commande admin pour reconstruire / déplacer (`/leqg sanctuaire rebuild|ici|tp`).
 2. **Le Cœur** : clic droit sur le bloc → menu (inventaire 54 cases) : offrande en cours (une case par objet avec
-   progression « 12 / 32 » en lore), bouton **Déposer** (prend dans l'inventaire tout ce qui sert, via `ItemSpec.take`),
+   progression « 12 / 32 » en lore), bouton **Déposer** (prend dans l'inventaire, puis dans la main secondaire, tout ce
+   qui sert, jamais l'armure, avec les règles de `DepositRules` ; répartition par `ItemSpec.takePlan`),
    **Carte de la Brume** (`plugin.brumeModule().openMap(p)`), **Classement**, **Journal**, **Relancer l'offrande**
    (nombre limité par offrande, config), infos chapitre + Lueurs. Le dépôt n'est possible qu'au Cœur (≤ 6 blocs).
    Au-dessus du Cœur : `TextDisplay` (titre chapitre + progression de l'offrande, mis à jour) et `ItemDisplay`
    qui tourne lentement (ex. HEART_OF_THE_SEA) ; recréés si absents (rôle PDC). Le bloc du Cœur est indestructible.
    Chaque objet déposé donne des points de contribution (`state.addContribution`).
 3. **Offrandes** (`chapitres.yml`) : par chapitre : nom, sous-titre, textes d'intro (pour titres/chat), pages de
-   journal, `offrandes` (nombre à remplir avant le rite), `lueurs-par-offrande`, `pool` d'objets
+   journal, `offrandes` (nombre à remplir avant le Rite), `lueurs-par-offrande`, `pool` d'objets
    (ItemSpec + quantité de base + poids), nombre d'objets par offrande (`objets-par-offrande`, 2 à 3 dans le
-   `chapitres.yml` livré), `rite` (liste fixe) + `recompense-rite`
-   (Lueurs + objets éventuels). Quantité finale = base × `state.effectiveCostMultiplier()` arrondie (≥1, et ≤ 64×? raisonnable).
-   Génération sans doublon dans une même offrande. Remplir une offrande → Lueurs, son, message à tous,
-   `RequestCompleteEvent`, nouvelle offrande (ou le rite quand le quota est atteint). Rite rempli → chapitre suivant.
-   Chapitre 5 : pas de rite ; offrandes « bonus » illimitées (6 Lueurs) ; objectif affiché : vaincre le Dragon.
+   `chapitres.yml` livré), `rite` (`objets` : liste fixe ; `recompense` : Lueurs + objets éventuels).
+   Quantité finale = base × `state.effectiveCostMultiplier()` ± `variation` (15 %, pas pour un Rite), arrondie
+   joliment (`roundNice`, ≥ 1), plafonnée par le `max` de l'entrée, sinon par `quantite-max` (192) ; une entrée
+   `fixe` de Rite garde sa quantité. Génération sans doublon dans une même offrande. Une entrée de pool marquée
+   `selon-biome: oui` (objet qui dépend d'un biome, d'une structure ou d'Orvin) n'est jamais tirée, ni à la
+   relance, dans les `reglages.offrandes.premieres-sans-biome` (2) premières offrandes du chapitre 1. Remplir une
+   offrande → Lueurs, son, message à tous, `RequestCompleteEvent`, nouvelle offrande (ou le Rite quand le quota est
+   atteint). Rite rempli → chapitre suivant.
+   Chapitre 5 : pas de Rite ; offrandes « bonus » illimitées (6 Lueurs) ; objectif affiché : vaincre le Dragon.
    Contenu à écrire avec soin (équilibrage : une offrande ≈ 10-20 min de jeu à plusieurs au chapitre concerné,
    jamais 64 fois le même objet rare ; ch.1 bois/pierre/nourriture/laine/cuir ; ch.2 fer/charbon/cuivre/outils ;
-   ch.3 or/redstone/lapis/diamant/obsidienne (rite : de quoi faire un portail du Nether + diamants) ;
-   ch.4 bâtons de blaze, verrues du Nether, quartz, perles de l'Ender, etc. ; rite ch.4 : ce qu'il faut
+   ch.3 or/redstone/lapis/diamant/obsidienne (Rite : de quoi faire un portail du Nether + diamants) ;
+   ch.4 bâtons de blaze, verrues du Nether, quartz, perles de l'Ender, etc. ; Rite ch.4 : ce qu'il faut
    pour les yeux de l'Ender). Utiliser des tags (#logs, #wool, #planks...) pour éviter la loterie des biomes.
 4. **Chapitres** : `advanceChapter()` (public) : titres à tous, sons, lore dans le chat, récompense,
    `state.setChapterRaw(n)`, puis `ChapterChangeEvent(old, new, silent=false)`. Admin : `/leqg chapitre <n>` (silencieux possible).
+   Tout premier passage d'un joueur au chapitre 1 (sans victoire) : il reçoit les lignes d'`intro` du chapitre 1, à
+   60 ticks d'écart, après l'accueil (70 ticks). Tout premier passage en cours de partie : sa part des Rites déjà
+   accomplis (chapitres précédents, les quatre après la victoire) passe par les récompenses en attente et lui est
+   remise 100 ticks après son arrivée.
    Chapitre 5 : ouvrir le Sceau : 12 `END_PORTAL_FRAME` (orientés vers l'intérieur, sans œil) sur le pourtour 5×5
    sans les coins, intérieur 3×3 = AIR au niveau floorY, fond floorY-1 solide (ex. obsidienne). (Aussi à l'activation
    du module si chapitre ≥ 5 et cadres absents.) La protection du Sanctuaire DOIT autoriser la pose d'yeux de l'Ender
@@ -228,10 +241,16 @@ Fichiers : `brume/**`, `src/main/resources/brume.yml`, tests `src/test/java/fr/l
    centrée en (0,0), taille = max(config, 2×max(|x|,|z|) de la forteresse la plus proche de (0,0) + marge) plafonnée,
    via `locateNearestStructure(..., Structure.FORTRESS, ...)` ; agrandie à chaque `RequestCompleteEvent` du chapitre 4+.
    Taille mémorisée dans les données du module. Retour du Nether vers une zone de Brume → règle du point 1.
+   Le verrou et la bordure changent tout de suite ; l'annonce d'ouverture (`nether-ouvert`) attend la fin du récit
+   du chapitre (`Narration.chapterNarrationEnd` + 1 s, Rite compris), avant les réactions des Gardiens. Elle est
+   abandonnée si la partie change entre-temps (remise à zéro, victoire, Brume dissipée, autre chapitre).
 8. **Victoire / Brume désactivée** : plus aucune restriction ni particule ; bordure du Nether retirée (taille max).
-9. Admin `/leqg brume <info|on|off|liberer [rayon]|verrouiller|frontiere>` (liberer = chunk(s) autour de soi, cause ADMIN).
+   Remise à zéro en attente (`isResetPending()`) : la Brume est suspendue, ce n'est pas une Brume dissipée. Nether
+   scellé, bordure gardée, carte fermée jusqu'au redémarrage.
+9. Admin `/leqg brume <info|on|off|liberer [rayon]|verrouiller|frontiere|nether [info|recalculer|agrandir <blocs>]>`
+   (liberer = le chunk où l'on est et ceux du rayon donné, cause ADMIN ; en console : `liberer <cx> <cz> [rayon]`).
 
-## 7. Module MONDE (`fr.leqg.monde`) — PNJ, quêtes, marchand, coffres de Brume, Nuits de Brume
+## 7. Module MONDE (`fr.leqg.monde`) — PNJ, quêtes, marchand, Coffres de Brume, Nuits de Brume
 
 Fichiers : `monde/**`, `src/main/resources/{pnj.yml,quetes.yml,marchand.yml,coffres.yml,evenements.yml}`,
 tests `src/test/java/fr/leqg/monde/**`.
@@ -242,13 +261,17 @@ tests `src/test/java/fr/leqg/monde/**`.
    doublons supprimés. Bram n'apparaît qu'au chapitre ≥ 2 ; Orvin seulement pendant ses visites.
    Clic droit → dialogue dans le chat (lignes avec petit délai, options cliquables via `ClickEvent.callback` :
    « Parler », « Quête », « Histoire »). Elya raconte le chapitre courant et donne des indices (textes `pnj.yml`,
-   par chapitre). Réactions aux grands moments (`ChapterChangeEvent`, `VictoryEvent`).
+   par chapitre). Réactions aux grands moments (`ChapterChangeEvent`, `VictoryEvent`). Le clic droit sur un Gardien
+   n'utilise pas l'objet en main (même tick ou le suivant : `NpcManager.sameClick`). Après la victoire, la clé
+   « victoire » d'une rubrique de `pnj.yml` remplace toutes ses autres répliques.
 2. **Quêtes** (`quetes.yml`) : chaque PNJ (Sila, Bram, Elya éventuellement) propose UNE quête active à la fois tirée de
    son pool (filtré par chapitre min). Types : `livrer` (objets ItemSpec, rendus au PNJ), `chasser` (tuer N mobs de
    types donnés), `miner` (casser N blocs de types donnés — ignorer les blocs posés par des joueurs si simple :
    métadonnée/PDC de chunk ou liste récente), `explorer` (un joueur entre dans un biome de la liste), `coffres`
-   (ouvrir N coffres de Brume), `pecher` (N prises). Progression **commune à l'équipe**. Récompenses : Lueurs,
+   (ouvrir N Coffres de Brume), `pecher` (N prises). Progression **commune à l'équipe**. Récompenses : Lueurs,
    objets, XP, contribution. Annonce à tous, nouvelle quête ensuite. Commande `/quetes` (liste + progression).
+   Un bloc posé par un joueur reste suivi quand un piston le déplace. `apres-victoire: false` : quête plus proposée
+   après la victoire (et remplacée si elle est en cours).
 3. **Orvin le marchand ambulant** (`marchand.yml`) : à partir du chapitre 2, à l'aube (temps du monde), avec une
    probabilité (défaut 50 %), apparaît au Sanctuaire jusqu'au crépuscule ; annonce à tous. Échanges via
    `Bukkit.createMerchant` (`MerchantRecipe`), offre tirée au hasard dans une liste par chapitre (pousses de toutes
@@ -261,11 +284,16 @@ tests `src/test/java/fr/leqg/monde/**`.
    ouverture : annonce, progression de quête `coffres`, et chance de contenir une **Page perdue d'Aldric**
    (livre écrit spécial, `Keys.markCustom`, pages 1→10 dans l'ordre de découverte, textes dans `pnj.yml` ou
    `coffres.yml`). Les 10 pages trouvées → récompense spéciale + annonce.
-5. **Nuit de Brume** (`evenements.yml`) : à la tombée de la nuit, à partir du chapitre 2, probabilité (défaut 15 %),
-   pas deux nuits de suite : titre à tous, monstres plus résistants (+50 % de vie), butin et XP doublés pour les
-   monstres tués pendant la nuit, et à l'aube, si l'équipe a tué au moins N monstres : récompense (Lueurs).
-   `isNuitDeBrume()` public. Admin : `/leqg evenement nuit|stop`.
-6. Admin : `/leqg pnj respawn|liste`, `/leqg quete <pnj> passer|info`, `/leqg coffre ici` (fait apparaître un coffre).
+5. **Nuit de Brume** (`evenements.yml`) : un tirage par soir, à la tombée de la nuit — ou au premier coucher s'il
+   vient avant (lit dès le crépuscule, ou de jour sous l'orage) —, à partir du chapitre 2, probabilité (défaut 15 %),
+   pas deux nuits de suite, jamais après la victoire : titre à tous, monstres plus résistants (+50 % de vie, retirés
+   à l'aube, y compris au rechargement d'un chunk), butin et XP doublés pour les monstres tués pendant la nuit, et à
+   l'aube de son jour, si l'équipe a tué au moins N monstres : récompense (Lueurs). Le cycle du jour suit le temps
+   absolu du monde : une nuit sautée au lit dès le crépuscule donne quand même l'aube (visite d'Orvin).
+   `isNuitDeBrume()` public. Admin : `/leqg evenement nuit|stop|info` (`nuit` refusé après la victoire).
+6. Admin : `/leqg pnj respawn|liste`, `/leqg quete <pnj> info|passer|terminer|definir <id>`, `/leqg quete liste [pnj]`,
+   `/leqg coffre ici` (fait apparaître un coffre aux pieds de l'admin), `/leqg marchand venir|partir|info`,
+   `/leqg evenement nuit|stop|info`.
 
 ## 8. Module CHAT (`fr.leqg.social`, hors `voice`) — chat de proximité, écoute, filtre, mute
 
@@ -278,23 +306,32 @@ Fichiers : `social/*.java` (et sous-packages hors `voice`), `src/main/resources/
    Format via `event.renderer(...)` : `[Proche]` / `[Global]` + nom + message (couleurs sobres).
 2. **Écoute admin** : les joueurs en mode écoute (`plugin.spy()`) reçoivent AUSSI les messages hors de portée, avec un
    préfixe distinct (« 👂 [Écoute] (123 m) Pseudo » ). En mode cible, seulement ceux de la cible.
-   Messages privés vanilla (`/msg`, `/tell`, `/w`, `/me`, `/teammsg`) : copiés aux admins en écoute
-   (`PlayerCommandPreprocessEvent`, lecture seule).
+   Messages privés vanilla (`/msg`, `/tell`, `/w`, `/teammsg`, `/tm`) : copiés aux admins en écoute
+   (`PlayerCommandPreprocessEvent`, lecture seule) ; `/me`, que tout le monde lit déjà, est filtré et bloqué si le
+   joueur est muet, mais pas copié (`chat.yml` > `commandes-privees`).
 3. **`/ecoute`** (permission `leqg.ecoute`) : `/ecoute` bascule tout le serveur ↔ désactivé ; `/ecoute <joueur>` = cible ;
-   `/ecoute off`. Message clair de l'état. Indicateur en action bar pour les admins en écoute, toutes les ~1 s :
+   `/ecoute off`. Message clair de l'état. Indicateur en action bar pour les admins en écoute, vérifié toutes les
+   5 ticks (un orateur qui commence ou s'arrête s'affiche aussitôt) et rafraîchi toutes les `periode-ticks` (40) :
    « 🎧 Écoute : tout le serveur » + « 🎙 Pseudo1, Pseudo2 » (joueurs qui parlent au micro :
    `plugin.voice().currentSpeakers()`). Le mode écoute couvre aussi le vocal (lu par le module voice via `SpyService`).
+   La confirmation ne promet le vocal qu'à un admin qui l'entend (`ChatModule.spyVoice` : sans le mod, mod non
+   connecté, vocal indisponible ou `ecoute.active: false` dans `voix.yml` → note « seul le chat écrit… »).
 4. **Filtre d'insultes** (`chat.yml`, liste éditable de mots/expressions FR courants, sans faux positifs évidents) :
    normalisation (minuscules, accents retirés, leetspeak 0→o 1→i 3→e 4→a 5→s 7→t @→a $→s, lettres répétées réduites,
    séparateurs . _ - retirés à l'intérieur des mots), comparaison par mot entier/expression. Action configurable :
    `censurer` (remplacer par ***) ou `bloquer`. Alerte aux joueurs `leqg.moderation` + log console avec le message
    original. Tests unitaires sur la normalisation et les faux positifs.
-5. **`/mute <joueur> [minutes] [raison]`**, **`/unmute <joueur>`** (permission `leqg.moderation`) via `plugin.mutes()` :
-   bloque chat ET vocal. Message au joueur concerné. `/mute` sans durée = permanent.
+   Chat signé (production) : quand le texte livré n'est pas mot pour mot celui que le joueur a tapé (censure, préfixe
+   `!` retiré ; `ChatInput.canStaySigned`), l'événement est annulé et la ligne part en messages du serveur (lecteurs,
+   admins en écoute, console) ; sinon Paper enverrait le message signé d'origine, que le client montre (marque
+   « Message modifié par le serveur », option « Tchat sécurisé »).
+5. **`/mute <joueur> [durée] [raison]`** (alias `/muet`), **`/unmute <joueur>`** (alias `/demute`) (permission
+   `leqg.moderation`) via `plugin.mutes()` : bloque chat ET vocal. Message au joueur concerné. Durée : `10` (minutes),
+   `30m`, `2h`, `1j`, `1h30`, un an au plus (`Durations`) ; sans durée, `0` ou `perm` = permanent.
 6. **Transparence** (obligatoire) : à chaque connexion, message (config) : « 🎙 Vocal de proximité actif (mod Simple
-   Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. Rien n'est enregistré de ce qui se
-   dit au micro ; le chat écrit reste dans le journal du serveur. » + lien guide. (Le chat et les commandes, `/msg`
-   compris, sont écrits dans `logs/latest.log` comme sur tout serveur : ne jamais promettre que « rien » n'est gardé.)
+   Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. Le vocal n'est jamais enregistré ;
+   le chat écrit reste dans le journal du serveur. » + lien guide. (Le chat et les commandes, `/msg` compris, sont
+   écrits dans `logs/latest.log` comme sur tout serveur : ne jamais promettre que « rien » n'est gardé.)
 7. Messages de connexion/déconnexion sobres et dans le thème (optionnel, config).
 
 ## 9. Module VOICE (`fr.leqg.social.voice`) — Simple Voice Chat : radio, écoute admin, mute vocal
@@ -323,12 +360,14 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 4. **Objet radio « Talkie-walkie »** : matériau de base sans action au clic droit (ex. `ECHO_SHARD` ou autre, à justifier),
    nom + lore (fréquence, ON/OFF), lueur, PDC (radio, allumée, fréquence), `Keys.markCustom`. Recette façonnée
    (ex. paratonnerre en antenne + fer + redstone + cuivre). Clic droit = allumer/éteindre ; accroupi + clic droit =
-   menu de fréquence (1–99 : −10 −1 +1 +10, préréglages) ; `/radio [on|off|freq <n>|info]` ; admin `/radio donner [joueur]`.
+   menu de fréquence (1–99 : −10 −1 +1 +10, préréglages) ; `/radio [on|off|freq <n>|menu|info]` (alias `/talkie`) ;
+   admin `/radio donner [joueur] [fréquence]`.
    Empêcher l'utilisation comme ingrédient vanilla.
 5. **Détection du mod** : ~15 s après la connexion, si le joueur n'a pas le mod vocal (`VoicechatConnection.isInstalled()`
    faux ou pas de connexion) → message aimable + lien du guide (config `lien-guide`). `hasVoiceMod(Player)` public.
-6. `isAvailable()`, `currentSpeakers()` publics (déjà en stub). Admin `/leqg voix info` (état SVC, joueurs connectés au vocal,
-   radios actives, codecs).
+6. `isAvailable()`, `currentSpeakers()` publics (déjà en stub), ainsi que `isVoiceConnected(Player)` (même délai de
+   détection que `hasVoiceMod`) et `isSpyVoiceEnabled()` (`ecoute.active`), lus par `ChatModule.spyVoice` pour
+   `/ecoute`. Admin `/leqg voix info` (état SVC, joueurs connectés au vocal, radios actives, codecs).
 
 ## 10. Déploiement (ops) — voir `docs/DEPLOIEMENT-JELASTIC.md`
 

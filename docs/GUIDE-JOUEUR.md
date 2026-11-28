@@ -45,15 +45,15 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 
 1. **Clic droit sur le Cœur** : le menu montre l'**offrande** demandée (une liste d'objets). Tout le monde peut
    déposer et la progression est commune.
-   - **Déposer** prend dans ton inventaire tout ce qui sert. Clique sur un objet de la liste pour ne déposer
-     que celui-là. Il faut être à moins de 6 blocs du Cœur.
+   - **Déposer** prend dans ton inventaire, puis dans ta main secondaire, tout ce qui sert (jamais ton armure).
+     Clique sur un objet de la liste pour ne déposer que celui-là. Il faut être à moins de 6 blocs du Cœur.
    - Le Cœur ne prend **jamais** un objet **usé, enchanté ou renommé** : ta pioche préférée reste avec toi. Pour
      offrir un outil, il doit être neuf. Pour une ligne « au choix » (par exemple « Nourriture »), il garde aussi
      tes objets précieux (pommes dorées, carottes dorées, totem…) : ils ne partent que si l'offrande les demande
      nommément.
    - **Relancer** remplace les objets que personne n'a commencés (2 fois par offrande, double-clic pour
      confirmer). Les objets déjà entamés restent. C'est utile si un objet est introuvable dans votre coin (sable,
-     canne à sucre, spéléothèmes…).
+     canne à sucre, spéléothèmes…). Les deux premières offrandes de la partie n'en demandent pas.
    - `/coeur` montre l'offrande de loin (lecture seule).
 2. Une offrande remplie donne des **Lueurs ✦** à toute l'équipe.
 3. **1 Lueur = 1 chunk (16 × 16 blocs) libéré.** Vous choisissez ensemble où agrandir le territoire :
@@ -63,7 +63,8 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas, mais qui ne
    demande que des objets qu'on peut toujours obtenir. Il ouvre le chapitre suivant, et chaque offrande rapporte
    alors encore plus de Lueurs. Chaque Rite donne aussi des objets à **chaque joueur**, même absent (il les reçoit
-   à sa prochaine connexion). Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser,
+   à sa prochaine connexion). Un ami qui arrive en cours de partie reçoit, à sa toute première connexion, sa part
+   des Rites déjà accomplis. Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser,
    et il ne disparaît pas.
 
 | Chapitre | Ce qui change |
@@ -109,12 +110,15 @@ seulement près de lui).
 - **Coffres de Brume** : en libérant des chunks, il arrive qu'un coffre apparaisse (des particules l'indiquent).
 - **Pages perdues d'Aldric** : 10 pages du journal du dernier Éveillé, cachées dans ces coffres. Toutes les
   trouver rapporte une récompense.
+- **Dormir** : il suffit qu'un tiers des joueurs présents dorment pour passer la nuit (un seul jusqu'à 3 joueurs,
+  deux de 4 à 6).
 - **Nuits de Brume** (dès le chapitre 2) : certaines nuits, les monstres sont plus coriaces, mais ils lâchent deux
-  fois plus de butin et d'XP. Impossible de dormir pour sauter ces nuits-là. Si l'équipe a abattu assez de monstres,
-  l'aube apporte une récompense.
-- **Tombes** : à ta mort, ton stuff et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé. Elle ne
-  disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si tu as
-  dormi dedans. Les messages des tombes suivent la langue de ton jeu.
+  fois plus de butin et d'XP. Tout se décide à la tombée de la nuit, ou dès que quelqu'un se couche au crépuscule :
+  impossible de dormir pour sauter ces nuits-là. Si l'équipe a abattu assez de monstres, l'aube apporte une
+  récompense. Après la victoire, il n'y en a plus.
+- **Tombes** : à ta mort, ton équipement et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé.
+  Elle ne disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si
+  tu as dormi dedans. Les messages des tombes suivent la langue de ton jeu.
 
 ## 3. 📻 Le talkie-walkie
 
@@ -141,8 +145,8 @@ connexion :
 
 - Par défaut, ton message n'est lu que par les joueurs **proches**, à moins de 48 blocs (chat de proximité).
 - Pour parler à **tout le monde** : commence ton message par `!` (ex. `!quelqu'un a du fer ?`) ou utilise `/g <message>`.
-- Si tu as activé « Tchat sécurisé » dans les options du tchat, les messages s'affichent sans les étiquettes
-  [Proche] / [Global]. Ce n'est pas grave.
+- Laisse désactivée l'option « Tchat sécurisé » (Options... → Tchat... ; elle l'est par défaut) : si tu l'actives,
+  les messages des joueurs proches s'affichent sans le nom de celui qui parle.
 
 ## 5. Commandes utiles
 

@@ -13,7 +13,7 @@ l'End**. La partie dure **4 à 5 semaines** à raison de quelques soirées par s
 Les principes de départ :
 - **Coopératif** : la progression est commune. Tout le monde dépose au même Cœur, les Lueurs et les quêtes sont
   partagées, et on décide ensemble où agrandir le territoire.
-- **Pas de farm pénible** : des demandes variées et en quantités modestes, mises en commun et ajustées au nombre de
+- **Pas de corvée** : des demandes variées et en quantités modestes, mises en commun et ajustées au nombre de
   joueurs. Un objet introuvable dans votre coin se **relance**.
 - **Vanilla** : aucun mod de contenu. Seul le mod Simple Voice Chat est demandé, pour le vocal. Tout le reste est
   un plugin côté serveur.
@@ -33,10 +33,11 @@ Les principes de départ :
 ```
 
 - **Le Cœur** demande une **offrande** : 2 ou 3 objets tirés au hasard dans la liste du chapitre (bûches, fer,
-  nourriture, lanternes, diamants…). Chacun dépose ce qu'il a ; la progression est commune.
+  nourriture, lanternes, diamants…). Chacun dépose ce qu'il a ; la progression est commune. Les deux premières
+  offrandes du chapitre I ne demandent rien qui dépende du biome de départ (verre, canne à sucre, fleurs…).
 - Une offrande remplie donne des **Lueurs** à l'équipe. **1 Lueur = 1 chunk libéré**, au choix, sur la carte de la
   Brume (`/brume`) ou en visant la Brume (`/lueur`). Le biome d'une case est indiqué avant de la libérer.
-- **Relancer** : 2 fois par offrande, on peut retirer les objets que personne n'a commencés. Si votre coin n'a ni
+- **Relancer** : 2 fois par offrande, on peut remplacer les objets que personne n'a commencés. Si votre coin n'a ni
   sable ni canne à sucre, ce n'est pas bloquant.
 - Après un nombre fixe d'offrandes vient le **Rite**, une offrande fixe et un peu plus grosse qui ouvre le
   chapitre suivant. Un Rite ne se relance pas, mais il ne demande que des objets qu'on peut toujours obtenir.
@@ -66,6 +67,7 @@ Il n'y a pas de fort à chercher : le portail est au Sanctuaire. Les offrandes b
 6 Lueurs chacune, pour ceux qui veulent encore explorer avant le combat.
 
 Les récompenses d'un Rite sont données à **chaque joueur**, même absent : il les reçoit à sa prochaine connexion.
+Un joueur qui arrive en cours de partie reçoit une fois, à sa première connexion, la part des Rites déjà accomplis.
 
 ### Le territoire au fil de la partie
 
@@ -96,7 +98,8 @@ L'admin peut tout rendre plus facile ou plus dur avec `/leqg cout <valeur>` (par
 ### Rien d'impossible
 - Les objets de chaque chapitre ont été vérifiés un par un. Chacun s'obtient toujours dans le territoire, ou
   dépend du biome mais peut alors être relancé, acheté à Orvin ou trouvé dans un Coffre de Brume. Les objets qui
-  dépendent du biome pèsent au plus un quart des tirages d'un chapitre.
+  dépendent du biome pèsent au plus un quart des tirages d'un chapitre. Ils ne sont jamais demandés dans les deux
+  premières offrandes du chapitre I.
 - Les Rites ne demandent que des objets toujours obtenables (ceux du Nether seulement à partir du chapitre IV).
   Des tests automatiques le vérifient à chaque modification.
 - Les quêtes ne sont proposées que si elles sont faisables : une quête qui demande une mine abandonnée ou des
@@ -105,9 +108,10 @@ L'admin peut tout rendre plus facile ou plus dur avec `/leqg cout <valeur>` (par
   chaque offrande remplie à partir du chapitre IV.
 
 ### Ce qui protège les objets des joueurs
-« Déposer » ne prend jamais un objet **usé, enchanté ou renommé**, ni un talkie-walkie. Pour une ligne « au choix »
-(par exemple « Nourriture »), il garde aussi les objets précieux comme les pommes dorées, les carottes dorées ou
-un totem. Ils ne sont acceptés que si l'offrande les demande nommément.
+« Déposer » cherche dans l'inventaire puis dans la main secondaire, jamais dans l'armure portée. Il ne prend jamais
+un objet **usé, enchanté ou renommé**, ni un talkie-walkie. Pour une ligne « au choix » (par exemple
+« Nourriture »), il garde aussi les objets précieux comme les pommes dorées, les carottes dorées ou un totem. Ils ne
+sont acceptés que si l'offrande les demande nommément.
 
 ### La durée visée
 Estimations à 5-6 joueurs, en temps de jeu actif sur les objectifs :
@@ -120,7 +124,7 @@ Estimations à 5-6 joueurs, en temps de jeu actif sur les objectifs :
 | IV. Les Terres Brûlées | 6 h 30 à 7 h 30 |
 | V. L'Œil | environ 3 h |
 
-Cela fait **22 à 27 h d'objectifs**, soit 30 à 38 h de jeu réel en comptant la construction et l'exploration
+Cela fait **22 à 26 h d'objectifs**, soit 30 à 38 h de jeu réel en comptant la construction et l'exploration
 libre : **4 à 5 semaines** à 3-4 soirées par semaine. En solo (×0,45), compter environ 40 h d'objectifs.
 Ce sont des estimations calculées à partir des quantités et des vitesses de récolte, pas des mesures sur une
 vraie partie. Si le rythme ne convient pas, l'admin ajuste avec `/leqg cout`.
@@ -136,10 +140,12 @@ vraie partie. Si le rythme ne convient pas, l'admin ajuste avec `/leqg cout`.
 - **Les Coffres de Brume** apparaissent parfois quand on libère un chunk. Ils cachent du butin et les **10 Pages
   perdues d'Aldric**, le journal du dernier Éveillé. Les trouver toutes rapporte une récompense.
 - **Les Nuits de Brume** (dès le chapitre II) : certaines nuits, les monstres sont plus coriaces mais lâchent deux
-  fois plus de butin et d'XP. Si l'équipe en bat assez, l'aube apporte une récompense.
+  fois plus de butin et d'XP. Le tirage se fait à la tombée de la nuit, ou au premier coucher du soir : on ne peut
+  pas y échapper en dormant tôt. Si l'équipe en bat assez, l'aube apporte une récompense. Plus aucune après la
+  victoire.
 - **Le Sanctuaire est un refuge** : les monstres n'y attaquent pas les joueurs, sauf si on les provoque. On peut
   réapparaître la nuit sans se faire tuer aussitôt.
-- **Les tombes** gardent le stuff et l'XP à l'endroit de la mort, sans limite de temps.
+- **Les tombes** gardent l'équipement et l'XP à l'endroit de la mort, sans limite de temps.
 
 ## 6. L'histoire
 
@@ -156,7 +162,8 @@ caché les « Flammes captives » (les blazes). Les perles de l'Ender sont les �
 les clés du **Sceau** : au chapitre V, il s'ouvre sur l'ancien portail du Sanctuaire.
 
 Quand le Dragon tombe, la Brume se dissipe pour de bon, Valbrume renaît et les noms des Éveillés de LEQG sont
-gravés au Sanctuaire.
+gravés au Sanctuaire. Les Gardiens et Orvin parlent alors de la Brume au passé, et les quêtes de préparatifs
+laissent la place à d'autres.
 
 ## 7. La communication
 
