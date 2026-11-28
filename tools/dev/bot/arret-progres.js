@@ -18,9 +18,10 @@
 //   retour  : les mêmes bots se reconnectent : progrès toujours acquis (RCON) et rien d'annoncé de nouveau (chat du bot
 //             et nouveau server.log).
 //   reload  : Progres1 gagne « Diamants ! », puis « leqg reload » avec voix.yml inchangé, puis avec la recette du
-//             talkie changée (C: COPPER_INGOT → GOLD_INGOT dans <dossier>/plugins/LEQG/voix.yml), puis voix.yml remis
-//             d'origine : le progrès tient après chaque rechargement, et le talkie se fabrique à l'établi avec la
-//             recette en place (pas avec l'autre).
+//             talkie changée (P: "#minecraft:planks" → P: OAK_PLANKS dans <dossier>/plugins/LEQG/voix.yml : la planche
+//             de chêne seulement), puis voix.yml remis d'origine : le progrès tient après chaque rechargement, et le
+//             talkie se fabrique à l'établi avec la recette en place (un bâton au-dessus d'une planche de sapin avec
+//             le tag, de chêne seulement avec OAK_PLANKS).
 //   graves  : Progres1 gagne « Diamants ! », puis « graves reload » (rechargement de GravesX) : le progrès tient ; et
 //             aucune recette de jeton de tombe (8 lingots d'or + 1 émeraude ne donnent rien).
 // Dernière ligne : « VERDICT : OK (n/n) » ou « VERDICT : ÉCHEC (k/n) » (code de sortie 0 / 1).
@@ -174,11 +175,12 @@ async function craftResult(bot, r, grid) {
   }
 }
 
-const TALKIE = (c) => [null, 'lightning_rod', null, 'iron_ingot', 'redstone', 'iron_ingot', 'iron_ingot', c, 'iron_ingot'];
+// le talkie-walkie : un bâton (case 2) au-dessus d'une planche (case 5)
+const TALKIE = (planche) => [null, 'stick', null, null, planche, null, null, null, null];
 const JETON = ['gold_ingot', 'gold_ingot', 'gold_ingot', 'gold_ingot', 'emerald', 'gold_ingot', 'gold_ingot', 'gold_ingot', 'gold_ingot'];
 
 async function giveTalkieParts(r, name) {
-  for (const it of ['lightning_rod 1', 'iron_ingot 4', 'redstone 1', 'copper_ingot 1', 'gold_ingot 1']) {
+  for (const it of ['stick 2', 'spruce_planks 2', 'oak_planks 2']) {
     await r.cmd(`give ${name} minecraft:${it}`);
   }
   await sleep(600);
@@ -281,22 +283,23 @@ async function phaseReload() {
     await r.cmd('leqg reload');
     await sleep(1500);
     check(await hasAdvancement(r, name, DIAMANT), `après « leqg reload » (voix.yml inchangé) : ${DIAMANT} toujours acquis`);
-    let c = await craftResult(bot, r, TALKIE('copper_ingot'));
-    check(c.result === 'echo_shard', 'le talkie se fabrique (recette d\'origine, cuivre)', JSON.stringify(c));
+    let c = await craftResult(bot, r, TALKIE('spruce_planks'));
+    check(c.result === 'echo_shard', 'le talkie se fabrique (recette d\'origine : bâton sur planche de sapin)', JSON.stringify(c));
 
-    // 2) recette changée : cuivre → or
-    if (!/^(\s*C:\s*)COPPER_INGOT/m.test(original)) {
-      check(false, 'voix.yml : ligne « C: COPPER_INGOT » trouvée');
+    // 2) recette changée : toutes les planches → planche de chêne seulement
+    const TAG_LINE = /^(\s*P:\s*)"#minecraft:planks"/m;
+    if (!TAG_LINE.test(original)) {
+      check(false, 'voix.yml : ligne « P: "#minecraft:planks" » trouvée');
     } else {
-      fs.writeFileSync(voix, original.replace(/^(\s*C:\s*)COPPER_INGOT/m, '$1GOLD_INGOT'));
-      console.log('→ leqg reload (recette changée : C = GOLD_INGOT)');
+      fs.writeFileSync(voix, original.replace(TAG_LINE, '$1OAK_PLANKS'));
+      console.log('→ leqg reload (recette changée : P = OAK_PLANKS)');
       await r.cmd('leqg reload');
       await sleep(1500);
       check(await hasAdvancement(r, name, DIAMANT), `après « leqg reload » (recette changée) : ${DIAMANT} toujours acquis`);
-      c = await craftResult(bot, r, TALKIE('gold_ingot'));
-      check(c.result === 'echo_shard', 'nouvelle recette (or) : le talkie se fabrique', JSON.stringify(c));
-      c = await craftResult(bot, r, TALKIE('copper_ingot'));
-      check(c.result !== 'echo_shard' && !c.error, 'ancienne recette (cuivre) : plus de talkie', JSON.stringify(c));
+      c = await craftResult(bot, r, TALKIE('oak_planks'));
+      check(c.result === 'echo_shard', 'nouvelle recette (chêne) : le talkie se fabrique', JSON.stringify(c));
+      c = await craftResult(bot, r, TALKIE('spruce_planks'));
+      check(c.result !== 'echo_shard' && !c.error, 'nouvelle recette : plus de talkie avec du sapin', JSON.stringify(c));
     }
   } finally {
     // 3) voix.yml d'origine
@@ -306,8 +309,8 @@ async function phaseReload() {
   await r.cmd('leqg reload');
   await sleep(1500);
   check(await hasAdvancement(r, name, DIAMANT), `après « leqg reload » (voix.yml d'origine) : ${DIAMANT} toujours acquis`);
-  const c = await craftResult(bot, r, TALKIE('copper_ingot'));
-  check(c.result === 'echo_shard', 'recette d\'origine revenue (cuivre)', JSON.stringify(c));
+  const c = await craftResult(bot, r, TALKIE('spruce_planks'));
+  check(c.result === 'echo_shard', 'recette d\'origine revenue (sapin de nouveau accepté)', JSON.stringify(c));
   const diag = await r.cmd('leqg diag voice');
   check(/Recette du talkie-walkie enregistrée/.test(diag), '« leqg diag voice » : recette enregistrée', diag.split('\n').filter((l) => /Recette/.test(l)).join(' ') || diag.slice(0, 200));
   console.log('JOURNAL (rechargements) :');

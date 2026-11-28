@@ -10,6 +10,7 @@
 | `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> [n=5]` | Boucle « démarrer → modifier l'état en continu (mute / unmute d'un joueur déjà venu, « Fantome », qu'un bot fait passer au premier tour) → `kill -9` au hasard » (n fois) puis vérifie que `data.yml` et `data.yml.bak` restent lisibles (version, joueurs, muets, modules) et que l'état se recharge. |
 | `robustesse-config.py <dossier>/plugins/LEQG <sauver\|syntaxe\|types\|supprimer\|restaurer>` | Abîme volontairement les 4 fichiers YAML (config.yml, survie.yml, chat.yml, voix.yml : erreur de syntaxe, mauvais types / hors limites, suppression) pour vérifier les avertissements et les valeurs par défaut. |
 | `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
+| `recettes-conflits.py [--voix <voix.yml>] <source>...` | Vérifie qu'**aucune autre recette de l'établi** ne se fabrique avec la grille du talkie-walkie (celle de `voix.yml`, par défaut celle du plugin) : recettes et tags d'objets lus dans le jar du serveur et dans les datapacks (voir « Recettes » plus bas). Code 0 : aucun conflit ; 1 : conflit ou recette à vérifier à la main ; 2 : rien lu. Il faut PyYAML. |
 | `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
 
 Scénarios de bots (dans `tools/dev/bot/`, lancés avec `node`). Ceux qui s'appuient sur `bot-lib.js` lisent `PORT`
@@ -40,7 +41,7 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
 - **Noyau**
   - `noyau-commandes.js` (`PORT`, `RCON`, `BOT`) : `/lq` et `/leqg aide` d'un joueur sans permission (« Tu n'as pas
     la permission. » et ses commandes `/hud, /g, /radio`), aide complète pour un op sans les sous-commandes de La Brume,
-    `leqg reset` inconnue, `leqg info` (édition Survie 2.0.0, sans chapitre ni Lueurs), `leqg diag xyz` et
+    `leqg reset` inconnue, `leqg info` (édition Survie 2.0.1, sans chapitre ni Lueurs), `leqg diag xyz` et
     `leqg diag brume` (« Section inconnue »), `leqg diag survie`, en jeu et par RCON.
   - `noyau-securite.js` (`PORT`, `RCON`, `SERVER_DIR=<dossier>` ; serveur démarré avec data.yml ET data.yml.bak
     abîmés) : console « LEQG prêt, en MODE SÉCURITÉ », joueur non op refusé (maintenance), op admis et averti, ni accueil
@@ -52,7 +53,7 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
   - `noyau-mises-a-jour.js <phase>` (`PORT`, `RCON`, `SERVER_DIR=<dossier>`, `STATE=<fichier>` ; phases dans l'ordre de
     l'en-tête, qui dit quand arrêter ou relancer le serveur : `ancien`, `modifier`, `apres`, `redemarrage`, `adopter`,
     `jar <plugin.jar> <sortie.jar>`, `modifier2`, `nouvelle`) : mise à jour d'un serveur « La Brume » (le LEQG.jar
-    1.0.0 de `dist/leqg-server-pack.zip` au commit 7af751c) vers la 2.0.0 : config.yml et chat.yml jamais modifiés
+    1.0.0 de `dist/leqg-server-pack.zip` au commit 7af751c) vers la 2.0.x : config.yml et chat.yml jamais modifiés
     mis à jour (copies dans `anciens/`), survie.yml créé et suivi, voix.yml modifié intact avec ⚠ « version plus
     récente » et son modèle, fichiers de La Brume gardés tels quels avec une ligne ℹ, data.yml copié dès le démarrage
     dans `data.yml.la-brume-<date>` puis réécrit au format 2 (joueurs et mute repris), « Bon retour au QG » ; rien de
@@ -80,8 +81,13 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     deux radios allumées.
   - `social-probe.js <port> <rcon> [secondes=6]` : ce que reçoit un admin en `/ecoute` pendant quelques secondes.
   - `voice-radio.js <port> <rcon> [avec-svc|sans-svc]` : talkie-walkie (menu, préréglage « Le QG » sur le canal 7,
-    recette, jamais ingrédient ; `avec-svc` vérifie aussi le rappel du mod manquant ; `sans-svc` : radio muette mais
-    utilisable).
+    jamais ingrédient ; `avec-svc` vérifie aussi le rappel du mod manquant ; `sans-svc` : radio muette mais
+    utilisable). Recette : un bâton au-dessus d'une planche dans la grille 2 × 2 de l'inventaire (sapin, puis chêne
+    dans l'autre colonne) et à l'établi (chêne, puis sapin en bas à gauche) ; rien avec un bâton à côté d'une planche
+    ni avec une planche au-dessus d'un bâton ; recettes vanilla intactes (épée et pelle en bois, bâtons, torches —
+    aussi dans l'inventaire —, pancartes, crochets) ; la recette en français dans `/radio`, `leqg voix info`,
+    `leqg diag voice`, et pour un joueur sans talkie-walkie (« Fabrique-le dans ton inventaire ou à l'établi : un
+    bâton au-dessus d'une planche de n'importe quel bois… »).
   - `voice-e2e.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : vrai vocal (voir
     l'astuce 5).
   - `voice-persist.js <port>` : après un redémarrage, le talkie-walkie garde son état (`/radio info`).
@@ -109,7 +115,7 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     mesure la mémoire). Les deux s'arrêtent avec « mot de passe RCON refusé » si le mot de passe est faux.
   - `arret-progres.js <port> <rcon> <dossier-serveur> arret|retour|reload|graves` (banc `--prod` ; `DEUX=1` : deux
     bots ; redémarrer le serveur entre `arret` et `retour`) : les progrès (advancements) gagnés juste avant `stop`,
-    `leqg reload` (voix.yml inchangé, puis recette du talkie changée) ou `graves reload` sont gardés. Le script vérifie
+    `leqg reload` (voix.yml inchangé, puis recette du talkie changée : `P: OAK_PLANKS` au lieu du tag des planches) ou `graves reload` sont gardés. Le script vérifie
     le fichier de progrès après l'arrêt, qu'aucun progrès n'est annoncé de nouveau à la connexion suivante, l'au revoir
     de LEQG en français à l'arrêt, le talkie fabriqué avec la recette en place, et l'absence de recette de jeton de
     tombe. `graves reload` écrit dans la console « Error unloading IntegrationManager via unload():
@@ -221,7 +227,34 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   de LEQG est arrêtée », `leqg aide` les liste à part). La console dit « LEQG prêt, en MODE SÉCURITÉ… » au démarrage.
 - **Ancien serveur « La Brume »** : `noyau-mises-a-jour.js` (voir plus haut) et `GameStateTest` (data.yml de La Brume
   reconnu), `DiagSubcommandsTest` (fichiers de La Brume restés là : une ligne ℹ, jamais supprimés),
-  `ConfigUpdatesTest` (liste figée des versions publiées : chat.yml, config.yml, voix.yml).
+  `ConfigUpdatesTest` (versions publiées : chat.yml, config.yml, voix.yml d'avant le suivi, survie.yml et voix.yml
+  de la 2.0.0 ; la vraie mise à jour 2.0.0 → 2.0.1 de voix.yml et survie.yml, avec et sans fichier de suivi, sur les
+  copies de `plugin/src/test/resources/publies/2.0.0/`).
+- **Mise à jour 2.0.0 → 2.0.1 (comme sur Minestrator, guide § 14)** : un dossier où l'on décompresse le pack 2.0.0
+  (`git show aef9b1f:dist/leqg-server-pack.zip`), les trois datapacks dans `world/datapacks/`, puis
+  `start-test-server.sh <dossier> … <copie du LEQG.jar 2.0.0> --prod` (sans `--fresh` ; le jar passé en argument
+  doit être une copie hors de `<dossier>/plugins`, que le script vide) : LEQG 2.0.0 crée ses fichiers et les note
+  dans `suivi-des-modeles.txt`, un bot passe ; arrêt. Puis, serveur arrêté : le `LEQG.jar` et le `leqg-pack.txt` du
+  nouveau pack (`scripts/build-pack.sh --skip-build --output <fichier.zip>`), et `max_voice_distance=16.0` /
+  `whisper_distance=4.0` dans `plugins/voicechat/voicechat-server.properties` ; redémarrage avec le nouveau jar. À
+  vérifier : « voix.yml mis à jour avec la nouvelle version du plugin… » et la même ligne pour survie.yml dans la
+  console, les anciennes versions dans `plugins/LEQG/anciens/` (identiques octet pour octet à celles de la 2.0.0), le
+  suivi à jour, « LEQG 2.0.1 prêt », « Serveur vocal prêt : … (voix 16 blocs, chuchotement 4 blocs) »,
+  `leqg diag` « Tout est en ordre ✔ » (avec deux lignes ℹ « … mis à jour … » dans la partie « Fichiers de
+  configuration »), le bot revient (« Bon retour au QG ») et fabrique le talkie avec la nouvelle recette, plus avec
+  l'ancienne.
+- **Recettes** : le talkie-walkie ne doit prendre la place d'aucune recette de Minecraft ni des datapacks du monde.
+  Après un premier démarrage du banc (Paper a écrit son jar dans `versions/`) :
+  `python3 -I tools/dev/recettes-conflits.py <dossier>/versions/26.3/paper-26.3.jar <dossier>/world/datapacks`
+  (ou, sans serveur, le jar de Mojang du cache : `mojang-cache/mojang_26.3.jar`, dont le jar interne est lu, plus les
+  zips des datapacks). Il lit chaque recette de l'établi et chaque tag d'objets, et compare la grille du talkie (celle
+  de `voix.yml`, ou `--voix <fichier>`) à chaque recette, à l'endroit et en miroir (voir l'en-tête du script). Vérifié
+  le 28/11/2026 avec la recette de la 2.0.1 (un bâton au-dessus d'une planche) : Paper 26.3 build 264 + Tectonic
+  3.0.29, Dungeons and Taverns 6.2.0 et Towns and Towers 26.3 → 1282 recettes de l'établi examinées, aucun conflit
+  (les 34 recettes de la même taille, 1 × 2 — torche, levier, bâtons, torche de redstone… —, ont toutes une case
+  incompatible). `scripts/tests/test_recettes_conflits.py` vérifie que le script trouve bien les conflits (recette
+  façonnée, en miroir, sans forme, transmutation, recette spéciale à vérifier). En jeu : `voice-radio.js` (épée et
+  pelle en bois, bâtons, torches, pancartes, crochets toujours fabriqués).
 - **Sauvegarde et restauration (scripts du pack)** : `python3 -m unittest discover -s scripts/tests -v` lance les
   vrais `server/pack/leqg-sauvegarde.sh` et `leqg-restauration.sh` sur un faux `/data` (variable `LEQG_DATA`,
   réservée aux tests), avec un faux `rcon-cli` et un faux « java » qui réécrit `data.yml` toutes les 20 ms

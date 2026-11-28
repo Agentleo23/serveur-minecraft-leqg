@@ -5,7 +5,7 @@
 ## 0. Vue d'ensemble
 
 Serveur Minecraft **Java 26.3**, logiciel **Paper 26.3** (builds 263 et 264 testés), **Java 25**.
-Un seul plugin maison : **LEQG** 2.0.0, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
+Un seul plugin maison : **LEQG** 2.0.1, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
 des plugins tiers : **Simple Voice Chat** (`voicechat`, 2.6.27, API `de.maxhenkel.voicechat:voicechat-api:2.6.27`) et
 **GravesX** (tombes), et ce qu'installe le pack serveur (voir `docs/DEPLOIEMENT-MINESTRATOR.md`).
 Les joueurs installent seulement Fabric + le mod Simple Voice Chat (client) : le reste du jeu est vanilla.
@@ -28,7 +28,7 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 ## 1. Environnement de dev
 
 - JDK 25 : `/opt/jdk25` → `export JAVA_HOME=/opt/jdk25 PATH=/opt/jdk25/bin:$PATH`
-- Build : `cd plugin && mvn -q -B package` (hors ligne : `-o`) → `plugin/target/LEQG-2.0.0.jar` (tests JUnit 5 inclus).
+- Build : `cd plugin && mvn -q -B package` (hors ligne : `-o`) → `plugin/target/LEQG-2.0.1.jar` (tests JUnit 5 inclus).
 - API : `paper-api 26.3.build.263-stable` (Adventure **5.2.0**), `voicechat-api 2.6.27`. Pour vérifier une API :
   jars dans `~/.m2/repository/...` → `javap -cp <jar> <classe>`.
 - Banc de test : voir `TESTING.md` (même dossier).
@@ -91,7 +91,7 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 
 - `LeqgPlugin` : accès `msg()`, `state()`, `spy()`, `mutes()`, `debug()`, `adminCommand()`, `configFiles()`, modules
   `survie()`, `chat()`, `voice()`, `loadModuleConfig()`. Ordre d'activation : survie → chat → voice. Un module en
-  erreur n'empêche pas les autres. Fin du démarrage : « LEQG 2.0.0 prêt (édition Survie) — modules actifs : survie,
+  erreur n'empêche pas les autres. Fin du démarrage : « LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie,
   chat, voice. »
 - `GameState` (data.yml, **format 2**) : joueurs connus (`joueurs.<uuid>.nom`, `.vu` : `touchPlayer`, `nameOf`,
   `knownPlayerCount`), mutes (`mutes`, gérés par `MuteService`), sections `modules.<id>`. Écriture atomique + forcée
@@ -227,9 +227,19 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
    radios allumées sur F (même monde si `inter-dimension: false`), avec l'effet radio (décodage Opus, passe-bande
    300–3400 Hz, saturation, souffle, ré-encodage) et des bips d'ouverture/fermeture ; `currentSpeakers()`.
 4. **Talkie-walkie** : `ECHO_SHARD` (aucune action au clic droit), nom + lore (« Une voix qui porte loin. »), reflet
-   quand allumé, PDC, `Keys.markCustom`, jamais ingrédient vanilla. Recette façonnée (paratonnerre, fer, redstone,
-   cuivre). Clic droit = allumer/éteindre ; accroupi + clic droit = menu de fréquence (1–99, préréglages dont
-   « Le QG » sur le canal 7) ; `/radio [on|off|freq <n>|menu|info]` (alias `/talkie`) ; admin `/radio donner`.
+   quand allumé, PDC, `Keys.markCustom`, jamais ingrédient vanilla. Recette façonnée de 2 cases (depuis la 2.0.1) :
+   un bâton au-dessus d'une planche de n'importe quel bois (`forme: ["B", "P"]`, `B: STICK`,
+   `P: "#minecraft:planks"`), dans la grille 2 × 2 de l'inventaire comme à l'établi, n'importe où dans la grille.
+   Ingrédient = un objet (`STICK`, l'ancienne syntaxe) ou un tag d'objets (`#espace:chemin`, résolu par
+   `Bukkit.getTag(REGISTRY_ITEMS, …)` en `RecipeChoice.MaterialChoice` au moment de poser la recette), écrit une seule
+   façon (`VoiceConfig.normalizeIngredient`) ; validation pure (`VoiceConfig.validateRecipe` : tag mal écrit, lettre
+   sans ingrédient, par exemple un tag sans guillemets mangé par YAML), puis Bukkit (`VoiceModule.unknownIngredient` :
+   objet ou tag inconnu) → recette par défaut et ⚠. `RecipeText` la raconte en français pour `/radio`, `leqg diag
+   voice` et `leqg voix info`. Aucune recette vanilla 26.3 ni des trois datapacks ne prend cette grille
+   (`tools/dev/recettes-conflits.py`). Clic droit = allumer/éteindre ; accroupi + clic droit = menu de fréquence
+   (1–99, préréglages dont « Le QG » sur le canal 7) ; `/radio [on|off|freq <n>|menu|info]` (alias `/talkie`) ;
+   admin `/radio donner`. Portée du vocal (Simple Voice Chat, `voicechat-server.properties` du pack) : 16 blocs,
+   chuchotement 4 ; la radio, elle, n'a pas de limite (`radio.portee: 0`).
 5. **Détection du mod** : ~15 s après la connexion, message aimable + lien du guide si le joueur n'a pas le mod.
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.

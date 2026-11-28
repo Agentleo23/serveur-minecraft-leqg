@@ -4,12 +4,13 @@ Serveur Minecraft de la communauté **LEQG** (« le QG ») : une survie Minecraf
 5 à 6 joueurs, dans un monde plus beau et plein de choses à explorer. Les règles restent celles de Minecraft :
 PvP activé, phantoms, Nether et End ouverts dès le début.
 
-Le plugin **LEQG 2.0.0** (ce dépôt) ajoute :
+Le plugin **LEQG 2.0.1** (ce dépôt) ajoute :
 - le **tableau à droite** de l'écran (coordonnées, direction, biome, jour, joueurs en ligne ; `/hud` pour le
   masquer), la liste des joueurs aux couleurs de LEQG, l'accueil à la connexion et le sommeil à 33 % (un tiers des
   joueurs couchés suffit pour passer la nuit) ;
 - le **chat écrit de proximité** (`!` ou `/g` pour écrire à tout le monde, filtre d'insultes, mute) ;
-- le **talkie-walkie**, par-dessus le vocal de proximité de Simple Voice Chat ;
+- le **talkie-walkie** (un bâton posé au-dessus d'une planche, dès les premières minutes), par-dessus le vocal de
+  proximité de Simple Voice Chat (16 blocs) ;
 - tous les **outils d'administration** : `/leqg info`, `/leqg diag`, mode écoute `/ecoute` (annoncé aux joueurs ;
   le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité.
 
@@ -38,7 +39,7 @@ git (commit `7af751c`).
 |---|---|
 | Minecraft Java | 26.3 |
 | Serveur | Paper 26.3 (dernier build ; testé avec les builds 263 et 264), Java 25 |
-| Plugins | LEQG 2.0.0 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
+| Plugins | LEQG 2.0.1 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
 | Datapacks du monde | Tectonic 3.0.29, Dungeons and Taverns 6.2.0, Towns and Towers 26.3 |
 | Joueurs | Minecraft Java 26.3 + Fabric + Simple Voice Chat (pack `dist/LEQG-client.mrpack`) |
 

@@ -41,7 +41,7 @@ const NAME = process.env.BOT || 'Joueur1';
   out = await ask('/leqg reset confirmer');
   check('/leqg reset (op) : sous-commande inconnue', /Sous-commande inconnue : reset\./.test(out), out);
   out = await ask('/leqg info', 2500);
-  check('/leqg info (op) : édition Survie 2.0.0, sans chapitre ni Lueurs', /Édition : LEQG — Survie \(plugin 2\.0\.0\)/.test(out)
+  check('/leqg info (op) : édition Survie 2.0.1, sans chapitre ni Lueurs', /Édition : LEQG — Survie \(plugin 2\.0\.1\)/.test(out)
     && !/Chapitre|Lueurs|Sanctuaire|Brume/.test(out), out);
   rcon(`deop ${NAME}`);
 

@@ -1,4 +1,6 @@
-// Scénario de test du module VOICE (talkie-walkie) avec un bot mineflayer + RCON.
+// Scénario de test du module VOICE (talkie-walkie) avec un bot mineflayer + RCON : menu, commandes, recette (un bâton
+// au-dessus d'une planche, dans la grille 2 × 2 de l'inventaire et à l'établi ; recettes vanilla en bois intactes),
+// jamais ingrédient vanilla, rappel du mod manquant.
 // Usage : node voice-radio.js <port-jeu> <port-rcon> [avec-svc|sans-svc]
 //   avec-svc : vérifie aussi le message « mod manquant » (~15 s après la connexion)
 //   sans-svc : vérifie que tout marche sans Simple Voice Chat (radio muette mais utilisable)
@@ -187,56 +189,113 @@ async function main() {
   bot.chat('/radio info');
   record(!!(await waitMessage(/Canal 42 \(La Grande Question\) — ● allumé/, 2000, mark)), '/radio info décrit le poste');
 
-  // ── 5. fabrication à l'établi ──
+  // ── 5. fabrication : un bâton au-dessus d'une planche, dans l'inventaire (2 × 2) et à l'établi ──
   const p = bot.entity.position.floored();
   await r.cmd(`setblock ${p.x + 1} ${p.y} ${p.z} crafting_table`);
-  await r.cmd(`give ${NAME} lightning_rod 1`);
-  await r.cmd(`give ${NAME} iron_ingot 4`);
-  await r.cmd(`give ${NAME} redstone 1`);
-  await r.cmd(`give ${NAME} copper_ingot 1`);
+  for (const it of ['stick 16', 'spruce_planks 16', 'oak_planks 16', 'coal 2', 'iron_ingot 2']) {
+    await r.cmd(`give ${NAME} ${it}`);
+  }
   await sleep(1000);
+  const radioCount = async () => {
+    const out = await r.cmd(`clear ${NAME} echo_shard 0`);
+    const m = /(\d+)/.exec(out);
+    return m ? parseInt(m[1]) : -1;
+  };
+  // pose un objet de chaque sorte dans les cases demandées (cases de la grille : { case: objet }), lit le résultat
+  const fill = async (win, cells) => {
+    for (const [slot, itemName] of Object.entries(cells)) {
+      const src = findInWindow(win, (it) => it.name === itemName, win.inventoryStart);
+      if (src < 0) throw new Error('objet introuvable : ' + itemName);
+      await bot.clickWindow(src, 0, 0);       // prendre la pile
+      await bot.clickWindow(Number(slot), 1, 0); // en poser un
+      await bot.clickWindow(src, 0, 0);       // reposer le reste
+      await sleep(150);
+    }
+    await sleep(800);
+    const res = win.slots[0];
+    return res ? res.name + (res.count > 1 ? ' x' + res.count : '') : 'rien';
+  };
+  const emptyGrid = async (win, slots) => {
+    for (const s of slots) {
+      if (win.slots[s]) { await bot.clickWindow(s, 0, 1); await sleep(120); } // clic maj : retour dans l'inventaire
+    }
+    await sleep(300);
+  };
+  // a) la grille 2 × 2 de l'inventaire (cases 1 2 / 3 4), sans établi
+  const inv = bot.inventory;
+  try {
+    let res = await fill(inv, { 1: 'stick', 3: 'spruce_planks' });
+    record(res === 'echo_shard', 'inventaire 2 × 2 : bâton au-dessus d\'une planche de sapin → talkie-walkie', res);
+    await bot.clickWindow(0, 0, 1); // clic maj sur le résultat : on le fabrique
+    await sleep(800);
+    res = await fill(inv, { 2: 'stick', 4: 'oak_planks' });
+    record(res === 'echo_shard', 'inventaire 2 × 2, colonne de droite : bâton au-dessus d\'une planche de chêne → talkie-walkie', res);
+    await emptyGrid(inv, [1, 2, 3, 4]);
+    res = await fill(inv, { 1: 'coal', 3: 'stick' });
+    record(res === 'torch x4', 'inventaire 2 × 2 : charbon au-dessus d\'un bâton → 4 torches (vanilla)', res);
+    await emptyGrid(inv, [1, 2, 3, 4]);
+    res = await fill(inv, { 1: 'oak_planks', 3: 'oak_planks' });
+    record(res === 'stick x4', 'inventaire 2 × 2 : planche au-dessus d\'une planche → 4 bâtons (vanilla)', res);
+    await emptyGrid(inv, [1, 2, 3, 4]);
+  } catch (e) {
+    record(false, 'grille de l\'inventaire', e.message);
+  }
+  record(await radioCount() === 2, 'deux talkie-walkies après la fabrication dans l\'inventaire');
+  // b) l'établi (cases 1 2 3 / 4 5 6 / 7 8 9)
   const table = bot.blockAt(p.offset(1, 0, 0));
   record(table && table.name === 'crafting_table', 'établi posé', table ? table.name : 'rien');
   let craftWin = null;
-  if (table) {
+  const atTable = async (cells, take = false) => {
     const wp = new Promise((res) => bot.once('windowOpen', res));
     await bot.lookAt(table.position.offset(0.5, 0.5, 0.5));
-    bot.activateBlock(table);
-    craftWin = await Promise.race([wp, sleep(3000).then(() => null)]);
+    bot.activateBlock(table).catch(() => {});
+    const w = await Promise.race([wp, sleep(3000).then(() => null)]);
+    if (!w) return 'établi pas ouvert';
+    craftWin = w;
+    await sleep(400);
+    try {
+      const res = await fill(w, cells);
+      if (take) { await bot.clickWindow(0, 0, 1); await sleep(800); }
+      return res;
+    } catch (e) {
+      return 'erreur : ' + e.message;
+    } finally {
+      bot.closeWindow(w); // le reste de la grille revient dans l'inventaire
+      await sleep(700);
+    }
+  };
+  if (table) {
+    const cases = [
+      [{ 2: 'stick', 5: 'oak_planks' }, 'echo_shard', 'établi : bâton au-dessus d\'une planche de chêne → talkie-walkie', true],
+      [{ 4: 'stick', 7: 'spruce_planks' }, 'echo_shard', 'établi, en bas à gauche : bâton au-dessus d\'une planche de sapin → talkie-walkie'],
+      [{ 4: 'stick', 5: 'oak_planks' }, 'rien', 'établi : bâton À CÔTÉ d\'une planche → rien'],
+      [{ 2: 'oak_planks', 5: 'stick' }, 'rien', 'établi : planche au-dessus d\'un bâton → rien'],
+      [{ 2: 'oak_planks', 5: 'oak_planks', 8: 'stick' }, 'wooden_sword', 'établi : épée en bois (vanilla)'],
+      [{ 2: 'oak_planks', 5: 'stick', 8: 'stick' }, 'wooden_shovel', 'établi : pelle en bois (vanilla)'],
+      [{ 2: 'spruce_planks', 5: 'spruce_planks' }, 'stick x4', 'établi : 4 bâtons (vanilla)'],
+      [{ 2: 'coal', 5: 'stick' }, 'torch x4', 'établi : 4 torches (vanilla)'],
+      [{ 1: 'oak_planks', 2: 'oak_planks', 3: 'oak_planks', 4: 'oak_planks', 5: 'oak_planks', 6: 'oak_planks', 8: 'stick' },
+        'oak_sign x3', 'établi : 3 pancartes en chêne (vanilla)'],
+      [{ 2: 'iron_ingot', 5: 'stick', 8: 'oak_planks' }, 'tripwire_hook x2', 'établi : fer + bâton + planche → 2 crochets (vanilla)'],
+    ];
+    for (const [cells, want, label, take] of cases) {
+      const res = await atTable(cells, take);
+      record(res === want, label, res);
+    }
   }
   record(!!craftWin, 'établi ouvert');
-  if (craftWin) {
-    await sleep(500);
-    // forme " P " / "FRF" / "FCF" → cases 1..9
-    const placeOne = async (itemName, gridSlot) => {
-      const src = findInWindow(craftWin, (it) => it.name === itemName, craftWin.inventoryStart);
-      if (src < 0) throw new Error('objet introuvable : ' + itemName);
-      await bot.clickWindow(src, 0, 0);   // prendre la pile
-      await bot.clickWindow(gridSlot, 1, 0); // en poser une
-      await bot.clickWindow(src, 0, 0);   // reposer le reste
-      await sleep(150);
-    };
-    try {
-      await placeOne('lightning_rod', 2);
-      await placeOne('iron_ingot', 4);
-      await placeOne('redstone', 5);
-      await placeOne('iron_ingot', 6);
-      await placeOne('iron_ingot', 7);
-      await placeOne('copper_ingot', 8);
-      await placeOne('iron_ingot', 9);
-      await sleep(800);
-      const res = craftWin.slots[0];
-      record(res && res.name === 'echo_shard', 'recette : le résultat est un talkie-walkie', res ? res.name : 'vide');
-      await bot.clickWindow(0, 0, 1); // clic maj sur le résultat
-      await sleep(800);
-    } catch (e) {
-      record(false, 'remplissage de la grille', e.message);
-    }
-    bot.closeWindow(craftWin);
-    await sleep(800);
-    const radios = await r.cmd(`clear ${NAME} echo_shard 0`);
-    record(/\b2\b/.test(radios), 'deux talkie-walkies dans l\'inventaire après fabrication', radios.trim());
-  }
+  record(await radioCount() === 3, 'trois talkie-walkies après la fabrication à l\'établi');
+  // c) la recette racontée aux joueurs et à l'admin
+  mark = messages.length;
+  bot.chat('/radio');
+  record(!!(await waitMessage(/Fabrication : un bâton au-dessus d'une planche de n'importe quel bois, dans ton inventaire ou à l'établi/, 3000, mark)),
+    '/radio : la recette dans l\'aide');
+  const vinfo = await r.cmd('leqg voix info');
+  record(/Recette du talkie-walkie : un bâton au-dessus d'une planche de n'importe quel bois \(dans l'inventaire ou à l'établi\)/.test(vinfo),
+    '/leqg voix info : la recette en place');
+  const vdiag = await r.cmd('leqg diag voice');
+  record(/Recette du talkie-walkie enregistrée : un bâton au-dessus d'une planche de n'importe quel bois \(dans l'inventaire ou à l'établi\)/.test(vdiag),
+    '/leqg diag voice : la recette en place');
 
   // ── 6. la radio n'est jamais un ingrédient vanilla (boussole de récupération) ──
   await r.cmd(`give ${NAME} echo_shard 8`);
@@ -306,6 +365,14 @@ async function main() {
   } else {
     record(/Simple Voice Chat absent/.test(vi), '/leqg voix info : SVC absent');
   }
+
+  // ── 8. sans talkie-walkie : le joueur apprend la recette ──
+  await r.cmd(`clear ${NAME} echo_shard`);
+  await sleep(500);
+  mark = messages.length;
+  bot.chat('/radio info');
+  record(!!(await waitMessage(/Tu n'as pas de talkie-walkie sur toi\. Fabrique-le dans ton inventaire ou à l'établi : un bâton au-dessus d'une planche de n'importe quel bois \(voir le livre de recettes\)\./, 3000, mark)),
+    'sans talkie-walkie : « Fabrique-le dans ton inventaire ou à l\'établi : un bâton au-dessus d\'une planche… »');
   bot.quit();
   await sleep(500);
   r.close();
@@ -315,4 +382,4 @@ async function main() {
 }
 
 main().catch((e) => { console.log('ERREUR', e); process.exit(3); });
-setTimeout(() => { console.log('TIMEOUT'); process.exit(4); }, 120000);
+setTimeout(() => { console.log('TIMEOUT'); process.exit(4); }, 240000);

@@ -233,6 +233,37 @@ class CheckConfigTests(unittest.TestCase):
             self.assertIn("leqg.env : BROADCAST_RCON_TO_OPS manquant ou invalide", out)
             self.assertIn("✘ 1 problème (", out)    # accord, jamais « problème(s) »
 
+    def test_voice_distance_matches_the_guides(self):
+        """Portée du vocal du pack (16 blocs, chuchotement 4) : la même dans les guides, chuchotement plus court."""
+        def pack(voice, whisper):
+            def change(copy):
+                vc = copy / "server" / "pack" / "plugins" / "voicechat" / "voicechat-server.properties"
+                text = vc.read_text(encoding="utf-8")
+                self.assertIn("\nmax_voice_distance=16.0\n", text)
+                self.assertIn("\nwhisper_distance=4.0\n", text)
+                text = text.replace("\nmax_voice_distance=16.0\n", f"\nmax_voice_distance={voice}\n")
+                vc.write_text(text.replace("\nwhisper_distance=4.0\n", f"\nwhisper_distance={whisper}\n"), encoding="utf-8")
+            return change
+        rc, out = self.run_on_copy(lambda copy: None)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("✔ pack : voix 16 blocs, chuchotement 4 blocs", out)
+        # le pack change, pas les guides : chaque citation périmée est montrée
+        rc, out = self.run_on_copy(pack("24.0", "4.0"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs : portée du vocal différente du pack (24 / 4 blocs)", out)
+        self.assertIn("docs/GUIDE-JOUEUR.md:", out)
+        rc, out = self.run_on_copy(pack("16.0", "20.0"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("le chuchotement plus petit que la voix", out)
+        # un guide qui cite encore l'ancienne portée
+        def old_doc(copy):
+            doc = copy / "docs" / "CONCEPT.md"
+            doc.write_text(doc.read_text(encoding="utf-8") + "\nLe vocal : voix 48 blocs, chuchotement 16 blocs.\n",
+                           encoding="utf-8")
+        rc, out = self.run_on_copy(old_doc)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("« voix 48 blocs, chuchotement 16 blocs »", out)
+
 
 class IconTests(unittest.TestCase):
     def test_render_is_deterministic_and_sized(self):

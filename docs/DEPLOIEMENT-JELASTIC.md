@@ -190,7 +190,7 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    `docker logs`). Tu dois voir, dans l'ordre :
    - `[init] Generic pack(s) are out of date. Re-applying...` puis `Applying generic pack ...` → pack LEQG installé ;
    - `Downloaded /data/plugins/voicechat-bukkit-2.6.27.jar` et `…/GravesX-2026.4.9.3.jar` ;
-   - `[LEQG] LEQG 2.0.0 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
+   - `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
    - `Done (…s)! For help, type "help"` → **le serveur est prêt** ;
    - `[voicechat] Voice chat server started at port 24454` → **le vocal est prêt**.
 
@@ -204,7 +204,7 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    ```
    `leqg-pack.txt` décrit le pack LEQG installé (version du plugin, date et commit de construction, empreintes) ;
    `ls` doit montrer `LEQG.jar`, `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` ; `grep` doit trouver
-   « LEQG 2.0.0 prêt (édition Survie) », « Done » et « Voice chat server started ». (Pour suivre le journal en
+   « LEQG 2.0.1 prêt (édition Survie) », « Done » et « Voice chat server started ». (Pour suivre le journal en
    direct : `tail -f /data/logs/latest.log`, quitter avec Ctrl+C.)
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
 3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Nouveau serveur → l'IP. Tu dois voir le message
@@ -509,7 +509,7 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 |---|---|
 | `server/leqg.env` | Les variables du conteneur (source unique pour Jelastic et Docker Compose). |
 | `server/docker-compose.yml` | Lancement sur un VPS / un PC avec Docker. |
-| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit se pose juste au-dessus de la première (ou à côté, faute de place), la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). Le pack contient aussi les réglages de squaremap (carte web) et de Chunky (pré-génération), sans effet ici : ce chemin n'installe pas ces deux plugins. |
+| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 16 blocs, chuchotement 4 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit se pose juste au-dessus de la première (ou à côté, faute de place), la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). Le pack contient aussi les réglages de squaremap (carte web) et de Chunky (pré-génération), sans effet ici : ce chemin n'installe pas ces deux plugins. |
 | `dist/leqg-server-pack.zip` | Le pack serveur publié (téléchargé par `GENERIC_PACK`). |
 | `dist/LEQG-client.mrpack` | Le pack joueur (Minecraft 26.3 + Fabric Loader + Simple Voice Chat). |
 | `scripts/build.sh` | Compile le plugin (Maven, Java 25). |

@@ -64,6 +64,15 @@ final class VoiceAdminCommand extends Subcommand {
                         Msg.p("d", fmt(b.voiceDistance())), Msg.p("w", fmt(b.whisperDistance())));
             }
         }
+        // la recette vraiment posée (celle par défaut si un ingrédient de voix.yml est inconnu)
+        if (!cfg.recipeEnabled()) {
+            msg.raw(sender, " <gray>Recette du talkie-walkie :</gray> <yellow>désactivée dans voix.yml</yellow>");
+        } else if (module.isRecipeRegistered()) {
+            msg.raw(sender, " <gray>Recette du talkie-walkie : <white><r></white> <dark_gray>(<w>)</dark_gray>",
+                    Msg.p("r", module.recipeText()), Msg.p("w", module.recipePlace(false)));
+        } else {
+            msg.raw(sender, " <red>✘ Recette du talkie-walkie absente</red> <gray>(voir la console au démarrage)");
+        }
 
         // joueurs et état de leur mod (noms et groupes passés en placeholders : jamais interprétés)
         List<Component> lines = new ArrayList<>();

@@ -31,8 +31,8 @@ comme dans Minecraft. Chacun joue à son rythme : le serveur reste allumé, et o
 | L'accueil | Deux lignes de transparence sur le vocal et le chat, puis un message de bienvenue la première fois et « Bon retour au QG » ensuite. |
 | Le sommeil | Un tiers des joueurs couchés suffit : un dormeur jusqu'à 3 joueurs, deux de 4 à 6. |
 | Le chat écrit de proximité | Lu par les joueurs à moins de 48 blocs ; `!` ou `/g` pour écrire à tout le monde ; filtre d'insultes. |
-| Le vocal de proximité | Simple Voice Chat : on entend les joueurs proches, de plus en plus faiblement jusqu'à environ 48 blocs. |
-| Le talkie-walkie | Fabriqué à l'établi, fréquences de 1 à 99 (le canal 7 s'appelle « Le QG »). On parle en le tenant en main ; tous ceux qui ont un talkie-walkie allumé sur la même fréquence entendent, avec un effet radio, même à l'autre bout du monde (mais pas d'une dimension à l'autre). |
+| Le vocal de proximité | Simple Voice Chat : on entend les joueurs proches, de plus en plus faiblement jusqu'à environ 16 blocs (4 blocs en chuchotant). |
+| Le talkie-walkie | Se fabrique dès les premières minutes : un bâton posé au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi. Fréquences de 1 à 99 (le canal 7 s'appelle « Le QG »). On parle en le tenant en main ; tous ceux qui ont un talkie-walkie allumé sur la même fréquence entendent, avec un effet radio, même à l'autre bout du monde (mais pas d'une dimension à l'autre). |
 | Les tombes | Plugin GravesX : l'équipement et l'expérience restent à l'endroit de la mort, sans limite de temps, et une boussole y mène. |
 | La modération | Mode écoute (`/ecoute`), filtre d'insultes, mute du chat et du micro (`/mute`). |
 | L'administration | `/leqg info`, `/leqg diag` (bilan de santé), sauvegarde automatique, mode sécurité si les données du plugin sont abîmées, mise à jour automatique des fichiers de réglages que l'admin n'a pas modifiés, message d'au revoir en français à l'arrêt du serveur. |

@@ -7,7 +7,8 @@ Contrôles :
   • server/leqg.env : format compatible Jelastic / docker --env-file / Compose (NOM=valeur,
     sans guillemets ni commentaire en fin de ligne, sans « $ »), variables indispensables ;
   • server/docker-compose.yml : même image épinglée, ports 25565/TCP et 24454/UDP, volume /data ;
-  • server/pack/ : port du vocal = port publié, enregistrement interdit, pas de données de partie,
+  • server/pack/ : port du vocal = port publié, enregistrement interdit, portée du vocal (chuchotement plus court
+    que la voix, et la même dans les guides de docs/ qui la citent), pas de données de partie,
     scripts de sauvegarde / restauration sans erreur de syntaxe (bash -n), carte web (squaremap : une seule
     ligne « port: », bind 0.0.0.0, en français), pré-génération (Chunky : en français, reprise au redémarrage) ;
   • docs/DEPLOIEMENT-JELASTIC.md : cite la même image et le même port vocal.
@@ -87,6 +88,41 @@ def parse_env(path: Path, r: Report) -> tuple[dict[str, str], str | None]:
             r.error(f"{where} : variable définie deux fois")
         values[key] = value
     return values, image
+
+
+def number(text: str | None) -> float | None:
+    """« 16.0 » → 16.0 ; None si absent ou illisible."""
+    try:
+        return float(text) if text is not None else None
+    except ValueError:
+        return None
+
+
+def fmt(value: float | None) -> str:
+    """16.0 → « 16 », 2.5 → « 2.5 »."""
+    if value is None:
+        return "?"
+    return str(int(value)) if value == int(value) else str(value)
+
+
+# Façons dont les guides citent la portée du vocal (le chat écrit, à 48 blocs, a ses propres mots : « chat »).
+VOICE_IN_DOCS = re.compile(r"voix (\d+(?:[.,]\d+)?) blocs, chuchotement (\d+(?:[.,]\d+)?) blocs")
+VOICE_UP_TO = re.compile(r"jusqu[’']à environ (\d+(?:[.,]\d+)?) blocs")
+
+
+def voice_distances_in_docs(docs: Path, voice: float, whisper: float) -> list[str]:
+    """Citations de la portée du vocal dans docs/**.md qui ne correspondent pas au pack : « fichier:ligne : texte »."""
+    wrong = []
+    for md in sorted(docs.rglob("*.md")):
+        for n, line in enumerate(md.read_text(encoding="utf-8").splitlines(), start=1):
+            where = f"{md.relative_to(docs.parent)}:{n}"
+            for m in VOICE_IN_DOCS.finditer(line):
+                if number(m.group(1).replace(",", ".")) != voice or number(m.group(2).replace(",", ".")) != whisper:
+                    wrong.append(f"{where} « {m.group(0)} »")
+            for m in VOICE_UP_TO.finditer(line):
+                if number(m.group(1).replace(",", ".")) != voice:
+                    wrong.append(f"{where} « {m.group(0)} »")
+    return wrong
 
 
 YAML_KEY = re.compile(r"""^(\s*)(?:"([^"]+)"|'([^']+)'|([^\s#'"-][^#]*?))\s*:(?:\s+(.*?))?\s*$""")
@@ -176,6 +212,17 @@ def main() -> int:
             f"pack : port du vocal = {props.get('port')!r} (24454 attendu, comme dans le compose)")
     r.check(props.get("allow_recording") == "false", "pack : enregistrement du vocal interdit",
             "pack : allow_recording doit valoir false (règlement : le vocal n'est jamais enregistré)")
+    # Portée du vocal : un nombre de blocs, le chuchotement plus court que la voix, et les guides qui la citent
+    # (« voix 16 blocs, chuchotement 4 blocs », « jusqu'à environ 16 blocs ») d'accord avec le pack.
+    voice, whisper = number(props.get("max_voice_distance")), number(props.get("whisper_distance"))
+    if r.check(voice is not None and whisper is not None and 0 < whisper < voice,
+               f"pack : voix {fmt(voice)} blocs, chuchotement {fmt(whisper)} blocs",
+               "pack : max_voice_distance et whisper_distance doivent être des nombres, le chuchotement plus petit"
+               f" que la voix (trouvé : {props.get('max_voice_distance')!r} / {props.get('whisper_distance')!r})"):
+        wrong = voice_distances_in_docs(ROOT / "docs", voice, whisper)
+        r.check(not wrong, f"docs : portée du vocal citée partout comme dans le pack ({fmt(voice)} / {fmt(whisper)} blocs)",
+                "docs : portée du vocal différente du pack (" + fmt(voice) + " / " + fmt(whisper) + " blocs) : "
+                + " ; ".join(wrong))
     # Carte web (squaremap) : une seule ligne « port: » (celle que l'admin remplace par son port dédié), un port
     # valide qui n'est ni celui du jeu ni celui du vocal, joignable de partout, textes en français.
     sq = pack / "plugins" / "squaremap" / "config.yml"

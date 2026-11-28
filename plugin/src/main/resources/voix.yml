@@ -85,20 +85,23 @@ radio:
     # Reflet enchanté : toujours, allumee (seulement quand la radio est allumée) ou jamais
     lueur: allumee
 
-  # Recette à l'établi (elle apparaît dans le livre de recettes de chaque joueur)
+  # Recette du talkie-walkie : un bâton (l'antenne) au-dessus d'une planche de n'importe quel
+  # bois (le boîtier), de quoi en fabriquer un dès les premières minutes. Elle apparaît dans le
+  # livre de recettes de chaque joueur (onglet Équipement). Une forme de 2 × 2 cases au plus se
+  # fabrique aussi dans l'inventaire, sans établi ; elle se pose n'importe où dans la grille.
   recette:
     active: true
     # 1 à 3 lignes de 1 à 3 caractères (espace = case vide)
     forme:
-      - " P "
-      - "FRF"
-      - "FCF"
-    # Une lettre = un objet Minecraft (nom anglais)
+      - "B"
+      - "P"
+    # Une lettre = un objet Minecraft (nom anglais, par exemple IRON_INGOT),
+    # ou un tag d'objets qui commence par # : "#minecraft:planks" (toutes les planches),
+    # "#minecraft:logs" (toutes les bûches). Un tag s'écrit ENTRE GUILLEMETS : sans eux,
+    # le # commence un commentaire et la lettre n'a plus d'ingrédient.
     ingredients:
-      P: LIGHTNING_ROD     # l'antenne
-      F: IRON_INGOT        # le boîtier
-      R: REDSTONE          # l'électronique
-      C: COPPER_INGOT      # le haut-parleur
+      B: STICK                 # l'antenne : un bâton
+      P: "#minecraft:planks"   # le boîtier : une planche de n'importe quel bois
 
 ecoute:
   # Les admins en mode écoute (/ecoute) entendent aussi le vocal (sans écho : seulement ce

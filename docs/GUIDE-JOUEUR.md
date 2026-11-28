@@ -51,8 +51,9 @@ Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Le
   guide de configuration en français : clique sur « Suivant » pour choisir ton micro et le tester.
 - Par défaut, le micro est en **push-to-talk** : maintiens **Verr. Maj** pour parler. Tu peux passer en
   « activation vocale » dans le menu.
-- Dans le jeu, tu entends les joueurs **proches**, jusqu'à environ 48 blocs : plus ils sont loin, moins tu les
-  entends. Pour parler de plus loin, il y a le talkie-walkie (§ 4).
+- Dans le jeu, tu entends les joueurs **proches**, jusqu'à environ 16 blocs (4 blocs quand ils chuchotent) : plus
+  ils sont loin, moins tu les entends. Pour parler de plus loin, il y a le talkie-walkie (§ 4), qui se fabrique dès
+  les premières minutes.
 - Pas de micro ? Tu peux jouer quand même avec le chat écrit.
 - Si tu te connectes sans le mod, le serveur te le rappelle une fois, environ 15 secondes après ton arrivée.
 - **Le vocal n'est jamais enregistré.**
@@ -101,14 +102,14 @@ comment parler à tout le monde.
 
 ### 📻 Le talkie-walkie
 
-Il se fabrique à l'**établi**. La recette est aussi dans le livre de recettes, onglet Équipement, dès ta première
-connexion :
+Il se fabrique dès les premières minutes, avec **un bâton posé au-dessus d'une planche** (de n'importe quel bois :
+chêne, sapin, bouleau…), directement dans la grille de ton **inventaire** (touche **E**) ou à l'établi. La recette
+est aussi dans le livre de recettes, onglet Équipement, dès ta première connexion :
 
-|   | | |
-|---|---|---|
-| | Paratonnerre | |
-| Lingot de fer | Poudre de redstone | Lingot de fer |
-| Lingot de fer | Lingot de cuivre | Lingot de fer |
+| Talkie-walkie |
+|---|
+| Bâton (l'antenne) |
+| Planche, n'importe quel bois (le boîtier) |
 
 - **Clic droit** (talkie-walkie en main) : allumer / éteindre.
 - **Accroupi + clic droit** : choisir la **fréquence**, de 1 à 99. Un talkie-walkie tout neuf est sur la

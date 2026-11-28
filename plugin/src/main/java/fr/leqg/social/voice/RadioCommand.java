@@ -76,6 +76,11 @@ final class RadioCommand extends LeqgCommand {
         msg.raw(sender, " <yellow>Accroupi + clic droit</yellow> <gray>: menu de fréquence");
         msg.raw(sender, " <yellow>/radio on</yellow><gray>, </gray><yellow>/radio off</yellow><gray>, </gray><yellow>/radio freq 7</yellow><gray>, </gray><yellow>/radio menu</yellow>");
         msg.raw(sender, " <dark_gray>En main : tu parles dans le poste. Dans l'inventaire : tu écoutes la fréquence.");
+        String recipe = module.recipeText();
+        if (!recipe.isEmpty()) {
+            msg.raw(sender, " <yellow>Fabrication</yellow> <gray>: <r>, <w>",
+                    Msg.p("r", recipe), Msg.p("w", module.recipePlace(true)));
+        }
         if (sender.hasPermission("leqg.admin")) {
             msg.raw(sender, " <gold>/radio donner [joueur] [fréquence]</gold> <gray>: offrir un talkie-walkie (admin)");
         }
@@ -83,7 +88,14 @@ final class RadioCommand extends LeqgCommand {
 
     private void give(CommandSender sender, String[] args) {
         if (!sender.hasPermission("leqg.admin")) {
-            module.msg().send(sender, "<red>Seuls les admins peuvent faire apparaître des talkie-walkies. Il se fabrique à l'établi !");
+            String recipe = module.recipeText();
+            if (recipe.isEmpty()) {
+                module.msg().send(sender, "<red>Seuls les admins peuvent faire apparaître des talkie-walkies.");
+            } else {
+                module.msg().send(sender, "<red>Seuls les admins peuvent faire apparaître des talkie-walkies.</red>"
+                        + " <gray>Fabrique le tien <w> : <white><r></white>.", Msg.p("w", module.recipePlace(true)),
+                        Msg.p("r", recipe));
+            }
             return;
         }
         Player target;

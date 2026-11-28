@@ -407,8 +407,8 @@ class ConfigUpdatesTest {
                 assertNotNull(in, "fichier du plugin absent : " + f);
             }
         }
-        // la liste figée des packs publiés : seulement les fichiers encore livrés (ceux de « La Brume » en sont retirés)
-        assertEquals(Set.of("chat.yml", "config.yml", "voix.yml"), PublishedConfigs.HASHES.keySet());
+        // les versions des packs publiés : seulement les fichiers encore livrés (ceux de « La Brume » en sont retirés)
+        assertEquals(Set.of("chat.yml", "config.yml", "survie.yml", "voix.yml"), PublishedConfigs.HASHES.keySet());
         for (String f : PublishedConfigs.HASHES.keySet()) {
             assertTrue(shipped.contains(f), "version publiée d'un fichier qui n'est plus livré : " + f);
             for (String h : PublishedConfigs.HASHES.get(f)) {
@@ -422,5 +422,64 @@ class ConfigUpdatesTest {
         // chat.yml du pack 83a521b (message de transparence « Rien n'est enregistré ») : mis à jour sans suivi
         assertTrue(PublishedConfigs.HASHES.get("chat.yml")
                 .contains("eb0a9ac7bef4b0bfb8220cc1c406314bd556b90feefb231234027c119d218653"));
+        // aucune version publiée n'est celle que le plugin livre aujourd'hui (sinon elle serait « à jour » de toute façon)
+        for (String f : PublishedConfigs.HASHES.keySet()) {
+            assertFalse(PublishedConfigs.HASHES.get(f).contains(ConfigUpdates.sha256(shipped(f))), f);
+        }
+    }
+
+    // ── la vraie mise à jour 2.0.0 → 2.0.1 (nouvelle recette du talkie-walkie) ──
+
+    /** Fichier livré par un pack déjà publié, gardé tel quel dans les ressources de test (publies/<version>/). */
+    private static byte[] published(String version, String name) throws Exception {
+        try (InputStream in = ConfigUpdatesTest.class.getClassLoader().getResourceAsStream("publies/" + version + "/" + name)) {
+            assertNotNull(in, "copie de test absente : publies/" + version + "/" + name);
+            return in.readAllBytes();
+        }
+    }
+
+    /** Fichier livré par ce plugin. */
+    private static byte[] shipped(String name) throws Exception {
+        try (InputStream in = ConfigUpdatesTest.class.getClassLoader().getResourceAsStream(name)) {
+            assertNotNull(in, "fichier du plugin absent : " + name);
+            return in.readAllBytes();
+        }
+    }
+
+    @Test
+    void miseAJourDepuisLa200_voixEtSurvieJamaisModifiesSontRemplaces() throws Exception {
+        for (String f : List.of("voix.yml", "survie.yml")) {
+            byte[] old = published("2.0.0", f);
+            byte[] jar = shipped(f);
+            assertFalse(java.util.Arrays.equals(old, jar), f + " : ce plugin en apporte une nouvelle version");
+            assertTrue(PublishedConfigs.HASHES.get(f).contains(ConfigUpdates.sha256(old)),
+                    f + " : la version 2.0.0 (pack aef9b1f) est dans la liste des versions publiées");
+            // avec le suivi de la 2.0.0 (cas normal), puis sans (fichier de suivi perdu) : remplacé dans les deux cas
+            for (boolean withRecord : new boolean[]{true, false}) {
+                Path sub = Files.createDirectories(dir.resolve(f + (withRecord ? "-suivi" : "-sans-suivi")));
+                Files.write(sub.resolve(f), old);
+                if (withRecord) {
+                    Files.writeString(sub.resolve(ConfigUpdates.RECORD_FILE),
+                            ConfigUpdates.formatRecord(Map.of(f, ConfigUpdates.sha256(old))), StandardCharsets.UTF_8);
+                }
+                ConfigUpdates u = new ConfigUpdates(sub.toFile(), logger, "plugins/LEQG", PublishedConfigs.HASHES,
+                        () -> LocalDateTime.of(2026, 11, 29, 10, 0, 0));
+                ConfigUpdates.Result r = u.check(f, old, jar, true);
+                String what = f + (withRecord ? " (suivi)" : " (sans suivi)");
+                assertEquals(ConfigUpdates.State.UPDATED, r.state(), what);
+                assertArrayEquals(jar, Files.readAllBytes(sub.resolve(f)), what + " : nouvelle version installée");
+                String base = f.substring(0, f.length() - 4);
+                assertEquals("plugins/LEQG/anciens/" + base + "-20261129-100000.yml", r.path(), what);
+                assertArrayEquals(old, Files.readAllBytes(sub.resolve("anciens").resolve(base + "-20261129-100000.yml")),
+                        what + " : ancienne version gardée");
+                assertEquals(ConfigUpdates.sha256(jar), ConfigUpdates.parseRecord(
+                        Files.readAllLines(sub.resolve(ConfigUpdates.RECORD_FILE))).get(f), what + " : suivi à jour");
+                assertEquals(f + " mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne"
+                        + " version est gardée dans plugins/LEQG/anciens/" + base + "-20261129-100000.yml.",
+                        ConfigUpdates.describe(r));
+                // au démarrage suivant : à jour, plus rien à dire
+                assertEquals(ConfigUpdates.State.UP_TO_DATE, u.check(f, jar, jar, true).state(), what);
+            }
+        }
     }
 }

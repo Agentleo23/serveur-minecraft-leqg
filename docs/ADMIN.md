@@ -7,7 +7,7 @@ Ce guide sert pendant la partie. La mise en ligne est expliquée dans
 [CONCEPT.md](CONCEPT.md).
 
 LEQG — Survie, c'est une survie Minecraft normale, entre potes : les règles sont celles du jeu (PvP activé,
-phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.0.0 ajoute le tableau à droite de l'écran, la liste
+phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.0.1 ajoute le tableau à droite de l'écran, la liste
 des joueurs aux couleurs du QG, l'accueil, le sommeil à 33 %, le chat et le vocal de proximité, le talkie-walkie et
 les outils de l'admin. Les tombes viennent du plugin GravesX, la carte web du plugin squaremap et la pré-génération
 du monde du plugin Chunky.
@@ -30,7 +30,7 @@ console interactive (quitter : Ctrl+D). En console, les réponses sont en texte 
 ## 1. Avant la première session
 
 1. **Le serveur va bien** : `leqg diag` doit finir par **« Tout est en ordre ✔ »**, et `leqg info` afficher
-   « Édition : LEQG — Survie (plugin 2.0.0) ».
+   « Édition : LEQG — Survie (plugin 2.0.1) ».
 2. **Le monde a ses datapacks** (les fichiers qui changent la génération du monde : grandes montagnes et vallées,
    donjons et tavernes, nouveaux villages et tours) : `datapack list` dans la console doit citer les trois fichiers
    du guide d'installation, `file/Dungeons and Taverns v6.2.0.zip`, `file/t_and_t-datapack-26.3.zip` et
@@ -77,7 +77,8 @@ dorment pour passer la nuit (§ 5, `survie.yml`).
 - Pendant l'écoute, la barre d'action (le texte au-dessus de la barre d'objets) affiche **🎧 Écoute** et le nom de
   ceux qui parlent au micro (🎙), à une demi-seconde près. Elle passe après les autres messages (talkie-walkie,
   mute…), qui restent lisibles environ 3 s avant qu'elle revienne.
-- Tu entends une seule fois chaque voix : à moins de 48 blocs, c'est la proximité normale, sans doublon. Pour
+- Tu entends une seule fois chaque voix : à moins de 16 blocs (la portée du vocal, 4 blocs pour un joueur qui
+  chuchote), c'est la proximité normale, sans doublon ; plus loin, c'est l'écoute qui te l'apporte. Pour
   entendre, il te faut le mod Simple Voice Chat sur ton jeu, connecté au vocal : sinon `/ecoute` ne couvre que le
   chat écrit, et la commande te le dit (« Tu n'as pas le mod vocal : seul le chat écrit te parvient. », ou « Ton
   mod vocal n'est pas connecté… »).
@@ -122,7 +123,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml` et `voix.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
-| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions. `test` te joue les bips du talkie-walkie (en jeu). |
+| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 16 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions. `test` te joue les bips du talkie-walkie (en jeu). |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
 `leqg reset` répond « Sous-commande inconnue ».
@@ -132,7 +133,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 |---|---|
 | `/hud` | Masque ou réaffiche le tableau à droite de l'écran (aussi `/hud on`, `/hud off`). Le choix est gardé d'une connexion à l'autre. |
 | `/g <message>` | Parler à tout le serveur, comme un message qui commence par `!`. Alias `/global`, `/crier`. |
-| `/radio` | Le talkie-walkie : `/radio on`, `off`, `freq <1–99>`, `menu`, `info` ; `/radio` seul donne l'aide. Alias `/talkie`. |
+| `/radio` | Le talkie-walkie : `/radio on`, `off`, `freq <1–99>`, `menu`, `info` ; `/radio` seul donne l'aide, avec la recette (un bâton au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi). Alias `/talkie`. |
 | `/radio donner [joueur] [fréquence]` | (Admin) Donner un talkie-walkie. Depuis la console, le joueur est obligatoire. |
 | `/msg`, `/tell`, `/w` | Les messages privés de Minecraft (copiés aux admins en écoute, § 2). |
 
@@ -277,14 +278,58 @@ dans `leqg diag config`). Tu peux les effacer.
   autre chose qu'un texte entre guillemets (une liste, un nombre) : l'au revoir par défaut est utilisé, et la
   console comme `leqg diag config` le signalent ; une ligne `message-arret:` sans rien derrière compte comme absente
   (au revoir par défaut, sans avertissement). Pris en compte après `leqg reload`.
+- `voix.yml` → `radio.recette` : la recette du talkie-walkie. Au départ, **un bâton au-dessus d'une planche de
+  n'importe quel bois**, de quoi en fabriquer un dès les premières minutes, dans la grille de l'inventaire comme à
+  l'établi :
+  ```yaml
+  recette:
+    active: true
+    forme:
+      - "B"
+      - "P"
+    ingredients:
+      B: STICK                 # l'antenne : un bâton
+      P: "#minecraft:planks"   # le boîtier : une planche de n'importe quel bois
+  ```
+  `forme` : 1 à 3 lignes de 1 à 3 caractères, une lettre par case (espace = case vide) ; une forme de 2 × 2 cases au
+  plus se fabrique aussi dans l'inventaire, sinon seulement à l'établi. `ingredients` : pour chaque lettre, un objet
+  de Minecraft par son nom anglais (`STICK`, `IRON_INGOT`, `COPPER_INGOT`…) ou un **tag d'objets** qui commence par
+  `#` : `"#minecraft:planks"` (toutes les planches), `"#minecraft:logs"` (toutes les bûches), `"#minecraft:wool"`
+  (toutes les laines). Un tag s'écrit **entre guillemets** : sans eux, le `#` commence un commentaire, la lettre n'a
+  plus d'ingrédient, et LEQG reprend la recette par défaut avec un ⚠ dans `leqg diag` (« aucun ingrédient pour la
+  lettre « P » (un tag comme "#minecraft:planks" s'écrit entre guillemets…) »). Un nom d'objet ou de tag inconnu
+  donne aussi un ⚠ (« ingrédient inconnu », « tag d'objets inconnu ») et la recette par défaut. `leqg diag voice`
+  et `leqg voix info` disent la recette en place, en français (« Recette du talkie-walkie enregistrée : un bâton
+  au-dessus d'une planche de n'importe quel bois (dans l'inventaire ou à l'établi) ») ; elle est dans le livre de
+  recettes de chaque joueur, onglet Équipement. Avant de choisir une autre recette, vérifie qu'elle ne prend pas la
+  place d'une recette de Minecraft (le banc de test a un outil pour ça : `tools/dev/recettes-conflits.py`, voir
+  `docs/dev/TESTING.md`).
 - `voix.yml` → `radio.recette` et `radio.objet` : `leqg reload` ne touche à la recette du talkie-walkie que si elle a
   changé. Quand elle change avec des joueurs connectés, LEQG les sauvegarde d'abord, sinon Minecraft leur ferait
   perdre leurs progrès récents. La console écrit alors « Recette du talkie-walkie modifiée : sauvegarde des joueurs
   connectés d'abord… », puis, une fois par démarrage, l'avertissement anglais de Paper « A manual (plugin-induced)
-  save has been detected… » : il est sans conséquence.
+  save has been detected… » : il est sans conséquence. Les talkie-walkies déjà fabriqués ne changent pas.
 
 Les réglages des tombes (GravesX), du vocal (Simple Voice Chat), de la carte (squaremap) et de la pré-génération
 (Chunky) viennent du pack serveur : voir le guide de déploiement, et le § 7 pour la carte.
+
+**La portée du vocal de proximité** (Simple Voice Chat) : **16 blocs**, et **4 blocs** pour un joueur qui
+chuchote. Elle se règle dans `plugins/voicechat/voicechat-server.properties` (sur Minestrator : onglet
+**Fichiers**), pas dans les fichiers de LEQG :
+1. **Arrête le serveur** : Simple Voice Chat ne lit ce fichier qu'au démarrage (et le réécrit, avec ses commentaires
+   en anglais).
+2. Change seulement ces deux lignes, par exemple :
+   ```
+   max_voice_distance=16.0
+   whisper_distance=4.0
+   ```
+   Le chuchotement doit rester plus petit que la voix. Ne touche pas à la ligne `port=` (le port du vocal).
+3. **Démarre le serveur** : la console écrit « Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal
+   opérationnels (voix 16 blocs, chuchotement 4 blocs). », et `leqg voix info` donne « Distance vocale 16 blocs,
+   chuchotement 4 blocs. ».
+
+Le talkie-walkie n'a pas de limite de portée (`radio.portee: 0` dans `voix.yml`) : il porte là où la voix ne porte
+plus. Le chat écrit de proximité a sa propre portée, **48 blocs** (`chat.yml`).
 
 ---
 
@@ -411,7 +456,7 @@ sur un monde créé avec eux. Sur Minestrator :
    (tout ce qui suit l'effacement du monde de test) : les trois datapacks dans `world/datapacks`, le nouveau pack
    LEQG, Chunky et squaremap, le port de la carte, les réglages du serveur. Décompresser le pack entier remet le
    port du vocal à 24454 : refais aussi le réglage du port du vocal.
-4. Au démarrage, LEQG 2.0.0 fait le reste tout seul :
+4. Au démarrage, LEQG 2.0.1 fait le reste tout seul :
    - il garde l'ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` (jamais effacé) et n'en reprend que
      les joueurs et les mutes ; `leqg diag partie` le rappelle par une ligne ℹ ;
    - il remplace les fichiers de réglages que tu n'avais jamais modifiés (`config.yml`, `chat.yml`, `voix.yml` ;

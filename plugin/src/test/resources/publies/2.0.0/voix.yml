@@ -1,0 +1,121 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — Vocal : talkie-walkie, écoute admin, mute vocal
+#
+#  Tout ceci passe par Simple Voice Chat : le plugin « voicechat » sur le
+#  serveur, et le mod Simple Voice Chat chez chaque joueur (voir le guide).
+#  Sans le plugin, le talkie-walkie existe quand même mais reste muet.
+#
+#  Après modification :  /leqg reload
+#  État en direct      :  /leqg voix info
+# ═══════════════════════════════════════════════════════════════
+
+radio:
+  # Active la transmission par talkie-walkie
+  active: true
+
+  # Fréquence d'un talkie-walkie tout neuf (1 à 99)
+  frequence-defaut: 1
+
+  # La radio passe-t-elle d'une dimension à l'autre (Surface ↔ Nether ↔ End) ?
+  inter-dimension: false
+
+  # Portée maximale dans un même monde, en blocs (0 = illimitée)
+  portee: 0
+
+  # Ne pas envoyer la radio à quelqu'un qui entend déjà l'émetteur de vive voix
+  # (sinon on s'entend deux fois, avec un écho désagréable)
+  ignorer-si-proche: true
+
+  # Un talkie-walkie tenu dans la main secondaire permet-il aussi d'émettre ?
+  # (sinon : seulement dans la main principale)
+  main-secondaire: true
+
+  # Silence (en millisecondes) après lequel la transmission est considérée finie
+  # → bip de fermeture chez ceux qui écoutent
+  fin-transmission-ms: 350
+
+  # Préréglages proposés dans le menu de fréquence (7 au maximum)
+  #   frequence : 1 à 99 — nom : texte affiché — icone : objet Minecraft (nom anglais)
+  prereglages:
+    - { frequence: 1, nom: "Canal commun", icone: BELL }
+    - { frequence: 2, nom: "Bâtisseurs", icone: BRICKS }
+    - { frequence: 3, nom: "Mineurs", icone: IRON_PICKAXE }
+    - { frequence: 4, nom: "Éclaireurs", icone: COMPASS }
+    - { frequence: 7, nom: "Le QG", icone: CAMPFIRE }
+    - { frequence: 42, nom: "La Grande Question", icone: BOOK }
+    - { frequence: 99, nom: "Urgence", icone: REDSTONE_TORCH }
+
+  # Effet sonore « talkie-walkie », calculé par le serveur sur la voix de l'émetteur
+  effet:
+    # false = la voix arrive telle quelle (aucun traitement, aucun coût)
+    actif: true
+    # Bande passante en Hz : la voix « téléphone » classique va de 300 à 3400 Hz
+    coupure-basse: 300
+    coupure-haute: 3400
+    # Bosse de « présence » vers 1,8 kHz, en dB (le timbre nasillard d'un petit haut-parleur)
+    presence: 4
+    # Saturation : 0 = propre, 1 = très grésillant
+    saturation: 0.4
+    # Souffle de fond pendant la transmission : 0 = aucun, 0.004 = discret, 0.02 = très présent
+    souffle: 0.004
+    # Gain de sortie (1 = neutre ; la sortie est toujours protégée contre l'écrêtage)
+    gain: 1.0
+
+  # Bips (sons du jeu) au début et à la fin d'une transmission
+  #   son : identifiant de son Minecraft (liste : commande /playsound)
+  #   volume : 0 à 1 — hauteur : 0.5 (grave) à 2 (aigu) — delai : en ticks (20 ticks = 1 s)
+  bips:
+    actif: true
+    # Chez ceux qui reçoivent, quand une transmission commence
+    ouverture:
+      - { son: "minecraft:block.note_block.bit", volume: 0.35, hauteur: 1.6 }
+    # Chez ceux qui reçoivent, quand elle se termine (le fameux « bip-bop »)
+    fermeture:
+      - { son: "minecraft:block.note_block.bit", volume: 0.35, hauteur: 1.25 }
+      - { son: "minecraft:block.note_block.bit", volume: 0.35, hauteur: 0.95, delai: 2 }
+    # Petit clic pour celui qui émet, quand il commence à parler dans le poste
+    emetteur:
+      - { son: "minecraft:ui.button.click", volume: 0.25, hauteur: 1.9 }
+
+  # L'objet « Talkie-walkie »
+  objet:
+    # Matériau de base. Il faut un objet SANS action au clic droit : l'éclat d'écho ne fait rien,
+    # ne se pose pas, et sa seule recette vanilla (boussole de récupération) est bloquée pour les radios.
+    materiau: ECHO_SHARD
+    # Reflet enchanté : toujours, allumee (seulement quand la radio est allumée) ou jamais
+    lueur: allumee
+
+  # Recette à l'établi (elle apparaît dans le livre de recettes de chaque joueur)
+  recette:
+    active: true
+    # 1 à 3 lignes de 1 à 3 caractères (espace = case vide)
+    forme:
+      - " P "
+      - "FRF"
+      - "FCF"
+    # Une lettre = un objet Minecraft (nom anglais)
+    ingredients:
+      P: LIGHTNING_ROD     # l'antenne
+      F: IRON_INGOT        # le boîtier
+      R: REDSTONE          # l'électronique
+      C: COPPER_INGOT      # le haut-parleur
+
+ecoute:
+  # Les admins en mode écoute (/ecoute) entendent aussi le vocal (sans écho : seulement ce
+  # qu'ils n'entendent pas déjà). Le vocal n'est jamais enregistré : l'écoute se fait en direct.
+  active: true
+
+mute:
+  # Rappel discret (barre d'action, au plus toutes les 20 s) à un joueur réduit au silence qui parle
+  rappel: true
+
+detection-mod:
+  # Prévenir gentiment les joueurs qui n'ont pas le mod Simple Voice Chat
+  active: true
+  # Délai après la connexion, en secondes (le mod a besoin de quelques secondes pour se présenter)
+  delai-secondes: 15
+  # Lien du guide d'installation (vide = « lien-guide » de config.yml)
+  lien-guide: ""
+  # Messages (format MiniMessage). <lien> = bouton cliquable vers le guide
+  message-absent: "<gold>🎙</gold> <yellow>Tu n'as pas le mod <white>Simple Voice Chat</white> : sans lui, tu n'entends pas les autres joueurs et ton talkie-walkie reste muet.</yellow> <lien>"
+  message-deconnecte: "<gold>🎙</gold> <yellow>Ton mod vocal est bien là, mais il n'arrive pas à se connecter au serveur vocal. Appuie sur <white>V</white> pour vérifier, ou préviens un admin.</yellow> <lien>"

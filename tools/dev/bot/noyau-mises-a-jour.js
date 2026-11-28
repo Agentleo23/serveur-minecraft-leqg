@@ -1,4 +1,4 @@
-// Mise à jour d'un serveur « La Brume » (plugin 1.0.0) vers « LEQG — Survie » (2.0.0) : fichiers plugins/LEQG/*.yml
+// Mise à jour d'un serveur « La Brume » (plugin 1.0.0) vers « LEQG — Survie » (2.0.x) : fichiers plugins/LEQG/*.yml
 // (suivi-des-modeles.txt, anciens/, modeles/), fichiers de La Brume restés là, et data.yml.
 // Usage : PORT=<jeu> RCON=<rcon> SERVER_DIR=<dossier du serveur> STATE=<fichier> [BOT=<pseudo>]
 //         node noyau-mises-a-jour.js <phase>
@@ -120,7 +120,7 @@ async function join () {
       const rec = recorded();
       for (const f of ['config.yml', 'chat.yml', 'survie.yml']) {
         const jar = fromJar(JAR, f);
-        check(`${f} : à la version du plugin 2.0.0`, sha(read(f)) === sha(jar));
+        check(`${f} : à la version du nouveau plugin`, sha(read(f)) === sha(jar));
         check(`${f} : noté dans le suivi`, rec[f] === sha(jar), rec[f] || 'absent');
       }
       const chat = read('chat.yml').toString('utf8');
@@ -133,7 +133,7 @@ async function join () {
           === before.hashes[f + '.yml']);
       }
       check('voix.yml (modifié) : pas touché', sha(read('voix.yml')) === before.hashes['voix.yml']);
-      check('modeles/voix.yml : la version du plugin 2.0.0', exists('modeles/voix.yml')
+      check('modeles/voix.yml : la version du nouveau plugin', exists('modeles/voix.yml')
         && sha(read('modeles/voix.yml')) === sha(fromJar(JAR, 'voix.yml')));
       for (const f of LEGACY) {
         check(`${f} (La Brume) : gardé tel quel`, exists(f) && sha(read(f)) === before.hashes[f]);

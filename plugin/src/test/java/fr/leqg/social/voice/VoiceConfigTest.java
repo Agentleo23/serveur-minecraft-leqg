@@ -51,7 +51,9 @@ class VoiceConfigTest {
         assertEquals("ECHO_SHARD", c.itemMaterial());
         assertEquals(VoiceConfig.Glint.WHEN_ON, c.glint());
         assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
-        assertEquals("LIGHTNING_ROD", c.recipeIngredients().get('P'));
+        assertEquals(List.of("B", "P"), c.recipeShape(), "un bâton au-dessus d'une planche");
+        assertEquals(Map.of('B', "STICK", 'P', "#minecraft:planks"), c.recipeIngredients());
+        assertEquals(VoiceConfig.DEFAULT_INGREDIENTS, c.recipeIngredients(), "le fichier livré = la recette de secours du code");
         assertTrue(c.spyEnabled());
         assertTrue(c.modCheckEnabled());
         assertEquals(15, c.modCheckDelaySeconds());
@@ -120,7 +122,127 @@ class VoiceConfigTest {
         assertNotNull(VoiceConfig.validateRecipe(List.of("PPPP"), ing));
         assertNotNull(VoiceConfig.validateRecipe(List.of("   "), ing));
         assertNotNull(VoiceConfig.validateRecipe(List.of("PX"), ing), "lettre X sans ingrédient");
-        assertNull(VoiceConfig.validateRecipe(List.of("PR"), ing));
+        assertNull(VoiceConfig.validateRecipe(List.of("PB"), ing));
+        assertNull(VoiceConfig.validateRecipe(List.of(" B ", " P "), ing), "colonnes vides autour : forme valide");
+        // l'ancienne syntaxe (un objet par lettre) marche toujours
+        assertNull(VoiceConfig.validateRecipe(List.of(" P ", "FRF", "FCF"),
+                Map.of('P', "LIGHTNING_ROD", 'F', "IRON_INGOT", 'R', "REDSTONE", 'C', "COPPER_INGOT")));
+    }
+
+    @Test
+    void ingredient_objetOuTag_ecritureUnique() {
+        assertEquals("STICK", VoiceConfig.normalizeIngredient("STICK"));
+        assertEquals("STICK", VoiceConfig.normalizeIngredient(" stick "));
+        assertEquals("STICK", VoiceConfig.normalizeIngredient("minecraft:stick"));
+        assertEquals("OAK_PLANKS", VoiceConfig.normalizeIngredient("Minecraft:Oak_Planks"));
+        assertEquals("#minecraft:planks", VoiceConfig.normalizeIngredient("#minecraft:planks"));
+        assertEquals("#minecraft:planks", VoiceConfig.normalizeIngredient(" #Minecraft:PLANKS "));
+        assertEquals("#minecraft:planks", VoiceConfig.normalizeIngredient("#planks"), "espace de noms par défaut");
+        assertEquals("#mon_pack:bois/clairs", VoiceConfig.normalizeIngredient("#mon_pack:bois/clairs"));
+        assertEquals("", VoiceConfig.normalizeIngredient(null));
+
+        assertTrue(VoiceConfig.isTag("#minecraft:planks"));
+        assertFalse(VoiceConfig.isTag("STICK"));
+        assertFalse(VoiceConfig.isTag(null));
+        assertTrue(VoiceConfig.isValidTag("#minecraft:planks"));
+        assertTrue(VoiceConfig.isValidTag("#mon_pack:bois/clairs"));
+        assertFalse(VoiceConfig.isValidTag("#"));
+        assertFalse(VoiceConfig.isValidTag("#minecraft:"));
+        assertFalse(VoiceConfig.isValidTag("#minecraft:des planches"));
+        assertFalse(VoiceConfig.isValidTag("#minecraft:planks!"));
+        assertFalse(VoiceConfig.isValidTag("STICK"));
+    }
+
+    @Test
+    void validationDeRecette_tags() {
+        assertNull(VoiceConfig.validateRecipe(List.of("B", "P"), Map.of('B', "STICK", 'P', "#minecraft:planks")));
+        String bad = VoiceConfig.validateRecipe(List.of("B", "P"), Map.of('B', "STICK", 'P', "#minecraft:des planches"));
+        assertNotNull(bad);
+        assertTrue(bad.contains("« #minecraft:des planches »") && bad.contains("lettre « P »")
+                && bad.contains("\"#minecraft:planks\""), bad);
+        String empty = VoiceConfig.validateRecipe(List.of("B", "P"), Map.of('B', "STICK", 'P', "#"));
+        assertNotNull(empty);
+        assertTrue(empty.contains("n'est pas un nom de tag valide"), empty);
+    }
+
+    /** voix.yml lu depuis un texte (comme le serveur le lit). */
+    private static VoiceConfig fromYaml(String yaml, List<String> warnings) throws Exception {
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString(yaml);
+        return VoiceConfig.load(y, warnings::add);
+    }
+
+    @Test
+    void recette_tagEtObjetsDansLeFichier() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        VoiceConfig c = fromYaml("""
+                radio:
+                  recette:
+                    forme: ["S", "W"]
+                    ingredients:
+                      S: minecraft:stick
+                      W: "#Planks"
+                """, warnings);
+        assertTrue(warnings.isEmpty(), warnings.toString());
+        assertEquals(List.of("S", "W"), c.recipeShape());
+        assertEquals(Map.of('S', "STICK", 'W', "#minecraft:planks"), c.recipeIngredients());
+
+        // l'ancienne recette, telle qu'un admin l'aurait gardée : toujours lue
+        warnings.clear();
+        c = fromYaml("""
+                radio:
+                  recette:
+                    forme: [" P ", "FRF", "FCF"]
+                    ingredients: { P: LIGHTNING_ROD, F: iron_ingot, R: REDSTONE, C: COPPER_INGOT }
+                """, warnings);
+        assertTrue(warnings.isEmpty(), warnings.toString());
+        assertEquals(List.of(" P ", "FRF", "FCF"), c.recipeShape());
+        assertEquals("IRON_INGOT", c.recipeIngredients().get('F'));
+    }
+
+    @Test
+    void recette_tagSansGuillemets_avertissementClair() throws Exception {
+        // sans guillemets, YAML prend « #minecraft:planks » pour un commentaire : la lettre P n'a plus d'ingrédient
+        List<String> warnings = new ArrayList<>();
+        VoiceConfig c = fromYaml("""
+                radio:
+                  recette:
+                    forme: ["B", "P"]
+                    ingredients:
+                      B: STICK
+                      P: #minecraft:planks
+                """, warnings);
+        assertEquals(1, warnings.size(), warnings.toString());
+        String w = warnings.getFirst();
+        assertTrue(w.startsWith("radio.recette : aucun ingrédient pour la lettre « P »"), w);
+        assertTrue(w.contains("entre guillemets") && w.endsWith("→ recette par défaut utilisée"), w);
+        assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
+        assertEquals(VoiceConfig.DEFAULT_INGREDIENTS, c.recipeIngredients());
+    }
+
+    @Test
+    void ingredientInconnu_avertissementEnFrancais() {
+        // texte de la console et de /leqg diag quand le serveur ne connaît pas l'objet ou le tag (vérifié côté Bukkit)
+        assertEquals("radio.recette : tag d'objets inconnu « #minecraft:plank » → recette par défaut (exemples de tags :"
+                        + " \"#minecraft:planks\" pour toutes les planches, \"#minecraft:logs\" pour toutes les bûches)",
+                VoiceModule.unknownIngredientText("#minecraft:plank"));
+        assertEquals("radio.recette : ingrédient inconnu « BATON » → recette par défaut (il faut le nom anglais d'un objet,"
+                        + " par exemple STICK ou IRON_INGOT, ou un tag d'objets comme \"#minecraft:planks\")",
+                VoiceModule.unknownIngredientText("BATON"));
+    }
+
+    @Test
+    void recette_tagMalEcrit_recetteParDefaut() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        VoiceConfig c = fromYaml("""
+                radio:
+                  recette:
+                    forme: ["B", "P"]
+                    ingredients: { B: STICK, P: "#minecraft:toutes les planches" }
+                """, warnings);
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.getFirst().contains("n'est pas un nom de tag valide"), warnings.toString());
+        assertEquals(VoiceConfig.DEFAULT_INGREDIENTS, c.recipeIngredients());
     }
 
     @Test

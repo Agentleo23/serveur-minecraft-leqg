@@ -77,6 +77,9 @@ class SurvieSettingsTest {
         String first = String.join(" ", s.welcome().firstTime());
         assertTrue(first.contains("proximité") && first.contains("<prefixe>") && first.contains("talkie-walkie")
                 && first.contains("/hud"), first);
+        // … et sa recette (celle de voix.yml : un bâton au-dessus d'une planche), plus l'ancienne
+        assertTrue(first.contains("un bâton au-dessus d’une planche"), first);
+        assertFalse(first.contains("établi") || first.contains("paratonnerre"), first);
         assertTrue(String.join(" ", s.welcome().back()).contains("Bon retour"));
     }
 

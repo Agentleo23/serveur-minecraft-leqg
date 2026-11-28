@@ -20,6 +20,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -27,6 +28,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.RecipeChoice;
 import org.bukkit.inventory.ShapedRecipe;
 import org.bukkit.inventory.recipe.CraftingBookCategory;
 import org.bukkit.plugin.Plugin;
@@ -83,6 +85,13 @@ public final class VoiceModule implements Module {
     private boolean recipeRegistered;
     /** Ce dont dépend la recette posée par ce module (null : aucune posée encore). Voir {@link RecipeSpec}. */
     private RecipeSpec appliedRecipe;
+    /**
+     * La recette vraiment posée, en français (celle de voix.yml, ou celle par défaut si un ingrédient y est inconnu) :
+     * « un bâton au-dessus d'une planche de n'importe quel bois » ; "" si aucune n'est posée. Voir {@link RecipeText}.
+     */
+    private String recipeText = "";
+    /** La recette posée tient dans la grille 2 × 2 de l'inventaire (sinon : établi seulement). */
+    private boolean recipeInInventory;
     private List<String> configWarnings = List.of();
     private Material radioMaterial = Material.ECHO_SHARD;
 
@@ -238,7 +247,7 @@ public final class VoiceModule implements Module {
         if (cfg.recipeEnabled()) {
             String unknown = unknownIngredient(cfg.recipeShape(), cfg.recipeIngredients());
             if (unknown != null) {
-                warnings.add("radio.recette : ingrédient inconnu « " + unknown + " » → recette par défaut");
+                warnings.add(unknownIngredientText(unknown));
             }
         }
         for (String w : warnings) {
@@ -304,6 +313,10 @@ public final class VoiceModule implements Module {
             plugin.getLogger().log(Level.WARNING, "Recette du talkie-walkie refusée par le serveur", e);
             recipeRegistered = false;
         }
+        if (recipeRegistered) {
+            recipeText = RecipeText.describe(shape, ingredients);
+            recipeInInventory = RecipeText.fitsInventory(shape);
+        }
         resendRecipes();
         if (recipeRegistered) {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -324,18 +337,44 @@ public final class VoiceModule implements Module {
                 if (c == ' ') {
                     continue;
                 }
-                Material m = Material.matchMaterial(ingredients.getOrDefault(c, ""));
-                if (m == null || !m.isItem() || m.isAir()) {
+                RecipeChoice choice = choice(ingredients.getOrDefault(c, ""));
+                if (choice == null) {
                     return null;
                 }
-                recipe.setIngredient(c, m);
+                recipe.setIngredient(c, choice);
             }
         }
         recipe.setCategory(CraftingBookCategory.EQUIPMENT);
         return recipe;
     }
 
-    /** Premier ingrédient de la forme qui n'est pas un objet Minecraft (null si tous le sont). */
+    /**
+     * Ingrédient d'une case : un objet ({@code STICK}), ou n'importe quel objet d'un tag ({@code #minecraft:planks} :
+     * toutes les planches, lues dans les tags d'objets du serveur au moment de poser la recette) ; null si inconnu.
+     */
+    private static @Nullable RecipeChoice choice(String name) {
+        if (VoiceConfig.isTag(name)) {
+            List<Material> items = tagItems(name);
+            return items.isEmpty() ? null : new RecipeChoice.MaterialChoice(items);
+        }
+        Material m = Material.matchMaterial(name);
+        return m == null || !m.isItem() || m.isAir() ? null : new RecipeChoice.MaterialChoice(m);
+    }
+
+    /** Objets d'un tag d'objets ({@code #minecraft:planks}), dans un ordre fixe ; vide si le tag est inconnu ou vide. */
+    private static List<Material> tagItems(String tag) {
+        if (!VoiceConfig.isValidTag(tag)) {
+            return List.of();
+        }
+        NamespacedKey key = NamespacedKey.fromString(tag.substring(1));
+        Tag<Material> items = key == null ? null : Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class);
+        if (items == null) {
+            return List.of();
+        }
+        return items.getValues().stream().filter(m -> m.isItem() && !m.isAir()).sorted().toList();
+    }
+
+    /** Premier ingrédient de la forme qui n'est ni un objet Minecraft ni un tag d'objets connu (null si tous le sont). */
     private static @Nullable String unknownIngredient(List<String> shape, Map<Character, String> ingredients) {
         for (String row : shape) {
             for (char c : row.toCharArray()) {
@@ -343,13 +382,22 @@ public final class VoiceModule implements Module {
                     continue;
                 }
                 String name = ingredients.getOrDefault(c, "");
-                Material m = Material.matchMaterial(name);
-                if (m == null || !m.isItem() || m.isAir()) {
+                if (choice(name) == null) {
                     return name;
                 }
             }
         }
         return null;
+    }
+
+    /** Avertissement (console et /leqg diag) pour un ingrédient inconnu de voix.yml. */
+    static String unknownIngredientText(String name) {
+        if (VoiceConfig.isTag(name)) {
+            return "radio.recette : tag d'objets inconnu « " + name + " » → recette par défaut (exemples de tags :"
+                    + " \"#minecraft:planks\" pour toutes les planches, \"#minecraft:logs\" pour toutes les bûches)";
+        }
+        return "radio.recette : ingrédient inconnu « " + name + " » → recette par défaut (il faut le nom anglais d'un"
+                + " objet, par exemple STICK ou IRON_INGOT, ou un tag d'objets comme \"#minecraft:planks\")";
     }
 
     /** Plugin arrêté à chaud (/reload…) ou démarrage raté : retire la recette, joueurs connectés sauvegardés d'abord. */
@@ -367,6 +415,8 @@ public final class VoiceModule implements Module {
         }
         recipeRegistered = false;
         appliedRecipe = null;
+        recipeText = "";
+        recipeInInventory = false;
     }
 
     /**
@@ -795,8 +845,35 @@ public final class VoiceModule implements Module {
     }
 
     private void noRadio(Player p) {
-        msg().send(p, "<gray>Tu n'as pas de talkie-walkie sur toi. Il se fabrique à l'établi"
-                + " <dark_gray>(paratonnerre, fer, redstone, cuivre — voir le livre de recettes)</dark_gray>.");
+        if (recipeRegistered && !recipeText.isEmpty()) {
+            msg().send(p, "<gray>Tu n'as pas de talkie-walkie sur toi. Fabrique-le <w> : <white><r></white>"
+                            + " <dark_gray>(voir le livre de recettes)</dark_gray>.",
+                    Msg.p("w", recipePlace(true)), Msg.p("r", recipeText));
+        } else {
+            msg().send(p, "<gray>Tu n'as pas de talkie-walkie sur toi, et il ne se fabrique pas sur ce serveur :"
+                    + " demande à un admin de t'en donner un.");
+        }
+    }
+
+    /**
+     * La recette posée, en français (« un bâton au-dessus d'une planche de n'importe quel bois »), ou "" si aucune
+     * recette n'est posée (désactivée dans voix.yml, ou refusée par le serveur).
+     */
+    String recipeText() {
+        return recipeRegistered ? recipeText : "";
+    }
+
+    /** Où fabriquer le talkie-walkie : « dans ton inventaire ou à l'établi » (tutoiement) ou « dans l'inventaire… ». */
+    String recipePlace(boolean tutoiement) {
+        if (!recipeInInventory) {
+            return "à l'établi";
+        }
+        return tutoiement ? "dans ton inventaire ou à l'établi" : "dans l'inventaire ou à l'établi";
+    }
+
+    /** true si la recette du talkie-walkie est posée sur le serveur. */
+    boolean isRecipeRegistered() {
+        return recipeRegistered;
     }
 
     /** /radio info : radios du joueur et état de son vocal. */
@@ -992,8 +1069,10 @@ public final class VoiceModule implements Module {
             }
             d.info(TextUtil.count(connected, "joueur connecté", "joueurs connectés") + " au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
         }
-        d.check(recipeRegistered || !cfg.recipeEnabled(), cfg.recipeEnabled() ? "Recette du talkie-walkie enregistrée"
-                : "Recette du talkie-walkie désactivée (voix.yml)", "Recette du talkie-walkie absente");
+        d.check(recipeRegistered || !cfg.recipeEnabled(), cfg.recipeEnabled()
+                        ? "Recette du talkie-walkie enregistrée : " + recipeText + " (" + recipePlace(false) + ")"
+                        : "Recette du talkie-walkie désactivée (voix.yml)",
+                "Recette du talkie-walkie absente (voir la console au démarrage)");
         d.check(pump != null, "Tâche vocale active (instantané tous les 4 ticks)", "Tâche vocale arrêtée");
         int radios = 0;
         for (PlayerVoiceState s : ctx.snapshot().all()) {

@@ -31,7 +31,7 @@ nécessaire : tout se fait dans le navigateur, avec le panneau de Minestrator.
 >    vocal. Au § 7, remplace la ligne `motd` et vérifie les autres. La liste blanche et les ops sont gardés : au
 >    § 10, vérifie seulement avec `whitelist list`.
 >
-> Au premier démarrage (§ 9), LEQG 2.0.0 s'occupe du reste :
+> Au premier démarrage (§ 9), LEQG 2.0.1 s'occupe du reste :
 > - il garde ton ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` et n'en reprend que les joueurs déjà
 >   venus et les mutes (la progression de La Brume ne sert plus). La console l'écrit :
 >   `Ancien data.yml de « La Brume » gardé dans data.yml.la-brume-…` ;
@@ -68,7 +68,7 @@ Ce que tu vas mettre sur le serveur :
 | Tectonic (datapack : grandes montagnes, falaises, vallées) | **3.0.29** | [`tectonic-datapack-3.0.29.zip`](https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip) (§ 3) |
 | Dungeons and Taverns (datapack : donjons, tavernes et autres constructions) | **6.2.0** | [`Dungeons and Taverns v6.2.0.zip`](https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip) (§ 3) |
 | Towns and Towers (datapack : villages et avant-postes) | **26.3** | [`t_and_t-datapack-26.3.zip`](https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip) (§ 3) |
-| Le pack LEQG : plugin LEQG 2.0.0 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
+| Le pack LEQG : plugin LEQG 2.0.1 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
 | Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [`voicechat-bukkit-2.6.27.jar`](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) (§ 5) |
 | GravesX (tombes) | **2026.4.9.3** | [`GravesX-2026.4.9.3.jar`](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) (§ 5) |
 | Chunky (pré-génération du monde) | **1.5.66** | [`Chunky-Paper-1.5.66.jar`](https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar) (§ 5) |
@@ -338,13 +338,14 @@ recommencer le monde.
      laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
    - `[LEQG] Sommeil : 33 % des joueurs de world doivent dormir pour passer la nuit (…)`, puis la même chose pour
      `world_nether` et `world_the_end`
-   - `[LEQG] LEQG 2.0.0 prêt (édition Survie) — modules actifs : survie, chat, voice.`
+   - `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.`
    - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
      revois le § 6)
    - `[Chunky] Aucune tâche à continuer.`
    - `Done (…)! For help, type "help"`
-   - juste après : `[voicechat] Voice chat server started at port 25843` (**ton** port du vocal : sinon, revois le
-     § 6)
+   - juste après : `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 16
+     blocs, chuchotement 4 blocs).`, puis `[voicechat] Voice chat server started at port 25843` (**ton** port du
+     vocal : sinon, revois le § 6)
 
    Si la console affiche des `?` à la place des lettres accentuées et des symboles (`✔`, `✘`, `⚠`, `—`, `…`), ce
    n'est qu'un souci d'affichage de la console : dans le jeu, tout est correct, et le fichier `logs/latest.log`
@@ -364,7 +365,7 @@ recommencer le monde.
    console affiche les couleurs ; en rouge, le plugin n'a pas démarré).
 4. Tape `datapack list` : la réponse doit citer les trois fichiers (`file/Dungeons and Taverns v6.2.0.zip`,
    `file/t_and_t-datapack-26.3.zip` et `file/tectonic-datapack-3.0.29.zip`), en plus de `vanilla` et `paper`.
-5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.0.0) », et la dernière ligne donne la date du
+5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.0.1) », et la dernière ligne donne la date du
    pack (« Pack serveur : construit le … »).
 6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [3318095]`. Sans graine choisie,
    n'importe quel nombre est normal.
@@ -479,7 +480,9 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
   dormeur jusqu'à 3 joueurs, deux de 4 à 6).
 - À la mort, les affaires attendent dans une **tombe** : le chat donne sa position et sa dimension (« Ton équipement
   t'attend dans ta tombe : X …, Y …, Z … (Surface). ») et une boussole y mène.
-- Le **talkie-walkie** porte la voix au loin (`/radio` pour l'aide).
+- Le vocal de proximité porte à 16 blocs (4 en chuchotant). Pour se parler de plus loin, le **talkie-walkie** se
+  fabrique dès les premières minutes : un bâton posé au-dessus d'une planche de n'importe quel bois, dans
+  l'inventaire ou à l'établi (`/radio` pour l'aide).
 - Si tu as activé le pack de ressources de Dungeons and Taverns (§ 7), Minecraft propose de le télécharger :
   **Oui** ou **Non**, les deux marchent.
 - Avant la première soirée, lis le [guide de l'admin](ADMIN.md) (10 minutes) : la modération du chat et du vocal,
@@ -530,6 +533,33 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
+
+### Passer de la 2.0.0 à la 2.0.1 (vocal à 16 blocs, talkie-walkie tout simple)
+
+Fais les étapes 1 à 4 ci-dessus, avec en plus, **pendant que le serveur est arrêté** (après l'étape 2) :
+
+- onglet **Fichiers** → `plugins/voicechat/voicechat-server.properties` → ouvre-le pour le modifier, et change
+  seulement ces deux lignes (elles valaient `48.0` et `16.0`) :
+  ```
+  max_voice_distance=16.0
+  whisper_distance=4.0
+  ```
+  Ne touche pas à la ligne `port=` (ton port dédié du § 6). Enregistre.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] voix.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
+  est gardée dans plugins/LEQG/anciens/voix-….yml.` : c'est la nouvelle recette du talkie-walkie. La même ligne
+  pour `survie.yml` : le message d'accueil des nouveaux joueurs donne la recette ;
+- `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
+- `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 16 blocs, chuchotement
+  4 blocs).` (si tu lis encore `voix 48 blocs`, le fichier du vocal n'a pas été enregistré : recommence avec le
+  serveur arrêté).
+
+Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec la ligne `✔ Recette du talkie-walkie enregistrée :
+un bâton au-dessus d'une planche de n'importe quel bois (dans l'inventaire ou à l'établi)`. Les talkie-walkies déjà
+fabriqués restent tels quels (même canal). Si tu avais modifié `voix.yml` ou `survie.yml`, LEQG n'y touche pas :
+`leqg diag` le signale par un ⚠ « … version plus récente » ; pour prendre la nouvelle version, supprime ce fichier
+(dans `plugins/LEQG`) puis tape `leqg reload`, et refais tes changements dedans.
 
 ---
 
@@ -582,3 +612,8 @@ ont aussi été rejouées à la lettre sur un serveur qui imite celui de Minestr
 port pour le jeu, un pour le vocal et un pour la carte), avec un vrai client. Ce qui est propre à Minestrator (les
 onglets du panneau, les ports dédiés) vient de sa documentation : je ne pouvais pas me connecter à ton panneau pour
 le vérifier moi-même.
+
+La mise à jour 2.0.1 (§ 14 : talkie-walkie avec un bâton et une planche, vocal à 16 blocs) a été rejouée sur un
+serveur de test parti du pack 2.0.0 avec les trois datapacks : `voix.yml` et `survie.yml` remplacés tout seuls,
+`leqg diag` « Tout est en ordre ✔ », le talkie-walkie fabriqué dans l'inventaire et à l'établi avec un vrai client,
+et les recettes de Minecraft (épée et pelle en bois, bâtons, torches, pancartes) toujours les mêmes.

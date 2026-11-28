@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Configuration du module vocal (voix.yml), IMMUABLE : relue en bloc à chaque /leqg reload et publiée
@@ -18,6 +19,10 @@ import java.util.function.Consumer;
  * <p>Toute valeur invalide est signalée (avertissement en français) et remplacée par une valeur sûre :
  * un fichier abîmé ne doit jamais faire planter le serveur. Les noms de matériaux sont gardés en texte
  * et vérifiés par le code Bukkit (pour que cette classe reste testable sans serveur).</p>
+ *
+ * <p>Un ingrédient de la recette est un objet ({@code STICK}, gardé en majuscules sans « minecraft: ») ou un tag
+ * d'objets ({@code #minecraft:planks} : toutes les planches, gardé en minuscules avec son espace de noms) : voir
+ * {@link #normalizeIngredient}.</p>
  */
 public record VoiceConfig(
         boolean radioEnabled,
@@ -50,8 +55,12 @@ public record VoiceConfig(
     /** Nombre maximal de préréglages (une rangée du menu). */
     public static final int MAX_PRESETS = 7;
 
-    public static final List<String> DEFAULT_SHAPE = List.of(" P ", "FRF", "FCF");
+    /** Recette par défaut : un bâton (l'antenne) au-dessus d'une planche de n'importe quel bois (le boîtier). */
+    public static final List<String> DEFAULT_SHAPE = List.of("B", "P");
     public static final Map<Character, String> DEFAULT_INGREDIENTS = defaultIngredients();
+
+    /** Tag d'objets bien écrit (après {@link #normalizeIngredient}) : « #espace:chemin », en minuscules. */
+    private static final Pattern TAG = Pattern.compile("#[a-z0-9_.-]+:[a-z0-9_./-]+");
 
     public static final String DEFAULT_MOD_MISSING = "<gold>🎙</gold> <yellow>Tu n'as pas le mod <white>Simple Voice Chat</white> :"
             + " sans lui, tu n'entends pas les autres joueurs et ton talkie-walkie reste muet.</yellow> <lien>";
@@ -232,14 +241,44 @@ public record VoiceConfig(
         }
         Map<Character, String> out = new LinkedHashMap<>();
         for (String k : section.getKeys(false)) {
-            String v = section.getString(k);
-            if (k.length() == 1 && v != null) {
-                out.put(k.charAt(0), v.trim().toUpperCase(Locale.ROOT));
-            } else {
+            if (k.length() != 1) {
                 out.put('\0', k); // clé invalide : signalée par validateRecipe
+                continue;
             }
+            // une valeur vide (« P: ») ou mangée par YAML (« P: #minecraft:planks » sans guillemets : le # commence un
+            // commentaire) donne "" : validateRecipe le signale pour cette lettre
+            String v = section.getString(k);
+            out.put(k.charAt(0), v == null ? "" : normalizeIngredient(v));
         }
         return out;
+    }
+
+    /**
+     * Écriture unique d'un ingrédient, pour le comparer et le chercher : un tag ({@code #...}) en minuscules, avec
+     * « minecraft: » s'il n'a pas d'espace de noms ({@code #Planks} → {@code #minecraft:planks}) ; un objet en
+     * majuscules, sans « minecraft: » ({@code minecraft:stick} → {@code STICK}).
+     */
+    static String normalizeIngredient(String raw) {
+        String s = raw == null ? "" : raw.trim();
+        if (s.startsWith("#")) {
+            String key = s.substring(1).trim().toLowerCase(Locale.ROOT);
+            if (!key.isEmpty() && key.indexOf(':') < 0) {
+                key = "minecraft:" + key;
+            }
+            return "#" + key;
+        }
+        String up = s.toUpperCase(Locale.ROOT);
+        return up.startsWith("MINECRAFT:") ? up.substring("MINECRAFT:".length()) : up;
+    }
+
+    /** true pour un tag d'objets ({@code #minecraft:planks}), false pour un objet ({@code STICK}). */
+    public static boolean isTag(String ingredient) {
+        return ingredient != null && ingredient.startsWith("#");
+    }
+
+    /** true si ce tag (déjà passé par {@link #normalizeIngredient}) est bien écrit : « #espace:chemin ». */
+    public static boolean isValidTag(String ingredient) {
+        return ingredient != null && TAG.matcher(ingredient).matches();
     }
 
     /** @return null si la recette est cohérente, sinon la raison (en français) */
@@ -271,7 +310,12 @@ public record VoiceConfig(
         for (char c : used) {
             String m = ingredients.get(c);
             if (m == null || m.isBlank()) {
-                return "aucun ingrédient pour la lettre « " + c + " »";
+                return "aucun ingrédient pour la lettre « " + c + " » (un tag comme \"#minecraft:planks\" s'écrit entre"
+                        + " guillemets, sinon le # commence un commentaire)";
+            }
+            if (isTag(m) && !isValidTag(m)) {
+                return "« " + m + " » (lettre « " + c + " ») n'est pas un nom de tag valide : par exemple"
+                        + " \"#minecraft:planks\" (toutes les planches) ou \"#minecraft:logs\" (toutes les bûches)";
             }
         }
         return null;
@@ -279,10 +323,8 @@ public record VoiceConfig(
 
     private static Map<Character, String> defaultIngredients() {
         Map<Character, String> m = new LinkedHashMap<>();
-        m.put('P', "LIGHTNING_ROD");
-        m.put('F', "IRON_INGOT");
-        m.put('R', "REDSTONE");
-        m.put('C', "COPPER_INGOT");
+        m.put('B', "STICK");             // l'antenne
+        m.put('P', "#minecraft:planks"); // le boîtier : une planche de n'importe quel bois
         return java.util.Collections.unmodifiableMap(m);
     }
 

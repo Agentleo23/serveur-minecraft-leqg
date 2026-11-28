@@ -4,15 +4,18 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur publiés AVANT le suivi des mises à
- * jour ({@link ConfigUpdates}) : le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76, b27d84b, 83a521b
- * et 30462ac (indiqués en commentaire : le premier pack où apparaît chaque version).
+ * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur déjà publiés : d'abord ceux d'AVANT
+ * le suivi des mises à jour ({@link ConfigUpdates}), le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76,
+ * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f) pour les fichiers
+ * qu'une version suivante a changés (indiqué en commentaire : le premier pack où apparaît chaque version).
  *
  * <p>Un fichier sans suivi identique, octet pour octet, à l'une de ces versions n'a jamais été modifié par l'admin :
- * il peut être remplacé sans rien perdre (une copie est gardée dans anciens/). Liste figée : les fichiers créés par
- * les versions suivantes du plugin ont leur suivi ({@value ConfigUpdates#RECORD_FILE}), elle n'a pas à grandir.
- * Seuls restent les fichiers que le plugin livre encore : ceux de « La Brume » (brume.yml, chapitres.yml, pnj.yml…)
- * ne sont plus lus, donc plus jamais comparés ni remplacés (ils restent tels quels dans plugins/LEQG).</p>
+ * il peut être remplacé sans rien perdre (une copie est gardée dans anciens/). Les fichiers créés depuis le suivi
+ * l'ont normalement ({@value ConfigUpdates#RECORD_FILE}) : les versions 2.0.0 sont là en secours, pour un serveur
+ * qui aurait perdu son fichier de suivi (sans elles, un voix.yml de la 2.0.0 jamais touché resterait tel quel, avec
+ * un avertissement). Seuls restent les fichiers que le plugin livre encore : ceux de « La Brume » (brume.yml,
+ * chapitres.yml, pnj.yml…) ne sont plus lus, donc plus jamais comparés ni remplacés (ils restent tels quels dans
+ * plugins/LEQG).</p>
  */
 final class PublishedConfigs {
 
@@ -30,9 +33,14 @@ final class PublishedConfigs {
                     "850a5c18343e4f2c9fcdd6724a63d40c6a65e6edd28f7ed7df2a295e0a4618eb", // b27d84b
                     "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed" // 30462ac
             )),
+            // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
+            Map.entry("survie.yml", Set.of(
+                    "f97f54993dcd247ea36d8c2b2eafbb0ba230a6771d4c5c638dd4e2d2e31b9962" // aef9b1f (2.0.0)
+            )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b
-                    "8c758d5339177bae5efe831d35d2574a24462ce930f502783f63c1506aa5f62a" // 30462ac
+                    "8c758d5339177bae5efe831d35d2574a24462ce930f502783f63c1506aa5f62a", // 30462ac
+                    "9209d777d0cab7a4e006de31668746722ffae922e56a8a07a111192d8da3a8e8" // aef9b1f (2.0.0, recette au paratonnerre)
             ))
     );
 }
