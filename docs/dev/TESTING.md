@@ -105,6 +105,13 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]` (`SERVER_LOG` facultatif ; irréversible : à lancer
     en dernier, sur un monde à part) : après la victoire, plus de Nuit de Brume, quêtes d'avant remplacées, Gardiens
     et Orvin sans Brume présente.
+  - `monde-remise-a-zero.js avant|apres` (`PORT`, `RCON`, `STATE=<fichier>` ; monde neuf, redémarrer entre les
+    deux) : `avant` passe au chapitre II, pose un Coffre de Brume, donne une chasse à Sila, une livraison à Bram et
+    une quête de coffres à Elya, les fait avancer, puis « leqg reset confirmer » : le coffre s'ouvre comme un coffre
+    ordinaire (butin là, ni annonce, ni page, ni quête), un zombie abattu et une livraison accroupi ne comptent plus
+    (rien n'est pris, « …les quêtes reprendront après le redémarrage du serveur. »), les sous-commandes du monde qui
+    changeraient la partie sont refusées (aussi `/leqg coffre ici` en jeu), les consultations répondent ; `apres` :
+    `leqg diag` sans problème, quêtes, coffres et pages repartis de zéro, Sanctuaire au même endroit, sans doublon.
   - `monde-repl.js <port> <dossier-de-travail> [pseudo]` : bot pilotable (instruction lue dans
     `<dossier>/<pseudo>.cmd`, tout ce qu'il reçoit écrit dans `<dossier>/<pseudo>.log`), sans verdict.
 - **Chat et vocal**
@@ -227,7 +234,8 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   rien de l'ancienne partie n'est raconté : `progression-reset.js avant` et `progression-recit-reset.js` le
   vérifient. Le Nether reste scellé et sa bordure ne bouge pas jusqu'au redémarrage, puis la nouvelle partie la
   reprend : `brume-remise-a-zero.js avant|apres` le vérifie. Les quêtes, les Coffres de Brume et les commandes
-  admin du monde (`leqg quete … passer`, `leqg evenement nuit`…) sont figés eux aussi (`MondeCommandsTest`).
+  admin du monde (`leqg quete … passer`, `leqg evenement nuit`…) sont figés eux aussi (`MondeCommandsTest`,
+  `monde-remise-a-zero.js avant|apres` en jeu).
 - **Sauvegarde et restauration (scripts du pack)** : `python3 -m unittest discover -s scripts/tests -v` lance les
   vrais `server/pack/leqg-sauvegarde.sh` et `leqg-restauration.sh` sur un faux `/data` (variable `LEQG_DATA`,
   réservée aux tests), avec un faux `rcon-cli` et un faux « java » qui réécrit `data.yml` toutes les 20 ms
