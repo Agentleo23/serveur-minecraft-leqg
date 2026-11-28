@@ -8,14 +8,17 @@
 // (protocole 1.20.4, cf. docs/dev/TESTING.md).
 //
 // Étapes : 1) refus par la liste blanche  2) /whitelist add via RCON puis connexion
-//          3) message Simple Voice Chat traduit (bot sans le mod)  4) mort tué par un squelette (« damage … by »)
-//          → tombe GravesX avec messages en français (client en fr_fr), sans « Tu as péri » ni nom de monstre
-//          en anglais (« Skeleton ») ; le bot réapparaît lui-même 6 s plus tard (comme un vrai joueur), et reçoit la
-//          boussole de sa tombe  5) menu /graves en français
+//          3) message Simple Voice Chat traduit (bot sans le mod)  4) le bot va sur un sol libre à plus de 18 blocs
+//          du spawn (dans les 9 chunks de départ, loin de toute tombe), puis meurt tué par un squelette
+//          (« damage … by ») → tombe GravesX avec messages en français (client en fr_fr), sans « Tu as péri » ni nom
+//          de monstre en anglais (« Skeleton ») ; le bot réapparaît lui-même 6 s plus tard (comme un vrai joueur), au
+//          spawn, et a aussitôt dans son inventaire la boussole de sa tombe (GravesX la retire dès qu'on change de
+//          bloc à moins de 15 blocs de la tombe : d'où la mort loin du spawn)  5) menu /graves en français
 //          6) hologramme de la tombe, lu par le bot ET par RCON (« Tombe : <pseudo> », « Ne disparaît jamais »,
 //          plus de « Cause : … » ni de « ✘ »)
-//          7) le bot ouvre sa tombe (titre « Tombe : <pseudo> », avis de décès signé « Valbrume », sans cause)
-//          puis la récupère (accroupi + clic droit) : « Tombe récupérée (…) : X …, Y …, Z … », objets rendus.
+//          7) le bot ouvre sa tombe (titre « Tombe : <pseudo> », avis de décès signé « Valbrume », sans cause ni
+//          lignes « Objets » / « Expérience », qui disaient toujours 0) puis la récupère (accroupi + clic droit) :
+//          « Tombe récupérée (…) : X …, Y …, Z … », objets rendus.
 // Aucun texte ne doit contenir « (e) », « (s) », « (x) » ni des coordonnées « 12.5x » à l'ancienne.
 const mineflayer = require('mineflayer');
 const net = require('net');
@@ -116,6 +119,53 @@ async function hologramRcon(pos) {
   return parts.join('');
 }
 
+// Bloc « passable » (le bot peut s'y tenir debout) pour la recherche de sol libre.
+const PASSABLE = (b) => b && b.boundingBox === 'empty' && !/water|lava|fire|powder_snow|cobweb|head|skull/.test(b.name);
+const GROUND = (b) => b && b.boundingBox === 'block' && !/leaves|water|lava|head|skull|ice|glass|slab|stairs|snow|fence|wall|magma|cactus/.test(b.name);
+
+/** Hauteur des pieds sur le sol de la colonne (x, z) vue par le bot (de y0+20 à y0-20), ou null. */
+function feetY(bot, x, z, y0) {
+  for (let y = y0 + 20; y > y0 - 20; y--) {
+    const b = bot.blockAt(new Vec3(x, y, z));
+    if (!b) return null; // chunk pas chargé chez le bot
+    if (PASSABLE(b)) continue;
+    if (!GROUND(b)) return null;
+    return PASSABLE(bot.blockAt(new Vec3(x, y + 1, z))) && PASSABLE(bot.blockAt(new Vec3(x, y + 2, z))) ? y + 1 : null;
+  }
+  return null;
+}
+
+/**
+ * Un sol libre où mourir : à au moins `minDist` blocs du spawn (la réapparition se fait au spawn, rayon de
+ * réapparition 0), dans les 9 chunks de départ du Sanctuaire (toujours libres de Brume, 3 blocs de marge), sur un vrai
+ * sol avec la place de se tenir debout, la même hauteur sur la colonne voisine (x+1, où le bot reviendra), et aucune
+ * tête de tombe à moins de 4 blocs (une mort sur une tombe envoie la nouvelle ailleurs).
+ */
+async function freeGround(bot, minDist) {
+  const info = (await rcon(['leqg sanctuaire info']))[0] || '';
+  const m = /chunk (-?\d+), (-?\d+)\), spawn (-?\d+) (-?\d+) (-?\d+)/.exec(info);
+  if (!m) return { error: 'leqg sanctuaire info illisible : ' + info.slice(0, 120) };
+  const [cx, cz, sx, sy, sz] = m.slice(1).map(Number);
+  // depuis le spawn, le bot voit tous les chunks de départ (distance de vue de 8 chunks en production)
+  await rcon([`tp ${NAME} ${sx + 0.5} ${sy} ${sz + 0.5}`]);
+  await sleep(3000);
+  const box ={ x1: (cx - 1) * 16 + 3, x2: (cx + 2) * 16 - 4, z1: (cz - 1) * 16 + 3, z2: (cz + 2) * 16 - 4 };
+  for (let d = minDist; d <= minDist + 14; d += 2) {
+    for (let a = 0; a < 24; a++) {
+      const x = Math.round(sx + d * Math.cos(a * Math.PI / 12));
+      const z = Math.round(sz + d * Math.sin(a * Math.PI / 12));
+      if (x < box.x1 || x > box.x2 || z < box.z1 || z > box.z2) continue;
+      const y = feetY(bot, x, z, sy);
+      if (y == null || feetY(bot, x + 1, z, sy) !== y) continue;
+      const heads = bot.findBlocks({ point: new Vec3(x, y, z), maxDistance: 4, count: 1,
+        matching: (b) => b && /player_head|player_wall_head/.test(b.name) });
+      if (heads.length) continue;
+      return { x, y, z, d: Math.round(Math.hypot(x - sx, z - sz)), spawn: { x: sx, y: sy, z: sz } };
+    }
+  }
+  return { error: `aucun sol libre à plus de ${minDist} blocs du spawn ${sx} ${sy} ${sz}` };
+}
+
 async function main() {
   // 1) Liste blanche : sans inscription, refus.
   if (!SANS_LISTE_BLANCHE) {
@@ -155,6 +205,16 @@ async function main() {
 
   // 4) Mort avec des objets et de l'expérience, tué par un squelette → tombe GravesX + message en français.
   //    (GravesX nomme alors le tueur « Skeleton » : aucun de nos textes ne doit l'afficher.)
+  //    Sur un sol libre à plus de 18 blocs du spawn, loin des tombes déjà là : mourir sur le bloc d'une tombe envoie
+  //    la nouvelle ailleurs, et la réapparition au spawn doit se faire à plus de 15 blocs de la tombe (boussole).
+  const spot = await freeGround(bot, 18);
+  if (spot.error) {
+    check(false, 'sol libre pour mourir (à plus de 18 blocs du spawn, loin des tombes)', spot.error);
+  } else {
+    console.log(`SOL ${spot.x} ${spot.y} ${spot.z} (à ${spot.d} blocs du spawn ${spot.spawn.x} ${spot.spawn.y} ${spot.spawn.z})`);
+    await rcon([`tp ${NAME} ${spot.x + 0.5} ${spot.y} ${spot.z + 0.5}`]);
+    await sleep(2000);
+  }
   await rcon(['clear ' + NAME, 'give ' + NAME + ' minecraft:oak_log 16', 'give ' + NAME + ' minecraft:bread 5',
     'xp set ' + NAME + ' 5 levels', 'kill @e[type=minecraft:skeleton,tag=leqg_test_tueur]',
     `execute at ${NAME} run summon minecraft:skeleton ~2 ~ ~ {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["leqg_test_tueur"]}`]);
@@ -182,6 +242,18 @@ async function main() {
   const grave = m ? new Vec3(Math.floor(+m[1]), Math.floor(+m[2]), Math.floor(+m[3])) : null;
   console.log('TOMBE', grave ? grave.toString() : '(position inconnue)');
 
+  // 4 bis) Boussole donnée à la réapparition, cherchée tout de suite dans l'inventaire (avant /graves). Elle arrive
+  // parfois un peu après la réapparition : on l'attend jusqu'à 5 s.
+  let compass = null;
+  for (let i = 0; i < 25 && !compass; i++) {
+    compass = bot.inventory.items().find((it) => /compass/.test(it.name));
+    if (!compass) await sleep(200);
+  }
+  const compassText = compass ? itemText(compass) : '';
+  console.log('BOUSSOLE', compassText || '(aucune)');
+  check(compassText.includes('Boussole de la tombe (' + NAME + ')'), 'boussole : « Boussole de la tombe (' + NAME + ') »', compassText);
+  check(/Valbrume : X -?\d/.test(compassText) && !BAD.test(compassText), 'boussole : « Valbrume : X …, Y …, Z … »', compassText);
+
   // 5) Menu /graves : titre et textes en français (aa-leqg.yml du pack).
   const win = await new Promise((resolve) => {
     bot.once('windowOpen', resolve);
@@ -199,22 +271,12 @@ async function main() {
   } else {
     check(false, 'menu /graves ouvert');
   }
-  // 5 bis) Boussole donnée à la réapparition (GravesX la retire dès que la tombe est ouverte). Elle arrive parfois
-  // un peu après la réapparition : on l'attend jusqu'à 5 s.
-  let compass = null;
-  for (let i = 0; i < 25 && !compass; i++) {
-    compass = bot.inventory.items().find((it) => /compass/.test(it.name));
-    if (!compass) await sleep(200);
-  }
-  const compassText = compass ? itemText(compass) : '';
-  console.log('BOUSSOLE', compassText || '(aucune)');
-  check(compassText.includes('Boussole de la tombe (' + NAME + ')'), 'boussole : « Boussole de la tombe (' + NAME + ') »', compassText);
-  check(/Valbrume : X -?\d/.test(compassText) && !BAD.test(compassText), 'boussole : « Valbrume : X …, Y …, Z … »', compassText);
   if (!grave) {
     check(false, 'position de la tombe lue dans le message');
   } else {
-    // Le bot revient à côté de sa tombe.
-    await rcon([`tp ${NAME} ${grave.x + 2} ${grave.y} ${grave.z}`]);
+    // Le bot revient à côté de sa tombe (colonne voisine, vérifiée libre ; en arrivant à moins de 15 blocs,
+    // GravesX lui retire la boussole : c'est voulu).
+    await rcon([`tp ${NAME} ${grave.x + 1.5} ${grave.y} ${grave.z + 0.5}`]);
     await sleep(3000);
 
     // 6) Hologramme au-dessus de la tombe : lu par le bot (métadonnées des affichages de texte) et par RCON.
@@ -257,6 +319,10 @@ async function main() {
         console.log('AVIS DE DÉCÈS', obitText.slice(0, 600) || '(aucun)');
         check(/Valbrume/.test(obitText) && /Avis de décès/.test(obitText) && !obitText.includes(MOB) && !/Cause/.test(obitText),
           `avis de décès signé « Valbrume », sans cause ni « ${MOB} »`, obitText.slice(0, 300) || '(pas de livre dans la tombe)');
+        // GravesX écrit le livre avant de remplir la tombe : « Objets » et « Expérience » y valaient toujours 0
+        check(obit && /Nom : /.test(obitText) && /Lieu/.test(obitText) && !/Objets :|Expérience :/.test(obitText),
+          'avis de décès : nom, date et lieu, sans « Objets : 0 » ni « Expérience : 0 »',
+          (obitText.match(/(Nom|Date|Objets|Expérience|Lieu) : ?[^"\\]{0,30}/g) || []).join(' | ') || '(pas de livre)');
         bot.closeWindow(graveWin);
       } else {
         check(false, 'la tombe s\'ouvre (clic droit)');
@@ -291,4 +357,4 @@ async function main() {
 }
 
 main().catch((e) => { console.log('ERREUR', e.message); process.exit(3); });
-setTimeout(() => { console.log('TIMEOUT global'); process.exit(4); }, 120000);
+setTimeout(() => { console.log('TIMEOUT global'); process.exit(4); }, 150000);

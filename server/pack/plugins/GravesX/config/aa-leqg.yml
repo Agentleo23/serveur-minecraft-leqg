@@ -5,16 +5,38 @@
 #  GravesX lit TOUS les fichiers .yml de ce dossier et les fusionne :
 #  config.yml d'abord, puis les autres par ordre alphabétique, et c'est la
 #  PREMIÈRE valeur lue qui gagne. Ce fichier, lu juste après config.yml grâce
-#  à son nom « aa-… », remplace donc les valeurs de grave.yml ci-dessous ;
-#  tout le reste garde les valeurs par défaut de GravesX.
+#  à son nom « aa-… », remplace donc les valeurs de grave.yml et de token.yml
+#  ci-dessous ; tout le reste garde les valeurs par défaut de GravesX.
 #  (Vérifié sur GravesX 2026.4.9.3 : si on renomme ce fichier en « zz-… »,
 #  il n'a plus aucun effet.)
 #  Les messages du chat sont dans language/fr-FR.yml ; la langue par défaut
 #  (fr-FR) est réglée dans config.yml.
 # ═══════════════════════════════════════════════════════════════
 settings:
+  # Jeton de tombe (token.yml) : pas de recette. Il ne sert à rien ici (une tombe ne demande pas de
+  # jeton : grave.yml, token.enabled: false) et 8 lingots d'or + 1 émeraude donnaient un tournesol.
+  # Surtout, GravesX retirait cette recette à chaque arrêt du serveur et à chaque « graves reload » ;
+  # or Paper relit alors depuis le disque les progrès des joueurs connectés : ceux gagnés depuis la
+  # dernière sauvegarde des joueurs (≈ 5 min) étaient perdus, puis annoncés de nouveau.
+  token:
+    basic:
+      craft: false
   default:
     default:
+      placement:
+        # Pas de « chute au sol » : avec elle, quand un joueur meurt sur le bloc d'une tombe déjà là,
+        # GravesX cherche plus bas dans la même colonne, à travers le sol, jusqu'à la première grotte
+        # (sur le banc : 18 et 47 blocs sous le Sanctuaire, 51 sous un champ). Sans elle, la nouvelle
+        # tombe va sur un bloc voisin de la première, à la même hauteur (ou un bloc plus haut ou plus bas).
+        # Revers : un joueur tué en plein saut ou en l'air garde sa tombe là où il est mort (au-dessus
+        # du sol, à portée de main si c'était près du sol). La lave et le vide gardent leurs règles.
+        ground: false
+        # Noyade : la tombe remonte à la surface de l'eau, au-dessus de l'endroit de la mort, au lieu de
+        # couler « au fond » : GravesX cherchait ce fond tout droit vers le bas, jusqu'à la première eau
+        # trouvée, même dans une grotte noyée bien plus bas (11 et 45 blocs sous un bassin sur le banc).
+        # Si la surface est déjà prise (tombe précédente), la tombe reste là où le joueur s'est noyé.
+        water-top: true
+        water-bottom: false
       grave:
         # Durée de vie d'une tombe, en secondes. -1 = jamais d'expiration.
         # IMPORTANT : GravesX compte le temps réel, même serveur éteint. Comme
@@ -44,13 +66,13 @@ settings:
         title: "&cAvis de décès : %owner_name%"
         # (GravesX signe sinon le livre du nom du tueur, en anglais pour un monstre)
         author: "Valbrume"
+        # Pas de ligne « Objets » ni « Expérience » : GravesX écrit le livre AVANT de ranger les objets
+        # et l'expérience dans la tombe, il y mettait donc toujours « 0 ».
         line:
           - "      Avis de décès      "
           - "-------------------"
           - "  Nom : %owner_name%"
           - "  Date : %time_creation_formatted%"
-          - "  Objets : %item%"
-          - "  Expérience : %experience%"
           - "  Lieu :"
           - "    Monde : %world_formatted%"
           - "    X : %x%"

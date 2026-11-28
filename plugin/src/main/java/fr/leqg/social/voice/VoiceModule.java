@@ -80,6 +80,8 @@ public final class VoiceModule implements Module {
     private long pumpRuns;
     private NamespacedKey recipeKey;
     private boolean recipeRegistered;
+    /** Ce dont dépend la recette posée par ce module (null : aucune posée encore). Voir {@link RecipeSpec}. */
+    private RecipeSpec appliedRecipe;
     private List<String> configWarnings = List.of();
     private Material radioMaterial = Material.ECHO_SHARD;
 
@@ -120,7 +122,7 @@ public final class VoiceModule implements Module {
 
         listener = new RadioListener(this);
         Bukkit.getPluginManager().registerEvents(listener, plugin);
-        registerRecipe();
+        applyRecipe();
         plugin.registerCommand("radio", "Talkie-walkie : allumer, éteindre, changer de fréquence",
                 List.of("talkie"), new RadioCommand(this));
         plugin.adminCommand().register(new VoiceAdminCommand(this));
@@ -175,7 +177,12 @@ public final class VoiceModule implements Module {
                 p.closeInventory();
             }
         }
-        unregisterRecipe();
+        // À l'arrêt du serveur, la recette reste : elle n'est pas sauvegardée (rien à nettoyer), et la retirer ferait
+        // relire à Paper, depuis le disque, les progrès des joueurs encore connectés juste avant qu'il ne les
+        // sauvegarde (voir RecipeSpec) : ceux gagnés depuis la dernière sauvegarde automatique seraient perdus.
+        if (!Bukkit.isStopping()) {
+            unregisterRecipe(); // plugin arrêté à chaud (/reload…) ou démarrage raté
+        }
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
@@ -192,7 +199,7 @@ public final class VoiceModule implements Module {
     @Override
     public void reload() {
         loadConfig();
-        registerRecipe();
+        applyRecipe(); // seulement si la recette a changé dans voix.yml
         backend.configChanged();
         // les radios déjà distribuées adoptent la nouvelle apparence (préréglages, lueur...)
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -227,6 +234,12 @@ public final class VoiceModule implements Module {
                 warnings.add("radio.prereglages : icône « " + p.icon() + " » inconnue pour le canal " + p.frequency() + " → PAPER");
             }
         }
+        if (cfg.recipeEnabled()) {
+            String unknown = unknownIngredient(cfg.recipeShape(), cfg.recipeIngredients());
+            if (unknown != null) {
+                warnings.add("radio.recette : ingrédient inconnu « " + unknown + " » → recette par défaut");
+            }
+        }
         for (String w : warnings) {
             plugin.getLogger().warning("[voix.yml] " + w);
         }
@@ -254,18 +267,36 @@ public final class VoiceModule implements Module {
     //  Recette
     // ════════════════════════════════════════════════════════════
 
-    private void registerRecipe() {
-        unregisterRecipe();
+    /**
+     * Pose la recette de voix.yml (au démarrage), ou la remplace au rechargement, mais SEULEMENT si ce dont elle dépend
+     * a changé ({@link RecipeSpec}) ou si elle manque : chaque ajout ou retrait de recette relit les progrès des
+     * joueurs connectés depuis le disque. Quand il faut vraiment la changer avec des joueurs connectés, ils sont
+     * sauvegardés d'abord ({@link #savePlayersBeforeRecipeChange}).
+     */
+    private void applyRecipe() {
         VoiceConfig cfg = config();
+        RecipeSpec wanted = RecipeSpec.of(cfg);
+        boolean present = Bukkit.getRecipe(recipeKey) != null;
+        if (wanted.equals(appliedRecipe) && present == wanted.enabled()) {
+            recipeRegistered = present; // rien n'a changé : on ne touche pas aux recettes du serveur
+            return;
+        }
+        if (present || wanted.enabled()) {
+            savePlayersBeforeRecipeChange(); // une fois, pour le retrait et l'ajout qui suivent
+        }
+        removeRecipe();
+        appliedRecipe = wanted;
         if (!cfg.recipeEnabled()) {
             resendRecipes();
             return;
         }
-        ShapedRecipe recipe = buildRecipe(cfg, cfg.recipeShape(), cfg.recipeIngredients());
-        if (recipe == null) {
-            plugin.getLogger().warning("[voix.yml] radio.recette : ingrédient inconnu → recette par défaut");
-            recipe = buildRecipe(cfg, VoiceConfig.DEFAULT_SHAPE, VoiceConfig.DEFAULT_INGREDIENTS);
+        List<String> shape = cfg.recipeShape();
+        Map<Character, String> ingredients = cfg.recipeIngredients();
+        if (unknownIngredient(shape, ingredients) != null) { // signalé par loadConfig (console et /leqg diag)
+            shape = VoiceConfig.DEFAULT_SHAPE;
+            ingredients = VoiceConfig.DEFAULT_INGREDIENTS;
         }
+        ShapedRecipe recipe = buildRecipe(cfg, shape, ingredients);
         try {
             recipeRegistered = recipe != null && Bukkit.addRecipe(recipe);
         } catch (RuntimeException e) {
@@ -303,11 +334,54 @@ public final class VoiceModule implements Module {
         return recipe;
     }
 
+    /** Premier ingrédient de la forme qui n'est pas un objet Minecraft (null si tous le sont). */
+    private static @Nullable String unknownIngredient(List<String> shape, Map<Character, String> ingredients) {
+        for (String row : shape) {
+            for (char c : row.toCharArray()) {
+                if (c == ' ') {
+                    continue;
+                }
+                String name = ingredients.getOrDefault(c, "");
+                Material m = Material.matchMaterial(name);
+                if (m == null || !m.isItem() || m.isAir()) {
+                    return name;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Plugin arrêté à chaud (/reload…) ou démarrage raté : retire la recette, joueurs connectés sauvegardés d'abord. */
     private void unregisterRecipe() {
+        if (recipeKey != null && Bukkit.getRecipe(recipeKey) != null) {
+            savePlayersBeforeRecipeChange();
+        }
+        removeRecipe();
+    }
+
+    /** Retire la recette si elle est là (sans sauvegarde : c'est à l'appelant de la faire avant). */
+    private void removeRecipe() {
         if (recipeKey != null && Bukkit.getRecipe(recipeKey) != null) {
             Bukkit.removeRecipe(recipeKey);
         }
         recipeRegistered = false;
+        appliedRecipe = null;
+    }
+
+    /**
+     * Juste avant d'ajouter ou de retirer la recette avec des joueurs connectés : Paper va relire leurs progrès depuis
+     * le disque (voir {@link RecipeSpec}). {@code Bukkit.savePlayers()} (→ {@code PlayerList.saveAll()}, vérifié dans
+     * Paper 26.3) écrit d'abord le fichier de chaque joueur, ses statistiques ET ses progrès : rien n'est perdu.
+     * Paper peut alors noter une fois dans la console « A manual (plugin-induced) save has been detected… » : c'est
+     * cette sauvegarde-ci, sans conséquence.
+     */
+    private void savePlayersBeforeRecipeChange() {
+        if (Bukkit.getOnlinePlayers().isEmpty()) {
+            return;
+        }
+        plugin.getLogger().info("Recette du talkie-walkie modifiée : sauvegarde des joueurs connectés d'abord"
+                + " (leurs progrès récents restent acquis).");
+        Bukkit.savePlayers();
     }
 
     /** Renvoie le livre de recettes aux joueurs connectés (inutile au démarrage : personne n'est là). */
