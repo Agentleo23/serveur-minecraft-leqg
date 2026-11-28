@@ -53,8 +53,9 @@ Le PvP est actif par défaut (règle de jeu de Minecraft 26.3). Pour le couper :
   demi-seconde près. Elle passe après les autres messages (Brume, radio, quêtes, mute…), qui restent lisibles
   environ 3 s avant qu'elle revienne.
 - Tu entends une seule fois chaque voix : à moins de 48 blocs, c'est la proximité normale, sans doublon. Pour
-  entendre, il te faut le mod Simple Voice Chat sur ton jeu : sans lui, `/ecoute` ne couvre que le chat écrit (la
-  commande ne le précise que si c'est le vocal du serveur qui manque).
+  entendre, il te faut le mod Simple Voice Chat sur ton jeu, connecté au vocal : sinon `/ecoute` ne couvre que le
+  chat écrit, et la commande te le dit (« Tu n'as pas le mod vocal : seul le chat écrit te parvient. », ou « Ton
+  mod vocal n'est pas connecté… »).
 - Les messages privés (`/msg`, `/tell`, `/w`) te sont aussi copiés pendant l'écoute.
 - **Le vocal n'est jamais enregistré** : l'écoute se fait en direct. C'est écrit dans le règlement et rappelé à
   chaque connexion. Le chat écrit et les commandes (`/msg` compris) sont, eux, notés dans le journal du serveur
@@ -71,6 +72,10 @@ Le PvP est actif par défaut (règle de jeu de Minecraft 26.3). Pour le couper :
 **Le filtre d'insultes**
 - Il masque les insultes courantes (`***`) dans le chat, sur les **panneaux**, dans les **livres** (pages et titre)
   et dans les noms donnés à l'**enclume**. Il ne bloque jamais le texte : il le censure et le note dans la console.
+- Une ligne censurée part en **message du serveur**, comme tout message global tapé avec `!` : le texte d'origine
+  n'atteint jamais les joueurs, ni au survol de la ligne, ni avec l'option « Tchat sécurisé ». Il reste seulement
+  dans le journal du serveur (ligne `[Filtre] …` de `logs/latest.log`) et dans l'alerte aux modérateurs. Les autres
+  messages partent tels quels, signés par leur auteur.
 - Les admins reçoivent une alerte, par exemple « ⚠ Filtre » Pseudo : « [panneau] … » (sauf pour l'enclume).
 - La liste se modifie dans `chat.yml`. Faux positifs connus, sans gravité : « pain bâtard » et « bouffon » sont
   masqués.
@@ -140,8 +145,8 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | `leqg quete liste [pnj]` | Quêtes connues. |
 | `leqg quete <sila\|bram\|elya> <info\|passer\|terminer\|definir <id>>` | Gérer la quête d'un Gardien (`terminer` donne les récompenses). |
 | `leqg marchand <venir\|partir\|info>` | Faire venir / partir Orvin le marchand. |
-| `leqg coffre ici` | Faire apparaître un Coffre de Brume là où tu regardes (aussi : `leqg coffre <x> <y> <z>`, `liste`, `pages`, `page <n>`). |
-| `leqg evenement <nuit\|stop\|info>` | Lancer / arrêter une Nuit de Brume. |
+| `leqg coffre ici` | Faire apparaître un Coffre de Brume à tes pieds (aussi : `leqg coffre <x> <y> <z>`, `liste`, `pages`, `page <n>`). |
+| `leqg evenement <nuit\|stop\|info>` | Lancer / arrêter une Nuit de Brume (refusé après la victoire : la Brume est vaincue). Le tirage du soir a lieu à la tombée de la nuit, ou dès qu'un joueur se couche avant (crépuscule, orage en plein jour), une seule fois par jour ; `info` donne le jour du dernier tirage. |
 
 ### Vocal et radio
 | Commande | Effet |
@@ -156,16 +161,18 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 
 ### Les outils
 - **`leqg diag`** : bilan de santé complet (serveur, partie, configuration, chaque module). Chaque ligne est
-  ✔ (OK), ℹ (info), ⚠ (à surveiller) ou ✖ (problème), avec la commande qui répare quand il y en a une.
+  ✔ (OK), ℹ (info), ⚠ (à surveiller) ou ✘ (problème), avec la commande qui répare quand il y en a une.
   - `leqg diag serveur` : TPS sur 1, 5 et 15 min, pire tick récent, mémoire, chunks et entités.
   - `leqg diag partie` : chapitre, sauvegarde (âge de la copie de secours, taille), remise à zéro en attente, mode
     sécurité.
   - `leqg diag config` : l'état de chaque fichier YAML (OK, recréé, vide, pas en UTF-8, erreur de syntaxe avec la
     ligne et la colonne).
-  - `leqg diag progression`, `brume`, `monde`, `chat`, `voice` : un seul module.
+  - `leqg diag progression`, `brume`, `monde`, `chat`, `voice` : un seul module. Un nom mal tapé répond
+    « Section inconnue », avec la liste des sections et des modules.
   - `leqg diag perf [secondes]` (3 à 60, 10 par défaut) : mesure ce qui occupe le serveur et la part de LEQG. En
     jeu, le résultat s'affiche dans ton chat. Depuis `rcon-cli`, tape `leqg diag perf dernier` quelques secondes
-    après pour le lire. Si LEQG prend moins de 5 %, le lag vient d'ailleurs. Paper fournit aussi spark :
+    après pour le lire (si le profil n'est pas fini, la réponse dit dans combien de secondes). Si LEQG prend moins
+    de 5 %, le lag vient d'ailleurs. Paper fournit aussi spark :
     `/spark tps`, `/spark health`, `/spark profiler`.
   - `leqg diag fichier` : écrit le bilan dans `plugins/LEQG/diagnostics/diag-<date>.txt`. Envoie ce fichier
     à la personne qui t'aide.
@@ -186,7 +193,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | Un joueur dit qu'il est bloqué dans la Brume | Le plugin ramène tout seul en zone libre un joueur qui s'y retrouve. Sinon : `leqg sanctuaire tp <joueur>` le ramène au Sanctuaire (marche aussi depuis la console). `leqg debug brume on` montre pourquoi un déplacement est refusé. |
 | Une offrande demande un objet introuvable | Bouton **Relancer** dans le menu du Cœur (2 fois par offrande), ou `leqg requete reroll`. Pour un Rite : `leqg requete skip`. |
 | Les offrandes sont trop longues / trop courtes | `leqg cout 0.7` (plus facile) ou `leqg cout 1.2` (plus dur). `leqg cout` seul montre la valeur actuelle. |
-| « Le Cœur n'a pas pris mes objets » | Il faut être à moins de 6 blocs du Cœur, avec les objets dans l'inventaire (pas dans un sac ou une boîte). Le Cœur ne prend **jamais** un objet usé, enchanté ou renommé, ni un objet spécial LEQG (talkie-walkie…). Pour une ligne « au choix », il garde aussi les objets précieux (pommes et carottes dorées, totem, livre enchanté…). Le joueur en est prévenu dans le chat, et le menu affiche « Gardés exprès (pas offerts) ». `leqg debug progression on` détaille chaque dépôt. |
+| « Le Cœur n'a pas pris mes objets » | Il faut être à moins de 6 blocs du Cœur, avec les objets dans l'inventaire ou dans la main secondaire (pas dans un sac ou une boîte ; l'armure portée n'est jamais prise). Le Cœur ne prend **jamais** un objet usé, enchanté ou renommé, ni un objet spécial LEQG (talkie-walkie…). Pour une ligne « au choix », il garde aussi les objets précieux (pommes et carottes dorées, totem, livre enchanté…). Le joueur en est prévenu dans le chat, et le menu affiche « Gardés exprès (pas offerts) ». `leqg debug progression on` détaille chaque dépôt. |
 | Un Gardien a disparu | `leqg pnj respawn` (il réapparaît aussi tout seul quand on revient au Sanctuaire). |
 | Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier que le port **UDP 24454** est ouvert (guide de déploiement). |
 | Le talkie-walkie ne transmet pas | Il doit être **allumé** (clic droit) et **tenu en main** pour parler. Ceux qui écoutent doivent avoir un talkie allumé sur la **même fréquence** sur eux (inventaire, barre, main secondaire ; pas dans un coffre ou un sac). `leqg debug voice on` pour voir les transmissions. |
@@ -233,14 +240,24 @@ Ils sont dans `plugins/LEQG/` sur le serveur. Après une modification : `leqg re
 Quelques réglages à connaître :
 - `config.yml` → `couts.fenetre-jours: 7` : un « joueur actif » est un compte venu dans les 7 derniers jours.
   `couts.table` donne le multiplicateur pour chaque nombre de joueurs actifs.
-- `config.yml` → `sauvegarde-auto-secondes` : entre 10 et 3600 s, pris en compte au redémarrage seulement. Après
-  un plantage, on perd au plus cet intervalle de progression LEQG (le monde lui-même est sauvegardé par Minecraft
-  toutes les 5 minutes).
+- `config.yml` → `sauvegarde-auto-secondes` : entre 10 et 3600 s, pris en compte dès `leqg reload` (la réponse
+  donne la nouvelle période, `leqg diag partie` celle en place). Après un plantage, on perd au plus cet intervalle
+  de progression LEQG (le monde lui-même est sauvegardé par Minecraft toutes les 5 minutes).
 - `chapitres.yml` → `reglages.sanctuaire.biomes-depart` : seulement des biomes boisés. `plains`,
   `sunflower_plains` et `meadow` sont refusés (avec un avertissement) : on démarre sur 3 × 3 chunks, et sans arbres
   la première offrande est impossible. Le Sanctuaire est aussi placé là où les 8 chunks voisins ont du bois. Au
-  premier démarrage, la console donne le nombre de bûches dans les 9 chunks de départ ; en dessous de 20,
-  `leqg diag` le signale. Ce réglage ne sert qu'au tout premier démarrage d'un monde.
+  premier démarrage, la console (comme `leqg sanctuaire diagnostic`) donne le nombre de bûches dans les 9 chunks
+  de départ, et celui du moins boisé des 8 chunks autour du Sanctuaire (le chunk du Sanctuaire est vidé par la
+  plateforme) ; en dessous de 20 bûches au total, `leqg diag` le signale. Ce réglage ne sert qu'au tout premier
+  démarrage d'un monde.
+- `chapitres.yml` → `reglages.offrandes.premieres-sans-biome: 2` : les deux premières offrandes du chapitre I, et
+  leurs relances, ne demandent aucun objet marqué `selon-biome: oui` dans les listes `pool` (verre, canne à sucre,
+  fleurs, cuir, plumes, œufs, poissons) : la zone de départ n'en a pas toujours. 0 = aucune offrande concernée. Un
+  objet qu'on ne trouve pas partout, ajouté à un `pool`, doit porter `selon-biome: oui`.
+- `chapitres.yml` → `reglages.sanctuaire.pourcentage-sommeil: 33` : un tiers des joueurs du monde principal
+  doivent dormir pour passer la nuit (1 jusqu'à 3 joueurs, 2 de 4 à 6). La valeur est posée quand le Sanctuaire est
+  bâti (premier démarrage, remise à zéro) ; pour la changer ensuite :
+  `/gamerule players_sleeping_percentage <valeur>`.
 - `quetes.yml` → `necessite: { biomes: [...], structures: [...] }` : une quête qui en a besoin n'est proposée que
   si l'un d'eux est dans la zone libre ou tout près, avec une indication de direction. Par exemple, « Toiles dans
   les mines » demande une mine abandonnée.
@@ -260,13 +277,22 @@ de déploiement.
   `leqg diag partie`. Le fichier abîmé est gardé sous le nom `data.yml.illisible-<date>`.
 - **Le mode sécurité** : si `data.yml` **et** `data.yml.bak` sont illisibles, LEQG arrête ses modules et ne
   sauvegarde plus rien, pour ne pas écraser la partie. Seuls les ops peuvent entrer ; les autres voient
-  « LEQG est en maintenance ». Répare `data.yml` (la copie abîmée est dans `data.yml.illisible-<date>`) ou restaure
-  une sauvegarde (`bash /data/leqg-restauration.sh`), puis redémarre.
+  « LEQG est en maintenance ». `leqg save` et `leqg reset confirmer` refusent alors (rien n'est écrit), et
+  `leqg diag partie` dit si la copie de secours était illisible elle aussi. Répare `data.yml` (la copie abîmée est
+  dans `data.yml.illisible-<date>`) ou restaure une sauvegarde (`bash /data/leqg-restauration.sh`), puis redémarre.
+  Un `data.yml.bak` lisible remis en place pendant que le serveur tourne est repris au prochain démarrage. Pour
+  repartir de zéro sans réparer : arrête le serveur, renomme `data.yml` et `data.yml.bak` (par exemple en
+  `data.yml.ancien` et `data.yml.bak.ancien`), puis redémarre : une nouvelle partie commence. LEQG ne connaît plus
+  l'emplacement du Sanctuaire : il en cherche un et le construit (souvent au même endroit ; sinon, l'ancien reste
+  dans le monde, sans protection).
 - **Remettre la partie à zéro** (garder le monde) : `leqg reset confirmer`, puis **redémarrer tout de suite**.
-  - Jusqu'au redémarrage, la partie est gelée : la Brume est suspendue, et les changements de Lueurs, de chapitre,
-    de chunks ou de contributions sont ignorés. `leqg chapitre <n>`, `leqg requete …`, `leqg victoire` et
-    `leqg sanctuaire …` refusent avec « Partie remise à zéro : redémarre d'abord le serveur » (`leqg requete info`
-    et `leqg chapitre` sans argument restent lisibles). Les joueurs ne peuvent plus déposer ni relancer.
+  - Jusqu'au redémarrage, la partie est gelée : la Brume est suspendue, le Nether est scellé (aucun portail ne
+    s'allume ni n'y mène), et les changements de Lueurs, de chapitre, de chunks ou de contributions sont ignorés.
+    `leqg chapitre <n>`, `leqg requete …`, `leqg victoire`, `leqg sanctuaire …` et
+    `leqg brume on|off|liberer|verrouiller|nether recalculer|nether agrandir` refusent avec « Partie remise à
+    zéro : redémarre d'abord le serveur » (`leqg requete info`, `leqg chapitre` sans argument, `leqg brume info` et
+    `leqg brume nether` restent lisibles). Les joueurs ne peuvent plus déposer ni relancer ; `/brume` et `/lueur`
+    répondent que la Brume est suspendue.
   - Au redémarrage : chapitre 1, 0 Lueur, Brume partout sauf les 3 × 3 chunks du départ. Le Sanctuaire est
     reconstruit **à la même place** (Sceau fermé, portail de l'End éteint, Cœur neuf, sans PNJ en double), et les
     Gardiens repartent de zéro. Si le monde a été régénéré entre-temps, un nouvel emplacement est cherché.
@@ -295,3 +321,7 @@ de déploiement.
   feu d'artifice, réactions des Gardiens). Mais s'il manquait des Pages d'Aldric, elles sont révélées environ 16 s
   après `leqg victoire` : passé ce délai, les 10 pages restent trouvées et chaque joueur garde le Carnet d'Aldric.
   **Ne simule donc pas la victoire sur le vrai monde** avant la vraie fin (ou fais `leqg reset confirmer` ensuite).
+- Après la victoire : plus aucune Nuit de Brume (une Nuit en cours s'arrête sans bilan), les répliques d'Elya, Sila,
+  Bram et Orvin parlent de la Brume au passé (clé « victoire » de `pnj.yml`), et les quêtes d'avant la victoire
+  (préparatifs du combat, Coffres de Brume : `apres-victoire: false` dans `quetes.yml`) sont remplacées par
+  d'autres. `leqg victoire annuler` ne remet pas ces quêtes.

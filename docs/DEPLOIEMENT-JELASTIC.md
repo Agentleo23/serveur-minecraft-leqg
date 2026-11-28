@@ -154,11 +154,12 @@ Ce que font les moins évidentes :
   qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.
 - Laissés à leur valeur par défaut : `online-mode=true` (seuls les comptes Minecraft officiels peuvent entrer) et
-  `enforce-secure-profile=true` (chat « signé » par Mojang). Le chat de proximité de LEQG choisit qui reçoit chaque
-  message et ajoute `[Proche]` / `[Global]` à l'affichage ; les messages pour tout le monde (`!`) et les lignes
-  censurées par le filtre partent comme messages du serveur. Demande aux joueurs de **laisser désactivée l'option
-  « Tchat sécurisé »** (options du tchat ; c'est le réglage par défaut) : activée, les messages des joueurs proches
-  s'affichent sans le nom de celui qui parle.
+  `enforce-secure-profile=true` (chat « signé » par Mojang ; le chat de proximité de LEQG le respecte : il choisit
+  qui reçoit chaque message et ajoute `[Proche]` / `[Global]` à l'affichage). Une ligne censurée par le filtre, ou
+  un message pour tout le monde tapé avec `!`, part en message du serveur, si bien que le texte d'origine n'atteint
+  jamais les joueurs. Demande aux joueurs de **laisser désactivée l'option « Tchat sécurisé »** (Options... →
+  Tchat... ; désactivée par défaut) : activée, elle affiche les messages des joueurs proches sans le nom de celui qui
+  parle.
 
 ### 3.7 Volume `/data`
 Dans **Volumes**, vérifie que `/data` est présent (Jelastic le crée automatiquement d'après l'image). C'est là que
@@ -359,7 +360,7 @@ Bon à savoir :
 | « Connection throttled! Please wait before reconnecting. » | Deux connexions à moins de 4 secondes depuis la même box (amis chez la même personne) : attendre 5 secondes et réessayer. |
 | « Failed to verify username » | Le joueur n'utilise pas un compte Minecraft officiel (le serveur est en mode en ligne, normal). |
 | Impossible de se connecter du tout | Bonne IP ? Serveur démarré (`Done` dans le journal) ? Teste avec `python3 scripts/ping-server.py IP`. Pare-feu (§ 5). |
-| Le vocal ne marche pas (icône barrée) | Journal : `Voice chat server started at port 24454` présent ? UDP 24454 ouvert (§ 5) ? En jeu : `/voicechat test TonPseudo`. Message « version du mod vocal pas compatible » → réinstaller le pack joueur. |
+| Le vocal ne marche pas (icône barrée) | Journal : `Voice chat server started at port 24454` présent ? UDP 24454 ouvert (§ 5) ? En jeu : `/voicechat test TonPseudo`. Message « Ta version du mod vocal n'est pas compatible avec celle du serveur » → réinstaller le pack joueur. |
 | Ça rame | `/leqg diag` (TPS) puis `/spark tps` ou `/spark profiler` (outil intégré à Paper). Vérifie que la limite de cloudlets n'est pas atteinte (graphiques **Statistics** du conteneur). |
 | GitHub en panne (ou dépôt devenu privé, branche renommée) : boucle avec `Failed to download …leqg-server-pack.zip` | Le dernier pack téléchargé est gardé dans le conteneur : remplace **temporairement** la valeur de `GENERIC_PACK` par `/data/packs/leqg-server-pack.zip` et redémarre (testé : le serveur démarre avec ce pack, sans Internet pour cette étape). Remets l'adresse GitHub quand tout est revenu. |
 | Modrinth en panne au démarrage | **Supprime temporairement** la variable `MODRINTH_PROJECTS` (les plugins déjà installés restent), démarre, puis remets-la plus tard. ⚠️ Supprimer la variable, **pas** la laisser vide (une liste vide désinstalle les plugins). |
@@ -402,7 +403,7 @@ Avec la configuration conseillée (**40 réservés** → tranche 17–64) :
 | **(b) Un mois allumé 24 h/24** | 730 × 0,0806 | **≈ 59 CHF** |
 | Variante `MEMORY=3G` (32 réservés), ~70 h | 70 × 0,0602 + 3,93 | ≈ 8,15 CHF |
 
-Pour 4 à 6 semaines de partie en soirées : **≈ 15 CHF au total** (hors TVA). Une recharge de **20 CHF** suffit ;
+Pour 4 à 5 semaines de partie en soirées : **moins de 15 CHF au total** (hors TVA). Une recharge de **20 CHF** suffit ;
 active une alerte ou la recharge automatique pour ne jamais tomber à zéro : crédit épuisé, la plateforme arrête
 l'environnement (et peut le supprimer s'il reste longtemps impayé, avec le monde dedans).
 
@@ -441,7 +442,7 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 
 ## 13. Pour aller plus loin
 
-- **Sans IP publique (économie ≈ 3,90 CHF/mois, déconseillé pour débuter)** : Jelastic propose des **Endpoints**
+- **Sans IP publique (économie ≈ 3,93 CHF/mois, déconseillé pour débuter)** : Jelastic propose des **Endpoints**
   (Settings → Endpoints) qui redirigent un port TCP ou UDP du conteneur via le répartiteur partagé
   ([doc](https://www.virtuozzo.com/application-platform-docs/endpoints/)). Mais le port public est attribué au hasard :
   les joueurs devraient taper `adresse:port`, et le vocal demanderait de régler `voice_host=adresse:port` dans
