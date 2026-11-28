@@ -41,11 +41,12 @@ reglages:
     # Au tout premier démarrage, le Sanctuaire est construit au premier chunk
     # (en spirale autour du spawn du monde) dont le biome est dans la liste
     # ci-dessous et dont la surface n'est pas de l'eau.
+    # ⚠ Uniquement des biomes BOISÉS : on démarre sur 3×3 chunks, et sans arbre
+    # pas d'établi, pas d'outils, pas de première offrande. Les plaines
+    # (plains, sunflower_plains) et la prairie (meadow) n'ont presque aucun
+    # arbre (moins d'un arbre pour 20 chunks) : ne pas les remettre ici.
     rayon-recherche: 1500          # en blocs autour du spawn du monde
     biomes-depart:
-      - plains
-      - sunflower_plains
-      - meadow
       - forest
       - flower_forest
       - birch_forest
@@ -177,7 +178,8 @@ chapitres:
         - { objet: "#logs|Bûches (toutes essences)", quantite: 64 }
         - { objet: "#stone_tool_materials|Pierres brutes (pierre, ardoise ou pierre noire)", quantite: 64 }
         - { objet: "BREAD", quantite: 16, points: 2 }
-        - { objet: "#wool|Laine (toutes couleurs)", quantite: 8 }
+        # pas toujours de moutons dans les premiers chunks : 4 ficelles (araignées) = 1 laine
+        - { objet: "#wool|Laine (toutes couleurs)", quantite: 6, points: 2 }
         - { objet: "TORCH", quantite: 32 }
       recompense:
         lueurs: 3
@@ -287,7 +289,7 @@ chapitres:
       - { objet: "STRING", quantite: 16, poids: 3 }
       - { objet: "GLOW_BERRIES", quantite: 8, poids: 2, points: 2 }
       - { objet: "GLOW_INK_SAC", quantite: 4, poids: 2, points: 3 }
-      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 2 }
+      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 1 }   # grottes de spéléothèmes seulement (ni Orvin, ni coffres)
       - { objet: "MOSS_BLOCK", quantite: 16, poids: 2 }
       - { objet: "CLOCK", quantite: 2, poids: 3, points: 12 }
       - { objet: "PISTON", quantite: 4, poids: 3, points: 4 }
@@ -364,9 +366,11 @@ chapitres:
       annonce:
         - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Les Flammes captives et les Yeux de l'Ombre… Unis, ils forment les clés du Sceau. Offrez-les au Cœur, et le Sanctuaire révélera son secret.</white>"
         - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Et une larme de ghast. Ne me demandez pas pourquoi, l'Oracle y tient.</white>"
+      # Le Sceau (chapitre 5) réclame ensuite 12 yeux de l'Ender, soit 12 perles de plus :
+      # le rite reste léger en perles pour ne pas transformer la fin du jeu en chasse aux endermen.
       objets:
         - { objet: "BLAZE_ROD", quantite: 6, points: 6 }
-        - { objet: "ENDER_PEARL", quantite: 8, points: 6 }
+        - { objet: "ENDER_PEARL", quantite: 6, points: 6 }
         - { objet: "ENDER_EYE", quantite: 1, points: 10, fixe: true }
         - { objet: "GHAST_TEAR", quantite: 1, points: 12, fixe: true }
       recompense:
