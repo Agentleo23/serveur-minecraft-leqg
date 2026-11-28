@@ -151,10 +151,16 @@ public final class NightManager implements Listener {
         }
     }
 
-    /** L'aube se lève : fin de la Nuit de Brume (bilan). */
+    /** L'aube se lève : fin de la Nuit de Brume (bilan), si c'est bien l'aube de SA nuit. */
     public void onDawn(World w) {
-        if (active) {
+        if (!active) {
+            return;
+        }
+        if (isOver(w.getFullTime())) {
             end(true);
+        } else {
+            // aube d'une nuit déjà passée, vue après un saut de temps (/time) qui mène au crépuscule suivant
+            plugin.debug().log("monde", () -> "Aube d'une nuit précédente (saut de temps) : la Nuit de Brume de ce soir continue");
         }
     }
 
@@ -185,7 +191,7 @@ public final class NightManager implements Listener {
             }
         }
         int b = buffed;
-        plugin.debug().log("monde", () -> "Nuit de Brume : objectif " + goal + " monstres, " + b + " monstre(s) déjà présents renforcés");
+        plugin.debug().log("monde", () -> "Nuit de Brume : objectif " + goal + " monstres — monstres déjà présents renforcés : " + b);
         if (announce) {
             plugin.msg().titleAll(texts.get("nuit-de-brume.textes.titre", "<#b8c6db>🌫 Nuit de Brume"),
                     texts.get("nuit-de-brume.textes.sous-titre", "<gray>Les créatures sont plus coriaces… et leur butin double !"),
@@ -364,7 +370,7 @@ public final class NightManager implements Listener {
         }
         int dropsAfter = event.getDrops().stream().mapToInt(ItemStack::getAmount).sum();
         plugin.debug().log("monde", () -> "Nuit de Brume : " + dead.getType().name().toLowerCase(java.util.Locale.ROOT)
-                + " abattu par " + killer.getName() + " — butin " + dropsBefore + " → " + dropsAfter + " objet(s), XP "
+                + " abattu par " + killer.getName() + " — butin " + dropsBefore + " → " + dropsAfter + ", XP "
                 + xpBefore + " → " + event.getDroppedExp() + " (" + kills + "/" + goal + ")");
         plugin.msg().actionBar(killer, texts.get("nuit-de-brume.textes.compteur",
                         "<#b8c6db>🌫 Nuit de Brume</#b8c6db> <dark_gray>·</dark_gray> <white><n></white><gray>/<objectif> créatures"),

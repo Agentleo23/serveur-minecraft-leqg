@@ -402,7 +402,7 @@ public final class MerchantManager implements Listener {
         if (present) {
             for (Map.Entry<String, Integer> e : stockUsed.entrySet()) {
                 OfferDef def = config.offer(e.getKey());
-                out.add("  " + e.getKey() + " : " + e.getValue() + "/" + (def == null ? "?" : def.stock()) + " échangé(s)");
+                out.add("  " + e.getKey() + " : " + e.getValue() + "/" + (def == null ? "?" : def.stock()) + " échangés");
             }
         }
         return out;

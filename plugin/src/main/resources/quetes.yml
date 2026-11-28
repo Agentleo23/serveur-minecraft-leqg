@@ -55,7 +55,7 @@ reglages:
 textes:
   nouvelle-quete: "<gray><pnj> propose une nouvelle quête : <gold>« <titre> »</gold> <dark_gray>(/quetes)"
   progression: "<gold><icone></gold> <pnj> <dark_gray>·</dark_gray> <white><objectif></white> <gray>: <yellow><n></yellow>/<t>"
-  trop-loin: "<gray>Approche-toi de <pnj> pour lui remettre les objets."
+  trop-loin: "<gray><pnj> est trop loin : approche-toi pour lui remettre les objets."
   mode-jeu: "<gray>Les quêtes se font en survie."
   rien-a-livrer:
     - "Tu n'as rien de ce qu'il me faut… Regarde la liste avec /quetes."

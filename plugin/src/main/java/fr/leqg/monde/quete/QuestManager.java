@@ -1050,7 +1050,7 @@ public final class QuestManager implements Listener {
         Entity npc = module.npcs().entity(giver);
         double max = module.npcConfig().giveDistance();
         if (npc == null || !npc.getWorld().equals(p.getWorld()) || npc.getLocation().distanceSquared(p.getLocation()) > max * max) {
-            plugin.msg().send(p, texts.get("textes.trop-loin", "<gray>Approche-toi de <pnj> pour lui remettre les objets."),
+            plugin.msg().send(p, texts.get("textes.trop-loin", "<gray><pnj> est trop loin : approche-toi pour lui remettre les objets."),
                     Msg.c("pnj", module.npcs().nameComponent(giver)));
             return 0;
         }

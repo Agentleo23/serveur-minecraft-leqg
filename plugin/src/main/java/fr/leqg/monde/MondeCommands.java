@@ -50,7 +50,7 @@ final class MondeCommands {
                             return;
                         }
                         int n = module.npcs().respawnAll();
-                        plugin.msg().send(sender, "<green>Gardiens recréés <gray>(<n> ancienne(s) entité(s) retirée(s)). "
+                        plugin.msg().send(sender, "<green>Gardiens recréés <gray>(anciennes entités retirées : <n>). "
                                 + "Ceux dont le chunk n'est pas chargé apparaîtront à la prochaine visite.", Msg.p("n", n));
                         module.npcs().describe().forEach(s -> plugin.msg().raw(sender, " <gray>• <white><s>", Msg.p("s", s)));
                     }
@@ -111,7 +111,7 @@ final class MondeCommands {
                             return;
                         }
                         q.complete(giver, sender instanceof Player p ? p : null);
-                        plugin.msg().send(sender, "<green>Quête de <g> terminée (récompenses données).", Msg.c("g", module.npcs().nameComponent(giver)));
+                        plugin.msg().send(sender, "<green>Quête terminée pour <g> (récompenses données).", Msg.c("g", module.npcs().nameComponent(giver)));
                     }
                     case "definir", "set" -> {
                         if (args.length < 3) {
@@ -128,7 +128,7 @@ final class MondeCommands {
                             return;
                         }
                         q.forceStart(giver, d);
-                        plugin.msg().send(sender, "<green>Quête de <g> : <gold><t>", Msg.c("g", module.npcs().nameComponent(giver)), Msg.c("t", Msg.mm(d.title())));
+                        plugin.msg().send(sender, "<green>Nouvelle quête pour <g> : <gold><t>", Msg.c("g", module.npcs().nameComponent(giver)), Msg.c("t", Msg.mm(d.title())));
                     }
                     default -> {
                         QuestState st = q.active(giver);

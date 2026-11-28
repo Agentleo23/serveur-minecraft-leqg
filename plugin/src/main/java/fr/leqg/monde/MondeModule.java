@@ -139,7 +139,7 @@ public final class MondeModule implements Module, Listener {
         }));
         plugin.getLogger().info("Monde : " + questConfig.quests().size() + " quêtes, " + merchantConfig.offers().size()
                 + " offres d'Orvin, " + chestConfig.pages().size() + " pages d'Aldric"
-                + (configProblems.isEmpty() ? "" : " — " + configProblems.size() + " problème(s) de config (voir /leqg diag monde)"));
+                + (configProblems.isEmpty() ? "" : " — problèmes de config : " + configProblems.size() + " (voir /leqg diag monde)"));
     }
 
     @Override
@@ -401,10 +401,10 @@ public final class MondeModule implements Module, Listener {
         if (configProblems.isEmpty()) {
             d.ok("pnj.yml, quetes.yml, marchand.yml, coffres.yml, evenements.yml lus sans erreur");
         } else {
-            d.warn(configProblems.size() + " problème(s) dans les fichiers de config :");
+            d.warn("Problèmes dans les fichiers de config : " + configProblems.size());
             configProblems.stream().limit(12).forEach(p -> d.warn("  " + p));
             if (configProblems.size() > 12) {
-                d.warn("  … et " + (configProblems.size() - 12) + " autre(s) : voir /leqg diag config ou la console");
+                d.warn("  … et encore " + (configProblems.size() - 12) + " : voir /leqg diag config ou la console");
             }
         }
         int sila = questConfig.forGiver(NpcConfig.ECLAIREUSE).size();
@@ -437,7 +437,8 @@ public final class MondeModule implements Module, Listener {
         chests.describe().forEach(d::info);
         night.describe().forEach(d::info);
         World w = plugin.brume().overworld();
-        d.info("Heure du monde : " + w.getTime() + " (" + DayPhase.of(w.getTime()).label() + ", jour " + DayPhase.dayOf(w.getFullTime()) + ")");
+        d.info("Heure du monde : " + w.getTime() + " (" + DayPhase.of(w.getTime()).label() + ") — compteur des jours : "
+                + DayPhase.dayOf(w.getFullTime()));
     }
 
     // ════════════════════════════════════════════════════════════

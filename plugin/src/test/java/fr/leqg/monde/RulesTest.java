@@ -311,11 +311,13 @@ class RulesTest {
         assertFalse(NightRules.isOver(d + 12600, 3));
         assertFalse(NightRules.isOver(d + 7000, 3));
         assertFalse(NightRules.isOver(d + 22999, 3));
-        // finie dès l'aube de ce jour-là, ou le lendemain (arrêt du serveur pendant l'aube)
+        // finie dès l'aube de ce jour-là, ou le lendemain (arrêt du serveur pendant l'aube, nuit sautée au lit)
         assertTrue(NightRules.isOver(d + 23000, 3));
         assertTrue(NightRules.isOver(d + 24000 + 100, 3));
-        // /time set en arrière pendant la Nuit : elle n'est pas finie
-        assertFalse(NightRules.isOver(1000, 3));
+        // l'aube de la nuit d'AVANT, vue après un saut de temps jusqu'au crépuscule : la Nuit de ce soir continue
+        assertFalse(NightRules.isOver(d + 12549, 3));
+        // /time set en arrière, avant le jour où elle a commencé : terminée à la prochaine aube
+        assertTrue(NightRules.isOver(1000, 3));
     }
 
     // ── Quêtes d'avant la victoire ──

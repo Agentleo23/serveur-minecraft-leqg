@@ -83,6 +83,14 @@ public enum DayPhase {
         if (to == NIGHT) {
             out.add(Transition.NIGHTFALL);
         }
+        if (to == DAWN && (from == DAY || from == DUSK)) {
+            // saut par-dessus la nuit dans la même journée (/time add, /time set) : la nuit n'a pas été vue, mais
+            // l'aube est bien là (pas de tombée de la nuit : comme une nuit sautée au lit)
+            if (from == DAY) {
+                out.add(Transition.DUSK);
+            }
+            out.add(Transition.DAWN);
+        }
         return out;
     }
 

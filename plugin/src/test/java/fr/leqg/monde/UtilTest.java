@@ -85,6 +85,10 @@ class UtilTest {
         // les joueurs dorment : de la nuit directement au jour = aube
         assertEquals(List.of(DayPhase.Transition.DAWN), DayPhase.transitions(DayPhase.NIGHT, DayPhase.DAY));
         assertEquals(List.of(), DayPhase.transitions(DayPhase.NIGHT, DayPhase.NIGHT));
+        // saut par-dessus la nuit dans la même journée (/time add jusqu'à l'aube) : l'aube quand même, sans tombée de la nuit
+        assertEquals(List.of(DayPhase.Transition.DAWN), DayPhase.transitions(DayPhase.DUSK, DayPhase.DAWN));
+        assertEquals(List.of(DayPhase.Transition.DUSK, DayPhase.Transition.DAWN),
+                DayPhase.transitions(DayPhase.DAY, DayPhase.DAWN));
     }
 
     @Test
@@ -119,6 +123,10 @@ class UtilTest {
         // nuit sautée puis le temps avance jusqu'à la nuit suivante (/time add)
         assertEquals(List.of(DayPhase.Transition.DAWN, DayPhase.Transition.DUSK, DayPhase.Transition.NIGHTFALL),
                 twoSamples(12600, 24000 + 13100));
+        // /time add du crépuscule à l'aube du même jour : l'aube (fin d'une Nuit de Brume commencée au coucher)
+        assertEquals(List.of(DayPhase.Transition.DAWN), twoSamples(5 * 24000 + 12750, 5 * 24000 + 23060));
+        // /time add d'une nuit au crépuscule suivant : l'aube de cette nuit-là, puis le crépuscule
+        assertEquals(List.of(DayPhase.Transition.DAWN, DayPhase.Transition.DUSK), twoSamples(4 * 24000 + 14000, 5 * 24000 + 12469));
     }
 
     @Test

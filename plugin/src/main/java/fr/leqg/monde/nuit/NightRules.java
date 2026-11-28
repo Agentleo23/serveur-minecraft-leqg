@@ -40,10 +40,13 @@ public final class NightRules {
 
     /**
      * Une Nuit de Brume commencée le jour {@code startDay} (à la tombée de la nuit, au coucher dès le crépuscule ou
-     * de jour sous l'orage) est-elle finie ? Elle s'arrête à l'aube de ce jour-là (23000).
+     * de jour sous l'orage) est-elle finie ? Elle s'arrête à l'aube de ce jour-là (23000). Une aube vue avant (saut
+     * de temps qui passe d'une nuit au crépuscule suivant) ne l'arrête pas ; un retour en arrière du temps
+     * (/time set) avant son début la termine.
      */
     public static boolean isOver(long fullTime, long startDay) {
-        return fullTime >= startDay * DayPhase.DAY_LENGTH + DayPhase.DAWN_START;
+        long start = startDay * DayPhase.DAY_LENGTH;
+        return fullTime < start || fullTime >= start + DayPhase.DAWN_START;
     }
 
     /** Nombre de monstres à abattre pour la récompense de l'aube (adapté au nombre de joueurs actifs). */
