@@ -2,39 +2,42 @@
 # Fichier du « server pack » LEQG (server/pack/ dans le dépôt).
 # Ne traduire que les valeurs. Garder les clés et les variables comme %owner_name%.
 # Codes couleur : &c = rouge, &r = normal, &e = jaune, &f = blanc.
+# Tournures choisies pour ne jamais avoir à accorder ni élider (« Tombe : Éloïse », pas « Tombe de Éloïse ») ;
+# GravesX écrit les coordonnées au centre du bloc (ex. -472.5) : on les présente « X …, Y …, Z … ».
+# Attention : dans les listes « NOM: Texte », le texte ne doit pas contenir de « : » (GravesX coupe dessus).
 message:
   # Préfixe des messages.
   prefix: "&c☠ &r"
   language-fallback: "&eTraduction indisponible pour la langue de ton jeu (&f%client_locale%&e). Utilisation de &f%fallback_locale%&e à la place."
   gui:
-    title: "Tombe de %owner_name%"
+    title: "Tombe : %owner_name%"
   # Messages des différentes actions.
-  looted: "Tu as récupéré la tombe de &c%owner_name%&r en &c%x%&rx, &c%y%&ry, &c%z%&rz (&c%world_formatted%&r)."
-  experience: "&c%level% &rniveau(x) d'expérience récupéré(s) dans la tombe."
+  looted: "Tombe récupérée (&c%owner_name%&r) : X &c%x%&r, Y &c%y%&r, Z &c%z%&r (&c%world_formatted%&r)."
+  experience: "Expérience récupérée dans la tombe (niveaux : &c%level%&r)."
   empty: "Tu n'as aucune tombe."
   empty-other: "&c%owner_name%&r n'a aucune tombe."
-  death: "Tu as péri dans &c%world_formatted%&r (cause : &c%killer_name%&r)."
-  block: "Ton équipement t'attend dans une tombe en &c%x%&rx, &c%y%&ry, &c%z%&rz (&c%world_formatted%&r)."
-  timeout: "Ta tombe en &c%x%&rx, &c%y%&ry, &c%z%&rz (&c%world_formatted%&r) a expiré avec &c%item% &robjet(s) et &c%experience% &rd'expérience."
-  ignore: "Aucune tombe n'a été créée, car tu es tombé(e) dans &c%name%&r."
+  death: "Tu as péri (&c%world_formatted%&r, cause : &c%killer_name%&r)."
+  block: "Ton équipement t'attend dans ta tombe : X &c%x%&r, Y &c%y%&r, Z &c%z%&r (&c%world_formatted%&r)."
+  timeout: "Ta tombe a expiré : X &c%x%&r, Y &c%y%&r, Z &c%z%&r (&c%world_formatted%&r), objets : &c%item%&r, expérience : &c%experience%&r."
+  ignore: "Pas de tombe à cet endroit (&c%name%&r) : tes objets sont tombés au sol."
   max: "Aucune tombe n'a été créée : tu as atteint le nombre maximum de tombes."
   failure-keep-inventory: "Impossible de trouver un emplacement pour ta tombe : tu gardes ton inventaire."
   failure: "Impossible de trouver un emplacement pour ta tombe : tes objets sont tombés au sol."
   no-token: "Aucune tombe n'a été créée, car tu n'avais pas de jeton de tombe."
   give-token: "Tu as reçu un jeton de tombe."
-  distance: "Tu es à &c%distance% &rblocs."
+  distance: "Distance de la tombe (en blocs) : &c%distance%&r."
   distance-world: "Impossible de mesurer la distance : la tombe est dans un autre monde."
   teleport: "Te voilà à côté de ta tombe."
   teleport-waiting: "Téléportation vers la tombe…"
-  teleport-top: "La tombe est dans un endroit dangereux : tu as été téléporté(e) juste à côté."
+  teleport-top: "La tombe est dans un endroit dangereux : te voilà juste à côté."
   teleport-failure: "Téléportation impossible : l'endroit n'est pas sûr."
   teleport-disabled: "La téléportation vers les tombes est désactivée."
   teleport-cancelled: "Téléportation annulée : tu as bougé."
-  build-denied: "Aucune tombe n'a été créée, car tu n'as pas le droit de construire là où tu es tombé(e)."
+  build-denied: "Aucune tombe n'a été créée : tu n'as pas le droit de construire à l'endroit de ta mort."
   distance-virtual: "Tu es trop loin pour ouvrir cette tombe à distance."
   permission-denied: "Tu n'as pas la permission."
   protection: "Cette tombe est protégée pendant encore %time_protection_remaining_formatted%."
-  grave-abandoned: "Ta tombe en &c%x%&rx, &c%y%&ry, &c%z%&rz (&c%world_formatted%&r) a été abandonnée avec &c%item% &robjet(s) et &c%experience% &rd'expérience."
+  grave-abandoned: "Ta tombe a été abandonnée : X &c%x%&r, Y &c%y%&r, Z &c%z%&r (&c%world_formatted%&r), objets : &c%item%&r, expérience : &c%experience%&r."
   grave-oldest-replaced: "Ta plus ancienne tombe a été retirée, car tu as atteint le nombre maximum de tombes."
   grave-plugin-version-latest: "Tu utilises la dernière version de %plugin_name%."
   grave-plugin-version-outdated:
@@ -56,7 +59,7 @@ message:
     - "world_nether: Terres Brûlées"
     - "world_the_end: End"
 
-  # Causes de la mort
+  # Causes de la mort (affichées après « Cause : » sur la tombe) : des noms, sans accord à faire.
   # Format : CAUSE: Texte affiché
   death-reason:
     - "ENTITY_ATTACK: Attaque"
@@ -82,9 +85,9 @@ message:
     - "THORNS: Épines"
     - "DRAGON_BREATH: Souffle du dragon"
     - "CUSTOM: Magie noire"
-    - "FLY_INTO_WALL: Plat contre un mur"
-    - "HOT_FLOOR: Pieds brûlés"
-    - "CRAMMING: Écrasé(e) par la foule"
+    - "FLY_INTO_WALL: Choc contre un mur"
+    - "HOT_FLOOR: Bloc de magma"
+    - "CRAMMING: Écrasement dans la foule"
     - "DRYOUT: Dessèchement"
     - "FREEZE: Gel"
     - "SONIC_BOOM: Onde sonique"
@@ -92,13 +95,13 @@ message:
     - "OUTSIDE_BORDER: Hors de la bordure"
     - "FALLING_STALACTITE: Empalement"
     - "SPEAR: Empalement"
-    - "GENERIC: Mort"
+    - "GENERIC: Inconnue"
     - "ENTITY_HIT: Coup"
-    - "ENTITY_BURN: Brûlé(e) par une créature"
+    - "ENTITY_BURN: Brûlure par une créature"
     - "ENDER_DRAGON: Dragon"
     - "WITHER_SKULL: Crâne de wither"
     - "CONSTRUCTION: Erreur de construction"
-    - "SLIME: Écrasé(e) par un slime"
+    - "SLIME: Slime"
     - "ELDER_GUARDIAN: Gardien ancestral"
-    - "KILL: Tué(e)"
-    - "CONTACT: Contact"
+    - "KILL: Commande /kill"
+    - "CONTACT: Cactus ou buisson épineux"

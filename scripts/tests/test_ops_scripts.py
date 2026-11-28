@@ -5,9 +5,11 @@ Lancer :  python3 -m unittest discover -s scripts/tests -v
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import io
 import json
+import shutil
 import struct
 import tempfile
 import unittest
@@ -185,6 +187,30 @@ class EnvFileTests(unittest.TestCase):
         report = checkcfg.Report()
         checkcfg.parse_env(SCRIPTS.parent / "server" / "leqg.env", report)
         self.assertEqual(report.errors, [])
+
+
+class CheckConfigTests(unittest.TestCase):
+    def test_repository_is_consistent(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(checkcfg.main(), 0)
+
+    @unittest.skipUnless(shutil.which("bash"), "bash nécessaire")
+    def test_syntax_error_in_pack_script_is_reported(self):
+        root = SCRIPTS.parent
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d)
+            for sub in ("server", "docs"):
+                shutil.copytree(root / sub, copy / sub)
+            (copy / "server" / "pack" / "leqg-restauration.sh").write_text("if then\n", encoding="utf-8")
+            old_root, checkcfg.ROOT = checkcfg.ROOT, copy
+            try:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = checkcfg.main()
+            finally:
+                checkcfg.ROOT = old_root
+        self.assertEqual(rc, 1)
+        self.assertIn("erreur de syntaxe dans leqg-restauration.sh", out.getvalue())
 
 
 class IconTests(unittest.TestCase):

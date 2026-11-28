@@ -1,21 +1,33 @@
 // Test de déploiement (ops) : un bot rejoint le serveur lancé par l'image Docker itzg
 // (server/docker-compose.yml + surcharge de test) et vérifie ce que le « server pack » apporte.
 //
-// Usage : node ops-docker-test.js <port-jeu> <port-rcon> <mot-de-passe-rcon> [pseudo]
+// Usage : node ops-docker-test.js <port-jeu> <port-rcon> <mot-de-passe-rcon> [pseudo] [--sans-liste-blanche]
+//   --sans-liste-blanche : saute l'étape 1 (serveur de test du banc, liste blanche coupée), par exemple
+//   après « tools/dev/start-test-server.sh <dossier> <port> <rcon> <jar> --fresh --prod ».
 // Prérequis côté serveur (test seulement) : ONLINE_MODE=FALSE + ViaVersion/ViaBackwards
 // (protocole 1.20.4, cf. docs/dev/TESTING.md).
 //
 // Étapes : 1) refus par la liste blanche  2) /whitelist add via RCON puis connexion
 //          3) message Simple Voice Chat traduit (bot sans le mod)  4) mort → tombe GravesX
-//          avec messages en français (client en fr_fr)  5) menu /graves en français.
+//          avec messages en français (client en fr_fr)  5) menu /graves en français
+//          6) hologramme de la tombe, lu par le bot ET par RCON (« Tombe : <pseudo> »,
+//          « Ne disparaît jamais », « Cause : … », plus de « ✘ »)
+//          7) le bot ouvre sa tombe (titre « Tombe : <pseudo> ») puis la récupère (accroupi + clic droit) :
+//          « Tombe récupérée (…) : X …, Y …, Z … », « Expérience récupérée… », objets rendus.
+// Aucun texte ne doit contenir « (e) », « (s) », « (x) » ni des coordonnées « 12.5x » à l'ancienne.
 const mineflayer = require('mineflayer');
 const net = require('net');
+const { Vec3 } = require('vec3');
 
-const PORT = parseInt(process.argv[2] || '25565');
-const RCON_PORT = parseInt(process.argv[3] || '25575');
-const RCON_PASS = process.argv[4] || 'test';
-const NAME = process.argv[5] || 'Eveille';
+const ARGS = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const SANS_LISTE_BLANCHE = process.argv.includes('--sans-liste-blanche');
+const PORT = parseInt(ARGS[0] || '25565');
+const RCON_PORT = parseInt(ARGS[1] || '25575');
+const RCON_PASS = ARGS[2] || 'test';
+const NAME = ARGS[3] || 'Eveille';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Accords à l'ancienne (« tombé(e) », « objet(s) », « niveau(x) ») ou coordonnées « 12.5x, 70.5y ».
+const BAD = /\((e|s|x)\)|\d\.5[xyz]\b/;
 const results = [];
 const check = (ok, label, detail = '') => {
   results.push({ ok, label });
@@ -44,9 +56,14 @@ function rcon(cmds) {
       while (buf.length >= 4) {
         const len = buf.readInt32LE(0);
         if (buf.length < len + 4) break;
+        const reqId = buf.readInt32LE(4);
         const body = buf.slice(12, 4 + len - 2).toString('utf8');
         buf = buf.slice(4 + len);
-        if (!authed) { authed = true; } else { out.push(body.replace(/§./g, '')); }
+        if (!authed) {
+          // identifiant -1 = mot de passe refusé (le serveur répondrait ensuite par des réponses vides)
+          if (reqId === -1) { sock.destroy(); reject(new Error('mot de passe RCON refusé')); return; }
+          authed = true;
+        } else { out.push(body.replace(/§./g, '')); }
         if (pending.length) send(2, pending.shift()); else { sock.end(); resolve(out); }
       }
     });
@@ -67,18 +84,48 @@ function itemText(item) {
   return parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' | ');
 }
 
+// Texte d'un composant de chat (métadonnée d'entité lue par mineflayer).
+function flat(v) {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.map(flat).join('');
+  if (typeof v === 'object') {
+    if ('value' in v && 'type' in v) return flat(v.value);
+    return Object.entries(v).filter(([k]) => k === 'text' || k === 'extra' || k === '').map(([, x]) => flat(x)).join('');
+  }
+  return '';
+}
+
+// Texte de l'hologramme le plus proche de `pos` (affichage de texte à moins de 3 blocs), lu par RCON morceau par
+// morceau : la réponse de « data get » est tronquée par le serveur au-delà d'une certaine longueur.
+async function hologramRcon(pos) {
+  const sel = `execute positioned ${pos.x + 0.5} ${pos.y + 0.5} ${pos.z + 0.5} as @e[type=minecraft:text_display,distance=..3,sort=nearest,limit=1] run data get entity @s`;
+  const parts = [];
+  for (let i = 0; i < 12; i++) {
+    const [r] = await rcon([`${sel} text.extra[${i}].text`]);
+    const q = /entity data: "(.*)"\s*$/.exec(r || '');
+    if (!q) break;
+    parts.push(q[1].replace(/\\n/g, '\n'));
+  }
+  return parts.join('');
+}
+
 async function main() {
   // 1) Liste blanche : sans inscription, refus.
-  await rcon(['whitelist remove ' + NAME]).catch(() => {});
-  const refused = await new Promise((resolve) => {
-    const b = connect();
-    b.on('kicked', (r) => resolve(String(typeof r === 'string' ? r : JSON.stringify(r))));
-    b.on('spawn', () => { b.quit(); resolve(null); });
-    b.on('error', (e) => resolve('error: ' + e.message));
-    setTimeout(() => resolve('timeout'), 20000);
-  });
-  check(refused && /white|liste/i.test(refused), 'joueur non inscrit refusé par la liste blanche', refused || 'connecté !');
-  await sleep(1500);
+  if (!SANS_LISTE_BLANCHE) {
+    await rcon(['whitelist remove ' + NAME]).catch(() => {});
+    const refused = await new Promise((resolve) => {
+      const b = connect();
+      b.on('kicked', (r) => resolve(String(typeof r === 'string' ? r : JSON.stringify(r))));
+      b.on('spawn', () => { b.quit(); resolve(null); });
+      b.on('error', (e) => resolve('error: ' + e.message));
+      setTimeout(() => resolve('timeout'), 20000);
+    });
+    check(refused && /white|liste/i.test(refused), 'joueur non inscrit refusé par la liste blanche', refused || 'connecté !');
+    // bukkit.yml (connection-throttle: 4000) refuse une nouvelle connexion de la même adresse moins de 4 s
+    // après la précédente (« Connection throttled! ») : on attend un peu plus.
+    await sleep(4500);
+  }
 
   // 2) Inscription via RCON puis connexion.
   const wl = await rcon(['whitelist add ' + NAME, 'whitelist list']);
@@ -100,16 +147,21 @@ async function main() {
   const svc = messages.slice(before).join(' || ');
   check(/Il te faut le mod/.test(svc), 'Simple Voice Chat parle français (translations.properties du pack)', svc || '(aucun message)');
 
-  // 4) Mort avec des objets → tombe GravesX + message en français.
-  await rcon(['give ' + NAME + ' minecraft:oak_log 16', 'give ' + NAME + ' minecraft:bread 5']);
+  // 4) Mort avec des objets et de l'expérience → tombe GravesX + message en français.
+  await rcon(['clear ' + NAME, 'give ' + NAME + ' minecraft:oak_log 16', 'give ' + NAME + ' minecraft:bread 5',
+    'xp set ' + NAME + ' 5 levels']);
   await sleep(1500);
   const before2 = messages.length;
   await rcon(['kill ' + NAME]);
   await sleep(6000);
   const after = messages.slice(before2).join(' || ');
-  check(/tombe/i.test(after), 'GravesX annonce la tombe en français (fr-FR.yml du pack)', after || '(aucun message)');
+  check(/t'attend dans ta tombe : X -?\d/.test(after), 'GravesX annonce la tombe en français (fr-FR.yml du pack)', after || '(aucun message)');
+  check(!BAD.test(after), 'message de la tombe sans « (e) / (s) » ni coordonnées « 12.5x »', after);
+  const m = after.match(/X (-?[\d.]+), Y (-?[\d.]+), Z (-?[\d.]+)/);
+  const grave = m ? new Vec3(Math.floor(+m[1]), Math.floor(+m[2]), Math.floor(+m[3])) : null;
+  console.log('TOMBE', grave ? grave.toString() : '(position inconnue)');
 
-  // 5) Menu /graves : titre et textes en français (zz-leqg.yml du pack).
+  // 5) Menu /graves : titre et textes en français (aa-leqg.yml du pack).
   const win = await new Promise((resolve) => {
     bot.once('windowOpen', resolve);
     bot.chat('/graves');
@@ -120,34 +172,89 @@ async function main() {
     const items = win.slots.slice(0, win.inventoryStart).filter(Boolean).map(itemText);
     console.log('MENU', title, '→', items.join(' ;; '));
     check(/Tes tombes/.test(title), 'titre du menu /graves en français', title);
-    check(items.some((t) => /Tombe de/.test(t)), 'tombe listée dans le menu', items.join(' ;; '));
+    check(items.some((t) => t.includes('Tombe : ' + NAME)), 'tombe listée dans le menu (« Tombe : ' + NAME + ' »)', items.join(' ;; '));
+    check(!items.some((t) => BAD.test(t)), 'menu sans « (e) / (s) » ni « 12.5x »', items.join(' ;; '));
     bot.closeWindow(win);
   } else {
     check(false, 'menu /graves ouvert');
   }
+  // 5 bis) Boussole donnée à la réapparition (GravesX la retire dès que la tombe est ouverte). Elle arrive parfois
+  // un peu après la réapparition : on l'attend jusqu'à 5 s.
+  let compass = null;
+  for (let i = 0; i < 25 && !compass; i++) {
+    compass = bot.inventory.items().find((it) => /compass/.test(it.name));
+    if (!compass) await sleep(200);
+  }
+  const compassText = compass ? itemText(compass) : '';
+  console.log('BOUSSOLE', compassText || '(aucune)');
+  check(compassText.includes('Boussole de la tombe (' + NAME + ')'), 'boussole : « Boussole de la tombe (' + NAME + ') »', compassText);
+  check(/Valbrume : X -?\d/.test(compassText) && !BAD.test(compassText), 'boussole : « Valbrume : X …, Y …, Z … »', compassText);
+  if (!grave) {
+    check(false, 'position de la tombe lue dans le message');
+  } else {
+    // Le bot revient à côté de sa tombe.
+    await rcon([`tp ${NAME} ${grave.x + 2} ${grave.y} ${grave.z}`]);
+    await sleep(3000);
 
-  // Hologramme au-dessus de la tombe (affichages de texte) : la durée restante doit être
-  // « Pour toujours » (aa-leqg.yml : grave.time = -1, les tombes n'expirent jamais).
-  const flat = (v) => {
-    if (v == null) return '';
-    if (typeof v === 'string') return v;
-    if (Array.isArray(v)) return v.map(flat).join('');
-    if (typeof v === 'object') {
-      if ('value' in v && 'type' in v) return flat(v.value);
-      return Object.entries(v).filter(([k]) => k === 'text' || k === 'extra' || k === '').map(([, x]) => flat(x)).join('');
+    // 6) Hologramme au-dessus de la tombe : lu par le bot (métadonnées des affichages de texte) et par RCON.
+    const texts = [];
+    for (const e of Object.values(bot.entities)) {
+      if (!e || !e.metadata || !e.position || e.position.distanceTo(grave) > 4) continue;
+      for (const md of e.metadata) {
+        const t = flat(md);
+        if (t.trim() && /[A-Za-zÀ-ÿ]/.test(t)) texts.push(t);
+      }
     }
-    return '';
-  };
-  const texts = [];
-  for (const e of Object.values(bot.entities)) {
-    if (!e || !e.metadata) continue;
-    for (const m of e.metadata) {
-      const s = flat(m);
-      if (/Tombe|toujours|Tombé/i.test(s)) texts.push(s);
+    const holoBot = texts.filter((t) => /Tombe/.test(t)).join(' ;; ');
+    const holoRcon = await hologramRcon(grave);
+    console.log('HOLOGRAMME (bot)', JSON.stringify(holoBot || '(non lu)'));
+    console.log('HOLOGRAMME (RCON)', JSON.stringify(holoRcon || '(non lu)'));
+    for (const [qui, holo] of [['bot', holoBot], ['RCON', holoRcon]]) {
+      check(holo.includes('Tombe : ' + NAME), `hologramme (${qui}) : « Tombe : ${NAME} »`, JSON.stringify(holo));
+      check(/Ne disparaît jamais/.test(holo), `hologramme (${qui}) : la tombe n'expire jamais (« Ne disparaît jamais »)`, JSON.stringify(holo));
+      check(/Cause : /.test(holo), `hologramme (${qui}) : « Cause : … »`, JSON.stringify(holo));
+      check(!BAD.test(holo) && !holo.includes('✘') && !/Tombé/.test(holo),
+        `hologramme (${qui}) sans « ✘ », « Tombé(e) », « (e) » ni « (s) »`, JSON.stringify(holo));
+    }
+
+    // 7) Ouvrir la tombe (titre), puis la récupérer : accroupi + clic droit = tout reprendre d'un coup.
+    const graveBlock = bot.blockAt(grave);
+    console.log('BLOC DE LA TOMBE', graveBlock ? graveBlock.name : 'null');
+    if (graveBlock && graveBlock.name !== 'air') {
+      await bot.lookAt(grave.offset(0.5, 0.5, 0.5));
+      await sleep(300);
+      const opened = new Promise((resolve) => { bot.once('windowOpen', resolve); setTimeout(() => resolve(null), 5000); });
+      await bot.activateBlock(graveBlock).catch((e) => console.log('ACTIVATE', e.message));
+      const graveWin = await opened;
+      if (graveWin) {
+        const gtitle = typeof graveWin.title === 'string' ? graveWin.title : JSON.stringify(graveWin.title);
+        console.log('TOMBE OUVERTE', gtitle);
+        check(gtitle.includes('Tombe : ') && gtitle.includes(NAME), 'titre de la tombe : « Tombe : ' + NAME + ' »', gtitle);
+        bot.closeWindow(graveWin);
+      } else {
+        check(false, 'la tombe s\'ouvre (clic droit)');
+      }
+      await sleep(1500);
+      const before3 = messages.length;
+      bot.setControlState('sneak', true);
+      await sleep(600);
+      await bot.activateBlock(bot.blockAt(grave)).catch((e) => console.log('ACTIVATE', e.message));
+      await sleep(2500);
+      bot.setControlState('sneak', false);
+      const looted = messages.slice(before3).join(' || ');
+      check(/Tombe récupérée \(.+\) : X -?\d/.test(looted), 'tombe récupérée : message en français', looted || '(aucun message)');
+      check(!BAD.test(looted), 'messages de récupération sans « (e) / (s) » ni « 12.5x »', looted);
+      const inv = bot.inventory.items().map((i) => `${i.count} ${i.name}`).join(', ');
+      check(/oak_log/.test(inv) && /bread/.test(inv), 'objets rendus par la tombe', inv || '(inventaire vide)');
+      // (GravesX 2026.4.9.3 n'envoie jamais message.experience : on vérifie l'expérience rendue elle-même.)
+      const xp = (await rcon([`xp query ${NAME} levels`])).join(' ');
+      check(/has [1-9]\d* experience levels/.test(xp), 'expérience rendue par la tombe', xp);
+      const left = await hologramRcon(grave);
+      check(!left.includes('Tombe'), 'hologramme retiré après la récupération', JSON.stringify(left || '(aucun)'));
+    } else {
+      check(false, 'bloc de la tombe trouvé à la position annoncée');
     }
   }
-  console.log('HOLOGRAMMES', texts.length ? texts.join(' ;; ') : '(non lus)');
-  check(texts.some((t) => /Pour toujours/.test(t)), 'hologramme : la tombe n\'expire jamais (« Pour toujours »)', texts.join(' ;; '));
 
   bot.quit();
   await sleep(1000);

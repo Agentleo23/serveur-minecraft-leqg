@@ -8,10 +8,12 @@ Fabriquer / vérifier `dist/LEQG-client.mrpack` :
 python3 scripts/build-mrpack.py                                     # construit puis vérifie
 python3 scripts/build-mrpack.py --verify-only dist/LEQG-client.mrpack
 ```
-Le script prend la dernière version **stable** du Fabric Loader pour la version de Minecraft (meta.fabricmc.net), lit sur
-l'API Modrinth le fichier exact du mod (adresse, taille, SHA-1, SHA-512), écrit un `.mrpack` reproductible, puis le
-vérifie en retéléchargeant le mod (taille et empreintes) et en lisant son `fabric.mod.json` (aucune dépendance
-obligatoire ne doit manquer : Simple Voice Chat n'a pas besoin de Fabric API).
+Le script utilise la version du Fabric Loader épinglée dans `modpack.json` (`fabric_loader` : 0.20.1, testée) après
+avoir vérifié sur meta.fabricmc.net qu'elle existe pour cette version de Minecraft (`"latest-stable"` prendrait la
+dernière version stable publiée). Il lit ensuite sur l'API Modrinth le fichier exact du mod (adresse, taille, SHA-1,
+SHA-512), écrit un `.mrpack` reproductible, puis le vérifie en retéléchargeant le mod (taille et empreintes) et en
+lisant son `fabric.mod.json` (aucune dépendance obligatoire ne doit manquer : Simple Voice Chat n'a pas besoin de
+Fabric API).
 
 - Changer de version de Simple Voice Chat : modifier `mods[].version` **et** la version côté serveur
   (`MODRINTH_PROJECTS` dans `server/leqg.env`) pour qu'elles restent compatibles.
