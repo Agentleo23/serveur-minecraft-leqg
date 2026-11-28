@@ -13,7 +13,7 @@ des coffres cachés et des Nuits de Brume. On parle par **vocal de proximité** 
 | Pour qui | Document |
 |---|---|
 | Les joueurs | [Guide du joueur](docs/GUIDE-JOUEUR.md) (installer le jeu, principe, commandes) et [règlement](docs/REGLEMENT.md) |
-| L'admin, pour mettre en ligne | [Déploiement sur Infomaniak Jelastic](docs/DEPLOIEMENT-JELASTIC.md) |
+| L'admin, pour mettre en ligne | [Installation sur Minestrator](docs/DEPLOIEMENT-MINESTRATOR.md) (serveur allumé en permanence) · ou [déploiement sur Infomaniak Jelastic](docs/DEPLOIEMENT-JELASTIC.md) (allumé pendant les sessions) |
 | L'admin, pendant la partie | [Guide de l'admin](docs/ADMIN.md) (commandes, modération, `/leqg diag`, dépannage) |
 | Les curieux | [Le concept et l'équilibrage](docs/CONCEPT.md) |
 
