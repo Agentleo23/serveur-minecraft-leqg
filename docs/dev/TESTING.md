@@ -79,17 +79,19 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     de 4 à 6 et cz de -8 à -6, puis les commandes de plateforme de l'en-tête du script ; les 16 scénarios passent.
   - `monde-narration.js <port> <rcon> <sortie> [2 3 4 5 victoire annuler rite !commande…]` : chat horodaté des grands
     moments, avec couleurs `{#rrggbb,b}`.
-  - `monde-gardiens.js <port> <rcon> <x> <y> <z> <sortie>` : Elya, Sila, boutique d'Orvin, `/quetes`.
+  - `monde-gardiens.js <port> <rcon> <x> <y> <z> <sortie>` : Elya, Sila, boutique d'Orvin, `/quetes`. Ici, comme
+    pour `monde-objet-pnj.js` et `monde-apres-victoire.js`, x y z = centre du sol du Sanctuaire (`leqg info`).
   - `monde-sommeil.js <port> <rcon> <x> <y> <z> <crepuscule|leve-tot|orage|nuit|sans-lit|combat> [pseudo]`
-    (`SERVER_LOG=<dossier>/server.log` recopie les lignes de débogage) : lit pris dès le crépuscule ou de jour sous
-    l'orage → l'aube vient quand même (visite d'Orvin) ; une seule aube à minuit ; Nuit de Brume tirée au coucher
-    (lit refusé si elle commence, pas de second tirage à la tombée de la nuit) ; `combat` (avec `probabilite: 1.0`) :
-    compteur, objectif et récompense à l'aube.
+    (x y z = case « pied » du lit, que le script pose ; `SERVER_LOG=<dossier>/server.log` recopie les lignes de
+    débogage) : lit pris dès le crépuscule ou de jour sous l'orage → l'aube vient quand même (visite d'Orvin) ; une
+    seule aube à minuit ; Nuit de Brume tirée au coucher (lit refusé si elle commence, pas de second tirage à la
+    tombée de la nuit) ; `combat` (avec `probabilite: 1.0`) : compteur, objectif et récompense à l'aube.
   - `monde-objet-pnj.js <port> <rcon> <x> <y> <z> [pseudo]` : clic droit sur un Gardien avec un œil de l'Ender, un
     talkie allumé, des perles, du pain, accroupi pour une livraison, ou sur Orvin : seul le Gardien réagit ; titres du
     Coffre de Brume et de la boutique lisibles.
-  - `monde-piston.js <port> <rcon> <x> <y> <z> [pseudo]` : un minerai posé, poussé ou tiré par un piston, même dans le
-    chunk voisin, ne compte pas pour une quête « miner ».
+  - `monde-piston.js <port> <rcon> <x> <y> <z> [pseudo]` (x y z = case de départ du minerai, hors du Sanctuaire, en
+    zone libre, au bord sud d'un chunk ; chapitre 2 ou plus) : un minerai posé, poussé ou tiré par un piston, même
+    dans le chunk voisin, ne compte pas pour une quête « miner ».
   - `monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]` (`SERVER_LOG` facultatif ; irréversible) : après la
     victoire, plus de Nuit de Brume, quêtes d'avant remplacées, Gardiens et Orvin sans Brume présente.
   - `monde-repl.js <port> <dossier-de-travail> [pseudo]` : bot pilotable (instruction lue dans

@@ -8,8 +8,9 @@ dans [CONCEPT.md](CONCEPT.md).
 Les commandes `/leqg …` marchent en jeu (si tu es **op**) **et** depuis la console du serveur, sans le `/` (sauf
 `sanctuaire ici`, `coffre ici`, `coffre page <n>` et `voix test`, qui se font en jeu). Sur Jelastic, la console,
 c'est le **Web SSH** du conteneur : `rcon-cli "leqg diag"` envoie **une** commande (entre guillemets), et
-`rcon-cli` tout seul ouvre une console interactive (quitter : Ctrl+D). En console, les réponses sont en texte simple, sans couleurs, et les noms d'objets
-et de biomes y restent en anglais (« Torch », « Forest ») : en jeu, chacun les voit dans la langue de son jeu.
+`rcon-cli` tout seul ouvre une console interactive (quitter : Ctrl+D). En console, les réponses sont en texte
+simple, sans couleurs, et les noms d'objets et de biomes y restent en anglais (« Torch », « Forest ») : en jeu,
+chacun les voit dans la langue de son jeu.
 
 ---
 
@@ -111,7 +112,7 @@ Pour passer un chapitre « proprement », avec la cérémonie et les récompense
 | `leqg sanctuaire info` | Position, biome, état du Sceau et du Cœur. |
 | `leqg sanctuaire tp [joueur]` | T'y téléporte, ou y ramène le joueur donné (aussi depuis la console). |
 | `leqg sanctuaire rebuild` | Reconstruit le Sanctuaire à sa place, si quelque chose a été abîmé. |
-| `leqg sanctuaire ici confirmer` | Bâtit un nouveau Sanctuaire sous tes pieds et y déplace le spawn (l'ancien reste). |
+| `leqg sanctuaire ici confirmer` | Bâtit un nouveau Sanctuaire sous tes pieds et y déplace le point d'apparition (l'ancien reste). |
 | `leqg sanctuaire sceau <ouvrir\|fermer>` | Ouvre ou ferme les 12 cadres du portail de l'End. |
 | `leqg sanctuaire affichages` | Recrée les textes flottants (Cœur, Hall des héros). |
 | `leqg sanctuaire diagnostic` | Relief détaillé autour du Sanctuaire et bois dans les 9 chunks de départ (pour vérifier le terrain). |
@@ -146,7 +147,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | `leqg quete <sila\|bram\|elya> <info\|passer\|terminer\|definir <id>>` | Gérer la quête d'un Gardien (`terminer` donne les récompenses). |
 | `leqg marchand <venir\|partir\|info>` | Faire venir / partir Orvin le marchand. |
 | `leqg coffre ici` | Faire apparaître un Coffre de Brume à tes pieds (aussi : `leqg coffre <x> <y> <z>`, `liste`, `pages`, `page <n>`). |
-| `leqg evenement <nuit\|stop\|info>` | Lancer / arrêter une Nuit de Brume (refusé après la victoire : la Brume est vaincue). Le tirage du soir a lieu à la tombée de la nuit, ou dès qu'un joueur se couche avant (crépuscule, orage en plein jour), une seule fois par jour ; `info` donne le jour du dernier tirage. |
+| `leqg evenement <nuit\|stop\|info>` | Lancer une Nuit de Brume (refusé après la victoire : la Brume est vaincue) ou l'arrêter tout de suite, avec son bilan. Le tirage du soir a lieu à la tombée de la nuit, ou dès qu'un joueur se couche avant (crépuscule, orage en plein jour), une seule fois par jour ; `info` donne le jour du dernier tirage. |
 
 ### Vocal et radio
 | Commande | Effet |
@@ -172,8 +173,8 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
   - `leqg diag perf [secondes]` (3 à 60, 10 par défaut) : mesure ce qui occupe le serveur et la part de LEQG. En
     jeu, le résultat s'affiche dans ton chat. Depuis `rcon-cli`, tape `leqg diag perf dernier` quelques secondes
     après pour le lire (si le profil n'est pas fini, la réponse dit dans combien de secondes). Si LEQG prend moins
-    de 5 %, le lag vient d'ailleurs. Paper fournit aussi spark :
-    `/spark tps`, `/spark health`, `/spark profiler`.
+    de 5 %, les ralentissements viennent d'ailleurs. Paper fournit aussi spark : `/spark tps`, `/spark health`,
+    `/spark profiler`.
   - `leqg diag fichier` : écrit le bilan dans `plugins/LEQG/diagnostics/diag-<date>.txt`. Envoie ce fichier
     à la personne qui t'aide.
 - **`leqg debug <module> on`** (`progression`, `brume`, `monde`, `chat`, `voice` ou `all`) : journal détaillé
@@ -197,7 +198,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | Un Gardien a disparu | `leqg pnj respawn` (il réapparaît aussi tout seul quand on revient au Sanctuaire). |
 | Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier que le port **UDP 24454** est ouvert (guide de déploiement). |
 | Le talkie-walkie ne transmet pas | Il doit être **allumé** (clic droit) et **tenu en main** pour parler. Ceux qui écoutent doivent avoir un talkie allumé sur la **même fréquence** sur eux (inventaire, barre, main secondaire ; pas dans un coffre ou un sac). `leqg debug voice on` pour voir les transmissions. |
-| Ça lag | `leqg diag serveur`, puis `leqg diag perf`. Au-dessus de 50 ms par tick, le serveur rame : baisser la distance de vue (guide de déploiement). |
+| Ça rame | `leqg diag serveur`, puis `leqg diag perf`. Au-dessus de 50 ms par tick, le serveur ne suit plus : baisser la distance de vue (guide de déploiement). |
 | Deux amis de la même maison : « Connection throttled! » | Le second s'est connecté moins de 4 s après le premier : attendre 5 s et recommencer. |
 | Le Sanctuaire a été abîmé | `leqg sanctuaire rebuild`. |
 | Un module a planté au démarrage | `leqg diag` affiche l'erreur. Une config mal écrite ne bloque pas le serveur (voir §5). |

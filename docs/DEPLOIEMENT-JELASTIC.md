@@ -147,8 +147,8 @@ Ce que font les moins évidentes :
   restauration), re-vérifié à chaque démarrage.
 - `MODRINTH_PROJECTS` : télécharge Simple Voice Chat et GravesX **dans ces versions précises** ; `…_VERSION_TYPE=beta`
   est nécessaire car Simple Voice Chat 2.6.27 est publiée en « bêta » sur Modrinth.
-- `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec la
-  protection vanilla du spawn (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
+- `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec sa
+  protection vanilla (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
   quoi que ce soit au Sanctuaire (vérifié en test). Le plugin LEQG protège lui-même le Sanctuaire.
 - `ENABLE_WHITELIST=TRUE` : seuls les joueurs inscrits (et les ops) peuvent entrer. Sur une IP publique, des robots
   qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.

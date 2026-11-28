@@ -114,8 +114,8 @@ seulement près de lui).
   deux de 4 à 6).
 - **Nuits de Brume** (dès le chapitre 2) : certaines nuits, les monstres sont plus coriaces, mais ils lâchent deux
   fois plus de butin et d'XP. Tout se décide à la tombée de la nuit, ou dès que quelqu'un se couche au crépuscule :
-  impossible de dormir pour sauter ces nuits-là. Si l'équipe a abattu assez de monstres, l'aube apporte
-  une récompense. Après la victoire, il n'y en a plus.
+  impossible de dormir pour sauter ces nuits-là. Si l'équipe a abattu assez de monstres, l'aube apporte une
+  récompense. Après la victoire, il n'y en a plus.
 - **Tombes** : à ta mort, ton équipement et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé.
   Elle ne disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si
   tu as dormi dedans. Les messages des tombes suivent la langue de ton jeu.

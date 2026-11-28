@@ -124,7 +124,7 @@ Estimations à 5-6 joueurs, en temps de jeu actif sur les objectifs :
 | IV. Les Terres Brûlées | 6 h 30 à 7 h 30 |
 | V. L'Œil | environ 3 h |
 
-Cela fait **22 à 27 h d'objectifs**, soit 30 à 38 h de jeu réel en comptant la construction et l'exploration
+Cela fait **22 à 26 h d'objectifs**, soit 30 à 38 h de jeu réel en comptant la construction et l'exploration
 libre : **4 à 5 semaines** à 3-4 soirées par semaine. En solo (×0,45), compter environ 40 h d'objectifs.
 Ce sont des estimations calculées à partir des quantités et des vitesses de récolte, pas des mesures sur une
 vraie partie. Si le rythme ne convient pas, l'admin ajuste avec `/leqg cout`.

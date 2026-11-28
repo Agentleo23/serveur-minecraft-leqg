@@ -26,8 +26,8 @@ donne des **Lueurs** (monnaie d'équipe partagée). **1 Lueur = 1 chunk libéré
 
 Victoire = Dragon de l'End tué → la Brume se dissipe (monde entier libre), feu d'artifice, Hall des héros.
 
-Durée visée : 4 à 5 semaines à 5-6 joueurs, 3-4 soirs/semaine (~30-38 h, voir `docs/CONCEPT.md` §4). Pas de farm pénible :
-quantités modestes et variées, mises en commun, ajustées au nombre de joueurs actifs.
+Durée visée : 4 à 5 semaines à 5-6 joueurs, 3-4 soirs/semaine (~30-38 h, voir `docs/CONCEPT.md` §4). Pas de
+corvée : quantités modestes et variées, mises en commun, ajustées au nombre de joueurs actifs.
 
 ## 1. Environnement de dev
 
@@ -102,8 +102,9 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
   (module chat, seul à écrire par `player.sendActionBar`) attend la fin de la réservation. Aucun module n'a rien à
   faire de plus : avertissements de la Brume, quêtes, Nuit de Brume, coffres, protection, radio restent lisibles.
 - `ItemSpec` : "OAK_LOG", "#logs", "@nourriture", suffixe "|Nom affiché" ; `matches`, `count`, `take`, `displayName`, `icon`.
-  `count` et `take` regardent les 36 cases de l'inventaire puis la main secondaire (`carriedSlots`), jamais l'armure ;
-  `takePlan` (logique pure) répartit le prélèvement, `applyTakePlan` le réécrit (`setStorageContents`, `setItemInOffHand`).
+  `count` et `take` regardent les 36 cases de l'inventaire puis la main secondaire (`carriedSlots`), jamais
+  l'armure ; `takePlan` (logique pure) répartit le prélèvement, `applyTakePlan` le réécrit (`setStorageContents`,
+  `setItemInOffHand`).
   Les objets « personnels » (`ItemSpec.isPersonal` : usés, enchantés ou renommés) ne correspondent JAMAIS : « Déposer »
   n'avale pas la pioche avec laquelle on mine.
 - Robustesse (noyau) : `plugin.loadModuleConfig(f)` ne lève jamais d'exception — fichier absent → recréé ; erreur de
@@ -166,15 +167,14 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
 3. **Offrandes** (`chapitres.yml`) : par chapitre : nom, sous-titre, textes d'intro (pour titres/chat), pages de
    journal, `offrandes` (nombre à remplir avant le Rite), `lueurs-par-offrande`, `pool` d'objets
    (ItemSpec + quantité de base + poids), nombre d'objets par offrande (`objets-par-offrande`, 2 à 3 dans le
-   `chapitres.yml` livré), `rite` (liste fixe) + `recompense-rite`
-   (Lueurs + objets éventuels). Quantité finale = base × `state.effectiveCostMultiplier()` ± `variation` (15 %),
-   arrondie joliment (`roundNice`, ≥ 1), plafonnée par le `max` de l'entrée, sinon par `quantite-max` (192) ; une
-   entrée `fixe` de Rite garde sa quantité.
-   Génération sans doublon dans une même offrande. Une entrée de pool marquée `selon-biome: oui` (objet qui dépend
-   d'un biome, d'une structure ou d'Orvin) n'est jamais tirée, ni à la relance, dans les
-   `reglages.offrandes.premieres-sans-biome` (2) premières offrandes du chapitre 1.
-   Remplir une offrande → Lueurs, son, message à tous,
-   `RequestCompleteEvent`, nouvelle offrande (ou le Rite quand le quota est atteint). Rite rempli → chapitre suivant.
+   `chapitres.yml` livré), `rite` (`objets` : liste fixe ; `recompense` : Lueurs + objets éventuels).
+   Quantité finale = base × `state.effectiveCostMultiplier()` ± `variation` (15 %, pas pour un Rite), arrondie
+   joliment (`roundNice`, ≥ 1), plafonnée par le `max` de l'entrée, sinon par `quantite-max` (192) ; une entrée
+   `fixe` de Rite garde sa quantité. Génération sans doublon dans une même offrande. Une entrée de pool marquée
+   `selon-biome: oui` (objet qui dépend d'un biome, d'une structure ou d'Orvin) n'est jamais tirée, ni à la
+   relance, dans les `reglages.offrandes.premieres-sans-biome` (2) premières offrandes du chapitre 1. Remplir une
+   offrande → Lueurs, son, message à tous, `RequestCompleteEvent`, nouvelle offrande (ou le Rite quand le quota est
+   atteint). Rite rempli → chapitre suivant.
    Chapitre 5 : pas de Rite ; offrandes « bonus » illimitées (6 Lueurs) ; objectif affiché : vaincre le Dragon.
    Contenu à écrire avec soin (équilibrage : une offrande ≈ 10-20 min de jeu à plusieurs au chapitre concerné,
    jamais 64 fois le même objet rare ; ch.1 bois/pierre/nourriture/laine/cuir ; ch.2 fer/charbon/cuivre/outils ;
@@ -365,8 +365,9 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
    Empêcher l'utilisation comme ingrédient vanilla.
 5. **Détection du mod** : ~15 s après la connexion, si le joueur n'a pas le mod vocal (`VoicechatConnection.isInstalled()`
    faux ou pas de connexion) → message aimable + lien du guide (config `lien-guide`). `hasVoiceMod(Player)` public.
-6. `isAvailable()`, `currentSpeakers()` publics (déjà en stub). Admin `/leqg voix info` (état SVC, joueurs connectés au vocal,
-   radios actives, codecs).
+6. `isAvailable()`, `currentSpeakers()` publics (déjà en stub), ainsi que `isVoiceConnected(Player)` (même délai de
+   détection que `hasVoiceMod`) et `isSpyVoiceEnabled()` (`ecoute.active`), lus par `ChatModule.spyVoice` pour
+   `/ecoute`. Admin `/leqg voix info` (état SVC, joueurs connectés au vocal, radios actives, codecs).
 
 ## 10. Déploiement (ops) — voir `docs/DEPLOIEMENT-JELASTIC.md`
 
