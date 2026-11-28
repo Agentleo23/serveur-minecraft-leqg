@@ -61,7 +61,8 @@ ecoute:
   garder-a-la-reconnexion: false
   # Indicateur dans la barre d'action des admins en écoute (« 🎧 Écoute … | 🎙 qui parle »).
   # Quelqu'un qui se met à parler (ou se tait) s'affiche tout de suite. Priorité la plus basse : il ne
-  # remplace jamais un message plus important (talkie-walkie, rappel de mute, avertissements…) avant ~2,5 s.
+  # remplace jamais un message plus important (avertissement de la Brume, quête, talkie-walkie, rappel de mute…)
+  # avant ~3 s.
   indicateur:
     actif: true
     # Rafraîchissement quand rien ne change (ticks ; 40 = 2 secondes ; entre 5 et 200). La barre d'action

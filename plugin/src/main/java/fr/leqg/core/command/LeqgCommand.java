@@ -33,7 +33,8 @@ public abstract class LeqgCommand implements BasicCommand {
 
     @Override
     public final void execute(CommandSourceStack source, String[] args) {
-        execute(source.getSender(), args);
+        // console / RCON : réponses en texte brut (voir PlainConsole), joueurs : inchangé
+        execute(PlainConsole.wrap(source.getSender()), args);
     }
 
     @Override

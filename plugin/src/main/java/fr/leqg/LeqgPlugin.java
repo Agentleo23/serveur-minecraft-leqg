@@ -1,6 +1,7 @@
 package fr.leqg;
 
 import fr.leqg.brume.BrumeModule;
+import fr.leqg.core.ActionBars;
 import fr.leqg.core.Bypass;
 import fr.leqg.core.BrumeService;
 import fr.leqg.core.ConfigFiles;
@@ -238,6 +239,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         state.touchPlayer(event.getPlayer().getUniqueId(), event.getPlayer().getName());
         bypass.clear(event.getPlayer().getUniqueId());
+        ActionBars.shared().forget(event.getPlayer().getUniqueId());
     }
 
     // ── Accès aux services partagés ───────────────────────────────

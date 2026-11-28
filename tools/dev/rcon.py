@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Minimal RCON client: rcon.py [--host H] [--port P] [--password PW] cmd1 [cmd2 ...]"""
+"""Minimal RCON client: rcon.py [--host H] [--port P] [--password PW] [--raw] cmd1 [cmd2 ...]
+
+Par défaut, les codes de couleur « § » sont retirés de l'affichage. --raw montre la réponse EXACTE du serveur
+(ce que voit un vrai client RCON comme rcon-cli) : utile pour vérifier que les réponses console sont lisibles."""
 import socket, struct, sys, argparse, re
 def pkt(i, t, body): 
     b = body.encode('utf-8') + b'\x00\x00'
@@ -17,9 +20,27 @@ def recv(s):
         data += c
     i, t = struct.unpack('<ii', data[:8]); return i, t, data[8:-2].decode('utf-8', 'replace')
 ap = argparse.ArgumentParser(); ap.add_argument('--host', default='127.0.0.1'); ap.add_argument('--port', type=int, default=25575)
-ap.add_argument('--password', default='test'); ap.add_argument('cmds', nargs='+'); a = ap.parse_args()
+ap.add_argument('--password', default='test'); ap.add_argument('--raw', action='store_true')
+ap.add_argument('cmds', nargs='+'); a = ap.parse_args()
 s = socket.create_connection((a.host, a.port), timeout=20); s.sendall(pkt(1, 3, a.password)); recv(s)
 for k, c in enumerate(a.cmds, start=2):
-    s.sendall(pkt(k, 2, c)); _, _, body = recv(s)
-    body = re.sub(r'§.', '', body)
+    # Une longue réponse (ex. « leqg diag ») arrive en plusieurs paquets de 4096 octets : tant qu'un paquet est
+    # plein, on attend la suite (0,5 s au plus). NB : le serveur ferme la connexion si deux paquets lui arrivent
+    # collés, d'où un seul paquet envoyé par commande.
+    s.sendall(pkt(k, 2, c))
+    _, _, first = recv(s)
+    parts = [first]
+    while len(parts[-1].encode('utf-8')) >= 4096:
+        s.settimeout(0.5)
+        try:
+            i, _, more = recv(s)
+        except (socket.timeout, TimeoutError):
+            break
+        finally:
+            s.settimeout(20)
+        if i == k:
+            parts.append(more)
+    body = ''.join(parts)
+    if not a.raw:
+        body = re.sub(r'§.', '', body)
     print(f'> {c}\n{body}')

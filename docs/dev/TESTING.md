@@ -6,7 +6,7 @@
 |---|---|
 | `start-test-server.sh <dossier> <port> <port-rcon> <LEQG.jar> [options]` | Lance un serveur Paper 26.3 jetable (offline, RCON mot de passe `test`, vocal UDP = port+1000) en arrière-plan, attend « Done ». Log : `<dossier>/server.log`. Options : `--fresh` (monde neuf), `--no-via` (sans ViaVersion : pas de bots), `--sans-voicechat`, `--sans-gravesx` (tester l'absence d'un plugin tiers), `--prod` (distances de vue/simulation de production : 8/6 au lieu de 6/4). Variable `LEQG_TEST_XMX` (défaut `2G`) : mémoire Java, `4G` comme en production. |
 | `stop-test-server.sh <dossier> <port-rcon>` | Arrête proprement le serveur (`stop` par RCON, sinon kill). |
-| `rcon.py --port <port-rcon> "cmd1" "cmd2"...` | Exécute des commandes console et affiche les réponses (ex. `leqg info`, `leqg diag`). |
+| `rcon.py --port <port-rcon> [--raw] "cmd1" "cmd2"...` | Exécute des commandes console et affiche les réponses complètes (ex. `leqg info`, `leqg diag` : une longue réponse arrive en plusieurs paquets de 4 Ko). Par défaut les codes `§` sont retirés ; `--raw` montre la réponse exacte du serveur (doit être du texte brut). Le vrai `rcon-cli` de l'image itzg (`image-fs/usr-local-bin/rcon-cli` dans le scratchpad, si présent) transforme les `§` en couleurs ANSI : c'est ce que voit l'admin. |
 | `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> <n>` | Boucle « démarrer → modifier l'état en continu → `kill -9` au hasard » puis vérifie que `data.yml` et `data.yml.bak` restent lisibles. |
 | `robustesse-config.py <dossier>/plugins/LEQG <sauver\|syntaxe\|types\|supprimer\|restaurer>` | Abîme volontairement les 10 fichiers YAML (erreur de syntaxe, mauvais types / hors limites, suppression) pour vérifier les avertissements et les valeurs par défaut. |
 | `bot/` (mineflayer) | Bots joueurs scriptables. `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). |
@@ -16,6 +16,8 @@ portails, carte, `/lueur`), `monde-test.js` (PNJ, quêtes, coffres), `chat-test.
 mute), `voice-radio.js` (talkie-walkie), `voice-e2e.js` + `svc-client.js` (vrai vocal, voir plus bas),
 `robustesse-jeu.js` (`jouer` : 3 bots modifient tout l'état ; `charge <minutes>` : 6 bots près de la frontière et du
 Sanctuaire ; `rester <s> [deposer]` : un bot garde le Sanctuaire chargé).
+`noyau-barres.js <x-bord-est> <z> <y-sol> <trames.opus>` (priorité des barres d'action : un admin en `/ecoute` marche
+dans la Brume pendant qu'un faux client vocal parle ; mesure les délais en ms).
 
 Variable obligatoire : `LEQG_TEST_CACHE` = dossier contenant `paper.jar` (Paper 26.3 build 263),
 `libraries/` et `mojang-cache/` (copiés d'un premier démarrage, accélère les suivants), `plugins/`

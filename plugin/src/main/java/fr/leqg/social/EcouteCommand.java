@@ -56,7 +56,7 @@ final class EcouteCommand extends LeqgCommand {
             case "tout", "all", "on", "serveur" -> all(admin);
             case "off", "stop", "non", "aucun" -> off(admin);
             case "info", "etat", "état", "?" -> plugin.msg().send(admin, "<gray>Écoute : <white><e></white>. "
-                            + "<dark_gray>(/ecoute, /ecoute <joueur>, /ecoute off)",
+                            + "<dark_gray>(/ecoute, /ecoute \\<joueur>, /ecoute off)",
                     Msg.p("e", module.describeSpy(admin.getUniqueId())));
             default -> {
                 Player target = Bukkit.getPlayerExact(args[0]);

@@ -44,12 +44,17 @@ import java.util.stream.Collectors;
 public final class DiagSubcommands {
 
     private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+    /** « leqg diag perf dernier » : relire le dernier profil (depuis RCON, qui ne voit pas la console). */
+    private static final java.util.Set<String> LAST_PERF_WORDS = java.util.Set.of("dernier", "resultat", "résultat", "last");
+    /** Dernier profil terminé (thread principal), null avant le premier. */
+    private static volatile List<String> lastPerf;
+    private static volatile String lastPerfAt = "";
 
     private DiagSubcommands() {
     }
 
     public static void registerAll(LeqgPlugin plugin, AdminCommand admin) {
-        admin.register(new Subcommand("diag", "[module|serveur|partie|config|fichier|perf [secondes]]",
+        admin.register(new Subcommand("diag", "[module|serveur|partie|config|fichier|perf [secondes|dernier]]",
                 "Bilan de santé complet du serveur et des modules (perf : qui occupe le serveur ?)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
@@ -64,7 +69,7 @@ public final class DiagSubcommands {
                 }
                 List<Diagnostics.Line> report = buildReport(plugin, only);
                 for (Diagnostics.Line line : report) {
-                    sender.sendMessage(Msg.mm(format(line), Msg.p("t", line.text())));
+                    Msg.deliver(sender, Msg.mm(format(line), Msg.p("t", line.text())));
                 }
                 long warns = report.stream().filter(l -> l.level() == Diagnostics.Level.WARN).count();
                 long errors = report.stream().filter(l -> l.level() == Diagnostics.Level.ERROR).count();
@@ -86,6 +91,12 @@ public final class DiagSubcommands {
 
             @Override
             public List<String> complete(CommandSender sender, String[] args) {
+                if (args.length == 2 && args[0].equalsIgnoreCase("perf")) {
+                    return LeqgCommand.filter(List.of("10", "30", "dernier"), args);
+                }
+                if (args.length > 1) {
+                    return List.of();
+                }
                 List<String> opts = new ArrayList<>(List.of("fichier", "serveur", "partie", "config", "perf"));
                 plugin.modules().forEach(m -> opts.add(m.id()));
                 return LeqgCommand.filter(opts, args);
@@ -97,7 +108,7 @@ public final class DiagSubcommands {
             public void execute(CommandSender sender, String[] args) {
                 Debug debug = plugin.debug();
                 if (args.length == 0) {
-                    plugin.msg().send(sender, "<gray>Débogage actif : <white><m></white>. Usage : <yellow>/leqg debug <module|all> <on|off></yellow>"
+                    plugin.msg().send(sender, "<gray>Débogage actif : <white><m></white>. Usage : <yellow>/leqg debug \\<module|all> \\<on|off></yellow>"
                                     + " <dark_gray>(modules : <l>)",
                             Msg.p("m", debug.enabledModules().isEmpty() ? "aucun" : String.join(", ", debug.enabledModules())),
                             Msg.p("l", plugin.modules().stream().map(Module::id).collect(Collectors.joining(", "))));
@@ -136,11 +147,25 @@ public final class DiagSubcommands {
     /** /leqg diag perf [secondes] : échantillonne le thread principal et dit quelle part revient à LEQG (et à quoi). */
     private static void profile(LeqgPlugin plugin, CommandSender sender, String[] args) {
         int seconds = 10;
+        if (args.length >= 2 && LAST_PERF_WORDS.contains(args[1].toLowerCase(Locale.ROOT))) {
+            List<String> last = lastPerf;
+            if (last == null) {
+                plugin.msg().send(sender, "<gray>Aucun profil depuis le démarrage : lance <white>leqg diag perf 10</white>"
+                        + " puis relis-le avec <white>leqg diag perf dernier</white>.");
+                return;
+            }
+            plugin.msg().send(sender, "<gray>Dernier profil (<white><h></white>) :", Msg.p("h", lastPerfAt));
+            for (String l : last) {
+                plugin.msg().raw(sender, "<gray><t>", Msg.p("t", l));
+            }
+            return;
+        }
         if (args.length >= 2) {
             try {
                 seconds = Math.max(3, Math.min(60, Integer.parseInt(args[1])));
             } catch (NumberFormatException e) {
-                plugin.msg().send(sender, "<red>Durée invalide : <white><v></white> (en secondes, 3 à 60).", Msg.p("v", args[1]));
+                plugin.msg().send(sender, "<red>Durée invalide : <white><v></white> (en secondes, 3 à 60 ; ou <white>dernier</white>"
+                        + " pour relire le dernier profil).", Msg.p("v", args[1]));
                 return;
             }
         }
@@ -166,6 +191,8 @@ public final class DiagSubcommands {
                 for (String l : lines) {
                     plugin.getLogger().info("[perf] " + l);
                 }
+                lastPerf = List.copyOf(lines);
+                lastPerfAt = LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
                 Player p = player == null ? null : Bukkit.getPlayer(player);
                 if (p != null) {
                     for (String l : lines) {
@@ -178,8 +205,15 @@ public final class DiagSubcommands {
             plugin.msg().send(sender, "<yellow>Un profil est déjà en cours, patiente un peu.");
             return;
         }
-        plugin.msg().send(sender, "<gray>Profil du thread principal pendant <white><s> s</white>… Le résultat arrivera dans la"
-                + " console" + (player != null ? " et ici" : "") + ".", Msg.p("s", seconds));
+        if (player != null) {
+            plugin.msg().send(sender, "<gray>Profil du thread principal pendant <white><s> s</white>… Le résultat arrivera"
+                    + " ici et dans la console.", Msg.p("s", seconds));
+        } else {
+            // RCON (rcon-cli) ne reçoit que la réponse immédiate : le résultat se relit ensuite
+            plugin.msg().send(sender, "<gray>Profil du thread principal pendant <white><s> s</white>… Le résultat sera écrit"
+                    + " dans la console du serveur ; dans <white><s> s</white>, tape <white>leqg diag perf dernier</white>"
+                    + " pour le lire ici.", Msg.p("s", seconds));
+        }
     }
 
     private static String format(Diagnostics.Line line) {

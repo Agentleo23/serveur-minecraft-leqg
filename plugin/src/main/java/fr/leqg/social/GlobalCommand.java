@@ -20,14 +20,14 @@ final class GlobalCommand extends LeqgCommand {
     @Override
     public void execute(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
-            plugin.msg().send(sender, "<red>Commande réservée aux joueurs.</red> <gray>Depuis la console : <white>/say <message></white>.");
+            plugin.msg().send(sender, "<red>Commande réservée aux joueurs.</red> <gray>Depuis la console : <white>say \\<message></white>.");
             return;
         }
         String text = String.join(" ", args).strip();
         if (text.isEmpty()) {
             ChatSettings s = module.settings();
             String prefix = s == null ? "" : s.proximity().globalPrefix();
-            plugin.msg().send(player, "<gray>Utilise <white>/g <message></white> pour parler à tout le serveur"
+            plugin.msg().send(player, "<gray>Utilise <white>/g \\<message></white> pour parler à tout le serveur"
                             + (prefix.isEmpty() ? "." : ", ou commence simplement ton message par <white><p></white>."),
                     Msg.p("p", prefix));
             return;

@@ -1,6 +1,7 @@
 package fr.leqg.social;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.ActionBars;
 import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
@@ -65,6 +66,8 @@ public final class ChatModule implements Module {
     private final Map<UUID, IndicatorSent> indicatorSent = new HashMap<>();
     /** Lu depuis le thread du chat (replanification de tâches). */
     private volatile boolean enabled;
+    /** Avertissements du dernier chargement de chat.yml (pour /leqg diag chat). */
+    private volatile List<String> configWarnings = List.of();
 
     /** Délai minimal entre deux alertes du filtre pour un même joueur (la console, elle, note tout). */
     static final long ALERT_COOLDOWN_MS = 3000;
@@ -141,16 +144,23 @@ public final class ChatModule implements Module {
     /** (Re)lit chat.yml et reconstruit le filtre. Une erreur garde des valeurs par défaut jouables. */
     private void loadSettings() {
         ChatSettings s;
+        // avertissements de chat.yml : console + /leqg diag chat, remplacés à chaque rechargement (un fichier
+        // corrigé puis « leqg reload » ne laisse plus d'avertissement périmé dans le diagnostic)
+        List<String> warnings = new ArrayList<>();
         try {
-            s = ChatSettings.from(plugin.loadModuleConfig("chat.yml"), w -> plugin.debug().problem("chat", w));
+            s = ChatSettings.from(plugin.loadModuleConfig("chat.yml"), warnings::add);
         } catch (RuntimeException e) {
-            plugin.debug().problem("chat", "chat.yml illisible (" + e.getMessage() + ") : réglages par défaut");
+            warnings.add("chat.yml illisible (" + e.getMessage() + ") : réglages par défaut");
             s = ChatSettings.from(new org.bukkit.configuration.MemoryConfiguration(), w -> { });
         }
         InsultFilter f = InsultFilter.of(s.filter().words(), s.filter().allowed());
         for (String bad : f.invalidEntries()) {
-            plugin.debug().problem("chat", "chat.yml : entrée du filtre ignorée (vide une fois normalisée) : « " + bad + " »");
+            warnings.add("chat.yml : entrée du filtre ignorée (vide une fois normalisée) : « " + bad + " »");
         }
+        for (String w : warnings) {
+            plugin.getLogger().warning("[chat] " + w);
+        }
+        this.configWarnings = List.copyOf(warnings);
         this.filter = f;
         this.settings = s;
         plugin.getLogger().info("Chat : proximité " + (s.proximity().enabled() ? ChatFormats.radiusText(s) + " blocs" : "désactivée")
@@ -213,7 +223,8 @@ public final class ChatModule implements Module {
         refreshSnapshot(null);
         int now = Bukkit.getCurrentTick();
         // toutes les 5 ticks : un orateur qui commence / arrête de parler s'affiche aussitôt ; sinon, simple
-        // rafraîchissement (periode-ticks), et jamais par-dessus un message plus important (ActionBarGate)
+        // rafraîchissement (periode-ticks), et jamais par-dessus un message plus important (core ActionBars :
+        // tout plugin.msg().actionBar(...) réserve la barre ~3 s)
         updateSpyIndicators();
         if (now - lastMuteCheckTick >= 20) {
             lastMuteCheckTick = now;
@@ -293,10 +304,15 @@ public final class ChatModule implements Module {
             if (s == null || !s.spy().indicator()) {
                 continue;
             }
+            if (ActionBars.shared().isHeld(id, now)) {
+                // un message plus important occupe la barre : l'indicateur reviendra dès qu'elle sera libre
+                indicatorSent.remove(id);
+                continue;
+            }
             Indicator ind = indicatorFor(p, plugin.spy().get(id), speakers, s);
             IndicatorSent last = indicatorSent.get(id);
-            if (ActionBarGate.shouldSendIndicator(last == null ? null : last.key(), last == null ? 0 : last.at(), ind.key(), now,
-                    ActionBarGate.shared().isHeld(id, now), s.spy().indicatorTicks() * 50L)) {
+            if (ActionBars.shouldSendIndicator(last == null ? null : last.key(), last == null ? 0 : last.at(), ind.key(), now,
+                    false, s.spy().indicatorTicks() * 50L)) {
                 p.sendActionBar(ind.text());
                 indicatorSent.put(id, new IndicatorSent(ind.key(), now));
             }
@@ -348,11 +364,11 @@ public final class ChatModule implements Module {
 
     /**
      * Réserve la barre d'action d'un joueur pendant {@code millis} (max. 10 s) : l'indicateur de /ecoute ne
-     * l'écrasera pas. À appeler par tout module qui affiche un message ponctuel important dans la barre d'action
-     * (avertissement de la Brume, protection, quête...). THREAD-SAFE.
+     * l'écrasera pas. Inutile pour un message envoyé par {@code plugin.msg().actionBar(...)} (réservé
+     * automatiquement ~3 s par le noyau) ; seulement pour un envoi direct {@code player.sendActionBar}. THREAD-SAFE.
      */
     public void reserveActionBar(UUID player, long millis) {
-        ActionBarGate.shared().hold(player, System.currentTimeMillis(), millis);
+        ActionBars.shared().hold(player, System.currentTimeMillis(), millis);
     }
 
     /** Joueurs qui parlent au micro (module voice), vide si le vocal est indisponible. */
@@ -682,7 +698,7 @@ public final class ChatModule implements Module {
         lastAlert.remove(id);
         knownMuted.remove(id);
         indicatorSent.remove(id);
-        ActionBarGate.shared().forget(id);
+        ActionBars.shared().forget(id);
         refreshSnapshot(id);
     }
 
@@ -739,7 +755,7 @@ public final class ChatModule implements Module {
             return;
         }
         UUID id = admin.getUniqueId();
-        ActionBarGate.shared().release(id); // il vient de taper /ecoute : son état passe avant le reste
+        ActionBars.shared().release(id); // il vient de taper /ecoute : son état passe avant le reste
         if (!plugin.spy().isSpying(id)) {
             indicatorSent.remove(id);
             admin.sendActionBar(Component.empty());
@@ -772,8 +788,8 @@ public final class ChatModule implements Module {
             d.ok("Filtre : " + f.size() + " mot(s)/expression(s), action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
                     + " », messages privés " + (s.filter().privateMessages() ? "inclus" : "exclus"));
         }
-        for (String bad : f.invalidEntries()) {
-            d.warn("Entrée du filtre ignorée : « " + bad + " »");
+        for (String w : configWarnings) {
+            d.warn(w); // valeurs invalides de chat.yml (dont les entrées du filtre ignorées)
         }
         boolean running = task != null && !task.isCancelled();
         d.check(running, "Tâche de l'instantané des positions active", "Tâche de l'instantané ARRÊTÉE : le chat de proximité ne suit plus les joueurs");

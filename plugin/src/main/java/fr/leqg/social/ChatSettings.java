@@ -79,57 +79,47 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
      * Lit les réglages. {@code warn} reçoit un message (français) pour chaque valeur invalide corrigée.
      */
     public static ChatSettings from(ConfigurationSection c, Consumer<String> warn) {
-        double radius = DEFAULT_RADIUS;
-        Object r = c.get("proximite.rayon");
-        if (r instanceof Number n && n.doubleValue() > 0 && n.doubleValue() <= 10_000) {
-            radius = n.doubleValue();
-        } else if (r != null) {
-            warn.accept("chat.yml : proximite.rayon invalide (" + r + "), " + (int) DEFAULT_RADIUS + " utilisé");
-        }
-        int hint = Math.max(0, integer(c, "proximite.rappel-personne-secondes", 20));
-        String prefix = text(c, "global.prefixe", "!").strip();
+        Reader in = new Reader(c, warn);
+        double radius = in.numberOrDefault("proximite.rayon", DEFAULT_RADIUS, Double.MIN_VALUE, 10_000);
+        int hint = in.integer("proximite.rappel-personne-secondes", 20, 0, 3600);
+        String prefix = in.text("global.prefixe", "!").strip();
         if (prefix.startsWith("/")) {
             warn.accept("chat.yml : global.prefixe ne peut pas commencer par « / » (réservé aux commandes) : préfixe désactivé");
             prefix = "";
         }
-        Proximity proximity = new Proximity(bool(c, "proximite.active", true), radius, hint, prefix);
+        Proximity proximity = new Proximity(in.bool("proximite.active", true), radius, hint, prefix);
 
         Formats formats = new Formats(
-                str(c, "format.proche", DEF_PROCHE),
-                str(c, "format.global", DEF_GLOBAL),
-                str(c, "format.ecoute", DEF_ECOUTE),
-                str(c, "format.console-proche", DEF_CONSOLE_PROCHE),
-                str(c, "format.console-global", DEF_CONSOLE_GLOBAL));
+                in.str("format.proche", DEF_PROCHE),
+                in.str("format.global", DEF_GLOBAL),
+                in.str("format.ecoute", DEF_ECOUTE),
+                in.str("format.console-proche", DEF_CONSOLE_PROCHE),
+                in.str("format.console-global", DEF_CONSOLE_GLOBAL));
 
         Messages messages = new Messages(
-                text(c, "messages.personne", DEF_NOBODY), // vide autorisé : pas de rappel
-                str(c, "messages.muet", DEF_MUTED),
-                text(c, "messages.raison", DEF_REASON),
-                str(c, "messages.mute-recu", DEF_MUTE_RECEIVED),
-                str(c, "messages.mute-fin", DEF_MUTE_ENDED));
+                in.text("messages.personne", DEF_NOBODY), // vide autorisé : pas de rappel
+                in.str("messages.muet", DEF_MUTED),
+                in.text("messages.raison", DEF_REASON),
+                in.str("messages.mute-recu", DEF_MUTE_RECEIVED),
+                in.str("messages.mute-fin", DEF_MUTE_ENDED));
 
-        int period = integer(c, "ecoute.indicateur.periode-ticks", DEFAULT_INDICATOR_TICKS);
-        if (period < 5 || period > 200) {
-            warn.accept("chat.yml : ecoute.indicateur.periode-ticks doit être entre 5 et 200 (" + period + "), "
-                    + DEFAULT_INDICATOR_TICKS + " utilisé");
-            period = DEFAULT_INDICATOR_TICKS;
-        }
+        int period = (int) Math.round(in.numberOrDefault("ecoute.indicateur.periode-ticks", DEFAULT_INDICATOR_TICKS, 5, 200));
         Spy spy = new Spy(
-                bool(c, "ecoute.garder-a-la-reconnexion", false),
-                bool(c, "ecoute.indicateur.actif", true),
+                in.bool("ecoute.garder-a-la-reconnexion", false),
+                in.bool("ecoute.indicateur.actif", true),
                 period,
-                str(c, "ecoute.indicateur.tout", DEF_IND_ALL),
-                str(c, "ecoute.indicateur.cible", DEF_IND_TARGET),
-                str(c, "ecoute.indicateur.vocal", DEF_IND_VOICE),
-                str(c, "ecoute.prive", DEF_PRIVATE),
-                str(c, "ecoute.equipe", DEF_TEAM));
+                in.str("ecoute.indicateur.tout", DEF_IND_ALL),
+                in.str("ecoute.indicateur.cible", DEF_IND_TARGET),
+                in.str("ecoute.indicateur.vocal", DEF_IND_VOICE),
+                in.str("ecoute.prive", DEF_PRIVATE),
+                in.str("ecoute.equipe", DEF_TEAM));
 
         PrivateCommands commands = new PrivateCommands(
-                labels(c, "commandes-privees.avec-cible", List.of("msg", "tell", "w")),
-                labels(c, "commandes-privees.sans-cible", List.of("teammsg", "tm")),
-                labels(c, "commandes-privees.publiques", List.of("me")));
+                in.labels("commandes-privees.avec-cible", List.of("msg", "tell", "w")),
+                in.labels("commandes-privees.sans-cible", List.of("teammsg", "tm")),
+                in.labels("commandes-privees.publiques", List.of("me")));
 
-        String actionRaw = text(c, "filtre.action", "censurer");
+        String actionRaw = in.text("filtre.action", "censurer");
         FilterAction action;
         switch (actionRaw.strip().toLowerCase(Locale.ROOT)) {
             case "censurer", "censure", "censor" -> action = FilterAction.CENSURER;
@@ -139,12 +129,12 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
                 action = FilterAction.CENSURER;
             }
         }
-        String replacement = text(c, "filtre.remplacement", "***");
+        String replacement = in.text("filtre.remplacement", "***");
         if (replacement.isEmpty()) {
             replacement = "***";
         }
-        boolean filterOn = bool(c, "filtre.actif", true);
-        List<String> words = strings(c, "filtre.mots");
+        boolean filterOn = in.bool("filtre.actif", true);
+        List<String> words = in.strings("filtre.mots");
         if (words.isEmpty() && filterOn) {
             warn.accept("chat.yml : filtre.mots est vide : le filtre ne bloquera rien");
         }
@@ -152,79 +142,166 @@ public record ChatSettings(Proximity proximity, Formats formats, Messages messag
                 filterOn,
                 action,
                 replacement,
-                bool(c, "filtre.alerter-moderateurs", true),
-                bool(c, "filtre.messages-prives", true),
-                str(c, "filtre.alerte", DEF_ALERT),
-                str(c, "filtre.bloque", DEF_BLOCKED),
+                in.bool("filtre.alerter-moderateurs", true),
+                in.bool("filtre.messages-prives", true),
+                in.str("filtre.alerte", DEF_ALERT),
+                in.str("filtre.bloque", DEF_BLOCKED),
                 words,
-                strings(c, "filtre.mots-autorises"));
+                in.strings("filtre.mots-autorises"));
 
-        List<String> lines = strings(c, "transparence.lignes");
+        List<String> lines = in.strings("transparence.lignes");
         if (lines.isEmpty()) {
             warn.accept("chat.yml : transparence.lignes est vide : le message de transparence par défaut est utilisé"
                     + " (il est obligatoire)");
             lines = DEF_TRANSPARENCY;
         }
-        Transparency transparency = new Transparency(
-                Math.max(0, Math.min(400, integer(c, "transparence.delai-ticks", 40))), lines);
+        Transparency transparency = new Transparency(in.integer("transparence.delai-ticks", 40, 0, 400), lines);
 
         Join join = new Join(
-                bool(c, "connexion.active", true),
-                text(c, "connexion.arrivee", ""),
-                text(c, "connexion.premiere-arrivee", ""),
-                text(c, "connexion.depart", ""));
+                in.bool("connexion.active", true),
+                in.text("connexion.arrivee", ""),
+                in.text("connexion.premiere-arrivee", ""),
+                in.text("connexion.depart", ""));
 
         return new ChatSettings(proximity, formats, messages, spy, commands, filter, transparency, join);
     }
 
     // Les lectures passent par c.get(path), qui consulte aussi les valeurs par défaut du chat.yml embarqué
     // (contrairement à getString(path, def) de Bukkit) ; la constante Java n'est qu'un dernier recours.
+    // Une valeur PRÉSENTE mais du mauvais type ou hors limites → avertissement (fichier + clé) et valeur sûre.
 
-    private static boolean bool(ConfigurationSection c, String path, boolean def) {
-        return c.get(path) instanceof Boolean b ? b : def;
-    }
+    /** Lecture tolérante de chat.yml : chaque valeur corrigée est signalée en français (fichier + clé). */
+    record Reader(ConfigurationSection c, Consumer<String> warn) {
 
-    private static int integer(ConfigurationSection c, String path, int def) {
-        return c.get(path) instanceof Number n ? n.intValue() : def;
-    }
+        private void problem(String path, String what) {
+            warn.accept("chat.yml : " + path + " " + what);
+        }
 
-    /** Texte tel quel (vide autorisé), {@code def} si absent. */
-    private static String text(ConfigurationSection c, String path, String def) {
-        Object v = c.get(path);
-        return v == null || v instanceof ConfigurationSection ? def : v.toString();
-    }
-
-    /** Texte non vide (sinon valeur par défaut). */
-    private static String str(ConfigurationSection c, String path, String def) {
-        String s = text(c, path, def);
-        return s.isBlank() ? def : s;
-    }
-
-    private static List<String> strings(ConfigurationSection c, String path) {
-        List<String> out = new ArrayList<>();
-        for (String s : c.getStringList(path)) {
-            if (s != null && !s.isBlank()) {
-                out.add(s.strip());
+        boolean bool(String path, boolean def) {
+            Object v = c.get(path);
+            if (v == null || v instanceof Boolean) {
+                return v == null ? def : (Boolean) v;
+            }
+            switch (v.toString().strip().toLowerCase(Locale.ROOT)) {
+                case "true", "oui", "vrai", "on", "yes" -> {
+                    return true;
+                }
+                case "false", "non", "faux", "off", "no" -> {
+                    return false;
+                }
+                default -> {
+                    problem(path, "doit valoir true ou false (« " + v + " ») : " + def + " utilisé");
+                    return def;
+                }
             }
         }
-        return List.copyOf(out);
+
+        /** Nombre dans [min ; max] : absent → {@code def} ; illisible → {@code def} ; hors limites → ramené dans les bornes. */
+        double number(String path, double def, double min, double max) {
+            Object v = c.get(path);
+            if (v == null) {
+                return def;
+            }
+            double d;
+            if (v instanceof Number n) {
+                d = n.doubleValue();
+            } else {
+                try {
+                    d = Double.parseDouble(v.toString().strip().replace(',', '.'));
+                } catch (NumberFormatException e) {
+                    problem(path, "n'est pas un nombre (« " + v + " ») : " + fmt(def) + " utilisé");
+                    return def;
+                }
+            }
+            if (!Double.isFinite(d)) {
+                problem(path, "n'est pas un nombre (« " + v + " ») : " + fmt(def) + " utilisé");
+                return def;
+            }
+            if (d < min || d > max) {
+                double fixed = Math.max(min, Math.min(max, d));
+                problem(path, "doit être entre " + fmt(min) + " et " + fmt(max) + " (" + fmt(d) + ") : " + fmt(fixed) + " utilisé");
+                return fixed;
+            }
+            return d;
+        }
+
+        int integer(String path, int def, int min, int max) {
+            return (int) Math.round(number(path, def, min, max));
+        }
+
+        /** Comme {@link #number}, mais une valeur hors limites est remplacée par {@code def} (pas ramenée aux bornes). */
+        double numberOrDefault(String path, double def, double min, double max) {
+            double d = number(path, def, -Double.MAX_VALUE, Double.MAX_VALUE);
+            if (d < min || d > max) {
+                problem(path, "doit être entre " + fmt(Math.max(min, 1)) + " et " + fmt(max) + " (" + fmt(d) + ") : "
+                        + fmt(def) + " utilisé");
+                return def;
+            }
+            return d;
+        }
+
+        /** Texte tel quel (vide autorisé), {@code def} si absent ou si ce n'est pas un texte. */
+        String text(String path, String def) {
+            Object v = c.get(path);
+            if (v == null) {
+                return def;
+            }
+            if (v instanceof ConfigurationSection || v instanceof java.util.Collection<?> || v instanceof java.util.Map<?, ?>) {
+                problem(path, "doit être un texte (entre guillemets), pas une liste ni une section : valeur par défaut utilisée");
+                return def;
+            }
+            return v.toString();
+        }
+
+        /** Texte non vide (sinon valeur par défaut). */
+        String str(String path, String def) {
+            String s = text(path, def);
+            return s.isBlank() ? def : s;
+        }
+
+        /** Liste de textes (vide si absente) ; une valeur qui n'est pas une liste est signalée et ignorée. */
+        List<String> strings(String path) {
+            Object v = c.get(path);
+            if (v != null && !(v instanceof List<?>)) {
+                problem(path, "doit être une liste (lignes commençant par « - ») : ignoré");
+                return List.of();
+            }
+            List<String> out = new ArrayList<>();
+            for (String s : c.getStringList(path)) {
+                if (s != null && !s.isBlank()) {
+                    out.add(s.strip());
+                }
+            }
+            return List.copyOf(out);
+        }
+
+        Set<String> labels(String path, List<String> def) {
+            Object v = c.get(path);
+            List<String> raw = def;
+            if (v instanceof List<?>) {
+                raw = c.getStringList(path);
+            } else if (v != null) {
+                problem(path, "doit être une liste de commandes (lignes commençant par « - ») : " + def + " utilisé");
+            }
+            Set<String> out = new LinkedHashSet<>();
+            for (String s : raw) {
+                if (s == null) {
+                    continue;
+                }
+                String l = s.strip().toLowerCase(Locale.ROOT);
+                if (l.startsWith("/")) {
+                    l = l.substring(1);
+                }
+                if (!l.isEmpty()) {
+                    out.add(l);
+                }
+            }
+            return Set.copyOf(out);
+        }
     }
 
-    private static Set<String> labels(ConfigurationSection c, String path, List<String> def) {
-        List<String> raw = c.isList(path) ? c.getStringList(path) : def;
-        Set<String> out = new LinkedHashSet<>();
-        for (String s : raw) {
-            if (s == null) {
-                continue;
-            }
-            String l = s.strip().toLowerCase(Locale.ROOT);
-            if (l.startsWith("/")) {
-                l = l.substring(1);
-            }
-            if (!l.isEmpty()) {
-                out.add(l);
-            }
-        }
-        return Set.copyOf(out);
+    /** 48.0 → "48", 2.5 → "2.5" (avertissements lisibles). */
+    static String fmt(double d) {
+        return d == Math.rint(d) && Math.abs(d) < 1e15 ? String.valueOf((long) d) : String.valueOf(d);
     }
 }

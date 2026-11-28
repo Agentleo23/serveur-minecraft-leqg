@@ -56,7 +56,9 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
 
 1. **Tout texte visible par les joueurs est en français** (accents corrects, tutoiement, ton chaleureux un peu
    épique, une pointe d'humour). Format **MiniMessage** via `fr.leqg.core.Msg` (`Msg.mm`, `msg.send`, `Msg.p`).
-   Les textes de joueurs passent TOUJOURS par `Msg.p(...)` (non interprétés).
+   Les textes de joueurs passent TOUJOURS par `Msg.p(...)` (non interprétés). Un `<mot>` LITTÉRAL dans un texte
+   (usage, aide : `/mute <joueur>`) s'échappe : `"\\<joueur>"` — sinon un placeholder ou une balise du même nom
+   le remplace (ex. `<n>` dans `/leqg lueurs ... <n>` affichait le nombre de Lueurs).
 2. Noms d'objets vanilla : `Component.translatable(material.translationKey())` (le client traduit en français).
 3. **Thread principal** pour toute l'API Bukkit, sauf indication contraire. Le vocal (SVC) et le chat (`AsyncChatEvent`)
    tournent hors du thread principal : ils ne lisent que des **instantanés** (snapshots) thread-safe mis à jour
@@ -72,7 +74,10 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
 7. Robustesse : un fichier de config erroné ne doit pas faire planter (log WARNING en français + valeur par défaut).
    Pas de `printStackTrace` ; utiliser `plugin.getLogger()`.
 8. Admin : sous-commandes `/leqg <x>` via `plugin.adminCommand().register(new Subcommand(...))`, réponses lisibles
-   aussi depuis la console/RCON (pas seulement des actions bar). Joueurs en **créatif/spectateur** ou avec
+   aussi depuis la console/RCON (pas seulement des actions bar). La console et RCON reçoivent automatiquement du
+   **texte brut** (ni `§`, ni couleurs : `Msg.send/raw/broadcast` et toute commande `LeqgCommand`, voir
+   `core.command.PlainConsole`) ; une commande qui exige un joueur le dit et donne l'équivalent console
+   (`leqg bypass <joueur>`, `leqg brume liberer <cx> <cz>`...). Joueurs en **créatif/spectateur** ou avec
    `/leqg bypass` : `plugin.bypass().isBypassing(p)` → ignorent Brume et protections.
 9. Performance : pas de scan de monde lourd en boucle ; tâches répétitives ≤ 1×/5 ticks par joueur ; caches.
 10. Pas de dépendance supplémentaire (pas de shade). Java 25 autorisé (records, switch, pattern matching).
@@ -92,6 +97,10 @@ quantités modestes et variées, mises en commun, ajustées au nombre de joueurs
 - `Sanctuary` : géométrie (voir javadoc) : `spawn()`, `coeurBlock()`, `isCoeur(block)`, `npcAnchor(id)`,
   `isInside(loc)`, `block(dx,dy,dz)`, `at(dx,dy,dz)`.
 - `SpyService` (écoute admin, thread-safe), `MuteService` (mutes chat+vocal, thread-safe, persistant), `Bypass`.
+- **Barres d'action** (`ActionBars`, thread-safe) : `plugin.msg().actionBar(joueur, texte, ...)` RÉSERVE la barre de ce
+  joueur 3 s (`msg.actionBar(joueur, millis, texte, ...)` pour une autre durée) ; l'indicateur permanent de `/ecoute`
+  (module chat, seul à écrire par `player.sendActionBar`) attend la fin de la réservation. Aucun module n'a rien à
+  faire de plus : avertissements de la Brume, quêtes, Nuit de Brume, coffres, protection, radio restent lisibles.
 - `ItemSpec` : "OAK_LOG", "#logs", "@nourriture", suffixe "|Nom affiché" ; `matches`, `count`, `take`, `displayName`, `icon`.
   Les objets « personnels » (`ItemSpec.isPersonal` : usés, enchantés ou renommés) ne correspondent JAMAIS : « Déposer »
   n'avale pas la pioche avec laquelle on mine.
