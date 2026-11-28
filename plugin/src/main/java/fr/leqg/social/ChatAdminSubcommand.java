@@ -11,9 +11,10 @@ import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -68,15 +69,21 @@ final class ChatAdminSubcommand extends Subcommand {
         }
         plugin.msg().raw(sender, " <gray>En écoute :</gray> <white><e></white>",
                 Msg.p("e", spies.isEmpty() ? "personne" : String.join(", ", spies)));
-        List<String> muted = new ArrayList<>();
         long now = System.currentTimeMillis();
-        for (Player p : Bukkit.getOnlinePlayers()) {
-            Optional<MuteService.Mute> m = plugin.mutes().get(p.getUniqueId());
-            m.ifPresent(mute -> muted.add(p.getName() + " (" + Durations.formatRemaining(mute.until(), now)
-                    + (mute.reason().isBlank() ? "" : ", « " + mute.reason() + " »") + ")"));
+        // tous les mutes actifs, joueurs hors ligne compris (MuteService.all())
+        Map<UUID, MuteService.Mute> mutes = plugin.mutes().all();
+        if (mutes.isEmpty()) {
+            plugin.msg().raw(sender, " <gray>Muets :</gray> <white>aucun</white>");
+        } else {
+            plugin.msg().raw(sender, " <gray>Muets (<n>) :</gray>", Msg.p("n", mutes.size()));
+            mutes.entrySet().stream()
+                    .sorted(Map.Entry.comparingByValue(Comparator.comparingLong(m -> m.until() <= 0 ? Long.MAX_VALUE : m.until())))
+                    .forEach(e -> plugin.msg().raw(sender, "  <dark_gray>•</dark_gray> <white><j></white> <gray>— <d><r><b></gray>",
+                            Msg.p("j", module.nameOf(e.getKey()) + (Bukkit.getPlayer(e.getKey()) != null ? "" : " (hors ligne)")),
+                            Msg.p("d", e.getValue().until() <= 0 ? "permanent" : "encore " + Durations.formatRemaining(e.getValue().until(), now)),
+                            Msg.p("r", e.getValue().reason().isBlank() ? "" : ", « " + e.getValue().reason() + " »"),
+                            Msg.p("b", e.getValue().by().isBlank() ? "" : " (par " + e.getValue().by() + ")")));
         }
-        plugin.msg().raw(sender, " <gray>Muets en ligne :</gray> <white><m></white>",
-                Msg.p("m", muted.isEmpty() ? "aucun" : String.join(", ", muted)));
         ChatSnapshot snap = module.snapshot();
         plugin.msg().raw(sender, " <gray>Instantané :</gray> <white><n> joueur(s)</white> <dark_gray>(il y a <a> ms)</dark_gray>"
                         + " <dark_gray>| vocal : <v></dark_gray>",

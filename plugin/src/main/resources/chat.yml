@@ -59,11 +59,14 @@ ecoute:
   # Garder le mode écoute d'un admin qui se déconnecte puis revient (jusqu'au prochain redémarrage).
   # false (conseillé) : le mode écoute s'arrête à la déconnexion.
   garder-a-la-reconnexion: false
-  # Indicateur dans la barre d'action des admins en écoute.
+  # Indicateur dans la barre d'action des admins en écoute (« 🎧 Écoute … | 🎙 qui parle »).
+  # Quelqu'un qui se met à parler (ou se tait) s'affiche tout de suite. Priorité la plus basse : il ne
+  # remplace jamais un message plus important (talkie-walkie, rappel de mute, avertissements…) avant ~2,5 s.
   indicateur:
     actif: true
-    # Rafraîchissement (ticks ; 20 = 1 seconde ; entre 5 et 200).
-    periode-ticks: 20
+    # Rafraîchissement quand rien ne change (ticks ; 40 = 2 secondes ; entre 5 et 200). La barre d'action
+    # du jeu reste lisible ~3 s : au-delà de 60, l'indicateur clignote.
+    periode-ticks: 40
     tout: "<aqua>🎧 Écoute : tout le serveur</aqua>"
     # Balise : <cible> (joueur écouté).
     cible: "<aqua>🎧 Écoute : <white><cible></white></aqua>"

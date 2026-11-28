@@ -22,6 +22,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -59,8 +60,9 @@ public final class ChatModule implements Module {
 
     private ChatListener listener;
     private BukkitTask task;
-    private int lastIndicatorTick;
     private int lastMuteCheckTick;
+    /** Dernier indicateur d'écoute envoyé à chaque admin (thread principal). */
+    private final Map<UUID, IndicatorSent> indicatorSent = new HashMap<>();
     /** Lu depuis le thread du chat (replanification de tâches). */
     private volatile boolean enabled;
 
@@ -91,9 +93,7 @@ public final class ChatModule implements Module {
             listener = new ChatListener(plugin, this);
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
             refreshSnapshot(null);
-            int now = Bukkit.getCurrentTick();
-            lastIndicatorTick = now;
-            lastMuteCheckTick = now;
+            lastMuteCheckTick = Bukkit.getCurrentTick();
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, SNAPSHOT_PERIOD, SNAPSHOT_PERIOD);
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (plugin.mutes().isMuted(p.getUniqueId())) {
@@ -130,6 +130,7 @@ public final class ChatModule implements Module {
         lastNobodyHint.clear();
         lastAlert.clear();
         knownMuted.clear();
+        indicatorSent.clear();
     }
 
     @Override
@@ -210,12 +211,10 @@ public final class ChatModule implements Module {
 
     private void tick() {
         refreshSnapshot(null);
-        ChatSettings s = settings;
         int now = Bukkit.getCurrentTick();
-        if (s != null && now - lastIndicatorTick >= s.spy().indicatorTicks()) {
-            lastIndicatorTick = now;
-            updateSpyIndicators();
-        }
+        // toutes les 5 ticks : un orateur qui commence / arrête de parler s'affiche aussitôt ; sinon, simple
+        // rafraîchissement (periode-ticks), et jamais par-dessus un message plus important (ActionBarGate)
+        updateSpyIndicators();
         if (now - lastMuteCheckTick >= 20) {
             lastMuteCheckTick = now;
             checkMuteExpiry();
@@ -265,14 +264,19 @@ public final class ChatModule implements Module {
     //  Écoute (/ecoute)
     // ════════════════════════════════════════════════════════════
 
-    /** Met à jour l'indicateur (barre d'action) des admins en écoute. */
+    /** Met à jour l'indicateur (barre d'action) des admins en écoute (thread principal, toutes les 5 ticks). */
     void updateSpyIndicators() {
         List<UUID> spies = plugin.spy().spies();
         if (spies.isEmpty()) {
+            if (!indicatorSent.isEmpty()) {
+                indicatorSent.clear();
+            }
             return;
         }
         ChatSettings s = settings;
         Set<UUID> speakers = currentSpeakers();
+        long now = System.currentTimeMillis();
+        indicatorSent.keySet().retainAll(spies);
         for (UUID id : spies) {
             Player p = Bukkit.getPlayer(id);
             if (p == null) {
@@ -280,30 +284,49 @@ public final class ChatModule implements Module {
             }
             if (!p.hasPermission(PERM_ECOUTE)) {
                 plugin.spy().off(id);
+                indicatorSent.remove(id);
                 p.sendActionBar(Component.empty());
                 plugin.msg().send(p, "<yellow>Ton mode écoute a été coupé : tu n’as plus la permission.");
                 plugin.getLogger().info("[Écoute] " + p.getName() + " : écoute coupée (permission retirée).");
                 continue;
             }
-            if (s != null && s.spy().indicator()) {
-                p.sendActionBar(indicatorFor(p, plugin.spy().get(id), speakers, s));
+            if (s == null || !s.spy().indicator()) {
+                continue;
+            }
+            Indicator ind = indicatorFor(p, plugin.spy().get(id), speakers, s);
+            IndicatorSent last = indicatorSent.get(id);
+            if (ActionBarGate.shouldSendIndicator(last == null ? null : last.key(), last == null ? 0 : last.at(), ind.key(), now,
+                    ActionBarGate.shared().isHeld(id, now), s.spy().indicatorTicks() * 50L)) {
+                p.sendActionBar(ind.text());
+                indicatorSent.put(id, new IndicatorSent(ind.key(), now));
             }
         }
     }
 
+    /** Indicateur d'écoute : texte, et une clé qui ne change que si le contenu change. */
+    record Indicator(String key, Component text) {
+    }
+
+    /** Dernier indicateur envoyé à un admin (thread principal). */
+    private record IndicatorSent(String key, long at) {
+    }
+
     /** Texte de l'indicateur d'écoute pour un admin. */
-    Component indicatorFor(Player admin, SpyService.SpyState state, Set<UUID> speakers, ChatSettings s) {
+    Indicator indicatorFor(Player admin, SpyService.SpyState state, Set<UUID> speakers, ChatSettings s) {
         Component base;
+        String baseKey;
         List<String> talking = new ArrayList<>();
         if (state.mode() == SpyService.Mode.TARGET && state.target() != null) {
             Player target = Bukkit.getPlayer(state.target());
             String name = target != null ? target.getName() : plugin.state().nameOf(state.target()) + " (hors ligne)";
             base = Msg.mm(s.spy().indicatorTarget(), Msg.p("cible", name));
+            baseKey = "cible:" + name;
             if (target != null && speakers.contains(target.getUniqueId())) {
                 talking.add(target.getName());
             }
         } else {
             base = Msg.mm(s.spy().indicatorAll());
+            baseKey = "tout";
             for (UUID id : speakers) {
                 if (id.equals(admin.getUniqueId())) {
                     continue;
@@ -316,11 +339,20 @@ public final class ChatModule implements Module {
             talking.sort(String.CASE_INSENSITIVE_ORDER);
         }
         if (talking.isEmpty()) {
-            return base;
+            return new Indicator(baseKey, base);
         }
         String names = talking.size() <= 5 ? String.join(", ", talking)
                 : String.join(", ", talking.subList(0, 5)) + " +" + (talking.size() - 5);
-        return base.append(Msg.mm(s.spy().indicatorVoice(), Msg.p("noms", names)));
+        return new Indicator(baseKey + "|" + names, base.append(Msg.mm(s.spy().indicatorVoice(), Msg.p("noms", names))));
+    }
+
+    /**
+     * Réserve la barre d'action d'un joueur pendant {@code millis} (max. 10 s) : l'indicateur de /ecoute ne
+     * l'écrasera pas. À appeler par tout module qui affiche un message ponctuel important dans la barre d'action
+     * (avertissement de la Brume, protection, quête...). THREAD-SAFE.
+     */
+    public void reserveActionBar(UUID player, long millis) {
+        ActionBarGate.shared().hold(player, System.currentTimeMillis(), millis);
     }
 
     /** Joueurs qui parlent au micro (module voice), vide si le vocal est indisponible. */
@@ -406,16 +438,7 @@ public final class ChatModule implements Module {
         }
         List<String> entries = r.entries();
         boolean block = s.filter().action() == ChatSettings.FilterAction.BLOQUER;
-        plugin.getLogger().info("[Filtre] " + senderName + " (" + context + ", " + (block ? "bloqué" : "censuré") + ") : "
-                + text + "  →  " + String.join(", ", entries));
-        if (s.filter().alertModerators()) {
-            long now = System.currentTimeMillis();
-            Long last = lastAlert.get(senderId);
-            if (last == null || now - last >= ALERT_COOLDOWN_MS) { // pas d'avalanche d'alertes si quelqu'un insiste
-                lastAlert.put(senderId, now);
-                runSync(() -> alertModerators(senderId, senderName, text, entries));
-            }
-        }
+        report(s, senderId, senderName, text, entries, context, block ? "bloqué" : "censuré", true);
         if (block) {
             runSync(() -> {
                 Player p = Bukkit.getPlayer(senderId);
@@ -425,6 +448,44 @@ public final class ChatModule implements Module {
             });
             return null;
         }
+        return r.censor(s.filter().replacement());
+    }
+
+    /** Journal console + alerte aux modérateurs (au plus une toutes les 3 s par joueur). Tout thread. */
+    private void report(ChatSettings s, UUID senderId, String senderName, String text, List<String> entries,
+                        String context, String verdict, boolean alert) {
+        plugin.getLogger().info("[Filtre] " + senderName + " (" + context + ", " + verdict + ") : "
+                + text + "  →  " + String.join(", ", entries));
+        if (alert && s.filter().alertModerators()) {
+            long now = System.currentTimeMillis();
+            Long last = lastAlert.get(senderId);
+            if (last == null || now - last >= ALERT_COOLDOWN_MS) { // pas d'avalanche d'alertes si quelqu'un insiste
+                lastAlert.put(senderId, now);
+                String shown = context.startsWith("/") || context.equals("proche") || context.equals("global")
+                        ? text : "[" + context + "] " + text;
+                runSync(() -> alertModerators(senderId, senderName, shown, entries));
+            }
+        }
+    }
+
+    /**
+     * Textes écrits HORS du chat (panneaux, renommages à l'enclume, livres) : toujours CENSURÉS, jamais bloqués
+     * (on ne détruit pas le reste du texte du joueur), avec journal et alerte comme pour le chat. Thread principal.
+     *
+     * @param alert false pour l'enclume (l'aperçu est recalculé à chaque lettre tapée : pas d'alerte en rafale)
+     * @return le texte censuré, ou le texte d'origine (même objet) s'il n'y a rien à censurer
+     */
+    String censorWritten(Player author, String text, String context, boolean alert) {
+        ChatSettings s = settings;
+        InsultFilter f = filter;
+        if (s == null || !s.filter().enabled() || f.isEmpty() || text == null || text.isBlank()) {
+            return text;
+        }
+        InsultFilter.Result r = f.check(text);
+        if (!r.found()) {
+            return text;
+        }
+        report(s, author.getUniqueId(), author.getName(), text, r.entries(), context, "censuré", alert);
         return r.censor(s.filter().replacement());
     }
 
@@ -620,6 +681,8 @@ public final class ChatModule implements Module {
         lastNobodyHint.remove(id);
         lastAlert.remove(id);
         knownMuted.remove(id);
+        indicatorSent.remove(id);
+        ActionBarGate.shared().forget(id);
         refreshSnapshot(id);
     }
 
@@ -642,6 +705,20 @@ public final class ChatModule implements Module {
         }
     }
 
+    /** Pseudo d'un joueur, même hors ligne (en ligne → état du jeu → cache du serveur), thread principal. */
+    String nameOf(UUID id) {
+        Player online = Bukkit.getPlayer(id);
+        if (online != null) {
+            return online.getName();
+        }
+        String known = plugin.state().nameOf(id);
+        if (known != null && !known.isBlank() && !"?".equals(known)) {
+            return known;
+        }
+        String cached = Bukkit.getOfflinePlayer(id).getName();
+        return cached != null ? cached : id.toString().substring(0, 8);
+    }
+
     /** Description lisible de l'état d'écoute d'un admin. */
     String describeSpy(UUID admin) {
         SpyService.SpyState st = plugin.spy().get(admin);
@@ -661,10 +738,15 @@ public final class ChatModule implements Module {
         if (s == null) {
             return;
         }
-        if (!plugin.spy().isSpying(admin.getUniqueId())) {
+        UUID id = admin.getUniqueId();
+        ActionBarGate.shared().release(id); // il vient de taper /ecoute : son état passe avant le reste
+        if (!plugin.spy().isSpying(id)) {
+            indicatorSent.remove(id);
             admin.sendActionBar(Component.empty());
         } else if (s.spy().indicator()) {
-            admin.sendActionBar(indicatorFor(admin, plugin.spy().get(admin.getUniqueId()), currentSpeakers(), s));
+            Indicator ind = indicatorFor(admin, plugin.spy().get(id), currentSpeakers(), s);
+            admin.sendActionBar(ind.text());
+            indicatorSent.put(id, new IndicatorSent(ind.key(), System.currentTimeMillis()));
         }
     }
 
@@ -716,7 +798,10 @@ public final class ChatModule implements Module {
         } else {
             d.info("Vocal indisponible (module voice / Simple Voice Chat) : /ecoute ne couvre que le chat écrit");
         }
-        long muted = Bukkit.getOnlinePlayers().stream().filter(p -> plugin.mutes().isMuted(p.getUniqueId())).count();
-        d.info("Joueurs muets en ligne : " + muted);
+        Map<UUID, MuteService.Mute> mutes = plugin.mutes().all();
+        long offline = mutes.keySet().stream().filter(id -> Bukkit.getPlayer(id) == null).count();
+        d.info("Joueurs muets : " + mutes.size() + (offline > 0 ? " (dont " + offline + " hors ligne)" : "")
+                + (mutes.isEmpty() ? "" : " — " + mutes.keySet().stream().map(this::nameOf).sorted(String.CASE_INSENSITIVE_ORDER)
+                .collect(Collectors.joining(", "))));
     }
 }

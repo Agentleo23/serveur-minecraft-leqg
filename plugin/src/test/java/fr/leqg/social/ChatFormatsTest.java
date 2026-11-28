@@ -103,7 +103,7 @@ class ChatFormatsTest {
         assertEquals(48.0, s.proximity().radius());
         assertEquals(ChatSettings.FilterAction.CENSURER, s.filter().action());
         assertEquals("", s.proximity().globalPrefix());
-        assertEquals(20, s.spy().indicatorTicks());
+        assertEquals(ChatSettings.DEFAULT_INDICATOR_TICKS, s.spy().indicatorTicks());
         assertTrue(warnings.size() >= 4, warnings::toString);
     }
 

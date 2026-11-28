@@ -10,9 +10,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.SignChangeEvent;
+import org.bukkit.event.inventory.PrepareAnvilEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerEditBookEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BookMeta;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -157,6 +162,66 @@ final class ChatListener implements Listener {
                 s.commands().pub());
         if (pc != null) {
             module.copyPrivateToSpies(event.getPlayer(), pc);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Textes écrits hors du chat : panneaux, enclume, livres (censurés, jamais bloqués)
+    // ════════════════════════════════════════════════════════════
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSign(SignChangeEvent event) {
+        List<Component> lines = event.lines();
+        for (int i = 0; i < lines.size(); i++) {
+            String plain = PLAIN.serialize(lines.get(i));
+            String censored = module.censorWritten(event.getPlayer(), plain, "panneau", true);
+            if (censored != null && !censored.equals(plain)) {
+                event.line(i, Component.text(censored));
+            }
+        }
+    }
+
+    /** Renommage à l'enclume : l'aperçu du résultat porte déjà le nom censuré. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onAnvil(PrepareAnvilEvent event) {
+        ItemStack result = event.getResult();
+        String rename = event.getView().getRenameText();
+        if (result == null || result.isEmpty() || rename == null || rename.isBlank()
+                || !(event.getView().getPlayer() instanceof Player p)) {
+            return;
+        }
+        String censored = module.censorWritten(p, rename, "enclume", false);
+        if (censored != null && !censored.equals(rename)) {
+            ItemStack fixed = result.clone();
+            fixed.editMeta(m -> m.customName(Component.text(censored)));
+            event.setResult(fixed);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBook(PlayerEditBookEvent event) {
+        BookMeta meta = event.getNewBookMeta();
+        boolean changed = false;
+        if (meta.hasTitle() && meta.title() != null) {
+            String title = PLAIN.serialize(meta.title());
+            String censored = module.censorWritten(event.getPlayer(), title, "titre de livre", true);
+            if (censored != null && !censored.equals(title)) {
+                meta.title(Component.text(censored));
+                changed = true;
+            }
+        }
+        List<Component> pages = new ArrayList<>(meta.pages());
+        for (int i = 0; i < pages.size(); i++) {
+            String plain = PLAIN.serialize(pages.get(i));
+            String censored = module.censorWritten(event.getPlayer(), plain, "livre", !changed);
+            if (censored != null && !censored.equals(plain)) {
+                pages.set(i, Component.text(censored));
+                changed = true;
+            }
+        }
+        if (changed) {
+            meta.pages(pages);
+            event.setNewBookMeta(meta);
         }
     }
 
