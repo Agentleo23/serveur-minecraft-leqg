@@ -639,7 +639,8 @@ const CH1 = ['move', 'pearl', 'blocks', 'world', 'push', 'teleport', 'join', 'lu
 function prepareWorld (wanted) {
   const undo = { relock: false, chapter: null };
   const lib = rcon('leqg brume liberer 5 -7 1');
-  const freed = parseInt((lib.match(/(\d+) chunk\(s\) libéré/) || [])[1] || '0');
+  // réponse : « Chunks libérés autour du chunk 5, -7 : 9 (rayon 1, 18 au total) »
+  const freed = parseInt((lib.match(/autour du chunk -?\d+, -?\d+ : (\d+)/) || [])[1] || '0');
   undo.relock = freed === 9; // l'îlot n'existait pas : on le reverrouille à la fin
   rcon('forceload add 48 -144 143 -64');
   const info = rcon('leqg brume info');
