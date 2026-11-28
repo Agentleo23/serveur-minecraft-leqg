@@ -91,13 +91,16 @@ if command -v git >/dev/null 2>&1 && git -C "$LEQG_ROOT" rev-parse --git-dir >/d
   fi
 fi
 
-# 5. Description du pack + zip reproductible
+# 5. Description du pack + zip reproductible, écrit d'abord à côté de la sortie (« .tmp ») : le fichier de sortie
+#    n'est remplacé qu'à la fin, par un zip qui a passé toutes les vérifications de l'étape 6.
 mkdir -p "$(dirname "$OUTPUT")"
-python3 -I - "$STAGE" "$OUTPUT" "$VERSION" "$COMMIT" "$DIRTY" <<'PY'
+TMP_OUTPUT="$OUTPUT.tmp"
+trap 'rm -rf "$STAGE"; rm -f "$TMP_OUTPUT"' EXIT
+python3 -I - "$STAGE" "$TMP_OUTPUT" "$VERSION" "$COMMIT" "$DIRTY" <<'PY'
 import hashlib, os, sys, zipfile
 from datetime import datetime, timezone
 
-stage, out, version, commit, dirty = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] == "1"
+stage, tmp, version, commit, dirty = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] == "1"
 FIXED_DATE = (2026, 11, 27, 0, 0, 0)   # date fixe = zip reproductible
 
 def build_line():
@@ -152,7 +155,6 @@ for f in files:
     for i in range(1, len(parts) + 1):
         dirs.add("/".join(parts[:i]) + "/")
 
-tmp = out + ".tmp"
 with zipfile.ZipFile(tmp, "w") as z:
     for name in sorted(dirs | set(files)):
         info = zipfile.ZipInfo(name, date_time=FIXED_DATE)
@@ -166,11 +168,17 @@ with zipfile.ZipFile(tmp, "w") as z:
             info.compress_type = zipfile.ZIP_DEFLATED
             with open(os.path.join(stage, name), "rb") as fh:
                 z.writestr(info, fh.read(), compresslevel=9)
-os.replace(tmp, out)
 PY
 
-# 6. Vérification et résumé
-python3 -I - "$OUTPUT" <<'PY'
+# 6. Vérification et résumé, sur le zip « .tmp ». Un pack refusé n'est jamais enregistré : le fichier de sortie
+#    reste tel qu'il était (par exemple le pack publié de dist/), et le « .tmp » est effacé.
+refuse() {
+  local state="n'a pas été créé"
+  if [ -e "$OUTPUT" ]; then state="est resté tel quel"; fi
+  echo "ERREUR : pack refusé, ${OUTPUT#"$LEQG_ROOT"/} $state." >&2
+  exit 1
+}
+python3 -I - "$TMP_OUTPUT" <<'PY' || refuse
 import sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     bad = z.testzip()
@@ -191,6 +199,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
 PY
 # Le zip doit correspondre à son leqg-pack.txt (chaque fichier noté, avec son empreinte). Sinon, il ne doit pas
 # être publié : scripts/compare-packs.py ne pourrait plus le comparer au pack publié (code 2).
-python3 -I "$LEQG_ROOT/scripts/compare-packs.py" --check "$OUTPUT" || exit 1
+python3 -I "$LEQG_ROOT/scripts/compare-packs.py" --check "$TMP_OUTPUT" || refuse
+mv -f "$TMP_OUTPUT" "$OUTPUT"
 SHA1="$(sha1sum "$OUTPUT" | cut -d' ' -f1)"
 echo "✔ Pack serveur : ${OUTPUT#"$LEQG_ROOT"/} ($(du -h "$OUTPUT" | cut -f1), SHA-1 $SHA1)"

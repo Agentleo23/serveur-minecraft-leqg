@@ -302,20 +302,58 @@ class LigneDeConstruction(unittest.TestCase):
         a, b = Path(self._tmp.name) / "a.zip", Path(self._tmp.name) / "b.zip"
         self.assertEqual(compare.main(["--quiet", str(a), str(b)]), 0)
 
-    def test_pack_qui_ne_correspond_pas_a_son_leqg_pack_refuse(self):
-        """build-pack.sh vérifie chaque pack construit (compare-packs.py --check) : une copie sabotée qui oublie un
-        fichier dans leqg-pack.txt échoue, et le dit."""
+    def sabotage(self):
+        """Copie de build-pack.sh qui oublie un fichier (le premier) dans leqg-pack.txt."""
         script = self.root / "scripts" / "build-pack.sh"
         text = script.read_text(encoding="utf-8")
         sabotage = text.replace("for f in files]\nwith open", "for f in files[1:]]\nwith open")
         self.assertNotEqual(sabotage, text)
         script.write_text(sabotage, encoding="utf-8")
-        r = subprocess.run(["bash", str(script), "--skip-build", "--output", str(Path(self._tmp.name) / "p.zip")],
+
+    def refused(self, *args: str) -> str:
+        """build-pack.sh échoue (code 1) sans annoncer de pack ni laisser de zip « .tmp » ; rend sa sortie d'erreur."""
+        r = subprocess.run(["bash", str(self.root / "scripts" / "build-pack.sh"), "--skip-build", *args],
                            capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("ne correspond pas à son leqg-pack.txt", r.stderr)
-        self.assertIn("leqg-restauration.sh : dans le zip, mais pas dans leqg-pack.txt", r.stderr)
         self.assertNotIn("✔ Pack serveur", r.stdout)
+        tmp = [str(p) for p in Path(self._tmp.name).rglob("*.tmp")]
+        self.assertEqual(tmp, [], "zip temporaire laissé")
+        return r.stderr
+
+    def test_pack_qui_ne_correspond_pas_a_son_leqg_pack_refuse(self):
+        """build-pack.sh vérifie chaque pack construit (compare-packs.py --check) : une copie sabotée qui oublie un
+        fichier dans leqg-pack.txt échoue, le dit, et ne laisse aucun zip à la sortie."""
+        self.sabotage()
+        out = Path(self._tmp.name) / "p.zip"
+        err = self.refused("--output", str(out))
+        self.assertIn("ne correspond pas à son leqg-pack.txt", err)
+        self.assertIn("leqg-restauration.sh : dans le zip, mais pas dans leqg-pack.txt", err)
+        self.assertIn(f"ERREUR : pack refusé, {out} n'a pas été créé.", err)
+        self.assertFalse(out.exists())
+
+    def test_pack_refuse_le_pack_de_dist_reste_tel_quel(self):
+        """Sortie par défaut, dist/leqg-server-pack.zip : un pack refusé (fichier obligatoire absent, ou zip qui ne
+        correspond pas à son leqg-pack.txt) ne remplace jamais le pack qui y est déjà, celui qu'un « git commit -a »
+        publierait."""
+        build = ["bash", str(self.root / "scripts" / "build-pack.sh"), "--skip-build"]
+        r = subprocess.run(build, capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("✔ Pack serveur : dist/leqg-server-pack.zip", r.stdout)
+        dist = self.root / "dist" / "leqg-server-pack.zip"
+        before = dist.read_bytes()
+        kept = "ERREUR : pack refusé, dist/leqg-server-pack.zip est resté tel quel."
+        icon = self.root / "server" / "pack" / "server-icon.png"
+        icon.unlink()
+        err = self.refused()
+        self.assertIn("ERREUR : server-icon.png manque dans le pack", err)
+        self.assertIn(kept, err)
+        self.assertEqual(dist.read_bytes(), before)
+        icon.write_bytes(b"\x89PNG faux")
+        self.sabotage()
+        err = self.refused()
+        self.assertIn("leqg-restauration.sh : dans le zip, mais pas dans leqg-pack.txt", err)
+        self.assertIn(kept, err)
+        self.assertEqual(dist.read_bytes(), before)
 
 
 def run_block(workflow: Path, step: str) -> str:

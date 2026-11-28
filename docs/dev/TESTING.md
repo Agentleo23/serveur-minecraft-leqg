@@ -338,9 +338,10 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   `leqg-pack.txt` (commit, modifications non commitées, hors dépôt git, lien `node_modules` d'un worktree ignoré),
   `scripts/compare-packs.py` (chaque zip comparé à son `leqg-pack.txt` : fichier en plus ou absent, contenu sans la
   bonne empreinte, entrée en double, zip abîmé → code 2 ; puis noms et droits des entrées : un script qui perd son
-  droit d'exécution → code 1), la vérification de chaque pack par `build-pack.sh` (`compare-packs.py --check`),
-  l'étape « Enregistrer dist/ » de « Publier les packs » (un pack publié abîmé est remplacé) et l'avertissement de la
-  CI, dans des dépôts git jetables. La même ligne, lue par `leqg diag` et `leqg info` : `PackInfoTest`.
+  droit d'exécution → code 1), la vérification de chaque pack par `build-pack.sh` (`compare-packs.py --check` ; un
+  pack refusé ne remplace jamais le fichier de sortie, `dist/leqg-server-pack.zip` par défaut), l'étape
+  « Enregistrer dist/ » de « Publier les packs » (un pack publié abîmé est remplacé) et l'avertissement de la CI,
+  dans des dépôts git jetables. La même ligne, lue par `leqg diag` et `leqg info` : `PackInfoTest`.
 - **Configs** : `robustesse-config.py … syntaxe|types|supprimer`, puis redémarrage ou `leqg reload`, puis
   `leqg diag config` (état de chaque fichier, ligne de l'erreur) et la console (avertissements par clé).
   Mises à jour des fichiers par un nouveau plugin : `ConfigUpdatesTest`, et `noyau-mises-a-jour.js` en jeu.
