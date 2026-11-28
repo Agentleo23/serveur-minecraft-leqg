@@ -41,6 +41,17 @@ while [ $# -gt 0 ]; do
   shift
 done
 XMX="${LEQG_TEST_XMX:-7G}"
+# Jamais de datapack de Stardust Labs (Terralith, Structory, Nullscape, Incendium, Amplified Nether…) ni de Terratonic
+# (fait pour Terralith) : leur licence interdit tout usage dans un projet fait avec une IA. Le monde de LEQG utilise
+# Tectonic, Dungeons and Taverns et Towns and Towers (tools/dev/monde-datapacks.py).
+if [ -n "$DATAPACKS" ]; then
+  INTERDITS=$(ls "$DATAPACKS" 2>/dev/null | grep -i -E 'terralith|terratonic|structory|nullscape|incendium|amplified[ _-]?nether' || true)
+  if [ -n "$INTERDITS" ]; then
+    echo "REFUSÉ : datapack interdit (licence de Stardust Labs, ou Terratonic) dans $DATAPACKS :" >&2
+    echo "$INTERDITS" >&2
+    exit 2
+  fi
+fi
 
 if [ "$FRESH" = 1 ]; then rm -rf "$DIR"; fi
 mkdir -p "$DIR/plugins"

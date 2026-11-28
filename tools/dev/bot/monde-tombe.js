@@ -1,21 +1,32 @@
-// Tombe GravesX dans un biome des datapacks de génération (Terralith…) : le bot est posé à la surface d'un biome
+// Tombe GravesX dans le monde des datapacks de génération (relief de Tectonic) : le bot est posé à la surface d'un biome
 // choisi, meurt avec des objets, réapparaît comme un vrai joueur ; on vérifie que le biome est bien celui demandé,
 // que GravesX annonce la tombe en français, et que la tombe (hologramme « Tombe : <pseudo> ») est là où il le dit.
 //
 // Usage : node monde-tombe.js <port> <port-rcon> <biome> [dimension] [pseudo]
-//   ex. : node monde-tombe.js 25683 25783 terralith:yellowstone
+//   ex. : node monde-tombe.js 25683 25783 minecraft:plains
+//         node monde-tombe.js 25683 25783 minecraft:jagged_peaks          (sommets de Tectonic, tombe en altitude)
 //         node monde-tombe.js 25683 25783 minecraft:soul_sand_valley minecraft:the_nether
+//         node monde-tombe.js 25683 25783 minecraft:the_end minecraft:the_end
 // Le biome est cherché par « locate biome » (depuis le point d'apparition, ou depuis 0 0 dans le Nether et l'End) ;
-// le bot est posé au sol par « spreadplayers » (sous y = 110 dans le Nether, pas sur le plafond de bedrock). Serveur de test avec ViaVersion/ViaBackwards (protocole 1.20.4) et GravesX (réglages du pack,
-// banc tools/dev/monde-banc.sh). Sortie 0 si tous les contrôles passent.
+// le bot est posé au sol par « spreadplayers » (sous y = 110 dans le Nether, pas sur le plafond de bedrock), ou au
+// sommet de la colonne sur les îles de l'End.
+// Un pseudo NEUF à chaque essai : par défaut « Tombe » suivi d'un suffixe tiré de l'heure. Avec un pseudo qui a déjà
+// une tombe dans le monde de réapparition (la Surface), GravesX donne la boussole de CETTE tombe-là, pas de la
+// nouvelle : le contrôle de la boussole échoue alors en le disant.
+// Dans l'End, prendre l'île principale (biome minecraft:the_end) : « locate » peut tomber, pour les biomes des îles
+// extérieures, sur un point sans île ; le script s'arrête alors en le disant (« aucun sol de ce biome »).
+// Serveur de test avec ViaVersion/ViaBackwards (protocole 1.20.4) et GravesX (réglages du pack, banc
+// tools/dev/monde-banc.sh), sans « resource-pack= » rempli dans server.properties (avec un pack de ressources
+// proposé, les bots mineflayer ne peuvent pas entrer). Sortie 0 si tous les contrôles passent.
 const mineflayer = require('mineflayer');
 const { rcon: rconClient } = require('./rcon-client');
 
 const port = parseInt(process.argv[2]);
 const rconPort = parseInt(process.argv[3]);
-const biome = process.argv[4] || 'terralith:yellowstone';
+const biome = process.argv[4] || 'minecraft:plains';
 const dim = process.argv[5] || 'minecraft:overworld';
-const NAME = process.argv[6] || 'Tombeur';
+// pseudo neuf par défaut (3 à 16 caractères : lettres, chiffres)
+const NAME = process.argv[6] || `Tombe${Date.now().toString(36).slice(-6)}`;
 const inDim = `execute in ${dim} positioned 0 64 0 run`;
 const under = dim === 'minecraft:the_nether' ? 'under 110 ' : '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,7 +71,9 @@ function check(ok, label, detail) {
     const t = await cmd(`execute at ${NAME} if biome ~ ~ ~ ${biome}`);
     if (/Test passed/.test(t)) { placed = bot.entity.position.clone(); break; }
   }
-  check(!!placed, `bot posé à la surface, dans le biome ${biome}`, placed ? placed.floored().toString() : 'aucun point');
+  check(!!placed, `bot posé à la surface, dans le biome ${biome}`, placed ? placed.floored().toString()
+    : `aucun sol de ce biome où poser le bot autour de ${bx} ${bz} (biome sans île ou en altitude ? dans l'End, `
+      + "prends l'île principale : minecraft:the_end minecraft:the_end)");
   if (!placed) { bot.quit(); r.close(); process.exit(1); }
   await cmd(`clear ${NAME}`);
   await cmd(`give ${NAME} minecraft:oak_log 16`);
@@ -80,20 +93,23 @@ function check(ok, label, detail) {
   // Nom de la dimension, comme sur la carte web : Surface, Nether, End (language/fr-FR.yml du pack)
   const label = { 'minecraft:overworld': 'Surface', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End' }[dim];
   check(after.includes(`(${label}).`), `message : dimension nommée « ${label} »`, after);
-  // Boussole de la tombe, donnée à la réapparition (loin de la tombe) : son texte cite la même dimension
-  let compass = null;
-  for (let i = 0; i < 25 && !compass; i++) {
-    compass = bot.inventory.items().find((it) => /compass/.test(it.name));
-    if (!compass) await sleep(200);
+  // Boussole de la tombe, donnée à la réapparition (loin de la tombe) : son texte cite la même dimension. GravesX
+  // donne celle de la tombe du monde de réapparition s'il y en a une : on prend la boussole qui cite la dimension.
+  const textOf = (it) => {
+    const parts = [it.customName || it.displayName || it.name];
+    try { if (it.customLore) parts.push(...it.customLore); } catch (e) { /* pas de lore */ }
+    return parts.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' | ');
+  };
+  let compasses = [];
+  for (let i = 0; i < 25 && compasses.length === 0; i++) {
+    compasses = bot.inventory.items().filter((it) => /compass/.test(it.name)).map(textOf);
+    if (compasses.length === 0) await sleep(200);
   }
-  let compassText = '';
-  if (compass) {
-    const parts = [compass.customName || compass.displayName || compass.name];
-    try { if (compass.customLore) parts.push(...compass.customLore); } catch (e) { /* pas de lore */ }
-    compassText = parts.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' | ');
-  }
+  const compassText = compasses.find((c) => c.includes(`${label} : X `)) || '';
   check(compassText.includes(`Boussole de la tombe (${NAME})`) && compassText.includes(`${label} : X `),
-    `boussole : « Boussole de la tombe (${NAME}) », « ${label} : X … »`, compassText || '(aucune boussole)');
+    `boussole : « Boussole de la tombe (${NAME}) », « ${label} : X … »`, compassText
+      || (compasses.length ? `seulement la boussole d'une autre tombe (${compasses.join(' ; ')}) : ce pseudo avait `
+        + 'déjà une tombe, relance avec un pseudo neuf' : '(aucune boussole)'));
   check(!!pos, 'position de la tombe dans le message', pos ? pos.slice(1).join(' ') : '?');
   if (pos) {
     // « X -2176.5 » = centre du bloc -2177 : le bloc de la tombe est la partie entière inférieure
