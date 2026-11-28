@@ -196,6 +196,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | Les offrandes sont trop longues / trop courtes | `leqg cout 0.7` (plus facile) ou `leqg cout 1.2` (plus dur). `leqg cout` seul montre la valeur actuelle. |
 | « Le Cœur n'a pas pris mes objets » | Il faut être à moins de 6 blocs du Cœur, avec les objets dans l'inventaire ou dans la main secondaire (pas dans un sac ou une boîte ; l'armure portée n'est jamais prise). Le Cœur ne prend **jamais** un objet usé, enchanté ou renommé, ni un objet spécial LEQG (talkie-walkie…). Pour une ligne « au choix », il garde aussi les objets précieux (pommes et carottes dorées, totem, livre enchanté…). Le joueur en est prévenu dans le chat, et le menu affiche « Gardés exprès (pas offerts) ». `leqg debug progression on` détaille chaque dépôt. |
 | Un Gardien a disparu | `leqg pnj respawn` (il réapparaît aussi tout seul quand on revient au Sanctuaire). |
+| En spectateur, le clic droit sur le Cœur n'ouvre rien | Normal : Minecraft refuse ce clic aux spectateurs. Tape `/coeur`. |
 | Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier que le port **UDP 24454** est ouvert (guide de déploiement). |
 | Le talkie-walkie ne transmet pas | Il doit être **allumé** (clic droit) et **tenu en main** pour parler. Ceux qui écoutent doivent avoir un talkie allumé sur la **même fréquence** sur eux (inventaire, barre, main secondaire ; pas dans un coffre ou un sac). `leqg debug voice on` pour voir les transmissions. |
 | Ça rame | `leqg diag serveur`, puis `leqg diag perf`. Au-dessus de 50 ms par tick, le serveur ne suit plus : baisser la distance de vue (guide de déploiement). |
@@ -279,7 +280,9 @@ de déploiement.
 - **Le mode sécurité** : si `data.yml` **et** `data.yml.bak` sont illisibles, LEQG arrête ses modules et ne
   sauvegarde plus rien, pour ne pas écraser la partie. Seuls les ops peuvent entrer ; les autres voient
   « LEQG est en maintenance ». `leqg save` et `leqg reset confirmer` refusent alors (rien n'est écrit), et
-  `leqg diag partie` dit si la copie de secours était illisible elle aussi. Répare `data.yml` (la copie abîmée est
+  `leqg diag partie` dit si la copie de secours était illisible elle aussi. `leqg info` le signale (« Mode
+  sécurité : data.yml n'a pas été lu »), et `leqg info` comme `leqg diag partie` affichent « Brume : arrêtée (mode
+  sécurité) » : les chiffres affichés sont alors des valeurs par défaut, pas ceux de ta partie. Répare `data.yml` (la copie abîmée est
   dans `data.yml.illisible-<date>`) ou restaure une sauvegarde (`bash /data/leqg-restauration.sh`), puis redémarre.
   Un `data.yml.bak` lisible remis en place pendant que le serveur tourne est repris au prochain démarrage. Pour
   repartir de zéro sans réparer : arrête le serveur, renomme `data.yml` et `data.yml.bak` (par exemple en
@@ -289,17 +292,35 @@ de déploiement.
 - **Remettre la partie à zéro** (garder le monde) : `leqg reset confirmer`, puis **redémarrer tout de suite**.
   - Jusqu'au redémarrage, la partie est gelée : la Brume est suspendue, le Nether est scellé (aucun portail ne
     s'allume ni n'y mène), et les changements de Lueurs, de chapitre, de chunks ou de contributions sont ignorés.
-    `leqg chapitre <n>`, `leqg requete …`, `leqg victoire`, `leqg sanctuaire …` et
-    `leqg brume on|off|liberer|verrouiller|nether recalculer|nether agrandir` refusent avec « Partie remise à
-    zéro : redémarre d'abord le serveur » (`leqg requete info`, `leqg chapitre` sans argument, `leqg brume info` et
-    `leqg brume nether` restent lisibles). Les joueurs ne peuvent plus déposer ni relancer ; `/brume` et `/lueur`
-    répondent que la Brume est suspendue.
+    `leqg chapitre <n>`, `leqg requete …`, `leqg victoire`, `leqg sanctuaire …`,
+    `leqg brume on|off|liberer|verrouiller|nether recalculer|nether agrandir`, `leqg pnj respawn`,
+    `leqg quete <pnj> passer|terminer|definir`, `leqg coffre ici|<x> <y> <z>|pages <n>`,
+    `leqg marchand venir|partir` et `leqg evenement nuit|stop` refusent avec « Partie remise à zéro : redémarre
+    d'abord le serveur » (`leqg requete info`, `leqg chapitre` sans argument, `leqg brume info`, `leqg brume nether`
+    et les `liste` et `info` du monde restent lisibles). Les joueurs ne peuvent plus déposer ni relancer ; `/brume`
+    et `/lueur` répondent que la Brume est suspendue. Les quêtes sont figées : rien n'avance, et un Gardien ne prend
+    aucune livraison (rien n'est retiré de l'inventaire). Un Coffre de Brume s'ouvre comme un coffre ordinaire, sans
+    annonce ni page.
+  - L'ancien Sanctuaire reste debout et protégé jusqu'au redémarrage : on ne peut ni le casser ni rien y poser, le
+    refuge contre les monstres marche toujours, les affichages et les Gardiens restent à leur place. Un clic droit
+    sur le Cœur ouvre un menu « Le Cœur sommeille » (aucun dépôt), et le Sceau refuse les yeux de l'Ender (ils
+    seraient perdus à la reconstruction). Les récits en cours s'arrêtent net (chapitre, Rite, victoire, réactions
+    des Gardiens) ; une Nuit de Brume en cours s'arrête sans bilan, et Orvin repart sans un mot au crépuscule. La
+    barre de boss et le tableau affichent « Partie remise à zéro », et `leqg info` montre l'ancien Sanctuaire
+    « (reconstruit à sa place au redémarrage) ». Seul un portail de l'End déjà allumé mène encore au Dragon : un
+    Dragon tué avant le redémarrage ne compte pas, et il ne reviendra pas tout seul (voir plus bas).
   - Au redémarrage : chapitre 1, 0 Lueur, Brume partout sauf les 3 × 3 chunks du départ. Le Sanctuaire est
     reconstruit **à la même place** (Sceau fermé, portail de l'End éteint, Cœur neuf, sans PNJ en double), et les
     Gardiens repartent de zéro. Si le monde a été régénéré entre-temps, un nouvel emplacement est cherché.
   - Ce qui reste du monde : les constructions et les inventaires des joueurs (talkies, Pages d'Aldric, butin), les
-    Coffres de Brume déjà posés, les portails du Nether déjà allumés et la bordure du Nether (recalculée quand le
-    chapitre 4 rouvre le Nether). Les mutes sont gardés.
+    Coffres de Brume déjà posés, les portails du Nether déjà allumés et la bordure du Nether : la nouvelle partie
+    la reprend à son compte (`leqg brume nether` affiche « bordure de la partie précédente reprise »). Elle est
+    recalculée quand le chapitre 4 rouvre le Nether, et retirée si la Brume se dissipe avant (`leqg brume off` ou
+    victoire). Les mutes sont gardés.
+  - L'End aussi reste tel quel : si le Dragon a déjà été tué (partie gagnée), il ne revient pas tout seul. Au
+    chapitre 5 de la nouvelle partie, les joueurs le rappellent comme dans Minecraft normal : 4 cristaux de l'End
+    posés autour du portail de sortie, au centre de l'île. Sa mort compte bien pour la victoire. Sinon, repars d'un
+    monde tout neuf (ci-dessous).
 - **Repartir d'un monde tout neuf** : fais d'abord une sauvegarde, puis arrête le serveur. Supprime le dossier
   `world` (en 26.3, le Nether et l'End sont dedans, dans `world/dimensions/`) et les fichiers
   `plugins/LEQG/data.yml` et `plugins/LEQG/data.yml.bak`, puis redémarre. Les tombes en cours sont dans
@@ -326,3 +347,8 @@ de déploiement.
   Bram et Orvin parlent de la Brume au passé (clé « victoire » de `pnj.yml`), et les quêtes d'avant la victoire
   (préparatifs du combat, Coffres de Brume : `apres-victoire: false` dans `quetes.yml`) sont remplacées par
   d'autres. `leqg victoire annuler` ne remet pas ces quêtes.
+- **Après la victoire**, les Lueurs ne servent plus : les quêtes n'en donnent plus (l'XP, les objets et les points
+  de classement restent), les Coffres de Brume non plus. Les deux quêtes de perles de Sila (« Les grandes
+  silhouettes », « La forêt bleue ») ne sont plus proposées. Un joueur qui arrive pour la première fois est
+  accueilli par un message court (la Brume s'est dissipée, le monde est libre, les noms des héros sont gravés au
+  Sanctuaire, `/journal` raconte l'histoire), puis reçoit sa part de tous les Rites.

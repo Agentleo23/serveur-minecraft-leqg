@@ -115,7 +115,16 @@ corvée : quantités modestes et variées, mises en commun, ajustées au nombre 
   si tout est illisible : mode sécurité (`state().isLoadFailed()` : aucun module ne démarre). Après
   `/leqg reset confirmer` (`state().isResetPending()`) : les mutateurs de `GameState` et `BrumeService.unlock/lock`
   sont ignorés jusqu'au redémarrage — un module ne doit pas jouer de mise en scène (titres, événements) pour un
-  changement que le noyau a refusé.
+  changement que le noyau a refusé. Pendant ce temps, `Sanctuary.isStanding()` reste vrai (l'ancien Sanctuaire est
+  debout, `isBuilt()` est faux) : `isCoeur()`, `isInside()`, la protection, le refuge et les affichages s'en servent.
+  Toute mise en scène différée doit retester `isResetPending()` avant de parler (progression : `stageStill(étape)` ;
+  monde : le `BooleanSupplier still` des réactions). Le module monde gèle aussi les quêtes (`advance` et `deliver`
+  ne font rien), les Coffres de Brume (ouverts comme des coffres ordinaires) et ses sous-commandes admin qui
+  changeraient la partie (`MondeCommands.changesState`, comme `BrumeAdmin.changesState`). À la connexion d'un
+  joueur : message de transparence à 40 ticks, accueil à 70, récompenses mises de côté à 100 (nouvel essai toutes
+  les 2 s s'il est sur l'écran de mort ; data.yml est écrit juste après la remise). Après la victoire et pendant
+  une remise à zéro, `QuestManager.lueursReward` donne 0 Lueur. Nether : une partie neuve qui trouve une bordure
+  centrée en 0, 0 et plus petite que celle de Minecraft la reprend (`bordure-posee: true`).
 - `/leqg diag perf [secondes]` : profil du thread principal (part de LEQG par point d'entrée), sans outil externe.
 - Événements (`fr.leqg.core.event`) : `ChunkUnlockEvent(cause START|LUEUR|ADMIN|REWARD)`, `ChapterChangeEvent(old,new,silent)`,
   `RequestCompleteEvent(chapter, rite, lueurs, player)`, `VictoryEvent(heroes)`.

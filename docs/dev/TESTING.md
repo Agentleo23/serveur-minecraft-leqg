@@ -32,7 +32,14 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `progression-donnees.js` : objets qui portent toujours des données (livre enchanté, potions, carte, fusée…) :
     le Cœur les juge-t-il « personnels » ? (`leqg debug progression on`).
   - `progression-reset.js avant|apres` (`STATE=<fichier>` ; redémarrer entre les deux) : remise à zéro depuis le
-    chapitre 5 et reconstruction sur place.
+    chapitre 5 et reconstruction sur place. `avant` vérifie aussi que l'ancien Sanctuaire reste protégé jusqu'au
+    redémarrage : menu « Le Cœur sommeille », dépôt refusé, aucune bûche prise, bloc cassé ou posé et œil dans le
+    Sceau refusés, affichages et Gardiens toujours là. Seuls les affichages et les Gardiens de LEQG sont comptés
+    (étiquette `leqg:role`), pas l'hologramme d'une tombe GravesX.
+  - `progression-recit-reset.js chapitre|rite|victoire|arrivee` (`PORT`, `RCON` ; une phase par démarrage,
+    redémarrer le serveur entre deux) : une remise à zéro pendant une mise en scène. Après « La partie vient d'être
+    remise à zéro par l'admin », plus rien de l'ancienne partie n'est raconté : ni récit, ni offrande, ni Rite, ni
+    victoire, ni réaction des Gardiens, ni accueil d'un nouveau venu.
   - `progression-arrivee.js [redemarrage]` (monde neuf : récit de l'Éveil au tout premier passage, après la
     transparence et l'accueil, une ligne toutes les 3 s, rien au retour ; un nouveau venu au chapitre III reçoit une
     seule fois sa part des Rites I et II, à ses pieds si son inventaire est plein, et la part des 4 Rites après la
@@ -59,7 +66,10 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     nulle part, le briquet ne crée pas de portail), « suspendue (remise à zéro en attente) » dans `leqg brume info`,
     `leqg diag brume`, la console, `/lueur` et `/brume`, sous-commandes `leqg brume` qui changeraient la partie
     refusées ; après le redémarrage, Nether scellé au chapitre 1, puis `leqg chapitre 4 silencieux` le rouvre, sans
-    annonce.
+    annonce. `apres` vérifie aussi que la nouvelle partie reprend l'ancienne bordure (`leqg brume nether` et la
+    console le disent), que `leqg brume off` la retire avant le chapitre 4 et que le chapitre 4 la recalcule. Le test
+    passe en difficulté paisible (remise à normal à la fin) : la nuit, les flèches des squelettes poussaient le bot
+    hors du portail.
   - `brume-equilibre-integre.js [carte] [feu] [arbre] [admin] [barres]` (sans argument : tous) : plugin intégré :
     aucun objet volé dans la carte, feu et arbres à travers la frontière, commandes d'admin en jeu et
     téléportations d'un non-admin, barres d'action Brume + `/ecoute` ; prérequis dans l'en-tête (îlot de
@@ -92,8 +102,9 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `monde-piston.js <port> <rcon> <x> <y> <z> [pseudo]` (x y z = case de départ du minerai, hors du Sanctuaire, en
     zone libre, au bord sud d'un chunk ; chapitre 2 ou plus) : un minerai posé, poussé ou tiré par un piston, même
     dans le chunk voisin, ne compte pas pour une quête « miner ».
-  - `monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]` (`SERVER_LOG` facultatif ; irréversible) : après la
-    victoire, plus de Nuit de Brume, quêtes d'avant remplacées, Gardiens et Orvin sans Brume présente.
+  - `monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]` (`SERVER_LOG` facultatif ; irréversible : à lancer
+    en dernier, sur un monde à part) : après la victoire, plus de Nuit de Brume, quêtes d'avant remplacées, Gardiens
+    et Orvin sans Brume présente.
   - `monde-repl.js <port> <dossier-de-travail> [pseudo]` : bot pilotable (instruction lue dans
     `<dossier>/<pseudo>.cmd`, tout ce qu'il reçoit écrit dans `<dossier>/<pseudo>.log`), sans verdict.
 - **Chat et vocal**
@@ -132,7 +143,8 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     par la liste blanche puis `whitelist add`, Simple Voice Chat en français, mort → tombe GravesX : messages du
     chat, menu `/graves`, boussole, hologramme lu par le bot et par RCON, récupération accroupi + clic droit, objets
     et expérience rendus ; aucun « (e) », « (s) », « ✘ » ni « 12.5x » ; `--sans-liste-blanche` sur le banc lancé avec
-    `--prod`).
+    `--prod`). Le bot est tué par un squelette et réapparaît un instant après, comme un vrai joueur : ni cause de
+    mort ni « Skeleton » sur la tombe, avis de décès signé « Valbrume ».
   - `deploiement-docker-test.js <port> <rcon> <mdp> <x> <y> <z> [charge-bots] [charge-secondes]` (dans le conteneur
     Docker : inconnu refusé, op non inscrit accepté, joueur inscrit non op qui ouvre le Cœur près du spawn ; x y z =
     bloc du Cœur = centre du Sanctuaire + (0, 2, -6) ; la charge facultative mesure la mémoire). Les deux s'arrêtent
@@ -193,6 +205,9 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
 12. **Cheval sauvage** (`brume-montures.js pousse`) : un cheval non apprivoisé désarçonne le bot au hasard ; le
     contrôle « ramené avec sa monture » échoue alors environ une fois sur trois (aussi avec l'ancien plugin). Le
     contrôle « le joueur est en zone libre » doit, lui, toujours passer.
+13. **Mort et réapparition** : créer le bot avec `respawn: false`, puis appeler `bot.respawn()` une ou deux secondes
+    après sa mort, comme un vrai joueur. La réapparition immédiate de mineflayer arrive parfois avant la pose de la
+    tombe GravesX, et il n'y a alors pas de boussole.
 
 ## Robustesse : ce qui est vérifié et comment le refaire
 
@@ -208,8 +223,11 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
 - **Remise à zéro** : `leqg reset confirmer` → Brume suspendue, progression figée (Lueurs, chapitre, chunks,
   contributions…) et commandes de progression refusées jusqu'au redémarrage ; au redémarrage, nouvelle partie et
   Sanctuaire reconstruit à sa place (Sceau fermé, Cœur neuf, pas de PNJ ni d'affichage en double).
-  `progression-reset.js avant|apres` le vérifie. Le Nether reste scellé et sa bordure ne bouge pas jusqu'au
-  redémarrage : `brume-remise-a-zero.js avant|apres` le vérifie.
+  `progression-reset.js avant|apres` le vérifie. Jusqu'au redémarrage, l'ancien Sanctuaire reste protégé et plus
+  rien de l'ancienne partie n'est raconté : `progression-reset.js avant` et `progression-recit-reset.js` le
+  vérifient. Le Nether reste scellé et sa bordure ne bouge pas jusqu'au redémarrage, puis la nouvelle partie la
+  reprend : `brume-remise-a-zero.js avant|apres` le vérifie. Les quêtes, les Coffres de Brume et les commandes
+  admin du monde (`leqg quete … passer`, `leqg evenement nuit`…) sont figés eux aussi (`MondeCommandsTest`).
 - **Sauvegarde et restauration (scripts du pack)** : `python3 -m unittest discover -s scripts/tests -v` lance les
   vrais `server/pack/leqg-sauvegarde.sh` et `leqg-restauration.sh` sur un faux `/data` (variable `LEQG_DATA`,
   réservée aux tests), avec un faux `rcon-cli` et un faux « java » qui réécrit `data.yml` toutes les 20 ms

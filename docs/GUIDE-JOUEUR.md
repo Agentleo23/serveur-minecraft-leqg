@@ -63,8 +63,8 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas, mais qui ne
    demande que des objets qu'on peut toujours obtenir. Il ouvre le chapitre suivant, et chaque offrande rapporte
    alors encore plus de Lueurs. Chaque Rite donne aussi des objets à **chaque joueur**, même absent (il les reçoit
-   à sa prochaine connexion). Un ami qui arrive en cours de partie reçoit, à sa toute première connexion, sa part
-   des Rites déjà accomplis. Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser,
+   à sa prochaine connexion, quelques secondes après le message d'accueil). Un ami qui arrive en cours de partie
+   reçoit, à sa toute première connexion, sa part des Rites déjà accomplis. Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser,
    et il ne disparaît pas.
 
 | Chapitre | Ce qui change |
@@ -80,7 +80,9 @@ chercher un fort : le portail est au Sanctuaire. Les perles se trouvent sur les 
 forêt biscornue, la forêt bleue du Nether), en troc avec les Piglins, ou chez Orvin.
 
 Quand le Dragon tombe, un feu d'artifice éclate autour des héros, la Brume se dissipe pour de bon et vos noms sont
-gravés au Sanctuaire. 🐉
+gravés au Sanctuaire. 🐉 Après la victoire, le monde entier est à vous : la carte `/brume` montre tout Valbrume
+libre, Orvin passe toujours, et les Gardiens proposent encore des quêtes pour l'XP, des objets et le classement
+(plus de Lueurs : elles ne servent plus).
 
 **Astuces**
 - Pas de moutons dans le coin ? 4 ficelles (araignées) donnent 1 laine à l'établi.
@@ -95,8 +97,8 @@ chunks libérés. `/hud` les masque ou les réaffiche.
 ### Les Gardiens (PNJ du Sanctuaire)
 - **Elya l'Oracle** raconte l'histoire et donne des indices sur le chapitre en cours.
 - **Sila l'Éclaireuse**, **Bram le Forgeron** (dès le chapitre 2) et Elya donnent des **quêtes** : chasse, minage,
-  exploration, pêche, livraisons… Elles rapportent des Lueurs bonus. La progression est partagée par toute
-  l'équipe (`/quetes`).
+  exploration, pêche, livraisons… Elles rapportent des Lueurs bonus (jusqu'à la victoire), de l'XP et parfois des
+  objets. La progression est partagée par toute l'équipe (`/quetes`).
 - **Orvin le marchand** passe certains matins à partir du chapitre 2 et repart le soir. Il vend ce qui manque
   dans votre coin (pousses d'arbres, sable, canne à sucre, cuir, éclats d'améthyste, spéléothèmes, blocs du
   Nether…) et achète vos surplus contre des émeraudes.
@@ -118,7 +120,8 @@ seulement près de lui).
   récompense. Après la victoire, il n'y en a plus.
 - **Tombes** : à ta mort, ton équipement et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé.
   Elle ne disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si
-  tu as dormi dedans. Les messages des tombes suivent la langue de ton jeu.
+  tu as dormi dedans. Les messages des tombes suivent la langue de ton jeu. La tombe ne dit pas ce qui t'a tué :
+  c'est le message de mort, dans le chat, qui le dit.
 
 ## 3. 📻 Le talkie-walkie
 

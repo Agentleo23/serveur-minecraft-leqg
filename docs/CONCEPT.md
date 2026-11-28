@@ -17,7 +17,8 @@ Les principes de départ :
   joueurs. Un objet introuvable dans votre coin se **relance**.
 - **Vanilla** : aucun mod de contenu. Seul le mod Simple Voice Chat est demandé, pour le vocal. Tout le reste est
   un plugin côté serveur.
-- **Une vraie fin** : le Dragon. Après la victoire, le monde entier est libre et la survie peut continuer.
+- **Une vraie fin** : le Dragon. Après la victoire, le monde entier est libre et la survie peut continuer : les
+  Gardiens gardent des quêtes (XP, objets, classement ; plus de Lueurs, elles ne servent plus).
 
 ## 2. La boucle de jeu
 
