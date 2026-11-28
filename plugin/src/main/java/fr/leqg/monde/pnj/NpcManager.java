@@ -694,35 +694,56 @@ public final class NpcManager implements Listener {
     /** Une ligne lisible par Gardien (pour /leqg pnj liste et /leqg diag). */
     public List<String> describe() {
         List<String> out = new ArrayList<>();
+        boolean reset = plugin.state().isResetPending();
         for (String id : NpcConfig.IDS) {
             NpcConfig.NpcDef def = config.npc(id);
             String name = def == null ? id : def.name();
-            boolean should = shouldExist(id);
             Entity e = entity(id);
             String state;
             if (e != null) {
                 Location l = e.getLocation();
                 state = "présent (" + e.getType().name().toLowerCase(Locale.ROOT) + " #" + e.getEntityId() + ") en "
                         + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
-            } else if (!should) {
-                state = "absent (normal : " + absenceReason(id) + ")";
             } else {
-                state = tracked.containsKey(id) ? "chunk non chargé (dort au Sanctuaire)" : "pas encore apparu";
+                state = unloadedState(reset, plugin.sanctuary().isBuilt(), shouldExist(id), tracked.containsKey(id),
+                        NpcConfig.MARCHAND.equals(id), def == null ? null : def.chapterMin(), plugin.state().getChapter());
             }
             out.add(name + " [" + id + "] : " + state);
         }
         return out;
     }
 
-    private String absenceReason(String id) {
-        if (!plugin.sanctuary().isBuilt()) {
-            return "Sanctuaire non construit";
+    /**
+     * État d'un Gardien dont l'entité n'est pas chargée, pour « leqg pnj liste » (logique pure, testée). Entre
+     * « leqg reset confirmer » et le redémarrage, le Sanctuaire n'est plus « construit » mais l'ancien est toujours
+     * debout : ses Gardiens y restent jusqu'au redémarrage (ils ne sont ni déplacés ni retirés d'ici là).
+     *
+     * @param resetPending remise à zéro en attente du redémarrage
+     * @param built        Sanctuaire construit
+     * @param shouldExist  le Gardien doit être au Sanctuaire en ce moment
+     * @param tracked      son entité est connue (data.yml)
+     * @param merchant     c'est Orvin (présent seulement pendant ses visites)
+     * @param chapterMin   chapitre d'arrivée du Gardien (null : inconnu)
+     * @param chapter      chapitre en cours
+     */
+    public static String unloadedState(boolean resetPending, boolean built, boolean shouldExist, boolean tracked,
+                                       boolean merchant, @Nullable Integer chapterMin, int chapter) {
+        if (resetPending && tracked) {
+            return "à l'ancien Sanctuaire jusqu'au redémarrage (partie remise à zéro ; chunk non chargé)";
         }
-        if (NpcConfig.MARCHAND.equals(id)) {
-            return "pas de visite en cours";
+        if (shouldExist) {
+            return tracked ? "chunk non chargé (dort au Sanctuaire)" : "pas encore apparu";
         }
-        NpcConfig.NpcDef def = config.npc(id);
-        return "arrive au chapitre " + (def == null ? "?" : def.chapterMin());
+        if (!built && !resetPending) {
+            return "absent (normal : Sanctuaire non construit)";
+        }
+        if (merchant) {
+            return "absent (normal : pas de visite en cours)";
+        }
+        if (chapterMin != null && chapter >= chapterMin) {
+            return "absent jusqu'au redémarrage (partie remise à zéro)"; // (seulement pendant une remise à zéro)
+        }
+        return "absent (normal : arrive au chapitre " + (chapterMin == null ? "?" : chapterMin) + ")";
     }
 
     /** true si le Gardien devrait être là et que son entité est chargée et à sa place. */

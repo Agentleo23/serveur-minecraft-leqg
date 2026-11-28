@@ -68,6 +68,32 @@ final class MondeCommands {
         return false;
     }
 
+    /** « leqg quete » et « leqg quete <pnj> info » entre « leqg reset confirmer » et le redémarrage. */
+    static final String QUESTS_FROZEN = "<gray>Partie remise à zéro : quêtes figées jusqu'au redémarrage"
+            + " (la nouvelle partie en tirera d'autres).";
+
+    private static void frozenNote(LeqgPlugin plugin, CommandSender sender) {
+        if (plugin.state().isResetPending()) {
+            plugin.msg().raw(sender, " " + QUESTS_FROZEN);
+        }
+    }
+
+    /**
+     * Marque d'une quête dans « leqg quete liste », avec la règle du tirage ({@code QuestManager.roll} et
+     * {@code QuestRoller.roll}) : ✔ si elle peut être proposée maintenant (chapitre, victoire, poids non nul). Une
+     * fois la partie gagnée, une quête « apres-victoire: false » est marquée « avant la victoire seulement ».
+     * Logique pure, testée.
+     */
+    static String availability(QuestDef d, int chapter, boolean victory) {
+        if (victory && !d.afterVictory()) {
+            return " <dark_gray>(avant la victoire seulement)";
+        }
+        if (d.weight() <= 0) {
+            return " <dark_gray>(poids 0 : jamais tirée au sort)";
+        }
+        return d.availableAt(chapter, victory) ? " <green>✔" : "";
+    }
+
     static void register(LeqgPlugin plugin, MondeModule module) {
         plugin.registerCommand("quetes", "Quêtes des Gardiens du Sanctuaire (progression commune)",
                 List.of("quete", "quests"), new LeqgCommand() {
@@ -121,11 +147,13 @@ final class MondeCommands {
                 if (args.length == 0) {
                     plugin.msg().send(sender, "<gold><bold>Quêtes actives</bold> <gray>— /leqg quete <pnj> <info|passer|terminer|definir <id>>");
                     q.diagnostics().forEach(s -> plugin.msg().raw(sender, " <gray>• <white><s>", Msg.p("s", s)));
+                    frozenNote(plugin, sender);
                     return;
                 }
                 if (args[0].equalsIgnoreCase("liste")) {
                     String filter = args.length >= 2 ? NpcConfig.resolveId(args[1]) : null;
                     int ch = plugin.state().getChapter();
+                    boolean victory = plugin.state().isVictory();
                     for (QuestDef d : q.config().quests().values()) {
                         if (filter != null && !filter.equals(d.giver())) {
                             continue;
@@ -134,7 +162,7 @@ final class MondeCommands {
                         plugin.msg().raw(sender, " <white><id></white> <dark_gray>(<g>, <t>, ch. <min>–<max>)</dark_gray><bad>",
                                 Msg.p("id", d.id()), Msg.p("g", module.npcs().displayName(d.giver())), Msg.p("t", d.type().key()),
                                 Msg.p("min", d.chapterMin()), Msg.p("max", d.chapterMax() >= 99 ? "fin" : d.chapterMax()),
-                                Msg.c("bad", bad ? Msg.mm(" <red>✘ invalide") : d.availableAt(ch) ? Msg.mm(" <green>✔") : Component.empty()));
+                                Msg.c("bad", bad ? Msg.mm(" <red>✘ invalide") : Msg.mm(availability(d, ch, victory))));
                     }
                     return;
                 }
@@ -187,6 +215,7 @@ final class MondeCommands {
                         for (Component c : q.describe(giver)) {
                             sender.sendMessage(c);
                         }
+                        frozenNote(plugin, sender);
                     }
                 }
             }

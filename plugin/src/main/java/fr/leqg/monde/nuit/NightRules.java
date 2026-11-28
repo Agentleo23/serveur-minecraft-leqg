@@ -17,12 +17,14 @@ public final class NightRules {
      * @param minChapter        chapitre minimal
      * @param previousWasBrume  la nuit précédente était déjà une Nuit de Brume (jamais deux de suite)
      * @param victory           la partie est gagnée : la Brume est vaincue, plus aucune Nuit de Brume
+     * @param resetPending      « leqg reset confirmer » attend le redémarrage : la Brume est suspendue, aucune Nuit
+     *                          de Brume (le chapitre est déjà revenu à 1, mais « chapitre-min: 1 » est permis)
      * @param probability       probabilité (0–1)
      * @param roll              tirage uniforme dans [0, 1)
      */
     public static boolean shouldStart(boolean enabled, int chapter, int minChapter, boolean previousWasBrume,
-                                      boolean victory, double probability, double roll) {
-        return enabled && !victory && chapter >= minChapter && !previousWasBrume && roll < probability;
+                                      boolean victory, boolean resetPending, double probability, double roll) {
+        return enabled && !victory && !resetPending && chapter >= minChapter && !previousWasBrume && roll < probability;
     }
 
     /**

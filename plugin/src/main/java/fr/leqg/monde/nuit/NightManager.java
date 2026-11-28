@@ -138,11 +138,13 @@ public final class NightManager implements Listener {
         rolledDay = day;
         plugin.state().markDirty();
         boolean victory = plugin.state().isVictory();
+        boolean reset = plugin.state().isResetPending();
         boolean was = previousWasBrume;
         boolean start = NightRules.shouldStart(config.enabled(), plugin.state().getChapter(), config.minChapter(),
-                previousWasBrume, victory, config.probability(), rnd.nextDouble());
+                previousWasBrume, victory, reset, config.probability(), rnd.nextDouble());
         plugin.debug().log("monde", () -> when + " : Nuit de Brume " + (start ? "OUI" : "non") + " (jour " + day + ")"
-                + (was ? " (la précédente en était une)" : "") + (victory ? " (la Brume est vaincue)" : ""));
+                + (was ? " (la précédente en était une)" : "") + (victory ? " (la Brume est vaincue)" : "")
+                + (reset ? " (partie remise à zéro)" : ""));
         if (start) {
             start(true);
         } else if (previousWasBrume) {
@@ -471,10 +473,20 @@ public final class NightManager implements Listener {
         List<String> out = new ArrayList<>();
         out.add("Nuit de Brume : " + (active ? "EN COURS — " + kills + "/" + goal + " créatures abattues" : "non")
                 + (previousWasBrume ? " (la dernière nuit en était une)" : "")
-                + (plugin.state().isVictory() ? " — plus aucune depuis la victoire (la Brume est vaincue)"
-                : " — probabilité " + Math.round(config.probability() * 100) + " % dès le chapitre " + config.minChapter())
+                + outlook(plugin.state().isVictory(), plugin.state().isResetPending(), config.probability(), config.minChapter())
                 + (rolledDay == Long.MIN_VALUE ? "" : " — dernier tirage : jour " + rolledDay));
         return out;
+    }
+
+    /** Ce qui attend les prochaines nuits, pour « leqg evenement info » (logique pure, testée). */
+    public static String outlook(boolean victory, boolean resetPending, double probability, int minChapter) {
+        if (victory) {
+            return " — plus aucune depuis la victoire (la Brume est vaincue)";
+        }
+        if (resetPending) {
+            return " — aucune avant le redémarrage (partie remise à zéro)";
+        }
+        return " — probabilité " + Math.round(probability * 100) + " % dès le chapitre " + minChapter;
     }
 
     public NightConfig config() {
