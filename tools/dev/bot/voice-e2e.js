@@ -129,7 +129,7 @@ async function main() {
   await sleep(500);
   info = await r.cmd('leqg voix info');
   record(/Parlent en ce moment : Emetteur/.test(info), 'currentSpeakers() voit l\'émetteur pendant qu\'il parle');
-  record(/Transmissions en cours : Emetteur → 7 \(1 auditeur\(s\)\)/.test(info), 'transmission en cours : canal 7, 1 auditeur (Voisin ignoré car proche)');
+  record(/Transmissions en cours : Emetteur → 7 \(1 auditeur\)/.test(info), 'transmission en cours : canal 7, 1 auditeur (Voisin ignoré car proche)');
   seq = await speaking;
   await sleep(1200);
 

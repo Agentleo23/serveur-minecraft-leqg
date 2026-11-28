@@ -114,7 +114,7 @@ async function main() {
   'ordinaire : l\'admin en écoute reçoit sa copie « 👂 [Écoute] (300 m) » (player_chat)', show(bots.M, t));
   check(leaks(bots.C, t, 'tout va bien').length === 0, 'ordinaire : Carole (loin) ne reçoit rien');
   check(serverLog().includes(`[Proche → 1 +1 écoute] Alice » ${normal}`), 'ordinaire : ligne console « [Proche → 1 +1 écoute] »');
-  check(/\[debug:chat\] Alice \[proche\] → 1 lecteur\(s\), 1 en écoute\n/.test(serverLog()), 'ordinaire : journal de débogage (message signé)');
+  check(/\[debug:chat\] Alice \[proche\] → 1 lecteur, 1 en écoute\n/.test(serverLog()), 'ordinaire : journal de débogage (message signé)');
 
   // ── 2a. message censuré (proximité) ──
   t = Date.now();

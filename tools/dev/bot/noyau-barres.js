@@ -92,7 +92,7 @@ async function walkEast (bot, ms) {
   await svc.connect();
   await sleep(1500);
   const vinfo = rcon('leqg voix info');
-  check('le bavard est connecté au vocal (faux client SVC)', /1 connecté\(s\) au vocal/.test(vinfo), (vinfo.match(/Joueurs : .*/) || [''])[0]);
+  check('le bavard est connecté au vocal (faux client SVC)', /1 connecté au vocal/.test(vinfo), (vinfo.match(/Joueurs : .*/) || [''])[0]);
 
   admin.chat('/ecoute');
   await sleep(3000);

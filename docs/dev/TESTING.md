@@ -170,7 +170,8 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `social-novc.js <port> <rcon>` (serveur lancé avec `--sans-voicechat`) : chat, `/ecoute` et `/mute` sans le
     vocal, fin automatique d'un mute.
   - `social-radio.js <port> <rcon> <dossier-serveur>` : talkie-walkie refusé au Cœur, tombe GravesX, boîte de
-    Shulker, coffre de l'Ender.
+    Shulker, coffre de l'Ender. Le talkie prend le matériau d'un objet simple de l'offrande en cours, ou, si elle n'a
+    que des groupes (souvent la 1re offrande d'un monde neuf), d'un objet ordinaire d'un groupe (`#logs` → OAK_LOG…).
   - `social-probe.js <port> <rcon> [secondes=6]` : ce que reçoit un admin en `/ecoute` pendant quelques secondes.
   - `voice-radio.js <port> <rcon> [avec-svc|sans-svc]` : talkie-walkie (`avec-svc` vérifie aussi le rappel du mod
     manquant ; `sans-svc` : radio muette mais utilisable).

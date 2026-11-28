@@ -2,7 +2,8 @@
 // tombe GravesX, boîte de Shulker / coffre de l'Ender, double radio.
 // Usage : node social-radio.js <port-jeu> <port-rcon> <dossier-serveur>
 // Le test règle temporairement radio.objet.materiau dans voix.yml sur un objet simple demandé par l'offrande en
-// cours (ex. BREAD) : une radio de ce matériau ne doit JAMAIS partir au Cœur, les vrais objets si.
+// cours (ex. BREAD), ou, si elle n'a que des groupes (« Bûches (toutes essences) [#logs|…] »), sur un objet
+// ordinaire d'un de ces groupes (OAK_LOG) : une radio de ce matériau ne doit JAMAIS partir au Cœur, les vrais objets si.
 const fs = require('fs');
 const path = require('path');
 const { Vec3 } = require('vec3');
@@ -46,10 +47,18 @@ async function main() {
     await r.cmd(`tp ${NAME} ${cx + 0.5} ${fy + 1} ${cz - 3.5} 180 0`);
 
     // ═════ 1. Le Cœur refuse la radio (vrai dépôt) ═════
-    // un objet simple de l'offrande en cours (« • Bread 0/6 [BREAD] » ; pas un groupe « #… » ni « @… »)
-    const asked = [...(await r.cmd('leqg requete info')).matchAll(/• (.+?) (\d+)\/(\d+) \[([A-Z_]+)\]/g)]
+    // un objet simple de l'offrande en cours (« • Bread 0/6 [BREAD] ») ; sinon une ligne de groupe
+    // (« • Laine (toutes couleurs) 0/6 [#wool|…] ») avec un objet ordinaire du groupe : la première offrande n'a
+    // parfois que des groupes, même après une relance
+    const offering = await r.cmd('leqg requete info');
+    const asked = [...offering.matchAll(/• (.+?) (\d+)\/(\d+) \[([A-Z_]+)\]/g)]
       .find((x) => parseInt(x[2]) + 2 <= parseInt(x[3]));
-    const [label, mat] = asked ? [asked[1], asked[4]] : ['Feather', 'FEATHER'];
+    const GROUP = { '#meat': 'BEEF', '#wool': 'WHITE_WOOL', '#stone_tool_materials': 'COBBLESTONE', '#logs': 'OAK_LOG',
+      '#planks': 'OAK_PLANKS', '#saplings': 'OAK_SAPLING', '#small_flowers': 'POPPY', '#fishes': 'COD', '#coals': 'COAL',
+      '#eggs': 'EGG', '@nourriture': 'BREAD' };
+    const group = asked ? null : [...offering.matchAll(/• (.+?) (\d+)\/(\d+) \[([#@][a-z_]+)\|/g)]
+      .find((x) => GROUP[x[4]] && parseInt(x[2]) + 2 <= parseInt(x[3]));
+    const [label, mat] = asked ? [asked[1], asked[4]] : group ? [group[1], GROUP[group[4]]] : ['Feather', 'FEATHER'];
     const askedCount = (out) => { const x = new RegExp(`• ${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} (\\d+)\\/(\\d+)`).exec(out); return x ? parseInt(x[1]) : null; };
     console.log(`  offrande : ${label} [${mat}]`);
     fs.writeFileSync(voix, original.replace(/materiau: ECHO_SHARD/, `materiau: ${mat}`));
