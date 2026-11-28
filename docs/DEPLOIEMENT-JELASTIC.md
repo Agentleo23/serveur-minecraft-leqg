@@ -152,8 +152,9 @@ Ce que font les moins évidentes :
   protection vanilla (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
   quoi que ce soit au Sanctuaire (vérifié en test). Le plugin LEQG protège lui-même le Sanctuaire.
 - `BROADCAST_RCON_TO_OPS=FALSE` : les commandes envoyées avec `rcon-cli` (dans le Web SSH, ou par les scripts de
-  sauvegarde du § 8) ne s'affichent pas en jeu chez les ops. Sans elle, un op verrait trois lignes grises
-  « [Rcon : …] » à chaque sauvegarde. `rcon-cli` reçoit toujours ses réponses.
+  sauvegarde du § 8) ne s'affichent pas en jeu chez les ops, ni dans le journal du serveur. Sans elle, un op
+  verrait trois lignes grises « [Rcon : …] » à chaque sauvegarde. `rcon-cli` reçoit toujours ses réponses : c'est
+  là qu'il faut les lire.
 - `ENABLE_WHITELIST=TRUE` : seuls les joueurs inscrits (et les ops) peuvent entrer. Sur une IP publique, des robots
   qui cherchent des serveurs Minecraft ouverts passent en quelques heures : sans liste blanche, ils entreraient.
 - `OPEN_INBOUND_PORTS` / `JELASTIC_EXPOSE` : propres à Jelastic (pare-feu et redirection web), ignorés ailleurs.
@@ -349,7 +350,7 @@ Le serveur installe **tout seul** la dernière version publiée du pack à chaqu
    Compare-la avec la date du dernier commit du pack sur GitHub : dans le dossier `dist` de la branche par défaut, la
    ligne de `leqg-server-pack.zip` montre son dernier commit (« Pack serveur reconstruit … » ou « Publication des
    packs … ») et sa date. Le pack est construit juste avant ce commit : les deux dates sont proches. **Seule la date
-   compte** : les deux numéros de commit sont normalement **différents**, et c'est normal (la ligne du serveur donne
+   compte** : les deux numéros de commit sont **différents**, et c'est normal (la ligne du serveur donne
    le commit à partir duquel le pack a été construit, celui d'avant le commit qui l'a enregistré dans `dist`).
    - Date nettement plus ancienne : le serveur a encore l'ancien pack (cache de GitHub). Attends 5 minutes et
      redémarre de nouveau.

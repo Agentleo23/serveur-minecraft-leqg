@@ -45,9 +45,10 @@ Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones li
 
 1. **Clic droit sur le Cœur** : le menu montre l'**offrande** demandée (une liste d'objets). Tout le monde peut
    déposer et la progression est commune.
-   - **Déposer** prend dans ton inventaire, puis dans ta main secondaire, tout ce qui sert : jamais ton armure, ni
-     l'équipement que tu tiens en main secondaire (bouclier, totem, boussole…). Clique sur un objet de la liste pour
-     ne déposer que celui-là, même s'il est dans ta main secondaire. Il faut être à moins de 6 blocs du Cœur.
+   - **Déposer** prend tout ce qui sert dans ton inventaire, et dans ta main secondaire seulement ce qui s'empile
+     (torches, pain…) : jamais ton armure, ni un bouclier, un totem, un lit ou une boussole que tu tiens en main
+     secondaire (le chat te le rappelle). Clique sur un objet de la liste pour ne déposer que celui-là, même s'il est
+     dans ta main secondaire. Il faut être à moins de 6 blocs du Cœur.
    - Le Cœur ne prend **jamais** un objet **usé, enchanté ou renommé** : ta pioche préférée reste avec toi. Pour
      offrir un outil, il doit être neuf. Pour une ligne « au choix » (par exemple « Nourriture »), il garde aussi
      tes objets précieux (pommes dorées, carottes dorées, totem…) : ils ne partent que si l'offrande les demande
@@ -94,7 +95,9 @@ libre, Orvin passe toujours, et les Gardiens proposent encore des quêtes pour l
   danger est normal.
 
 La barre en haut de l'écran et le tableau à droite montrent le chapitre, l'offrande en cours, les Lueurs et les
-chunks libérés. `/hud` les masque ou les réaffiche.
+chunks libérés. `/hud` les masque ou les réaffiche. Juste après une remise à zéro par l'admin, en attendant le
+redémarrage du serveur, ils disent seulement « Partie remise à zéro » et que la nouvelle aventure commence au
+redémarrage.
 
 ### Les Gardiens (PNJ du Sanctuaire)
 - **Elya l'Oracle** raconte l'histoire et donne des indices sur le chapitre en cours.

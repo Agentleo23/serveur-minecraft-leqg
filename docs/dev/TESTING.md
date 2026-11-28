@@ -70,8 +70,9 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     unitaire : `RespawnDeliveryTest`.
   - `progression-mainsecondaire.js` : main secondaire comptée et prise après l'inventaire par « Déposer » et par une
     livraison à Elya ; talkie, objet renommé, bouclier usé, pomme dorée sur une ligne « au choix » et armure jamais
-    pris ; un bouclier neuf tenu en main secondaire (ligne de boucliers) est laissé par « Déposer », qui le dit (« Ton
-    équipement en main secondaire… »), puis pris par un clic sur sa ligne.
+    pris ; un bouclier neuf tenu en main secondaire (ligne de boucliers) est laissé par « Déposer » (son bouton dit qu'il ne
+    prend dans la main secondaire que ce qui s'empile), qui le dit (« Ce que tu tiens en main secondaire… »), puis
+    pris par un clic sur sa ligne.
   - `progression-premieres.js` : aucun objet `selon-biome` dans les offrandes 1/8 et 2/8 du chapitre I, relances
     admin et joueur comprises ; ils reviennent à 3/8.
   - `progression-sommeil.js` : 3 bots ; à 33 %, 1 dormeur fait lever le jour ; témoin à 34 % : non.
@@ -88,7 +89,8 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
   - `brume-remise-a-zero.js avant|apres` (`SERVER_LOG=<dossier>/server.log`, `STATE=<fichier>` ; redémarrer entre
     les deux) : remise à zéro au chapitre 4 → bordure du Nether inchangée, Nether scellé (le portail allumé ne mène
     nulle part, le briquet ne crée pas de portail), « suspendue (remise à zéro en attente) » dans `leqg brume info`,
-    `leqg diag brume`, la console, `/lueur` et `/brume`, sous-commandes `leqg brume` qui changeraient la partie
+    `leqg diag brume`, la console, `/lueur` et `/brume`, la ligne « Partie remise à zéro : chunks libérés, frontière
+    et Lueurs ci-dessous sont déjà ceux de la nouvelle partie… » en tête de `leqg brume info`, sous-commandes `leqg brume` qui changeraient la partie
     refusées ; après le redémarrage, Nether scellé au chapitre 1, puis `leqg chapitre 4 silencieux` le rouvre, sans
     annonce. `apres` vérifie aussi que la nouvelle partie reprend l'ancienne bordure (`leqg brume nether` et la
     console le disent), que `leqg brume off` la retire avant le chapitre 4 et que le chapitre 4 la recalcule. Le test
@@ -296,7 +298,9 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   changé (`RecipeSpecTest`), joueurs sauvegardés d'abord. Le pack coupe la recette du jeton de tombe de GravesX.
   `arret-progres.js arret|retour|reload|graves` le vérifie (arrêt avec deux joueurs, rechargements de LEQG et de
   GravesX). L'au revoir en français aux joueurs encore connectés à l'arrêt (`message-arret` de config.yml) :
-  `ArretServeurTest`.
+  `ArretServeurTest` ; un `message-arret` vide (`""`) ou qui n'est pas un texte donne un avertissement dans la
+  console et dans `leqg diag config`, et une ligne `message-arret:` sans rien derrière compte comme absente, sans
+  avertissement (`ConfigFilesTest`).
 - **Plantage** : `sauvegarde-auto-secondes: 10` dans `plugins/LEQG/config.yml`, puis `robustesse-crash.sh … 5`.
   data.yml est écrit en fichier temporaire, forcé sur le disque, puis renommé ; la version précédente est copiée en
   `data.yml.bak`. Perte maximale = l'intervalle de sauvegarde automatique.
@@ -306,7 +310,10 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   n'est écrit, joueurs non-op refusés avec un message de maintenance).
   `leqg info` montre alors le Sanctuaire « inconnu (mode sécurité : data.yml n'a pas été lu) », et les sous-commandes
   `/leqg` des modules arrêtés répondent « Mode sécurité : cette partie de LEQG est arrêtée » au lieu de « Sous-commande
-  inconnue » ; `leqg aide` les liste à part (`SousCommandesDesModulesTest`).
+  inconnue » ; `leqg aide` les liste à part (`SousCommandesDesModulesTest`). `leqg lueurs` et `leqg cout` précisent
+  « mode sécurité : valeur par défaut, data.yml n'a pas été lu — voir leqg diag partie » (« valeurs par défaut »
+  pour `leqg cout`), et la console dit « LEQG prêt, en MODE SÉCURITÉ… » au démarrage (`CommandesNoyauTest` ; au
+  banc : abîmer data.yml et data.yml.bak, redémarrer, puis remettre les deux fichiers).
 - **Remise à zéro** : `leqg reset confirmer` → Brume suspendue, progression figée (Lueurs, chapitre, chunks,
   contributions…) et commandes de progression refusées jusqu'au redémarrage, ainsi que
   `leqg lueurs donner|retirer|definir` et `leqg cout <x>` ; au redémarrage, nouvelle partie et Sanctuaire reconstruit
@@ -319,6 +326,12 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   monde (`leqg quete … passer`, `leqg evenement nuit`…) sont figés eux aussi, et ce qui était prévu juste avant (annonce
   d'un chunk libéré, Coffre de Brume à poser, quête suivante, conversation d'un Gardien, tirage d'une Nuit de Brume) ne
   vient plus (`MondeCommandsTest`, `RemiseAZeroTest`, `UnlockEffectsTest`, `monde-remise-a-zero.js avant|apres` en jeu).
+  Pendant l'attente, le tableau latéral, la liste des joueurs, la première page du journal, `/classement` et le menu
+  du Cœur ne montrent ni chapitre, ni Lueurs, ni chunks (`RemiseEtVictoireTest` ; le menu du Cœur, en jeu), et
+  `leqg info`, `leqg brume info`, `leqg lueurs` et `leqg diag partie` disent que leurs chiffres sont déjà ceux de la
+  nouvelle partie (`CommandesNoyauTest`, `BrumeTextsTest` ; `brume-remise-a-zero.js avant` pour `leqg brume info`).
+  Le tableau latéral ne se vérifie qu'avec un vrai client (mineflayer le reçoit vide) ; l'en-tête et le pied de la
+  liste des joueurs se lisent aussi avec un bot (`bot.tablist`).
 - **Sauvegarde et restauration (scripts du pack)** : `python3 -m unittest discover -s scripts/tests -v` lance les
   vrais `server/pack/leqg-sauvegarde.sh` et `leqg-restauration.sh` sur un faux `/data` (variable `LEQG_DATA`,
   réservée aux tests), avec un faux `rcon-cli` et un faux « java » qui réécrit `data.yml` toutes les 20 ms
@@ -345,6 +358,9 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
 - **Configs** : `robustesse-config.py … syntaxe|types|supprimer`, puis redémarrage ou `leqg reload`, puis
   `leqg diag config` (état de chaque fichier, ligne de l'erreur) et la console (avertissements par clé).
   Mises à jour des fichiers par un nouveau plugin : `ConfigUpdatesTest`, et `noyau-mises-a-jour.js` en jeu.
+  Une clé de liste de chapitres.yml (récit, journal, biomes…) écrite comme un texte donne « … : une liste est
+  attendue (lignes commençant par « - ») : ce texte est gardé comme une seule ligne. » ; un nombre, un texte vide ou
+  une section : « … : valeur ignorée. » (`ChaptersConfigTest`).
 - **Plugins tiers absents** : `--sans-voicechat`, `--sans-gravesx` → `leqg diag` explique ce qui manque.
 - **Charge** : `LEQG_TEST_XMX=4G start-test-server.sh … --prod`, `node robustesse-jeu.js <port> <rcon> charge 10`,
   et un profil JFR : `jcmd <pid-jvm> JFR.start duration=480s settings=profile filename=charge.jfr`, puis
@@ -393,7 +409,10 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   `mc/logs/latest.log` (lignes `[CHAT]`, connexion du vocal).
 - Vérifié ainsi : connexion, vocal connecté (« successfully connected to voice chat » côté serveur), messages de
   transparence, Sanctuaire et PNJ, menu du Cœur et dépôt, carte de la Brume, talkie-walkie, tombe en français, mort et
-  réapparition, poussée de la Brume, livre du journal, guide de configuration du vocal.
+  réapparition, poussée de la Brume, livre du journal, guide de configuration du vocal, tableau latéral et liste des
+  joueurs pendant une remise à zéro (sans chiffres de la nouvelle partie) puis après le redémarrage, `/leqg aide`
+  (pas de double espace avant « — »), infobulle du bouton « Déposer » du menu du Cœur, `/leqg brume info` pendant une
+  remise à zéro, au revoir à l'arrêt avec une ligne `message-arret:` vide.
 
 ## Ce qu'on ne peut pas tester ici
 

@@ -196,7 +196,7 @@ stoppé au bord. Un joueur ramené hors de la Brume revient avec sa monture quan
 | Un joueur dit qu'il est bloqué dans la Brume | Le plugin ramène tout seul en zone libre un joueur qui s'y retrouve. Sinon : `leqg sanctuaire tp <joueur>` le ramène au Sanctuaire (marche aussi depuis la console). `leqg debug brume on` montre pourquoi un déplacement est refusé. |
 | Une offrande demande un objet introuvable | Bouton **Relancer** dans le menu du Cœur (2 fois par offrande), ou `leqg requete reroll`. Pour un Rite : `leqg requete skip`. |
 | Les offrandes sont trop longues / trop courtes | `leqg cout 0.7` (plus facile) ou `leqg cout 1.2` (plus dur). `leqg cout` seul montre la valeur actuelle. |
-| « Le Cœur n'a pas pris mes objets » | Il faut être à moins de 6 blocs du Cœur, avec les objets dans l'inventaire ou dans la main secondaire (pas dans un sac ou une boîte ; l'armure portée n'est jamais prise). Le bouton **Déposer** laisse aussi l'équipement tenu en main secondaire (bouclier, totem, outil, boussole…) : un clic sur sa ligne dans le menu l'offre. Le Cœur ne prend **jamais** un objet usé, enchanté ou renommé, ni un objet spécial LEQG (talkie-walkie…). Pour une ligne « au choix », il garde aussi les objets précieux (pommes et carottes dorées, totem, livre enchanté…). Le joueur en est prévenu dans le chat, et le menu affiche « Gardés exprès (pas offerts) ». `leqg debug progression on` détaille chaque dépôt. |
+| « Le Cœur n'a pas pris mes objets » | Il faut être à moins de 6 blocs du Cœur, avec les objets dans l'inventaire ou dans la main secondaire (pas dans un sac ou une boîte ; l'armure portée n'est jamais prise). Dans la main secondaire, le bouton **Déposer** ne prend que ce qui s'empile (torches, pain…) : il y laisse un bouclier, un totem, un outil, un lit, un wagonnet, un ragoût, une boussole ou une carte, et le chat le dit au joueur ; un clic sur la ligne de l'objet dans le menu l'offre. Le Cœur ne prend **jamais** un objet usé, enchanté ou renommé, ni un objet spécial LEQG (talkie-walkie…). Pour une ligne « au choix », il garde aussi les objets précieux (pommes et carottes dorées, totem, livre enchanté…). Le joueur en est prévenu dans le chat, et le menu affiche « Gardés exprès (pas offerts) ». `leqg debug progression on` détaille chaque dépôt. |
 | Un Gardien a disparu | `leqg pnj respawn` (il réapparaît aussi tout seul quand on revient au Sanctuaire). |
 | En spectateur, le clic droit sur le Cœur n'ouvre rien | Normal : Minecraft refuse ce clic aux spectateurs. Tape `/coeur`. |
 | Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu). Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier que le port **UDP 24454** est ouvert (guide de déploiement). |
@@ -262,7 +262,9 @@ Quelques réglages à connaître :
   de progression LEQG (le monde lui-même est sauvegardé par Minecraft toutes les 5 minutes).
 - `config.yml` → `message-arret` : l'au revoir affiché aux joueurs encore connectés quand tu arrêtes le serveur
   (sinon Minecraft affiche « Server closed », en anglais). Format MiniMessage, `<newline>` = retour à la ligne ;
-  vide = texte par défaut. Pris en compte après `leqg reload`.
+  un texte vide (`""`) ou autre chose qu'un texte entre guillemets (une liste, un nombre) : l'au revoir par
+  défaut est utilisé, et la console comme `leqg diag config` le signalent ; une ligne `message-arret:` sans rien
+  derrière compte comme absente (au revoir par défaut, sans avertissement). Pris en compte après `leqg reload`.
 - `chapitres.yml` → `reglages.sanctuaire.biomes-depart` : seulement des biomes boisés. `plains`,
   `sunflower_plains` et `meadow` sont refusés (avec un avertissement) : on démarre sur 3 × 3 chunks, et sans arbres
   la première offrande est impossible. Le Sanctuaire est aussi placé là où il y a des arbres autour de lui : au
@@ -312,6 +314,10 @@ de déploiement.
   signale le mode sécurité (« Mode sécurité : data.yml n'a pas été lu »), et `leqg info` comme `leqg diag partie`
   affichent « Brume : arrêtée (mode sécurité) » et « Sanctuaire : inconnu (mode sécurité : data.yml n'a pas été lu) »
   (il est pourtant toujours debout) : les chiffres affichés sont alors des valeurs par défaut, pas ceux de ta partie.
+  `leqg lueurs` et `leqg cout` le précisent eux aussi (« mode sécurité : valeur par défaut, data.yml n'a pas été
+  lu — voir leqg diag partie » ; « valeurs par défaut » pour `leqg cout`), et au démarrage la console écrit « LEQG
+  prêt, en MODE SÉCURITÉ : data.yml n'a pas été lu (chapitre, chunks libérés et Lueurs inconnus, voir leqg diag
+  partie). » au lieu d'un chapitre 1 et de 0 Lueur.
   Répare `data.yml` (la copie abîmée est dans `data.yml.illisible-<date>`) ou restaure une sauvegarde
   (`bash /data/leqg-restauration.sh`), puis redémarre.
   Un `data.yml.bak` lisible remis en place pendant que le serveur tourne est repris au prochain démarrage. Pour
@@ -341,9 +347,16 @@ de déploiement.
     sur le Cœur ouvre un menu « Le Cœur sommeille » (aucun dépôt), et le Sceau refuse les yeux de l'Ender (ils
     seraient perdus à la reconstruction). Les récits en cours s'arrêtent net (chapitre, Rite, victoire, réactions
     et conversations des Gardiens) ; une Nuit de Brume en cours s'arrête sans bilan, et Orvin repart sans un mot au
-    crépuscule. La barre de boss et le tableau affichent « Partie remise à zéro », le Hall des Éveillés annonce la
-    nouvelle aventure (les noms des héros d'une partie gagnée y restent jusqu'au redémarrage), et `leqg info` montre
-    l'ancien Sanctuaire « (reconstruit à sa place au redémarrage) ». Seul un portail de l'End déjà allumé mène
+    crépuscule. La barre de boss, le tableau à droite et la liste des joueurs (touche Tab) affichent « Partie remise
+    à zéro » et que la nouvelle aventure commence au redémarrage, sans chapitre, Lueurs ni chunks : ce seraient déjà
+    ceux de la nouvelle partie (à zéro), alors que l'ancien monde est toujours là. Le journal, `/classement` et le
+    menu du Cœur n'en montrent pas non plus. Le Hall des Éveillés annonce la nouvelle aventure (les noms des héros
+    d'une partie gagnée y restent jusqu'au redémarrage). `leqg info` commence par « Partie remise à zéro :
+    chapitre, Lueurs, chunks libérés et victoire ci-dessous sont déjà ceux de la nouvelle partie, qui commence au
+    redémarrage du serveur. » et montre l'ancien Sanctuaire « (reconstruit à sa place au redémarrage) » ;
+    `leqg brume info`, `leqg lueurs` et `leqg diag partie` le précisent aussi (`leqg cout` ne change pas : la remise
+    à zéro garde le multiplicateur). `leqg chapitre` et `leqg requete info` affichent déjà le chapitre I de la
+    nouvelle partie, « En attente du redémarrage ». Seul un portail de l'End déjà allumé mène
     encore au Dragon : un Dragon tué avant le redémarrage ne compte pas, et il ne reviendra pas tout seul (voir plus
     bas).
   - Au redémarrage : chapitre 1, 0 Lueur, Brume partout sauf les 3 × 3 chunks du départ. Le Sanctuaire est
@@ -379,9 +392,15 @@ de déploiement.
   Nether est retirée et les noms des héros sont gravés au Sanctuaire. Le serveur peut continuer en survie libre
   aussi longtemps que vous voulez.
 - **Qui est gravé au Hall des héros** : ceux qui ont fait des offrandes au Cœur (le classement) et les joueurs
-  présents dans l'End. `leqg victoire` (le secours si le combat contre le Dragon tourne mal) grave la même liste ;
-  si personne n'a encore rien offert ni n'est dans l'End, ce sont les joueurs connectés (sauf les spectateurs), et si
-  personne n'est connecté non plus, aucun nom n'est gravé. La réponse de la commande donne les noms gravés.
+  présents dans l'End. Être spectateur ne compte pas, ni dans l'End ni ailleurs : tu peux regarder le combat en
+  spectateur sans être gravé pour ça (si tu as fait des offrandes, tu restes dans la liste). `leqg victoire` (le
+  secours si le combat contre le Dragon tourne mal) grave la même liste ; si personne n'a encore rien offert ni
+  n'est en jeu dans l'End, ce sont les joueurs connectés (sauf les spectateurs). La réponse de la commande donne les
+  noms gravés. S'il n'y a aucun joueur en jeu non plus, aucun nom n'est gravé : la réponse le dit (« personne n'a
+  fait d'offrande et aucun joueur n'est en jeu (les spectateurs ne comptent pas) »), et ni le récit d'Elya, ni
+  l'accueil des joueurs, ni le journal ne parlent de noms gravés (récit : `chapitres.yml` →
+  `reglages.victoire.messages-sans-heros` ; un `chapitres.yml` modifié avant cette version n'a pas cette clé : le
+  récit habituel est alors raconté, avec « Vos noms sont gravés… »).
 - `leqg victoire annuler` remet la Brume et la bordure du Nether, et arrête le reste de la mise en scène (récit,
   feu d'artifice, réactions des Gardiens). Mais s'il manquait des Pages d'Aldric, elles sont révélées environ 16 s
   après `leqg victoire` : passé ce délai, les 10 pages restent trouvées et chaque joueur garde le Carnet d'Aldric.
@@ -393,5 +412,5 @@ de déploiement.
 - **Après la victoire**, les Lueurs ne servent plus : les quêtes n'en donnent plus (l'XP, les objets et les points
   de classement restent), les Coffres de Brume non plus. Les deux quêtes de perles de Sila (« Les grandes
   silhouettes », « La forêt bleue ») ne sont plus proposées. Un joueur qui arrive pour la première fois est
-  accueilli par un message court (la Brume s'est dissipée, le monde est libre, les noms des héros sont gravés au
-  Sanctuaire, `/journal` raconte l'histoire), puis reçoit sa part de tous les Rites.
+  accueilli par un message court : la Brume s'est dissipée, le monde est libre, `/journal` raconte l'histoire et,
+  s'il y a des héros gravés, leurs noms sont au Sanctuaire. Il reçoit ensuite sa part de tous les Rites.
