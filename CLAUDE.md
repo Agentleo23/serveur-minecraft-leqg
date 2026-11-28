@@ -76,6 +76,13 @@ serveur** avec plein de **petits mini-jeux connus** (Build Battle, BedWars, et d
   `PlayerAdvancementCriterionGrantEvent` annulable), pas d'objets de survie qui passent d'un monde à l'autre.
 - Chaque mini-jeu testé à fond (bots + vrai client), puis livré par une **simple mise à jour du plugin**, sans
   toucher au monde de survie. Le propriétaire installe la mise à jour lui-même (remplacer `LEQG.jar`, guide § 12).
+- **Conception faite (rien n'est encore codé)** : lis [`docs/dev/MINIJEUX.md`](docs/dev/MINIJEUX.md) (résumé en
+  français, plan de livraison 2.1.0 → 2.5.0, question ouverte Build Battle/BedWars) et ses deux rapports complets
+  `docs/dev/minijeux/recherche-plugins.md` et `docs/dev/minijeux/architecture.md`. En bref : le coffre de survie
+  vit dans le noyau (`fr.leqg.core.espace`), aucun plugin existant n'isole assez bien la survie, les petits jeux
+  sont écrits dans LEQG avec des arènes générées par le code. **Présenter le plan au propriétaire avant de coder.**
+- À intégrer dès la phase 1 si possible (sinon au début de la phase 2) : le module `survie` ne dessine son tableau
+  que pour les joueurs en survie ; squaremap ne rend que les mondes de survie.
 
 ## 3. Règles de travail
 
@@ -171,6 +178,8 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **28/11/2026** — Recherche et conception des mini-jeux terminées (`docs/dev/MINIJEUX.md`) ; plan à présenter au
+  propriétaire une fois la phase 1 livrée.
 - **28/11/2026** — Le propriétaire abandonne l'histoire « La Brume » (archivée au commit `7af751c`) pour
   « LEQG — Survie », avec ses choix : PvP oui, Phantoms oui, carte web oui. Phase 1 lancée (branches locales
   `leqg11/survie` et `leqg11/monde`). Phase 2 (mini-jeux, isolation totale de la survie) prévue juste après.

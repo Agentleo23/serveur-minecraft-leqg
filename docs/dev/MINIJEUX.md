@@ -1,0 +1,81 @@
+# Phase 2 — les mini-jeux (conception, 28/11/2026)
+
+Résumé en français des deux recherches faites avant d'écrire le moindre code. Les rapports complets (en anglais, avec
+les noms exacts des API Paper vérifiées par `javap`, les sources et les détails) sont dans
+[`minijeux/recherche-plugins.md`](minijeux/recherche-plugins.md) (plugins existants pour Paper 26.3) et
+[`minijeux/architecture.md`](minijeux/architecture.md) (architecture, coffre de survie, jeux, plan de test).
+**Rien n'est encore construit.** Les décisions marquées « à valider » attendent l'accord du propriétaire.
+
+## La demande du propriétaire
+Une commande (du genre `/qg minijeux`) emmène un joueur de la survie vers **un autre monde du même serveur** avec
+plein de petits mini-jeux connus (il a cité Build Battle et BedWars, « comme sur Hypixel, mais entre potes »), puis
+le ramène. **Exigence absolue : ne jamais toucher à la survie en cours** (inventaire, coffre de l'Ender, XP, position…
+restaurés à l'identique, même après une déconnexion ou un plantage). Livraison par simples mises à jour de `LEQG.jar`,
+chaque jeu testé à fond avant d'être livré.
+
+## Ce que disent les recherches
+
+### Les plugins existants (rapport `recherche-plugins.md`)
+- Seuls deux jeux ont un plugin mûr, gratuit, open source et annoncé compatible 26.3 :
+  **Build Battle** (Plugily Projects BuildBattle 5.1.8) et **BedWars** (ScreamingBedWars 0.2.44). La même famille
+  Plugily a aussi Murder Mystery 2.1.10 (traduit en français), Village Defense 5.0.5 et The Bridge 2.1.11.
+- Pour les petits classiques (TNT Run, Spleef, Block Party, Parkour, Cache-cache, Sky Wars), les plugins 26.3 sont
+  jeunes, d'un seul développeur, en anglais seulement, ou absents. BedWars1058, BedWars2023 et SkyWarsReloaded ne
+  tournent pas en 26.3.
+- **Point décisif** (lu dans leur code) : **aucun plugin n'isole la survie au niveau exigé** (sauvegarde partielle
+  écrite après la téléportation, pas de coffre de l'Ender, état gardé en mémoire seulement, retour à un point de fin
+  d'arène, effets de potion rendus un niveau trop bas…). Multiverse-Inventories est complet mais agit à chaque
+  changement de monde, écrit en asynchrone et de façon non atomique.
+- Les cartes BedWars trouvées en ligne interdisent la republication : rien de tout ça dans le dépôt public.
+
+### L'architecture recommandée (rapport `architecture.md`)
+1. **Le « coffre » de survie appartient au noyau de LEQG** (paquet `fr.leqg.core.espace`, toujours actif, même en mode
+   sécurité ou si le module mini-jeux ne démarre pas) :
+   - un fichier JSON par joueur (UUID), écrit de façon durable (fichier temporaire, écriture forcée sur le disque,
+     déplacement atomique, seconde copie, relecture de contrôle) ; un marqueur de session dans les données du joueur
+     (PDC) pour que l'état du joueur et le coffre ne puissent jamais se contredire ;
+   - tout ce qui est sauvegardé : inventaire, armure, main secondaire, coffre de l'Ender (puis vidé), XP, vie et vie
+     max, faim, saturation, épuisement, effets, absorption, air, gel, feu, chute, position, mode de jeu, vol, vitesse,
+     point de réapparition, dernier lieu de mort, statistiques (et `TIME_SINCE_REST`, sinon les Phantoms arrivent plus
+     tôt) ;
+   - ordre strict au départ : photo → écriture → marqueur → vidage → téléportation ; au retour : téléportation →
+     restauration → retrait du marqueur → sauvegarde du joueur → archivage du coffre (gardé 30 jours) ;
+   - **une seule fonction pure `decide()`**, testée unitairement, règle chaque situation (arrivée, démarrage du serveur,
+     contrôle chaque seconde) ; un coffre orphelin n'est jamais détruit ; commande admin `/leqg coffre … voir|rendre`.
+2. **Les mondes** : un salon vide persistant `leqg:minijeux` et des arènes jetables `leqg:partie_*` **générées par le
+   code** (pas de cartes à télécharger, rien à envoyer sur Minestrator, remise à zéro gratuite). Seuls des réglages par
+   monde ; vérifier `time.affects-all-worlds` de `paper-global.yml` au démarrage.
+3. **Aucune fuite** : pas de vraie mort en mini-jeu (dégâts mortels interceptés → élimination) ; en secours :
+   `keepInventory`, pas de messages de mort, et annulation de `GraveCreateEvent` de GravesX ; annulation de
+   `PlayerAdvancementCriterionGrantEvent` et `PlayerSetSpawnEvent` dans les mini-jeux ; coffre de l'Ender bloqué ;
+   perles de l'Ender en vol retirées ; téléportations d'un espace à l'autre refusées ; inventaire ouvert et objet du
+   curseur gérés ; refus de partir si le joueur tombe, vole en élytres, est sur une monture, dort, brûle, vient de
+   prendre des dégâts…
+4. **Les autres modules** : le tableau et la liste des joueurs du module `survie` ne s'affichent que pour les joueurs
+   en survie (contrat « Espaces » + `EspaceChangeEvent`) ; le talkie-walkie et le chat de proximité ne traversent pas
+   les espaces (`!` reste global) ; squaremap ne rend que les mondes de survie (réglage par monde, désactivé par défaut
+   pour les autres) ; Simple Voice Chat : groupes pour les équipes et les éliminés.
+
+## Le plan proposé (à valider avec le propriétaire)
+Livraisons successives, chacune une simple mise à jour de `LEQG.jar`, la survie n'étant jamais touchée :
+1. **2.1.0** : la fondation (coffre, passages, gardes, salon, cadre de jeu) **+ Spleef**, livrée seulement quand tous les
+   scénarios de banc B1 à B12 passent (voir le plan de test du rapport : aller-retour complet comparé champ par champ,
+   tentatives de fuite, morts, déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre
+   abîmé, 6 joueurs en même temps…) ;
+2. **2.2.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
+3. **2.3.0** : Build Battle ;
+4. **2.4.0** : BedWars ;
+5. **2.5.0** : Sky Wars et Cache-cache ; plus tard Murder Mystery, Capture du drapeau.
+
+**Question ouverte pour Build Battle et BedWars** : les écrire nous-mêmes (contrôle total, français natif, cartes
+générées, plus long), ou installer Plugily BuildBattle et ScreamingBedWars en plus du coffre LEQG (plus rapide, mais
+règles d'intégration strictes : leur gestion d'inventaire coupée, leurs commandes bloquées hors du salon, leur chat
+séparé coupé, joueurs cachés de la liste Tab pendant leurs parties, traductions en « vous » et partielles, téléchargement
+seulement sur SpigotMC). Le rapport `recherche-plugins.md` détaille les deux voies.
+
+## Règles pour la suite
+- Ne copier **aucun code GPL** (Plugily, Despical, BattleArena…) dans LEQG : nos jeux sont écrits de zéro ; les plugins
+  tiers restent des jars séparés.
+- Le serveur reste en **26.3** tant que tous les plugins installés ne supportent pas la version suivante (26.4 arrive).
+- Les bots mineflayer ne voient ni les objets 26.x, ni les menus, ni le tableau latéral : vérifier l'exactitude par des
+  copies NBT via RCON (`data get entity`) et avec le vrai client.
