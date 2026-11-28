@@ -1,5 +1,6 @@
 package fr.leqg.survie;
 
+import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Msg;
 import net.kyori.adventure.text.Component;
 import org.junit.jupiter.api.Test;
@@ -58,14 +59,75 @@ class SurvieModuleTest {
 
     @Test
     void listeDesJoueurs() {
-        Component header = SurvieModule.tabText(SurvieSettings.DEF_HEADER, 3, 20);
+        Component header = SurvieModule.tabText(SurvieSettings.DEF_HEADER, 3, 20, "!");
         assertEquals("\nLEQG — le QG des potes\n", Msg.plain(header));
-        Component footer = SurvieModule.tabText(SurvieSettings.DEF_FOOTER, 1, 20);
+        Component footer = SurvieModule.tabText(SurvieSettings.DEF_FOOTER, 1, 20, "!");
         assertEquals("\n1 joueur en ligne · survie entre potes\n/hud : tableau à droite · ! devant un message : tout le"
                 + " monde te lit\n", Msg.plain(footer));
-        assertEquals("3 joueurs en ligne", Msg.plain(SurvieModule.tabText(List.of("<joueurs> en ligne"), 3, 20)));
-        assertEquals("2/10", Msg.plain(SurvieModule.tabText(List.of("<en-ligne>/<max>"), 2, 10)));
-        assertEquals("", Msg.plain(SurvieModule.tabText(List.of(), 2, 10)));
+        assertEquals("3 joueurs en ligne", Msg.plain(SurvieModule.tabText(List.of("<joueurs> en ligne"), 3, 20, "!")));
+        assertEquals("2/10", Msg.plain(SurvieModule.tabText(List.of("<en-ligne>/<max>"), 2, 10, "!")));
+        assertEquals("", Msg.plain(SurvieModule.tabText(List.of(), 2, 10, "!")));
+    }
+
+    @Test
+    void piedDeLaListeAvecLePrefixeDuChatGlobal() {
+        // chat.yml « prefixe: "@" » : le pied le dit, comme l'accueil
+        String footer = Msg.plain(SurvieModule.tabText(SurvieSettings.DEF_FOOTER, 2, 20, "@"));
+        assertTrue(footer.contains("@ devant un message : tout le monde te lit"), footer);
+        assertFalse(footer.contains("!"), footer);
+        // sans préfixe dans chat.yml, on parle à tous avec /g
+        assertEquals("/g", SurvieModule.prefixText(""));
+        assertEquals("/g", SurvieModule.prefixText(null));
+        assertEquals("!", SurvieModule.prefixText("!"));
+        assertEquals("@", SurvieModule.prefixText("@"));
+        String noPrefix = Msg.plain(SurvieModule.tabText(SurvieSettings.DEF_FOOTER, 2, 20, SurvieModule.prefixText("")));
+        assertTrue(noPrefix.contains("/g devant un message"), noPrefix);
+        // un préfixe à balise MiniMessage reste du texte
+        assertEquals("<red> devant", Msg.plain(SurvieModule.tabText(List.of("<prefixe> devant"), 1, 20, "<red>")));
+    }
+
+    @Test
+    void diagnosticAccordeLesTicks() {
+        // « tick » est masculin : « tous les 5 ticks » ; 0 et 1 au singulier
+        assertEquals("Tableau à droite : mis à jour tous les 5 ticks, 9 lignes — 1 joueur le voit, 0 l'a masqué (/hud)",
+                SurvieModule.sidebarDiagText(5, 9, 1, 0));
+        assertEquals("Tableau à droite : mis à jour tous les 100 ticks, 1 ligne — 3 joueurs le voient, 2 l'ont masqué"
+                + " (/hud)", SurvieModule.sidebarDiagText(100, 1, 3, 2));
+        assertEquals("Accueil : première venue (3 lignes) et retour (1 ligne), 70 ticks après la connexion",
+                SurvieModule.welcomeDiagText(3, 1, 70));
+        assertTrue(SurvieModule.welcomeDiagText(3, 1, 0).endsWith(", 0 tick après la connexion"));
+        assertTrue(SurvieModule.welcomeDiagText(0, 2, 1).startsWith("Accueil : première venue (0 ligne) et retour (2 lignes), 1 tick "));
+    }
+
+    @Test
+    void affichagesDuTableauPrincipalDansLeDiagnostic() {
+        Diagnostics none = new Diagnostics();
+        SurvieModule.displaysDiag(none, null, null, List.of());
+        assertEquals(List.of(), none.lines(), "rien d'affiché par /scoreboard : rien à dire");
+
+        Diagnostics list = new Diagnostics();
+        SurvieModule.displaysDiag(list, "morts", null, List.of());
+        assertEquals(List.of(new Diagnostics.Line(Diagnostics.Level.OK,
+                "Affichages de /scoreboard recopiés dans les tableaux LEQG : liste des joueurs (« morts »)")), list.lines());
+
+        Diagnostics all = new Diagnostics();
+        SurvieModule.displaysDiag(all, "morts", "vie", List.of("kills"));
+        assertEquals(2, all.lines().size());
+        assertEquals("Affichages de /scoreboard recopiés dans les tableaux LEQG : liste des joueurs (« morts ») et sous"
+                + " les pseudos (« vie »)", all.lines().get(0).text());
+        assertEquals(Diagnostics.Level.INFO, all.lines().get(1).level(), "une information, pas un avertissement");
+        assertEquals("Le tableau LEQG cache l'objectif « kills » affiché à droite par /scoreboard : un joueur le revoit en"
+                + " masquant le tableau LEQG (/hud), tout le monde avec tableau.actif: false (survie.yml)",
+                all.lines().get(1).text());
+
+        Diagnostics two = new Diagnostics();
+        SurvieModule.displaysDiag(two, null, null, List.of("kills", "rouges"));
+        assertEquals("Le tableau LEQG cache les objectifs « kills », « rouges » affichés à droite par /scoreboard : un"
+                + " joueur les revoit en masquant le tableau LEQG (/hud), tout le monde avec tableau.actif: false"
+                + " (survie.yml)", two.lines().getFirst().text());
+        for (Diagnostics.Line l : all.lines()) {
+            assertFalse(l.text().contains("(s)") || l.text().contains("(e)"), l.text());
+        }
     }
 
     @Test

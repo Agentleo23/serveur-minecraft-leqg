@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 
 /**
  * Instantané IMMUABLE des joueurs en ligne (position, monde, permissions), construit sur le thread principal
- * toutes les 5 ticks et lu par le chat asynchrone. Aucune API Bukkit ici.
+ * tous les 5 ticks et lu par le chat asynchrone. Aucune API Bukkit ici.
  *
  * @param players  joueurs par UUID
  * @param takenAt  horodatage (ms) de la construction

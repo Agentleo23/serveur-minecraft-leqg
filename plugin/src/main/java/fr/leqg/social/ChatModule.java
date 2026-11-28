@@ -223,7 +223,7 @@ public final class ChatModule implements Module {
     private void tick() {
         refreshSnapshot(null);
         int now = Bukkit.getCurrentTick();
-        // toutes les 5 ticks : un orateur qui commence / arrête de parler s'affiche aussitôt ; sinon, simple
+        // tous les 5 ticks : un orateur qui commence / arrête de parler s'affiche aussitôt ; sinon, simple
         // rafraîchissement (periode-ticks), et jamais par-dessus un message plus important (core ActionBars :
         // tout plugin.msg().actionBar(...) réserve la barre ~3 s)
         updateSpyIndicators();
@@ -276,7 +276,7 @@ public final class ChatModule implements Module {
     //  Écoute (/ecoute)
     // ════════════════════════════════════════════════════════════
 
-    /** Met à jour l'indicateur (barre d'action) des admins en écoute (thread principal, toutes les 5 ticks). */
+    /** Met à jour l'indicateur (barre d'action) des admins en écoute (thread principal, tous les 5 ticks). */
     void updateSpyIndicators() {
         List<UUID> spies = plugin.spy().spies();
         if (spies.isEmpty()) {

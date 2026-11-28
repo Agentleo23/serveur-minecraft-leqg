@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Instantané IMMUABLE des joueurs en ligne, construit sur le thread principal (toutes les ~4 ticks)
+ * Instantané IMMUABLE des joueurs en ligne, construit sur le thread principal (tous les ~4 ticks)
  * et lu tel quel par le thread réseau de Simple Voice Chat. Aucun objet Bukkit ici : uniquement des
  * valeurs (UUID, coordonnées, fréquences), pour ne jamais toucher à l'API Bukkit hors du thread principal.
  *

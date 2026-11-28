@@ -44,7 +44,7 @@ public record SurvieSettings(List<String> worlds, Sidebar sidebar, TabList tabLi
     static final List<String> DEF_FOOTER = List.of(
             "",
             "<gray><joueurs> en ligne</gray> <dark_gray>·</dark_gray> <gray>survie entre potes</gray>",
-            "<gray>/hud : tableau à droite · ! devant un message : tout le monde te lit</gray>",
+            "<gray>/hud : tableau à droite · <prefixe> devant un message : tout le monde te lit</gray>",
             "");
     static final List<String> DEF_FIRST = List.of(
             "<gold>Bienvenue au QG, <white><joueur></white> !</gold> <gray>Ici, c’est une survie entre potes : explore,"

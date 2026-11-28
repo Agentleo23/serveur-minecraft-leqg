@@ -26,11 +26,15 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Scoreboard;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -109,7 +113,7 @@ public final class SurvieModule implements Module {
                     new HudCommand(plugin, this));
             applySleep();
             startTask();
-            refreshTabList();
+            refreshTabListSoon();
         } catch (RuntimeException | Error e) {
             disable(); // pas d'écouteur ni de tâche orphelins si le démarrage échoue à mi-chemin
             throw e;
@@ -143,7 +147,7 @@ public final class SurvieModule implements Module {
         }
         sidebars.invalidate();
         startTask();
-        refreshTabList();
+        refreshTabListSoon();
     }
 
     /** (Re)lit survie.yml. Un fichier abîmé garde des réglages jouables (ceux du plugin). */
@@ -197,6 +201,11 @@ public final class SurvieModule implements Module {
         int online = Bukkit.getOnlinePlayers().size();
         for (Player p : Bukkit.getOnlinePlayers()) {
             updateBoard(p, day, online);
+        }
+        try {
+            sidebars.mirrorDisplays(); // à chaque passage : la vie affichée dans la liste suit sans attendre
+        } catch (RuntimeException e) {
+            problem("affichages", "Scores de la liste des joueurs et du dessous des pseudos non recopiés", e);
         }
         long now = System.currentTimeMillis();
         if (now - lastMirror >= MIRROR_EVERY_MS) {
@@ -274,8 +283,9 @@ public final class SurvieModule implements Module {
         try {
             SurvieSettings.TabList t = settings.tabList();
             int online = Bukkit.getOnlinePlayers().size();
-            Component header = t.enabled() ? tabText(t.header(), online, Bukkit.getMaxPlayers()) : Component.empty();
-            Component footer = t.enabled() ? tabText(t.footer(), online, Bukkit.getMaxPlayers()) : Component.empty();
+            String prefix = globalPrefix();
+            Component header = t.enabled() ? tabText(t.header(), online, Bukkit.getMaxPlayers(), prefix) : Component.empty();
+            Component footer = t.enabled() ? tabText(t.footer(), online, Bukkit.getMaxPlayers(), prefix) : Component.empty();
             for (Player p : Bukkit.getOnlinePlayers()) {
                 p.sendPlayerListHeaderAndFooter(header, footer);
             }
@@ -284,10 +294,22 @@ public final class SurvieModule implements Module {
         }
     }
 
+    /**
+     * La liste des joueurs au tick suivant : au démarrage et à /leqg reload, le module chat (dont le pied montre le
+     * préfixe global) n'est lancé ou relu qu'après le module survie.
+     */
+    private void refreshTabListSoon() {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            if (enabled) {
+                refreshTabList();
+            }
+        });
+    }
+
     /** Lignes de l'en-tête ou du pied, jointes par des retours à la ligne (logique pure, testée). */
-    static Component tabText(List<String> lines, int online, int max) {
+    static Component tabText(List<String> lines, int online, int max, String prefix) {
         TagResolver r = TagResolver.resolver(Msg.p("en-ligne", online), Msg.p("max", max),
-                Msg.p("joueurs", TextUtil.count(online, "joueur", "joueurs")));
+                Msg.p("joueurs", TextUtil.count(online, "joueur", "joueurs")), Msg.p("prefixe", prefix));
         List<Component> parts = new ArrayList<>();
         for (String l : lines) {
             parts.add(l == null || l.isBlank() ? Component.empty() : Msg.mm(l, r));
@@ -322,14 +344,25 @@ public final class SurvieModule implements Module {
 
     /** Balises de l'accueil : le pseudo, le préfixe du chat global et la portée du chat de proximité. */
     private TagResolver welcomePlaceholders(String name) {
-        String prefix = "!";
-        double radius = ChatSettings.DEFAULT_RADIUS;
-        if (plugin.isModuleActive("chat") && plugin.chat().settings() != null) {
-            ChatSettings cs = plugin.chat().settings();
-            prefix = cs.proximity().globalPrefix().isEmpty() ? "/g" : cs.proximity().globalPrefix();
-            radius = cs.proximity().radius();
-        }
-        return TagResolver.resolver(Msg.p("joueur", name), Msg.p("prefixe", prefix), Msg.p("rayon", radiusText(radius)));
+        ChatSettings cs = chatSettings();
+        double radius = cs == null ? ChatSettings.DEFAULT_RADIUS : cs.proximity().radius();
+        return TagResolver.resolver(Msg.p("joueur", name), Msg.p("prefixe", globalPrefix()), Msg.p("rayon", radiusText(radius)));
+    }
+
+    /** Réglages du chat en place, ou null si le module chat ne tourne pas. */
+    private @Nullable ChatSettings chatSettings() {
+        return plugin.isModuleActive("chat") ? plugin.chat().settings() : null;
+    }
+
+    /** Préfixe du chat global (chat.yml) tel qu'on le montre aux joueurs (balise {@code <prefixe>}). */
+    private String globalPrefix() {
+        ChatSettings cs = chatSettings();
+        return cs == null ? "!" : prefixText(cs.proximity().globalPrefix());
+    }
+
+    /** « ! » reste « ! » ; sans préfixe global dans chat.yml, on parle à tous avec « /g » (logique pure, testée). */
+    static String prefixText(@Nullable String prefix) {
+        return prefix == null || prefix.isEmpty() ? "/g" : prefix;
     }
 
     /** « 48 », « 32,5 » (logique pure, testée). */
@@ -452,10 +485,23 @@ public final class SurvieModule implements Module {
         if (!s.sidebar().enabled()) {
             d.info("Tableau à droite désactivé (survie.yml, tableau.actif)");
         } else {
-            d.check(task != null && !task.isCancelled(), "Tableau à droite : mis à jour toutes les " + s.sidebar().periodTicks()
-                            + " ticks, " + TextUtil.count(s.sidebar().lines().size(), "ligne", "lignes") + " — "
-                            + boardsText(true, sidebars.size(), hidden.size()) + " (/hud)",
+            d.check(task != null && !task.isCancelled(), sidebarDiagText(s.sidebar().periodTicks(),
+                            s.sidebar().lines().size(), sidebars.size(), hidden.size()),
                     "La mise à jour du tableau à droite est arrêtée : redémarre le serveur");
+            try {
+                Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
+                Set<String> right = new LinkedHashSet<>();
+                for (DisplaySlot slot : DisplaySlot.values()) {
+                    Objective o = main.getObjective(slot);
+                    if (o != null && !Sidebars.MIRRORED_SLOTS.contains(slot)) {
+                        right.add(o.getName()); // à droite de l'écran, pour tous ou pour une couleur d'équipe
+                    }
+                }
+                displaysDiag(d, objectiveName(main, DisplaySlot.PLAYER_LIST), objectiveName(main, DisplaySlot.BELOW_NAME),
+                        List.copyOf(right));
+            } catch (RuntimeException e) {
+                d.warn("Affichages du tableau principal (/scoreboard) illisibles : " + e.getMessage());
+            }
         }
         if (s.tabList().enabled()) {
             d.ok("Liste des joueurs : en-tête et pied LEQG, mis à jour à chaque arrivée et départ");
@@ -463,9 +509,7 @@ public final class SurvieModule implements Module {
             d.info("Liste des joueurs : en-tête et pied désactivés (survie.yml)");
         }
         if (s.welcome().enabled()) {
-            d.ok("Accueil : première venue (" + TextUtil.count(s.welcome().firstTime().size(), "ligne", "lignes")
-                    + ") et retour (" + TextUtil.count(s.welcome().back().size(), "ligne", "lignes") + "), "
-                    + s.welcome().delayTicks() + " ticks après la connexion");
+            d.ok(welcomeDiagText(s.welcome().firstTime().size(), s.welcome().back().size(), s.welcome().delayTicks()));
         } else {
             d.info("Accueil désactivé (survie.yml)");
         }
@@ -495,6 +539,50 @@ public final class SurvieModule implements Module {
         } else {
             d.warn("Sommeil : players_sleeping_percentage vaut " + String.join(", ", wrong) + " au lieu de " + wanted
                     + " (changé par /gamerule ?) : /leqg reload le remet à " + wanted);
+        }
+    }
+
+    /** « Tableau à droite : mis à jour tous les 5 ticks, 9 lignes — … (/hud) » (logique pure, testée). */
+    static String sidebarDiagText(int periodTicks, int lines, int shown, int hiddenCount) {
+        return "Tableau à droite : mis à jour tous les " + TextUtil.count(periodTicks, "tick", "ticks") + ", "
+                + TextUtil.count(lines, "ligne", "lignes") + " — " + boardsText(true, shown, hiddenCount) + " (/hud)";
+    }
+
+    /** « Accueil : première venue (3 lignes) et retour (1 ligne), 70 ticks après la connexion » (logique pure, testée). */
+    static String welcomeDiagText(int firstLines, int backLines, int delayTicks) {
+        return "Accueil : première venue (" + TextUtil.count(firstLines, "ligne", "lignes") + ") et retour ("
+                + TextUtil.count(backLines, "ligne", "lignes") + "), " + TextUtil.count(delayTicks, "tick", "ticks")
+                + " après la connexion";
+    }
+
+    private static @Nullable String objectiveName(Scoreboard main, DisplaySlot slot) {
+        Objective o = main.getObjective(slot);
+        return o == null ? null : o.getName();
+    }
+
+    /**
+     * Ce que le tableau principal affiche (/scoreboard … setdisplay) face aux tableaux LEQG : la liste des joueurs
+     * ({@code list}) et le dessous des pseudos ({@code belowName}) sont recopiés ; à droite de l'écran ({@code right} :
+     * objectifs de « sidebar » et de « sidebar.team.<couleur> »), le tableau LEQG passe devant (logique pure, testée).
+     */
+    static void displaysDiag(Diagnostics d, @Nullable String list, @Nullable String belowName, List<String> right) {
+        List<String> copied = new ArrayList<>();
+        if (list != null) {
+            copied.add("liste des joueurs (« " + list + " »)");
+        }
+        if (belowName != null) {
+            copied.add("sous les pseudos (« " + belowName + " »)");
+        }
+        if (!copied.isEmpty()) {
+            d.ok("Affichages de /scoreboard recopiés dans les tableaux LEQG : " + String.join(" et ", copied));
+        }
+        if (!right.isEmpty()) {
+            int n = right.size();
+            d.info("Le tableau LEQG cache " + TextUtil.plural(n, "l'objectif", "les objectifs") + " "
+                    + String.join(", ", right.stream().map(o -> "« " + o + " »").toList()) + " "
+                    + TextUtil.plural(n, "affiché", "affichés") + " à droite par /scoreboard : un joueur "
+                    + TextUtil.plural(n, "le", "les") + " revoit en masquant le tableau LEQG (/hud), tout le monde avec"
+                    + " tableau.actif: false (survie.yml)");
         }
     }
 

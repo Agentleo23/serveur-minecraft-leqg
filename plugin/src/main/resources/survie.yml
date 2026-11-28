@@ -20,6 +20,8 @@
 mondes: []
 
 # Tableau à droite de l'écran. Chaque joueur peut le masquer (ou le réafficher) avec /hud.
+# Il passe devant un objectif que /scoreboard afficherait à droite ; ce que /scoreboard affiche dans la
+# liste des joueurs (touche Tab) et sous les pseudos reste visible (recopié dans le tableau de chacun).
 tableau:
   actif: true
   # Mise à jour, en ticks (20 ticks = 1 seconde ; de 5 à 100). Seules les lignes qui changent
@@ -29,8 +31,8 @@ tableau:
   # Lignes (15 au plus). Balises :
   #   <x> <y> <z>   position du joueur (en blocs)
   #   <direction>   direction du regard (« Nord », « Nord-est »…), <dir> en abrégé (« N », « NE »…)
-  #   <biome>       nom du biome, traduit par le jeu de chaque joueur (biomes d'un pack de données
-  #                 comme Terralith : leur nom anglais, « Moonlight Grove »)
+  #   <biome>       nom du biome, traduit par le jeu de chaque joueur (un biome ajouté par un pack
+  #                 de données : son nom anglais, tiré de son identifiant)
   #   <jour>        numéro du jour dans le monde (1 = le premier jour)
   #   <en-ligne>    nombre de joueurs connectés, <joueurs> la même chose accordée (« 3 joueurs »)
   lignes:
@@ -46,7 +48,8 @@ tableau:
 
 # En-tête et pied de la liste des joueurs (touche Tab), mis à jour à chaque arrivée et départ.
 # Balises : <en-ligne> (nombre de joueurs connectés), <joueurs> (« 1 joueur », « 3 joueurs »),
-# <max> (nombre de places du serveur).
+# <max> (nombre de places du serveur), <prefixe> (préfixe du chat global de chat.yml, « ! » ;
+# « /g » si chat.yml n'en a pas).
 liste-des-joueurs:
   actif: true
   entete:
@@ -56,7 +59,7 @@ liste-des-joueurs:
   pied:
     - ""
     - "<gray><joueurs> en ligne</gray> <dark_gray>·</dark_gray> <gray>survie entre potes</gray>"
-    - "<gray>/hud : tableau à droite · ! devant un message : tout le monde te lit</gray>"
+    - "<gray>/hud : tableau à droite · <prefixe> devant un message : tout le monde te lit</gray>"
     - ""
 
 # Accueil, quelques secondes après la connexion (après le message de transparence du chat,

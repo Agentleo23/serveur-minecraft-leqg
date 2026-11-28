@@ -47,12 +47,15 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
   donne le temps total (nuits sautées comprises) ; `time add 24000` avance d'un jour. En 26.3, `time query daytime`
   n'existe plus : `time query day` répond « Timeline minecraft:day is at N tick(s) ».
 - Biomes : `World#getBiome(x, y, z)` (y borné à la hauteur du monde) ; `Biome` est une entrée de registre (biomes d'un
-  pack de données compris : `terralith:lush_desert`…) ; `biome.key()` donne la clé.
+  pack de données compris : `<pack>:<nom>`) ; `biome.key()` donne la clé.
 - `Component.translatable(clé, repli)` (Adventure 5) : le client affiche la traduction de sa langue (« Rivière »,
-  « Terres désolées du Nether » en français) ou, s'il ne connaît pas la clé (biome de Terralith), le texte de repli.
+  « Terres désolées du Nether » en français) ou, s'il ne connaît pas la clé (biome d'un pack de données), le texte de
+  repli. Les packs de données du monde de LEQG n'ajoutent aucun biome : le repli n'est vérifié que par les tests
+  JUnit (`BiomeNamesTest`, `SidebarViewTest`).
 - Tableau des scores par joueur (`ScoreboardManager#getNewScoreboard`, `Objective#numberFormat(NumberFormat.blank())`,
-  `Score#customName(Component)`) : rendu correct dans le vrai client ; les équipes du tableau principal n'y sont pas
-  (on les recopie, §4).
+  `Score#customName(Component)`) : rendu correct dans le vrai client ; les équipes du tableau principal n'y sont pas,
+  ni ce qu'il affiche dans la liste des joueurs et sous les pseudos (on recopie tout cela, §4). `Criteria.DUMMY` et
+  les autres constantes de `Criteria` demandent un serveur lancé : les tests JUnit passent un faux critère.
 - `ClickEvent.callback(...)` (Adventure) disponible : texte cliquable sans commande.
 - Le premier démarrage d'un monde prend ~30 s.
 
@@ -146,29 +149,38 @@ Fichiers : `survie/**`, `src/main/resources/survie.yml`, tests `src/test/java/fr
    `<biome>` (traduisible avec repli, `BiomeNames`), `<jour>` (« Jour 1 » au premier jour : temps total de la surface
    / 24000 + 1, aussi dans le Nether et l'End), `<en-ligne>`, `<joueurs>` (« 3 joueurs »). Direction depuis le lacet
    (`Directions` : 0 = sud, 90 = ouest, 180 = nord, 270 = est ; huit secteurs de 45°, abréviations N NE E SE S SO O NO).
-   Mise à jour toutes les `tableau.periode-ticks` (5 à 100, défaut 5 : 4 fois par seconde au plus) ; rien n'est
+   Mise à jour selon `tableau.periode-ticks` (de 5 à 100 ticks, défaut 5 : 4 fois par seconde au plus) ; rien n'est
    renvoyé si l'instantané (position au bloc, secteur, biome, jour, joueurs) n'a pas changé, sinon seulement les lignes
    qui changent. Ne lève jamais d'exception (problème signalé au plus une fois par minute dans `leqg diag survie`).
    Un joueur dont un AUTRE plugin a changé le tableau n'est jamais forcé : son tableau LEQG est oublié et revient quand
    il retrouve le tableau principal dans un monde de survie ; en quittant les mondes de survie, il retrouve le tableau
    principal. Les **équipes du tableau principal** (`/team` : couleurs, préfixes, règles, membres) sont recopiées
    dans chaque tableau (au plus une fois par seconde, seulement ce qui diffère) ; le chat, lui, lit les équipes du
-   tableau principal (`/teammsg` copié aux admins en écoute). Mesuré : 6 bots qui bougent sans arrêt → LEQG ≈ 0,4 %
-   du thread principal.
+   tableau principal (`/teammsg` copié aux admins en écoute). Ce que le tableau principal affiche dans la **liste des
+   joueurs** et **sous les pseudos** (`/scoreboard objectives setdisplay list|below_name`, par exemple un compteur de
+   morts ou la vie) est recopié aussi, à chaque mise à jour et dès la création du tableau (`Sidebars.mirrorDisplays` :
+   objectifs `leqg_liste` et `leqg_sous_pseudo` de critère `dummy`, avec le titre, le rendu nombres ou cœurs, le
+   format des nombres et les scores des joueurs connectés ; seulement ce qui diffère ; retirés quand le tableau
+   principal n'affiche plus rien là). À droite de l'écran, le tableau LEQG passe devant un objectif de `/scoreboard`
+   (`sidebar` ou `sidebar.team.<couleur>`) : `leqg diag survie` le dit (ℹ, avec `/hud` et `tableau.actif: false`).
+   Mesuré : 6 bots qui bougent sans arrêt → LEQG ≈ 0,4 % du thread principal.
 3. **`/hud [on|off]`** : affiche ou masque le tableau du joueur ; choix gardé dans data.yml
    (`modules.survie.tableau-masque` : liste d'UUID). Hors des mondes de survie, le choix est noté.
-4. **Liste des joueurs** (touche Tab) : en-tête et pied de survie.yml (`<en-ligne>`, `<joueurs>`, `<max>`), envoyés à
-   tous à chaque arrivée et départ (au tick suivant), au démarrage et à `leqg reload` ; désactivés → effacés.
+4. **Liste des joueurs** (touche Tab) : en-tête et pied de survie.yml (`<en-ligne>`, `<joueurs>`, `<max>`,
+   `<prefixe>` : préfixe du chat global de chat.yml, « ! », ou « /g » s'il n'y en a pas), envoyés à tous à chaque
+   arrivée et départ (au tick suivant), au démarrage et à `leqg reload` (au tick suivant, une fois chat.yml relu) ;
+   désactivés → effacés.
 5. **Accueil** : `accueil.delai-ticks` (70) après la connexion, donc après la transparence du chat (40) : la toute
    première fois (`!hasPlayedBefore()`) les lignes `premiere-venue` (proximité, `<prefixe>`, talkie-walkie, `/hud`),
-   sinon `retour` (« Bon retour au QG »). Balises `<joueur>`, `<prefixe>` (chat.yml, « ! »), `<rayon>` (48).
+   sinon `retour` (« Bon retour au QG »). Balises `<joueur>`, `<prefixe>` (chat.yml, « ! », ou « /g »), `<rayon>` (48).
 6. **Sommeil** : `sommeil.pourcentage` (défaut 33 : 1 dormeur jusqu'à 3 joueurs, 2 de 4 à 6 ; -1 = ne pas y toucher)
    posé sur chaque monde de survie (gamerule `players_sleeping_percentage`) au démarrage, à chaque `leqg reload` et au
    chargement d'un monde de survie, s'il a changé (une ligne dans la console par monde) ; `leqg diag survie` le
    vérifie (⚠ si un `/gamerule` l'a changé : `leqg reload` le remet).
 7. PvP et `doInsomnia` (phantoms) ne sont jamais touchés (Minecraft de base).
-8. `leqg diag survie` : mondes de survie, tableau (période, lignes, joueurs qui le voient / l'ont masqué), liste des
-   joueurs, accueil, sommeil par monde, avertissements de survie.yml. `leqg info` : mondes de survie, point
+8. `leqg diag survie` : mondes de survie, tableau (« mis à jour tous les 5 ticks », lignes, joueurs qui le voient /
+   l'ont masqué), affichages de `/scoreboard` recopiés ou cachés, liste des joueurs, accueil (« 70 ticks après la
+   connexion » ; nombres accordés par `TextUtil`), sommeil par monde, avertissements de survie.yml. `leqg info` : mondes de survie, point
    d'apparition du monde principal (« Spawn : world X Y Z », lu aussi par les bancs), sommeil, tableaux.
 
 ## 5. Module CHAT (`fr.leqg.social`, hors `voice`) — chat de proximité, écoute, filtre, mute
@@ -177,7 +189,7 @@ Fichiers : `social/*.java`, `src/main/resources/chat.yml`, tests `src/test/java/
 
 1. **Chat de proximité** (`AsyncChatEvent`, Paper) : par défaut, un message n'est vu que par les joueurs du même monde
    à ≤ `rayon` blocs (défaut 48) + la console. Positions via un instantané mis à jour sur le thread principal
-   (toutes les 5 ticks). Si personne n'entend : « Personne ne t'entend… (commence par ! pour parler à tout le monde) ».
+   (tous les 5 ticks). Si personne n'entend : « Personne ne t'entend… (commence par ! pour parler à tout le monde) ».
    **Global** : message commençant par `!` (configurable) ou `/g <message>` (alias `/global`, `/crier`).
    Format via `event.renderer(...)` : `[Proche]` / `[Global]` + nom + message (couleurs sobres).
 2. **Écoute admin** : les joueurs en mode écoute (`plugin.spy()`) reçoivent AUSSI les messages hors de portée, avec un
@@ -186,7 +198,7 @@ Fichiers : `social/*.java`, `src/main/resources/chat.yml`, tests `src/test/java/
    (`PlayerCommandPreprocessEvent`, lecture seule ; équipe lue sur le tableau principal) ; `/me` est filtré et bloqué
    si le joueur est muet, mais pas copié (`chat.yml` > `commandes-privees`).
 3. **`/ecoute`** (permission `leqg.ecoute`) : `/ecoute` bascule tout le serveur ↔ désactivé ; `/ecoute <joueur>` = cible ;
-   `/ecoute off`. Indicateur en action bar (vérifié toutes les 5 ticks, rafraîchi toutes les `periode-ticks`) :
+   `/ecoute off`. Indicateur en action bar (vérifié tous les 5 ticks, rafraîchi selon `periode-ticks`) :
    « 🎧 Écoute : tout le serveur » + « 🎙 Pseudo1, Pseudo2 » (joueurs qui parlent au micro). La confirmation ne promet le
    vocal qu'à un admin qui l'entend (`ChatModule.spyVoice`).
 4. **Filtre d'insultes** (liste éditable de mots/expressions FR courants, sans faux positifs évidents) : normalisation
@@ -209,7 +221,7 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 1. `VoiceModule` ne référence aucune classe `de.maxhenkel.*` dans ses champs/signatures. Si le plugin `voicechat` est
    chargé : `BukkitVoicechatService` → `registerPlugin(new LeqgVoicechatPlugin(...))` (id "leqg"). Sinon : log
    « Simple Voice Chat absent : radio et écoute vocale désactivées » ; la radio existe quand même mais ne transmet rien.
-2. **Instantané** (thread principal, toutes les ~4 ticks) : monde, position, état radio de chaque joueur.
+2. **Instantané** (thread principal, tous les ~4 ticks) : monde, position, état radio de chaque joueur.
 3. **`MicrophonePacketEvent`** (thread réseau SVC) : émetteur muet → annulé ; écoute admin (son statique aux admins
    qui n'entendent pas déjà l'émetteur) ; **radio** : l'émetteur TIENT une radio allumée sur F → envoi aux autres
    radios allumées sur F (même monde si `inter-dimension: false`), avec l'effet radio (décodage Opus, passe-bande

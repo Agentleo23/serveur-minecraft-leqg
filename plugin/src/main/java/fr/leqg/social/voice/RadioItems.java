@@ -33,7 +33,7 @@ public final class RadioItems {
     }
 
     /**
-     * Comme {@link #read} mais réservé à la boucle de l'instantané (toutes les 4 ticks, tout l'inventaire de
+     * Comme {@link #read} mais réservé à la boucle de l'instantané (tous les 4 ticks, tout l'inventaire de
      * chaque joueur) : on ne lit le PDC que des objets du bon matériau (le matériau configuré, ou l'éclat d'écho
      * par défaut pour les radios fabriquées avant un changement de config).
      */
