@@ -148,12 +148,13 @@ Le Nether et l'End restent ceux de Minecraft.
    - `Dungeons and Taverns v6.2.0.zip`
    - `t_and_t-datapack-26.3.zip`
    - `tectonic-datapack-3.0.29.zip`
-6. **Facultatif : la graine du monde.** La graine est le code qui décide de la forme du monde. Sans rien faire,
-   Minecraft en tire une au hasard : c'est très bien. Si tu préfères la graine utilisée pour les tests
-   (`leqg-survie`) : onglet **Fichiers** → `server.properties` → ouvre-le pour le modifier, trouve la ligne
-   `level-seed=` et complète-la :
+6. **Facultatif, conseillé : la graine du monde.** La graine est le code qui décide de la forme du monde. Sans rien
+   faire, Minecraft en tire une au hasard (le point d'apparition peut alors tomber loin de tout village, voire sur
+   une petite île). La graine testée avec ces trois datapacks, `leqg`, fait démarrer dans une savane, sur la terre
+   ferme, avec un village à 150 blocs, une taverne à 220 blocs et la mer à 70 blocs. Pour la prendre : onglet
+   **Fichiers** → `server.properties` → ouvre-le pour le modifier, trouve la ligne `level-seed=` et complète-la :
    ```
-   level-seed=leqg-survie
+   level-seed=leqg
    ```
    Enregistre. Complète bien la ligne qui existe déjà, n'en ajoute pas une deuxième : Minecraft n'en lirait qu'une.
    Le § 9 vérifie que la graine a été prise. Aucune graine ne garantit un beau point d'apparition : si le début du
@@ -318,7 +319,7 @@ Avant le § 9, vérifie une dernière fois, dans l'onglet **Fichiers** :
 - `plugins` contient `LEQG.jar` et les quatre plugins (§ 4 et § 5) ;
 - ton port du vocal est dans `plugins/voicechat/voicechat-server.properties` et ton port de carte dans
   `plugins/squaremap/config.yml` (§ 6) ;
-- `server.properties` a les valeurs du § 7 (et `level-seed=leqg-survie` si tu as choisi la graine au § 3).
+- `server.properties` a les valeurs du § 7 (et `level-seed=leqg` si tu as choisi la graine au § 3).
 
 C'est le démarrage suivant qui crée le monde pour de bon : si un datapack manque à ce moment-là, il faudra
 recommencer le monde.
@@ -365,7 +366,7 @@ recommencer le monde.
    `file/t_and_t-datapack-26.3.zip` et `file/tectonic-datapack-3.0.29.zip`), en plus de `vanilla` et `paper`.
 5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.0.0) », et la dernière ligne donne la date du
    pack (« Pack serveur : construit le … »).
-6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [-2036389376]`. Sans graine choisie,
+6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [3318095]`. Sans graine choisie,
    n'importe quel nombre est normal.
 7. Rouvre `server.properties` (onglet **Fichiers**) : tes valeurs du § 7 doivent y être encore, surtout
    `spawn-protection=0` et `white-list=true`. Si une valeur a changé, c'est le panneau qui gère ce réglage : mets la

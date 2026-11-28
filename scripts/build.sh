@@ -16,7 +16,7 @@ leqg_require mvn "Installe Maven 3.9+ (https://maven.apache.org)."
 
 echo "▶ Construction du plugin LEQG avec $(java -version 2>&1 | grep -m1 'version')"
 cd "$LEQG_ROOT/plugin"
-mvn -B -q package "$@"
+mvn -B -q clean package "$@"   # clean : jamais de classes ni de fichiers d'une ancienne version dans le jar
 
 jar="$(ls -1 target/LEQG-*.jar 2>/dev/null | grep -v -E -- '-(sources|javadoc)\.jar$' | head -n 1 || true)"
 if [ -z "$jar" ]; then
