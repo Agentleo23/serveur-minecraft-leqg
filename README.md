@@ -1,7 +1,7 @@
 # LEQG — « La Brume »
 
 Serveur Minecraft de la communauté **LEQG** : une survie en coopération pour 5-6 joueurs (solo possible),
-en 4 à 6 semaines, jusqu'au Dragon de l'End.
+en 4 à 5 semaines, jusqu'au Dragon de l'End.
 
 Le monde est recouvert par la **Brume**. Au centre du **Sanctuaire**, le **Cœur** demande des offrandes
 qu'on remplit ensemble. Chaque offrande rapporte des **Lueurs**, et chaque Lueur libère un chunk de plus.

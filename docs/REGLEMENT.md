@@ -1,6 +1,6 @@
 # 📜 Règlement du serveur LEQG — « La Brume »
 
-Bienvenue, Éveillé·e ! Le serveur est fait pour jouer **ensemble** et passer de bons moments.
+Bienvenue parmi les Éveillés ! Le serveur est fait pour jouer **ensemble** et passer de bons moments.
 Quelques règles simples pour que ça reste cool pour tout le monde :
 
 ## 1. Respect avant tout
