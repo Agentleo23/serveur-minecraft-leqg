@@ -141,9 +141,9 @@ corvée : quantités modestes et variées, mises en commun, ajustées au nombre 
   après la remise). Après la victoire et pendant une remise à zéro, `QuestManager.lueursReward` donne 0 Lueur.
   Les réponses en lecture seule le disent : en mode sécurité, `leqg info`, `leqg diag partie`, `leqg lueurs` et
   `leqg cout` (sans valeur) précisent que leurs chiffres sont des valeurs par défaut, et la console ne donne pas de
-  chapitre au démarrage ; pendant une remise à zéro en attente, `leqg info`, `leqg diag partie` et `leqg lueurs` que
-  ce sont déjà ceux de la nouvelle partie (`leqg cout` : la remise à zéro garde le multiplicateur et les joueurs
-  actifs).
+  chapitre au démarrage ; pendant une remise à zéro en attente, `leqg info`, `leqg brume info`, `leqg diag partie` et
+  `leqg lueurs` que ce sont déjà ceux de la nouvelle partie (`leqg cout` : la remise à zéro garde le multiplicateur et
+  les joueurs actifs).
   Nether : une partie neuve qui trouve une bordure centrée en 0, 0 et plus petite que celle de Minecraft la reprend
   (`bordure-posee: true`).
 - `Msg.RESET_REFUSED` : la réponse commune de toute sous-commande `/leqg` refusée entre « leqg reset confirmer » et
@@ -250,9 +250,9 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    dans l'End (`ProgressionModule.victoryHeroes` ; liste vide, cas de `/leqg victoire` sans offrande ni joueur dans
    l'End : joueurs connectés ; sans eux, aucun nom, sans ligne « Héros de Valbrume », Hall « Valbrume est libérée de
    la Brume », réponse et console « personne n'a fait d'offrande et aucun joueur n'est en jeu (les spectateurs ne
-   comptent pas) », récit `victoire.messages-sans-heros` de `chapitres.yml` (ou `victoire.messages` s'il est absent
-   ou vide), où Elya ne parle pas de noms gravés ; l'accueil d'après la victoire et l'épilogue du journal n'en parlent
-   pas non plus). Un spectateur ne compte jamais : ni dans l'End (ni gravé, ni gerbe
+   comptent pas) », récit `reglages.victoire.messages-sans-heros` de `chapitres.yml` (ou `reglages.victoire.messages`
+   s'il est absent ou vide), où Elya ne parle pas de noms gravés ; l'accueil d'après la victoire et l'épilogue du
+   journal n'en parlent pas non plus). Un spectateur ne compte jamais : ni dans l'End (ni gravé, ni gerbe
    de fusées, ni retour attendu pour le feu d'artifice du Sanctuaire), ni parmi les connectés ; celui qui a fait des
    offrandes reste un héros. `state.setHeroes`, `state.setVictory(true)`, `brume().setEnabled(false)`,
    `VictoryEvent`, titres, feux d'artifice au Sanctuaire pour les joueurs présents, Hall des héros (`TextDisplay` au
