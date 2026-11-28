@@ -28,7 +28,8 @@ import java.util.UUID;
  * Effets de libération d'un chunk (écoute {@link ChunkUnlockEvent}) : annonce à tous, sons, éclat de lumière et
  * brume qui se dissipe au centre du chunk pour les joueurs proches, rafraîchissement du HUD et des cartes.
  *
- * <p>Les libérations d'un même tick sont regroupées (ex. /leqg brume liberer 3 → une seule annonce).</p>
+ * <p>Les libérations d'un même tick sont regroupées (ex. /leqg brume liberer 3 → une seule annonce). Si
+ * « leqg reset confirmer » passe avant l'annonce (tick suivant), plus rien n'est raconté ni joué.</p>
  */
 final class UnlockEffects implements Listener {
 
@@ -69,9 +70,14 @@ final class UnlockEffects implements Listener {
         module.map().refreshAll();
         module.refreshHud();
 
-        List<Pending> shown = batch.stream().filter(b -> b.cause() != ChunkUnlockEvent.Cause.START).toList();
+        boolean reset = plugin.state().isResetPending();
+        List<Pending> shown = batch.stream().filter(b -> staged(b.cause(), reset)).toList();
         if (shown.isEmpty()) {
-            return; // zone de départ du Sanctuaire : pas de mise en scène
+            if (reset) {
+                module.debug(() -> "Libération juste avant « leqg reset confirmer » (" + batch.size()
+                        + (batch.size() >= 2 ? " chunks" : " chunk") + ") : ni annonce ni effet");
+            }
+            return; // zone de départ du Sanctuaire, ou partie remise à zéro entre-temps : pas de mise en scène
         }
         BrumeConfig cfg = module.cfg();
         if (cfg.announceUnlocks) {
@@ -92,6 +98,15 @@ final class UnlockEffects implements Listener {
             }
             playBurst(w, b.cx(), b.cz());
         }
+    }
+
+    /**
+     * Une libération est-elle mise en scène (annonce, sons, éclat de lumière) au tick suivant ? Pas la zone de départ
+     * du Sanctuaire, et plus rien si « leqg reset confirmer » est passé entre-temps (SPEC §3) : l'annonce parlerait
+     * de l'ancienne partie après celle de la remise à zéro. Logique pure, testée.
+     */
+    static boolean staged(ChunkUnlockEvent.Cause cause, boolean resetPending) {
+        return cause != ChunkUnlockEvent.Cause.START && !resetPending;
     }
 
     private void announce(List<Pending> shown) {
@@ -150,8 +165,8 @@ final class UnlockEffects implements Listener {
 
             @Override
             public void run() {
-                if (step > 16) {
-                    cancel(); // retirée de « animations » au prochain nettoyage
+                if (step > 16 || plugin.state().isResetPending()) {
+                    cancel(); // retirée de « animations » au prochain nettoyage (remise à zéro : l'éclat s'éteint)
                     return;
                 }
                 for (Player v : viewers) {
