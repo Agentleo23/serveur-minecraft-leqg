@@ -344,6 +344,22 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   `python3 tools/dev/robustesse-jfr.py charge.jfr` pour la part de LEQG par point d'entrée. La machine de test est
   partagée : les TPS mesurés ici sont pessimistes.
 
+## Répétition avec la vraie image Docker (pack servi en local)
+
+Pour essayer un pack pas encore publié avec l'image de production : `server/docker-compose.yml` plus une surcharge
+de test (autres ports publiés, `ONLINE_MODE=FALSE` et ViaVersion/ViaBackwards pour les bots, proxy de la machine),
+avec `GENERIC_PACK` qui vise un serveur http local (`python3 -m http.server`) au lieu de GitHub. Les commandes
+d'admin passent par `docker exec leqg-minecraft rcon-cli "…"`, comme dans le Web SSH.
+
+- **Après avoir copié un nouveau pack dans le dossier servi, faire `touch` sur le fichier.** L'image ne le
+  télécharge qu'avec « If-Modified-Since » (date du pack déjà dans `/data/packs/`) : le serveur de Python répond 304
+  si le fichier servi n'est pas plus récent, et l'image garde l'ancien pack sans rien dire (le journal n'a que
+  « Checking if generic packs are up to date », pas « Generic pack(s) are out of date. Re-applying… »). GitHub
+  (raw) répond 200 pour toute date passée : la production n'est pas concernée.
+- Vérifier ensuite le pack vraiment installé : `docker exec leqg-minecraft sha1sum /data/packs/*.zip` doit donner
+  le SHA-1 du zip servi (`sha1sum`), et `docker exec leqg-minecraft head -4 /data/leqg-pack.txt` sa ligne « Pack
+  construit le … ».
+
 ## Avec un vrai client Minecraft 26.3 (Fabric + Simple Voice Chat)
 
 Le vrai jeu tourne sur la machine de test, sans écran ni carte graphique : rendu Vulkan logiciel (lavapipe) dans un

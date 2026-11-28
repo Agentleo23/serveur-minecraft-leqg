@@ -228,7 +228,10 @@ Ils sont dans `plugins/LEQG/` sur le serveur. Après une modification : `leqg re
   apporte une nouvelle version, il est remplacé au démarrage (une ligne dans la console) et l'ancien est gardé dans
   `plugins/LEQG/anciens/` (par exemple `anciens/chat-20261128-140512.yml`). **Un fichier que tu modifies n'est plus
   jamais mis à jour automatiquement** : le plugin pose sa propre version à côté, dans `plugins/LEQG/modeles/` (même
-  nom), pour que tu puisses comparer. `leqg diag config` le dit : ℹ « modifié par toi » tant que le plugin n'a rien
+  nom), pour que tu puisses comparer. Dans le Web SSH, par exemple pour `chat.yml` :
+  `diff /data/plugins/LEQG/chat.yml /data/plugins/LEQG/modeles/chat.yml` ; les lignes qui commencent par « < »
+  sont les tiennes, celles qui commencent par « > » celles du plugin (ou ouvre les deux fichiers dans le
+  gestionnaire de fichiers du tableau de bord). `leqg diag config` le dit : ℹ « modifié par toi » tant que le plugin n'a rien
   de neuf pour ce fichier, ⚠ « version plus récente » après une mise à jour qui le change (et ⚠ « diffère de la
   version de ce plugin » pour un fichier que tu avais modifié avant cette version de LEQG). Pour adopter la
   nouvelle version : supprime ton fichier (ou remplace-le par le modèle), tape `leqg reload`, puis refais tes

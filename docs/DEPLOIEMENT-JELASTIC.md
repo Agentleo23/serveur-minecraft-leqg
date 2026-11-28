@@ -348,7 +348,9 @@ Le serveur installe **tout seul** la dernière version publiée du pack à chaqu
    (`head -4 /data/leqg-pack.txt`).
    Compare-la avec la date du dernier commit du pack sur GitHub : dans le dossier `dist` de la branche par défaut, la
    ligne de `leqg-server-pack.zip` montre son dernier commit (« Pack serveur reconstruit … » ou « Publication des
-   packs … ») et sa date. Le pack est construit juste avant ce commit : les deux dates sont proches.
+   packs … ») et sa date. Le pack est construit juste avant ce commit : les deux dates sont proches. **Seule la date
+   compte** : les deux numéros de commit sont normalement **différents**, et c'est normal (la ligne du serveur donne
+   le commit à partir duquel le pack a été construit, celui d'avant le commit qui l'a enregistré dans `dist`).
    - Date nettement plus ancienne : le serveur a encore l'ancien pack (cache de GitHub). Attends 5 minutes et
      redémarre de nouveau.
    - « avec des modifications non commitées » : le pack a été construit avec des fichiers qui ne sont pas sur GitHub.
@@ -367,7 +369,14 @@ Bon à savoir :
 - Un fichier **que tu as modifié** n'est jamais touché : si la mise à jour en apporte une autre version, la console
   et `leqg diag` affichent ⚠ « chat.yml : tu l'as modifié, donc le plugin n'y touche pas, mais il en apporte une
   version plus récente (modèle : plugins/LEQG/modeles/chat.yml) ». **Que faire d'un ⚠** : compare ton fichier avec
-  le modèle ; pour adopter la nouvelle version, supprime ton fichier (ou remplace-le par le modèle), tape
+  le modèle, dans le Web SSH (avec le nom du fichier du ⚠) :
+  ```
+  diff /data/plugins/LEQG/chat.yml /data/plugins/LEQG/modeles/chat.yml
+  ```
+  Les lignes qui commencent par « < » sont celles de ton fichier, celles qui commencent par « > » celles de la
+  nouvelle version (les lignes comme « 21c21 » ou « --- » disent seulement où). Tu peux aussi ouvrir les deux
+  fichiers dans le gestionnaire de fichiers du tableau de bord (bouton **Config** du conteneur → dossier
+  `/data/plugins/LEQG`). Pour adopter la nouvelle version, supprime ton fichier (ou remplace-le par le modèle), tape
   `rcon-cli "leqg reload"`, puis refais tes propres changements dans le nouveau fichier et retape
   `rcon-cli "leqg reload"` : le ⚠ disparaît. Détails : [guide de l'admin, § 5](ADMIN.md#5-les-fichiers-de-configuration).
 - Forcer la réinstallation du pack : ajouter `FORCE_GENERIC_PACK_UPDATE=TRUE`, redémarrer, puis retirer la variable.
