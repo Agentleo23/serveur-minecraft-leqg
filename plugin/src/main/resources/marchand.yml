@@ -256,6 +256,21 @@ offres:
     donne: "MOSS_BLOCK x4"
     prix: ["EMERALD x1"]
     biomes-origine: [lush_caves]
+  # le Cœur en demande au chapitre 3 : on n'en trouve que dans les grottes de spéléothèmes
+  stalactites:
+    chapitre-min: 3
+    poids: 3
+    stock: 3
+    donne: "POINTED_DRIPSTONE x4"
+    prix: ["EMERALD x1"]
+    biomes-origine: [dripstone_caves]
+  # les géodes d'améthyste sont rares sous un petit territoire (et la longue-vue en demande un éclat)
+  eclats-amethyste:
+    chapitre-min: 3
+    poids: 4
+    stock: 3
+    donne: "AMETHYST_SHARD x4"
+    prix: ["EMERALD x1", "COAL x8"]
 
   # ─── Blocs ────────────────────────────────────────────────────
   sable:
@@ -319,6 +334,13 @@ offres:
     stock: 3
     donne: "EXPERIENCE_BOTTLE x4"
     prix: ["IRON_INGOT x6"]
+  # pas de vaches près du Sanctuaire ? du cuir pour les livres (bibliothèques, enchantements, quêtes)
+  cuir:
+    chapitre-min: 2
+    poids: 4
+    stock: 3
+    donne: "LEATHER x4"
+    prix: ["EMERALD x1"]
   laisses:
     chapitre-min: 2
     poids: 3
@@ -389,6 +411,35 @@ offres:
     stock: 1
     donne: "GHAST_TEAR x1"
     prix: ["EMERALD x6"]
+  # forêts et deltas des Terres Brûlées : la bordure du Nether ne les contient pas toujours
+  tiges-carmin:
+    chapitre-min: 4
+    poids: 2
+    stock: 2
+    donne: "CRIMSON_STEM x8"
+    prix: ["EMERALD x1", "QUARTZ x4"]
+    biomes-origine: [crimson_forest]
+  tiges-biscornues:
+    chapitre-min: 4
+    poids: 2
+    stock: 2
+    donne: "WARPED_STEM x8"
+    prix: ["EMERALD x1", "QUARTZ x4"]
+    biomes-origine: [warped_forest]
+  champilampes:
+    chapitre-min: 4
+    poids: 2
+    stock: 2
+    donne: "SHROOMLIGHT x2"
+    prix: ["EMERALD x1", "GOLD_INGOT x2"]
+    biomes-origine: [crimson_forest, warped_forest]
+  basalte:
+    chapitre-min: 4
+    poids: 2
+    stock: 2
+    donne: "BASALT x16"
+    prix: ["EMERALD x1"]
+    biomes-origine: [basalt_deltas, soul_sand_valley]
   livre-protection:
     chapitre-min: 4
     poids: 3

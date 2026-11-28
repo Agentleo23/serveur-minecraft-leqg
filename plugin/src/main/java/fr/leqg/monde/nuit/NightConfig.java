@@ -1,5 +1,6 @@
 package fr.leqg.monde.nuit;
 
+import fr.leqg.monde.util.Checked;
 import fr.leqg.monde.util.Yaml;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -36,16 +37,18 @@ public record NightConfig(boolean enabled, int minChapter, double probability, d
         if (rewards.isEmpty()) {
             rewards.put(1, 2);
         }
-        return new NightConfig(Yaml.bool(m, "active", true),
-                Math.max(1, Yaml.integer(m, "chapitre-min", 2)), p,
-                Math.max(0, Yaml.dbl(m, "bonus-vie", 0.5)),
-                Math.max(1, Yaml.dbl(m, "multiplicateur-butin", 2.0)),
-                Math.max(1, Yaml.dbl(m, "multiplicateur-xp", 2.0)),
-                Math.max(1, Yaml.integer(m, "objectif-monstres", 20)),
-                Yaml.bool(m, "adapter-objectif", true),
+        Checked c = new Checked("evenements.yml", warn);
+        String s = "nuit-de-brume.";
+        return new NightConfig(c.bool(m, s + "active", true),
+                c.integer(m, s + "chapitre-min", 2, 1, 99), p,
+                c.number(m, s + "bonus-vie", 0.5, 0, 100),
+                c.number(m, s + "multiplicateur-butin", 2.0, 1, 100),
+                c.number(m, s + "multiplicateur-xp", 2.0, 1, 100),
+                c.integer(m, s + "objectif-monstres", 20, 1, 100_000),
+                c.bool(m, s + "adapter-objectif", true),
                 rewards,
-                Yaml.bool(m, "empecher-sommeil", true),
-                Yaml.bool(m, "ambiance", true));
+                c.bool(m, s + "empecher-sommeil", true),
+                c.bool(m, s + "ambiance", true));
     }
 
     /** Lueurs offertes à l'aube si l'objectif est atteint, selon le chapitre. */

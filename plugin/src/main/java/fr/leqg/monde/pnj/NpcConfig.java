@@ -1,6 +1,7 @@
 package fr.leqg.monde.pnj;
 
 import fr.leqg.monde.util.ChapterLines;
+import fr.leqg.monde.util.Checked;
 import fr.leqg.monde.util.Yaml;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -100,7 +101,7 @@ public final class NpcConfig {
                     warn.accept("pnj.yml : gardien « " + id + " » inconnu (attendus : " + String.join(", ", IDS) + ")");
                     continue;
                 }
-                npcs.put(key, parseNpc(key, Yaml.map(g.get(id))));
+                npcs.put(key, parseNpc(key, Yaml.map(g.get(id)), new Checked("pnj.yml", warn)));
             }
         }
         ConfigurationSection dg = defaults == null || defaults == root ? null : defaults.getConfigurationSection("gardiens");
@@ -109,7 +110,7 @@ public final class NpcConfig {
                 Map<String, Object> original = dg == null ? Map.of() : Yaml.map(dg.get(id));
                 warn.accept("pnj.yml : gardien « " + id + " » absent — "
                         + (original.isEmpty() ? "valeurs minimales utilisées" : "définition d'origine utilisée"));
-                npcs.put(id, parseNpc(id, original));
+                npcs.put(id, parseNpc(id, original, new Checked("pnj.yml", warn)));
             }
         }
 
@@ -125,17 +126,29 @@ public final class NpcConfig {
         }
         victory.addAll(parseReactions(r.get("victoire"), warn));
 
+        Checked c = new Checked("pnj.yml", warn);
         return new NpcConfig(type,
-                Math.max(5, Yaml.integer(s, "delai-repliques", 30)),
-                Yaml.bool(s, "regarder-joueurs", true),
-                Math.max(1, Yaml.dbl(s, "distance-regard", 6.0)),
-                Math.max(2, Yaml.dbl(s, "distance-don", 6.0)),
-                Math.max(1, Yaml.integer(s, "duree-options-minutes", 10)),
-                Math.max(0, Yaml.integer(s, "delai-reactions", 140)),
+                c.integer(s, "reglages.delai-repliques", 30, 5, 1200),
+                c.bool(s, "reglages.regarder-joueurs", true),
+                c.number(s, "reglages.distance-regard", 6.0, 1, 64),
+                c.number(s, "reglages.distance-don", 6.0, 2, 64),
+                c.integer(s, "reglages.duree-options-minutes", 10, 1, 1440),
+                c.integer(s, "reglages.delai-reactions", 50, 0, 1200),
                 Collections.unmodifiableMap(npcs), chap, List.copyOf(victory));
     }
 
-    private static NpcDef parseNpc(String id, Map<String, Object> m) {
+    /** Couleur « #rrggbb » ; une couleur illisible est signalée et remplacée par {@code def}. */
+    private static String color(Map<String, Object> m, String path, String def, Checked c) {
+        String key = path.substring(path.lastIndexOf('.') + 1);
+        String v = Yaml.str(m, key, def).trim();
+        if (net.kyori.adventure.text.format.TextColor.fromHexString(v) == null) {
+            c.warnValue(path, v, "n'est pas une couleur (format #rrggbb, ex. #c9a7ff) : " + def + " utilisée");
+            return def;
+        }
+        return v;
+    }
+
+    private static NpcDef parseNpc(String id, Map<String, Object> m, Checked c) {
         Map<String, Object> app = Yaml.map(m.get("apparence"));
         Map<String, Worn> eq = new LinkedHashMap<>();
         for (Map.Entry<String, Object> e : Yaml.map(m.get("equipement")).entrySet()) {
@@ -148,9 +161,9 @@ public final class NpcConfig {
         return new NpcDef(id,
                 Yaml.str(m, "nom", defaultName(id)),
                 Yaml.str(m, "titre", ""),
-                Yaml.str(m, "couleur", "#ffffff"),
-                Yaml.str(m, "couleur-texte", "#f2f2f2"),
-                Math.max(1, Yaml.integer(m, "chapitre-min", id.equals(FORGERON) || id.equals(MARCHAND) ? 2 : 1)),
+                color(m, "gardiens." + id + ".couleur", "#ffffff", c),
+                color(m, "gardiens." + id + ".couleur-texte", "#f2f2f2", c),
+                c.integer(m, "gardiens." + id + ".chapitre-min", id.equals(FORGERON) || id.equals(MARCHAND) ? 2 : 1, 1, 99),
                 new Appearance(Yaml.str(app, "texture", ""), Yaml.str(app, "modele", "wide"),
                         Yaml.str(app, "pseudo", "")),
                 eq,

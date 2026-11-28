@@ -165,4 +165,108 @@ class ChapitresYmlTest {
         assertTrue(yml.getInt("reglages.offrandes.relances-par-offrande") >= 1);
         assertFalse(yml.getStringList("reglages.victoire.messages").isEmpty());
     }
+
+    // ── Récit des grands moments : chapitres.yml (récit) + pnj.yml (réactions des Gardiens) ──
+
+    /** Début de ligne d'un Gardien qui parle : « <#couleur><b>Nom</b></#couleur> ». */
+    private static final java.util.regex.Pattern SPEAKER = java.util.regex.Pattern.compile("^<(#[0-9a-fA-F]{6})><b>([^<]+)</b>");
+
+    private static YamlConfiguration pnj() throws Exception {
+        try (var in = ChapitresYmlTest.class.getClassLoader().getResourceAsStream("pnj.yml")) {
+            assertNotNull(in, "pnj.yml présent dans les ressources");
+            YamlConfiguration p = new YamlConfiguration();
+            p.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+            return p;
+        }
+    }
+
+    /** Toutes les lignes de récit de chapitres.yml (intros, annonces des rites, victoire). */
+    private static List<String> narrationLines() {
+        List<String> all = new java.util.ArrayList<>(yml.getStringList("reglages.victoire.messages"));
+        for (int n = 1; n <= 5; n++) {
+            all.addAll(yml.getStringList("chapitres." + n + ".intro"));
+            all.addAll(yml.getStringList("chapitres." + n + ".rite.annonce"));
+        }
+        return all;
+    }
+
+    /** Gardien (id de pnj.yml) qui parle dans cette ligne de chapitres.yml, ou null (ligne de récit). */
+    private static String speaker(String line, YamlConfiguration p) {
+        var m = SPEAKER.matcher(line);
+        if (!m.find()) {
+            return null;
+        }
+        for (String id : p.getConfigurationSection("gardiens").getKeys(false)) {
+            if (m.group(2).equals(p.getString("gardiens." + id + ".nom"))) {
+                return id;
+            }
+        }
+        return "inconnu:" + m.group(2);
+    }
+
+    @Test
+    void gardiensSpeakWithTheirInGameNameAndColours() throws Exception {
+        YamlConfiguration p = pnj();
+        for (String line : narrationLines()) {
+            boolean dialogue = line.contains("<dark_gray>»</dark_gray>");
+            String id = speaker(line, p);
+            assertEquals(dialogue, id != null, "réplique sans Gardien reconnu (ou Gardien sans « » ») : " + line);
+            if (id == null) {
+                continue;
+            }
+            assertFalse(id.startsWith("inconnu:"), "Gardien inconnu de pnj.yml : " + line);
+            String g = "gardiens." + id + ".";
+            String color = p.getString(g + "couleur").toLowerCase(Locale.ROOT);
+            String text = p.getString(g + "couleur-texte").toLowerCase(Locale.ROOT);
+            String expected = "<" + color + "><b>" + p.getString(g + "nom") + "</b></" + color + "> <dark_gray>»</dark_gray> <" + text + ">";
+            assertTrue(line.toLowerCase(Locale.ROOT).startsWith(expected.toLowerCase(Locale.ROOT)),
+                    "même nom et mêmes couleurs que dans le jeu (pnj.yml) : attendu « " + expected + "… » dans " + line);
+            assertTrue(line.toLowerCase(Locale.ROOT).endsWith("</" + text + ">"), "texte à la couleur du Gardien : " + line);
+        }
+        // anciennes présentations (« Elya l'Oracle », autres couleurs) : plus jamais
+        for (String line : narrationLines()) {
+            for (String old : List.of("Elya l'Oracle</", "Bram le Forgeron</", "Sila l'Éclaireuse</", "#c9b6ff", "#f2a65a", "#ffb3c7", "#7fd1b9")) {
+                assertFalse(line.contains(old), "ancienne présentation « " + old + " » : " + line);
+            }
+        }
+    }
+
+    /** Gardiens qui parlent dans une liste de réactions de pnj.yml. */
+    private static List<String> reactionSpeakers(List<Map<?, ?>> reactions) {
+        List<String> out = new java.util.ArrayList<>();
+        for (Map<?, ?> r : reactions) {
+            if (r.get("pnj") != null) {
+                out.add(String.valueOf(r.get("pnj")));
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void eachGardienSpeaksOncePerChapterChangeAndVictory() throws Exception {
+        YamlConfiguration p = pnj();
+        for (int n = 2; n <= 5; n++) {
+            List<String> speakers = new java.util.ArrayList<>();
+            for (String line : yml.getStringList("chapitres." + n + ".intro")) {
+                String id = speaker(line, p);
+                if (id != null) {
+                    speakers.add(id);
+                }
+            }
+            assertEquals(1, speakers.size(), "ch. " + n + " : Elya et elle seule raconte l'intro : " + speakers);
+            speakers.addAll(reactionSpeakers(p.getMapList("reactions.chapitre." + n)));
+            assertEquals(new HashSet<>(speakers).size(), speakers.size(), "ch. " + n + " : un Gardien parle deux fois : " + speakers);
+            assertTrue(speakers.size() >= 2, "ch. " + n + " : au moins un Gardien réagit : " + speakers);
+        }
+        List<String> victory = new java.util.ArrayList<>();
+        for (String line : yml.getStringList("reglages.victoire.messages")) {
+            String id = speaker(line, p);
+            if (id != null) {
+                victory.add(id);
+            }
+        }
+        victory.addAll(reactionSpeakers(p.getMapList("reactions.victoire")));
+        assertEquals(new HashSet<>(victory).size(), victory.size(), "victoire : un Gardien parle deux fois : " + victory);
+        assertTrue(victory.containsAll(List.of("oracle", "eclaireuse", "forgeron", "marchand")), "victoire : tous les Gardiens : " + victory);
+    }
 }

@@ -124,6 +124,23 @@ public final class QuestManager implements Listener {
     private final Map<String, Feasibility> feasibilityCache = new HashMap<>();
     private static final long FEASIBILITY_TTL_MS = 30 * 60 * 1000L;
 
+    /**
+     * Résultat brut d'une recherche (biome ou structure la plus proche du Sanctuaire dans un rayon) : il ne dépend
+     * pas de la zone libérée (seule son interprétation en dépend), donc on ne refait jamais deux fois la même.
+     * Une structure trouvée le reste quand le rayon grandit ; « rien trouvé » n'est refait que si le rayon grandit.
+     */
+    private record SearchFind(int radius, @Nullable Location found) {
+    }
+
+    private final Map<String, SearchFind> biomeFinds = new HashMap<>();
+    private final Map<Structure, SearchFind> structureFinds = new HashMap<>();
+    /** Au plus UNE recherche coûteuse par tick : les suivantes passent au tick d'après (une par tick). */
+    private int lastSearchTick = Integer.MIN_VALUE;
+    private final java.util.ArrayDeque<Runnable> deferredSearches = new java.util.ArrayDeque<>();
+    private boolean deferredScheduled;
+    /** Une recherche du test de faisabilité en cours a été remise à plus tard : résultat provisoire, non mémorisé. */
+    private boolean searchDeferred;
+
     public QuestManager(LeqgPlugin plugin, MondeModule module, QuestConfig config, Texts texts) {
         this.plugin = plugin;
         this.module = module;
@@ -141,6 +158,8 @@ public final class QuestManager implements Listener {
         resolved.clear();
         invalid.clear();
         feasibilityCache.clear();
+        biomeFinds.clear(); // le rayon de recherche a pu changer
+        structureFinds.clear();
         Set<Material> placements = EnumSet.noneOf(Material.class);
         for (QuestDef def : config.quests().values()) {
             if (!GIVERS.contains(def.giver())) {
@@ -491,6 +510,7 @@ public final class QuestManager implements Listener {
             return cached.ok();
         }
         long t0 = System.nanoTime();
+        searchDeferred = false;
         List<String> hints = new ArrayList<>();
         boolean ok = true;
         Set<NamespacedKey> biomesNeeded = needBiomes.get(def.id());
@@ -519,11 +539,15 @@ public final class QuestManager implements Listener {
             }
         }
         String hint = ok && !hints.isEmpty() ? String.join(" ; ", hints) : null;
-        feasibilityCache.put(def.id(), new Feasibility(unlocked, brumeOn, ok, hint, now));
+        boolean deferred = searchDeferred && !ok;
+        if (!deferred) {
+            feasibilityCache.put(def.id(), new Feasibility(unlocked, brumeOn, ok, hint, now));
+        }
         boolean result = ok;
         long elapsed = (System.nanoTime() - t0) / 1_000_000;
         plugin.debug().log("monde", () -> "Recherche (biome/structure) pour " + def.id() + " : "
-                + (result ? "atteignable" : "écartée (introuvable ou trop loin dans la Brume)") + " en " + elapsed + " ms");
+                + (result ? "atteignable" : deferred ? "pas encore connue (recherche au tick suivant)"
+                : "écartée (introuvable ou trop loin dans la Brume)") + " en " + elapsed + " ms");
         lastHint = hint;
         return ok;
     }
@@ -564,20 +588,20 @@ public final class QuestManager implements Listener {
                 Location c = nether.getWorldBorder().getCenter();
                 Location center = new Location(nether, c.getX(), 64, c.getZ());
                 int radius = (int) Math.max(128, Math.min(config.explorerSearchRadius(), nether.getWorldBorder().getSize() / 2));
-                BiomeSearchResult r = nether.locateNearestBiome(center, radius, arr);
-                if (r == null) {
-                    return null;
+                SearchFind f = findBiome(nether, center, radius, arr);
+                if (f == null || f.found() == null) {
+                    return null; // introuvable (ou recherche remise au tick suivant)
                 }
                 return texts.get("textes.indice-nether", "quelque part dans les Terres Brûlées");
             }
             default -> {
                 World w = plugin.brume().overworld();
                 Location origin = plugin.sanctuary().isBuilt() ? plugin.sanctuary().spawn() : w.getSpawnLocation();
-                BiomeSearchResult r = w.locateNearestBiome(origin, config.explorerSearchRadius(), arr);
-                if (r == null) {
-                    return null;
+                SearchFind f = findBiome(w, origin, config.explorerSearchRadius(), arr);
+                if (f == null || f.found() == null) {
+                    return null; // introuvable (ou recherche remise au tick suivant)
                 }
-                Location found = r.getLocation();
+                Location found = f.found();
                 int cx = ChunkKey.blockToChunk(found.getBlockX());
                 int cz = ChunkKey.blockToChunk(found.getBlockZ());
                 if (plugin.brume().isEnabled()) {
@@ -618,17 +642,11 @@ public final class QuestManager implements Listener {
         }
         Location best = null;
         for (Structure s : structures) {
-            StructureSearchResult r;
-            try {
-                r = w.locateNearestStructure(origin, s, radiusChunks, false);
-            } catch (RuntimeException ex) {
-                problem("recherche de structure impossible : " + ex);
-                continue;
+            SearchFind f = findStructure(w, origin, s, radiusChunks);
+            if (f == null || f.found() == null) {
+                continue; // aucune à portée (ou recherche remise au tick suivant)
             }
-            if (r == null || r.getLocation() == null) {
-                continue;
-            }
-            Location l = r.getLocation();
+            Location l = f.found();
             if (best == null || l.distanceSquared(origin) < best.distanceSquared(origin)) {
                 best = l;
             }
@@ -648,6 +666,119 @@ public final class QuestManager implements Listener {
         return texts.get("textes.indice-structure", "<direction>, à environ <distance> blocs du Sanctuaire")
                 .replace("<direction>", Compass.towards(dx, dz))
                 .replace("<distance>", String.valueOf(Compass.roundedDistance(dx, dz)));
+    }
+
+    // ── recherches coûteuses : mémorisées, et au plus une par tick ──
+
+    /** Biome le plus proche de {@code origin} (mémorisé) ; null si la recherche est remise au tick suivant. */
+    private @Nullable SearchFind findBiome(World w, Location origin, int radius, Biome[] biomes) {
+        List<String> names = new ArrayList<>();
+        for (Biome b : biomes) {
+            names.add(b.getKey().getKey());
+        }
+        names.sort(null);
+        String key = w.getName() + "|" + origin.getBlockX() + "," + origin.getBlockZ() + "|" + radius + "|" + String.join(",", names);
+        SearchFind f = biomeFinds.get(key);
+        if (f != null) {
+            return f;
+        }
+        if (Bukkit.getCurrentTick() == lastSearchTick) {
+            deferSearch(() -> {
+                if (!biomeFinds.containsKey(key)) {
+                    biomeFinds.put(key, searchBiome(w, origin, radius, biomes, names));
+                }
+            });
+            return null;
+        }
+        f = searchBiome(w, origin, radius, biomes, names);
+        biomeFinds.put(key, f);
+        return f;
+    }
+
+    private SearchFind searchBiome(World w, Location origin, int radius, Biome[] biomes, List<String> names) {
+        lastSearchTick = Bukkit.getCurrentTick();
+        long t0 = System.nanoTime();
+        Location found = null;
+        try {
+            BiomeSearchResult r = w.locateNearestBiome(origin, radius, biomes);
+            found = r == null ? null : r.getLocation();
+        } catch (RuntimeException ex) {
+            problem("recherche de biome impossible : " + ex);
+        }
+        logSearch("biome " + String.join("/", names), radius + " blocs", found, t0);
+        return new SearchFind(radius, found);
+    }
+
+    /** Structure la plus proche de {@code origin} (mémorisée) ; null si la recherche est remise au tick suivant. */
+    private @Nullable SearchFind findStructure(World w, Location origin, Structure s, int radiusChunks) {
+        SearchFind f = structureFinds.get(s);
+        // trouvée : elle reste la plus proche ; rien trouvé : seulement si le rayon n'a pas grandi depuis
+        if (f != null && (f.found() != null || f.radius() >= radiusChunks)) {
+            return f;
+        }
+        if (Bukkit.getCurrentTick() == lastSearchTick) {
+            deferSearch(() -> {
+                SearchFind g = structureFinds.get(s);
+                if (g == null || (g.found() == null && g.radius() < radiusChunks)) {
+                    structureFinds.put(s, searchStructure(w, origin, s, radiusChunks));
+                }
+            });
+            return null;
+        }
+        f = searchStructure(w, origin, s, radiusChunks);
+        structureFinds.put(s, f);
+        return f;
+    }
+
+    private SearchFind searchStructure(World w, Location origin, Structure s, int radiusChunks) {
+        lastSearchTick = Bukkit.getCurrentTick();
+        long t0 = System.nanoTime();
+        Location found = null;
+        try {
+            StructureSearchResult r = w.locateNearestStructure(origin, s, radiusChunks, false);
+            found = r == null ? null : r.getLocation();
+        } catch (RuntimeException ex) {
+            problem("recherche de structure impossible : " + ex);
+        }
+        NamespacedKey key = RegistryAccess.registryAccess().getRegistry(RegistryKey.STRUCTURE).getKey(s);
+        logSearch("structure " + (key == null ? "?" : key.getKey()), radiusChunks + " chunks", found, t0);
+        return new SearchFind(radiusChunks, found);
+    }
+
+    private void logSearch(String what, String radius, @Nullable Location found, long t0) {
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        plugin.debug().log("monde", () -> "Recherche de " + what + " (rayon " + radius + ") : "
+                + (found == null ? "aucune" : "trouvée en " + found.getBlockX() + " " + found.getBlockZ()) + " en " + ms + " ms");
+    }
+
+    /** Une recherche a déjà eu lieu pendant ce tick : celle-ci passera à l'un des ticks suivants (une par tick). */
+    private void deferSearch(Runnable search) {
+        searchDeferred = true;
+        if (deferredSearches.size() < 64) {
+            deferredSearches.add(search);
+        }
+        if (!deferredScheduled) {
+            deferredScheduled = true;
+            Bukkit.getScheduler().runTaskLater(plugin, this::runDeferredSearch, 1L);
+        }
+    }
+
+    private void runDeferredSearch() {
+        deferredScheduled = false;
+        if (Bukkit.getCurrentTick() != lastSearchTick) {
+            Runnable r = deferredSearches.poll();
+            if (r != null) {
+                try {
+                    r.run();
+                } catch (RuntimeException ex) {
+                    problem("recherche différée en échec : " + ex);
+                }
+            }
+        }
+        if (!deferredSearches.isEmpty()) {
+            deferredScheduled = true;
+            Bukkit.getScheduler().runTaskLater(plugin, this::runDeferredSearch, 1L);
+        }
     }
 
     /** Distance (en chunks, Manhattan) entre un chunk et le chunk libéré le plus proche. */

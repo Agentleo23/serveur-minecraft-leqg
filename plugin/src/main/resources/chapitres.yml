@@ -10,6 +10,17 @@
 #  Dans les pages du journal (livre), préférer des couleurs foncées
 #  (le papier est clair) : <dark_purple>, <dark_green>, <dark_red>, <dark_blue>...
 #
+#  Récit des grands moments (intro d'un chapitre, annonce d'un rite, victoire) :
+#  ce fichier raconte d'abord (ambiance en gris italique + Elya, la narratrice),
+#  puis les autres Gardiens réagissent, une réplique chacun (pnj.yml > reactions).
+#  Un Gardien ne parle qu'UNE fois par changement de chapitre : ne pas le faire
+#  parler ici s'il réagit déjà dans pnj.yml. Même présentation que dans le jeu
+#  (nom en gras à la couleur du Gardien, texte à sa couleur de texte, voir pnj.yml) :
+#    Elya : "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>…</#ece4ff>"
+#    Sila : "<#7bd88f><b>Sila</b></#7bd88f> <dark_gray>»</dark_gray> <#e4f8e8>…</#e4f8e8>"
+#    Bram : "<#e8964b><b>Bram</b></#e8964b> <dark_gray>»</dark_gray> <#fbe9d7>…</#fbe9d7>"
+#    Orvin : "<#f2c94c><b>Orvin</b></#f2c94c> <dark_gray>»</dark_gray> <#fdf3d1>…</#fdf3d1>"
+#
 #  Objets demandés (« objet: ») :
 #    "OAK_LOG"                 un matériau précis (nom Minecraft)
 #    "#logs"                   un tag d'objets vanilla (toutes les bûches)
@@ -102,11 +113,12 @@ reglages:
   victoire:
     titre: "<gradient:#ffd86b:#fff6c9><bold>Valbrume est libérée !</bold></gradient>"
     sous-titre: "<gray>L'Ombre Ailée est tombée. La Brume se dissipe…</gray>"
+    # Le récit (une ligne toutes les 3,5 s), puis la liste des héros ; ensuite la Brume rend les Pages d'Aldric
+    # qui manquaient, puis Sila, Bram et Orvin réagissent (pnj.yml > reactions > victoire).
     messages:
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Regardez… La Brume se retire. Les collines respirent, les rivières chantent de nouveau.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Aldric serait fier de vous. Là où il a échoué seul, vous avez réussi ensemble.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Vos noms sont gravés au <gold>Hall des héros</gold> du Sanctuaire. Valbrume se souviendra des <gradient:#8ec5fc:#e0c3fc>Éveillés de LEQG</gradient>.</white>"
-      - "<gray><i>Le monde entier vous est ouvert. Merci d'avoir joué — et bonne route !</i></gray>"
+      - "<gray><i>Un grand silence tombe sur Valbrume… puis, au Sanctuaire, le Cœur s'embrase d'une lumière blanche qui monte jusqu'au ciel.</i></gray>"
+      - "<gray><i>Partout, la Brume se déchire comme un vieux voile. Les collines reparaissent, les rivières chantent de nouveau, et le vent rapporte des voix qu'on croyait perdues.</i></gray>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Regardez… Valbrume respire. Aldric serait fier de vous : là où il a échoué seul, vous avez réussi ensemble. Vos noms sont gravés au <gold>Hall des héros</gold> ; Valbrume se souviendra des <gradient:#8ec5fc:#e0c3fc>Éveillés de LEQG</gradient>.</#ece4ff>"
     # Nombre de feux d'artifice tirés au Sanctuaire (s'il y a du monde autour).
     feux-artifice: 40
 
@@ -129,10 +141,8 @@ chapitres:
     titre: "<gradient:#9be7a6:#e8ffe0><bold>Chapitre I — L'Éveil</bold></gradient>"
     titre-sous: "<gray>Le Cœur vacille… rallume sa lumière.</gray>"
     intro:
-      - "<gray><i>Une voix douce perce le silence…</i></gray>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Vous voilà enfin, Éveillés. Bienvenue au Sanctuaire, dernier refuge de Valbrume.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>La Brume a tout dévoré : les terres, les souvenirs, jusqu'aux voix. Seul le <light_purple>Cœur</light_purple> résiste encore… à peine.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Nourrissez-le d'offrandes. Chacune lui rend des <yellow>Lueurs</yellow>, et chaque Lueur repousse la Brume d'un chunk.</white>"
+      - "<gray><i>Une voix douce perce le silence. Près d'un cristal qui palpite faiblement, une femme vêtue de gris vous attendait…</i></gray>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Vous voilà enfin, Éveillés. La Brume a tout dévoré : les terres, les souvenirs, jusqu'aux voix. Seul le <light_purple>Cœur</light_purple> résiste encore… Nourrissez-le d'offrandes : chacune lui rend des <yellow>Lueurs</yellow>, et chaque Lueur repousse la Brume d'un chunk.</#ece4ff>"
       - "<gray>➜ Clic droit sur le <light_purple>Cœur</light_purple> pour voir l'offrande · <yellow>/brume</yellow> pour la carte · <yellow>/journal</yellow> pour l'histoire.</gray>"
     journal:
       - "<dark_purple><bold>I. L'Éveil</bold></dark_purple>\n\nTu t'es réveillé sur la pierre froide du Sanctuaire, sans le moindre souvenir de la veille.\n\nTout autour, un mur de brume blanche, épais comme du lait. On n'y voit pas à trois pas."
@@ -173,7 +183,7 @@ chapitres:
     rite:
       nom: "Le Rite de l'Éveil"
       annonce:
-        - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur est prêt pour son premier Rite. Bois, pierre, pain, laine et lumière : tout ce qui fait un foyer.</white>"
+        - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Le Cœur est prêt pour son premier Rite. Bois, pierre, pain, laine et lumière : tout ce qui fait un foyer.</#ece4ff>"
       objets:
         - { objet: "#logs|Bûches (toutes essences)", quantite: 64 }
         - { objet: "#stone_tool_materials|Pierres brutes (pierre, ardoise ou pierre noire)", quantite: 64 }
@@ -196,11 +206,10 @@ chapitres:
     couleur-barre: yellow
     titre: "<gradient:#f2a65a:#ffe0b0><bold>Chapitre II — La Forge</bold></gradient>"
     titre-sous: "<gray>Le fer chante de nouveau sous le marteau.</gray>"
+    # puis Bram et Sila réagissent (pnj.yml > reactions > chapitre > 2)
     intro:
-      - "<gray><i>Une odeur de charbon chaud flotte soudain sur le Sanctuaire…</i></gray>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur a repris des couleurs, et sa chaleur a réveillé un vieil ami.</white>"
-      - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Hrmpf. Des lunes que mon enclume dort. Apportez du fer, du charbon et du cuivre… et on en reparlera.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>On dit aussi qu'<#7fd1b9>Orvin</#7fd1b9>, un marchand ambulant, passe parfois à l'aube. Gardez quelques émeraudes… et l'œil sur vos poches.</white>"
+      - "<gray><i>Une odeur de charbon chaud flotte soudain sur le Sanctuaire. Quelque part, une enclume résonne…</i></gray>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Le Cœur a repris des couleurs, et sa chaleur a tiré de son sommeil un vieil ami : <#e8964b>Bram</#e8964b>, notre forgeron. On dit aussi qu'<#f2c94c>Orvin</#f2c94c>, un marchand ambulant, passe parfois à l'aube… Gardez quelques émeraudes, et l'œil sur vos poches.</#ece4ff>"
       - "<gray>➜ Chaque offrande rapporte désormais <yellow>2 Lueurs</yellow>.</gray>"
     journal:
       - "<dark_red><bold>II. La Forge</bold></dark_red>\n\nLe Cœur bat plus fort. Sa chaleur a tiré de son long sommeil <dark_red>Bram</dark_red>, le forgeron des Gardiens.\n\nUn bourru au grand cœur, qui jure plus qu'il ne parle."
@@ -238,7 +247,7 @@ chapitres:
     rite:
       nom: "Le Rite de la Forge"
       annonce:
-        - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Pour rallumer la grande forge, il me faut du solide : des blocs, pas des miettes ! Et des outils qui tiennent la route.</white>"
+        - "<#e8964b><b>Bram</b></#e8964b> <dark_gray>»</dark_gray> <#fbe9d7>Pour rallumer la grande forge, il me faut du solide : des blocs, pas des miettes ! Et des outils qui tiennent la route.</#fbe9d7>"
       objets:
         - { objet: "IRON_BLOCK", quantite: 2, points: 18 }
         - { objet: "COPPER_BLOCK", quantite: 3, points: 9 }
@@ -260,11 +269,10 @@ chapitres:
     couleur-barre: blue
     titre: "<gradient:#6fc3ff:#d6f0ff><bold>Chapitre III — Les Profondeurs</bold></gradient>"
     titre-sous: "<gray>Ce que la roche cache, le Cœur le réclame.</gray>"
+    # puis Sila et Bram réagissent (pnj.yml > reactions > chapitre > 3)
     intro:
       - "<gray><i>Le Cœur gronde, et un écho lui répond… loin, très loin sous vos pieds.</i></gray>"
-      - "<#ffb3c7>Sila l'Éclaireuse</#ffb3c7> <dark_gray>»</dark_gray> <white>La Brume ne descend pas sous la roche, je l'ai vu de mes yeux ! Là-dessous, c'est à nous.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur réclame ce que la terre garde jalousement : <gold>or</gold>, <red>redstone</red>, <blue>lapis</blue>… et l'éclat des <aqua>diamants</aqua>.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Aldric, l'Éveillé qui vous a précédés, est descendu très bas. Cherchez ses pages perdues dans les Coffres de Brume.</white>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Le Cœur réclame ce que la terre garde jalousement : <gold>or</gold>, <red>redstone</red>, <blue>lapis</blue>… et l'éclat des <aqua>diamants</aqua>. Aldric, l'Éveillé qui vous a précédés, est descendu très bas : cherchez ses Pages perdues dans les Coffres de Brume.</#ece4ff>"
       - "<gray>➜ Chaque offrande rapporte désormais <yellow>3 Lueurs</yellow>.</gray>"
     journal:
       - "<dark_blue><bold>III. Les Profondeurs</bold></dark_blue>\n\n<dark_red>Sila</dark_red>, l'éclaireuse, l'a juré : la Brume s'arrête à la roche.\n\nSous Valbrume s'étendent des galeries que nul n'a foulées depuis des siècles."
@@ -303,8 +311,8 @@ chapitres:
     rite:
       nom: "Le Rite des Profondeurs"
       annonce:
-        - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur veut la preuve que vous saurez ouvrir la voie : de quoi bâtir et allumer un portail… et l'éclat des diamants.</white>"
-        - "<#ffb3c7>Sila l'Éclaireuse</#ffb3c7> <dark_gray>»</dark_gray> <white>Un portail ? Vers où ? … Je sens que je ne vais pas aimer la réponse.</white>"
+        - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Le Cœur veut la preuve que vous saurez ouvrir la voie : de quoi bâtir et allumer un portail… et l'éclat des diamants.</#ece4ff>"
+        - "<#7bd88f><b>Sila</b></#7bd88f> <dark_gray>»</dark_gray> <#e4f8e8>Un portail ? Vers où ? … Je sens que je ne vais pas aimer la réponse.</#e4f8e8>"
       objets:
         - { objet: "OBSIDIAN", quantite: 10, points: 4, fixe: true }
         - { objet: "FLINT_AND_STEEL", quantite: 1, points: 2, fixe: true }
@@ -325,11 +333,10 @@ chapitres:
     couleur-barre: red
     titre: "<gradient:#ff6b4a:#ffd0a8><bold>Chapitre IV — Les Terres Brûlées</bold></gradient>"
     titre-sous: "<gray>Les portails peuvent enfin s'allumer…</gray>"
+    # puis Sila et Bram réagissent (pnj.yml > reactions > chapitre > 4)
     intro:
       - "<gray><i>Le Cœur s'embrase d'une lueur rouge. Quelque part, un portail frissonne…</i></gray>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Le Cœur est assez fort : les portails du <red>Nether</red> peuvent désormais s'allumer.</white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Au-delà du feu s'étendent les <red>Terres Brûlées</red>. L'Ombre Ailée y a enfermé les <gold>Flammes captives</gold> — les blazes — dans ses forteresses.</white>"
-      - "<#ffb3c7>Sila l'Éclaireuse</#ffb3c7> <dark_gray>»</dark_gray> <white>Rapportez leurs bâtons… et les <dark_aqua>Yeux de l'Ombre</dark_aqua>, ces perles que portent les grands marcheurs. Et mettez de l'or sur vous, les Piglins adorent ça !</white>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Le verre noir répond enfin au Cœur : vos portails vers le <red>Nether</red> peuvent s'allumer. Au-delà du feu s'étendent les <red>Terres Brûlées</red>, où l'Ombre Ailée a enfermé les <gold>Flammes captives</gold> — les blazes — dans ses forteresses. Elles vous attendent… et elles ont faim.</#ece4ff>"
       - "<gray>➜ Chaque offrande rapporte désormais <yellow>4 Lueurs</yellow>.</gray>"
     journal:
       - "<dark_red><bold>IV. Les Terres Brûlées</bold></dark_red>\n\nLe Cœur flamboie. Les portails d'obsidienne peuvent enfin s'allumer.\n\nDe l'autre côté : le Nether, que les Gardiens appellent les <dark_red>Terres Brûlées</dark_red>."
@@ -364,8 +371,8 @@ chapitres:
     rite:
       nom: "Le Rite des Yeux"
       annonce:
-        - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Les Flammes captives et les Yeux de l'Ombre… Unis, ils forment les clés du Sceau. Offrez-les au Cœur, et le Sanctuaire révélera son secret.</white>"
-        - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Et une larme de ghast. Ne me demandez pas pourquoi, l'Oracle y tient.</white>"
+        - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Les Flammes captives et les Yeux de l'Ombre… Unis, ils forment les clés du Sceau. Offrez-les au Cœur, et le Sanctuaire révélera son secret.</#ece4ff>"
+        - "<#e8964b><b>Bram</b></#e8964b> <dark_gray>»</dark_gray> <#fbe9d7>Et une larme de ghast. Ne me demandez pas pourquoi, l'Oracle y tient.</#fbe9d7>"
       # Le Sceau (chapitre 5) réclame ensuite 12 yeux de l'Ender, soit 12 perles de plus :
       # le rite reste léger en perles pour ne pas transformer la fin du jeu en chasse aux endermen.
       objets:
@@ -389,11 +396,10 @@ chapitres:
     titre: "<gradient:#c08cff:#f0e0ff><bold>Chapitre V — L'Œil</bold></gradient>"
     titre-sous: "<gray>Le Sceau du Sanctuaire s'ouvre…</gray>"
     objectif: "Vaincre l'Ombre Ailée (le Dragon de l'End)"
+    # puis Bram et Sila réagissent (pnj.yml > reactions > chapitre > 5)
     intro:
       - "<gray><i>Le sol du Sanctuaire tremble. Les dalles du Sceau glissent les unes sur les autres…</i></gray>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Voici l'ancien portail, scellé depuis la chute de Valbrume. <light_purple>Douze cadres, douze Yeux.</light_purple></white>"
-      - "<#c9b6ff>Elya l'Oracle</#c9b6ff> <dark_gray>»</dark_gray> <white>Garnissez-les, et l'<dark_red>Ombre Ailée</dark_red> vous attendra de l'autre côté. Abattez-la, et la Brume tombera avec elle.</white>"
-      - "<#f2a65a>Bram le Forgeron</#f2a65a> <dark_gray>»</dark_gray> <white>Prenez des flèches, de quoi manger, un seau d'eau… et pas de lit là-bas, croyez-moi.</white>"
+      - "<#c9a7ff><b>Elya</b></#c9a7ff> <dark_gray>»</dark_gray> <#ece4ff>Voici l'ancien portail, scellé depuis la chute de Valbrume. <light_purple>Douze cadres, douze Yeux.</light_purple> Garnissez-les, et l'<dark_red>Ombre Ailée</dark_red> vous attendra de l'autre côté. Abattez-la, et la Brume tombera avec elle. Ce que nous avons commencé ensemble, finissons-le ensemble.</#ece4ff>"
       - "<gray>➜ Le Cœur accepte encore des offrandes : <yellow>6 Lueurs</yellow> chacune.</gray>"
     journal:
       - "<dark_purple><bold>V. L'Œil</bold></dark_purple>\n\nLe Sceau gravé au centre du Sanctuaire n'était pas qu'un ornement : c'était une porte.\n\nDouze cadres l'entourent désormais, attendant chacun un œil de l'Ender."

@@ -4,6 +4,7 @@ import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Module;
 import fr.leqg.core.event.ChapterChangeEvent;
+import fr.leqg.core.event.RequestCompleteEvent;
 import fr.leqg.core.event.VictoryEvent;
 import fr.leqg.monde.coffre.BrumeChestManager;
 import fr.leqg.monde.coffre.ChestConfig;
@@ -18,6 +19,7 @@ import fr.leqg.monde.quete.QuestConfig;
 import fr.leqg.monde.quete.QuestDef;
 import fr.leqg.monde.quete.QuestManager;
 import fr.leqg.monde.util.DayPhase;
+import fr.leqg.monde.util.Narration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -35,8 +37,13 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -63,6 +70,10 @@ public final class MondeModule implements Module, Listener {
     private Texts chestTexts;
     private Texts eventTexts;
     private final List<String> configProblems = new ArrayList<>();
+    /** chapitres.yml (lu sans rien signaler : c'est le fichier du module progression), pour caler les réactions. */
+    private ConfigurationSection chapitres = new MemoryConfiguration();
+    /** Tick du dernier rite accompli. */
+    private int lastRiteTick = Integer.MIN_VALUE;
 
     private NpcManager npcs;
     private DialogueService dialogues;
@@ -209,11 +220,47 @@ public final class MondeModule implements Module, Listener {
         }
         chestConfig = ChestConfig.parse(coffres, defaultsOf(coffres), warn);
         nightConfig = NightConfig.parse(evenements, warn);
+        // les mauvaises valeurs, fichier par fichier, aussi dans /leqg diag config (en plus de /leqg diag monde)
+        if (plugin.configFiles() != null) {
+            for (String f : List.of("pnj.yml", "quetes.yml", "marchand.yml", "coffres.yml", "evenements.yml")) {
+                plugin.configFiles().setValueWarnings(f, configProblems.stream().filter(s -> s.startsWith(f)).toList());
+            }
+        }
+        chapitres = readChapitres();
         pnjTexts = new Texts(pnj);
         questTexts = new Texts(quetes);
         merchantTexts = new Texts(marchand);
         chestTexts = new Texts(coffres);
         eventTexts = new Texts(evenements);
+    }
+
+    /**
+     * chapitres.yml tel que le module progression le raconte : le fichier du serveur, complété par celui du jar
+     * (ou celui du jar seul s'il est illisible). Lu en silence : la progression signale déjà ses erreurs.
+     */
+    private ConfigurationSection readChapitres() {
+        YamlConfiguration embedded = new YamlConfiguration();
+        try (InputStream in = plugin.getResource("chapitres.yml")) {
+            if (in != null) {
+                embedded.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+            }
+        } catch (Exception ignored) {
+            // jar abîmé : les réactions arriveraient seulement un peu plus tôt
+        }
+        File f = new File(plugin.getDataFolder(), "chapitres.yml");
+        if (f.isFile()) {
+            try {
+                YamlConfiguration y = new YamlConfiguration();
+                y.load(f);
+                if (!y.getKeys(false).isEmpty()) {
+                    y.setDefaults(embedded);
+                    return y;
+                }
+            } catch (Exception ignored) {
+                // erreur de syntaxe : la progression raconte alors le contenu du jar, nous aussi
+            }
+        }
+        return embedded;
     }
 
     /** Valeurs d'origine (embarquées dans le jar) d'un fichier chargé, ou null (déjà les valeurs d'origine, ou absentes). */
@@ -279,23 +326,55 @@ public final class MondeModule implements Module, Listener {
     //  Grands moments
     // ════════════════════════════════════════════════════════════
 
+    /** Un rite vient d'être accompli (tick du serveur) : la mise en scène du chapitre suivant est alors différée. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRequestComplete(RequestCompleteEvent event) {
+        if (event.isRite()) {
+            lastRiteTick = Bukkit.getCurrentTick();
+        }
+    }
+
+    /**
+     * Nouveau chapitre : le module progression raconte d'abord (titre, intro de chapitres.yml, annonce de
+     * l'offrande), puis les Gardiens réagissent, une réplique chacun (pnj.yml, reactions.chapitre).
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChapterChange(ChapterChangeEvent event) {
         merchant.onChapterChange(event.getOldChapter(), event.getNewChapter());
         npcs.maintainAll();
         quests.ensureQuests();
-        if (!event.isSilent() && event.getNewChapter() > event.getOldChapter()) {
-            dialogues.reactToChapter(event.getNewChapter());
+        int chapter = event.getNewChapter();
+        if (event.isSilent() || chapter <= event.getOldChapter() || plugin.state().isResetPending()) {
+            return;
         }
+        int moment = dialogues.beginMoment();
+        boolean afterRite = lastRiteTick == Bukkit.getCurrentTick();
+        long start = Narration.chapterNarrationEnd(Narration.introLines(chapitres, chapter), afterRite)
+                + npcConfig.reactionDelayTicks();
+        dialogues.scheduleReactions(npcConfig.chapterReactions(chapter), start,
+                () -> dialogues.isMoment(moment) && plugin.state().getChapter() == chapter && !plugin.state().isVictory());
     }
 
+    /**
+     * Victoire : récit du module progression (messages de chapitres.yml, liste des héros), puis la Brume rend les
+     * Pages d'Aldric qui manquaient encore, puis les Gardiens (pnj.yml, reactions.victoire). Tout se tait si la
+     * victoire est annulée entre-temps.
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onVictory(VictoryEvent event) {
-        dialogues.reactToVictory();
-        // les Gardiens d'abord, puis la Brume rend les derniers mots d'Aldric
-        long after = npcConfig.reactionDelayTicks()
-                + (long) npcConfig.victoryReactions().size() * Math.max(20, npcConfig.lineDelayTicks() * 2L) + 60L;
-        Bukkit.getScheduler().runTaskLater(plugin, safe("pages d'Aldric à la victoire", chests::onVictory), after);
+        int moment = dialogues.beginMoment();
+        BooleanSupplier still = () -> dialogues.isMoment(moment) && plugin.state().isVictory();
+        long t = Narration.victoryNarrationEnd(Narration.victoryMessages(chapitres)) + npcConfig.reactionDelayTicks();
+        long reveal = chests.victoryRevealTicks(dialogues.reactionStep());
+        if (reveal > 0) {
+            Bukkit.getScheduler().runTaskLater(plugin, safe("pages d'Aldric à la victoire", () -> {
+                if (still.getAsBoolean()) {
+                    chests.onVictory(still);
+                }
+            }), t);
+            t += reveal;
+        }
+        dialogues.scheduleReactions(npcConfig.victoryReactions(), t, still);
     }
 
     @EventHandler
@@ -313,7 +392,10 @@ public final class MondeModule implements Module, Listener {
             d.ok("pnj.yml, quetes.yml, marchand.yml, coffres.yml, evenements.yml lus sans erreur");
         } else {
             d.warn(configProblems.size() + " problème(s) dans les fichiers de config :");
-            configProblems.stream().limit(10).forEach(p -> d.warn("  " + p));
+            configProblems.stream().limit(12).forEach(p -> d.warn("  " + p));
+            if (configProblems.size() > 12) {
+                d.warn("  … et " + (configProblems.size() - 12) + " autre(s) : voir /leqg diag config ou la console");
+            }
         }
         int sila = questConfig.forGiver(NpcConfig.ECLAIREUSE).size();
         int bram = questConfig.forGiver(NpcConfig.FORGERON).size();

@@ -1,6 +1,7 @@
 package fr.leqg.monde.coffre;
 
 import fr.leqg.monde.util.ItemDef;
+import fr.leqg.monde.util.Checked;
 import fr.leqg.monde.util.Yaml;
 import org.bukkit.configuration.ConfigurationSection;
 import org.jetbrains.annotations.Nullable;
@@ -168,15 +169,15 @@ public final class ChestConfig {
         List<ItemDef> finalItems = ItemDef.parseList(Yaml.list(fin, "objets"), problems::add, "récompense finale");
         problems.forEach(x -> warn.accept("coffres.yml : " + x));
 
-        return new ChestConfig(clamp01(Yaml.dbl(a, "chance", 0.25)), Set.copyOf(causes),
-                clamp01(Yaml.dbl(bonus, "chance", 0.12)), Math.max(0, Yaml.integer(bonus, "quantite", 1)),
-                clamp01(Yaml.dbl(p, "chance", 0.35)), Yaml.integer(p, "pitie", 4), List.copyOf(pages),
-                Math.max(0, Yaml.integer(fin, "lueurs", 5)), Math.max(0, Yaml.integer(fin, "xp", 0)),
-                finalItems, loot, Math.max(8, Yaml.integer(a, "portee-particules", 96)));
-    }
-
-    private static double clamp01(double v) {
-        return Double.isNaN(v) ? 0 : Math.max(0, Math.min(1, v));
+        Checked c = new Checked("coffres.yml", warn);
+        // lu par le gestionnaire des coffres (au moins 1) : vérifié ici pour signaler une mauvaise valeur
+        c.integer(a, "apparition.max-non-ouverts", 40, 1, 100_000);
+        return new ChestConfig(c.number(a, "apparition.chance", 0.25, 0, 1), Set.copyOf(causes),
+                c.number(bonus, "ouverture.lueur-bonus.chance", 0.12, 0, 1),
+                c.integer(bonus, "ouverture.lueur-bonus.quantite", 1, 0, 1000),
+                c.number(p, "pages.chance", 0.35, 0, 1), c.integer(p, "pages.pitie", 4, Integer.MIN_VALUE, 1000), List.copyOf(pages),
+                c.integer(fin, "pages.recompense-finale.lueurs", 5, 0, 10_000), c.integer(fin, "pages.recompense-finale.xp", 0, 0, 1_000_000),
+                finalItems, loot, c.integer(a, "apparition.portee-particules", 96, 8, 512));
     }
 
     /** Table de butin du chapitre (celle du chapitre le plus proche en dessous), ou null. */
