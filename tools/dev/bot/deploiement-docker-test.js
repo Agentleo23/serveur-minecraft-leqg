@@ -44,9 +44,14 @@ function rcon(cmds) {
       while (buf.length >= 4) {
         const len = buf.readInt32LE(0);
         if (buf.length < len + 4) break;
+        const reqId = buf.readInt32LE(4);
         const body = buf.slice(12, 4 + len - 2).toString('utf8');
         buf = buf.slice(4 + len);
-        if (!authed) authed = true; else out.push(body.replace(/§./g, ''));
+        if (!authed) {
+          // identifiant -1 = mot de passe refusé (le serveur répondrait ensuite par des réponses vides)
+          if (reqId === -1) { sock.destroy(); reject(new Error('mot de passe RCON refusé')); return; }
+          authed = true;
+        } else out.push(body.replace(/§./g, ''));
         if (pending.length) send(2, pending.shift()); else { sock.end(); resolve(out); }
       }
     });
