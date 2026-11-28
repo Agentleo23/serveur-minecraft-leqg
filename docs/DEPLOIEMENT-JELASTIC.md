@@ -275,7 +275,7 @@ Ce qui est sauvegardé, dans `/data` : `world/` (le monde ; en 26.3, le Nether e
 `world/dimensions/`), `plugins/LEQG/` (la partie : chapitre, Lueurs, chunks libérés…), `plugins/GravesX/data/`
 (les tombes), `whitelist.json`, `ops.json` et les bannissements. Deux petits scripts du pack s'occupent de tout.
 
-**Faire une sauvegarde** (serveur allumé ou éteint), dans le **Web SSH** du conteneur :
+**Faire une sauvegarde** (une fois le serveur démarré : « Done » dans le journal), dans le **Web SSH** du conteneur :
 ```
 bash /data/leqg-sauvegarde.sh
 ```
