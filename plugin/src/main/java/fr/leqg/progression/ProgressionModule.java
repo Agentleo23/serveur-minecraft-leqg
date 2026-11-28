@@ -485,8 +485,8 @@ public final class ProgressionModule implements Module {
     private void reportStartWood(World world, int x, int z) {
         int radius = Math.max(1, config.settings().startRadius());
         SanctuaryBuilder.Wood wood = builder.countStartWood(world, x >> 4, z >> 4, radius);
-        plugin.getLogger().info("Bois dans les " + wood.chunks() + " chunks de départ : " + wood.logs() + " bûches (chunk le plus pauvre : "
-                + wood.poorestChunkLogs() + "), " + wood.leaves() + " blocs de feuilles.");
+        plugin.getLogger().info(wood.describe() + ".");
+        // seuil sur le total : le chunk du Sanctuaire (vidé par la plateforme) y compte pour presque rien
         if (wood.logs() < 20) {
             plugin.debug().problem(id(), "Très peu de bois dans les chunks de départ (" + wood.logs() + " bûches) : il faudra "
                     + "libérer vite un chunk boisé (/leqg lueurs donner 1), ou repartir d'une autre graine.");
@@ -772,12 +772,16 @@ public final class ProgressionModule implements Module {
         ChaptersConfig.ChapterDef ch = config.chapter(chapter);
         ChaptersConfig.Settings s = config.settings();
         double mult = plugin.state().effectiveCostMultiplier();
+        // les premières offrandes du chapitre I ne demandent rien qui dépende du biome (« selon-biome »)
+        List<PoolEntry> pool = OffrandeGenerator.poolFor(ch.pool(), chapter, completedInChapter, s.firstOfferingsWithoutBiome());
         List<OffrandeGenerator.Line> drawn = rite && ch.rite() != null
                 ? OffrandeGenerator.fixedList(ch.rite().items(), mult, s.globalMax())
-                : OffrandeGenerator.draw(ch.pool(), ch.minItems(), ch.maxItems(), mult, s.variation(), s.globalMax(), random);
+                : OffrandeGenerator.draw(pool, ch.minItems(), ch.maxItems(), mult, s.variation(), s.globalMax(), random);
         Offering off = new Offering(chapter, rite && ch.rite() != null, toLines(drawn), 0);
+        boolean filtered = !off.isRite() && pool != ch.pool();
         debug(() -> "nouvelle " + (off.isRite() ? "offrande du rite" : "offrande") + " (chapitre " + chapter
-                + ", multiplicateur " + String.format(java.util.Locale.ROOT, "%.2f", mult) + ") : " + requestedSummary(off, -1));
+                + ", multiplicateur " + String.format(java.util.Locale.ROOT, "%.2f", mult)
+                + (filtered ? ", sans objet selon le biome" : "") + ") : " + requestedSummary(off, -1));
         return off;
     }
 
@@ -872,9 +876,11 @@ public final class ProgressionModule implements Module {
                         Msg.p("n", kept.total()), Msg.p("s", kept.total() >= 2 ? "s" : ""), Msg.p("why", kept.describe()));
             } else {
                 plugin.msg().send(p, onlyLine >= 0
-                        ? "<gray>Tu n'as pas cet objet sur toi. <dark_gray>(Il doit être dans ton inventaire, pas dans un coffre ni un sac.)"
+                        ? "<gray>Tu n'as pas cet objet sur toi. <dark_gray>(Il doit être dans ton inventaire ou dans ta main "
+                        + "secondaire, pas dans un coffre ni un sac.)"
                         : "<gray>Tu n'as rien sur toi de ce que réclame le Cœur… <dark_gray>(Les objets doivent être dans ton "
-                        + "inventaire. Le Cœur ne prend jamais tes objets usés, enchantés, renommés ou précieux : ils restent à toi.)");
+                        + "inventaire ou dans ta main secondaire. Le Cœur ne prend jamais tes objets usés, enchantés, renommés "
+                        + "ou précieux : ils restent à toi.)");
             }
             p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 0.7f);
             return 0;
@@ -939,10 +945,10 @@ public final class ProgressionModule implements Module {
         return sb.isEmpty() ? "—" : sb.toString();
     }
 
-    /** « OAK_LOG ×12, IRON_PICKAXE ×1 (usé) … » : le contenu de l'inventaire (pour le débogage). */
+    /** « OAK_LOG ×12, IRON_PICKAXE ×1 (usé) … » : l'inventaire et la main secondaire (pour le débogage). */
     private static String inventorySummary(org.bukkit.inventory.PlayerInventory inv) {
         Map<String, Integer> counts = new java.util.TreeMap<>();
-        for (ItemStack it : inv.getStorageContents()) {
+        for (ItemStack it : ItemSpec.carriedSlots(inv)) {
             if (it == null || it.isEmpty()) {
                 continue;
             }
@@ -996,7 +1002,7 @@ public final class ProgressionModule implements Module {
         return v == DepositRules.Verdict.TAKE ? DepositRules.Verdict.OTHER : v;
     }
 
-    /** Objets de l'inventaire de stockage que le Cœur accepterait pour cette ligne (« Sur toi : N »). */
+    /** Objets sur le joueur (inventaire et main secondaire) que le Cœur accepterait pour cette ligne (« Sur toi : N »). */
     int countOffrable(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec) {
         return scan(inv, spec, null);
     }
@@ -1008,10 +1014,13 @@ public final class ProgressionModule implements Module {
         return t;
     }
 
-    /** Compte les objets offrables pour la ligne et, si {@code kept} n'est pas null, ceux gardés exprès. */
+    /**
+     * Compte les objets offrables pour la ligne et, si {@code kept} n'est pas null, ceux gardés exprès. On regarde
+     * l'inventaire et la main secondaire (torches, nourriture…), jamais l'armure portée.
+     */
     private static int scan(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, @Nullable DepositRules.Tally kept) {
         int n = 0;
-        for (ItemStack it : inv.getStorageContents()) {
+        for (ItemStack it : ItemSpec.carriedSlots(inv)) {
             DepositRules.Verdict v = verdictOf(it, spec);
             if (v == DepositRules.Verdict.TAKE) {
                 n += it.getAmount();
@@ -1022,30 +1031,22 @@ public final class ProgressionModule implements Module {
         return n;
     }
 
-    /** Comme {@link ItemSpec#take}, sans jamais prendre ce que {@link DepositRules} protège. */
+    /**
+     * Comme {@link ItemSpec#take} (inventaire, puis main secondaire), sans jamais prendre ce que {@link DepositRules}
+     * protège : les mêmes règles valent pour l'objet tenu dans la main secondaire.
+     */
     private static int take(org.bukkit.inventory.PlayerInventory inv, ItemSpec spec, int max) {
         if (max <= 0) {
             return 0;
         }
-        ItemStack[] contents = inv.getStorageContents();
-        int taken = 0;
-        for (int i = 0; i < contents.length && taken < max; i++) {
-            ItemStack it = contents[i];
-            if (verdictOf(it, spec) != DepositRules.Verdict.TAKE) {
-                continue;
-            }
-            int t = Math.min(it.getAmount(), max - taken);
-            taken += t;
-            if (t >= it.getAmount()) {
-                contents[i] = null;
-            } else {
-                it.setAmount(it.getAmount() - t);
-            }
+        ItemStack[] slots = ItemSpec.carriedSlots(inv);
+        int[] amounts = new int[slots.length];
+        boolean[] ok = new boolean[slots.length];
+        for (int i = 0; i < slots.length; i++) {
+            ok[i] = verdictOf(slots[i], spec) == DepositRules.Verdict.TAKE;
+            amounts[i] = ok[i] ? slots[i].getAmount() : 0;
         }
-        if (taken > 0) {
-            inv.setStorageContents(contents);
-        }
-        return taken;
+        return ItemSpec.applyTakePlan(inv, slots, ItemSpec.takePlan(amounts, ok, max));
     }
 
     /**
@@ -1110,7 +1111,10 @@ public final class ProgressionModule implements Module {
         }
         List<PoolEntry> allowed = new ArrayList<>();
         List<PoolEntry> fresh = new ArrayList<>();
-        for (PoolEntry e : ch.pool()) {
+        // même règle que pour l'offrande : rien qui dépende du biome dans les premières offrandes du chapitre I
+        List<PoolEntry> candidates = OffrandeGenerator.poolFor(ch.pool(), off.chapter(), completedInChapter,
+                s.firstOfferingsWithoutBiome());
+        for (PoolEntry e : candidates) {
             String key = OffrandeGenerator.normalize(e.spec());
             if (kept.contains(key) || (e.group() != null && keptGroups.contains(e.group()))) {
                 continue;
@@ -1321,15 +1325,57 @@ public final class ProgressionModule implements Module {
         plugin.state().markDirty();
     }
 
-    /** Remet les récompenses en attente (connexion). */
-    void deliverPending(Player p) {
+    /**
+     * Remet les récompenses en attente (connexion).
+     *
+     * @param pastRites nombre de rites dont la part vient d'être mise de côté pour ce nouveau venu (0 = retour
+     *                  d'un joueur absent)
+     */
+    void deliverPending(Player p, int pastRites) {
         List<String> list = pendingRewards.remove(p.getUniqueId());
         if (list != null && !list.isEmpty()) {
-            debug(() -> p.getName() + " revient : récompenses de rite mises de côté remises " + list);
-            plugin.msg().send(p, "<light_purple>✦</light_purple> <gray>Pendant ton absence, les Gardiens t'ont mis ceci de côté :");
+            debug(() -> p.getName() + (pastRites > 0
+                    ? " arrive en cours de partie : sa part de " + pastRites + " " + TextUtil.plural(pastRites, "rite", "rites")
+                    + " lui est remise " : " revient : récompenses de rite mises de côté remises ") + list);
+            plugin.msg().send(p, pastRites <= 0
+                    ? "<light_purple>✦</light_purple> <gray>Pendant ton absence, les Gardiens t'ont mis ceci de côté :"
+                    : pastRites == 1
+                    ? "<light_purple>✦</light_purple> <gray>Ta part du Rite déjà accompli t'attendait :"
+                    : "<light_purple>✦</light_purple> <gray>Ta part des Rites déjà accomplis t'attendait :");
             giveRewards(p, list);
             plugin.state().markDirty();
         }
+    }
+
+    /**
+     * Tout premier passage d'un joueur : sa part des rites déjà accomplis (ceux des chapitres précédents, tous
+     * après la victoire) est mise de côté comme pour un absent, puis remise par {@link #deliverPending}. Appelé une
+     * seule fois par joueur (la liste des joueurs connus est sauvegardée) ; après une remise à zéro, rien n'est dû.
+     *
+     * @return nombre de rites dont la part a été mise de côté
+     */
+    private int setAsidePastRiteRewards(Player p) {
+        if (resetPending()) {
+            return 0;
+        }
+        List<String> owed = new ArrayList<>();
+        int rites = 0;
+        for (ChaptersConfig.RiteDef rite : config.ritesBefore(plugin.state().getChapter(), plugin.state().isVictory())) {
+            if (!rite.rewards().isEmpty()) {
+                owed.addAll(rite.rewards());
+                rites++;
+            }
+        }
+        if (owed.isEmpty()) {
+            return 0;
+        }
+        pendingRewards.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>()).addAll(owed);
+        plugin.state().markDirty();
+        final int n = rites;
+        debug(() -> p.getName() + " arrive pour la première fois au chapitre " + plugin.state().getChapter()
+                + (plugin.state().isVictory() ? " (après la victoire)" : "") + " : sa part de " + n + " "
+                + TextUtil.plural(n, "rite", "rites") + " est mise de côté " + owed);
+        return rites;
     }
 
     /** Un objet de récompense prêt à donner : modèle (quantité 1) + nombre d'exemplaires. */
@@ -1824,24 +1870,51 @@ public final class ProgressionModule implements Module {
     //  Joueurs : connexion, journal, classement
     // ════════════════════════════════════════════════════════════
 
+    /** Accueil d'un joueur (ticks après la connexion) : après le message de transparence du chat (40 ticks). */
+    static final long WELCOME_DELAY = 70;
+    /** Écart entre deux lignes de récit, comme pendant la mise en scène d'un chapitre. */
+    static final long NARRATION_SPACING = 60;
+
     void onJoin(Player p) {
         boolean first = knownPlayers.add(p.getUniqueId());
+        int pastRites = first ? setAsidePastRiteRewards(p) : 0;
         plugin.state().markDirty();
         hud.attach(p);
         refreshHud();
-        later(40, () -> {
+        // la part des rites déjà accomplis arrive après l'accueil ; un absent reçoit la sienne dès son retour
+        later(pastRites > 0 ? WELCOME_DELAY + 30 : 40, () -> {
             if (p.isOnline()) {
-                deliverPending(p);
+                deliverPending(p, pastRites);
             }
         });
+        // tout premier passage au chapitre I : le récit de l'Éveil (la mise en scène n'a lieu qu'aux changements
+        // de chapitre), après l'accueil et le message de transparence
+        boolean intro = first && plugin.state().getChapter() == GameState.MIN_CHAPTER && !plugin.state().isVictory()
+                && !resetPending() && !config.chapter(GameState.MIN_CHAPTER).intro().isEmpty();
+        if (intro) {
+            int myStage = stage;
+            long delay = WELCOME_DELAY;
+            for (String line : config.chapter(GameState.MIN_CHAPTER).intro()) {
+                delay += NARRATION_SPACING;
+                later(delay, () -> {
+                    if (p.isOnline() && stage == myStage) {
+                        p.sendMessage(Msg.mm(line));
+                    }
+                });
+            }
+        }
         if (!config.settings().welcome()) {
             return;
         }
-        later(70, () -> {
+        later(WELCOME_DELAY, () -> {
             if (!p.isOnline()) {
                 return;
             }
-            if (first) {
+            if (first && intro) {
+                // le récit qui suit dit déjà comment commencer (clic droit sur le Cœur, /brume, /journal)
+                plugin.msg().send(p, "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
+                        + "<gray>Le Cœur de Valbrume compte sur toi.", Msg.p("name", p.getName()));
+            } else if (first) {
                 plugin.msg().send(p, "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
                                 + "<gray>Le Cœur de Valbrume compte sur toi : <yellow>clic droit</yellow> sur le Cœur pour voir"
                                 + " son offrande, <yellow>/brume</yellow> pour la carte, <yellow>/journal</yellow> pour l'histoire.",

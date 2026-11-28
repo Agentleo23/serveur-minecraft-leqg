@@ -160,10 +160,24 @@ class ChapitresYmlTest {
         for (String treeless : List.of("plains", "sunflower_plains", "meadow")) {
             assertFalse(start.contains(treeless), "biome de départ presque sans arbre : " + treeless);
         }
-        assertEquals(34, yml.getInt("reglages.sanctuaire.pourcentage-sommeil"));
+        assertEquals(33, yml.getInt("reglages.sanctuaire.pourcentage-sommeil"));
         assertEquals(6, yml.getInt("reglages.offrandes.distance-depot"));
         assertTrue(yml.getInt("reglages.offrandes.relances-par-offrande") >= 1);
         assertFalse(yml.getStringList("reglages.victoire.messages").isEmpty());
+    }
+
+    /**
+     * Environ un tiers des joueurs doivent dormir. Formule de Paper 26.3 (SleepStatus.sleepersNeeded) :
+     * max(1, ceil(joueurs × pourcentage / 100)) — avec 34 %, il en faudrait 3 sur 6.
+     */
+    @Test
+    void aboutAThirdOfThePlayersMustSleep() {
+        int pct = yml.getInt("reglages.sanctuaire.pourcentage-sommeil");
+        int[] expected = {1, 1, 1, 2, 2, 2}; // 1 à 6 joueurs
+        for (int players = 1; players <= expected.length; players++) {
+            int needed = Math.max(1, (int) Math.ceil(players * pct / 100.0f));
+            assertEquals(expected[players - 1], needed, "joueurs : " + players + ", pourcentage : " + pct);
+        }
     }
 
     // ── Récit des grands moments : chapitres.yml (récit) + pnj.yml (réactions des Gardiens) ──

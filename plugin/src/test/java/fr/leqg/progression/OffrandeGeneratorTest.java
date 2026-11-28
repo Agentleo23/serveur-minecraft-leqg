@@ -10,6 +10,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OffrandeGeneratorTest {
@@ -129,6 +131,66 @@ class OffrandeGeneratorTest {
             }
         }
         assertTrue(a > 8_600 && a < 9_400, "≈90 % de A, obtenu " + a);
+    }
+
+    // ── premières offrandes du chapitre I : rien qui dépende du biome (« selon-biome: oui ») ──
+
+    private static ChaptersConfig shipped() throws Exception {
+        org.bukkit.configuration.file.YamlConfiguration yml = new org.bukkit.configuration.file.YamlConfiguration();
+        try (var in = OffrandeGeneratorTest.class.getClassLoader().getResourceAsStream("chapitres.yml")) {
+            yml.load(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return ChaptersConfig.load(yml, w -> { }, s -> true, m -> true);
+    }
+
+    @Test
+    void firstOfferingsOfChapterOneNeverAskForBiomeDependentItems() throws Exception {
+        ChaptersConfig cfg = shipped();
+        ChaptersConfig.ChapterDef ch = cfg.chapter(1);
+        int first = cfg.settings().firstOfferingsWithoutBiome();
+        assertEquals(2, first, "chapitres.yml : les 2 premières offrandes");
+        Set<String> flagged = new HashSet<>();
+        ch.pool().stream().filter(PoolEntry::biomeDependent).forEach(e -> flagged.add(e.spec()));
+        assertTrue(flagged.contains("GLASS") && flagged.contains("SUGAR_CANE") && flagged.size() >= 5, flagged.toString());
+        Random rnd = new Random(2026);
+        // les 2 premières offrandes (0 puis 1 déjà remplie), et chacune de leurs relances : jamais un tel objet
+        for (int done = 0; done < first; done++) {
+            List<PoolEntry> pool = OffrandeGenerator.poolFor(ch.pool(), 1, done, first);
+            for (int i = 0; i < 3000; i++) {
+                for (OffrandeGenerator.Line l : OffrandeGenerator.draw(pool, ch.minItems(), ch.maxItems(), 1.0, 0.15, 192, rnd)) {
+                    assertFalse(flagged.contains(l.spec()), "offrande " + (done + 1) + " du chapitre I : « " + l.spec() + " »");
+                }
+            }
+            assertTrue(pool.size() >= ch.maxItems() + 2, "assez d'objets pour tirer et relancer : " + pool.size());
+        }
+        // à partir de la 3e : le pool complet, ces objets peuvent revenir
+        List<PoolEntry> later = OffrandeGenerator.poolFor(ch.pool(), 1, first, first);
+        assertSame(ch.pool(), later);
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < 3000; i++) {
+            for (OffrandeGenerator.Line l : OffrandeGenerator.draw(later, ch.minItems(), ch.maxItems(), 1.0, 0.15, 192, rnd)) {
+                if (flagged.contains(l.spec())) {
+                    seen.add(l.spec());
+                }
+            }
+        }
+        assertEquals(flagged, seen, "tous les objets « selon-biome » reviennent après les premières offrandes");
+    }
+
+    @Test
+    void biomeRuleOnlyConcernsTheStartOfChapterOne() throws Exception {
+        ChaptersConfig cfg = shipped();
+        for (int n = 2; n <= 5; n++) {
+            assertSame(cfg.chapter(n).pool(), OffrandeGenerator.poolFor(cfg.chapter(n).pool(), n, 0, 2), "chapitre " + n);
+        }
+        List<PoolEntry> ch1 = cfg.chapter(1).pool();
+        assertSame(ch1, OffrandeGenerator.poolFor(ch1, 1, 0, 0), "réglage à 0 : aucune offrande concernée");
+        assertNotSame(ch1, OffrandeGenerator.poolFor(ch1, 1, 4, 5), "réglage à 5 : la 5e offrande est encore concernée");
+        // un pool fait uniquement d'objets « selon-biome » (ou d'autres objets de poids 0) est gardé tel quel
+        List<PoolEntry> onlyBiome = List.of(new PoolEntry("GLASS", 16, 3, 1, 0, null, false, true),
+                new PoolEntry("STONE", 16, 0, 1, 0, null, false, false));
+        assertSame(onlyBiome, OffrandeGenerator.poolFor(onlyBiome, 1, 0, 2));
+        assertEquals(1, OffrandeGenerator.draw(onlyBiome, 1, 1, 1.0, 0, 192, new Random(1)).size());
     }
 
     @Test

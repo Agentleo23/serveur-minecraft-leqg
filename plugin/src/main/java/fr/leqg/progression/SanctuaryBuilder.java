@@ -281,16 +281,25 @@ final class SanctuaryBuilder {
         return Tag.LEAVES.isTagged(t) || Tag.LOGS.isTagged(t);
     }
 
-    /** Bois disponible au départ : bûches (et feuilles) dans les (2r+1)² chunks autour du chunk central. */
-    record Wood(int logs, int leaves, int poorestChunkLogs, int chunks) {
+    /**
+     * Bois disponible au départ : bûches (et feuilles) dans les (2r+1)² chunks autour du chunk central.
+     * {@code poorestNeighbourLogs} = bûches du chunk voisin le moins boisé (le chunk du Sanctuaire, vidé par la
+     * plateforme, n'y compte pas ; -1 sans voisin).
+     */
+    record Wood(int logs, int leaves, int poorestNeighbourLogs, int chunks) {
+
+        /** Ligne de console et de diagnostic. */
+        String describe() {
+            return SiteMath.startWoodText(chunks, logs, poorestNeighbourLogs, leaves);
+        }
     }
 
     /** Compte les bûches naturelles des chunks de départ (chunks chargés au besoin ; quelques ms). */
     Wood countStartWood(World world, int centerCx, int centerCz, int radius) {
         int logs = 0;
         int leaves = 0;
-        int poorest = Integer.MAX_VALUE;
         int chunks = 0;
+        int[][] perChunk = new int[2 * radius + 1][2 * radius + 1];
         for (int ccx = centerCx - radius; ccx <= centerCx + radius; ccx++) {
             for (int ccz = centerCz - radius; ccz <= centerCz + radius; ccz++) {
                 org.bukkit.ChunkSnapshot snap = world.getChunkAt(ccx, ccz).getChunkSnapshot(true, false, false);
@@ -310,11 +319,11 @@ final class SanctuaryBuilder {
                     }
                 }
                 logs += inChunk;
-                poorest = Math.min(poorest, inChunk);
+                perChunk[ccx - centerCx + radius][ccz - centerCz + radius] = inChunk;
                 chunks++;
             }
         }
-        return new Wood(logs, leaves, chunks == 0 ? 0 : poorest, chunks);
+        return new Wood(logs, leaves, SiteMath.poorestNeighbourLogs(perChunk), chunks);
     }
 
     private static boolean isLiquidSurface(Block top) {
@@ -1094,9 +1103,7 @@ final class SanctuaryBuilder {
         out.add("Feuilles orphelines (flotteraient) : " + orphan + " · plantes flottantes : " + floating
                 + " · lumière minimale sur la plateforme : " + minLight + " " + minAt);
         out.add("Sceau : " + (isSealOpen(w, cx, fy, cz) ? "ouvert, " + eyeCount(w, cx, fy, cz) + "/12 yeux" : "fermé"));
-        Wood wood = countStartWood(w, cx >> 4, cz >> 4, 1);
-        out.add("Bois dans les 9 chunks de départ : " + wood.logs() + " bûches (chunk le plus pauvre : "
-                + wood.poorestChunkLogs() + "), " + wood.leaves() + " blocs de feuilles");
+        out.add(countStartWood(w, cx >> 4, cz >> 4, 1).describe());
         return out;
     }
 

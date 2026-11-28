@@ -33,6 +33,29 @@ class SiteMathTest {
     }
 
     @Test
+    void poorestStartChunkIgnoresTheSanctuaryChunk() {
+        // le chunk du Sanctuaire (au centre) est toujours vidé par la plateforme : il ne compte pas
+        int[][] logs = {{40, 31, 55}, {12, 0, 38}, {27, 64, 19}};
+        assertEquals(12, SiteMath.poorestNeighbourLogs(logs));
+        assertEquals(0, SiteMath.poorestNeighbourLogs(new int[][]{{0, 9, 9}, {9, 0, 9}, {9, 9, 9}}), "un vrai voisin vide compte");
+        assertEquals(-1, SiteMath.poorestNeighbourLogs(new int[][]{{0}}), "rayon 0 : pas de voisin");
+        int[][] r2 = new int[5][5];
+        for (int[] row : r2) {
+            java.util.Arrays.fill(row, 30);
+        }
+        r2[2][2] = 0;
+        r2[0][4] = 7;
+        assertEquals(7, SiteMath.poorestNeighbourLogs(r2), "rayon 2 : 24 voisins");
+    }
+
+    @Test
+    void startWoodTextNamesTheNeighbours() {
+        assertEquals("Bois dans les 9 chunks de départ : 292 bûches (le moins boisé des 8 chunks autour du Sanctuaire : 12), "
+                + "1504 blocs de feuilles", SiteMath.startWoodText(9, 292, 12, 1504));
+        assertEquals("Bois dans le chunk de départ : 1 bûche, 0 bloc de feuilles", SiteMath.startWoodText(1, 1, -1, 0));
+    }
+
+    @Test
     void medianAndRange() {
         assertEquals(64, SiteMath.median(new int[]{70, 64, 63, 64, 90}));
         assertEquals(63, SiteMath.median(new int[]{63, 64}));

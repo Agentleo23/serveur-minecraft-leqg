@@ -50,6 +50,31 @@ public final class OffrandeGenerator {
         return lines;
     }
 
+    /**
+     * Entrées où tirer une offrande (ou sa relance) du chapitre {@code chapter}, quand {@code done} offrandes y sont
+     * déjà remplies. Pour les {@code firstWithoutBiome} premières offrandes du chapitre 1, les objets marqués
+     * « selon-biome » (verre, canne à sucre, fleurs, cuir…) sont écartés : la zone de départ n'en a pas toujours,
+     * et il faut d'abord des Lueurs pour aller les chercher. Si rien d'autre ne pourrait être tiré, le pool est
+     * gardé tel quel.
+     */
+    public static List<PoolEntry> poolFor(List<PoolEntry> pool, int chapter, int done, int firstWithoutBiome) {
+        if (chapter != FIRST_CHAPTER || done >= firstWithoutBiome) {
+            return pool;
+        }
+        List<PoolEntry> out = new ArrayList<>(pool.size());
+        long weight = 0;
+        for (PoolEntry e : pool) {
+            if (!e.biomeDependent()) {
+                out.add(e);
+                weight += e.weight();
+            }
+        }
+        return weight > 0 ? out : pool;
+    }
+
+    /** Le chapitre de départ (zone de 3 × 3 chunks, sans Lueur). */
+    static final int FIRST_CHAPTER = 1;
+
     /** Liste fixe (rite) : chaque entrée, dans l'ordre, sans variation aléatoire. */
     public static List<Line> fixedList(List<PoolEntry> entries, double multiplier, int globalMax) {
         List<Line> lines = new ArrayList<>(entries.size());
