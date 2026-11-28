@@ -1,10 +1,12 @@
 package fr.leqg.brume;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.ConfigFiles;
 import fr.leqg.core.Msg;
 import fr.leqg.core.event.ChapterChangeEvent;
 import fr.leqg.core.event.RequestCompleteEvent;
 import fr.leqg.core.event.VictoryEvent;
+import fr.leqg.monde.util.Narration;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Particle;
@@ -12,6 +14,7 @@ import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.block.BlockState;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -19,6 +22,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.world.PortalCreateEvent;
 import org.bukkit.generator.structure.Structure;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.StructureSearchResult;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,11 +37,16 @@ import java.util.logging.Level;
  *   <li>avant le chapitre d'ouverture (4), aucun portail ne peut s'allumer ;</li>
  *   <li>à l'ouverture, une bordure carrée centrée en (0, 0) englobe au moins la forteresse la plus proche ;</li>
  *   <li>chaque offrande remplie à partir du chapitre 4 agrandit cette bordure (plafonnée) ;</li>
- *   <li>Brume dissipée (victoire, /leqg brume off) : plus de verrou ni de bordure.</li>
+ *   <li>Brume dissipée (victoire, /leqg brume off) : plus de verrou ni de bordure ;</li>
+ *   <li>partie remise à zéro (en attendant le redémarrage) : tout est figé, Nether scellé et bordure gardée.</li>
  * </ul>
+ * L'ouverture est annoncée à la fin du récit du chapitre (titre, intro, offrande), pas avant.
  * Côté Overworld, un portail ne peut pas naître dans la Brume (le voyageur est alors dévié vers le Sanctuaire).
  */
 final class NetherGate implements Listener {
+
+    /** Pause (ticks) entre la fin du récit du chapitre (annonce de l'offrande) et l'annonce de l'ouverture. */
+    static final long OPEN_ANNOUNCE_PAUSE = 20;
 
     private final BrumeModule module;
     private final LeqgPlugin plugin;
@@ -50,6 +59,17 @@ final class NetherGate implements Listener {
     private int[] fortress;
     /** true si la bordure actuelle du Nether a été posée par nous (pour savoir quoi retirer). */
     private boolean borderApplied;
+
+    /** chapitres.yml (lu pour information : c'est le fichier du module progression), pour caler l'annonce. */
+    private ConfigurationSection chapitres = new MemoryConfiguration();
+    /** Annonce de l'ouverture qui attend la fin du récit du chapitre, ou null. */
+    private BukkitTask pendingOpenAnnounce;
+    /** Change à chaque changement de chapitre : une annonce prévue pour un état dépassé est abandonnée. */
+    private int chapterStage;
+    /** Tick du dernier rite accompli : le chapitre suivant s'ouvre dans ce tick et sa mise en scène attend 3 s. */
+    private int lastRiteTick = Integer.MIN_VALUE;
+    /** Remise à zéro en attente déjà signalée dans la console. */
+    private boolean frozenLogged;
 
     NetherGate(BrumeModule module) {
         this.module = module;
@@ -73,6 +93,12 @@ final class NetherGate implements Listener {
         }
     }
 
+    /** Relit chapitres.yml (nombre de lignes d'intro de chaque chapitre), au démarrage et à chaque /leqg reload. */
+    void reloadNarration() {
+        ConfigFiles cf = plugin.configFiles();
+        chapitres = cf == null ? new MemoryConfiguration() : cf.peek("chapitres.yml");
+    }
+
     void save(ConfigurationSection data) {
         ConfigurationSection n = data.createSection("nether");
         n.set("ouvert", opened);
@@ -88,9 +114,18 @@ final class NetherGate implements Listener {
     //  État
     // ════════════════════════════════════════════════════════════
 
-    /** true tant que le Nether est scellé (Brume active et chapitre trop bas). */
+    /** true tant que le Nether est scellé (Brume active et chapitre trop bas, ou remise à zéro en attente). */
     boolean isLocked() {
-        return plugin.brume().isEnabled() && plugin.state().getChapter() < module.cfg().netherChapter;
+        return locked(plugin.state().isResetPending(), plugin.brume().isEnabled(), plugin.state().getChapter(),
+                module.cfg().netherChapter);
+    }
+
+    /**
+     * Nether scellé ? Partie remise à zéro (jusqu'au redémarrage) : oui, comme dans la nouvelle partie qui commencera
+     * au chapitre 1. Brume dissipée : non. Sinon : tant que le chapitre d'ouverture n'est pas atteint.
+     */
+    static boolean locked(boolean resetPending, boolean brumeEnabled, int chapter, int openingChapter) {
+        return resetPending || (brumeEnabled && chapter < openingChapter);
     }
 
     double size() {
@@ -116,13 +151,24 @@ final class NetherGate implements Listener {
 
     /**
      * Met la bordure du Nether en accord avec l'état de la partie (au démarrage, au changement de chapitre,
-     * quand la Brume se dissipe ou revient…).
+     * quand la Brume se dissipe ou revient…). Partie remise à zéro : rien ne bouge jusqu'au redémarrage.
      *
-     * @param announce annoncer l'ouverture si elle a lieu maintenant
+     * @param announceAfterTicks si l'ouverture a lieu maintenant, l'annoncer dans ce nombre de ticks (0 = tout de
+     *                           suite) ; -1 = sans annonce
      */
-    void sync(boolean announce) {
+    void sync(long announceAfterTicks) {
         World n = nether();
         if (n == null) {
+            return;
+        }
+        if (plugin.state().isResetPending()) {
+            // la bordure reste telle quelle (le chapitre 4 de la nouvelle partie la recalculera) et isLocked() scelle
+            if (!frozenLogged) {
+                frozenLogged = true;
+                plugin.getLogger().info("[brume] Brume suspendue (remise à zéro en attente) : "
+                        + (borderApplied ? String.format(Locale.ROOT, "la bordure du Nether reste à %.0f blocs et ",
+                        n.getWorldBorder().getSize()) : "") + "les portails du Nether sont scellés jusqu'au redémarrage.");
+            }
             return;
         }
         if (!plugin.brume().isEnabled()) {
@@ -147,8 +193,48 @@ final class NetherGate implements Listener {
             plugin.state().markDirty();
         }
         apply(n, size, 0);
-        if (first && announce && module.cfg().netherAnnounce) {
+        if (first && announceAfterTicks >= 0 && module.cfg().netherAnnounce) {
+            announceOpening(announceAfterTicks);
+        }
+    }
+
+    /**
+     * Délai (ticks après le changement de chapitre) de l'annonce d'ouverture : juste après le récit du chapitre
+     * (titre, lignes d'intro de chapitres.yml, annonce de l'offrande), avant les réactions des Gardiens.
+     *
+     * @param afterRite le chapitre s'ouvre parce qu'un rite vient d'être accompli (mise en scène retardée de 3 s)
+     */
+    static long openAnnounceDelay(int introLines, boolean afterRite) {
+        return Narration.chapterNarrationEnd(introLines, afterRite) + OPEN_ANNOUNCE_PAUSE;
+    }
+
+    /** Annonce l'ouverture maintenant, ou plus tard si la partie n'a pas changé d'ici là (sinon : abandonnée). */
+    private void announceOpening(long ticks) {
+        cancelPending();
+        if (ticks <= 0) {
             broadcast("nether-ouvert");
+            return;
+        }
+        int stage = chapterStage;
+        int chapter = plugin.state().getChapter();
+        module.debug(() -> String.format(Locale.ROOT, "Ouverture du Nether annoncée dans %.1f s, après le récit du chapitre %d",
+                ticks / 20.0, chapter));
+        pendingOpenAnnounce = Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            pendingOpenAnnounce = null;
+            // remise à zéro, victoire, Brume dissipée, autre changement de chapitre : l'annonce n'a plus de sens
+            if (stage != chapterStage || plugin.state().getChapter() != chapter || !plugin.brume().isEnabled() || isLocked()) {
+                module.debug(() -> "Annonce de l'ouverture du Nether abandonnée : la partie a changé pendant le récit");
+                return;
+            }
+            broadcast("nether-ouvert");
+        }, ticks);
+    }
+
+    /** Oublie une annonce d'ouverture encore à venir (arrêt du module). */
+    void cancelPending() {
+        if (pendingOpenAnnounce != null) {
+            pendingOpenAnnounce.cancel();
+            pendingOpenAnnounce = null;
         }
     }
 
@@ -205,7 +291,8 @@ final class NetherGate implements Listener {
         size = next;
         plugin.state().markDirty();
         apply(n, size, cfg.netherGrowSeconds * 20L);
-        if (announce && cfg.netherAnnounce) {
+        // pendant le récit d'ouverture, l'annonce d'ouverture (à venir) donnera déjà la nouvelle taille
+        if (announce && cfg.netherAnnounce && pendingOpenAnnounce == null) {
             broadcast("nether-agrandi");
         }
         return true;
@@ -237,16 +324,26 @@ final class NetherGate implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChapter(ChapterChangeEvent e) {
+        chapterStage++; // une annonce prévue pour le chapitre précédent n'a plus lieu d'être
         int open = module.cfg().netherChapter;
         boolean opening = e.getOldChapter() < open && e.getNewChapter() >= open;
-        sync(opening && !e.isSilent());
+        long announce = -1;
+        if (opening && !e.isSilent()) {
+            // le verrou et la bordure changent tout de suite ; seule l'annonce attend la fin du récit
+            boolean afterRite = lastRiteTick == Bukkit.getCurrentTick();
+            announce = openAnnounceDelay(Narration.introLines(chapitres, e.getNewChapter()), afterRite);
+        }
+        sync(announce);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRequestComplete(RequestCompleteEvent e) {
+        if (e.isRite()) {
+            lastRiteTick = Bukkit.getCurrentTick();
+        }
         if (e.getChapter() >= module.cfg().netherChapter) {
             if (!opened) {
-                sync(false);
+                sync(-1);
             }
             grow(module.cfg().netherGrow, true);
         }
@@ -254,7 +351,7 @@ final class NetherGate implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onVictory(VictoryEvent e) {
-        sync(false); // la Brume est dissipée : on retire la bordure
+        sync(-1); // la Brume est dissipée : on retire la bordure
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -351,7 +448,8 @@ final class NetherGate implements Listener {
         if (n == null) {
             return "pas de monde du Nether (allow-nether=false ?)";
         }
-        String state = isLocked() ? "scellé (chapitre < " + module.cfg().netherChapter + ")" : "ouvert";
+        String state = plugin.state().isResetPending() ? "scellé jusqu'au redémarrage (partie remise à zéro)"
+                : isLocked() ? "scellé (chapitre < " + module.cfg().netherChapter + ")" : "ouvert";
         String border = borderApplied
                 ? String.format(Locale.ROOT, "bordure %.0f blocs (actuelle %.0f)", size, n.getWorldBorder().getSize())
                 : "pas de bordure LEQG";

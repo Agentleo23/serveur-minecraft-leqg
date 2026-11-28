@@ -46,6 +46,8 @@ public final class DiagSubcommands {
     private static final DateTimeFormatter FILE_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
     /** « leqg diag perf dernier » : relire le dernier profil (depuis RCON, qui ne voit pas la console). */
     private static final java.util.Set<String> LAST_PERF_WORDS = java.util.Set.of("dernier", "resultat", "résultat", "last");
+    /** Sections de « leqg diag » en plus des modules (« file » = ancien nom de « fichier »). */
+    static final List<String> SECTIONS = List.of("serveur", "partie", "config", "fichier", "perf");
     /** Dernier profil terminé (thread principal), null avant le premier. */
     private static volatile List<String> lastPerf;
     private static volatile String lastPerfAt = "";
@@ -63,6 +65,12 @@ public final class DiagSubcommands {
                     profile(plugin, sender, args);
                     return;
                 }
+                List<String> moduleIds = plugin.modules().stream().map(Module::id).toList();
+                if (!isKnownSection(only, moduleIds)) {
+                    // une faute de frappe ne doit pas afficher « Tout est en ordre » sans rien avoir vérifié
+                    plugin.msg().send(sender, unknownSection(moduleIds), Msg.p("s", args[0]));
+                    return;
+                }
                 boolean toFile = "fichier".equals(only) || "file".equals(only);
                 if (toFile) {
                     only = null;
@@ -74,10 +82,10 @@ public final class DiagSubcommands {
                 long warns = report.stream().filter(l -> l.level() == Diagnostics.Level.WARN).count();
                 long errors = report.stream().filter(l -> l.level() == Diagnostics.Level.ERROR).count();
                 plugin.msg().send(sender, errors > 0
-                                ? "<red><e> erreur(s)</red>, <yellow><w> avertissement(s)</yellow>."
-                                : warns > 0 ? "<yellow><w> avertissement(s)</yellow>, aucune erreur."
+                                ? "<red><e></red>, <yellow><w></yellow>."
+                                : warns > 0 ? "<yellow><w></yellow>, aucune erreur."
                                 : "<green>Tout est en ordre ✔</green>",
-                        Msg.p("e", errors), Msg.p("w", warns));
+                        Msg.p("e", count(errors, "erreur")), Msg.p("w", count(warns, "avertissement")));
                 if (toFile) {
                     File out = writeReport(plugin, report);
                     if (out != null) {
@@ -97,7 +105,7 @@ public final class DiagSubcommands {
                 if (args.length > 1) {
                     return List.of();
                 }
-                List<String> opts = new ArrayList<>(List.of("fichier", "serveur", "partie", "config", "perf"));
+                List<String> opts = new ArrayList<>(SECTIONS);
                 plugin.modules().forEach(m -> opts.add(m.id()));
                 return LeqgCommand.filter(opts, args);
             }
@@ -149,12 +157,22 @@ public final class DiagSubcommands {
         int seconds = 10;
         if (args.length >= 2 && LAST_PERF_WORDS.contains(args[1].toLowerCase(Locale.ROOT))) {
             List<String> last = lastPerf;
-            if (last == null) {
+            long left = Profiler.remainingMillis(System.currentTimeMillis());
+            if (left >= 0) {
+                plugin.msg().send(sender, "<yellow>Un profil est en cours : son résultat sera prêt dans <white><s> s</white>.</yellow>"
+                        + " <gray>Retape alors <white>leqg diag perf dernier</white>.", Msg.p("s", Profiler.waitSeconds(left)));
+                if (last == null) {
+                    return;
+                }
+                plugin.msg().send(sender, "<gray>En attendant, voici le profil précédent (<white><h></white>) :",
+                        Msg.p("h", lastPerfAt));
+            } else if (last == null) {
                 plugin.msg().send(sender, "<gray>Aucun profil depuis le démarrage : lance <white>leqg diag perf 10</white>"
                         + " puis relis-le avec <white>leqg diag perf dernier</white>.");
                 return;
+            } else {
+                plugin.msg().send(sender, "<gray>Dernier profil (<white><h></white>) :", Msg.p("h", lastPerfAt));
             }
-            plugin.msg().send(sender, "<gray>Dernier profil (<white><h></white>) :", Msg.p("h", lastPerfAt));
             for (String l : last) {
                 plugin.msg().raw(sender, "<gray><t>", Msg.p("t", l));
             }
@@ -202,7 +220,9 @@ public final class DiagSubcommands {
             });
         });
         if (!started) {
-            plugin.msg().send(sender, "<yellow>Un profil est déjà en cours, patiente un peu.");
+            plugin.msg().send(sender, "<yellow>Un profil est déjà en cours : son résultat sera prêt dans <white><s> s</white>"
+                            + " <gray>(<white>leqg diag perf dernier</white> pour le lire).",
+                    Msg.p("s", Profiler.waitSeconds(Profiler.remainingMillis(System.currentTimeMillis()))));
             return;
         }
         if (player != null) {
@@ -385,7 +405,7 @@ public final class DiagSubcommands {
         }
         File f = st.file();
         long ago = st.getLastSaveAt() == 0 ? -1 : (System.currentTimeMillis() - st.getLastSaveAt()) / 1000;
-        long every = ConfigFiles.boundedLong(plugin.getConfig(), "sauvegarde-auto-secondes", 60, 10, 3600);
+        long every = plugin.autosaveSeconds(); // période du minuteur en place (replanifié par /leqg reload)
         if (st.getLastSaveError() != null) {
             d.error("Dernière sauvegarde de data.yml en ÉCHEC : " + st.getLastSaveError() + " (disque plein ? droits ?)");
         } else if (st.isLoadFailed()) {
@@ -400,9 +420,51 @@ public final class DiagSubcommands {
         File bak = st.backupFile();
         if (bak.exists()) {
             long bakAgo = (System.currentTimeMillis() - bak.lastModified()) / 1000;
-            d.info("Copie de secours " + bak.getName() + " : " + size(bak.length()) + ", version d'il y a " + bakAgo + " s"
-                    + " (utilisée automatiquement si data.yml devient illisible)");
+            Diagnostics.Line line = backupLine(bak.getName(), size(bak.length()), bakAgo, st.isLoadFailed(),
+                    st.isBackupUnreadable());
+            switch (line.level()) {
+                case ERROR -> d.error(line.text());
+                case WARN -> d.warn(line.text());
+                case OK -> d.ok(line.text());
+                case INFO -> d.info(line.text());
+            }
         }
+    }
+
+    /**
+     * Ligne « Copie de secours » de {@code leqg diag partie}. En mode sécurité, la copie n'a pas pu servir : ne pas
+     * promettre qu'elle sera « utilisée automatiquement ».
+     *
+     * @param unreadable la copie existait au démarrage mais était illisible elle aussi
+     */
+    static Diagnostics.Line backupLine(String name, String size, long ageSeconds, boolean safeMode, boolean unreadable) {
+        String base = "Copie de secours " + name + " : " + size + ", version d'il y a " + ageSeconds + " s";
+        if (!safeMode) {
+            return new Diagnostics.Line(Diagnostics.Level.INFO, base + " (utilisée automatiquement si data.yml devient illisible)");
+        }
+        if (unreadable) {
+            return new Diagnostics.Line(Diagnostics.Level.ERROR, base + " — illisible elle aussi au démarrage :"
+                    + " LEQG n'a rien pu restaurer (réparer data.yml ou restaurer une sauvegarde : docs/ADMIN.md, partie 6)");
+        }
+        // apparue après le démarrage (l'admin répare) : elle sera essayée au prochain démarrage
+        return new Diagnostics.Line(Diagnostics.Level.WARN, base + " — pas encore essayée : au prochain démarrage, LEQG"
+                + " la reprendra si elle est lisible");
+    }
+
+    /** « 1 erreur », « 3 avertissements » (« 0 erreur » au singulier, comme en français). */
+    static String count(long n, String word) {
+        return n + " " + word + (n >= 2 ? "s" : "");
+    }
+
+    /** true si {@code only} (en minuscules) est absent, une section de {@code leqg diag} ou l'id d'un module. */
+    static boolean isKnownSection(String only, List<String> moduleIds) {
+        return only == null || SECTIONS.contains(only) || "file".equals(only) || moduleIds.contains(only);
+    }
+
+    /** Réponse à une section inconnue ({@code <s>} = ce qui a été tapé) : les sections et les modules valides. */
+    static String unknownSection(List<String> moduleIds) {
+        return "<red>Section inconnue : <white><s></white>.</red> <gray>Au choix : <white>" + String.join(", ", SECTIONS)
+                + "</white>, ou un module : <white>" + String.join(", ", moduleIds) + "</white>.";
     }
 
     private static String size(long bytes) {

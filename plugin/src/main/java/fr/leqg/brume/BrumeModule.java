@@ -49,6 +49,13 @@ import java.util.logging.Level;
  */
 public final class BrumeModule implements Module {
 
+    /**
+     * Réponse aux joueurs (/lueur, /brume, carte) entre « /leqg reset confirmer » et le redémarrage : la Brume n'est
+     * pas dissipée, elle est suspendue (la nouvelle partie la remettra partout sauf au départ).
+     */
+    static final String SUSPENDED = "<#B8BCC8>🌫 La Brume est suspendue :</#B8BCC8> <gray>la partie vient d'être remise"
+            + " à zéro. <white>Attends le redémarrage du serveur</white> : une toute nouvelle aventure commence bientôt !";
+
     private final LeqgPlugin plugin;
 
     private BrumeConfig cfg;
@@ -107,6 +114,7 @@ public final class BrumeModule implements Module {
         if (pendingData != null) {
             nether.load(pendingData);
         }
+        nether.reloadNarration();
 
         PluginManager pm = plugin.getServer().getPluginManager();
         for (Listener l : List.of(guard, protection, effects, map, nether, quitListener)) {
@@ -123,13 +131,16 @@ public final class BrumeModule implements Module {
 
         startTasks();
         lastActive = territory.active();
-        nether.sync(false);
+        nether.sync(-1);
         checkEmptyTerritory();
     }
 
     @Override
     public void disable() {
         stopTasks();
+        if (nether != null) {
+            nether.cancelPending();
+        }
         if (map != null) {
             map.closeAll();
         }
@@ -154,7 +165,8 @@ public final class BrumeModule implements Module {
         biomes.clear();
         stopTasks();
         startTasks();
-        nether.sync(false);
+        nether.reloadNarration();
+        nether.sync(-1);
     }
 
     @Override
@@ -193,8 +205,8 @@ public final class BrumeModule implements Module {
 
     /** Appelé quand la Brume passe d'active à inactive (ou l'inverse) : Nether, carte… */
     void onBrumeStateChanged() {
-        nether.sync(false);
-        map.refreshAll();
+        nether.sync(-1);
+        map.refreshAll(); // (partie remise à zéro : les cartes ouvertes se ferment)
         checkEmptyTerritory();
     }
 
@@ -244,6 +256,8 @@ public final class BrumeModule implements Module {
         World n = NetherGate.nether();
         if (n == null) {
             d.warn("Monde du Nether introuvable (allow-nether désactivé ?) : le chapitre 4 ne pourra pas s'y dérouler");
+        } else if (plugin.state().isResetPending()) {
+            d.info("Nether " + nether.describe() + " (bordure gardée telle quelle jusqu'au redémarrage)");
         } else if (nether.isLocked()) {
             d.info("Nether scellé jusqu'au chapitre " + cfg.netherChapter + " (allumage des portails bloqué)");
         } else if (!b.isEnabled()) {
@@ -265,6 +279,10 @@ public final class BrumeModule implements Module {
     /** Ouvre la carte de la Brume (menu) pour ce joueur. Appelé aussi depuis le menu du Cœur. */
     public void openMap(Player player) {
         if (map == null || player == null) {
+            return;
+        }
+        if (plugin.state().isResetPending()) {
+            plugin.msg().send(player, SUSPENDED); // la carte de l'ancienne partie n'a plus de sens
             return;
         }
         map.open(player);
@@ -428,9 +446,16 @@ public final class BrumeModule implements Module {
                     ? "refusée : partie remise à zéro, progression figée jusqu'au redémarrage"
                     : "refusée : pas assez de Lueurs (" + plugin.state().getLueurs() + " en réserve, il en faut "
                     + BrumeService.LUEUR_COST_PER_CHUNK + ")";
-            case BRUME_DISABLED -> "refusée : la Brume est dissipée (plus rien à libérer)";
+            case BRUME_DISABLED -> plugin.state().isResetPending()
+                    ? "refusée : Brume suspendue (remise à zéro en attente du redémarrage)"
+                    : "refusée : la Brume est dissipée (plus rien à libérer)";
             case WRONG_WORLD -> "refusée : la Brume ne couvre que l'Overworld";
         });
+        if (result == BrumeService.UnlockResult.BRUME_DISABLED && plugin.state().isResetPending()) {
+            plugin.msg().send(p, SUSPENDED);
+            play(p, "minecraft:entity.villager.no", 0.6f, 1.1f);
+            return;
+        }
         String key = switch (result) {
             case OK -> "resultat-ok";
             case ALREADY_UNLOCKED -> "resultat-deja-libre";

@@ -101,6 +101,21 @@ class ConfigFilesTest {
     }
 
     @Test
+    void periodeDeSauvegardeAutomatique() throws Exception {
+        assertEquals(60, ConfigFiles.autosaveSeconds(embeddedConfig()), "valeur du config.yml embarqué");
+        assertEquals(60, ConfigFiles.autosaveSeconds(new YamlConfiguration()), "absente : 60 s");
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.loadFromString("sauvegarde-auto-secondes: 30\n");
+        assertEquals(30, ConfigFiles.autosaveSeconds(cfg));
+        cfg.loadFromString("sauvegarde-auto-secondes: 5\n");
+        assertEquals(10, ConfigFiles.autosaveSeconds(cfg), "ramenée à 10 s au minimum");
+        cfg.loadFromString("sauvegarde-auto-secondes: 7200\n");
+        assertEquals(3600, ConfigFiles.autosaveSeconds(cfg), "ramenée à 3600 s au maximum");
+        cfg.loadFromString("sauvegarde-auto-secondes: \"souvent\"\n");
+        assertEquals(60, ConfigFiles.autosaveSeconds(cfg), "pas un nombre : 60 s");
+    }
+
+    @Test
     void encodageDetecte() {
         assertEquals("brume: « épaisse »", ConfigFiles.decode("brume: « épaisse »".getBytes(StandardCharsets.UTF_8)));
         byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'a', ':', ' ', '1'};

@@ -29,6 +29,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -60,6 +61,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private ConfigFiles configFiles;
     private YamlConfiguration coreConfig;
     private AdminCommand adminCommand;
+    /** Sauvegarde automatique de data.yml et sa période (s), replanifiée par /leqg reload. */
+    private BukkitTask autosaveTask;
+    private long autosaveSeconds;
 
     private ProgressionModule progressionModule;
     private BrumeModule brumeModule;
@@ -135,12 +139,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
         registerCommand("leqg", "Administration du serveur LEQG", List.of("lq"), adminCommand);
 
-        long autosaveTicks = ConfigFiles.boundedLong(getConfig(), "sauvegarde-auto-secondes", 60, 10, 3600) * 20L;
-        Bukkit.getScheduler().runTaskTimer(this, () -> {
-            if (state.isDirty()) {
-                state.save(false);
-            }
-        }, autosaveTicks, autosaveTicks);
+        scheduleAutosave();
 
         getLogger().info("LEQG prêt — chapitre " + state.getChapter() + ", chunks libérés de la Brume : " + brume.unlockedCount()
                 + ", Lueurs en réserve : " + state.getLueurs() + ".");
@@ -166,9 +165,37 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         instance = null;
     }
 
-    /** Recharge config.yml puis demande à chaque module actif de recharger ses fichiers. */
+    /**
+     * (Re)programme la sauvegarde automatique de data.yml avec la période de config.yml (10 à 3600 s). Au
+     * rechargement, l'ancien minuteur n'est remplacé que si la période a changé.
+     */
+    private void scheduleAutosave() {
+        long seconds = ConfigFiles.autosaveSeconds(getConfig());
+        if (autosaveTask != null && !autosaveTask.isCancelled() && seconds == autosaveSeconds) {
+            return;
+        }
+        if (autosaveTask != null) {
+            autosaveTask.cancel();
+            getLogger().info("Sauvegarde automatique : toutes les " + seconds + " s (au lieu de " + autosaveSeconds + " s).");
+        }
+        autosaveSeconds = seconds;
+        long ticks = seconds * 20L;
+        autosaveTask = Bukkit.getScheduler().runTaskTimer(this, () -> {
+            if (state.isDirty()) {
+                state.save(false);
+            }
+        }, ticks, ticks);
+    }
+
+    /** Période (s) de la sauvegarde automatique en place. */
+    public long autosaveSeconds() {
+        return autosaveSeconds;
+    }
+
+    /** Recharge config.yml (et la période de sauvegarde) puis demande à chaque module actif de recharger ses fichiers. */
     public void reloadAll() {
         reloadConfig();
+        scheduleAutosave();
         msg.reload();
         for (Module module : modules) {
             if (!Boolean.TRUE.equals(moduleStatus.get(module.id()))) {

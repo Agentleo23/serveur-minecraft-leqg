@@ -91,9 +91,16 @@ final class BrumeMap implements Listener {
         return module.sanctuaryChunk();
     }
 
-    /** Redessine toutes les cartes ouvertes (libération d'un chunk, Lueurs qui changent…). */
+    /**
+     * Redessine toutes les cartes ouvertes (libération d'un chunk, Lueurs qui changent…). Partie remise à zéro : elles
+     * se ferment (la carte de l'ancienne partie n'a plus de sens ; /brume répond alors que la Brume est suspendue).
+     */
     void refreshAll() {
         if (open.isEmpty()) {
+            return;
+        }
+        if (plugin.state().isResetPending()) {
+            closeAll();
             return;
         }
         for (Holder h : new ArrayList<>(open.values())) {
@@ -300,6 +307,10 @@ final class BrumeMap implements Listener {
 
     private void clickCell(Player p, Holder h, int cx, int cz) {
         BrumeService brume = plugin.brume();
+        if (plugin.state().isResetPending()) {
+            plugin.msg().send(p, BrumeModule.SUSPENDED); // (la carte se ferme au prochain rafraîchissement)
+            return;
+        }
         if (!brume.isEnabled() || brume.isUnlocked(cx, cz)) {
             module.debug(() -> p.getName() + " (carte) : clic sur le chunk " + cx + ", " + cz + " ignoré ("
                     + (brume.isEnabled() ? "déjà libre" : "Brume dissipée") + ")");

@@ -27,6 +27,9 @@ import java.util.Set;
 final class BrumeAdmin {
 
     private static final int MAX_RADIUS = 16;
+    /** Comme les commandes du module progression entre « /leqg reset confirmer » et le redémarrage. */
+    private static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
+            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
 
     private BrumeAdmin() {
     }
@@ -40,6 +43,10 @@ final class BrumeAdmin {
             public void execute(CommandSender sender, String[] args) {
                 String sub = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
                 String[] rest = args.length <= 1 ? new String[0] : Arrays.copyOfRange(args, 1, args.length);
+                if (plugin.state().isResetPending() && changesState(sub, rest)) {
+                    plugin.msg().send(sender, RESET_REFUSED); // tout est figé : la Brume reste suspendue, le Nether scellé
+                    return;
+                }
                 switch (sub) {
                     case "info" -> info(module, sender);
                     case "on", "activer" -> setEnabled(module, sender, true);
@@ -68,13 +75,24 @@ final class BrumeAdmin {
         });
     }
 
+    /** Sous-commandes qui changeraient la partie (refusées entre « /leqg reset confirmer » et le redémarrage). */
+    static boolean changesState(String sub, String[] rest) {
+        return switch (sub) {
+            case "on", "activer", "off", "desactiver", "dissiper", "liberer", "unlock", "verrouiller", "lock" -> true;
+            case "nether" -> rest.length > 0 && (rest[0].equalsIgnoreCase("recalculer") || rest[0].equalsIgnoreCase("agrandir"));
+            default -> false;
+        };
+    }
+
     // ── info ──
 
     private static void info(BrumeModule module, CommandSender sender) {
         LeqgPlugin plugin = module.plugin();
         BrumeService brume = plugin.brume();
         String state;
-        if (!brume.isEnabled()) {
+        if (plugin.state().isResetPending()) {
+            state = "suspendue (remise à zéro en attente)";
+        } else if (!brume.isEnabled()) {
             state = plugin.state().isVictory() ? "dissipée (victoire)" : "dissipée (désactivée)";
         } else if (brume.unlockedCount() == 0) {
             state = "active mais NON appliquée (aucun chunk libéré)";
