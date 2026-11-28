@@ -1325,15 +1325,57 @@ public final class ProgressionModule implements Module {
         plugin.state().markDirty();
     }
 
-    /** Remet les récompenses en attente (connexion). */
-    void deliverPending(Player p) {
+    /**
+     * Remet les récompenses en attente (connexion).
+     *
+     * @param pastRites nombre de rites dont la part vient d'être mise de côté pour ce nouveau venu (0 = retour
+     *                  d'un joueur absent)
+     */
+    void deliverPending(Player p, int pastRites) {
         List<String> list = pendingRewards.remove(p.getUniqueId());
         if (list != null && !list.isEmpty()) {
-            debug(() -> p.getName() + " revient : récompenses de rite mises de côté remises " + list);
-            plugin.msg().send(p, "<light_purple>✦</light_purple> <gray>Pendant ton absence, les Gardiens t'ont mis ceci de côté :");
+            debug(() -> p.getName() + (pastRites > 0
+                    ? " arrive en cours de partie : sa part de " + pastRites + " " + TextUtil.plural(pastRites, "rite", "rites")
+                    + " lui est remise " : " revient : récompenses de rite mises de côté remises ") + list);
+            plugin.msg().send(p, pastRites <= 0
+                    ? "<light_purple>✦</light_purple> <gray>Pendant ton absence, les Gardiens t'ont mis ceci de côté :"
+                    : pastRites == 1
+                    ? "<light_purple>✦</light_purple> <gray>Ta part du Rite déjà accompli t'attendait :"
+                    : "<light_purple>✦</light_purple> <gray>Ta part des Rites déjà accomplis t'attendait :");
             giveRewards(p, list);
             plugin.state().markDirty();
         }
+    }
+
+    /**
+     * Tout premier passage d'un joueur : sa part des rites déjà accomplis (ceux des chapitres précédents, tous
+     * après la victoire) est mise de côté comme pour un absent, puis remise par {@link #deliverPending}. Appelé une
+     * seule fois par joueur (la liste des joueurs connus est sauvegardée) ; après une remise à zéro, rien n'est dû.
+     *
+     * @return nombre de rites dont la part a été mise de côté
+     */
+    private int setAsidePastRiteRewards(Player p) {
+        if (resetPending()) {
+            return 0;
+        }
+        List<String> owed = new ArrayList<>();
+        int rites = 0;
+        for (ChaptersConfig.RiteDef rite : config.ritesBefore(plugin.state().getChapter(), plugin.state().isVictory())) {
+            if (!rite.rewards().isEmpty()) {
+                owed.addAll(rite.rewards());
+                rites++;
+            }
+        }
+        if (owed.isEmpty()) {
+            return 0;
+        }
+        pendingRewards.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>()).addAll(owed);
+        plugin.state().markDirty();
+        final int n = rites;
+        debug(() -> p.getName() + " arrive pour la première fois au chapitre " + plugin.state().getChapter()
+                + (plugin.state().isVictory() ? " (après la victoire)" : "") + " : sa part de " + n + " "
+                + TextUtil.plural(n, "rite", "rites") + " est mise de côté " + owed);
+        return rites;
     }
 
     /** Un objet de récompense prêt à donner : modèle (quantité 1) + nombre d'exemplaires. */
@@ -1828,24 +1870,51 @@ public final class ProgressionModule implements Module {
     //  Joueurs : connexion, journal, classement
     // ════════════════════════════════════════════════════════════
 
+    /** Accueil d'un joueur (ticks après la connexion) : après le message de transparence du chat (40 ticks). */
+    static final long WELCOME_DELAY = 70;
+    /** Écart entre deux lignes de récit, comme pendant la mise en scène d'un chapitre. */
+    static final long NARRATION_SPACING = 60;
+
     void onJoin(Player p) {
         boolean first = knownPlayers.add(p.getUniqueId());
+        int pastRites = first ? setAsidePastRiteRewards(p) : 0;
         plugin.state().markDirty();
         hud.attach(p);
         refreshHud();
-        later(40, () -> {
+        // la part des rites déjà accomplis arrive après l'accueil ; un absent reçoit la sienne dès son retour
+        later(pastRites > 0 ? WELCOME_DELAY + 30 : 40, () -> {
             if (p.isOnline()) {
-                deliverPending(p);
+                deliverPending(p, pastRites);
             }
         });
+        // tout premier passage au chapitre I : le récit de l'Éveil (la mise en scène n'a lieu qu'aux changements
+        // de chapitre), après l'accueil et le message de transparence
+        boolean intro = first && plugin.state().getChapter() == GameState.MIN_CHAPTER && !plugin.state().isVictory()
+                && !resetPending() && !config.chapter(GameState.MIN_CHAPTER).intro().isEmpty();
+        if (intro) {
+            int myStage = stage;
+            long delay = WELCOME_DELAY;
+            for (String line : config.chapter(GameState.MIN_CHAPTER).intro()) {
+                delay += NARRATION_SPACING;
+                later(delay, () -> {
+                    if (p.isOnline() && stage == myStage) {
+                        p.sendMessage(Msg.mm(line));
+                    }
+                });
+            }
+        }
         if (!config.settings().welcome()) {
             return;
         }
-        later(70, () -> {
+        later(WELCOME_DELAY, () -> {
             if (!p.isOnline()) {
                 return;
             }
-            if (first) {
+            if (first && intro) {
+                // le récit qui suit dit déjà comment commencer (clic droit sur le Cœur, /brume, /journal)
+                plugin.msg().send(p, "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
+                        + "<gray>Le Cœur de Valbrume compte sur toi.", Msg.p("name", p.getName()));
+            } else if (first) {
                 plugin.msg().send(p, "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
                                 + "<gray>Le Cœur de Valbrume compte sur toi : <yellow>clic droit</yellow> sur le Cœur pour voir"
                                 + " son offrande, <yellow>/brume</yellow> pour la carte, <yellow>/journal</yellow> pour l'histoire.",

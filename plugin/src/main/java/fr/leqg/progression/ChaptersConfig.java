@@ -65,6 +65,23 @@ public final class ChaptersConfig {
         return chapters.get(GameState.clampChapter(n));
     }
 
+    /**
+     * Les rites déjà accomplis quand la partie en est au chapitre {@code chapter} : ceux des chapitres précédents
+     * (après la victoire : tous). Seuls comptent les rites qui ouvrent vraiment le chapitre suivant
+     * ({@link ChapterDef#hasRite()}). Sert à donner leur part à un joueur qui arrive en cours de partie.
+     */
+    public List<RiteDef> ritesBefore(int chapter, boolean victory) {
+        int last = victory ? GameState.MAX_CHAPTER : GameState.clampChapter(chapter) - 1;
+        List<RiteDef> out = new ArrayList<>();
+        for (int n = GameState.MIN_CHAPTER; n <= last; n++) {
+            ChapterDef ch = chapter(n);
+            if (ch.hasRite()) {
+                out.add(ch.rite());
+            }
+        }
+        return out;
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Chargement
     // ════════════════════════════════════════════════════════════

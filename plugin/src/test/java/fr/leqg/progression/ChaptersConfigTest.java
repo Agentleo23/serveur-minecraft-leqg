@@ -162,6 +162,26 @@ class ChaptersConfigTest {
         assertWarned(warnings, "reglages.offrandes.premieres-sans-biome", "hors limites");
     }
 
+    @Test
+    void ritesAlreadyDoneDependOnTheChapterAndTheVictory() throws Exception {
+        ChaptersConfig cfg = ChaptersConfig.load(shipped(), w -> { }, s -> true, m -> true);
+        assertTrue(cfg.ritesBefore(1, false).isEmpty(), "chapitre I : aucun rite accompli");
+        List<ChaptersConfig.RiteDef> ch3 = cfg.ritesBefore(3, false);
+        assertEquals(List.of("Le Rite de l'Éveil", "Le Rite de la Forge"), ch3.stream().map(ChaptersConfig.RiteDef::name).toList());
+        assertEquals(List.of("COOKED_BEEF 8", "IRON_INGOT 3", "TORCH 32", "GOLDEN_CARROT 6"),
+                ch3.stream().flatMap(r -> r.rewards().stream()).toList());
+        assertEquals(4, cfg.ritesBefore(5, false).size(), "chapitre V : les quatre rites");
+        assertEquals(4, cfg.ritesBefore(5, true).size(), "après la victoire : les quatre rites");
+        assertEquals(4, cfg.ritesBefore(2, true).size(), "victoire (simulée) au chapitre II : les quatre rites quand même");
+        assertTrue(cfg.ritesBefore(-3, false).isEmpty());
+        // un chapitre sans offrandes à remplir ne finit jamais par son rite : il ne compte pas
+        YamlConfiguration yml = shipped();
+        yml.set("chapitres.2.offrandes", 0);
+        ChaptersConfig noForge = ChaptersConfig.load(yml, w -> { }, s -> true, m -> true);
+        assertEquals(List.of("Le Rite de l'Éveil", "Le Rite des Profondeurs"),
+                noForge.ritesBefore(4, false).stream().map(ChaptersConfig.RiteDef::name).toList());
+    }
+
     private static void assertWarned(List<String> warnings, String key, String fragment) {
         assertTrue(warnings.stream().anyMatch(w -> w.contains(key) && w.contains(fragment)),
                 "avertissement attendu pour " + key + " (« " + fragment + " ») : " + warnings);
