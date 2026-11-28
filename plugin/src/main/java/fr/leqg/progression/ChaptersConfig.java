@@ -128,7 +128,7 @@ public final class ChaptersConfig {
                 rd.integer(s, "hauteur-degagee", 12, 4, 40),
                 rd.bool(s, "abattre-arbres", true),
                 rd.integer(s, "rayon-depart", 1, 0, 4),
-                rd.integer(s, "pourcentage-sommeil", 34, 0, 101),
+                rd.integer(s, "pourcentage-sommeil", 33, 0, 101),
                 rd.integer(o, "relances-par-offrande", 2, 0, 50),
                 rd.decimal(o, "distance-depot", 6, 2, 64),
                 rd.integer(o, "quantite-max", 192, 1, 2304),

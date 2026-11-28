@@ -88,9 +88,12 @@ reglages:
     abattre-arbres: true
     # Zone libérée de la Brume au départ : (2 × rayon + 1)² chunks.
     rayon-depart: 1
-    # Gamerule players_sleeping_percentage. Minecraft arrondit au-dessus : avec 34 %, il faut
-    # 1 dormeur sur 2, 2 sur 3 à 5, 3 sur 6 (33 % donnerait 2 sur 6).
-    pourcentage-sommeil: 34
+    # Part des joueurs du monde principal qui doivent dormir pour passer la nuit
+    # (gamerule players_sleeping_percentage, arrondi au-dessus, au moins 1 dormeur).
+    # Avec 33 % : 1 dormeur suffit jusqu'à 3 joueurs, il en faut 2 de 4 à 6 joueurs.
+    # Appliqué quand le Sanctuaire est bâti (premier démarrage, remise à zéro) ;
+    # ensuite : /gamerule players_sleeping_percentage <valeur>.
+    pourcentage-sommeil: 33
 
   offrandes:
     # Nombre de fois qu'on peut relancer une même offrande (les objets déjà
