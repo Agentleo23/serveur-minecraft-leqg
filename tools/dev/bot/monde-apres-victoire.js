@@ -1,6 +1,7 @@
 // Après la victoire, la Brume est vaincue : plus de Nuit de Brume (ni naturelle, ni par « leqg evenement nuit »), une
 // Nuit en cours s'arrête sans bilan, les quêtes d'avant la victoire (préparatifs du combat, Coffres de Brume) sont
-// remplacées, et les Gardiens comme Orvin ne parlent plus de la Brume comme si elle était encore là.
+// remplacées (« leqg quete liste » les marque « avant la victoire seulement », sans ✔), et les Gardiens comme Orvin ne
+// parlent plus de la Brume comme si elle était encore là.
 // IRRÉVERSIBLE pour la partie de test (victoire) : à lancer en dernier, ou suivi de « leqg victoire annuler ».
 // Usage : [SERVER_LOG=<dossier>/server.log] node monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]
 //   x y z = centre du sol du Sanctuaire (« leqg info »). Pour vérifier qu'aucune Nuit de Brume naturelle ne tombe,
@@ -122,6 +123,15 @@ bot.once('spawn', async () => {
     const q = await cmd('leqg quete');
     check('Victoire : les quêtes d\'avant la victoire sont remplacées',
       !/elya-souvenirs-enfouis|bram-blindage|sila-pays-de-l-ombre/.test(q), q.replace(/\n/g, ' | '));
+    // « leqg quete liste » : même règle que le tirage (une quête « apres-victoire: false » n'est plus proposée)
+    const liste = await cmd('leqg quete liste sila');
+    const lineOf = (id) => liste.split('\n').find((l) => l.includes(id + ' ')) || '';
+    for (const id of ['sila-foret-bleue', 'sila-grandes-silhouettes', 'sila-pays-de-l-ombre']) {
+      check(`« leqg quete liste » après la victoire : ${id} « avant la victoire seulement », sans ✔`,
+        /\(avant la victoire seulement\)/.test(lineOf(id)) && !/✔/.test(lineOf(id)), lineOf(id) || '(ligne absente)');
+    }
+    check('« leqg quete liste » après la victoire : d\'autres quêtes de Sila restent proposées (✔)',
+      liste.split('\n').some((l) => /✔/.test(l) && !/avant la victoire/.test(l)), liste.replace(/\n/g, ' | ').slice(0, 300));
     check('« leqg evenement nuit » : la Brume est vaincue',
       /La Brume est vaincue/.test(await cmd('leqg evenement nuit')));
     check('« leqg evenement info » le dit aussi', /plus aucune depuis la victoire/.test(await cmd('leqg evenement info')));
