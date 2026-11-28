@@ -228,7 +228,9 @@ public final class CoreSubcommands {
                         + " <gray>data.yml est illisible et aucune copie de secours n'est utilisable : LEQG n'écrit rien,"
                         + " pour ne pas écraser ce qui peut encore être réparé.",
                 // (jamais de « § » dans un texte : MiniMessage le refuse et la console le prend pour une couleur)
+                // sans data.yml, l'emplacement du Sanctuaire est perdu : la nouvelle partie en bâtit un autre
                 "<gray>Pour réparer : <white>docs/ADMIN.md</white>, partie 6, puis redémarre. Pour repartir de zéro :"
-                        + " arrête le serveur, renomme <white>data.yml</white> et <white>data.yml.bak</white>, puis redémarre.");
+                        + " arrête le serveur, renomme <white>data.yml</white> et <white>data.yml.bak</white>, puis redémarre"
+                        + " (nouvelle partie, avec un nouveau Sanctuaire).");
     }
 }

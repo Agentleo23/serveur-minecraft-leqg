@@ -30,6 +30,7 @@ class CommandesNoyauTest {
         assertTrue(text.contains("docs/ADMIN.md, partie 6"), text); // comment réparer
         assertFalse(text.contains("§"), text); // ni MiniMessage ni la console ne l'acceptent
         assertTrue(text.contains("arrête le serveur, renomme data.yml et data.yml.bak, puis redémarre"), text); // repartir de zéro
+        assertTrue(text.contains("nouveau Sanctuaire"), text); // sans data.yml, l'ancien emplacement est perdu
     }
 
     @Test
