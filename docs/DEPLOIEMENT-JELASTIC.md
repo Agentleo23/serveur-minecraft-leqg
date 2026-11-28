@@ -1,4 +1,11 @@
-# 🚀 Déployer le serveur LEQG « La Brume » sur Infomaniak Jelastic Cloud
+# 🚀 Déployer le serveur LEQG sur Infomaniak Jelastic Cloud
+
+> ⚠️ **Ancien guide, pas adapté à LEQG — Survie.** Ce guide a été écrit et testé pour l'ancienne édition
+> « La Brume », abandonnée. Il n'installe **ni les trois datapacks du monde** (Tectonic, Dungeons and Taverns,
+> Towns and Towers), **ni Chunky** (la pré-génération du monde), **ni squaremap** (la carte web), et n'ouvre aucun
+> port pour la carte. **Le guide à suivre est [DEPLOIEMENT-MINESTRATOR.md](DEPLOIEMENT-MINESTRATOR.md)**
+> (Minestrator, l'hébergement choisi). Celui-ci reste là pour plus tard, en solution de rechange : ses étapes n'ont
+> pas été refaites pour la Survie.
 
 Ce guide est fait pour toi, l'admin du serveur, **sans connaissances de développeur**. Compte 30 à 45 minutes la
 première fois. Tout est déjà préparé dans le dépôt : tu n'as qu'à créer l'environnement, recopier des variables,
@@ -119,7 +126,7 @@ Ouvre la configuration du conteneur → **Variables**. Recopie **chaque ligne** 
 | `GENERIC_PACK` | `https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip` |
 | `MODRINTH_PROJECTS` | `simple-voice-chat:bukkit-2.6.27,gravesx:2026.4.9.3` |
 | `MODRINTH_PROJECTS_DEFAULT_VERSION_TYPE` | `beta` |
-| `MOTD` | `§3≈ §b§lLEQG§r §8• §d§lLa Brume§r §3≈\n§7Le Cœur de Valbrume attend ses Éveillés…` |
+| `MOTD` | `§3≈ §b§lLEQG§r §8• §a§lSurvie§r §3≈\n§7Un monde immense à explorer, entre potes` |
 | `DIFFICULTY` | `normal` |
 | `MODE` | `survival` |
 | `VIEW_DISTANCE` | `8` |
@@ -148,9 +155,9 @@ Ce que font les moins évidentes :
   restauration), re-vérifié à chaque démarrage.
 - `MODRINTH_PROJECTS` : télécharge Simple Voice Chat et GravesX **dans ces versions précises** ; `…_VERSION_TYPE=beta`
   est nécessaire car Simple Voice Chat 2.6.27 est publiée en « bêta » sur Modrinth.
-- `SPAWN_PROTECTION=0` : **obligatoire**. Le Cœur est à une dizaine de blocs du point d'apparition ; avec sa
-  protection vanilla (16 blocs par défaut), les joueurs non-op ne pourraient ni ouvrir le Cœur ni utiliser
-  quoi que ce soit au Sanctuaire (vérifié en test). Le plugin LEQG protège lui-même le Sanctuaire.
+- `SPAWN_PROTECTION=0` : pas de zone protégée autour du point d'apparition. Avec la protection de Minecraft
+  (16 blocs par défaut), seuls les ops pourraient y construire, casser des blocs ou ouvrir les portes et les
+  coffres.
 - `BROADCAST_RCON_TO_OPS=FALSE` : les commandes envoyées avec `rcon-cli` (dans le Web SSH, ou par les scripts de
   sauvegarde du § 8) ne s'affichent pas en jeu chez les ops, ni dans le journal du serveur. Sans elle, un op
   verrait trois lignes grises « [Rcon : …] » à chaque sauvegarde. `rcon-cli` reçoit toujours ses réponses : c'est
@@ -177,13 +184,13 @@ Donne un nom à l'environnement (ex. `leqg`) puis **Create**. Patiente quelques 
 
 ## 4. Premier démarrage : vérifier que tout va bien
 
-Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du monde + construction du Sanctuaire).
+Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du monde).
 
 1. **Le journal du conteneur** : bouton **Log** du conteneur (tout ce que le conteneur affiche, comme
    `docker logs`). Tu dois voir, dans l'ordre :
    - `[init] Generic pack(s) are out of date. Re-applying...` puis `Applying generic pack ...` → pack LEQG installé ;
    - `Downloaded /data/plugins/voicechat-bukkit-2.6.27.jar` et `…/GravesX-2026.4.9.3.jar` ;
-   - `[LEQG] LEQG prêt — chapitre 1…` ;
+   - `[LEQG] LEQG 2.0.0 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
    - `Done (…s)! For help, type "help"` → **le serveur est prêt** ;
    - `[voicechat] Voice chat server started at port 24454` → **le vocal est prêt**.
 
@@ -193,19 +200,19 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    ```
    cat /data/leqg-pack.txt
    ls /data/plugins
-   grep -E "LEQG prêt|Done \(|Voice chat server started" /data/logs/latest.log
+   grep -E "prêt \(édition|Done \(|Voice chat server started" /data/logs/latest.log
    ```
    `leqg-pack.txt` décrit le pack LEQG installé (version du plugin, date et commit de construction, empreintes) ;
    `ls` doit montrer `LEQG.jar`, `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` ; `grep` doit trouver
-   « LEQG prêt », « Done » et « Voice chat server started ». (Pour suivre le journal en direct :
-   `tail -f /data/logs/latest.log`, quitter avec Ctrl+C.)
+   « LEQG 2.0.0 prêt (édition Survie) », « Done » et « Voice chat server started ». (Pour suivre le journal en
+   direct : `tail -f /data/logs/latest.log`, quitter avec Ctrl+C.)
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
 3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Nouveau serveur → l'IP. Tu dois voir le message
-   « ≈ LEQG • La Brume ≈ » et l'icône. (Ou, si tu as Python : `python3 scripts/ping-server.py TON_IP`.)
+   « ≈ LEQG • Survie ≈ » et l'icône. (Ou, si tu as Python : `python3 scripts/ping-server.py TON_IP`.)
 4. **Deviens op** (une seule fois, [§ 6](#6-devenir-op-et-inscrire-les-joueurs-liste-blanche)) : tant que personne
    n'est op ni inscrit, la liste blanche refuse tout le monde, toi compris (« You are not whitelisted on this
    server! »). C'est normal.
-5. **Diagnostic complet** : une fois connecté en op, tape `/leqg diag` (TPS, mémoire, plugins, Sanctuaire…). La
+5. **Diagnostic complet** : une fois connecté en op, tape `/leqg diag` (TPS, mémoire, plugins, modules…). La
    dernière ligne doit dire « Tout est en ordre ✔ ». La même commande marche dans la console : `rcon-cli "leqg diag"`.
 
 ---
@@ -281,8 +288,9 @@ Désactiver le PvP entre amis, si vous le souhaitez : `/gamerule pvp false` (rè
 ## 8. Sauvegardes
 
 Ce qui est sauvegardé, dans `/data` : `world/` (le monde ; en 26.3, le Nether et l'End sont dans
-`world/dimensions/`), `plugins/LEQG/` (la partie : chapitre, Lueurs, chunks libérés…), `plugins/GravesX/data/`
-(les tombes), `whitelist.json`, `ops.json` et les bannissements. Deux petits scripts du pack s'occupent de tout.
+`world/dimensions/`), `plugins/LEQG/` (les réglages du plugin et `data.yml` : joueurs déjà venus, mutes,
+choix `/hud`), `plugins/GravesX/data/` (les tombes), `whitelist.json`, `ops.json` et les bannissements. Deux petits
+scripts du pack s'occupent de tout.
 
 **Faire une sauvegarde** (une fois le serveur démarré : « Done » dans le journal), dans le **Web SSH** du conteneur :
 ```
@@ -305,12 +313,12 @@ bash /data/leqg-restauration.sh
 Sans rien de plus, il reprend la sauvegarde la plus récente de `/data/sauvegardes/` ; pour une autre archive (par
 exemple une que tu as renvoyée sur le serveur) : `bash /data/leqg-restauration.sh /data/sauvegardes/le-fichier.tar.gz`.
 Le script vérifie l'archive (il refuse tout fichier qui n'est pas une sauvegarde LEQG, sans rien toucher), prévient
-les joueurs, **gèle** le serveur (plus rien n'est écrit, ni le monde ni la partie), met le monde actuel **de côté**
-dans `/data/avant-restauration-<date>/` (rien n'est effacé), installe la sauvegarde puis **arrête net** le serveur
-gelé pour qu'il n'écrase pas ce qui vient d'être restauré. La connexion Web SSH se coupe alors : c'est normal (et si
-elle se coupe plus tôt, la restauration va quand même jusqu'au bout). Le conteneur redémarre ensuite ; **s'il ne
-redémarre pas tout seul au bout d'une minute, clique sur Restart**. Quand tout va bien, supprime le dossier mis de
-côté : `rm -rf /data/avant-restauration-*`.
+les joueurs, **gèle** le serveur (plus rien n'est écrit, ni le monde ni les données de LEQG), met le monde actuel
+**de côté** dans `/data/avant-restauration-<date>/` (rien n'est effacé), installe la sauvegarde puis **arrête net**
+le serveur gelé pour qu'il n'écrase pas ce qui vient d'être restauré. La connexion Web SSH se coupe alors : c'est
+normal (et si elle se coupe plus tôt, la restauration va quand même jusqu'au bout). Le conteneur redémarre ensuite ;
+**s'il ne redémarre pas tout seul au bout d'une minute, clique sur Restart**. Quand tout va bien, supprime le dossier
+mis de côté : `rm -rf /data/avant-restauration-*`.
 
 > ℹ️ Toujours lancer ces scripts avec `bash …` : l'image ne conserve pas le droit d'exécution des fichiers du pack.
 
@@ -363,10 +371,11 @@ Bon à savoir :
   Le plugin garde toujours le **même nom** (`plugins/LEQG.jar`) : pas de doublon possible.
 - Les **réglages du vocal et des tombes** viennent du pack : une modification faite à la main sur le serveur dans ces
   fichiers est remplacée à la prochaine mise à jour du pack. Pour un changement durable, modifier `server/pack/`.
-- La partie (`data.yml`) n'est **jamais** touchée par une mise à jour. Les réglages du plugin (`plugins/LEQG/*.yml`)
-  que tu n'as **jamais modifiés** suivent le plugin : au démarrage qui suit la mise à jour, chaque fichier dont le
-  plugin apporte une nouvelle version est remplacé (la console écrit « chat.yml mis à jour avec la nouvelle version
-  du plugin (tu ne l'avais pas modifié)… ») et l'ancien est gardé dans `plugins/LEQG/anciens/`.
+- Les données de LEQG (`data.yml` : joueurs déjà venus, mutes, choix `/hud`) ne sont **jamais** touchées par une
+  mise à jour. Les réglages du plugin (`plugins/LEQG/*.yml`) que tu n'as **jamais modifiés** suivent le plugin :
+  au démarrage qui suit la mise à jour, chaque fichier dont le plugin apporte une nouvelle version est remplacé (la
+  console écrit « chat.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)… ») et l'ancien
+  est gardé dans `plugins/LEQG/anciens/`.
 - Un fichier **que tu as modifié** n'est jamais touché : si la mise à jour en apporte une autre version, la console
   et `leqg diag` affichent ⚠ « chat.yml : tu l'as modifié, donc le plugin n'y touche pas, mais il en apporte une
   version plus récente (modèle : plugins/LEQG/modeles/chat.yml) ». **Que faire d'un ⚠** : compare ton fichier avec
@@ -442,7 +451,8 @@ Avec la configuration conseillée (**40 réservés** → tranche 17–64) :
 | **(b) Un mois allumé 24 h/24** | 730 × 0,0806 | **≈ 59 CHF** |
 | Variante `MEMORY=3G` (32 réservés), ~70 h | 70 × 0,0602 + 3,93 | ≈ 8,15 CHF |
 
-Pour 4 à 5 semaines de partie en soirées : **moins de 15 CHF au total** (hors TVA). Une recharge de **20 CHF** suffit ;
+En soirées (4 soirs de 4 h par semaine) : **environ 9 à 11 CHF par mois** (hors TVA). Une recharge de **20 CHF**
+couvre environ deux mois ;
 active une alerte ou la recharge automatique pour ne jamais tomber à zéro : crédit épuisé, la plateforme arrête
 l'environnement (et peut le supprimer s'il reste longtemps impayé, avec le monde dedans).
 
@@ -487,7 +497,7 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
   les joueurs devraient taper `adresse:port`, et le vocal demanderait de régler `voice_host=adresse:port` dans
   `server/pack/plugins/voicechat/voicechat-server.properties`. **Non testé ici.**
 - **Pack joueur avec le serveur déjà ajouté** : remplir `server.address` dans [`client/modpack.json`](../client/modpack.json)
-  puis relancer `python3 scripts/build-mrpack.py` : le pack ajoute « LEQG — La Brume » dans la liste Multijoueur.
+  puis relancer `python3 scripts/build-mrpack.py` : le pack ajoute « LEQG » dans la liste Multijoueur.
   (L'adresse devient alors visible dans le dépôt public.)
 - **Graine du monde** : variable `SEED` à mettre **avant** le tout premier démarrage.
 
@@ -499,7 +509,7 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 |---|---|
 | `server/leqg.env` | Les variables du conteneur (source unique pour Jelastic et Docker Compose). |
 | `server/docker-compose.yml` | Lancement sur un VPS / un PC avec Docker. |
-| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit se pose juste au-dessus de la première (ou à côté, faute de place), la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). |
+| `server/pack/` | Contenu fixe du pack serveur : icône, réglages Simple Voice Chat (port 24454, voix 48 blocs, chuchotement 16 blocs, groupes, **pas d'enregistrement**, messages en français), GravesX (messages en français, **tombes sans expiration** car le serveur est souvent éteint, pas de recette de jeton de tombe, une seconde tombe au même endroit se pose juste au-dessus de la première (ou à côté, faute de place), la tombe d'un noyé remonte à la surface), scripts `leqg-sauvegarde.sh` et `leqg-restauration.sh` (§ 8). Le pack contient aussi les réglages de squaremap (carte web) et de Chunky (pré-génération), sans effet ici : ce chemin n'installe pas ces deux plugins. |
 | `dist/leqg-server-pack.zip` | Le pack serveur publié (téléchargé par `GENERIC_PACK`). |
 | `dist/LEQG-client.mrpack` | Le pack joueur (Minecraft 26.3 + Fabric Loader + Simple Voice Chat). |
 | `scripts/build.sh` | Compile le plugin (Maven, Java 25). |
@@ -514,11 +524,14 @@ Tout est prêt pour un VPS classique (Infomaniak Public Cloud, Hetzner, Scaleway
 
 ## Annexe B — Ce qui a été testé avant de t'envoyer ce guide
 
+Ces essais ont été faits avec l'ancienne édition « La Brume » (plugin LEQG 1.0.0) ; ils n'ont pas été refaits pour
+LEQG — Survie.
+
 Sur une machine de test, avec **la même image** (`itzg/minecraft-server:2026.11.1-java25`), le même `leqg.env` et
 le même `docker-compose.yml` (ports du conteneur 25565/TCP et 24454/UDP publiés comme sur un hébergeur, limite
-mémoire de 6 Go comme 48 cloudlets), avec le pack construit depuis le plugin complet (5 modules) :
+mémoire de 6 Go comme 48 cloudlets), avec le pack serveur de l'époque :
 - **premier démarrage sur un `/data` vide en ≈ 80 s** : Paper 26.3 build 263, Simple Voice Chat `bukkit-2.6.27` et
-  GravesX `2026.4.9.3` téléchargés, pack LEQG appliqué, Sanctuaire construit, les 5 modules LEQG actifs
+  GravesX `2026.4.9.3` téléchargés, pack LEQG appliqué, tous les modules LEQG actifs
   (`/leqg diag` : « Tout est en ordre ✔ »), vocal démarré sur 24454/UDP, accents corrects dans le journal ;
 - `server.properties` produit : `spawn-protection=0`, `difficulty=normal`, `view-distance=8`,
   `simulation-distance=6`, `max-players=10`, `online-mode=true`, `white-list=true`, `enforce-whitelist=true`,
@@ -526,17 +539,17 @@ mémoire de 6 Go comme 48 cloudlets), avec le pack construit depuis le plugin co
   MOTD sur deux lignes avec accents et icône (requête de statut identique à celle de la liste des serveurs du jeu) ;
   règles du jeu `pvp` et `allow_entering_nether_using_portals` à `true` ;
 - avec des joueurs de test : un inconnu est refusé par la liste blanche ; un op non inscrit entre ; un joueur ajouté
-  par `whitelist add` entre sans redémarrage ; un joueur **non op** ouvre le menu du Cœur à côté du point
-  d'apparition (et, contre-épreuve, **n'y arrive pas** avec `SPAWN_PROTECTION=16`) ;
+  par `whitelist add` entre sans redémarrage ; un joueur **non op** peut utiliser ce qui se trouve à côté du
+  point d'apparition (et, contre-épreuve, **n'y arrive pas** avec `SPAWN_PROTECTION=16`) ;
 - `OPS` / `WHITELIST` : appliqués, mais revérifiés en ligne à chaque démarrage ; **un pseudo inexistant → le
   serveur ne démarre plus** (d'où le § 6) ; adresse du pack introuvable → ne démarre plus non plus ; repli
   `GENERIC_PACK=/data/packs/leqg-server-pack.zip` → démarre ;
-- redémarrages (pack inchangé → rien n'est réappliqué, monde et partie conservés), `rcon-cli` (aussi en root sans
-  mot de passe à fournir), arrêt propre (`exit 0`, mondes sauvegardés) ; **sauvegarde puis restauration** (la partie
-  revient à l'état sauvegardé, le conteneur redémarre tout seul, fichiers rendus au compte du serveur), y compris
-  quand la sauvegarde automatique de Paper réécrit le monde pendant l'archive (monde de 1 Go) et quand celle de LEQG
-  tombe au milieu d'une restauration ; sauvegarde coupée en route (aucun fichier à moitié écrit n'est gardé, le jeu
-  continue) ou lancée deux fois en même temps (la deuxième est refusée) ;
+- redémarrages (pack inchangé → rien n'est réappliqué, monde et données LEQG conservés), `rcon-cli` (aussi en root
+  sans mot de passe à fournir), arrêt propre (`exit 0`, mondes sauvegardés) ; **sauvegarde puis restauration** (le
+  monde et les données LEQG reviennent à l'état sauvegardé, le conteneur redémarre tout seul, fichiers rendus au
+  compte du serveur), y compris quand la sauvegarde automatique de Paper réécrit le monde pendant l'archive (monde
+  de 1 Go) et quand celle de LEQG tombe au milieu d'une restauration ; sauvegarde coupée en route (aucun fichier à
+  moitié écrit n'est gardé, le jeu continue) ou lancée deux fois en même temps (la deuxième est refusée) ;
 - **mémoire du conteneur** (`MEMORY=4G`) : 4,87 Go au repos ; 4,66 → 4,86 Go pendant 2 min 30 avec 6 joueurs
   dont 4 qui génèrent du terrain loin les uns des autres (pic 5,0 Go, Java 2,3 Go utilisés sur 4, 20 TPS).
 Les essais précédents ont aussi vérifié les mises à jour du pack (pack modifié → réappliqué ; fichier retiré du
