@@ -27,6 +27,9 @@ public final class CoreSubcommands {
                     // data.yml illisible : rien n'a été lu, les chiffres ci-dessous sont ceux d'une partie vide
                     plugin.msg().raw(sender, " <red>Mode sécurité : data.yml n'a pas été lu</red> <gray>(valeurs par défaut"
                             + " ci-dessous, détail dans <white>leqg diag partie</white>).");
+                } else if (st.isResetPending()) {
+                    // « leqg reset confirmer » : chapitre, Lueurs, chunks et victoire sont déjà ceux de la nouvelle partie
+                    plugin.msg().raw(sender, RESET_INFO_NOTE);
                 }
                 plugin.msg().raw(sender, " <gray>Chapitre :</gray> <white><c></white> <dark_gray>|</dark_gray> "
                                 + "<gray>Lueurs :</gray> <yellow><l></yellow> <dark_gray>(<t>)</dark_gray>",
@@ -145,8 +148,7 @@ public final class CoreSubcommands {
                         return;
                     }
                 }
-                plugin.msg().send(sender, "<gray>Multiplicateur manuel : <white>×<m></white> — effectif : <yellow>×<e></yellow>"
-                                + " <dark_gray>(s'applique aux prochaines offrandes)",
+                plugin.msg().send(sender, costAnswer(plugin.state().isLoadFailed()),
                         Msg.p("m", String.format(Locale.ROOT, "%.2f", plugin.state().getManualCostMultiplier())),
                         Msg.p("e", String.format(Locale.ROOT, "%.2f", plugin.state().effectiveCostMultiplier())));
             }
@@ -161,8 +163,7 @@ public final class CoreSubcommands {
             @Override
             public void execute(CommandSender sender, String[] args) {
                 if (args.length < 2) {
-                    plugin.msg().send(sender, "<gray>Lueurs : <yellow><n></yellow>. Usage : <white>/leqg lueurs"
-                                    + " \\<donner|retirer|definir> \\<nombre>",
+                    plugin.msg().send(sender, lueursAnswer(plugin.state().isLoadFailed(), plugin.state().isResetPending()),
                             Msg.p("n", plugin.state().getLueurs()));
                     return;
                 }
@@ -248,6 +249,45 @@ public final class CoreSubcommands {
             return SAFE_MODE_NO_CHANGE;
         }
         return resetPending ? Msg.RESET_REFUSED : null;
+    }
+
+    /**
+     * Ligne de {@code leqg info} entre « leqg reset confirmer » et le redémarrage (comme celle du mode sécurité) : les
+     * valeurs affichées sont déjà celles de la nouvelle partie, encore à zéro, alors que l'ancien monde est toujours là.
+     */
+    static final String RESET_INFO_NOTE = " <yellow>Partie remise à zéro :</yellow> <gray>chapitre, Lueurs, chunks"
+            + " libérés et victoire ci-dessous sont déjà ceux de la nouvelle partie, qui commence au redémarrage du serveur.";
+
+    /**
+     * Précision d'une valeur affichée en mode sécurité ({@code leqg lueurs}, {@code leqg cout}) : ce n'est pas celle de
+     * la partie, qui n'a pas été lue (comme la ligne « Mode sécurité » de {@code leqg info}).
+     */
+    static String safeModeDefault(boolean several) {
+        return "<red>(mode sécurité : " + (several ? "valeurs" : "valeur") + " par défaut, data.yml n'a pas été lu — voir"
+                + " <white>leqg diag partie</white>)</red>";
+    }
+
+    /**
+     * {@code leqg lueurs} sans valeur ({@code <n>} = les Lueurs) : en mode sécurité, une valeur par défaut ; pendant une
+     * remise à zéro en attente, celle de la nouvelle partie. L'un et l'autre sont dits, pour qu'on ne croie pas les
+     * Lueurs de la partie perdues.
+     */
+    static String lueursAnswer(boolean safeMode, boolean resetPending) {
+        String note = safeMode ? " " + safeModeDefault(false)
+                : resetPending ? " <yellow>(partie remise à zéro : valeur de la nouvelle partie, qui commence au"
+                + " redémarrage du serveur)</yellow>" : "";
+        return "<gray>Lueurs : <yellow><n></yellow>" + note + "<gray>. Usage : <white>/leqg lueurs"
+                + " \\<donner|retirer|definir> \\<nombre>";
+    }
+
+    /**
+     * Affichage de {@code leqg cout} ({@code <m>} manuel, {@code <e>} effectif). En mode sécurité, le multiplicateur
+     * réglé en jeu et les joueurs actifs (dans data.yml) n'ont pas été lus : on le dit. (Une remise à zéro, elle, les
+     * garde tels quels pour la nouvelle partie : rien à préciser.)
+     */
+    static String costAnswer(boolean safeMode) {
+        return "<gray>Multiplicateur manuel : <white>×<m></white> — effectif : <yellow>×<e></yellow> "
+                + (safeMode ? safeModeDefault(true) : "<dark_gray>(s'applique aux prochaines offrandes)");
     }
 
     /** Mode sécurité : data.yml n'a pas été lu et rien n'est sauvegardé, un changement serait perdu au redémarrage. */

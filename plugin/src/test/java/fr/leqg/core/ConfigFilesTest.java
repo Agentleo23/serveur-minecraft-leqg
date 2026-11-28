@@ -90,6 +90,39 @@ class ConfigFilesTest {
         assertTrue(seen.stream().allMatch(s -> s.startsWith("config.yml : ")), all);
     }
 
+    /** L'au revoir de l'arrêt : un mauvais type ou un texte vide donne celui par défaut, et l'admin en est prévenu. */
+    @Test
+    void messageArretVerifie() throws Exception {
+        for (String bad : List.of("message-arret: [ \"<red>Au revoir\" ]\n", "message-arret: 42\n",
+                "message-arret:\n  texte: oui\n")) {
+            YamlConfiguration cfg = new YamlConfiguration();
+            cfg.loadFromString(bad);
+            List<String> seen = ConfigFiles.validateCore(cfg, w -> { });
+            assertEquals(List.of("config.yml : « message-arret » doit être un texte (entre guillemets) — valeur par défaut utilisée"),
+                    seen, bad);
+        }
+        for (String blank : List.of("message-arret: \"\"\n", "message-arret: \"   \"\n")) {
+            YamlConfiguration cfg = new YamlConfiguration();
+            cfg.loadFromString(blank);
+            assertEquals(List.of("config.yml : « message-arret » est vide — l'au revoir par défaut est utilisé à l'arrêt du serveur"),
+                    ConfigFiles.validateCore(cfg, w -> { }), blank);
+        }
+        YamlConfiguration ok = new YamlConfiguration();
+        ok.loadFromString("message-arret: \"<yellow>Pause café, on revient vite !\"\n");
+        assertTrue(ConfigFiles.validateCore(ok, w -> { }).isEmpty());
+        // clé absente (fichier d'avant l'option) : rien à dire, le texte du jar s'applique
+        YamlConfiguration absent = new YamlConfiguration();
+        absent.setDefaults(embeddedConfig());
+        assertTrue(ConfigFiles.validateCore(absent, w -> { }).isEmpty());
+    }
+
+    /** Le fichier recréé est nommé dans le même dossier que les autres messages et les docs : plugins/LEQG/. */
+    @Test
+    void fichierRecreeDansPluginsLeqg() {
+        assertEquals("voix.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.",
+                ConfigFiles.recreatedLine("voix.yml", "plugins/LEQG"));
+    }
+
     @Test
     void entiersBornes() throws Exception {
         YamlConfiguration cfg = new YamlConfiguration();

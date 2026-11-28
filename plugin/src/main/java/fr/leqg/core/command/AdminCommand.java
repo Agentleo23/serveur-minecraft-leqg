@@ -102,7 +102,7 @@ public final class AdminCommand extends LeqgCommand {
         }
         plugin.msg().send(sender, "<gold><bold>Commandes d'administration</bold>");
         for (Subcommand sub : allowed) {
-            plugin.msg().raw(sender, " <yellow>/leqg <n></yellow> <gray><u></gray> <dark_gray>—</dark_gray> <white><d>",
+            plugin.msg().raw(sender, helpLine(sub.usage()),
                     Msg.p("n", sub.name()), Msg.p("u", sub.usage()), Msg.p("d", sub.description()));
         }
         List<String> stopped = stoppedSubcommands(plugin::isModuleActive, subs.keySet());
@@ -112,6 +112,16 @@ public final class AdminCommand extends LeqgCommand {
                             : "<gray>Indisponibles (module non démarré) : <white><l></white> (voir <white>/leqg diag</white>).",
                     Msg.p("l", String.join(", ", stopped)));
         }
+    }
+
+    /**
+     * Ligne de {@code /leqg aide} pour une sous-commande ({@code <n>} nom, {@code <u>} arguments, {@code <d>}
+     * description) : sans arguments, pas de partie « arguments » ni de double espace avant le tiret.
+     */
+    static String helpLine(@Nullable String usage) {
+        return usage == null || usage.isBlank()
+                ? " <yellow>/leqg <n></yellow> <dark_gray>—</dark_gray> <white><d>"
+                : " <yellow>/leqg <n></yellow> <gray><u></gray> <dark_gray>—</dark_gray> <white><d>";
     }
 
     /**

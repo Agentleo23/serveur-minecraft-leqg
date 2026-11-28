@@ -392,7 +392,8 @@ public final class DiagSubcommands {
         d.info("══ Partie ══");
         long earned = st.getLueursEarnedTotal();
         int unlocked = plugin.brume().unlockedCount();
-        d.info((st.isLoadFailed() ? "Partie non lue (mode sécurité), valeurs par défaut : " : "")
+        d.info((st.isLoadFailed() ? "Partie non lue (mode sécurité), valeurs par défaut : "
+                : st.isResetPending() ? "Nouvelle partie (elle commence au redémarrage) : " : "")
                 + "Chapitre " + st.getChapter() + " — " + st.getLueurs() + " " + (st.getLueurs() >= 2 ? "Lueurs" : "Lueur")
                 + " (" + earned + " " + (earned >= 2 ? "gagnées" : "gagnée") + " au total) — "
                 + unlocked + " " + (unlocked >= 2 ? "chunks libérés" : "chunk libéré"));

@@ -66,6 +66,59 @@ class CommandesNoyauTest {
         }
     }
 
+    /**
+     * « leqg lueurs » sans valeur : en mode sécurité, la valeur affichée est une valeur par défaut (la partie avait peut-être
+     * des Lueurs) ; pendant une remise à zéro en attente, c'est déjà celle de la nouvelle partie. Les deux sont dits.
+     */
+    @Test
+    void lueursAfficheesAvecLeurContexte() {
+        String normal = Msg.plain(Msg.mm(CoreSubcommands.lueursAnswer(false, false), Msg.p("n", 4)));
+        assertEquals("Lueurs : 4. Usage : /leqg lueurs <donner|retirer|definir> <nombre>", normal);
+        String safe = Msg.plain(Msg.mm(CoreSubcommands.lueursAnswer(true, false), Msg.p("n", 0)));
+        assertEquals("Lueurs : 0 (mode sécurité : valeur par défaut, data.yml n'a pas été lu — voir leqg diag partie)."
+                + " Usage : /leqg lueurs <donner|retirer|definir> <nombre>", safe);
+        assertEquals(safe, Msg.plain(Msg.mm(CoreSubcommands.lueursAnswer(true, true), Msg.p("n", 0))), "le mode sécurité d'abord");
+        String reset = Msg.plain(Msg.mm(CoreSubcommands.lueursAnswer(false, true), Msg.p("n", 0)));
+        assertEquals("Lueurs : 0 (partie remise à zéro : valeur de la nouvelle partie, qui commence au redémarrage du"
+                + " serveur). Usage : /leqg lueurs <donner|retirer|definir> <nombre>", reset);
+        for (String t : List.of(normal, safe, reset)) {
+            assertTrue(t.matches("Lueurs : \\d+[ .].*"), "les bancs lisent « Lueurs : N » : " + t);
+            assertFalse(t.contains("(s)") || t.contains("§"), t);
+        }
+    }
+
+    @Test
+    void coutAfficheAvecLeModeSecurite() {
+        String normal = Msg.plain(Msg.mm(CoreSubcommands.costAnswer(false), Msg.p("m", "1.00"), Msg.p("e", "0.85")));
+        assertEquals("Multiplicateur manuel : ×1.00 — effectif : ×0.85 (s'applique aux prochaines offrandes)", normal);
+        String safe = Msg.plain(Msg.mm(CoreSubcommands.costAnswer(true), Msg.p("m", "1.00"), Msg.p("e", "0.45")));
+        assertEquals("Multiplicateur manuel : ×1.00 — effectif : ×0.45 (mode sécurité : valeurs par défaut, data.yml n'a"
+                + " pas été lu — voir leqg diag partie)", safe);
+    }
+
+    @Test
+    void infoPendantUneRemiseAZero() {
+        String t = Msg.plain(Msg.mm(CoreSubcommands.RESET_INFO_NOTE));
+        assertEquals(" Partie remise à zéro : chapitre, Lueurs, chunks libérés et victoire ci-dessous sont déjà ceux de la"
+                + " nouvelle partie, qui commence au redémarrage du serveur.", t);
+        // les bancs lisent « Lueurs : N », « Chunks libérés : N » et « Chapitre : N » dans leqg info : pas de faux positif
+        assertFalse(t.matches("(?s).*(Lueurs :|Chunks libérés :|Chapitre :).*"), t);
+    }
+
+    /** /leqg aide : une sous-commande sans arguments n'a pas de double espace avant le tiret. */
+    @Test
+    void aideSansDoubleEspace() {
+        var n = Msg.p("n", "info");
+        var d = Msg.p("d", "État de la partie et des modules");
+        assertEquals(" /leqg info — État de la partie et des modules",
+                Msg.plain(Msg.mm(AdminCommand.helpLine(""), n, Msg.p("u", ""), d)));
+        assertEquals(" /leqg info — État de la partie et des modules",
+                Msg.plain(Msg.mm(AdminCommand.helpLine(null), n, d)));
+        assertEquals(" /leqg lueurs <donner|retirer|definir> <n> — Gérer les Lueurs de l'équipe",
+                Msg.plain(Msg.mm(AdminCommand.helpLine("<donner|retirer|definir> <n>"), Msg.p("n", "lueurs"),
+                        Msg.p("u", "<donner|retirer|definir> <n>"), Msg.p("d", "Gérer les Lueurs de l'équipe"))));
+    }
+
     @Test
     void joueurSansPermissionOrienteVersSesCommandes() {
         assertEquals(List.of("/coeur", "/brume", "/quetes", "/journal", "/radio"), AdminCommand.playerCommands(id -> true));

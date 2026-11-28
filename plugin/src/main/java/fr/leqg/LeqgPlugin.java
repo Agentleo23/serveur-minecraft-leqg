@@ -141,7 +141,11 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
         scheduleAutosave();
 
-        getLogger().info("LEQG prêt — chapitre " + state.getChapter() + ", chunks libérés de la Brume : " + brume.unlockedCount()
+        // en mode sécurité, chapitre, chunks et Lueurs seraient des valeurs par défaut : ne pas les donner pour vrais
+        getLogger().info(state.isLoadFailed()
+                ? "LEQG prêt, en MODE SÉCURITÉ : data.yml n'a pas été lu (chapitre, chunks libérés et Lueurs inconnus,"
+                + " voir leqg diag partie)."
+                : "LEQG prêt — chapitre " + state.getChapter() + ", chunks libérés de la Brume : " + brume.unlockedCount()
                 + ", Lueurs en réserve : " + state.getLueurs() + ".");
     }
 

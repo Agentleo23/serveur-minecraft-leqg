@@ -62,10 +62,18 @@ public final class ConfigFiles {
     /** Ce que le suivi a constaté au dernier chargement de chaque fichier (absent : fichier en erreur...). */
     private final Map<String, ConfigUpdates.Result> updateResults = Collections.synchronizedMap(new LinkedHashMap<>());
 
+    /** Le dossier du plugin tel que les messages le nomment (« plugins/LEQG »), comme les docs et {@link ConfigUpdates}. */
+    private final String shownFolder;
+
     public ConfigFiles(JavaPlugin plugin) {
         this.plugin = plugin;
-        this.updates = new ConfigUpdates(plugin.getDataFolder(), plugin.getLogger(),
-                "plugins/" + plugin.getDataFolder().getName());
+        this.shownFolder = "plugins/" + plugin.getDataFolder().getName();
+        this.updates = new ConfigUpdates(plugin.getDataFolder(), plugin.getLogger(), shownFolder);
+    }
+
+    /** Ligne de la console quand un fichier absent vient d'être recréé depuis le jar. */
+    static String recreatedLine(String fileName, String shownFolder) {
+        return fileName + " absent : fichier par défaut (commenté) recréé dans " + shownFolder + "/.";
     }
 
     /**
@@ -84,7 +92,7 @@ public final class ConfigFiles {
                 Files.createDirectories(plugin.getDataFolder().toPath());
                 ConfigUpdates.writeAtomically(file, jarBytes);
                 recreated = true;
-                log.info(fileName + " absent : fichier par défaut (commenté) recréé dans " + plugin.getDataFolder().getName() + "/.");
+                log.info(recreatedLine(fileName, shownFolder));
             } catch (IOException | RuntimeException e) {
                 log.warning(fileName + " absent et impossible à recréer (" + e.getMessage() + ") : valeurs par défaut utilisées.");
             }
@@ -393,6 +401,11 @@ public final class ConfigFiles {
         }
         checkString(cfg, "lien-guide", add);
         checkString(cfg, "discord", add);
+        // l'au revoir de l'arrêt (LeqgPlugin.stopMessage) : un texte vide ou d'un autre type donne celui par défaut
+        checkString(cfg, "message-arret", add);
+        if (cfg.isSet("message-arret") && cfg.get("message-arret") instanceof String s && s.isBlank()) {
+            add.accept("config.yml : « message-arret » est vide — l'au revoir par défaut est utilisé à l'arrêt du serveur");
+        }
         return out;
     }
 

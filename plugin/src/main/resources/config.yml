@@ -32,7 +32,8 @@ couts:
 
 # Au revoir affiché aux joueurs encore connectés quand l'admin arrête le serveur (format MiniMessage,
 # <newline> = retour à la ligne). Sans lui, le jeu affiche « Server closed », en anglais.
-# Vide : texte par défaut ci-dessous.
+# Vide (ou autre chose qu'un texte) : texte par défaut ci-dessous, avec un avertissement dans la console
+# et dans /leqg diag config.
 message-arret: "<gold>Le serveur s'arrête pour le moment.</gold><newline><gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !"
 
 # Lien vers le guide joueur (installation du mod vocal, etc.)
