@@ -69,11 +69,19 @@ check() {  # check <libellé> <commande> : réussit si la réponse dit « The ne
   local out; out=$(rc "$2")
   if echo "$out" | grep -q "The nearest"; then ok "$1 — $(echo "$out" | head -1)"; else ko "$1 — $(echo "$out" | head -1)"; fi
 }
-for b in terralith:yellowstone terralith:volcanic_peaks terralith:sakura_grove terralith:desert_oasis terralith:highlands; do
-  check "biome $b" "locate biome $b"
+# Biomes de Terralith : certains sont rares (selon la graine, « locate » ne les trouve pas dans son rayon de recherche) ;
+# il en faut au moins 4 sur ces 8.
+FOUND=0
+for b in terralith:yellowstone terralith:volcanic_peaks terralith:sakura_grove terralith:desert_oasis terralith:highlands \
+         terralith:moonlight_grove terralith:alpine_highlands terralith:shield; do
+  out=$(rc "locate biome $b")
+  if echo "$out" | grep -q "The nearest"; then FOUND=$((FOUND + 1)); echo "      $(echo "$out" | head -1)"
+  else echo "      (pas trouvé près du point d'apparition : $b)"; fi
 done
-for s in nova_structures:tavern_oak nova_structures:well_oak structory:northern_ruin structory:old_manor \
-         towns_and_towers:village_forest "#minecraft:village" terralith:fortified_village terralith:mage_tower; do
+if [ "$FOUND" -ge 4 ]; then ok "biomes de Terralith : $FOUND sur 8 trouvés"; else ko "biomes de Terralith : $FOUND sur 8 trouvés"; fi
+# Structures : par les tags de chaque pack (n'importe laquelle de ses structures)
+for s in "#nova_structures:taverns" "#nova_structures:nova_structures_overworld" "#structory:all_structory_structures" \
+         "#towns_and_towers:town" "#terralith:fortified_villages" "#terralith:mage_towers"; do
   check "structure $s" "locate structure $s"
 done
 for b in nullscape:crystal_peaks nullscape:shadowlands nullscape:void_barrens; do

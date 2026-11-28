@@ -77,6 +77,23 @@ function check(ok, label, detail) {
   // « ☠ Ton équipement t'attend dans ta tombe : X -2175.5, Y 151.5, Z 63.5 (Surface). »
   const pos = /X (-?\d+)(?:\.\d+)?[,\s]+Y (-?\d+)(?:\.\d+)?[,\s]+Z (-?\d+)/.exec(after);
   check(/t'attend dans ta tombe/.test(after), 'GravesX annonce la tombe en français', after || '(aucun message)');
+  // Nom de la dimension, comme sur la carte web : Surface, Nether, End (language/fr-FR.yml du pack)
+  const label = { 'minecraft:overworld': 'Surface', 'minecraft:the_nether': 'Nether', 'minecraft:the_end': 'End' }[dim];
+  check(after.includes(`(${label}).`), `message : dimension nommée « ${label} »`, after);
+  // Boussole de la tombe, donnée à la réapparition (loin de la tombe) : son texte cite la même dimension
+  let compass = null;
+  for (let i = 0; i < 25 && !compass; i++) {
+    compass = bot.inventory.items().find((it) => /compass/.test(it.name));
+    if (!compass) await sleep(200);
+  }
+  let compassText = '';
+  if (compass) {
+    const parts = [compass.customName || compass.displayName || compass.name];
+    try { if (compass.customLore) parts.push(...compass.customLore); } catch (e) { /* pas de lore */ }
+    compassText = parts.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' | ');
+  }
+  check(compassText.includes(`Boussole de la tombe (${NAME})`) && compassText.includes(`${label} : X `),
+    `boussole : « Boussole de la tombe (${NAME}) », « ${label} : X … »`, compassText || '(aucune boussole)');
   check(!!pos, 'position de la tombe dans le message', pos ? pos.slice(1).join(' ') : '?');
   if (pos) {
     // « X -2176.5 » = centre du bloc -2177 : le bloc de la tombe est la partie entière inférieure
