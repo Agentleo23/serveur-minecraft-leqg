@@ -48,9 +48,13 @@ Hall des héros). Nether et End ouverts dès le début, comme en vanilla.
   masquer (mémorisé), en-tête/pied de la liste des joueurs (Tab) aux couleurs LEQG, message de bienvenue (premier
   passage + « bon retour »), règle `playersSleepingPercentage` à 33 %. Version du plugin : **2.0.0**.
 - Datapacks de génération (côté serveur, clients vanilla OK), à mettre dans `world/datapacks/` **avant la création
-  du monde** : Terralith 2.6.5+26.3, Tectonic 3.0.29 (datapack 26.3), Dungeons and Taverns 6.2.0, Structory
-  1.3.18+26.3, Towns and Towers 26.3-datapack, Nullscape 2.0.1+26.3. (Incendium, Nether, n'existe qu'en alpha pour
-  26.3 : volontairement pas inclus.)
+  du monde**, **trois seulement** (décision du propriétaire, 28/11/2026) : **Tectonic 3.0.29** (datapack, MIT,
+  relief), **Dungeons and Taverns 6.2.0** (donjons, tavernes ; « All Rights Reserved » : jamais dans le dépôt) et
+  **Towns and Towers 26.3-datapack** (villages, tours ; CC BY-NC-ND). Biomes et End vanilla. Liens et SHA-1 dans
+  le guide Minestrator. Le propriétaire les télécharge lui-même sur Modrinth.
+  **Interdit : tout ce qui vient de Stardust Labs** (Terralith, Structory, Nullscape, et Terratonic qui exige
+  Terralith) : leur licence interdit tout usage dans « un projet d'IA » (« configure, test, debug… any artificial
+  intelligence »). Ne jamais les proposer, les télécharger ni les tester. Incendium (Stardust aussi) : exclu.
 - Plugins : **Chunky** 1.5.66 (pré-génération du monde), **squaremap** 1.4.4 pour Paper 26.3 (carte web, sur un
   2e port dédié Minestrator).
 - **Choix du propriétaire** : **PvP activé** (défaut vanilla), **Phantoms gardés** (ne pas toucher `doInsomnia`),
@@ -167,6 +171,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 - Message de Paper pour un joueur non inscrit : « You are not whitelisted on this server! ». Un op entre même sans
   être dans la liste blanche.
 - Bots mineflayer : ils ne lisent pas le tableau latéral (scoreboard) ; pour un affichage, utiliser le vrai client.
+- Paper 26.3 refuse `WorldCreator.ofNameAndKey("world_minijeux", leqg:minijeux)` (« Cannot create world with
+  mismatched name and key identities ») : pour les mondes des mini-jeux, le nom et la clé doivent correspondre.
+- Le tableau de droite donne à chaque joueur son propre scoreboard : les affichages vanilla `/scoreboard … setdisplay
+  list|below_name` du scoreboard principal ne sont visibles que s'ils sont recopiés (voir la réparation P1).
 
 ## 7. Liens utiles
 
@@ -178,6 +186,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **28/11/2026** (soir) — Phase 1 : `leqg11/survie` et `leqg11/monde` construites et contre-vérifiées (problèmes
+  mineurs seulement, réparations en cours sur `leqg11/survie-r` et `leqg11/monde-r`). Le propriétaire retire les
+  datapacks de Stardust Labs (licence anti-IA) : ensemble final Tectonic + Dungeons and Taverns + Towns and Towers.
+  Docs utilisateur en réécriture (branches locales `leqg12/doc-guide`, `leqg12/doc-admin`, `leqg12/doc-joueurs`).
 - **28/11/2026** — Recherche et conception des mini-jeux terminées (`docs/dev/MINIJEUX.md`) ; plan à présenter au
   propriétaire une fois la phase 1 livrée.
 - **28/11/2026** — Le propriétaire abandonne l'histoire « La Brume » (archivée au commit `7af751c`) pour
