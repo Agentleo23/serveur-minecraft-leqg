@@ -997,7 +997,7 @@ public final class VoiceModule implements Module {
                     noMod.add(p.getName());
                 }
             }
-            d.info(connected + " joueur(s) connecté(s) au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
+            d.info(fr.leqg.progression.TextUtil.count(connected, "joueur connecté", "joueurs connectés") + " au vocal" + (noMod.isEmpty() ? "" : " — sans le mod : " + String.join(", ", noMod)));
         }
         d.check(recipeRegistered || !cfg.recipeEnabled(), cfg.recipeEnabled() ? "Recette du talkie-walkie enregistrée"
                 : "Recette du talkie-walkie désactivée (voix.yml)", "Recette du talkie-walkie absente");
@@ -1008,11 +1008,12 @@ public final class VoiceModule implements Module {
                 radios++;
             }
         }
-        d.info(radios + " joueur(s) avec une radio allumée, " + ctx.transmissions().activeFrequencies().size()
-                + " transmission(s) en cours, " + backend.activeCodecs() + " codec(s)");
+        d.info(fr.leqg.progression.TextUtil.count(radios, "joueur", "joueurs") + " avec une radio allumée, "
+                + fr.leqg.progression.TextUtil.count(ctx.transmissions().activeFrequencies().size(), "transmission", "transmissions")
+                + " en cours, " + fr.leqg.progression.TextUtil.count(backend.activeCodecs(), "codec", "codecs"));
         VoiceStats st = ctx.stats();
         if (st.errors.sum() > 0) {
-            d.warn(st.errors.sum() + " erreur(s) de traitement vocal — dernière : " + st.lastError());
+            d.warn(fr.leqg.progression.TextUtil.count(st.errors.sum(), "erreur", "erreurs") + " de traitement vocal — dernière : " + st.lastError());
         }
         for (String w : configWarnings) {
             d.warn("voix.yml : " + w);

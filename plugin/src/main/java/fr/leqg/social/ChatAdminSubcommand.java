@@ -59,7 +59,7 @@ final class ChatAdminSubcommand extends Subcommand {
         InsultFilter f = module.filter();
         plugin.msg().raw(sender, " <gray>Filtre :</gray> <white><f></white>",
                 Msg.p("f", s.filter().enabled()
-                        ? f.size() + " mot(s)/expression(s), action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
+                        ? fr.leqg.progression.TextUtil.count(f.size(), "mot ou expression", "mots ou expressions") + ", action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
                         + " », messages privés " + (s.filter().privateMessages() ? "inclus" : "exclus")
                         : "désactivé"));
         List<String> spies = new ArrayList<>();
@@ -85,9 +85,9 @@ final class ChatAdminSubcommand extends Subcommand {
                             Msg.p("b", e.getValue().by().isBlank() ? "" : " (par " + e.getValue().by() + ")")));
         }
         ChatSnapshot snap = module.snapshot();
-        plugin.msg().raw(sender, " <gray>Instantané :</gray> <white><n> joueur(s)</white> <dark_gray>(il y a <a> ms)</dark_gray>"
+        plugin.msg().raw(sender, " <gray>Instantané :</gray> <white><n></white> <dark_gray>(il y a <a> ms)</dark_gray>"
                         + " <dark_gray>| vocal : <v></dark_gray>",
-                Msg.p("n", snap.size()), Msg.p("a", now - snap.takenAt()),
+                Msg.p("n", fr.leqg.progression.TextUtil.count(snap.size(), "joueur", "joueurs")), Msg.p("a", now - snap.takenAt()),
                 Msg.p("v", module.voiceAvailable() ? "disponible" : "indisponible"));
     }
 

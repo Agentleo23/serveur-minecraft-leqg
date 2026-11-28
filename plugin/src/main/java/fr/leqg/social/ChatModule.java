@@ -165,7 +165,7 @@ public final class ChatModule implements Module {
         this.settings = s;
         plugin.getLogger().info("Chat : proximité " + (s.proximity().enabled() ? ChatFormats.radiusText(s) + " blocs" : "désactivée")
                 + ", préfixe global « " + s.proximity().globalPrefix() + " », filtre "
-                + (s.filter().enabled() ? f.size() + " entrée(s) (" + s.filter().action().name().toLowerCase(Locale.ROOT) + ")"
+                + (s.filter().enabled() ? fr.leqg.progression.TextUtil.count(f.size(), "entrée", "entrées") + " (" + s.filter().action().name().toLowerCase(Locale.ROOT) + ")"
                 : "désactivé") + ".");
     }
 
@@ -816,7 +816,7 @@ public final class ChatModule implements Module {
         } else if (f.isEmpty()) {
             d.warn("Filtre d'insultes actif mais liste vide");
         } else {
-            d.ok("Filtre : " + f.size() + " mot(s)/expression(s), action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
+            d.ok("Filtre : " + fr.leqg.progression.TextUtil.count(f.size(), "mot ou expression", "mots ou expressions") + ", action « " + s.filter().action().name().toLowerCase(Locale.ROOT)
                     + " », messages privés " + (s.filter().privateMessages() ? "inclus" : "exclus"));
         }
         for (String w : configWarnings) {
@@ -829,10 +829,10 @@ public final class ChatModule implements Module {
         int online = Bukkit.getOnlinePlayers().size();
         if (online > 0) {
             d.check(age < 2000 && snap.size() == online,
-                    "Instantané à jour (" + snap.size() + " joueur(s), il y a " + age + " ms)",
-                    "Instantané figé ou incomplet (" + snap.size() + "/" + online + " joueur(s), il y a " + age + " ms)");
+                    "Instantané à jour (" + fr.leqg.progression.TextUtil.count(snap.size(), "joueur", "joueurs") + ", il y a " + age + " ms)",
+                    "Instantané figé ou incomplet (" + snap.size() + "/" + fr.leqg.progression.TextUtil.count(online, "joueur", "joueurs") + ", il y a " + age + " ms)");
         }
-        d.ok("Message de transparence : " + s.transparency().lines().size() + " ligne(s) à chaque connexion");
+        d.ok("Message de transparence : " + fr.leqg.progression.TextUtil.count(s.transparency().lines().size(), "ligne", "lignes") + " à chaque connexion");
         List<String> spies = plugin.spy().spies().stream()
                 .map(id -> {
                     Player p = Bukkit.getPlayer(id);

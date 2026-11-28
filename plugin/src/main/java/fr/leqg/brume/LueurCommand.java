@@ -97,7 +97,7 @@ final class LueurCommand extends LeqgCommand {
         pending.put(p.getUniqueId(), new Target(cx, cz, System.currentTimeMillis() + cfg.lueurValidityMs));
         double dist = BorderMath.distanceToChunk(l.getX(), l.getZ(), cx, cz);
         module.debug(() -> p.getName() + " (/lueur) : vise le chunk " + cx + ", " + cz + " (à ~" + blocks(dist)
-                + ", " + plugin.state().getLueurs() + " Lueur(s) en réserve)");
+                + ", " + fr.leqg.progression.TextUtil.count(plugin.state().getLueurs(), "Lueur", "Lueurs") + " en réserve)");
         String dir = Compass.withArticle(cx * 16 + 8 - l.getX(), cz * 16 + 8 - l.getZ());
         plugin.msg().send(p, "<#B8BCC8>🌫 Vers <aqua><dir></aqua>, à <white>~<d></white>, la Brume recouvre : "
                         + "<white><biome></white> <dark_gray>(chunk <x>, <z>)",

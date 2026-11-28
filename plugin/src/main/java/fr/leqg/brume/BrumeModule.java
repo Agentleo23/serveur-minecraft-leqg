@@ -251,8 +251,8 @@ public final class BrumeModule implements Module {
                     }
                 }
             }
-            d.ok("Brume active : " + b.unlockedCount() + " chunk(s) libéré(s), " + frontier
-                    + " chunk(s) libérable(s) en bordure");
+            d.ok("Brume active : " + fr.leqg.progression.TextUtil.count(b.unlockedCount(), "chunk libéré", "chunks libérés") + ", "
+                    + fr.leqg.progression.TextUtil.count(frontier, "chunk libérable", "chunks libérables") + " en bordure");
         }
         World n = NetherGate.nether();
         if (n == null) {

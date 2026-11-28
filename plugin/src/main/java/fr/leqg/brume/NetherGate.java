@@ -426,7 +426,7 @@ final class NetherGate implements Listener {
                         module.debug(() -> "Portail de sortie que Minecraft voulait créer en " + module.at(firstLocation(e))
                                 + " refusé : il toucherait la Brume (bloc " + s.getX() + ", " + s.getY() + ", " + s.getZ()
                                 + ")" + (travellers.isEmpty() ? "" : " ; " + travellers.stream().map(Player::getName).toList()
-                                + " dévié(s) vers le Sanctuaire"));
+                                + (travellers.size() >= 2 ? " déviés" : " dévié") + " vers le Sanctuaire"));
                         // pas de portail dans la Brume : les voyageurs sont déviés vers le Sanctuaire
                         for (Player traveller : travellers) {
                             Bukkit.getScheduler().runTask(plugin, () -> {

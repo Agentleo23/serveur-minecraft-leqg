@@ -392,9 +392,8 @@ public final class ProgressionModule implements Module {
         plugin.debug().log(id(), message);
     }
 
-    /** Réponse des commandes admin refusées entre « /leqg reset confirmer » et le redémarrage. */
-    static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
-            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
+    /** Réponse des commandes admin refusées entre « /leqg reset confirmer » et le redémarrage (texte commun du noyau). */
+    static final String RESET_REFUSED = fr.leqg.core.Msg.RESET_REFUSED;
 
     /**
      * Ligne de « leqg diag progression » entre « /leqg reset confirmer » et le redémarrage, à la place de l'offrande et

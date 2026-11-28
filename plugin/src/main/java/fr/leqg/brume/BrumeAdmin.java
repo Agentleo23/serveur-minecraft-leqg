@@ -27,9 +27,8 @@ import java.util.Set;
 final class BrumeAdmin {
 
     private static final int MAX_RADIUS = 16;
-    /** Comme les commandes du module progression entre « /leqg reset confirmer » et le redémarrage. */
-    private static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
-            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
+    /** Entre « /leqg reset confirmer » et le redémarrage : le texte commun du noyau, comme les autres modules. */
+    private static final String RESET_REFUSED = fr.leqg.core.Msg.RESET_REFUSED;
 
     private BrumeAdmin() {
     }

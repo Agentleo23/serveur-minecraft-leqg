@@ -243,7 +243,7 @@ final class SvcVoiceBackend implements VoiceBackend {
         }
         if (update.started()) {
             ctx.stats().transmissions.increment();
-            ctx.debug(() -> "Transmission radio de " + sender + " sur le canal " + frequency + " (" + receivers.size() + " auditeur(s))");
+            ctx.debug(() -> "Transmission radio de " + sender + " sur le canal " + frequency + " (" + fr.leqg.progression.TextUtil.count(receivers.size(), "auditeur", "auditeurs") + ")");
         }
         if (update.started() || !update.newReceivers().isEmpty()) {
             ctx.post(new VoiceContext.OpenBeep(sender, frequency, update.newReceivers(), update.started()));

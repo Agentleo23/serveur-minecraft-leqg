@@ -91,8 +91,9 @@ final class VoiceAdminCommand extends Subcommand {
                             : Msg.mm(" <dark_gray>(groupe « <x> »)", Msg.p("x", li.group()))),
                     Msg.c("mu", muted ? Msg.mm(" <red>[muet]") : Component.empty())));
         }
-        msg.raw(sender, " <gray>Joueurs : <white><n></white> en ligne — <green><c></green> connecté(s) au vocal, <red><m></red> sans le mod",
-                Msg.p("n", Bukkit.getOnlinePlayers().size()), Msg.p("c", connected), Msg.p("m", noMod));
+        msg.raw(sender, " <gray>Joueurs : <white><n></white> en ligne — <green><c></green> <cw> au vocal, <red><m></red> sans le mod",
+                Msg.p("n", Bukkit.getOnlinePlayers().size()), Msg.p("c", connected),
+                Msg.p("cw", fr.leqg.progression.TextUtil.plural(connected, "connecté", "connectés")), Msg.p("m", noMod));
         lines.forEach(sender::sendMessage);
 
         // radios (d'après l'instantané)
@@ -117,7 +118,8 @@ final class VoiceAdminCommand extends Subcommand {
             tx.forEach((id, f) -> {
                 PlayerVoiceState s = snap.get(id);
                 sb.append(s == null ? id.toString().substring(0, 8) : s.name()).append(" → ").append(f)
-                        .append(" (").append(module.context().transmissions().receiverCount(id)).append(" auditeur(s))  ");
+                        .append(" (").append(fr.leqg.progression.TextUtil.count(module.context().transmissions().receiverCount(id), "auditeur", "auditeurs"))
+                        .append(")  ");
             });
             msg.raw(sender, " <gray>Transmissions en cours : <aqua><t>", Msg.p("t", sb.toString().trim()));
         }
@@ -151,8 +153,9 @@ final class VoiceAdminCommand extends Subcommand {
                         + " écoute envoyés <white><s></white>, annulés (muets) <white><u></white>",
                 Msg.p("c", b.activeCodecs()), Msg.p("m", st.micPackets.sum()), Msg.p("r", st.radioPacketsSent.sum()),
                 Msg.p("s", st.spyPacketsSent.sum()), Msg.p("u", st.mutedPackets.sum()));
-        msg.raw(sender, " <gray>Effet radio : <white><e></white> — <white><t></white> transmission(s), trame moyenne <white><a> µs</white> (max <white><x> µs</white>), trames jetées <white><j></white>, erreurs <e2>",
+        msg.raw(sender, " <gray>Effet radio : <white><e></white> — <white><t></white> <tw>, trame moyenne <white><a> µs</white> (max <white><x> µs</white>), trames jetées <white><j></white>, erreurs <e2>",
                 Msg.p("e", cfg.effectEnabled() ? "actif" : "désactivé"), Msg.p("t", st.transmissions.sum()),
+                Msg.p("tw", st.transmissions.sum() >= 2 ? "transmissions" : "transmission"),
                 Msg.p("a", String.format(Locale.ROOT, "%.0f", st.averageDspMicros())),
                 Msg.p("x", String.format(Locale.ROOT, "%.0f", st.maxDspMicros())),
                 Msg.p("j", st.radioDropped.sum()),

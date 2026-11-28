@@ -134,7 +134,7 @@ async function main() {
   check(log.includes('[Proche → 1 +1 écoute] Alice » t\'es vraiment un ***'), 'censuré : la console note la ligne censurée');
   check(log.includes('[Filtre] Alice (proche, censuré) : t\'es vraiment un connard'), 'censuré : le journal du filtre garde l\'original');
   check(!log.split('\n').some((l) => l.includes('» t\'es vraiment un connard')), 'censuré : aucune ligne de chat non censurée dans la console');
-  check(log.includes('[debug:chat] Alice [proche] → 1 lecteur(s), 1 en écoute (ligne du serveur)'), 'censuré : journal de débogage « (ligne du serveur) »');
+  check(log.includes('[debug:chat] Alice [proche] → 1 lecteur, 1 en écoute (ligne du serveur)'), 'censuré : journal de débogage « (ligne du serveur) »');
 
   // ── 2b. « !message » (global, rien de censuré) ──
   t = Date.now();
@@ -146,7 +146,7 @@ async function main() {
     check(sys(bots[k], t, /^\[Global\] Alice » salut tout le monde$/), `« ! » : ${N[k]} reçoit « [Global] Alice » salut tout le monde »`, show(bots[k], t));
   }
   check(serverLog().includes('[Global] Alice » salut tout le monde'), '« ! » : ligne console « [Global] »');
-  check(serverLog().includes('[debug:chat] Alice [global] → 3 lecteur(s), 0 en écoute (ligne du serveur)'), '« ! » : journal de débogage « (ligne du serveur) »');
+  check(serverLog().includes('[debug:chat] Alice [global] → 3 lecteurs, 0 en écoute (ligne du serveur)'), '« ! » : journal de débogage « (ligne du serveur) »');
   check(!has(bots.A, 'Personne ne t’entend', t), '« ! » : pas de rappel « Personne ne t’entend »');
 
   // ── 2c. « !message » censuré (après le délai anti-avalanche des alertes) ──

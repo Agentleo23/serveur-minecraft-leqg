@@ -96,8 +96,8 @@ final class ChatListener implements Listener {
         if (!global && routing.hearers() == 0) {
             module.nobodyHears(id);
         }
-        plugin.debug().log("chat", () -> name + (global ? " [global]" : " [proche]") + " → " + routing.hearers()
-                + " lecteur(s), " + routing.spies() + " en écoute" + (serverLine ? " (ligne du serveur)" : ""));
+        plugin.debug().log("chat", () -> name + (global ? " [global]" : " [proche]") + " → "
+                + fr.leqg.progression.TextUtil.count(routing.hearers(), "lecteur", "lecteurs") + ", " + routing.spies() + " en écoute" + (serverLine ? " (ligne du serveur)" : ""));
     }
 
     /**

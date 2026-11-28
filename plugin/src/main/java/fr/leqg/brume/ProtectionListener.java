@@ -348,7 +348,7 @@ final class ProtectionListener implements Listener {
             if (e.blockList().removeIf(t::locked)) {
                 int kept = before - e.blockList().size();
                 natural("Explosion (" + e.getEntityType().name().toLowerCase(java.util.Locale.ROOT) + ")",
-                        e.getLocation().getBlock(), kept + " bloc(s) de la Brume épargné(s)");
+                        e.getLocation().getBlock(), fr.leqg.progression.TextUtil.count(kept, "bloc de la Brume épargné", "blocs de la Brume épargnés"));
             }
         }
     }
@@ -359,7 +359,7 @@ final class ProtectionListener implements Listener {
             int before = e.blockList().size();
             if (e.blockList().removeIf(t::locked)) {
                 int kept = before - e.blockList().size();
-                natural("Explosion de bloc", e.getBlock(), kept + " bloc(s) de la Brume épargné(s)");
+                natural("Explosion de bloc", e.getBlock(), fr.leqg.progression.TextUtil.count(kept, "bloc de la Brume épargné", "blocs de la Brume épargnés"));
             }
         }
     }

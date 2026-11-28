@@ -25,9 +25,8 @@ import java.util.Locale;
 /** Commandes du module : /quetes (joueurs) et /leqg pnj|quete|coffre|marchand|evenement (admin). */
 final class MondeCommands {
 
-    /** Comme les commandes des modules progression et brume entre « /leqg reset confirmer » et le redémarrage. */
-    static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
-            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
+    /** Entre « /leqg reset confirmer » et le redémarrage : le texte commun du noyau, comme les autres modules. */
+    static final String RESET_REFUSED = fr.leqg.core.Msg.RESET_REFUSED;
 
     private MondeCommands() {
     }
