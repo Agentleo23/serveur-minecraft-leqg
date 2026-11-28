@@ -138,7 +138,7 @@ public final class MondeModule implements Module, Listener {
             sanityChecks();
         }));
         plugin.getLogger().info("Monde : " + questConfig.quests().size() + " quêtes, " + merchantConfig.offers().size()
-                + " offres d'Orvin, " + chestConfig.pages().size() + " pages d'Aldric"
+                + " offres d'Orvin, " + chestConfig.pages().size() + " Pages d'Aldric"
                 + (configProblems.isEmpty() ? "" : " — problèmes de config : " + configProblems.size() + " (voir /leqg diag monde)"));
     }
 

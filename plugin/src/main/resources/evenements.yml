@@ -1,10 +1,12 @@
 # ═══════════════════════════════════════════════════════════════
 #  LEQG — Événements du monde
 #
-#  Nuit de Brume : à la tombée de la nuit, à partir du chapitre 2, la Brume peut s'épaissir
-#  (jamais deux nuits de suite). Les monstres de l'Overworld qui apparaissent sont plus coriaces,
-#  leur butin et leur XP sont multipliés, et à l'aube l'équipe est récompensée si elle a abattu
-#  assez de créatures.
+#  Nuit de Brume : à partir du chapitre 2, la Brume peut s'épaissir le soir (jamais deux nuits
+#  de suite). Le sort se joue une seule fois par soir : au premier joueur qui se couche (les lits
+#  marchent un peu avant la nuit) ou, si personne ne dort, à la tombée de la nuit. Les monstres de
+#  l'Overworld qui apparaissent sont plus coriaces, leur butin et leur XP sont multipliés, et à
+#  l'aube l'équipe est récompensée si elle a abattu assez de créatures.
+#  Plus aucune Nuit de Brume après la victoire (la Brume est vaincue), ni pendant une remise à zéro.
 #  Admin : /leqg evenement nuit (passe à la nuit si besoin) | stop (bilan immédiat) | info
 #  Après modification :  /leqg reload
 # ═══════════════════════════════════════════════════════════════
@@ -12,7 +14,7 @@
 nuit-de-brume:
   active: true
   chapitre-min: 2
-  # probabilité à chaque tombée de la nuit (0.15 = environ une nuit sur sept)
+  # probabilité à chaque tirage du soir (0.15 = environ une nuit sur sept)
   probabilite: 0.15
   # vie supplémentaire des monstres (0.5 = +50 %)
   bonus-vie: 0.5

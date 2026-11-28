@@ -25,7 +25,47 @@ import java.util.Locale;
 /** Commandes du module : /quetes (joueurs) et /leqg pnj|quete|coffre|marchand|evenement (admin). */
 final class MondeCommands {
 
+    /** Comme les commandes des modules progression et brume entre « /leqg reset confirmer » et le redémarrage. */
+    static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
+            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
+
     private MondeCommands() {
+    }
+
+    /**
+     * Sous-commandes admin qui changeraient la partie (Gardiens, quêtes, Coffres de Brume, Orvin, Nuit de Brume) :
+     * refusées entre « /leqg reset confirmer » et le redémarrage, comme celles de la Brume. Les consultations
+     * ({@code liste}, {@code info}, {@code coffre pages} sans nombre, {@code coffre page <n>}) restent permises.
+     *
+     * @param sub  la sous-commande ({@code pnj}, {@code quete}, {@code coffre}, {@code marchand}, {@code evenement})
+     * @param args ses arguments
+     */
+    static boolean changesState(String sub, String[] args) {
+        String a = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        return switch (sub) {
+            case "pnj" -> a.equals("respawn") || a.equals("recreer") || a.equals("recréer");
+            case "quete" -> args.length >= 2 && switch (args[1].toLowerCase(Locale.ROOT)) {
+                case "passer", "skip", "terminer", "finir", "definir", "set" -> true;
+                default -> false;
+            };
+            case "coffre" -> switch (a) {
+                case "", "liste", "page" -> false;
+                case "pages" -> args.length >= 2;
+                default -> true; // « ici » ou des coordonnées : un coffre posé
+            };
+            case "marchand" -> a.equals("venir") || a.equals("arriver") || a.equals("partir");
+            case "evenement" -> a.equals("nuit") || a.equals("stop") || a.equals("fin");
+            default -> false;
+        };
+    }
+
+    /** true (et la réponse est envoyée) si la sous-commande est refusée parce qu'une remise à zéro attend. */
+    private static boolean refused(LeqgPlugin plugin, CommandSender sender, String sub, String[] args) {
+        if (plugin.state().isResetPending() && changesState(sub, args)) {
+            plugin.msg().send(sender, RESET_REFUSED); // tout est figé jusqu'au redémarrage
+            return true;
+        }
+        return false;
     }
 
     static void register(LeqgPlugin plugin, MondeModule module) {
@@ -42,6 +82,9 @@ final class MondeCommands {
         admin.register(new Subcommand("pnj", "<liste|respawn>", "Gardiens du Sanctuaire (PNJ)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (refused(plugin, sender, "pnj", args)) {
+                    return;
+                }
                 String a = args.length == 0 ? "liste" : args[0].toLowerCase(Locale.ROOT);
                 switch (a) {
                     case "respawn", "recreer", "recréer" -> {
@@ -71,6 +114,9 @@ final class MondeCommands {
                 "Quêtes des Gardiens (Sila, Bram, Elya)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (refused(plugin, sender, "quete", args)) {
+                    return;
+                }
                 QuestManager q = module.quests();
                 if (args.length == 0) {
                     plugin.msg().send(sender, "<gold><bold>Quêtes actives</bold> <gray>— /leqg quete <pnj> <info|passer|terminer|definir <id>>");
@@ -172,6 +218,9 @@ final class MondeCommands {
                 "Coffres de Brume et Pages d'Aldric") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (refused(plugin, sender, "coffre", args)) {
+                    return;
+                }
                 String a = args.length == 0 ? "liste" : args[0].toLowerCase(Locale.ROOT);
                 switch (a) {
                     case "ici" -> {
@@ -255,6 +304,9 @@ final class MondeCommands {
         admin.register(new Subcommand("marchand", "<venir|partir|info>", "Orvin le marchand ambulant") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (refused(plugin, sender, "marchand", args)) {
+                    return;
+                }
                 String a = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
                 switch (a) {
                     case "venir", "arriver" -> {
@@ -289,6 +341,9 @@ final class MondeCommands {
         admin.register(new Subcommand("evenement", "<nuit|stop|info>", "Nuit de Brume") {
             @Override
             public void execute(CommandSender sender, String[] args) {
+                if (refused(plugin, sender, "evenement", args)) {
+                    return;
+                }
                 String a = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
                 switch (a) {
                     case "nuit" -> {

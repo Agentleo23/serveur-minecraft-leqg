@@ -378,6 +378,9 @@ public final class BrumeChestManager implements Listener {
         if (p.getGameMode() == GameMode.SPECTATOR) {
             return; // un spectateur jette un œil sans « ouvrir » le coffre (page, Lueur et quête restent à trouver)
         }
+        if (plugin.state().isResetPending()) {
+            return; // partie remise à zéro : le coffre s'ouvre comme un coffre ordinaire (ni annonce, ni page, ni quête)
+        }
         InventoryHolder h = event.getInventory().getHolder(false);
         List<Block> blocks = new ArrayList<>(2);
         if (h instanceof Chest c) {
@@ -684,7 +687,7 @@ public final class BrumeChestManager implements Listener {
     public List<String> describe() {
         List<String> out = new ArrayList<>();
         out.add("Coffres de Brume : apparus " + spawnedTotal + ", ouverts " + openedTotal + ", en attente " + unopened.size()
-                + " — pages d'Aldric : " + pagesFound + "/" + pagesTotal()
+                + " — Pages d'Aldric : " + pagesFound + "/" + pagesTotal()
                 + (chestsWithoutPage > 0 ? " (coffres sans page : " + chestsWithoutPage + ")" : ""));
         int n = 0;
         for (Pending p : unopened.values()) {

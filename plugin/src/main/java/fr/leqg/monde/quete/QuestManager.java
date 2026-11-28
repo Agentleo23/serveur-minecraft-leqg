@@ -837,6 +837,9 @@ public final class QuestManager implements Listener {
 
     /** Avance l'objectif i de la quête du PNJ ; gère retour visuel, contribution et achèvement. */
     private void advance(String giver, QuestState st, QuestDef def, int i, int amount, @Nullable Player who) {
+        if (plugin.state().isResetPending()) {
+            return; // partie remise à zéro : les quêtes sont figées jusqu'au redémarrage (tout repart de zéro)
+        }
         int added = st.add(i, amount, who == null ? null : who.getUniqueId());
         if (added <= 0) {
             return;
@@ -1045,6 +1048,12 @@ public final class QuestManager implements Listener {
         QuestDef def = st == null ? null : config.get(st.questId());
         if (def == null || def.type() != QuestType.LIVRER) {
             module.dialogues().noQuest(p, giver);
+            return 0;
+        }
+        if (plugin.state().isResetPending()) {
+            // partie remise à zéro : rien n'est pris (la quête disparaîtra au redémarrage)
+            plugin.msg().send(p, texts.get("textes.remise-a-zero",
+                    "<gray>La partie vient d'être remise à zéro : les quêtes reprendront après le redémarrage du serveur."));
             return 0;
         }
         Entity npc = module.npcs().entity(giver);

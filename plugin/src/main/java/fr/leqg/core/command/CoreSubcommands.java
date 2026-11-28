@@ -210,9 +210,9 @@ public final class CoreSubcommands {
                         + " le Sanctuaire sera reconstruit à sa place (Sceau refermé, Cœur neuf) et chaque module repartira de zéro."
                         + " En attendant, la Brume est suspendue, le Nether est scellé et la progression est figée."
                         + " <gray>(Pour un monde tout neuf, voir docs/ADMIN.md.)");
-                plugin.msg().raw(sender, "<gray>Restent dans le monde : les constructions, les coffres de Brume déjà posés,"
+                plugin.msg().raw(sender, "<gray>Restent dans le monde : les constructions, les Coffres de Brume déjà posés,"
                         + " les portails du Nether déjà allumés, la bordure du Nether, les objets des joueurs (talkies,"
-                        + " pages d'Aldric, butin) et leur inventaire. Les mutes sont gardés. Voir docs/ADMIN.md.");
+                        + " Pages d'Aldric, butin) et leur inventaire. Les mutes sont gardés. Voir docs/ADMIN.md.");
             }
         });
     }

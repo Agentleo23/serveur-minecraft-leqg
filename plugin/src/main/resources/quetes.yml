@@ -57,6 +57,8 @@ textes:
   progression: "<gold><icone></gold> <pnj> <dark_gray>·</dark_gray> <white><objectif></white> <gray>: <yellow><n></yellow>/<t>"
   trop-loin: "<gray><pnj> est trop loin : approche-toi pour lui remettre les objets."
   mode-jeu: "<gray>Les quêtes se font en survie."
+  # entre « /leqg reset confirmer » et le redémarrage : les quêtes sont figées, rien n'est pris
+  remise-a-zero: "<gray>La partie vient d'être remise à zéro : les quêtes reprendront après le redémarrage du serveur."
   rien-a-livrer:
     - "Tu n'as rien de ce qu'il me faut… Regarde la liste avec /quetes."
     - "Tes poches sont vides de ce que je cherche. Reviens quand tu l'auras !"
