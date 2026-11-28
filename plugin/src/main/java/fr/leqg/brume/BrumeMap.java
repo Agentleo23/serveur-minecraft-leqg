@@ -231,9 +231,12 @@ final class BrumeMap implements Listener {
     }
 
     private void renderBottom(Inventory inv, Holder h, int lueurs, int unlocked, boolean viewerInOverworld) {
-        ItemStack lu = icon(Material.GLOWSTONE_DUST, "<yellow><bold>✦ Lueurs de l'équipe : <n>", List.of(
-                line("<gray>1 Lueur = 1 chunk repris à la Brume."),
+        // Brume dissipée (victoire, ou « leqg brume off ») : toute la carte est libre, les Lueurs ne servent plus ici
+        ItemStack lu = icon(Material.GLOWSTONE_DUST, "<yellow><bold>✦ Lueurs de l'équipe : <n>", plugin.brume().isEnabled()
+                ? List.of(line("<gray>1 Lueur = 1 chunk repris à la Brume."),
                 line("<gray>Les offrandes au Cœur en rapportent."),
+                line("<dark_gray>Chunks libérés : <c>", Msg.p("c", unlocked)))
+                : List.of(line("<gray>La Brume s'est dissipée :"), line("<gray>tout Valbrume est libre."),
                 line("<dark_gray>Chunks libérés : <c>", Msg.p("c", unlocked))), lueurs > 0, Msg.p("n", lueurs));
         lu.setAmount(Math.max(1, Math.min(64, lueurs)));
         inv.setItem(MapLayout.SLOT_LUEURS, lu);
@@ -249,10 +252,14 @@ final class BrumeMap implements Listener {
                 viewerInOverworld ? "<aqua>⌖ Recentrer sur toi" : "<aqua>⌖ Recentrer sur le Sanctuaire",
                 List.of(line("<dark_gray>Centre actuel : chunk <x>, <z>", Msg.p("x", h.centerX), Msg.p("z", h.centerZ))),
                 false));
-        inv.setItem(MapLayout.SLOT_LEGEND, icon(Material.BOOK, "<gold>Légende", List.of(
+        inv.setItem(MapLayout.SLOT_LEGEND, icon(Material.BOOK, "<gold>Légende", plugin.brume().isEnabled() ? List.of(
                 line("<green>■ <gray>Terre libérée"),
                 line("<yellow>■ <gray>Brume libérable <dark_gray>(1 Lueur)"),
                 line("<dark_gray>■ <gray>Brume épaisse <dark_gray>(trop loin)"),
+                line("<gold>☺ <gray>Toi · <light_purple>✧ <gray>le Sanctuaire"),
+                line("<gray>Le nord est en haut, l'est à droite."))
+                : List.of(
+                line("<green>■ <gray>Terre libre <dark_gray>(la Brume s'est dissipée)"),
                 line("<gold>☺ <gray>Toi · <light_purple>✧ <gray>le Sanctuaire"),
                 line("<gray>Le nord est en haut, l'est à droite.")), false));
         inv.setItem(MapLayout.SLOT_CLOSE, icon(Material.BARRIER, "<red>✖ Fermer", List.of(), false));

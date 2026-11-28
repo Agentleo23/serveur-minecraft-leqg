@@ -23,7 +23,7 @@ apparition:
   nom: "<#3a4a66>Coffre de Brume"
 
 ouverture:
-  # chance qu'une Lueur s'échappe du coffre à l'ouverture (elle rejoint les Lueurs de l'équipe)
+  # chance qu'une Lueur s'échappe du coffre à l'ouverture (elle rejoint les Lueurs de l'équipe ; plus après la victoire)
   lueur-bonus:
     chance: 0.15
     quantite: 1

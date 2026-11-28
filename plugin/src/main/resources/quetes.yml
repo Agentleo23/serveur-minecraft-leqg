@@ -27,8 +27,8 @@
 #
 #  Les quantités de livrer/chasser/miner/pecher s'adaptent au nombre de joueurs actifs
 #  (même multiplicateur que les offrandes du Cœur ; voir config.yml). « adapter: false » pour figer.
-#  Récompense : lueurs (pour l'équipe), xp et objets (pour chaque participant en ligne), contribution
-#  (points de classement pour chaque participant).
+#  Récompense : lueurs (pour l'équipe ; plus après la victoire, où elles ne libèrent plus rien), xp et objets
+#  (pour chaque participant en ligne), contribution (points de classement pour chaque participant).
 #  Après modification :  /leqg reload
 # ═══════════════════════════════════════════════════════════════
 
@@ -374,6 +374,8 @@ quetes:
     type: explorer
     chapitre-min: 4
     chapitre-max: 5
+    # chercher les Yeux de l'Ombre pour le Sceau : plus proposée après la victoire
+    apres-victoire: false
     poids: 6
     titre: "La forêt bleue"
     description: "Dans les Terres Brûlées, trouvez la forêt bleue, le repaire des grandes silhouettes."
@@ -391,6 +393,8 @@ quetes:
     type: chasser
     chapitre-min: 4
     chapitre-max: 5
+    # les perles servent au Sceau (« sans elles, pas de Sceau ») : plus proposée après la victoire
+    apres-victoire: false
     poids: 8
     titre: "Les grandes silhouettes"
     description: "Abattez des endermen : leurs perles sont les Yeux de l'Ombre."
