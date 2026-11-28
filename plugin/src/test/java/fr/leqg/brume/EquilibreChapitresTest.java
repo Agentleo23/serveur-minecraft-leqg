@@ -110,6 +110,34 @@ class EquilibreChapitresTest {
         }
     }
 
+    /** « selon-biome: oui » (ou true) dans chapitres.yml : jamais demandé dans les premières offrandes du chapitre I. */
+    private static boolean flagged(Map<?, ?> m) {
+        Object v = m.get("selon-biome");
+        return Boolean.TRUE.equals(v) || "oui".equalsIgnoreCase(String.valueOf(v)) || "vrai".equalsIgnoreCase(String.valueOf(v));
+    }
+
+    @Test
+    void biomeDependentPoolEntriesCarryTheFlagAndOnlyThey() {
+        int marked = 0;
+        for (int n = 1; n <= 5; n++) {
+            for (Map<?, ?> m : yml.getMapList("chapitres." + n + ".pool")) {
+                String s = spec(m);
+                if (DEPENDENT.contains(s)) {
+                    assertTrue(flagged(m), "ch. " + n + " pool : « " + s + " » dépend d'un biome / d'Orvin : ajouter « selon-biome: oui »");
+                    marked++;
+                } else {
+                    assertFalse(flagged(m), "ch. " + n + " pool : « " + s + " » est marqué « selon-biome » mais n'est pas dans "
+                            + "DEPENDENT : le classer ici, ou retirer la marque");
+                }
+            }
+            for (Map<?, ?> m : yml.getMapList("chapitres." + n + ".rite.objets")) {
+                assertFalse(m.containsKey("selon-biome"), "ch. " + n + " rite : « " + spec(m) + " » (un rite ne demande que des "
+                        + "objets toujours obtenables, la marque n'y a pas de sens)");
+            }
+        }
+        assertTrue(marked >= 20, "entrées marquées : " + marked);
+    }
+
     @Test
     void ritesOnlyAskForAlwaysObtainableItems() throws Exception {
         int nether = netherChapter();

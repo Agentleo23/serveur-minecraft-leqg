@@ -116,6 +116,52 @@ class ChaptersConfigTest {
         assertTrue(warnings.stream().anyMatch(w -> w.contains("STICK") && w.contains("points")), warnings.toString());
     }
 
+    @Test
+    void biomeFlagIsReadTolerantly() throws Exception {
+        YamlConfiguration yml = shipped();
+        List<java.util.Map<?, ?>> pool = new ArrayList<>(yml.getMapList("chapitres.1.pool"));
+        pool.add(java.util.Map.of("objet", "CACTUS", "quantite", 4, "selon-biome", "oui"));
+        pool.add(java.util.Map.of("objet", "KELP", "quantite", 4, "selon-biome", true));
+        pool.add(java.util.Map.of("objet", "VINE", "quantite", 4, "selon-biome", "NON"));
+        pool.add(java.util.Map.of("objet", "SNOWBALL", "quantite", 4, "selon-biome", "peut-être"));
+        yml.set("chapitres.1.pool", pool);
+        List<java.util.Map<?, ?>> rite = new ArrayList<>(yml.getMapList("chapitres.1.rite.objets"));
+        rite.add(java.util.Map.of("objet", "SAND", "quantite", 4, "selon-biome", "oui"));
+        yml.set("chapitres.1.rite.objets", rite);
+        List<String> warnings = new ArrayList<>();
+        ChaptersConfig cfg = ChaptersConfig.load(yml, warnings::add, s -> true, m -> true);
+        java.util.function.Function<String, PoolEntry> entry = spec -> cfg.chapter(1).pool().stream()
+                .filter(e -> e.spec().equals(spec)).findFirst().orElseThrow();
+        assertTrue(entry.apply("CACTUS").biomeDependent(), "« oui » compris");
+        assertTrue(entry.apply("KELP").biomeDependent(), "true compris");
+        assertFalse(entry.apply("VINE").biomeDependent(), "« NON » compris");
+        assertFalse(entry.apply("SNOWBALL").biomeDependent(), "valeur inconnue : non");
+        assertFalse(entry.apply("#logs|Bûches (toutes essences)").biomeDependent(), "absent : non");
+        assertTrue(entry.apply("GLASS").biomeDependent(), "le verre (sable) est marqué dans le fichier livré");
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("SNOWBALL") && w.contains("selon-biome") && w.contains("oui ou non")),
+                warnings.toString());
+        PoolEntry sand = cfg.chapter(1).rite().items().stream().filter(e -> e.spec().equals("SAND")).findFirst().orElseThrow();
+        assertFalse(sand.biomeDependent(), "sans effet dans un rite");
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("SAND") && w.contains("sans effet dans un rite")), warnings.toString());
+        assertEquals(2, warnings.size(), "rien d'autre à signaler : " + warnings);
+    }
+
+    @Test
+    void firstOfferingsWithoutBiomeSetting() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        assertEquals(2, ChaptersConfig.load(shipped(), warnings::add, s -> true, m -> true).settings().firstOfferingsWithoutBiome());
+        YamlConfiguration yml = shipped();
+        yml.set("reglages.offrandes.premieres-sans-biome", null);
+        yml.set("reglages.sanctuaire.pourcentage-sommeil", null);
+        ChaptersConfig.Settings defaults = ChaptersConfig.load(yml, warnings::add, s -> true, m -> true).settings();
+        assertEquals(2, defaults.firstOfferingsWithoutBiome(), "valeur par défaut = fichier livré");
+        assertEquals(33, defaults.sleepPercentage(), "valeur par défaut = fichier livré");
+        assertTrue(warnings.isEmpty(), warnings.toString());
+        yml.set("reglages.offrandes.premieres-sans-biome", -1);
+        assertEquals(0, ChaptersConfig.load(yml, warnings::add, s -> true, m -> true).settings().firstOfferingsWithoutBiome());
+        assertWarned(warnings, "reglages.offrandes.premieres-sans-biome", "hors limites");
+    }
+
     private static void assertWarned(List<String> warnings, String key, String fragment) {
         assertTrue(warnings.stream().anyMatch(w -> w.contains(key) && w.contains(fragment)),
                 "avertissement attendu pour " + key + " (« " + fragment + " ») : " + warnings);

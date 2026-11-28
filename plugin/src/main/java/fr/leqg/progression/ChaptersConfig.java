@@ -26,6 +26,7 @@ public final class ChaptersConfig {
             int searchRadius, Set<String> goodBiomes, double acceptedScore, int maxCandidates,
             int blendWidth, int clearHeight, boolean fellTrees, int startRadius, int sleepPercentage,
             int rerollsPerOffering, double depositDistance, int globalMax, double variation, boolean announceDeposits,
+            int firstOfferingsWithoutBiome,
             boolean hudBar, boolean hudSidebar, boolean hudTab, String sidebarTitle,
             boolean welcome,
             String victoryTitle, String victorySubtitle, List<String> victoryMessages, int fireworks) {
@@ -134,6 +135,7 @@ public final class ChaptersConfig {
                 rd.integer(o, "quantite-max", 192, 1, 2304),
                 rd.decimal(o, "variation", 0.15, 0, 0.9),
                 rd.bool(o, "annoncer-depots", true),
+                rd.integer(o, "premieres-sans-biome", 2, 0, 1000),
                 rd.bool(h, "barre-de-boss", true),
                 rd.bool(h, "tableau-lateral", true),
                 rd.bool(h, "liste-des-joueurs", true),
@@ -255,15 +257,44 @@ public final class ChaptersConfig {
             if (fixe != null && !(fixe instanceof Boolean)) {
                 warn.accept(where + "fixe : « " + fixe + " » doit valoir true ou false : false utilisé.");
             }
+            boolean biome = entryYesNo(m, "selon-biome", where, warn);
+            if (biome && rite) {
+                warn.accept(where + "selon-biome : sans effet dans un rite (un rite ne doit demander que des objets "
+                        + "toujours obtenables, il ne se relance pas).");
+                biome = false;
+            }
             try {
                 out.add(new PoolEntry(str, base, weight, points, cap,
                         m.get("groupe") == null ? null : String.valueOf(m.get("groupe")),
-                        rite && Boolean.TRUE.equals(fixe)));
+                        rite && Boolean.TRUE.equals(fixe), biome));
             } catch (IllegalArgumentException e) {
                 warn.accept(where + e.getMessage());
             }
         }
         return out;
+    }
+
+    /**
+     * Oui/non d'une entrée de pool (absent = non) : true/false, oui/non, vrai/faux ; toute autre valeur est
+     * signalée et vaut non.
+     */
+    static boolean entryYesNo(Map<?, ?> m, String key, String where, java.util.function.Consumer<String> warn) {
+        Object raw = m.get(key);
+        if (raw == null) {
+            return false;
+        }
+        if (raw instanceof Boolean b) {
+            return b;
+        }
+        String t = String.valueOf(raw).trim().toLowerCase(Locale.ROOT);
+        if (t.equals("oui") || t.equals("vrai") || t.equals("true")) {
+            return true;
+        }
+        if (t.equals("non") || t.equals("faux") || t.equals("false")) {
+            return false;
+        }
+        warn.accept(where + key + " : « " + raw + " » doit valoir oui ou non : non utilisé.");
+        return false;
     }
 
     /** Valeur entière d'une entrée de pool (≥ 0), avec avertissement si elle est invalide. */

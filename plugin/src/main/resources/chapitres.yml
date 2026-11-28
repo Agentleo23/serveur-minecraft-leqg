@@ -38,6 +38,11 @@
 #    max       : plafond de quantité pour cet objet (facultatif)
 #    groupe    : deux objets du même groupe ne sont jamais demandés
 #                ensemble (ex. « @nourriture » et « #meat »)
+#    selon-biome : oui = objet qu'on ne trouve pas partout (il faut du sable,
+#                de l'eau, certains animaux, une géode, un biome du Nether ou
+#                Orvin…) : jamais demandé dans les premières offrandes du
+#                chapitre I (reglages > offrandes > premieres-sans-biome).
+#                Défaut : non.
 #    fixe      : (rites) true = quantité jamais multipliée
 #
 #  Récompenses d'objets des rites (données à CHAQUE joueur, même hors
@@ -107,6 +112,11 @@ reglages:
     variation: 0.15
     # Annoncer à tout le monde chaque dépôt (« Pseudo a offert 12 Bûches »).
     annoncer-depots: true
+    # Les premières offrandes du chapitre I (et leurs relances) ne demandent
+    # aucun objet marqué « selon-biome: oui » : la zone de départ n'a pas
+    # toujours de sable, de canne à sucre ni de fleurs. Nombre d'offrandes
+    # concernées (0 = aucune).
+    premieres-sans-biome: 2
 
   hud:
     # Valeurs par défaut (chaque joueur peut masquer avec /hud).
@@ -167,22 +177,22 @@ chapitres:
       - { objet: "#stone_tool_materials|Pierres brutes (pierre, ardoise ou pierre noire)", quantite: 64, poids: 9, groupe: pierre }
       - { objet: "STONE", quantite: 32, poids: 4, groupe: pierre }
       - { objet: "#wool|Laine (toutes couleurs)", quantite: 12, poids: 6 }
-      - { objet: "LEATHER", quantite: 6, poids: 5, points: 2 }
+      - { objet: "LEATHER", quantite: 6, poids: 5, points: 2, selon-biome: oui }
       - { objet: "@nourriture|Nourriture (au choix)", quantite: 32, poids: 5, groupe: nourriture }
       - { objet: "BREAD", quantite: 12, poids: 5, points: 2, groupe: nourriture }
       - { objet: "#meat|Viande (crue ou cuite)", quantite: 16, poids: 4, groupe: nourriture }
-      - { objet: "#fishes|Poissons", quantite: 6, poids: 2, points: 2, groupe: nourriture }
+      - { objet: "#fishes|Poissons", quantite: 6, poids: 2, points: 2, groupe: nourriture, selon-biome: oui }
       - { objet: "#saplings|Pousses d'arbres", quantite: 8, poids: 3 }
-      - { objet: "#small_flowers|Fleurs (un joli bouquet)", quantite: 12, poids: 4 }
+      - { objet: "#small_flowers|Fleurs (un joli bouquet)", quantite: 12, poids: 4, selon-biome: oui }
       - { objet: "TORCH", quantite: 32, poids: 5 }
       - { objet: "#coals|Charbon (de bois ou de pierre)", quantite: 16, poids: 5 }
-      - { objet: "FEATHER", quantite: 8, poids: 3 }
+      - { objet: "FEATHER", quantite: 8, poids: 3, selon-biome: oui }
       - { objet: "STRING", quantite: 8, poids: 3, points: 2 }
       - { objet: "BONE", quantite: 8, poids: 3, points: 2 }
-      - { objet: "#eggs|Œufs", quantite: 8, poids: 3 }
+      - { objet: "#eggs|Œufs", quantite: 8, poids: 3, selon-biome: oui }
       - { objet: "FLINT", quantite: 6, poids: 3, points: 2 }
-      - { objet: "SUGAR_CANE", quantite: 12, poids: 2 }
-      - { objet: "GLASS", quantite: 16, poids: 3 }
+      - { objet: "SUGAR_CANE", quantite: 12, poids: 2, selon-biome: oui }
+      - { objet: "GLASS", quantite: 16, poids: 3, selon-biome: oui }
       - { objet: "CHEST", quantite: 4, poids: 3, points: 3 }
       - { objet: "FURNACE", quantite: 3, poids: 3, points: 3 }
       - { objet: "#beds|Lits (toutes couleurs)", quantite: 2, poids: 3, points: 4 }
@@ -245,7 +255,7 @@ chapitres:
       - { objet: "BLAST_FURNACE", quantite: 1, poids: 2, points: 10 }
       - { objet: "FLINT_AND_STEEL", quantite: 2, poids: 2, points: 2 }
       - { objet: "COMPASS", quantite: 1, poids: 2, points: 8 }
-      - { objet: "BRICK", quantite: 24, poids: 3 }
+      - { objet: "BRICK", quantite: 24, poids: 3, selon-biome: oui }
       - { objet: "#stone_bricks|Briques de pierre (toutes)", quantite: 64, poids: 4 }
       - { objet: "SMOOTH_STONE", quantite: 32, poids: 3 }
       - { objet: "IRON_CHESTPLATE", quantite: 1, poids: 2, points: 16 }
@@ -297,25 +307,25 @@ chapitres:
       - { objet: "LAPIS_LAZULI", quantite: 32, poids: 7 }
       - { objet: "DIAMOND", quantite: 3, poids: 5, points: 10, max: 6 }
       - { objet: "OBSIDIAN", quantite: 6, poids: 4, points: 4, max: 12 }
-      - { objet: "AMETHYST_SHARD", quantite: 12, poids: 4, points: 2 }
+      - { objet: "AMETHYST_SHARD", quantite: 12, poids: 4, points: 2, selon-biome: oui }
       - { objet: "COBBLED_DEEPSLATE", quantite: 64, poids: 5 }
       - { objet: "TUFF", quantite: 32, poids: 3 }
       - { objet: "IRON_INGOT", quantite: 32, poids: 4, points: 2 }
       - { objet: "GUNPOWDER", quantite: 8, poids: 4, points: 2 }
       - { objet: "BONE", quantite: 16, poids: 3 }
       - { objet: "STRING", quantite: 16, poids: 3 }
-      - { objet: "GLOW_BERRIES", quantite: 8, poids: 2, points: 2 }
-      - { objet: "GLOW_INK_SAC", quantite: 4, poids: 2, points: 3 }
-      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 1 }   # grottes de spéléothèmes, ou Orvin (dès le chapitre 3) ; pas dans les coffres
-      - { objet: "MOSS_BLOCK", quantite: 16, poids: 2 }
+      - { objet: "GLOW_BERRIES", quantite: 8, poids: 2, points: 2, selon-biome: oui }
+      - { objet: "GLOW_INK_SAC", quantite: 4, poids: 2, points: 3, selon-biome: oui }
+      - { objet: "POINTED_DRIPSTONE", quantite: 8, poids: 1, selon-biome: oui }   # grottes de spéléothèmes, ou Orvin (dès le chapitre 3) ; pas dans les coffres
+      - { objet: "MOSS_BLOCK", quantite: 16, poids: 2, selon-biome: oui }
       - { objet: "CLOCK", quantite: 2, poids: 3, points: 12 }
       - { objet: "PISTON", quantite: 4, poids: 3, points: 4 }
-      - { objet: "TNT", quantite: 3, poids: 2, points: 6 }
-      - { objet: "BOOKSHELF", quantite: 3, poids: 3, points: 8 }
+      - { objet: "TNT", quantite: 3, poids: 2, points: 6, selon-biome: oui }
+      - { objet: "BOOKSHELF", quantite: 3, poids: 3, points: 8, selon-biome: oui }
       - { objet: "POWERED_RAIL", quantite: 6, poids: 2, points: 3 }
-      - { objet: "SPYGLASS", quantite: 1, poids: 2, points: 6 }
+      - { objet: "SPYGLASS", quantite: 1, poids: 2, points: 6, selon-biome: oui }
       - { objet: "DIAMOND_PICKAXE", quantite: 1, poids: 2, points: 30, max: 2 }
-      - { objet: "GOLDEN_APPLE", quantite: 1, poids: 2, points: 24, max: 2 }
+      - { objet: "GOLDEN_APPLE", quantite: 1, poids: 2, points: 24, max: 2, selon-biome: oui }
       - { objet: "@nourriture|Nourriture (au choix)", quantite: 64, poids: 2, groupe: nourriture }
     rite:
       nom: "Le Rite des Profondeurs"
@@ -364,15 +374,15 @@ chapitres:
       - { objet: "GLOWSTONE_DUST", quantite: 24, poids: 6 }
       - { objet: "MAGMA_CREAM", quantite: 4, poids: 4, points: 4 }
       - { objet: "GHAST_TEAR", quantite: 1, poids: 2, points: 12, max: 2 }
-      - { objet: "#soul_fire_base_blocks|Sable ou terre des âmes", quantite: 24, poids: 4 }
-      - { objet: "#crimson_stems|Tiges carmin", quantite: 16, poids: 2, groupe: tiges }
-      - { objet: "#warped_stems|Tiges biscornues", quantite: 16, poids: 2, groupe: tiges }
+      - { objet: "#soul_fire_base_blocks|Sable ou terre des âmes", quantite: 24, poids: 4, selon-biome: oui }
+      - { objet: "#crimson_stems|Tiges carmin", quantite: 16, poids: 2, groupe: tiges, selon-biome: oui }
+      - { objet: "#warped_stems|Tiges biscornues", quantite: 16, poids: 2, groupe: tiges, selon-biome: oui }
       - { objet: "NETHER_BRICKS", quantite: 24, poids: 4 }
       - { objet: "BLACKSTONE", quantite: 32, poids: 3 }
-      - { objet: "BASALT", quantite: 32, poids: 2 }
+      - { objet: "BASALT", quantite: 32, poids: 2, selon-biome: oui }
       - { objet: "GOLD_INGOT", quantite: 24, poids: 4, points: 3 }
       - { objet: "MAGMA_BLOCK", quantite: 8, poids: 2, points: 2 }
-      - { objet: "SHROOMLIGHT", quantite: 4, poids: 2, points: 3 }
+      - { objet: "SHROOMLIGHT", quantite: 4, poids: 2, points: 3, selon-biome: oui }
       - { objet: "CRYING_OBSIDIAN", quantite: 4, poids: 2, points: 4 }
       - { objet: "FIRE_CHARGE", quantite: 4, poids: 3, points: 3 }
       - { objet: "BREWING_STAND", quantite: 1, poids: 3, points: 8 }
@@ -421,12 +431,12 @@ chapitres:
     pool:
       - { objet: "ARROW", quantite: 64, poids: 4 }
       - { objet: "@nourriture|Nourriture (au choix)", quantite: 64, poids: 4, groupe: nourriture }
-      - { objet: "GOLDEN_CARROT", quantite: 16, poids: 2, points: 2, groupe: nourriture }
+      - { objet: "GOLDEN_CARROT", quantite: 16, poids: 2, points: 2, groupe: nourriture, selon-biome: oui }
       - { objet: "#wool|Laine (toutes couleurs)", quantite: 32, poids: 3 }
       - { objet: "#logs|Bûches (toutes essences)", quantite: 96, poids: 4 }
       - { objet: "OBSIDIAN", quantite: 8, poids: 3, points: 4 }
       - { objet: "DIAMOND", quantite: 4, poids: 3, points: 10, max: 8 }
-      - { objet: "EMERALD", quantite: 6, poids: 2, points: 4 }
+      - { objet: "EMERALD", quantite: 6, poids: 2, points: 4, selon-biome: oui }
       - { objet: "QUARTZ", quantite: 48, poids: 3 }
       - { objet: "GOLD_INGOT", quantite: 24, poids: 3, points: 3 }
       - { objet: "IRON_BLOCK", quantite: 2, poids: 3, points: 18 }
@@ -434,6 +444,6 @@ chapitres:
       - { objet: "LAPIS_BLOCK", quantite: 2, poids: 2, points: 9 }
       - { objet: "ENDER_PEARL", quantite: 4, poids: 3, points: 6 }
       - { objet: "BLAZE_POWDER", quantite: 8, poids: 3, points: 3 }
-      - { objet: "#glazed_terracotta|Terre cuite émaillée (toutes)", quantite: 8, poids: 2, points: 2 }
-      - { objet: "BOOKSHELF", quantite: 6, poids: 2, points: 8 }
-      - { objet: "#concrete|Béton (toutes couleurs)", quantite: 32, poids: 2 }
+      - { objet: "#glazed_terracotta|Terre cuite émaillée (toutes)", quantite: 8, poids: 2, points: 2, selon-biome: oui }
+      - { objet: "BOOKSHELF", quantite: 6, poids: 2, points: 8, selon-biome: oui }
+      - { objet: "#concrete|Béton (toutes couleurs)", quantite: 32, poids: 2, selon-biome: oui }

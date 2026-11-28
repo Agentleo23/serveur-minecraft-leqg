@@ -772,12 +772,16 @@ public final class ProgressionModule implements Module {
         ChaptersConfig.ChapterDef ch = config.chapter(chapter);
         ChaptersConfig.Settings s = config.settings();
         double mult = plugin.state().effectiveCostMultiplier();
+        // les premières offrandes du chapitre I ne demandent rien qui dépende du biome (« selon-biome »)
+        List<PoolEntry> pool = OffrandeGenerator.poolFor(ch.pool(), chapter, completedInChapter, s.firstOfferingsWithoutBiome());
         List<OffrandeGenerator.Line> drawn = rite && ch.rite() != null
                 ? OffrandeGenerator.fixedList(ch.rite().items(), mult, s.globalMax())
-                : OffrandeGenerator.draw(ch.pool(), ch.minItems(), ch.maxItems(), mult, s.variation(), s.globalMax(), random);
+                : OffrandeGenerator.draw(pool, ch.minItems(), ch.maxItems(), mult, s.variation(), s.globalMax(), random);
         Offering off = new Offering(chapter, rite && ch.rite() != null, toLines(drawn), 0);
+        boolean filtered = !off.isRite() && pool != ch.pool();
         debug(() -> "nouvelle " + (off.isRite() ? "offrande du rite" : "offrande") + " (chapitre " + chapter
-                + ", multiplicateur " + String.format(java.util.Locale.ROOT, "%.2f", mult) + ") : " + requestedSummary(off, -1));
+                + ", multiplicateur " + String.format(java.util.Locale.ROOT, "%.2f", mult)
+                + (filtered ? ", sans objet selon le biome" : "") + ") : " + requestedSummary(off, -1));
         return off;
     }
 
@@ -1107,7 +1111,10 @@ public final class ProgressionModule implements Module {
         }
         List<PoolEntry> allowed = new ArrayList<>();
         List<PoolEntry> fresh = new ArrayList<>();
-        for (PoolEntry e : ch.pool()) {
+        // même règle que pour l'offrande : rien qui dépende du biome dans les premières offrandes du chapitre I
+        List<PoolEntry> candidates = OffrandeGenerator.poolFor(ch.pool(), off.chapter(), completedInChapter,
+                s.firstOfferingsWithoutBiome());
+        for (PoolEntry e : candidates) {
             String key = OffrandeGenerator.normalize(e.spec());
             if (kept.contains(key) || (e.group() != null && keptGroups.contains(e.group()))) {
                 continue;
