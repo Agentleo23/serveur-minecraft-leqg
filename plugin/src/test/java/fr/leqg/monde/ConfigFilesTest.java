@@ -34,6 +34,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -371,6 +372,122 @@ class ConfigFilesTest {
         assertEquals(2, cfg.rewardAt(2));
         assertEquals(4, cfg.rewardAt(5));
         assertTrue(cfg.preventSleep());
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Après la victoire : la Brume est vaincue, plus de combat à préparer
+    // ════════════════════════════════════════════════════════════
+
+    /** Morceaux de répliques qui contrediraient la victoire (Brume présente, combat final à venir). */
+    private static final List<String> STALE_AFTER_VICTORY = List.of("m'appelle", "traverse la Brume",
+            "Douze yeux pour ouvrir", "Il en faut douze", "affronter l'Ombre",
+            "Le Sceau s'est ouvert", "botter les écailles", "Garde ta force pour l'Ombre", "Avant de partir",
+            "la Brume sent", "Coffres de Brume", "Brisez-les d'abord", "allez affronter");
+
+    private static void assertNoStaleLine(List<List<String>> pool, String ctx) {
+        assertFalse(pool.isEmpty(), ctx + " : aucune réplique après la victoire");
+        for (List<String> conv : pool) {
+            for (String line : conv) {
+                for (String bad : STALE_AFTER_VICTORY) {
+                    assertFalse(line.contains(bad), ctx + " : « " + line + " » contredit la victoire");
+                }
+            }
+        }
+    }
+
+    @Test
+    void gardiensDoNotTalkOfTheBrumeAfterTheVictory() {
+        NpcConfig cfg = NpcConfig.parse(load("pnj.yml"), w -> { });
+        for (String id : NpcConfig.IDS) {
+            NpcConfig.NpcDef d = cfg.npc(id);
+            assertNoStaleLine(d.greetings().pool(5, true), id + " salutations");
+            assertNoStaleLine(d.talk().pool(5, true), id + " parler");
+            assertNoStaleLine(NpcConfig.ORACLE.equals(id) ? d.story().chapterOnly(5, true) : d.story().pool(5, true),
+                    id + " histoire");
+            assertNoStaleLine(d.hitLines().pool(5, true), id + " coup");
+            assertNoStaleLine(d.noQuest().pool(5, true), id + " sans quête");
+            assertTrue(d.talk().pool(5, true).size() >= 4, id + " : assez de conversations après la victoire");
+        }
+        assertNoStaleLine(cfg.npc(NpcConfig.ORACLE).hints().pool(5, true), "indices d'Elya");
+        // avant la victoire, rien ne change : Elya parle toujours du Sceau au chapitre 5
+        assertTrue(cfg.npc(NpcConfig.ORACLE).hints().pool(5, false).stream().anyMatch(c -> c.get(0).contains("douze")));
+    }
+
+    @Test
+    void orvinAndChestsAfterTheVictory() {
+        YamlConfiguration m = load("marchand.yml");
+        List<String> farewells = m.getStringList("textes.apres-victoire.au-revoir");
+        assertTrue(farewells.size() >= 3, "au revoir d'Orvin après la victoire");
+        farewells.forEach(f -> assertNoStaleLine(List.of(List.of(f)), "au revoir d'Orvin"));
+        String depart = m.getString("textes.apres-victoire.depart", "");
+        assertFalse(depart.isBlank());
+        assertFalse(depart.contains("dans la Brume"), depart);
+        assertTrue(m.getStringList("textes.au-revoir").stream().anyMatch(f -> f.contains("Brume")),
+                "avant la victoire, Orvin repart toujours dans la Brume");
+        String chest = load("coffres.yml").getString("textes.casser-interdit-victoire", "");
+        assertFalse(chest.isBlank());
+        assertFalse(chest.contains("Brume"), chest);
+    }
+
+    @Test
+    void questsOfferedAfterTheVictoryStillMakeSense() {
+        QuestConfig cfg = QuestConfig.parse(load("quetes.yml"), w -> { });
+        Set<String> before = Set.of("sila-pays-de-l-ombre", "bram-fleches-pour-l-ombre", "bram-blindage",
+                "elya-souvenirs-enfouis", "elya-murmures-d-aldric", "elya-derniere-veillee");
+        for (String id : before) {
+            assertFalse(cfg.get(id).afterVictory(), id + " : seulement avant la victoire");
+        }
+        for (String giver : List.of(NpcConfig.ECLAIREUSE, NpcConfig.FORGERON, NpcConfig.ORACLE)) {
+            List<QuestDef> after = cfg.forGiver(giver).stream().filter(q -> q.availableAt(5, true)).toList();
+            assertTrue(after.size() >= 4, giver + " : assez de quêtes après la victoire (" + after.size() + ")");
+            for (QuestDef q : after) {
+                assertNotEquals(QuestType.COFFRES, q.type(), q.id() + " : plus de Coffres de Brume après la victoire");
+                assertNoStaleLine(List.of(List.of(q.title(), q.description(), q.intro(), q.completion())), "quête " + q.id());
+            }
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Titres des fenêtres : lisibles sur le gris clair (#C6C6C6) des fenêtres vanilla
+    // ════════════════════════════════════════════════════════════
+
+    private static double luminance(int rgb) {
+        double[] c = new double[3];
+        for (int i = 0; i < 3; i++) {
+            double v = ((rgb >> (16 - 8 * i)) & 0xFF) / 255.0;
+            c[i] = v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+
+    private static net.kyori.adventure.text.format.TextColor firstColor(Component c) {
+        if (c.color() != null) {
+            return c.color();
+        }
+        for (Component child : c.children()) {
+            net.kyori.adventure.text.format.TextColor tc = firstColor(child);
+            if (tc != null) {
+                return tc;
+            }
+        }
+        return null;
+    }
+
+    private static void assertReadableTitle(String mini, String ctx) {
+        net.kyori.adventure.text.format.TextColor color = firstColor(MiniMessage.miniMessage().deserialize(mini));
+        assertNotNull(color, ctx + " : couleur explicite attendue");
+        double contrast = (luminance(0xC6C6C6) + 0.05) / (luminance(color.value()) + 0.05);
+        assertTrue(contrast >= 4.5, ctx + " : « " + mini + " » illisible sur le fond des fenêtres (contraste "
+                + String.format(java.util.Locale.ROOT, "%.1f", contrast) + ":1)");
+    }
+
+    @Test
+    void containerTitlesAreReadable() {
+        assertReadableTitle(load("coffres.yml").getString("apparition.nom"), "titre du Coffre de Brume");
+        assertReadableTitle(load("marchand.yml").getString("textes.titre-menu"), "titre du bric-à-brac d'Orvin");
+        // les anciennes couleurs, refusées par ce test : bleu-gris pâle (≈ 1,1:1) et vert vif (≈ 1,8:1)
+        double pale = (luminance(0xC6C6C6) + 0.05) / (luminance(0xB8C6DB) + 0.05);
+        assertTrue(pale < 1.5, "contrôle du calcul : " + pale);
     }
 
     // ════════════════════════════════════════════════════════════

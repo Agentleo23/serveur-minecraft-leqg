@@ -139,7 +139,7 @@ public final class MondeModule implements Module, Listener {
         }));
         plugin.getLogger().info("Monde : " + questConfig.quests().size() + " quêtes, " + merchantConfig.offers().size()
                 + " offres d'Orvin, " + chestConfig.pages().size() + " pages d'Aldric"
-                + (configProblems.isEmpty() ? "" : " — " + configProblems.size() + " problème(s) de config (voir /leqg diag monde)"));
+                + (configProblems.isEmpty() ? "" : " — problèmes de config : " + configProblems.size() + " (voir /leqg diag monde)"));
     }
 
     @Override
@@ -298,8 +298,10 @@ public final class MondeModule implements Module, Listener {
 
     private void pollDayCycle() {
         World w = plugin.brume().overworld();
-        for (DayPhase.Transition t : dayTracker.update(w.getTime())) {
-            plugin.debug().log("monde", () -> "Cycle du jour : " + t + " (temps " + w.getTime() + ")");
+        // temps absolu : une nuit sautée au crépuscule (lit dès ~12540) donne quand même l'aube
+        for (DayPhase.Transition t : dayTracker.update(w.getFullTime())) {
+            plugin.debug().log("monde", () -> "Cycle du jour : " + t + " (temps " + w.getTime() + ", jour "
+                    + DayPhase.dayOf(w.getFullTime()) + ")");
             switch (t) {
                 case DUSK -> merchant.onDusk(w);
                 case NIGHTFALL -> night.onNightfall(w);
@@ -313,8 +315,12 @@ public final class MondeModule implements Module, Listener {
 
     /** Après un redémarrage : une Nuit de Brume finie pendant l'arrêt est clôturée, Orvin ne dort pas au Sanctuaire. */
     private void sanityChecks() {
-        DayPhase phase = DayPhase.of(plugin.brume().overworld().getTime());
-        if (night.isActive() && phase != DayPhase.NIGHT) {
+        World w = plugin.brume().overworld();
+        DayPhase phase = DayPhase.of(w.getTime());
+        // une Nuit de Brume peut avoir commencé dès le crépuscule (lit) : elle ne finit qu'à l'aube de son jour
+        if (night.isActive() && plugin.state().isVictory()) {
+            night.endAtVictory();
+        } else if (night.isActive() && night.isOver(w.getFullTime())) {
             night.end(true);
         }
         if (merchant.isPresent() && (phase == DayPhase.DUSK || phase == DayPhase.NIGHT)) {
@@ -362,6 +368,10 @@ public final class MondeModule implements Module, Listener {
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onVictory(VictoryEvent event) {
+        // la Brume est vaincue : plus de Nuit de Brume, et les quêtes d'avant la victoire (préparatifs du combat,
+        // Coffres de Brume…) laissent la place à d'autres
+        night.endAtVictory();
+        quests.onVictory();
         int moment = dialogues.beginMoment();
         BooleanSupplier still = () -> dialogues.isMoment(moment) && plugin.state().isVictory();
         long t = Narration.victoryNarrationEnd(Narration.victoryMessages(chapitres)) + npcConfig.reactionDelayTicks();
@@ -391,10 +401,10 @@ public final class MondeModule implements Module, Listener {
         if (configProblems.isEmpty()) {
             d.ok("pnj.yml, quetes.yml, marchand.yml, coffres.yml, evenements.yml lus sans erreur");
         } else {
-            d.warn(configProblems.size() + " problème(s) dans les fichiers de config :");
+            d.warn("Problèmes dans les fichiers de config : " + configProblems.size());
             configProblems.stream().limit(12).forEach(p -> d.warn("  " + p));
             if (configProblems.size() > 12) {
-                d.warn("  … et " + (configProblems.size() - 12) + " autre(s) : voir /leqg diag config ou la console");
+                d.warn("  … et encore " + (configProblems.size() - 12) + " : voir /leqg diag config ou la console");
             }
         }
         int sila = questConfig.forGiver(NpcConfig.ECLAIREUSE).size();
@@ -427,7 +437,8 @@ public final class MondeModule implements Module, Listener {
         chests.describe().forEach(d::info);
         night.describe().forEach(d::info);
         World w = plugin.brume().overworld();
-        d.info("Heure du monde : " + w.getTime() + " (" + DayPhase.of(w.getTime()).name().toLowerCase(java.util.Locale.ROOT) + ")");
+        d.info("Heure du monde : " + w.getTime() + " (" + DayPhase.of(w.getTime()).label() + ") — compteur des jours : "
+                + DayPhase.dayOf(w.getFullTime()));
     }
 
     // ════════════════════════════════════════════════════════════

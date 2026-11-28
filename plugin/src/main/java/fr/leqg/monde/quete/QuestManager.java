@@ -30,6 +30,8 @@ import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.PistonMoveReaction;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Enemy;
@@ -42,6 +44,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -447,9 +451,11 @@ public final class QuestManager implements Listener {
      */
     public @Nullable QuestDef roll(String giver, @Nullable String exclude, boolean announce) {
         int chapter = plugin.state().getChapter();
+        boolean victory = plugin.state().isVictory();
         List<QuestDef> pool = new ArrayList<>();
         for (QuestDef q : config.forGiver(giver)) {
-            if (!invalid.contains(q.id())) {
+            // après la victoire : plus de préparatifs du combat final ni de Coffres de Brume (« apres-victoire: false »)
+            if (!invalid.contains(q.id()) && q.availableAt(chapter, victory)) {
                 pool.add(q);
             }
         }
@@ -928,6 +934,69 @@ public final class QuestManager implements Listener {
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPistonExtend(BlockPistonExtendEvent event) {
+        movePlaced(event.getBlocks(), event.getDirection());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPistonRetract(BlockPistonRetractEvent event) {
+        movePlaced(event.getBlocks(), event.getDirection());
+    }
+
+    /**
+     * Un piston pousse ou tire des blocs (positions d'avant le mouvement ; {@code dir} = sens du mouvement) : un
+     * minerai posé par un joueur reste « posé » à sa nouvelle place (sinon : toucher de soie + piston = quête
+     * « miner » sans fin avec un seul minerai).
+     */
+    private void movePlaced(List<Block> blocks, BlockFace dir) {
+        if (trackedPlacements.isEmpty() || blocks.isEmpty()) {
+            return;
+        }
+        World w = blocks.get(0).getWorld();
+        List<int[]> moved = new ArrayList<>();
+        List<int[]> broken = new ArrayList<>();
+        for (Block b : blocks) {
+            if (!trackedPlacements.contains(b.getType())) {
+                continue;
+            }
+            int[] arr = b.getChunk().getPersistentDataContainer().get(placedKey, PersistentDataType.INTEGER_ARRAY);
+            if (PlacedBlocks.contains(arr, PlacedBlocks.pack(b.getX(), b.getY(), b.getZ()))) {
+                (b.getPistonMoveReaction() == PistonMoveReaction.BREAK ? broken : moved).add(new int[]{b.getX(), b.getY(), b.getZ()});
+            }
+        }
+        if (moved.isEmpty() && broken.isEmpty()) {
+            return;
+        }
+        Map<Long, int[]> changed = PlacedBlocks.shift(key -> placedIn(w, key), moved, broken,
+                dir.getModX(), dir.getModY(), dir.getModZ(), PlacedBlocks.MAX_PER_CHUNK);
+        for (Map.Entry<Long, int[]> e : changed.entrySet()) {
+            int cx = ChunkKey.x(e.getKey());
+            int cz = ChunkKey.z(e.getKey());
+            if (!w.isChunkLoaded(cx, cz)) {
+                continue; // un piston ne pousse pas dans un chunk non chargé
+            }
+            PersistentDataContainer pdc = w.getChunkAt(cx, cz).getPersistentDataContainer();
+            if (e.getValue().length == 0) {
+                pdc.remove(placedKey);
+            } else {
+                pdc.set(placedKey, PersistentDataType.INTEGER_ARRAY, e.getValue());
+            }
+        }
+        plugin.debug().log("monde", () -> "Piston (" + dir + ") : suivi des blocs posés mis à jour (déplacés : "
+                + moved.size() + ", cassés : " + broken.size() + ")");
+    }
+
+    /** Positions mémorisées d'un chunk chargé (null si aucune ou chunk non chargé). */
+    private @Nullable int[] placedIn(World w, long chunkKey) {
+        int cx = ChunkKey.x(chunkKey);
+        int cz = ChunkKey.z(chunkKey);
+        if (!w.isChunkLoaded(cx, cz)) {
+            return null;
+        }
+        return w.getChunkAt(cx, cz).getPersistentDataContainer().get(placedKey, PersistentDataType.INTEGER_ARRAY);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFish(PlayerFishEvent event) {
         if (event.getState() != PlayerFishEvent.State.CAUGHT_FISH || !counts(event.getPlayer())) {
             return;
@@ -981,7 +1050,7 @@ public final class QuestManager implements Listener {
         Entity npc = module.npcs().entity(giver);
         double max = module.npcConfig().giveDistance();
         if (npc == null || !npc.getWorld().equals(p.getWorld()) || npc.getLocation().distanceSquared(p.getLocation()) > max * max) {
-            plugin.msg().send(p, texts.get("textes.trop-loin", "<gray>Approche-toi de <pnj> pour lui remettre les objets."),
+            plugin.msg().send(p, texts.get("textes.trop-loin", "<gray><pnj> est trop loin : approche-toi pour lui remettre les objets."),
                     Msg.c("pnj", module.npcs().nameComponent(giver)));
             return 0;
         }
@@ -1127,6 +1196,28 @@ public final class QuestManager implements Listener {
                 roll(giver, done, true);
             }
         }, Math.max(1, config.newQuestDelaySeconds()) * 20L);
+    }
+
+    /**
+     * Victoire : une quête en cours qui n'a plus de sens une fois la Brume vaincue (« apres-victoire: false » :
+     * préparatifs du combat final, Coffres de Brume qui n'apparaissent plus) laisse la place à une autre, sans
+     * annonce (le récit de la victoire a la parole ; la nouvelle quête est dans /quetes).
+     */
+    public void onVictory() {
+        for (String giver : GIVERS) {
+            QuestState st = active.get(giver);
+            QuestDef def = st == null ? null : config.get(st.questId());
+            if (def == null || def.afterVictory()) {
+                continue;
+            }
+            active.remove(giver);
+            dirty();
+            QuestRoller.remember(history.computeIfAbsent(giver, k -> new ArrayList<>()), def.id(),
+                    Math.max(config.repeatMemory(), 1) * 3);
+            QuestDef next = isGiver(giver) && !pendingRoll.contains(giver) ? roll(giver, def.id(), false) : null;
+            plugin.debug().log("monde", () -> "Victoire : quête « " + def.id() + " » de " + giver + " remplacée par "
+                    + (next == null ? "aucune" : "« " + next.id() + " »"));
+        }
     }
 
     /** Admin : abandonne la quête du PNJ et en tire une autre. */
@@ -1287,11 +1378,13 @@ public final class QuestManager implements Listener {
         List<String> out = new ArrayList<>();
         for (String giver : GIVERS) {
             QuestState st = active.get(giver);
+            String name = module.npcs().displayName(giver);
             if (st == null) {
-                out.add(giver + " : aucune quête" + (isGiver(giver) ? "" : " (pas encore au Sanctuaire)"));
+                out.add(name + " : aucune quête" + (isGiver(giver) ? "" : " (pas encore au Sanctuaire)"));
             } else {
-                out.add(giver + " : « " + st.questId() + " » " + Math.round(st.fraction() * 100) + " %"
-                        + " (" + st.contributors().size() + " participant(s))");
+                int n = st.contributors().size();
+                out.add(name + " : « " + st.questId() + " » " + Math.round(st.fraction() * 100) + " %"
+                        + " (" + (n == 0 ? "aucun participant" : n + " participant" + (n > 1 ? "s" : "")) + ")");
             }
         }
         return out;

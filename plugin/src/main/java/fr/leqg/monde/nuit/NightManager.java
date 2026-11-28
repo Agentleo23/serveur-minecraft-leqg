@@ -6,6 +6,7 @@ import fr.leqg.core.Msg;
 import fr.leqg.monde.MondeModule;
 import fr.leqg.monde.Texts;
 import fr.leqg.monde.pnj.NpcConfig;
+import fr.leqg.monde.util.DayPhase;
 import net.kyori.adventure.key.InvalidKeyException;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -29,6 +30,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerBedEnterEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -58,6 +60,10 @@ public final class NightManager implements Listener {
     private int kills;
     private int goal;
     private boolean previousWasBrume;
+    /** Jour (temps absolu / 24000) du dernier tirage : un seul tirage par soir, au coucher ou à la tombée de la nuit. */
+    private long rolledDay = Long.MIN_VALUE;
+    /** Jour où la Nuit de Brume en cours a commencé (elle finit à l'aube de ce jour-là). */
+    private long startDay = Long.MIN_VALUE;
 
     public NightManager(LeqgPlugin plugin, MondeModule module, NightConfig config, Texts texts) {
         this.plugin = plugin;
@@ -81,6 +87,8 @@ public final class NightManager implements Listener {
         kills = Math.max(0, s.getInt("tues", 0));
         goal = Math.max(1, s.getInt("objectif", config.killGoal()));
         previousWasBrume = s.getBoolean("precedente", false);
+        rolledDay = s.contains("tirage-jour") ? s.getLong("tirage-jour") : Long.MIN_VALUE;
+        startDay = s.contains("debut-jour") ? s.getLong("debut-jour") : Long.MIN_VALUE;
     }
 
     public void save(ConfigurationSection s) {
@@ -88,6 +96,12 @@ public final class NightManager implements Listener {
         s.set("tues", kills);
         s.set("objectif", goal);
         s.set("precedente", previousWasBrume);
+        if (rolledDay != Long.MIN_VALUE) {
+            s.set("tirage-jour", rolledDay);
+        }
+        if (startDay != Long.MIN_VALUE) {
+            s.set("debut-jour", startDay);
+        }
     }
 
     public boolean isActive() {
@@ -106,15 +120,29 @@ public final class NightManager implements Listener {
     //  Début / fin
     // ════════════════════════════════════════════════════════════
 
-    /** La nuit tombe : Nuit de Brume ou nuit ordinaire ? */
+    /** La nuit tombe : Nuit de Brume ou nuit ordinaire ? (sauf si le tirage de ce soir a déjà eu lieu au coucher) */
     public void onNightfall(World w) {
         if (active) {
             return;
         }
+        long day = DayPhase.dayOf(w.getFullTime());
+        if (rolledDay == day) {
+            plugin.debug().log("monde", () -> "Tombée de la nuit : Nuit de Brume déjà tirée ce soir (au coucher), pas de second tirage");
+            return;
+        }
+        roll(day, "Tombée de la nuit");
+    }
+
+    /** Le tirage de ce soir (une seule fois par jour) : Nuit de Brume ou nuit ordinaire. */
+    private void roll(long day, String when) {
+        rolledDay = day;
+        plugin.state().markDirty();
+        boolean victory = plugin.state().isVictory();
+        boolean was = previousWasBrume;
         boolean start = NightRules.shouldStart(config.enabled(), plugin.state().getChapter(), config.minChapter(),
-                previousWasBrume, config.probability(), rnd.nextDouble());
-        plugin.debug().log("monde", () -> "Tombée de la nuit : Nuit de Brume " + (start ? "OUI" : "non")
-                + (previousWasBrume ? " (la précédente en était une)" : ""));
+                previousWasBrume, victory, config.probability(), rnd.nextDouble());
+        plugin.debug().log("monde", () -> when + " : Nuit de Brume " + (start ? "OUI" : "non") + " (jour " + day + ")"
+                + (was ? " (la précédente en était une)" : "") + (victory ? " (la Brume est vaincue)" : ""));
         if (start) {
             start(true);
         } else if (previousWasBrume) {
@@ -123,11 +151,25 @@ public final class NightManager implements Listener {
         }
     }
 
-    /** L'aube se lève : fin de la Nuit de Brume (bilan). */
+    /** L'aube se lève : fin de la Nuit de Brume (bilan), si c'est bien l'aube de SA nuit. */
     public void onDawn(World w) {
-        if (active) {
-            end(true);
+        if (!active) {
+            return;
         }
+        if (isOver(w.getFullTime())) {
+            end(true);
+        } else {
+            // aube d'une nuit déjà passée, vue après un saut de temps (/time) qui mène au crépuscule suivant
+            plugin.debug().log("monde", () -> "Aube d'une nuit précédente (saut de temps) : la Nuit de Brume de ce soir continue");
+        }
+    }
+
+    /** true si la Nuit de Brume en cours aurait dû finir (aube passée pendant un arrêt du serveur). */
+    public boolean isOver(long fullTime) {
+        if (startDay == Long.MIN_VALUE) {
+            return DayPhase.of(fullTime) != DayPhase.NIGHT; // ancienne sauvegarde : seule la nuit compte
+        }
+        return NightRules.isOver(fullTime, startDay);
     }
 
     /** Déclenche une Nuit de Brume maintenant. */
@@ -136,6 +178,9 @@ public final class NightManager implements Listener {
         kills = 0;
         goal = NightRules.killGoal(config.killGoal(), plugin.state().effectiveCostMultiplier(), config.adaptGoal());
         previousWasBrume = true;
+        long today = DayPhase.dayOf(plugin.brume().overworld().getFullTime());
+        startDay = today;
+        rolledDay = today; // le sort de ce soir est joué : pas d'autre tirage avant demain
         plugin.state().markDirty();
         // les monstres déjà présents s'épaississent aussi
         World w = plugin.brume().overworld();
@@ -146,7 +191,7 @@ public final class NightManager implements Listener {
             }
         }
         int b = buffed;
-        plugin.debug().log("monde", () -> "Nuit de Brume : objectif " + goal + " monstres, " + b + " monstre(s) déjà présents renforcés");
+        plugin.debug().log("monde", () -> "Nuit de Brume : objectif " + goal + " monstres — monstres déjà présents renforcés : " + b);
         if (announce) {
             plugin.msg().titleAll(texts.get("nuit-de-brume.textes.titre", "<#b8c6db>🌫 Nuit de Brume"),
                     texts.get("nuit-de-brume.textes.sous-titre", "<gray>Les créatures sont plus coriaces… et leur butin double !"),
@@ -160,6 +205,20 @@ public final class NightManager implements Listener {
         }
     }
 
+    /**
+     * Victoire : la Brume est vaincue, une Nuit de Brume en cours s'arrête sans bilan ni message (le récit de la
+     * victoire a la parole) et les monstres renforcés redeviennent normaux.
+     */
+    public void endAtVictory() {
+        if (!active) {
+            return;
+        }
+        active = false;
+        plugin.state().markDirty();
+        int n = unbuffLoaded();
+        plugin.debug().log("monde", () -> "Victoire : Nuit de Brume arrêtée sans bilan — monstres renforcés rendus normaux : " + n);
+    }
+
     /** Termine la Nuit de Brume ; si {@code evaluate}, fait le bilan et récompense l'équipe. */
     public void end(boolean evaluate) {
         if (!active) {
@@ -167,6 +226,10 @@ public final class NightManager implements Listener {
         }
         active = false;
         plugin.state().markDirty();
+        // les monstres qui ont survécu (ou sont persistants) perdent leur renfort ; ceux des chunks non chargés
+        // le perdront au chargement (onEntitiesLoad)
+        int n = unbuffLoaded();
+        plugin.debug().log("monde", () -> "Fin de la Nuit de Brume — monstres renforcés rendus normaux : " + n);
         if (!evaluate) {
             plugin.msg().broadcast(texts.get("nuit-de-brume.textes.stop", "<gray>La Brume se retire, sans un bruit."));
             return;
@@ -210,6 +273,55 @@ public final class NightManager implements Listener {
         le.setHealth(a.getValue());
         le.getPersistentDataContainer().set(mobKey, PersistentDataType.BYTE, (byte) 1);
         return true;
+    }
+
+    /** Retire le renfort d'une Nuit de Brume passée (vie supplémentaire et marque). @return true s'il y en avait un */
+    private boolean unbuff(LivingEntity le) {
+        boolean had = false;
+        AttributeInstance a = le.getAttribute(Attribute.MAX_HEALTH);
+        if (a != null && a.getModifier(healthModifierKey) != null) {
+            a.removeModifier(healthModifierKey);
+            double max = a.getValue();
+            if (le.getHealth() > max) {
+                le.setHealth(max);
+            }
+            had = true;
+        }
+        if (le.getPersistentDataContainer().has(mobKey)) {
+            le.getPersistentDataContainer().remove(mobKey);
+            had = true;
+        }
+        return had;
+    }
+
+    /** Tous les monstres chargés de l'Overworld perdent leur renfort. @return combien en avaient un */
+    private int unbuffLoaded() {
+        int n = 0;
+        for (LivingEntity le : plugin.brume().overworld().getLivingEntities()) {
+            if (unbuff(le)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Un monstre sauvegardé pendant une Nuit de Brume (chunk déchargé avant l'aube) perd son renfort au retour. */
+    @EventHandler
+    public void onEntitiesLoad(EntitiesLoadEvent event) {
+        if (active || !plugin.brume().isOverworld(event.getWorld())) {
+            return;
+        }
+        int n = 0;
+        for (Entity e : event.getEntities()) {
+            if (e instanceof LivingEntity le && unbuff(le)) {
+                n++;
+            }
+        }
+        if (n > 0) {
+            int count = n;
+            plugin.debug().log("monde", () -> "Chunk " + event.getChunk().getX() + "," + event.getChunk().getZ()
+                    + " rechargé — monstres d'une Nuit de Brume passée rendus normaux : " + count);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -258,7 +370,7 @@ public final class NightManager implements Listener {
         }
         int dropsAfter = event.getDrops().stream().mapToInt(ItemStack::getAmount).sum();
         plugin.debug().log("monde", () -> "Nuit de Brume : " + dead.getType().name().toLowerCase(java.util.Locale.ROOT)
-                + " abattu par " + killer.getName() + " — butin " + dropsBefore + " → " + dropsAfter + " objet(s), XP "
+                + " abattu par " + killer.getName() + " — butin " + dropsBefore + " → " + dropsAfter + ", XP "
                 + xpBefore + " → " + event.getDroppedExp() + " (" + kills + "/" + goal + ")");
         plugin.msg().actionBar(killer, texts.get("nuit-de-brume.textes.compteur",
                         "<#b8c6db>🌫 Nuit de Brume</#b8c6db> <dark_gray>·</dark_gray> <white><n></white><gray>/<objectif> créatures"),
@@ -287,12 +399,28 @@ public final class NightManager implements Listener {
         return false;
     }
 
+    /**
+     * Un Éveillé se couche. Les lits marchent dès ~12540 par temps clair (en plein jour sous l'orage), donc AVANT le
+     * tirage de la tombée de la nuit (13000) : sans tirage ici, un groupe qui dort au plus tôt n'aurait jamais de
+     * Nuit de Brume. Le tirage de ce soir a donc lieu au premier coucher, une seule fois par jour ; si la Nuit de
+     * Brume commence, la règle « pas de sommeil » refuse ce lit comme les suivants.
+     */
     @EventHandler(ignoreCancelled = true)
     public void onBed(PlayerBedEnterEvent event) {
-        if (active && config.preventSleep() && event.getBedEnterResult() == PlayerBedEnterEvent.BedEnterResult.OK
-                && plugin.brume().isOverworld(event.getPlayer().getWorld())) {
+        Player p = event.getPlayer();
+        if (event.getBedEnterResult() != PlayerBedEnterEvent.BedEnterResult.OK || !plugin.brume().isOverworld(p.getWorld())) {
+            return;
+        }
+        if (!active) {
+            World w = p.getWorld();
+            long day = DayPhase.dayOf(w.getFullTime());
+            if (NightRules.rollAtBedtime(day, rolledDay, DayPhase.of(w.getTime()) == DayPhase.DAWN)) {
+                roll(day, "Coucher de " + p.getName() + " (temps " + w.getTime() + ")");
+            }
+        }
+        if (active && config.preventSleep()) {
             event.setCancelled(true);
-            plugin.msg().send(event.getPlayer(), texts.get("nuit-de-brume.textes.sommeil",
+            plugin.msg().send(p, texts.get("nuit-de-brume.textes.sommeil",
                     "<gray>Impossible de fermer l'œil : la Brume gratte aux volets… Tiens bon jusqu'à l'aube !"));
         }
     }
@@ -322,7 +450,9 @@ public final class NightManager implements Listener {
         List<String> out = new ArrayList<>();
         out.add("Nuit de Brume : " + (active ? "EN COURS — " + kills + "/" + goal + " créatures abattues" : "non")
                 + (previousWasBrume ? " (la dernière nuit en était une)" : "")
-                + " — probabilité " + Math.round(config.probability() * 100) + " % dès le chapitre " + config.minChapter());
+                + (plugin.state().isVictory() ? " — plus aucune depuis la victoire (la Brume est vaincue)"
+                : " — probabilité " + Math.round(config.probability() * 100) + " % dès le chapitre " + config.minChapter())
+                + (rolledDay == Long.MIN_VALUE ? "" : " — dernier tirage : jour " + rolledDay));
         return out;
     }
 

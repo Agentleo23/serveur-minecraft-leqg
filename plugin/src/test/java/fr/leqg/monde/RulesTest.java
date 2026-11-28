@@ -278,16 +278,60 @@ class RulesTest {
 
     @Test
     void nightRules() {
-        assertTrue(NightRules.shouldStart(true, 2, 2, false, 0.15, 0.1));
-        assertFalse(NightRules.shouldStart(true, 2, 2, false, 0.15, 0.2));
-        assertFalse(NightRules.shouldStart(true, 1, 2, false, 1.0, 0.0), "pas avant le chapitre 2");
-        assertFalse(NightRules.shouldStart(true, 3, 2, true, 1.0, 0.0), "jamais deux nuits de suite");
-        assertFalse(NightRules.shouldStart(false, 3, 2, false, 1.0, 0.0), "désactivée");
+        assertTrue(NightRules.shouldStart(true, 2, 2, false, false, 0.15, 0.1));
+        assertFalse(NightRules.shouldStart(true, 2, 2, false, false, 0.15, 0.2));
+        assertFalse(NightRules.shouldStart(true, 1, 2, false, false, 1.0, 0.0), "pas avant le chapitre 2");
+        assertFalse(NightRules.shouldStart(true, 3, 2, true, false, 1.0, 0.0), "jamais deux nuits de suite");
+        assertFalse(NightRules.shouldStart(false, 3, 2, false, false, 1.0, 0.0), "désactivée");
+        assertFalse(NightRules.shouldStart(true, 5, 2, false, true, 1.0, 0.0), "plus aucune après la victoire");
         assertEquals(9, NightRules.killGoal(20, 0.45, true));
         assertEquals(20, NightRules.killGoal(20, 0.45, false));
         assertEquals(1, NightRules.killGoal(1, 0.1, true));
         assertEquals(6, NightRules.multiply(3, 2.0));
         assertEquals(0, NightRules.multiply(0, 2.0));
         assertEquals(3, NightRules.multiply(3, Double.NaN));
+    }
+
+    @Test
+    void nightIsRolledOncePerDayAtNightfallOrFirstBed() {
+        long day = 7;
+        // premier coucher du soir (crépuscule, orage, début de nuit) : le tirage a lieu maintenant
+        assertTrue(NightRules.rollAtBedtime(day, Long.MIN_VALUE, false), "jamais tiré : tirage au coucher");
+        assertTrue(NightRules.rollAtBedtime(day, day - 1, false), "tiré hier seulement : tirage au coucher");
+        // déjà tiré ce soir (au coucher précédent ou à la tombée de la nuit) : pas de second tirage
+        assertFalse(NightRules.rollAtBedtime(day, day, false));
+        // à l'aube, la nuit est finie : rien à tirer
+        assertFalse(NightRules.rollAtBedtime(day, day - 1, true));
+    }
+
+    @Test
+    void nightOfBrumeEndsAtTheDawnOfItsDay() {
+        long d = 3 * 24000L;
+        // commencée au crépuscule (lit) ou en plein jour sous l'orage : continue toute la nuit
+        assertFalse(NightRules.isOver(d + 12600, 3));
+        assertFalse(NightRules.isOver(d + 7000, 3));
+        assertFalse(NightRules.isOver(d + 22999, 3));
+        // finie dès l'aube de ce jour-là, ou le lendemain (arrêt du serveur pendant l'aube, nuit sautée au lit)
+        assertTrue(NightRules.isOver(d + 23000, 3));
+        assertTrue(NightRules.isOver(d + 24000 + 100, 3));
+        // l'aube de la nuit d'AVANT, vue après un saut de temps jusqu'au crépuscule : la Nuit de ce soir continue
+        assertFalse(NightRules.isOver(d + 12549, 3));
+        // /time set en arrière, avant le jour où elle a commencé : terminée à la prochaine aube
+        assertTrue(NightRules.isOver(1000, 3));
+    }
+
+    // ── Quêtes d'avant la victoire ──
+
+    @Test
+    void preVictoryQuestsAreNotOfferedAfterTheVictory() {
+        QuestDef always = quest("toujours", QuestType.CHASSER, 1, 99, 10, 5);
+        QuestDef before = new QuestDef("avant", "oracle", QuestType.COFFRES, 1, 5, 10, "Titre", "", "", "",
+                List.of(new QuestDef.Objective(List.of(), 2, null)), new QuestDef.Reward(1, 0, List.of(), 0), false, false,
+                List.of(), List.of(), false);
+        assertTrue(always.afterVictory(), "par défaut, une quête reste proposée après la victoire");
+        assertTrue(always.availableAt(5, true));
+        assertTrue(before.availableAt(5, false), "avant la victoire : proposée normalement");
+        assertFalse(before.availableAt(5, true), "après la victoire : plus proposée");
+        assertFalse(before.availableAt(6, false), "le chapitre compte toujours");
     }
 }

@@ -286,7 +286,8 @@ public final class BrumeChestManager implements Listener {
         if (!(spot.getState() instanceof Chest chest)) {
             return false;
         }
-        chest.customName(Msg.mm(texts.get("apparition.nom", "<#b8c6db>Coffre de Brume")));
+        // titre de la fenêtre du coffre : sombre, lisible sur le gris clair des fenêtres (comme les titres vanilla)
+        chest.customName(Msg.mm(texts.get("apparition.nom", "<#3a4a66>Coffre de Brume")));
         chest.getPersistentDataContainer().set(chestKey, PersistentDataType.INTEGER, chapter);
         fill(chest.getSnapshotInventory(), chapter);
         chest.update(true, false);
@@ -459,8 +460,9 @@ public final class BrumeChestManager implements Listener {
             return;
         }
         event.setCancelled(true);
-        plugin.msg().actionBar(event.getPlayer(), texts.get("textes.casser-interdit",
-                "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"));
+        plugin.msg().actionBar(event.getPlayer(), plugin.state().isVictory()
+                ? texts.get("textes.casser-interdit-victoire", "<gray>Ce coffre garde encore son secret… <white>ouvre-le d'abord</white> !")
+                : texts.get("textes.casser-interdit", "<gray>La Brume retient ce coffre… <white>ouvre-le d'abord</white> !"));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -674,9 +676,9 @@ public final class BrumeChestManager implements Listener {
 
     public List<String> describe() {
         List<String> out = new ArrayList<>();
-        out.add("Coffres de Brume : " + spawnedTotal + " apparu(s), " + openedTotal + " ouvert(s), " + unopened.size()
-                + " en attente — pages d'Aldric : " + pagesFound + "/" + pagesTotal()
-                + (chestsWithoutPage > 0 ? " (" + chestsWithoutPage + " coffre(s) sans page)" : ""));
+        out.add("Coffres de Brume : apparus " + spawnedTotal + ", ouverts " + openedTotal + ", en attente " + unopened.size()
+                + " — pages d'Aldric : " + pagesFound + "/" + pagesTotal()
+                + (chestsWithoutPage > 0 ? " (coffres sans page : " + chestsWithoutPage + ")" : ""));
         int n = 0;
         for (Pending p : unopened.values()) {
             if (n++ >= 8) {

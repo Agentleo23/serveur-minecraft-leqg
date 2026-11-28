@@ -26,18 +26,29 @@ import java.util.List;
  *                           zone libérée ou à portée de la Brume (ex. des chênes pour des pommes)
  * @param needStructures     « necessite.structures » : idem avec une structure (ex. une mine abandonnée pour
  *                           les araignées venimeuses, qui ne naissent que de ses cages)
+ * @param afterVictory       « apres-victoire » : la quête peut encore être proposée une fois la partie gagnée
+ *                           (false pour les préparatifs du combat final, les Coffres de Brume…)
  */
 public record QuestDef(String id, String giver, QuestType type, int chapterMin, int chapterMax, double weight,
                        String title, String description, String intro, String completion,
                        List<Objective> objectives, Reward reward, boolean adapt, boolean insideTerritory,
-                       List<String> needBiomes, List<String> needStructures) {
+                       List<String> needBiomes, List<String> needStructures, boolean afterVictory) {
+
+    /** Quête proposée avant comme après la victoire. */
+    public QuestDef(String id, String giver, QuestType type, int chapterMin, int chapterMax, double weight,
+                    String title, String description, String intro, String completion,
+                    List<Objective> objectives, Reward reward, boolean adapt, boolean insideTerritory,
+                    List<String> needBiomes, List<String> needStructures) {
+        this(id, giver, type, chapterMin, chapterMax, weight, title, description, intro, completion, objectives,
+                reward, adapt, insideTerritory, needBiomes, needStructures, true);
+    }
 
     /** Quête sans prérequis de biome ni de structure. */
     public QuestDef(String id, String giver, QuestType type, int chapterMin, int chapterMax, double weight,
                     String title, String description, String intro, String completion,
                     List<Objective> objectives, Reward reward, boolean adapt, boolean insideTerritory) {
         this(id, giver, type, chapterMin, chapterMax, weight, title, description, intro, completion, objectives,
-                reward, adapt, insideTerritory, List.of(), List.of());
+                reward, adapt, insideTerritory, List.of(), List.of(), true);
     }
 
     /** true si la quête dépend de ce que l'on trouve près de la zone libérée (recherche de biome/structure). */
@@ -77,6 +88,11 @@ public record QuestDef(String id, String giver, QuestType type, int chapterMin, 
 
     public boolean availableAt(int chapter) {
         return chapter >= chapterMin && chapter <= chapterMax;
+    }
+
+    /** Proposable à ce chapitre, la partie étant gagnée ({@code victory}) ou non. */
+    public boolean availableAt(int chapter, boolean victory) {
+        return availableAt(chapter) && (afterVictory || !victory);
     }
 
     /**

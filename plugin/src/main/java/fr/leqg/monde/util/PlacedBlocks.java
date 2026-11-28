@@ -1,6 +1,12 @@
 package fr.leqg.monde.util;
 
+import fr.leqg.core.ChunkKey;
+
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Mémoire compacte des blocs posés par des joueurs dans un chunk (pour que les quêtes « miner »
@@ -75,5 +81,42 @@ public final class PlacedBlocks {
             }
         }
         return values;
+    }
+
+    /** Clé du chunk qui contient le bloc (x, z) (voir {@link ChunkKey}). */
+    public static long chunkOf(int x, int z) {
+        return ChunkKey.of(x >> 4, z >> 4);
+    }
+
+    /**
+     * Un piston déplace d'un cran des blocs posés par des joueurs : nouvelles listes des chunks touchés. Toutes les
+     * anciennes positions sont retirées d'abord, puis les nouvelles ajoutées (un bloc peut prendre la place d'un
+     * autre bloc suivi, ou passer dans le chunk voisin). Sans cela, un minerai posé puis poussé redevenait
+     * « naturel » et comptait à nouveau pour les quêtes « miner ».
+     *
+     * @param lists  liste actuelle d'un chunk (par clé {@link #chunkOf}) ; null = rien. Jamais modifiée.
+     * @param moved  positions monde {x, y, z} des blocs suivis déplacés par le piston
+     * @param broken positions monde des blocs suivis que le piston casse (ils tombent : simplement oubliés)
+     * @param dx     déplacement (un cran dans la direction du mouvement)
+     * @return les nouvelles listes des chunks modifiés (tableau vide = plus rien à retenir dans ce chunk)
+     */
+    public static Map<Long, int[]> shift(Function<Long, int[]> lists, List<int[]> moved, List<int[]> broken,
+                                         int dx, int dy, int dz, int max) {
+        Map<Long, int[]> out = new LinkedHashMap<>();
+        Function<Long, int[]> current = k -> out.containsKey(k) ? out.get(k) : lists.apply(k);
+        for (List<int[]> l : List.of(moved, broken)) {
+            for (int[] p : l) {
+                long k = chunkOf(p[0], p[2]);
+                out.put(k, remove(current.apply(k), pack(p[0], p[1], p[2])));
+            }
+        }
+        for (int[] p : moved) {
+            int x = p[0] + dx;
+            int y = p[1] + dy;
+            int z = p[2] + dz;
+            long k = chunkOf(x, z);
+            out.put(k, add(current.apply(k), pack(x, y, z), max));
+        }
+        return out;
     }
 }

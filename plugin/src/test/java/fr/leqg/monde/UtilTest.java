@@ -85,6 +85,10 @@ class UtilTest {
         // les joueurs dorment : de la nuit directement au jour = aube
         assertEquals(List.of(DayPhase.Transition.DAWN), DayPhase.transitions(DayPhase.NIGHT, DayPhase.DAY));
         assertEquals(List.of(), DayPhase.transitions(DayPhase.NIGHT, DayPhase.NIGHT));
+        // saut par-dessus la nuit dans la même journée (/time add jusqu'à l'aube) : l'aube quand même, sans tombée de la nuit
+        assertEquals(List.of(DayPhase.Transition.DAWN), DayPhase.transitions(DayPhase.DUSK, DayPhase.DAWN));
+        assertEquals(List.of(DayPhase.Transition.DUSK, DayPhase.Transition.DAWN),
+                DayPhase.transitions(DayPhase.DAY, DayPhase.DAWN));
     }
 
     @Test
@@ -95,6 +99,83 @@ class UtilTest {
         assertEquals(List.of(DayPhase.Transition.DAWN), t.update(100), "nuit sautée en dormant");
         assertEquals(List.of(DayPhase.Transition.DUSK), t.update(12100));
         assertEquals(List.of(DayPhase.Transition.NIGHTFALL), t.update(13100));
+    }
+
+    /** Le suivi reçoit le temps ABSOLU : une nuit sautée sans avoir été vue donne quand même l'aube. */
+    private static List<DayPhase.Transition> twoSamples(long first, long second) {
+        DayPhase.Tracker t = new DayPhase.Tracker();
+        assertEquals(List.of(), t.update(first), "pas d'événement au premier relevé");
+        return t.update(second);
+    }
+
+    @Test
+    void trackerSeesNightSkippedBeforeNightfall() {
+        // lit dès le crépuscule (≈ 12540 par temps clair) : réveil à 0 le lendemain
+        assertEquals(List.of(DayPhase.Transition.DAWN), twoSamples(12600, 24020));
+        // lit en plein jour sous l'orage : Orvin repart (crépuscule) avant la nouvelle aube
+        assertEquals(List.of(DayPhase.Transition.DUSK, DayPhase.Transition.DAWN), twoSamples(7000, 24020));
+        // lit en pleine nuit : comme avant, la sortie de la nuit est l'aube (une seule)
+        assertEquals(List.of(DayPhase.Transition.DAWN), twoSamples(16000, 24020));
+        // le relevé de l'aube a été vu, minuit passe normalement : pas de deuxième aube
+        assertEquals(List.of(), twoSamples(23500, 24050));
+        // plusieurs jours plus tard, au crépuscule : l'aube manquée, puis le crépuscule du jour
+        assertEquals(List.of(DayPhase.Transition.DAWN, DayPhase.Transition.DUSK), twoSamples(12600, 3 * 24000 + 12100));
+        // nuit sautée puis le temps avance jusqu'à la nuit suivante (/time add)
+        assertEquals(List.of(DayPhase.Transition.DAWN, DayPhase.Transition.DUSK, DayPhase.Transition.NIGHTFALL),
+                twoSamples(12600, 24000 + 13100));
+        // /time add du crépuscule à l'aube du même jour : l'aube (fin d'une Nuit de Brume commencée au coucher)
+        assertEquals(List.of(DayPhase.Transition.DAWN), twoSamples(5 * 24000 + 12750, 5 * 24000 + 23060));
+        // /time add d'une nuit au crépuscule suivant : l'aube de cette nuit-là, puis le crépuscule
+        assertEquals(List.of(DayPhase.Transition.DAWN, DayPhase.Transition.DUSK), twoSamples(4 * 24000 + 14000, 5 * 24000 + 12469));
+    }
+
+    @Test
+    void trackerGivesExactlyOneDawnPerNaturalDay() {
+        DayPhase.Tracker t = new DayPhase.Tracker();
+        int dawns = 0;
+        int dusks = 0;
+        int nightfalls = 0;
+        t.update(0);
+        // relevé toutes les 100 ticks pendant 5 jours, comme la tâche du module
+        for (long time = 100; time <= 5 * 24000; time += 100) {
+            for (DayPhase.Transition tr : t.update(time)) {
+                switch (tr) {
+                    case DAWN -> dawns++;
+                    case DUSK -> dusks++;
+                    case NIGHTFALL -> nightfalls++;
+                }
+            }
+        }
+        assertEquals(5, dawns, "une aube par jour (une visite d'Orvin possible par aube, pas deux)");
+        assertEquals(5, dusks);
+        assertEquals(5, nightfalls);
+    }
+
+    @Test
+    void trackerHandlesAdminTimeSetBackwards() {
+        // /time set remet le compteur absolu au jour 0 : pas d'aube inventée en reculant depuis le crépuscule…
+        assertEquals(List.of(), twoSamples(24000 + 12600, 1000));
+        assertEquals(List.of(), twoSamples(5 * 24000 + 6000, 1000));
+        // … mais quitter la nuit reste une aube, comme avant
+        assertEquals(List.of(DayPhase.Transition.DAWN), twoSamples(24000 + 16000, 1000));
+        // et la suite repart normalement depuis le nouveau temps
+        DayPhase.Tracker t = new DayPhase.Tracker();
+        t.update(2 * 24000 + 12600);
+        assertEquals(List.of(), t.update(1000));
+        assertEquals(List.of(DayPhase.Transition.DUSK), t.update(12100));
+        assertEquals(List.of(DayPhase.Transition.DAWN), t.update(24010), "nuit sautée au crépuscule après le retour en arrière");
+    }
+
+    @Test
+    void dayPhaseLabelsAndDayNumbers() {
+        assertEquals("jour", DayPhase.DAY.label());
+        assertEquals("crépuscule", DayPhase.DUSK.label());
+        assertEquals("nuit", DayPhase.NIGHT.label());
+        assertEquals("aube", DayPhase.DAWN.label());
+        assertEquals(0, DayPhase.dayOf(0));
+        assertEquals(0, DayPhase.dayOf(23999));
+        assertEquals(1, DayPhase.dayOf(24000));
+        assertEquals(-1, DayPhase.dayOf(-1));
     }
 
     // ── Boussole ──
@@ -149,6 +230,75 @@ class UtilTest {
         assertEquals(0, PlacedBlocks.remove(null, 1).length);
     }
 
+    /** Listes des chunks simulées (clé PlacedBlocks.chunkOf) pour les déplacements par piston. */
+    private static Map<Long, int[]> chunks(int[]... worldPositions) {
+        Map<Long, int[]> m = new HashMap<>();
+        for (int[] p : worldPositions) {
+            long k = PlacedBlocks.chunkOf(p[0], p[2]);
+            m.put(k, PlacedBlocks.add(m.get(k), PlacedBlocks.pack(p[0], p[1], p[2]), PlacedBlocks.MAX_PER_CHUNK));
+        }
+        return m;
+    }
+
+    private static boolean tracked(Map<Long, int[]> lists, Map<Long, int[]> changed, int x, int y, int z) {
+        long k = PlacedBlocks.chunkOf(x, z);
+        int[] arr = changed.containsKey(k) ? changed.get(k) : lists.get(k);
+        return PlacedBlocks.contains(arr, PlacedBlocks.pack(x, y, z));
+    }
+
+    @Test
+    void pistonMovesPlacedBlocksWithThem() {
+        // un minerai posé en (5, 64, 5), poussé d'un cran vers l'est : suivi à sa nouvelle place, plus à l'ancienne
+        Map<Long, int[]> lists = chunks(new int[]{5, 64, 5});
+        Map<Long, int[]> changed = PlacedBlocks.shift(lists::get, List.of(new int[]{5, 64, 5}), List.of(), 1, 0, 0,
+                PlacedBlocks.MAX_PER_CHUNK);
+        assertTrue(tracked(lists, changed, 6, 64, 5), "nouvelle place suivie");
+        assertFalse(tracked(lists, changed, 5, 64, 5), "ancienne place oubliée");
+
+        // deux minerais posés l'un derrière l'autre, poussés ensemble : aucun ne se perd en route
+        lists = chunks(new int[]{5, 64, 5}, new int[]{6, 64, 5});
+        changed = PlacedBlocks.shift(lists::get, List.of(new int[]{5, 64, 5}, new int[]{6, 64, 5}), List.of(), 1, 0, 0,
+                PlacedBlocks.MAX_PER_CHUNK);
+        assertFalse(tracked(lists, changed, 5, 64, 5));
+        assertTrue(tracked(lists, changed, 6, 64, 5), "le premier prend la place du second");
+        assertTrue(tracked(lists, changed, 7, 64, 5));
+        // même chose tirés dans l'autre sens (piston collant)
+        lists = chunks(new int[]{6, 64, 5}, new int[]{7, 64, 5});
+        changed = PlacedBlocks.shift(lists::get, List.of(new int[]{7, 64, 5}, new int[]{6, 64, 5}), List.of(), -1, 0, 0,
+                PlacedBlocks.MAX_PER_CHUNK);
+        assertTrue(tracked(lists, changed, 5, 64, 5));
+        assertTrue(tracked(lists, changed, 6, 64, 5));
+        assertFalse(tracked(lists, changed, 7, 64, 5));
+
+        // au bord d'un chunk : le minerai passe dans le chunk voisin (x 15 → 16, et z -16 → -17 en négatif)
+        lists = chunks(new int[]{15, 30, 3}, new int[]{2, -40, -16});
+        changed = PlacedBlocks.shift(lists::get, List.of(new int[]{15, 30, 3}), List.of(), 1, 0, 0, PlacedBlocks.MAX_PER_CHUNK);
+        assertTrue(tracked(lists, changed, 16, 30, 3), "suivi dans le chunk voisin");
+        assertEquals(0, changed.get(PlacedBlocks.chunkOf(15, 3)).length, "chunk de départ vidé");
+        changed = PlacedBlocks.shift(lists::get, List.of(new int[]{2, -40, -16}), List.of(), 0, 0, -1, PlacedBlocks.MAX_PER_CHUNK);
+        assertTrue(tracked(lists, changed, 2, -40, -17));
+        assertFalse(tracked(lists, changed, 2, -40, -16));
+
+        // vers le haut, et un bloc suivi que le piston casse : simplement oublié
+        lists = chunks(new int[]{1, 10, 1}, new int[]{1, 12, 1});
+        changed = PlacedBlocks.shift(lists::get, List.of(new int[]{1, 10, 1}), List.of(new int[]{1, 12, 1}), 0, 1, 0,
+                PlacedBlocks.MAX_PER_CHUNK);
+        assertTrue(tracked(lists, changed, 1, 11, 1));
+        assertFalse(tracked(lists, changed, 1, 10, 1));
+        assertFalse(tracked(lists, changed, 1, 12, 1), "bloc cassé par le piston oublié");
+        assertFalse(tracked(lists, changed, 1, 13, 1), "et pas déplacé");
+        assertTrue(PlacedBlocks.shift(lists::get, List.of(), List.of(), 1, 0, 0, 8).isEmpty(), "rien à déplacer");
+    }
+
+    @Test
+    void npcClickBlocksOnlyTheItemUseOfTheSameClick() {
+        assertTrue(fr.leqg.monde.pnj.NpcManager.sameClick(1000, 1000), "même tick");
+        assertTrue(fr.leqg.monde.pnj.NpcManager.sameClick(1000, 1001), "tick suivant (paquets à cheval sur deux ticks)");
+        assertFalse(fr.leqg.monde.pnj.NpcManager.sameClick(1000, 1002), "un clic plus tard : l'objet marche normalement");
+        assertFalse(fr.leqg.monde.pnj.NpcManager.sameClick(1000, 1040), "2 s plus tard");
+        assertFalse(fr.leqg.monde.pnj.NpcManager.sameClick(1000, 999), "jamais avant le clic sur le Gardien");
+    }
+
     // ── Quantités ──
 
     @Test
@@ -201,6 +351,28 @@ class UtilTest {
         ChapterLines simple = ChapterLines.parse(List.of("x", List.of("y", "z")));
         assertEquals(List.of(List.of("x"), List.of("y", "z")), simple.pool(3));
         assertTrue(ChapterLines.parse(null).isEmpty());
+    }
+
+    @Test
+    void chapterLinesAfterVictory() {
+        Map<String, Object> node = Map.of(
+                "commun", List.of("la Brume m'appelle"),
+                "5", List.of("le Sceau attend douze yeux"),
+                "victoire", List.of(List.of("la Brume est partie", "pour de bon")));
+        ChapterLines l = ChapterLines.parse(node);
+        // avant la victoire : rien ne change
+        assertEquals(2, l.pool(5, false).size());
+        assertEquals(List.of(List.of("le Sceau attend douze yeux")), l.chapterOnly(5, false));
+        // après : seulement les répliques « victoire », à la place de toutes les autres
+        assertEquals(List.of(List.of("la Brume est partie", "pour de bon")), l.pool(5, true));
+        assertEquals(List.of(List.of("la Brume est partie", "pour de bon")), l.chapterOnly(5, true));
+        assertEquals(3, l.size());
+        // une rubrique sans « victoire » ne change pas après la victoire
+        ChapterLines plain = ChapterLines.parse(Map.of("commun", List.of("a"), "2", List.of("b")));
+        assertEquals(plain.pool(5), plain.pool(5, true));
+        assertEquals(plain.chapterOnly(5), plain.chapterOnly(5, true));
+        assertTrue(plain.victory().isEmpty());
+        assertFalse(ChapterLines.parse(Map.of("victoire", List.of("x"))).isEmpty());
     }
 
     @Test

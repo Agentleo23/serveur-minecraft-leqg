@@ -50,7 +50,7 @@ final class MondeCommands {
                             return;
                         }
                         int n = module.npcs().respawnAll();
-                        plugin.msg().send(sender, "<green>Gardiens recréés <gray>(<n> ancienne(s) entité(s) retirée(s)). "
+                        plugin.msg().send(sender, "<green>Gardiens recréés <gray>(anciennes entités retirées : <n>). "
                                 + "Ceux dont le chunk n'est pas chargé apparaîtront à la prochaine visite.", Msg.p("n", n));
                         module.npcs().describe().forEach(s -> plugin.msg().raw(sender, " <gray>• <white><s>", Msg.p("s", s)));
                     }
@@ -86,7 +86,7 @@ final class MondeCommands {
                         }
                         boolean bad = q.invalidQuests().contains(d.id());
                         plugin.msg().raw(sender, " <white><id></white> <dark_gray>(<g>, <t>, ch. <min>–<max>)</dark_gray><bad>",
-                                Msg.p("id", d.id()), Msg.p("g", d.giver()), Msg.p("t", d.type().key()),
+                                Msg.p("id", d.id()), Msg.p("g", module.npcs().displayName(d.giver())), Msg.p("t", d.type().key()),
                                 Msg.p("min", d.chapterMin()), Msg.p("max", d.chapterMax() >= 99 ? "fin" : d.chapterMax()),
                                 Msg.c("bad", bad ? Msg.mm(" <red>✘ invalide") : d.availableAt(ch) ? Msg.mm(" <green>✔") : Component.empty()));
                     }
@@ -107,11 +107,11 @@ final class MondeCommands {
                     }
                     case "terminer", "finir" -> {
                         if (q.active(giver) == null) {
-                            plugin.msg().send(sender, "<red>Aucune quête active pour <white><g></white>.", Msg.p("g", giver));
+                            plugin.msg().send(sender, "<red>Aucune quête active pour <g>.", Msg.c("g", module.npcs().nameComponent(giver)));
                             return;
                         }
                         q.complete(giver, sender instanceof Player p ? p : null);
-                        plugin.msg().send(sender, "<green>Quête de <g> terminée (récompenses données).", Msg.c("g", module.npcs().nameComponent(giver)));
+                        plugin.msg().send(sender, "<green>Quête terminée pour <g> (récompenses données).", Msg.c("g", module.npcs().nameComponent(giver)));
                     }
                     case "definir", "set" -> {
                         if (args.length < 3) {
@@ -128,12 +128,12 @@ final class MondeCommands {
                             return;
                         }
                         q.forceStart(giver, d);
-                        plugin.msg().send(sender, "<green>Quête de <g> : <gold><t>", Msg.c("g", module.npcs().nameComponent(giver)), Msg.c("t", Msg.mm(d.title())));
+                        plugin.msg().send(sender, "<green>Nouvelle quête pour <g> : <gold><t>", Msg.c("g", module.npcs().nameComponent(giver)), Msg.c("t", Msg.mm(d.title())));
                     }
                     default -> {
                         QuestState st = q.active(giver);
                         if (st == null) {
-                            plugin.msg().send(sender, "<gray>Aucune quête active pour <white><g></white>.", Msg.p("g", giver));
+                            plugin.msg().send(sender, "<gray>Aucune quête active pour <g>.", Msg.c("g", module.npcs().nameComponent(giver)));
                             return;
                         }
                         plugin.msg().send(sender, "<gray>Quête <white><id></white> (début : <d>)", Msg.p("id", st.questId()),
@@ -292,6 +292,10 @@ final class MondeCommands {
                 String a = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
                 switch (a) {
                     case "nuit" -> {
+                        if (plugin.state().isVictory()) {
+                            plugin.msg().send(sender, "<yellow>La Brume est vaincue depuis la victoire : plus de Nuit de Brume.");
+                            return;
+                        }
                         if (module.night().isActive()) {
                             plugin.msg().send(sender, "<yellow>Une Nuit de Brume est déjà en cours.");
                             return;

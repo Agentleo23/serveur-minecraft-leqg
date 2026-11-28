@@ -10,6 +10,10 @@
 //   - une fois démarré, plateforme et chargement forcé par RCON :
 //       forceload add 79 -113 97 -95 ; fill 79 71 -113 97 80 -95 air ; fill 79 70 -113 97 70 -95 polished_andesite
 //   - protocole 1.20.4 (ViaVersion/ViaBackwards sur le serveur de test). Clic droit sur une entité : voir interact().
+// Plugin intégré (progression comprise) : sur un monde neuf, déclarer ce Sanctuaire de test par « mtest sanctuaire
+// 88 70 -104 » puis libérer ses 9 chunks (« mtest liberer 4..6 -8..-6 ») ; la plateforme est alors DANS la protection
+// du Sanctuaire (le scénario miner donne le bypass au bot), et les répliques d'Elya aux grands moments viennent du
+// récit du module progression, que « mtest chapitre » et « mtest victoire » ne jouent pas.
 const mineflayer = require('mineflayer');
 const net = require('net');
 const { Vec3 } = require('vec3');
@@ -166,7 +170,7 @@ const scenarios = {
     t = Date.now(); await click('[Quête]'); await sleep(4000);
     check('« Quête » : la quête d\'Elya est présentée', has(t, /Récompense/));
     t = Date.now(); await click('[Pages d\'Aldric]'); await sleep(2500);
-    check('« Pages d\'Aldric » : Elya répond (aucune page ou relecture)', has(t, /aucune page/i) || has(t, /page\(s\) sur 10/));
+    check('« Pages d\'Aldric » : Elya répond (aucune page ou relecture)', has(t, /aucune page/i) || has(t, /page\(s\) sur 10|Pages retrouvées : \d+ sur 10/));
     // Sila et son histoire en plusieurs parties
     await rcon([`tp ${name} ${ANCHOR.eclaireuse.x + 2} 71 ${ANCHOR.eclaireuse.z} 90 0`]);
     await sleep(2000);
@@ -287,7 +291,9 @@ const scenarios = {
     await bot.lookAt(b5.position.offset(0.5, 0.5, 0.5), true);
     try { await bot.dig(b5, true); } catch (e) { /* annulé */ }
     await sleep(1000);
-    check('Coffre fermé incassable', bot.blockAt(new Vec3(93, 71, -97)).name === 'chest' && has(t, /ouvre-le d'abord/));
+    // (dans la protection du Sanctuaire, c'est elle qui répond la première : « Les Gardiens protègent le Sanctuaire »)
+    check('Coffre fermé incassable', bot.blockAt(new Vec3(93, 71, -97)).name === 'chest'
+      && has(t, /ouvre-le d'abord|protègent le Sanctuaire/));
     // apparition naturelle à la libération d'un chunk par une Lueur
     t = Date.now();
     await rcon(['mtest liberer 7 -7 ' + name]);
@@ -300,7 +306,7 @@ const scenarios = {
     t = Date.now();
     await talkTo(ANCHOR.oracle); await sleep(1200);
     await click('[Pages d\'Aldric]'); await sleep(2500);
-    check('Elya relit les pages trouvées', has(t, /page\(s\) sur 10/));
+    check('Elya relit les pages trouvées', has(t, /page\(s\) sur 10|Pages retrouvées : \d+ sur 10/));
   },
 
   async marchand() {
@@ -308,8 +314,8 @@ const scenarios = {
     await sleep(6000);
     let t = Date.now();
     await rcon(['mtest chapitre 2']);
-    await sleep(13000);
-    check('Réactions des Gardiens au chapitre 2', has(t, /Bram » /) && has(t, /Elya » /));
+    await sleep(19000); // les réactions suivent le récit du chapitre (≈ 12 s), une toutes les 3,5 s
+    check('Réactions des Gardiens au chapitre 2', has(t, /Bram » /) && has(t, /Sila » /));
     let out = await rcon(['leqg pnj liste']);
     check('Bram est arrivé au Sanctuaire', /Bram \[forgeron\] : présent/.test(out[0]));
     t = Date.now();
@@ -417,7 +423,7 @@ const scenarios = {
 // ── Scénarios supplémentaires ───────────────────────────────
 scenarios.miner = async function () {
   await rcon([`leqg quete bram definir bram-chant-du-fer`, `clear ${name}`, `give ${name} iron_pickaxe`,
-    `give ${name} iron_ore 1`, `gamemode survival ${name}`, `tp ${name} 88 71 -99 0 0`,
+    `give ${name} iron_ore 1`, `gamemode survival ${name}`, `leqg bypass ${name}`, `tp ${name} 88 71 -99 0 0`,
     'fill 88 71 -100 88 71 -100 air', 'fill 83 71 -97 93 71 -97 iron_ore']);
   const target = await questTarget('bram', /• [^:\n]+ : 0\/(\d+)/);
   check('Quête de minage active', target != null, 'cible = ' + target);
@@ -483,7 +489,7 @@ scenarios.pecher = async function () {
 
 scenarios.explorer = async function () {
   await rcon([`gamemode survival ${name}`, 'leqg debug monde on']);
-  let out = await rcon(['locate biome minecraft:forest']);
+  let out = await rcon([`execute positioned ${C.x} ${C.y} ${C.z} run locate biome minecraft:forest`]);
   const m = out[0].match(/\[(-?\d+), [^,]+, (-?\d+)\]/);
   check('Une forêt existe à proximité', !!m, out[0]);
   if (!m) return;
@@ -559,8 +565,11 @@ scenarios.reload = async function () {
   check('Nom d\'origine rétabli, aucun doublon', /"Elya"|text: "Elya"|Elya"/.test(out[0]) && !/Sage/.test(out[0]), out[0]);
   // fichier illisible : le module reste debout avec les valeurs par défaut
   fs.writeFileSync(file, 'gardiens: [ceci: n\'est pas: du yaml\n');
-  out = await rcon(['leqg reload', 'leqg diag monde']);
-  check('pnj.yml cassé : avertissement et valeurs par défaut', /illisible ou vide/.test(out[1]), (out[1].match(/[^\n]*illisible[^\n]*/) || [''])[0]);
+  out = await rcon(['leqg reload', 'leqg diag config', 'leqg pnj liste']);
+  // erreur de syntaxe : signalée par le noyau (leqg diag config), et les Gardiens restent là avec le contenu du jar
+  const broken = (out[1].match(/[^\n]*pnj\.yml[^\n]*/) || [''])[0];
+  check('pnj.yml cassé : avertissement et valeurs par défaut', broken !== '' && !/sans erreur/.test(broken)
+    && /Elya \[oracle\] : présent/.test(out[2]), broken);
   fs.writeFileSync(file, orig);
   out = await rcon(['leqg reload', 'leqg diag monde']);
   check('pnj.yml réparé : plus d\'avertissement', /lus sans erreur/.test(out[1]));
@@ -610,7 +619,7 @@ scenarios.victoire = async function () {
   await sleep(36000);
   check('Révélation des dernières pages', has(t, /derniers mots d'Aldric/));
   check('Journal d\'Aldric complet annoncé', has(t, /journal d'Aldric est complet/));
-  check('Réactions des Gardiens à la victoire', has(t, /Elya » Regardez/) && has(t, /Sila » /) && has(t, /Bram » /));
+  check('Réactions des Gardiens à la victoire', has(t, /Sila » /) && has(t, /Bram » /) && has(t, /Orvin » /));
   const out = await rcon([`clear ${name} written_book 0`, 'leqg coffre pages']);
   check('Carnet d\'Aldric reçu', /Found 1/.test(out[0]), out[0]);
   check('10 pages sur 10', /10<\/yellow>|: 10\/10|10\/10/.test(out[1]), out[1]);

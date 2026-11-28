@@ -164,16 +164,19 @@ public final class DialogueService {
             return;
         }
         int chapter = plugin.state().getChapter();
-        // Elya raconte le chapitre en cours ; les autres racontent leur propre histoire, partie par partie
-        List<List<String>> parts = NpcConfig.ORACLE.equals(id) ? def.story().chapterOnly(chapter) : def.story().pool(chapter);
+        boolean victory = plugin.state().isVictory();
+        // Elya raconte le chapitre en cours (après la victoire : la fin de l'histoire) ; les autres racontent leur
+        // propre histoire, partie par partie
+        List<List<String>> parts = NpcConfig.ORACLE.equals(id) ? def.story().chapterOnly(chapter, victory)
+                : def.story().pool(chapter, victory);
         if (parts.isEmpty()) {
-            parts = def.story().pool(chapter);
+            parts = def.story().pool(chapter, victory);
         }
         if (parts.isEmpty()) {
             say(p, id, List.of(texts.get("textes.rien-a-dire", "…")), () -> sendOptions(p, id));
             return;
         }
-        String key = p.getUniqueId() + ":" + id + ":" + (NpcConfig.ORACLE.equals(id) ? chapter : 0);
+        String key = p.getUniqueId() + ":" + id + ":" + (victory ? "victoire" : NpcConfig.ORACLE.equals(id) ? chapter : 0);
         int pos = storyPos.getOrDefault(key, 0);
         if (pos >= parts.size()) {
             pos = 0;
@@ -316,7 +319,8 @@ public final class DialogueService {
 
     /** Une conversation au hasard dans le chapitre courant, différente de la dernière tirée pour ce joueur. */
     private List<String> pickConversation(Player p, String id, String rubric, ChapterLines lines) {
-        List<List<String>> pool = lines.pool(plugin.state().getChapter());
+        // après la victoire, les répliques « victoire » de la rubrique (la Brume n'est plus là)
+        List<List<String>> pool = lines.pool(plugin.state().getChapter(), plugin.state().isVictory());
         if (pool.isEmpty()) {
             return List.of();
         }
