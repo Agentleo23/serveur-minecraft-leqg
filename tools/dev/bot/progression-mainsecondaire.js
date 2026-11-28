@@ -1,8 +1,9 @@
 // Main secondaire (module progression + livraisons de quêtes) : ce que le joueur tient dans sa seconde main est
 // compté (« Sur toi ») et pris par « Déposer », après l'inventaire, sans jamais prendre ce qui est protégé
 // (talkie-walkie, objet renommé, bouclier usé, trésor sur une ligne « au choix ») ; l'armure n'est jamais prise.
-// « Déposer » laisse aussi l'équipement tenu en main secondaire (un bouclier neuf, sur une ligne de boucliers), et le
-// dit ; un clic sur la ligne du bouclier le prend. Aussi : une livraison de torches à Elya depuis la main secondaire.
+// « Déposer » laisse aussi ce qui ne s'empile pas en main secondaire (un bouclier neuf, sur une ligne de boucliers),
+// comme le dit son bouton, et le rappelle dans le chat ; un clic sur la ligne du bouclier le prend. Aussi : une
+// livraison de torches à Elya depuis la main secondaire.
 // À lancer sur n'importe quel monde (le scénario change de chapitre par RCON et revient au chapitre I).
 // Usage : PORT=25682 RCON=25782 node progression-mainsecondaire.js
 const L = require('./brume-lib');
@@ -208,7 +209,8 @@ function rerollUntil (pred, tries = 60) {
     check('menu : « Sur toi : 1 » (le bouclier tenu compte pour sa ligne)', s !== undefined && /Sur toi : 1\b/.test(lore(w.slots[s])) &&
       /Clic : déposer seulement cet objet/.test(lore(w.slots[s])), s !== undefined ? lore(w.slots[s]) : 'pas de ligne bouclier');
     const button = w ? lore(w.slots[40]) : '';
-    check('bouton « Déposer » : inventaire et main secondaire, sauf l\'équipement', /main \| secondaire \(sauf ton équipement\)/.test(button), button);
+    check('bouton « Déposer » : dans la main secondaire, seulement ce qui s\'empile', /dans ton inventaire, et seulement \| ce qui s'empile dans ta main \| secondaire \(torches, pain…\)\./.test(button) &&
+      !/équipement/.test(button), button);
     if (w) bot.closeWindow(w);
     await deposit(bot, coeur, 40);
     let l4 = line('SHIELD');

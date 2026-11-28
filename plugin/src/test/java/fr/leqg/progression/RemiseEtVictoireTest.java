@@ -110,6 +110,34 @@ class RemiseEtVictoireTest {
     }
 
     /**
+     * Le bouton « Déposer » dit ce qu'il prend dans la main secondaire : seulement ce qui s'empile (torches, pain…),
+     * comme {@link DepositRules#depositAllTakesOffHand}. Il ne parle plus d'« équipement » : un lit, un wagonnet ou un
+     * ragoût n'en sont pas, et « Déposer » les laisse quand même.
+     */
+    @Test
+    void depositButtonSaysWhatItTakesFromTheOffHand() {
+        StringBuilder sb = new StringBuilder();
+        for (String line : CoeurMenu.DEPOSIT_LORE) {
+            sb.append(Msg.plain(Msg.mm(line))).append('\n');
+        }
+        String lore = sb.toString();
+        assertTrue(lore.startsWith("Offre au Cœur tout ce qui sert\ndans ton inventaire, et seulement\nce qui s'empile dans ta"
+                + " main\nsecondaire (torches, pain…).\n"), lore);
+        assertFalse(lore.contains("équipement"), lore);
+        noPluralMarks(lore);
+        for (String line : CoeurMenu.DEPOSIT_LORE) {
+            assertTrue(Msg.plain(Msg.mm(line)).length() <= 38, "ligne courte dans l'infobulle : " + line);
+        }
+        // ce que le bouton annonce : ce qui s'empile peut partir, ce qui ne s'empile pas reste dans la main secondaire
+        assertTrue(DepositRules.depositAllTakesOffHand(org.bukkit.Material.TORCH, 64));
+        assertTrue(DepositRules.depositAllTakesOffHand(org.bukkit.Material.BREAD, 64));
+        for (org.bukkit.Material m : List.of(org.bukkit.Material.RED_BED, org.bukkit.Material.MINECART,
+                org.bukkit.Material.MUSHROOM_STEW, org.bukkit.Material.SHIELD)) {
+            assertFalse(DepositRules.depositAllTakesOffHand(m, 1), m.name());
+        }
+    }
+
+    /**
      * Entre « leqg reset confirmer » et le redémarrage, le chapitre, les Lueurs et les chunks sont déjà ceux de la
      * nouvelle partie (à zéro) : le tableau latéral, la liste des joueurs, le journal et /classement n'en montrent rien.
      */

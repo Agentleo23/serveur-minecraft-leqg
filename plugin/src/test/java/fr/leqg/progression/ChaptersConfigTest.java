@@ -197,6 +197,8 @@ class ChaptersConfigTest {
         ChaptersConfig.Settings one = ChaptersConfig.load(old, warnings::add, sp -> true, m -> true).settings();
         assertEquals(List.of("Valbrume respire."), one.victoryStory(true));
         assertWarned(warnings, "reglages.victoire.messages-sans-heros", "liste");
+        assertEquals(List.of("[chapitres.yml] reglages.victoire.messages-sans-heros : une liste est attendue (lignes"
+                + " commençant par « - ») : ce texte est gardé comme une seule ligne."), warnings);
 
         // une section ou un nombre : ignoré (récit habituel), avec un avertissement
         old.set("reglages.victoire.messages-sans-heros", 12);
@@ -204,6 +206,33 @@ class ChaptersConfigTest {
         ChaptersConfig.Settings bad = ChaptersConfig.load(old, warnings::add, sp -> true, m -> true).settings();
         assertEquals(bad.victoryMessages(), bad.victoryStory(true));
         assertWarned(warnings, "reglages.victoire.messages-sans-heros", "liste");
+        assertEquals(List.of("[chapitres.yml] reglages.victoire.messages-sans-heros : une liste est attendue (lignes"
+                + " commençant par « - ») : valeur ignorée."), warnings);
+    }
+
+    /**
+     * Une clé de liste (récit, journal, biomes…) qui n'est pas une liste : l'avertissement s'accorde avec ce qui est
+     * fait (jamais « une liste … utilisé »), pour un texte comme pour un texte vide, un nombre ou une section.
+     */
+    @Test
+    void listKeyThatIsNotAListGetsACorrectWarning() throws Exception {
+        String start = "[chapitres.yml] chapitres.1.intro : une liste est attendue (lignes commençant par « - ») : ";
+        YamlConfiguration yml = shipped();
+        yml.set("chapitres.1.intro", "Bienvenue à Valbrume.");
+        List<String> warnings = new ArrayList<>();
+        ChaptersConfig cfg = ChaptersConfig.load(yml, warnings::add, sp -> true, m -> true);
+        assertEquals(List.of("Bienvenue à Valbrume."), cfg.chapter(1).intro());
+        assertEquals(List.of(start + "ce texte est gardé comme une seule ligne."), warnings);
+        for (Object value : List.<Object>of("   ", 12, java.util.Map.of("a", "b"))) {
+            yml.set("chapitres.1.intro", value);
+            warnings.clear();
+            cfg = ChaptersConfig.load(yml, warnings::add, sp -> true, m -> true);
+            assertTrue(cfg.chapter(1).intro().isEmpty(), String.valueOf(value));
+            assertEquals(List.of(start + "valeur ignorée."), warnings, String.valueOf(value));
+        }
+        for (String w : warnings) {
+            assertFalse(w.contains("utilisé"), w);
+        }
     }
 
     @Test

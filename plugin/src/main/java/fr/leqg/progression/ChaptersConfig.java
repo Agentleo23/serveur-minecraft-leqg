@@ -456,12 +456,14 @@ public final class ChaptersConfig {
                 return List.of();
             }
             if (!s.isList(key)) {
+                // pas bad() : « … utilisé » ne s'accorde pas avec une liste
                 Object raw = s.get(key);
+                String problem = "[chapitres.yml] " + path(s, key) + " : une liste est attendue (lignes commençant par « - »)";
                 if (raw instanceof String str && !str.isBlank()) {
-                    bad(s, key, "une liste est attendue (lignes commençant par « - »)", "une liste d'une ligne");
+                    warn.accept(problem + " : ce texte est gardé comme une seule ligne.");
                     return List.of(str);
                 }
-                bad(s, key, "une liste est attendue (lignes commençant par « - »)", "une liste vide");
+                warn.accept(problem + " : valeur ignorée.");
                 return List.of();
             }
             return s.getStringList(key);

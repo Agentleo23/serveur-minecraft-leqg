@@ -48,6 +48,18 @@ final class CoeurMenu implements InventoryHolder {
     static final int SLOT_JOURNAL = 51;
     static final int SLOT_REROLL = 53;
 
+    /**
+     * Le bouton « Déposer ». Dans la main secondaire, il ne prend que ce qui s'empile (torches, pain…), sauf une
+     * boussole, une horloge ou une carte : jamais un bouclier, un totem, un outil, un lit, un wagonnet ou un ragoût
+     * ({@link DepositRules#depositAllTakesOffHand}). Un clic sur leur ligne les prend, et le chat le rappelle quand
+     * « Déposer » en laisse ({@link ProgressionModule#HELD_LEFT}).
+     */
+    static final List<String> DEPOSIT_LORE = List.of("<gray>Offre au Cœur tout ce qui sert",
+            "<gray>dans ton inventaire, et seulement", "<gray>ce qui s'empile dans ta main",
+            "<gray>secondaire (torches, pain…).", "",
+            "<dark_gray>Seuls les objets demandés sont pris,", "<dark_gray>et jamais plus que nécessaire.",
+            "<dark_gray>Jamais tes objets usés, enchantés,", "<dark_gray>renommés ou précieux (pommes dorées…).");
+
     private final ProgressionModule module;
     private final LeqgPlugin plugin;
     private final Inventory inventory;
@@ -136,12 +148,7 @@ final class CoeurMenu implements InventoryHolder {
                     List.of("<gray>Pas d'offrande avant", "<gray>le redémarrage du serveur.", "",
                             "<dark_gray>Tes objets restent à toi."), false));
         } else if (near) {
-            // la main secondaire : ses piles (torches, nourriture…), jamais l'équipement qu'on y tient (voir deposit)
-            inventory.setItem(SLOT_DEPOSIT, item(Material.HOPPER, "<green><bold>Déposer</bold>",
-                    List.of("<gray>Offre au Cœur tout ce qui sert", "<gray>dans ton inventaire et ta main",
-                            "<gray>secondaire (sauf ton équipement).", "",
-                            "<dark_gray>Seuls les objets demandés sont pris,", "<dark_gray>et jamais plus que nécessaire.",
-                            "<dark_gray>Jamais tes objets usés, enchantés,", "<dark_gray>renommés ou précieux (pommes dorées…)."), false));
+            inventory.setItem(SLOT_DEPOSIT, item(Material.HOPPER, "<green><bold>Déposer</bold>", DEPOSIT_LORE, false));
         } else {
             inventory.setItem(SLOT_DEPOSIT, item(Material.BARRIER, "<red>Trop loin du Cœur",
                     List.of("<gray>Approche-toi à moins de <white>" + (int) module.config().settings().depositDistance()

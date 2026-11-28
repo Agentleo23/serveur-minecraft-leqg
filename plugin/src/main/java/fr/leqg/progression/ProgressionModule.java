@@ -1840,7 +1840,8 @@ public final class ProgressionModule implements Module {
     /**
      * Au moment de la victoire, les héros sont dans l'End : une gerbe de fusées autour de chacun d'eux,
      * puis le grand feu d'artifice du Sanctuaire dès que l'un d'eux y revient (ou tout de suite s'il y a du monde).
-     * Un spectateur dans l'End n'est pas un héros ({@link #victoryHeroes}) : ni fusées ni retour attendu pour lui.
+     * Un spectateur dans l'End n'a ni gerbe de fusées ni retour attendu (même s'il est gravé pour ses offrandes, voir
+     * {@link #victoryHeroes}).
      */
     private void celebrate(int total) {
         int myStage = stage;
