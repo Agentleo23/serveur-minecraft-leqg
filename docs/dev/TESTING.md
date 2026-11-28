@@ -208,11 +208,13 @@ Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux 
     Skript, sans conséquence. Aucun réglage ne le fait taire (`integration.skript.enabled: false` non plus : GravesX
     cherche la méthode `unload` par réflexion, ce qui charge les types de toutes les méthodes d'`IntegrationManager`,
     dont `getSkript()`). Un redémarrage applique aussi les réglages des tombes.
-  - `arret-tombes.js <port> <rcon> [spawn] [champ] [eau] [lave] [air]` (banc `--prod` ; sans argument : tous) : où
-    GravesX pose les tombes avec les réglages du pack. Deux morts sur le même bloc (spawn du Sanctuaire, puis en plein
-    champ) : la seconde va sur un bloc voisin, pas sous le sol. Noyade dans un bassin : à la surface. Lave : au bord de
-    la fosse. Mort 4 blocs en l'air : là où le joueur est mort. Chaque tombe se récupère, et le terrain creusé est
-    rebouché.
+  - `arret-tombes.js <port> <rcon> [spawn] [champ] [tete] [eau] [lave] [air]` (banc `--prod` ; sans argument : tous) :
+    où GravesX pose les tombes avec les réglages du pack. Deux morts sur le même bloc (spawn du Sanctuaire, puis en
+    plein champ), le bot placé dans le bloc de la première tombe : la seconde va sur un bloc voisin, pas sous le sol.
+    `tete` : comme un vrai joueur revenu au même endroit, le bot se tient sur la tête de la première tombe (un joueur
+    ne peut pas être dans son bloc) : la seconde va juste au-dessus. Noyade dans un bassin : à la surface. Lave : au
+    bord de la fosse. Mort 4 blocs en l'air : là où le joueur est mort. Chaque tombe se récupère, et le terrain creusé
+    est rebouché.
   - `outils-annonces-ops.js <port> <rcon> <dossier-serveur> [pseudo]` (banc `--prod`) : un bot op est connecté
     pendant que le vrai `server/pack/leqg-sauvegarde.sh` tourne contre le banc (`LEQG_DATA`, `rcon-cli` remplacé par
     `rcon.py`). Il reçoit l'annonce grise « Sauvegarde du monde terminée ✔ », et, avec `broadcast-rcon-to-ops=false`

@@ -124,10 +124,10 @@ seulement près de lui).
   Elle ne disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si
   tu as dormi dedans, avec une **boussole de la tombe** qui la montre. La boussole disparaît quand tu arrives à moins
   de 15 blocs de ta tombe : regarde autour de toi. Les coordonnées sont aussi dans le chat et dans `/graves`. Si une
-  tombe occupe déjà l'endroit, la nouvelle se met juste à côté, parfois juste au-dessus de la première. Si tu t'es
-  noyé, ta tombe remonte à la surface de l'eau ; si tu es mort en plein saut ou en l'air, elle reste là où tu es mort.
-  Les messages des tombes suivent la langue de ton jeu. La tombe ne dit pas ce qui t'a tué : c'est le message de
-  mort, dans le chat, qui le dit.
+  tombe occupe déjà l'endroit, la nouvelle se met juste au-dessus de la première (ou juste à côté s'il n'y a pas la
+  place, dans un tunnel par exemple). Si tu t'es noyé, ta tombe remonte à la surface de l'eau ; si tu es mort en plein
+  saut ou en l'air, elle reste là où tu es mort. Les messages des tombes suivent la langue de ton jeu. La tombe ne dit
+  pas ce qui t'a tué : c'est le message de mort, dans le chat, qui le dit.
 
 ## 3. 📻 Le talkie-walkie
 
