@@ -1,23 +1,37 @@
-# 🎮 Guide du joueur — LEQG « La Brume »
+# 🎮 Guide du joueur — LEQG — Survie
 
-## 1. Installer le jeu (une seule fois, ~5 minutes)
+Bienvenue au QG ! **LEQG — Survie**, c'est une survie Minecraft entre potes, dans un monde plus beau que d'habitude
+et plein de choses à explorer. Les règles sont celles de Minecraft : le **PvP** (le combat entre joueurs) est
+activé, les **phantoms** (les monstres volants de la nuit) sont là, et le **Nether** et l'**End** sont ouverts dès
+le début. Le serveur ajoute ce qu'il faut pour jouer ensemble : un tableau avec tes coordonnées, le vocal et le chat
+de proximité, un talkie-walkie, une carte du monde dans le navigateur et des tombes pour ne rien perdre à ta mort.
+
+## 1. Installer le jeu (une seule fois, environ 5 minutes)
 
 Il te faut **Minecraft Java Edition** (version **26.3**) et **un seul mod** : *Simple Voice Chat*, pour le vocal de
-proximité et les talkie-walkies. Le reste du jeu est 100 % vanilla.
+proximité et le talkie-walkie. Rien d'autre à installer : les nouveautés du monde (montagnes, donjons, villages)
+viennent du serveur.
 
 > ⚠️ Les versions Bedrock (console, téléphone, Windows « Bedrock ») ne peuvent pas rejoindre le serveur.
 >
 > Il faut un vrai compte **Minecraft: Java Edition**. Le serveur est sur liste blanche : envoie ton pseudo exact à
-> l'admin pour qu'il t'inscrive avant ta première connexion.
+> l'admin pour qu'il t'inscrive avant ta première connexion. Tant qu'il ne l'a pas fait, le serveur te répond
+> « You are not whitelisted on this server! ».
 
-### Méthode facile (recommandée) : Modrinth App + pack LEQG
-1. Installe **Modrinth App** : <https://modrinth.com/app> (gratuit, Windows / macOS / Linux) et connecte ton compte Microsoft.
+### Méthode facile (conseillée) : Modrinth App + pack LEQG
+1. Installe **Modrinth App** : <https://modrinth.com/app> (gratuit, Windows / macOS / Linux) et connecte ton compte
+   Microsoft.
 2. Télécharge le pack **[LEQG-client.mrpack](../dist/LEQG-client.mrpack)** (sur GitHub : bouton « Download raw file »,
    ou le fichier partagé sur le Discord).
 3. Dans Modrinth App : **+** (Créer une instance) → **Importer depuis un fichier** → choisis `LEQG-client.mrpack`.
-   Le pack installe automatiquement Minecraft 26.3, Fabric et Simple Voice Chat.
-4. Lance l'instance **LEQG** → Multijoueur → Nouveau serveur → l'adresse donnée par l'admin (avec le port s'il
-   y en a un).
+   Le pack installe tout seul Minecraft 26.3, Fabric et Simple Voice Chat, et rien d'autre.
+4. Lance l'instance **LEQG**, puis clique sur **Multijoueur**. La première fois, Minecraft affiche « Attention : jeu
+   en ligne tiers » : clique sur **Continuer**.
+5. Clique sur **Nouveau serveur**. Dans **Nom du serveur**, écris `LEQG`. Dans **Adresse du serveur**, colle
+   l'adresse donnée par l'admin, **exactement** comme il te l'a donnée, avec le port s'il y en a un : par exemple
+   `203.0.113.25:25612` (le nombre après les deux-points est le port), ou un nom qui finit par `.mine.fun`. Clique
+   sur **Terminé**.
+6. Double-clique sur **LEQG** dans la liste (ou sélectionne-le, puis **Rejoindre**).
 
 (Ça marche aussi avec **Prism Launcher** : *Ajouter une instance → Importer → le fichier .mrpack*.)
 
@@ -26,114 +40,66 @@ proximité et les talkie-walkies. Le reste du jeu est 100 % vanilla.
 2. Télécharge **Simple Voice Chat** (version Fabric pour 26.3, de préférence la 2.6.27 comme le serveur) :
    <https://modrinth.com/plugin/simple-voice-chat>.
 3. Mets le fichier `.jar` dans le dossier `mods` de Minecraft (`%appdata%\.minecraft\mods` sous Windows).
-4. Lance Minecraft avec le profil **Fabric 26.3**.
+4. Lance Minecraft avec le profil **Fabric 26.3**, puis ajoute le serveur : **Multijoueur** → **Nouveau serveur**,
+   comme aux étapes 4 à 6 ci-dessus.
 
-Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Les mods de triche, non.
+Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Les mods de triche, non (voir le
+[règlement](REGLEMENT.md)).
 
 ### Régler le vocal
 - Touche **V** (par défaut) : ouvre le menu du vocal (micro, volume, test). La première fois, c'est un petit
   guide de configuration en français : clique sur « Suivant » pour choisir ton micro et le tester.
-- Par défaut le micro est en **push-to-talk** : maintiens **Verr. Maj** pour parler. Tu peux passer en
+- Par défaut, le micro est en **push-to-talk** : maintiens **Verr. Maj** pour parler. Tu peux passer en
   « activation vocale » dans le menu.
-- Dans le jeu, on entend les gens **proches** (jusqu'à environ 48 blocs). Plus on est loin, moins on entend.
+- Dans le jeu, tu entends les joueurs **proches**, jusqu'à environ 48 blocs : plus ils sont loin, moins tu les
+  entends. Pour parler de plus loin, il y a le talkie-walkie (§ 4).
 - Pas de micro ? Tu peux jouer quand même avec le chat écrit.
-- Si tu te connectes sans le mod, le serveur te le rappelle une fois, environ 15 s après ton arrivée.
+- Si tu te connectes sans le mod, le serveur te le rappelle une fois, environ 15 secondes après ton arrivée.
+- **Le vocal n'est jamais enregistré.**
 
-## 2. Le principe du jeu
+## 2. En arrivant
 
-Le monde est recouvert par **la Brume** : tu ne peux aller que dans les zones libérées. Au début, c'est un carré de
-3 × 3 chunks autour du **Sanctuaire**, là où tu apparais. Au centre, sur son socle, il y a **le Cœur**.
+- Juste après ta connexion, le chat affiche deux lignes de **transparence** : le vocal de proximité est actif, le
+  staff peut écouter le vocal et lire le chat pour la modération, **le vocal n'est jamais enregistré** et le chat
+  écrit reste dans le journal du serveur ; puis un rappel sur le chat de proximité.
+- Quelques secondes plus tard, le serveur t'accueille : « Bienvenue au QG ! » la toute première fois, avec deux
+  lignes d'aide, puis « Bon retour au QG » les fois suivantes.
+- Les autres voient ton arrivée (« … rejoint le QG. », ou « Première venue au QG pour … » la première fois) et ton
+  départ (« … quitte le QG. »).
 
-1. **Clic droit sur le Cœur** : le menu montre l'**offrande** demandée (une liste d'objets). Tout le monde peut
-   déposer et la progression est commune.
-   - **Déposer** prend tout ce qui sert dans ton inventaire, et dans ta main secondaire seulement ce qui s'empile
-     (torches, pain…) : jamais ton armure, ni un bouclier, un totem, un lit ou une boussole que tu tiens en main
-     secondaire (le chat te le rappelle). Clique sur un objet de la liste pour ne déposer que celui-là, même s'il est
-     dans ta main secondaire. Il faut être à moins de 6 blocs du Cœur.
-   - Le Cœur ne prend **jamais** un objet **usé, enchanté ou renommé** : ta pioche préférée reste avec toi. Pour
-     offrir un outil, il doit être neuf. Pour une ligne « au choix » (par exemple « Nourriture »), il garde aussi
-     tes objets précieux (pommes dorées, carottes dorées, totem…) : ils ne partent que si l'offrande les demande
-     nommément.
-   - **Relancer** remplace les objets que personne n'a commencés (2 fois par offrande, double-clic pour
-     confirmer). Les objets déjà entamés restent. C'est utile si un objet est introuvable dans votre coin (sable,
-     canne à sucre, spéléothèmes…). Les deux premières offrandes de la partie n'en demandent pas.
-   - `/coeur` montre l'offrande de loin (lecture seule).
-2. Une offrande remplie donne des **Lueurs ✦** à toute l'équipe.
-3. **1 Lueur = 1 chunk (16 × 16 blocs) libéré.** Vous choisissez ensemble où agrandir le territoire :
-   - `/brume` (ou le bouton du menu du Cœur) : la **carte de la Brume**. Le haut, c'est le nord. Clique sur une
-     case jaune, puis une seconde fois pour confirmer : son biome est indiqué avant.
-   - `/lueur` : vise le morceau de Brume que tu regardes, puis clique sur « Libérer » pour confirmer.
-4. Après quelques offrandes vient le **Rite** du chapitre, une offrande spéciale qui ne se relance pas, mais qui ne
-   demande que des objets qu'on peut toujours obtenir. Il ouvre le chapitre suivant, et chaque offrande rapporte
-   alors encore plus de Lueurs. Chaque Rite donne aussi des objets à **chaque joueur**, même absent (il les reçoit
-   à sa prochaine connexion, quelques secondes après le message d'accueil, ou dès qu'il réapparaît s'il revient sur
-   l'écran de mort). Un ami qui arrive en cours de partie reçoit, à sa toute première connexion, sa part des Rites
-   déjà accomplis. Si ton inventaire est plein, le reste tombe à tes pieds : toi seul peux le ramasser, et il ne
-   disparaît pas.
+## 3. Le tableau à droite et la liste des joueurs
 
-| Chapitre | Ce qui change |
-|---|---|
-| 1. L'Éveil | Survie de base autour du Sanctuaire |
-| 2. La Forge | Bram le Forgeron arrive ; Orvin le marchand passe de temps en temps |
-| 3. Les Profondeurs | On creuse : or, redstone, diamants… |
-| 4. Les Terres Brûlées | **Le Nether s'ouvre** (avant, les portails ne s'allument pas) |
-| 5. L'Œil | Le Sceau du Sanctuaire s'ouvre sur un portail de l'End : remplissez ses 12 cadres avec des yeux de l'Ender, puis **battez le Dragon** |
+À droite de l'écran, le tableau **LEQG Survie** te donne :
+- ta position : **X**, **Y** (la hauteur) et **Z**, en blocs ;
+- ta **direction** : Nord, Nord-est, Est… (en abrégé : N, NE, E…) ;
+- le **biome** où tu es (forêt, plaines, rivière…), en français si ton jeu est en français ;
+- le **jour** : « Jour 1 » au début du monde, puis un de plus à chaque nouveau jour (dans le Nether et dans l'End,
+  c'est le jour de la Surface) ;
+- le nombre de joueurs en ligne.
 
-Pour le chapitre 5, il faut **12 yeux de l'Ender**, soit 12 perles de l'Ender et 6 bâtons de blaze. Pas besoin de
-chercher un fort : le portail est au Sanctuaire. Les perles se trouvent sur les endermen (la nuit, ou dans la
-forêt biscornue, la forêt bleue du Nether), en troc avec les Piglins, ou chez Orvin.
+`/hud` masque le tableau, `/hud` le réaffiche (ou `/hud off` et `/hud on`). Ton choix est gardé, même après une
+déconnexion.
 
-Quand le Dragon tombe, un feu d'artifice éclate autour des héros, la Brume se dissipe pour de bon et vos noms sont
-gravés au Sanctuaire. 🐉 Après la victoire, le monde entier est à vous : la carte `/brume` montre tout Valbrume
-libre, Orvin passe toujours, et les Gardiens proposent encore des quêtes pour l'XP, des objets et le classement
-(plus de Lueurs : elles ne servent plus).
+La **liste des joueurs** (touche **Tab**) a un en-tête et un pied aux couleurs du QG : ils rappellent `/hud` et
+comment parler à tout le monde.
 
-**Astuces**
-- Pas de moutons dans le coin ? 4 ficelles (araignées) donnent 1 laine à l'établi.
-- La Brume ne retient que les joueurs : les animaux et les monstres la traversent. Un cheval, un bateau ou un
-  wagonnet s'arrête au bord, avec toi en selle, et un vol en élytres aussi.
-- **Le Sanctuaire est un refuge** : les monstres n'y attaquent pas les joueurs, sauf si tu les frappes. Dehors, le
-  danger est normal.
+## 4. Parler : le chat écrit et le talkie-walkie
 
-La barre en haut de l'écran et le tableau à droite montrent le chapitre, l'offrande en cours, les Lueurs et les
-chunks libérés. `/hud` les masque ou les réaffiche. Juste après une remise à zéro par l'admin, en attendant le
-redémarrage du serveur, ils disent seulement « Partie remise à zéro » et que la nouvelle aventure commence au
-redémarrage.
+### 💬 Le chat écrit
+- Par défaut, ton message n'est lu que par les joueurs **proches**, à moins de 48 blocs (chat de proximité). Si
+  personne n'est à portée, un petit rappel te le dit (« Personne ne t'entend… »).
+- Pour écrire à **tout le monde** : commence ton message par `!` (par exemple `!quelqu'un a du fer ?`) ou utilise
+  `/g <message>`.
+- Un **filtre** remplace les insultes par `***`, dans le chat mais aussi sur les panneaux, dans les livres et dans
+  les noms donnés à l'enclume.
+- Un admin peut rendre muet un joueur qui dépasse les bornes : il ne peut plus écrire ni parler au micro pendant ce
+  temps.
+- Les messages privés (`/msg <pseudo> <message>`) ne sont pas secrets pour la modération : ils restent dans le
+  journal du serveur, et un admin en mode écoute les lit aussi.
+- Laisse désactivée l'option « Tchat sécurisé » (Options... → Tchat... ; elle l'est par défaut) : si tu l'actives,
+  les messages des joueurs proches s'affichent sans le nom de celui qui parle.
 
-### Les Gardiens (PNJ du Sanctuaire)
-- **Elya l'Oracle** raconte l'histoire et donne des indices sur le chapitre en cours.
-- **Sila l'Éclaireuse**, **Bram le Forgeron** (dès le chapitre 2) et Elya donnent des **quêtes** : chasse, minage,
-  exploration, pêche, livraisons… Elles rapportent des Lueurs bonus (jusqu'à la victoire), de l'XP et parfois des
-  objets. La progression est partagée par toute l'équipe (`/quetes`).
-- **Orvin le marchand** passe certains matins à partir du chapitre 2 et repart le soir. Il vend ce qui manque
-  dans votre coin (pousses d'arbres, sable, canne à sucre, cuir, éclats d'améthyste, spéléothèmes, blocs du
-  Nether…) et achète vos surplus contre des émeraudes.
-
-**Clic droit** sur un Gardien pour lui parler : des choix cliquables apparaissent dans le chat (Parler, Quête,
-Histoire…). Pour une quête de **livraison**, **accroupis-toi + clic droit** sur le Gardien pour lui remettre les
-objets. Un **clic droit sur Orvin** ouvre directement sa boutique (le choix « Échanger » du chat marche aussi, mais
-seulement près de lui).
-
-### Bonus à découvrir
-- **Coffres de Brume** : en libérant des chunks, il arrive qu'un coffre apparaisse (des particules l'indiquent).
-- **Pages perdues d'Aldric** : 10 pages du journal du dernier Éveillé, cachées dans ces coffres. Toutes les
-  trouver rapporte une récompense.
-- **Dormir** : il suffit qu'un tiers des joueurs présents dorment pour passer la nuit (un seul jusqu'à 3 joueurs,
-  deux de 4 à 6).
-- **Nuits de Brume** (dès le chapitre 2) : certaines nuits, les monstres sont plus coriaces, mais ils lâchent deux
-  fois plus de butin et d'XP. Tout se décide à la tombée de la nuit, ou dès que quelqu'un se couche au crépuscule :
-  impossible de dormir pour sauter ces nuits-là. Si l'équipe a abattu assez de monstres, l'aube apporte une
-  récompense. Après la victoire, il n'y en a plus.
-- **Tombes** : à ta mort, ton équipement et ton XP t'attendent dans une **tombe** à l'endroit où tu es tombé.
-  Elle ne disparaît jamais : prends ton temps pour aller la chercher. Tu réapparais au Sanctuaire, ou à ton lit si
-  tu as dormi dedans, avec une **boussole de la tombe** qui la montre. La boussole disparaît quand tu arrives à moins
-  de 15 blocs de ta tombe : regarde autour de toi. Les coordonnées sont aussi dans le chat et dans `/graves`. Si une
-  tombe occupe déjà l'endroit, la nouvelle se met juste au-dessus de la première (ou juste à côté s'il n'y a pas la
-  place, dans un tunnel par exemple). Si tu t'es noyé, ta tombe remonte à la surface de l'eau ; si tu es mort en plein
-  saut ou en l'air, elle reste là où tu es mort. Les messages des tombes suivent la langue de ton jeu. La tombe ne dit
-  pas ce qui t'a tué : c'est le message de mort, dans le chat, qui le dit.
-
-## 3. 📻 Le talkie-walkie
+### 📻 Le talkie-walkie
 
 Il se fabrique à l'**établi**. La recette est aussi dans le livre de recettes, onglet Équipement, dès ta première
 connexion :
@@ -144,35 +110,102 @@ connexion :
 | Lingot de fer | Poudre de redstone | Lingot de fer |
 | Lingot de fer | Lingot de cuivre | Lingot de fer |
 
-- **Clic droit** : allumer / éteindre. **Accroupi + clic droit** : choisir la **fréquence** (1 à 99, avec des
-  canaux tout prêts : 1 « Canal commun », 99 « Urgence »…).
-- Pour **parler** à la radio, tiens le talkie-walkie **en main** et parle normalement.
+- **Clic droit** (talkie-walkie en main) : allumer / éteindre.
+- **Accroupi + clic droit** : choisir la **fréquence**, de 1 à 99. Un talkie-walkie tout neuf est sur la
+  fréquence 1. Des canaux tout prêts ont un nom : 1 « Canal commun », 2 « Bâtisseurs », 3 « Mineurs »,
+  4 « Éclaireurs », 7 « Le QG », 42 « La Grande Question » et 99 « Urgence ».
+- Pour **parler** à la radio, tiens le talkie-walkie **allumé en main** (main principale ou main secondaire) et
+  parle normalement.
 - Tu **entends** la radio si tu as un talkie-walkie **allumé** sur la même fréquence **sur toi** (inventaire,
-  barre d'outils ou main secondaire), même à l'autre bout du monde (pas d'une dimension à l'autre). Rangé dans un
-  coffre, une boîte de shulker, le coffre de l'Ender ou un sac, il ne capte rien.
-- À ta mort, il part dans ta tombe et revient tel quel (allumé ou non, même fréquence). Le bouton « Déposer » du
-  Cœur ne le prend jamais.
-- `/radio` (ou `/talkie`) : infos et réglages (`/radio freq 7`, `/radio on`, `/radio off`, `/radio menu`).
+  barre d'objets ou main secondaire), même à l'autre bout du monde, mais pas d'une dimension à l'autre (de la
+  Surface au Nether, par exemple). Rangé dans un coffre, une boîte de shulker, le coffre de l'Ender ou un sac, il ne
+  capte rien.
+- À ta mort, il part dans ta tombe et revient tel quel (allumé ou non, même fréquence).
+- `/radio` (ou `/talkie`) : l'aide et les réglages (`/radio freq 7`, `/radio on`, `/radio off`, `/radio menu`).
 
-## 4. 💬 Le chat écrit
+## 5. Le monde à explorer
 
-- Par défaut, ton message n'est lu que par les joueurs **proches**, à moins de 48 blocs (chat de proximité).
-- Pour parler à **tout le monde** : commence ton message par `!` (ex. `!quelqu'un a du fer ?`) ou utilise `/g <message>`.
-- Laisse désactivée l'option « Tchat sécurisé » (Options... → Tchat... ; elle l'est par défaut) : si tu l'actives,
-  les messages des joueurs proches s'affichent sans le nom de celui qui parle.
+Le monde de LEQG est fabriqué par trois **datapacks** (des fichiers que le serveur utilise pour créer le monde) :
+rien à installer chez toi.
 
-## 5. Commandes utiles
+- **Tectonic** : le relief. Des montagnes bien plus hautes, des falaises et des vallées. Les biomes restent ceux de
+  Minecraft : le tableau à droite les nomme en français.
+- **Dungeons and Taverns** : des donjons et d'autres constructions à fouiller, et des **tavernes** ; le cartographe
+  d'une taverne échange des cartes qui mènent aux donjons. Il y en a aussi dans le Nether.
+- **Towns and Towers** : de nouveaux villages, de nouveaux avant-postes de pillards et même des bateaux.
+
+Le **Nether** et l'**End** sont ouverts dès le début, comme dans Minecraft : construis un portail quand tu veux.
+Leur terrain est celui de Minecraft, et l'End a toujours son dragon.
+
+**Le pack de ressources (facultatif).** Si l'admin l'a activé, Minecraft te demande en arrivant : « Ce serveur
+recommande l'utilisation d'un pack de ressources personnalisé. Voulez-vous le télécharger et l'installer
+automagiquement ? ». C'est le pack de Dungeons and Taverns (22 Mo, téléchargés une seule fois) : avec lui, les
+clés des donjons ont leur propre dessin, et une partie des noms de Dungeons and Taverns s'affichent en français.
+Réponds **Oui** ou **Non** : les deux marchent. Pour changer d'avis plus tard : **Multijoueur** → sélectionne
+**LEQG** → **Modifier** → **Packs de ressources** (clique dessus pour choisir **Activés**, **Désactivés** ou
+**Demander**) → **Terminé**.
+
+Bon à savoir :
+- Même avec ce pack, certains noms restent en anglais, par exemple des progrès de Dungeons and Taverns annoncés dans
+  le chat (comme « [Networking] »). Sans le pack, la première fois que tu entres dans une de ses constructions, un
+  titre en anglais te propose de l'installer (« Install DnT as a Resource Pack for extra features! ») : tu peux
+  l'ignorer.
+- Rarement, le serveur se fige quelques secondes quand le jeu cherche une construction très lointaine (par exemple
+  pour une carte de taverne) : ce n'est pas un plantage, ça repart tout seul.
+
+## 6. La carte du monde (dans le navigateur)
+
+L'admin te donne l'adresse de la carte, de la forme `http://…:…/`. Ouvre-la dans ton navigateur, sur ton PC ou ton
+téléphone :
+- dans la liste **Mondes**, choisis **Surface**, **Nether** ou **End** ;
+- tu vois le terrain déjà exploré (ou préparé d'avance par l'admin) : le reste du monde reste caché ;
+- tu vois les joueurs connectés, **en direct** (liste **Joueurs**).
+
+⚠️ Toute personne qui a l'adresse voit où sont les joueurs (et le PvP est activé) : ne la donne pas en dehors du
+groupe. Si tu ne veux pas apparaître sur la carte, demande à l'admin : il peut te cacher.
+
+## 7. La nuit, les phantoms et le PvP
+
+- **Dormir** : il suffit qu'un tiers des joueurs de la Surface dorment pour passer la nuit : un seul dormeur
+  jusqu'à 3 joueurs, deux de 4 à 6. Ceux qui sont dans le Nether ou dans l'End ne comptent pas.
+- **Les phantoms** : comme dans Minecraft, ils viennent t'attaquer la nuit, en plein air, si tu n'as pas dormi
+  depuis trois jours ou plus. Dormir remet le compteur à zéro.
+- **Le PvP est activé** : comme dans Minecraft, tu peux blesser un autre joueur, et lui aussi. Entre potes, on
+  joue fair-play : lis le [règlement](REGLEMENT.md). Si le groupe préfère jouer sans PvP, demandez à l'admin : il
+  peut le couper.
+
+## 8. La mort et les tombes
+
+À ta mort, ton équipement et ton expérience t'attendent dans une **tombe**, à l'endroit où tu es tombé. Elle ne
+disparaît jamais : prends ton temps pour aller la chercher.
+- Le chat te donne sa position, par exemple : « Ton équipement t'attend dans ta tombe : X …, Y …, Z … (Surface). »
+  (ou Nether, ou End).
+- Tu réapparais au point d'apparition du monde, ou à ton lit si tu as dormi dedans, avec une **boussole de la
+  tombe** qui la montre. La boussole disparaît quand tu arrives à moins de 15 blocs de ta tombe : regarde autour
+  de toi.
+- `/graves` ouvre la liste de tes tombes : leur position y est aussi.
+- Si une tombe occupe déjà l'endroit, la nouvelle se met juste au-dessus de la première (ou juste à côté s'il n'y a
+  pas la place, dans un tunnel par exemple). Si tu t'es noyé, ta tombe remonte à la surface de l'eau ; si tu es mort
+  en plein saut ou en l'air, elle reste là où tu es mort.
+- Les messages des tombes suivent la langue de ton jeu. La tombe ne dit pas ce qui t'a tué : c'est le message de
+  mort, dans le chat, qui le dit.
+
+## 9. Commandes utiles
 
 | Commande | Effet |
 |---|---|
-| `/brume` (ou `/carte`) | Carte de la Brume (libérer des chunks) |
-| `/lueur` | Libérer le chunk de Brume que tu regardes |
-| `/coeur` (ou `/offrande`) | Voir l'offrande en cours à distance |
-| `/quetes` | Quêtes des Gardiens et progression |
-| `/journal` | Le livre de l'histoire |
-| `/classement` (ou `/top`) | Qui a le plus contribué |
-| `/radio` (ou `/talkie`) | Talkie-walkie |
-| `/g <message>` | Message à tout le serveur |
-| `/hud` | Masquer / afficher la barre et le tableau |
+| `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
+| `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
+| `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
+| `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 10) |
+| `/graves` | Tes tombes |
 
-Lis aussi le [règlement](REGLEMENT.md), notamment la partie sur la modération du vocal.
+## 10. Le règlement et la transparence
+
+Lis le [règlement](REGLEMENT.md) avant de jouer. Ce qui est écouté ou gardé, en bref :
+- **Le vocal n'est jamais enregistré.**
+- Le chat écrit (messages privés `/msg` compris) est noté dans le **journal du serveur**, comme sur tout serveur
+  Minecraft. Seul l'admin peut lire ce journal.
+- Pour la modération, un admin peut **écouter le vocal et lire tout le chat**, même loin de toi (mode écoute,
+  `/ecoute`), messages privés compris. Ce n'est pas caché : c'est écrit dans le règlement et rappelé à chaque
+  connexion.
