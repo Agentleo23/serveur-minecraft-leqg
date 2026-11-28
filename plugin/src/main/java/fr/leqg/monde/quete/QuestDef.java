@@ -22,10 +22,28 @@ import java.util.List;
  * @param reward             récompense
  * @param adapt              quantités adaptées au nombre de joueurs actifs
  * @param insideTerritory    explorer : accepter un biome déjà présent dans la zone libérée
+ * @param needBiomes         « necessite.biomes » : la quête n'est proposée que si l'un de ces biomes est dans la
+ *                           zone libérée ou à portée de la Brume (ex. des chênes pour des pommes)
+ * @param needStructures     « necessite.structures » : idem avec une structure (ex. une mine abandonnée pour
+ *                           les araignées venimeuses, qui ne naissent que de ses cages)
  */
 public record QuestDef(String id, String giver, QuestType type, int chapterMin, int chapterMax, double weight,
                        String title, String description, String intro, String completion,
-                       List<Objective> objectives, Reward reward, boolean adapt, boolean insideTerritory) {
+                       List<Objective> objectives, Reward reward, boolean adapt, boolean insideTerritory,
+                       List<String> needBiomes, List<String> needStructures) {
+
+    /** Quête sans prérequis de biome ni de structure. */
+    public QuestDef(String id, String giver, QuestType type, int chapterMin, int chapterMax, double weight,
+                    String title, String description, String intro, String completion,
+                    List<Objective> objectives, Reward reward, boolean adapt, boolean insideTerritory) {
+        this(id, giver, type, chapterMin, chapterMax, weight, title, description, intro, completion, objectives,
+                reward, adapt, insideTerritory, List.of(), List.of());
+    }
+
+    /** true si la quête dépend de ce que l'on trouve près de la zone libérée (recherche de biome/structure). */
+    public boolean needsLocation() {
+        return type == QuestType.EXPLORER || !needBiomes.isEmpty() || !needStructures.isEmpty();
+    }
 
     /**
      * Un objectif : des cibles (types de mobs, de blocs, biomes, objets…) et une quantité.
@@ -53,6 +71,8 @@ public record QuestDef(String id, String giver, QuestType type, int chapterMin, 
 
     public QuestDef {
         objectives = List.copyOf(objectives);
+        needBiomes = needBiomes == null ? List.of() : List.copyOf(needBiomes);
+        needStructures = needStructures == null ? List.of() : List.copyOf(needStructures);
     }
 
     public boolean availableAt(int chapter) {

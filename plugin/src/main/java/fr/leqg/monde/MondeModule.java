@@ -187,16 +187,39 @@ public final class MondeModule implements Module, Listener {
         YamlConfiguration marchand = moduleConfig("marchand.yml", warn);
         YamlConfiguration coffres = moduleConfig("coffres.yml", warn);
         YamlConfiguration evenements = moduleConfig("evenements.yml", warn);
-        npcConfig = NpcConfig.parse(pnj, warn);
+        npcConfig = NpcConfig.parse(pnj, defaultsOf(pnj), warn);
         questConfig = QuestConfig.parse(quetes, warn);
+        YamlConfiguration questDefaults = defaultsOf(quetes);
+        if (questConfig.quests().isEmpty() && questDefaults != null) {
+            // fichier lisible mais aucune quête utilisable : les Gardiens n'auraient plus rien à proposer
+            QuestConfig fallback = QuestConfig.parse(questDefaults, x -> { });
+            if (!fallback.quests().isEmpty()) {
+                warn.accept("quetes.yml : aucune quête utilisable : quêtes d'origine utilisées (corrige le fichier puis /leqg reload)");
+                questConfig = fallback;
+            }
+        }
         merchantConfig = MerchantConfig.parse(marchand, warn);
-        chestConfig = ChestConfig.parse(coffres, warn);
+        YamlConfiguration merchantDefaults = defaultsOf(marchand);
+        if (merchantConfig.offers().isEmpty() && merchantDefaults != null) {
+            MerchantConfig fallback = MerchantConfig.parse(merchantDefaults, x -> { });
+            if (!fallback.offers().isEmpty()) {
+                warn.accept("marchand.yml : aucune offre utilisable : marchandises d'origine utilisées (corrige le fichier puis /leqg reload)");
+                merchantConfig = fallback;
+            }
+        }
+        chestConfig = ChestConfig.parse(coffres, defaultsOf(coffres), warn);
         nightConfig = NightConfig.parse(evenements, warn);
         pnjTexts = new Texts(pnj);
         questTexts = new Texts(quetes);
         merchantTexts = new Texts(marchand);
         chestTexts = new Texts(coffres);
         eventTexts = new Texts(evenements);
+    }
+
+    /** Valeurs d'origine (embarquées dans le jar) d'un fichier chargé, ou null (déjà les valeurs d'origine, ou absentes). */
+    private static @Nullable YamlConfiguration defaultsOf(YamlConfiguration cfg) {
+        Configuration defaults = cfg.getDefaults();
+        return defaults instanceof YamlConfiguration y && y != cfg && !y.getKeys(false).isEmpty() ? y : null;
     }
 
     /** Charge un fichier du module ; s'il est illisible ou vide, les valeurs embarquées dans le jar sont utilisées. */
@@ -311,7 +334,7 @@ public final class MondeModule implements Module, Listener {
                 if (npcs.isHealthy(id)) {
                     d.ok(name + " est à sa place au Sanctuaire");
                 } else if (!loaded) {
-                    d.info(name + " : chunk du Sanctuaire non chargé (il sera vérifié à la prochaine visite)");
+                    d.info(name + " : chunk du Sanctuaire non chargé (vérification à la prochaine visite d'un joueur)");
                 } else {
                     d.warn(name + " absent alors que le Sanctuaire est chargé (réapparition dans ≤ 5 s, sinon /leqg pnj respawn)");
                 }

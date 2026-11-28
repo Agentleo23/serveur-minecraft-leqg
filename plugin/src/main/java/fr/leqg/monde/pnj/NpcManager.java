@@ -659,7 +659,7 @@ public final class NpcManager implements Listener {
             } else if (!should) {
                 state = "absent (normal : " + absenceReason(id) + ")";
             } else {
-                state = tracked.containsKey(id) ? "chunk non chargé (il dort au Sanctuaire)" : "pas encore apparu";
+                state = tracked.containsKey(id) ? "chunk non chargé (dort au Sanctuaire)" : "pas encore apparu";
             }
             out.add(name + " [" + id + "] : " + state);
         }

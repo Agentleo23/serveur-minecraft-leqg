@@ -57,6 +57,10 @@ class ConfigFilesTest {
             "snowy_taiga", "soul_sand_valley", "sparse_jungle", "stony_peaks", "stony_shore", "sulfur_caves",
             "sunflower_plains", "swamp", "taiga", "the_end", "the_void", "warm_ocean", "warped_forest",
             "windswept_forest", "windswept_gravelly_hills", "windswept_hills", "windswept_savanna", "wooded_badlands");
+    /** Structures (registre minecraft:worldgen/structure) utilisables dans « necessite.structures ». */
+    private static final Set<String> STRUCTURES = Set.of("mineshaft", "mineshaft_mesa", "fortress", "swamp_hut",
+            "pillager_outpost", "mansion", "monument", "stronghold", "village_plains", "village_desert",
+            "village_savanna", "village_snowy", "village_taiga", "ancient_city", "trial_chambers");
     private static final Set<String> ITEM_TAGS = Set.of("coals", "small_flowers", "flowers", "wool", "logs", "planks",
             "saplings", "fishes", "arrows");
     private static final Set<String> BLOCK_TAGS = Set.of("coal_ores", "copper_ores", "diamond_ores", "emerald_ores",
@@ -115,6 +119,68 @@ class ConfigFilesTest {
     // ════════════════════════════════════════════════════════════
 
     @Test
+    void brokenChestFileFallsBackToOriginalPagesAndLoot() throws Exception {
+        YamlConfiguration broken = new YamlConfiguration();
+        broken.loadFromString("""
+                apparition:
+                  chance: 0.5
+                pages:
+                  liste: "aucune"
+                butin: [1, 2, 3]
+                """);
+        YamlConfiguration original = load("coffres.yml");
+        List<String> warnings = new ArrayList<>();
+        ChestConfig cfg = ChestConfig.parse(broken, original, warnings::add);
+        assertEquals(10, cfg.pages().size(), "les dix pages d'origine remplacent la liste cassée");
+        assertNotNull(cfg.lootFor(1), "le butin d'origine remplace la section cassée");
+        assertNotNull(cfg.lootFor(5));
+        assertEquals(0.5, cfg.spawnChance(), 1e-9, "les réglages lisibles du fichier sont gardés");
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("pages d'origine")), String.valueOf(warnings));
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("butin d'origine")), String.valueOf(warnings));
+        // sans valeurs d'origine (ou avec le fichier d'origine lui-même) : pas de repli
+        ChestConfig raw = ChestConfig.parse(broken, null, x -> { });
+        assertTrue(raw.lootFor(1) == null);
+        List<String> none = new ArrayList<>();
+        ChestConfig same = ChestConfig.parse(original, original, none::add);
+        assertEquals(10, same.pages().size());
+        assertTrue(none.isEmpty(), String.valueOf(none));
+    }
+
+    @Test
+    void questRequirementsAreParsedAndNormalized() throws Exception {
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString("""
+                quetes:
+                  avec:
+                    pnj: eclaireuse
+                    type: chasser
+                    titre: "Avec"
+                    objectifs: [{ cibles: [CAVE_SPIDER], quantite: 3 }]
+                    necessite: { biomes: [" Forest ", forest, plains], structures: [MineShaft, ""] }
+                  sans:
+                    pnj: oracle
+                    type: livrer
+                    titre: "Sans"
+                    objectifs: [{ objet: TORCH, quantite: 4 }]
+                  exploration:
+                    pnj: eclaireuse
+                    type: explorer
+                    titre: "Explo"
+                    objectifs: [{ biomes: [desert], nom: "un désert" }]
+                """);
+        List<String> warnings = new ArrayList<>();
+        QuestConfig cfg = QuestConfig.parse(y, warnings::add);
+        assertTrue(warnings.isEmpty(), String.valueOf(warnings));
+        QuestDef avec = cfg.get("avec");
+        assertEquals(List.of("forest", "plains"), avec.needBiomes(), "minuscules, sans doublon ni espace");
+        assertEquals(List.of("mineshaft"), avec.needStructures(), "entrée vide ignorée");
+        assertTrue(avec.needsLocation());
+        assertFalse(cfg.get("sans").needsLocation(), "une livraison sans prérequis ne cherche rien");
+        assertTrue(cfg.get("sans").needBiomes().isEmpty() && cfg.get("sans").needStructures().isEmpty());
+        assertTrue(cfg.get("exploration").needsLocation(), "une exploration cherche toujours son biome");
+    }
+
+    @Test
     void questsFileIsRichAndValid() {
         List<String> warnings = new ArrayList<>();
         QuestConfig cfg = QuestConfig.parse(load("quetes.yml"), warnings::add);
@@ -144,6 +210,19 @@ class ConfigFilesTest {
             assertFalse(q.description().isBlank(), ctx + " : description manquante");
             assertTrue(q.reward().lueurs() >= 1, ctx + " : une quête doit rapporter au moins une Lueur");
             assertTrue(q.reward().lueurs() <= 8, ctx + " : récompense excessive");
+            q.needBiomes().forEach(b -> assertTrue(BIOMES.contains(b), ctx + " : biome requis inconnu " + b));
+            q.needStructures().forEach(s -> assertTrue(STRUCTURES.contains(s), ctx + " : structure requise inconnue " + s));
+            // une créature qui ne naît que dans une structure (cages de mine…) : la quête doit l'exiger
+            if (q.type() == QuestType.CHASSER && q.objectives().stream()
+                    .anyMatch(o -> o.targets().size() == 1 && o.targets().get(0).equalsIgnoreCase("CAVE_SPIDER"))) {
+                assertTrue(q.needStructures().contains("mineshaft"),
+                        ctx + " : les araignées venimeuses ne naissent que dans les mines (necessite.structures)");
+            }
+            // pas de pommes sans chênes
+            if (q.type() == QuestType.LIVRER && q.objectives().stream()
+                    .anyMatch(o -> o.targets().get(0).equalsIgnoreCase("APPLE"))) {
+                assertFalse(q.needBiomes().isEmpty(), ctx + " : des pommes exigent un biome à chênes (necessite.biomes)");
+            }
             for (ItemDef d : q.reward().items()) {
                 assertItemDef(d, ctx + " (récompense)");
             }

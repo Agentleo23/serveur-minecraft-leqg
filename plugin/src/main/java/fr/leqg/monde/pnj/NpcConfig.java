@@ -70,6 +70,15 @@ public final class NpcConfig {
     }
 
     public static NpcConfig parse(ConfigurationSection root, Consumer<String> warn) {
+        return parse(root, null, warn);
+    }
+
+    /**
+     * Lit pnj.yml ; un Gardien absent du fichier (ou dont la section est cassée) reprend sa définition d'origine
+     * ({@code defaults}, le fichier du plugin) plutôt que des valeurs minimales sans dialogue.
+     */
+    public static NpcConfig parse(ConfigurationSection root, @org.jetbrains.annotations.Nullable ConfigurationSection defaults,
+                                  Consumer<String> warn) {
         Map<String, Object> s = Yaml.map(root.getConfigurationSection("reglages"));
         String type = Yaml.str(s, "type-entite", "mannequin").trim().toLowerCase(Locale.ROOT);
         if (!type.equals("mannequin") && !type.equals("villager") && !type.equals("villageois")) {
@@ -94,10 +103,13 @@ public final class NpcConfig {
                 npcs.put(key, parseNpc(key, Yaml.map(g.get(id))));
             }
         }
+        ConfigurationSection dg = defaults == null || defaults == root ? null : defaults.getConfigurationSection("gardiens");
         for (String id : IDS) {
             if (!npcs.containsKey(id)) {
-                warn.accept("pnj.yml : gardien « " + id + " » absent — valeurs minimales utilisées");
-                npcs.put(id, parseNpc(id, Map.of()));
+                Map<String, Object> original = dg == null ? Map.of() : Yaml.map(dg.get(id));
+                warn.accept("pnj.yml : gardien « " + id + " » absent — "
+                        + (original.isEmpty() ? "valeurs minimales utilisées" : "définition d'origine utilisée"));
+                npcs.put(id, parseNpc(id, original));
             }
         }
 

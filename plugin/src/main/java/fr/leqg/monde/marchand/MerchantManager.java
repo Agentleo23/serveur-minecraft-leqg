@@ -16,6 +16,7 @@ import net.kyori.adventure.sound.Sound;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -250,6 +251,15 @@ public final class MerchantManager implements Listener {
             plugin.msg().send(p, texts.get("textes.absent", "<gray>Orvin n'est pas au Sanctuaire en ce moment. Il passe certains matins, à l'aube."));
             return;
         }
+        // l'option « Échanger » du chat reste cliquable quelques minutes : on n'achète pas à distance
+        Entity orvin = module.npcs().entity(NpcConfig.MARCHAND);
+        double max = Math.max(4, module.npcConfig().giveDistance());
+        if (orvin == null || !orvin.getWorld().equals(p.getWorld())
+                || orvin.getLocation().distanceSquared(p.getLocation()) > max * max) {
+            plugin.msg().send(p, texts.get("textes.trop-loin",
+                    "<gray>Approche-toi d'Orvin pour voir ses marchandises : il est au Sanctuaire jusqu'au crépuscule."));
+            return;
+        }
         Consumer<String> warn = msg -> plugin.debug().problem("monde", "marchand.yml : " + msg);
         List<MerchantRecipe> recipes = new ArrayList<>();
         List<String> ids = new ArrayList<>();
@@ -381,7 +391,8 @@ public final class MerchantManager implements Listener {
         List<String> out = new ArrayList<>();
         out.add("Orvin : " + (present ? "au Sanctuaire (arrivé le jour " + arrivalDay + ")" : "en voyage")
                 + (firstVisitDue ? " — première visite promise" : "")
-                + (lastVisitDay == Long.MIN_VALUE ? " — jamais venu" : " — dernière visite : jour " + lastVisitDay));
+                + (lastVisitDay == Long.MIN_VALUE ? (present ? " — sa première visite" : " — jamais venu")
+                : " — visite précédente : jour " + lastVisitDay));
         if (present) {
             for (Map.Entry<String, Integer> e : stockUsed.entrySet()) {
                 OfferDef def = config.offer(e.getKey());
