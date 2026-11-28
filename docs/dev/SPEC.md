@@ -251,7 +251,8 @@ Fichiers : `progression/**`, `src/main/resources/chapitres.yml`, tests `src/test
    l'End : joueurs connectés ; sans eux, aucun nom, sans ligne « Héros de Valbrume », Hall « Valbrume est libérée de
    la Brume », réponse et console « personne n'a fait d'offrande et aucun joueur n'est en jeu (les spectateurs ne
    comptent pas) », récit `victoire.messages-sans-heros` de `chapitres.yml` (ou `victoire.messages` s'il est absent
-   ou vide), où Elya ne parle pas de noms gravés). Un spectateur ne compte jamais : ni dans l'End (ni gravé, ni gerbe
+   ou vide), où Elya ne parle pas de noms gravés ; l'accueil d'après la victoire et l'épilogue du journal n'en parlent
+   pas non plus). Un spectateur ne compte jamais : ni dans l'End (ni gravé, ni gerbe
    de fusées, ni retour attendu pour le feu d'artifice du Sanctuaire), ni parmi les connectés ; celui qui a fait des
    offrandes reste un héros. `state.setHeroes`, `state.setVictory(true)`, `brume().setEnabled(false)`,
    `VictoryEvent`, titres, feux d'artifice au Sanctuaire pour les joueurs présents, Hall des héros (`TextDisplay` au

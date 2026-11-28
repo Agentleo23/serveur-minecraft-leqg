@@ -2218,8 +2218,11 @@ public final class ProgressionModule implements Module {
      * @param introTold    le récit de l'Éveil va suivre (il dit déjà comment commencer)
      * @param hero         son nom est gravé au Hall des héros
      * @param resetPending « leqg reset confirmer » attend le redémarrage : plus d'offrande à montrer
+     * @param noHeroes     la victoire n'a gravé aucun nom au Hall (victoire simulée sans offrande ni joueur en jeu) :
+     *                     l'accueil ne parle pas des noms des héros
      */
-    static Welcome welcome(boolean first, boolean introTold, boolean victory, boolean hero, boolean resetPending) {
+    static Welcome welcome(boolean first, boolean introTold, boolean victory, boolean hero, boolean resetPending,
+                           boolean noHeroes) {
         if (resetPending) {
             return new Welcome(List.of(first
                     ? "<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! " + RESET_WELCOME
@@ -2230,11 +2233,13 @@ public final class ProgressionModule implements Module {
                 // plus d'offrande ni de carte à expliquer : la Brume est partie
                 return new Welcome(List.of("<light_purple>✦</light_purple> Bienvenue au Sanctuaire, <white><name></white> ! "
                         + "<gray>La Brume s'est dissipée : <gold>Valbrume est libérée</gold>, et le monde entier est à toi."
-                        + " Les noms de ses héros sont gravés au Sanctuaire, et <yellow>/journal</yellow> raconte toute"
-                        + " l'histoire."), false);
+                        + (noHeroes ? " <yellow>/journal</yellow> raconte toute l'histoire."
+                        : " Les noms de ses héros sont gravés au Sanctuaire, et <yellow>/journal</yellow> raconte toute"
+                        + " l'histoire.")), false);
             }
             return new Welcome(List.of(hero
                     ? "<gold>✦ Valbrume est libérée !</gold> <gray>Ton nom brille au Hall des héros, au Sanctuaire."
+                    : noHeroes ? "<gold>✦ Valbrume est libérée !</gold> <gray>Le monde entier est à toi !"
                     : "<gold>✦ Valbrume est libérée !</gold> <gray>Les noms de ses héros brillent au Sanctuaire. Le monde"
                     + " entier est à toi !"), false);
         }
@@ -2288,7 +2293,7 @@ public final class ProgressionModule implements Module {
             }
             // choisi maintenant : une victoire, une remise à zéro ou un autre chapitre a pu passer depuis la connexion
             Welcome w = welcome(first, intro && stageStill(joinStage), plugin.state().isVictory(),
-                    plugin.state().getHeroes().contains(p.getName()), resetPending());
+                    plugin.state().getHeroes().contains(p.getName()), resetPending(), plugin.state().getHeroes().isEmpty());
             for (String line : w.lines()) {
                 plugin.msg().send(p, line, Msg.p("name", p.getName()));
             }
@@ -2311,6 +2316,13 @@ public final class ProgressionModule implements Module {
     static final String RESET_JOURNAL_PAGE = "<dark_purple><bold>Journal des\nÉveillés</bold></dark_purple>\n\n"
             + "<black>Partie remise à zéro.</black>\n\n<dark_gray>Une toute nouvelle aventure commence au redémarrage du"
             + " serveur.</dark_gray>\n\n<gray><i>Tenu par Elya l'Oracle</i></gray>";
+
+    /** Dernière page du journal après la victoire ; sans aucun nom gravé, elle ne parle pas des noms des héros. */
+    static String epilogue(boolean noHeroes) {
+        return "<gold><bold>Épilogue</bold></gold>\n\nL'Ombre Ailée est tombée. La Brume s'est retirée de Valbrume, "
+                + "et les rivières chantent de nouveau.\n\n" + (noHeroes ? "" : "Les noms des héros sont gravés au Sanctuaire.\n\n")
+                + "<dark_purple>Merci, Éveillés.</dark_purple>";
+    }
 
     /** Ouvre le journal (livre) : pages des chapitres atteints. */
     void openJournal(Player p) {
@@ -2336,8 +2348,7 @@ public final class ProgressionModule implements Module {
             }
         }
         if (st.isVictory()) {
-            pages.add(Msg.mm("<gold><bold>Épilogue</bold></gold>\n\nL'Ombre Ailée est tombée. La Brume s'est retirée de Valbrume, "
-                    + "et les rivières chantent de nouveau.\n\nLes noms des héros sont gravés au Sanctuaire.\n\n<dark_purple>Merci, Éveillés.</dark_purple>"));
+            pages.add(Msg.mm(epilogue(st.getHeroes().isEmpty())));
         }
         p.openBook(Book.book(Component.text("Journal des Éveillés"), Component.text("Elya l'Oracle"), pages));
         p.playSound(p, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1f);
