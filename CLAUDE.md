@@ -58,9 +58,14 @@ Hall des héros). Nether et End ouverts dès le début, comme en vanilla.
 - Plugins : **Chunky** 1.5.66 (pré-génération du monde), **squaremap** 1.4.4 pour Paper 26.3 (carte web, sur un
   2e port dédié Minestrator).
 - **Choix du propriétaire** : **PvP activé** (défaut vanilla), **Phantoms gardés** (ne pas toucher `doInsomnia`),
-  **carte web : oui**. Après le premier soir (28/11) : **vocal à 16 blocs, chuchotement à 4 blocs** (Simple Voice
-  Chat : `max_voice_distance=16.0`, `whisper_distance=4.0` ; le chat écrit reste à 48 blocs) et **talkie-walkie très
-  simple, utilisable dès le début** : 1 bâton posé sur 1 planche de n'importe quel bois (grille 2×2) → version 2.0.1.
+  **carte web : oui**. Après le premier soir (28/11) : **vocal à 25 blocs, chuchotement à 4 blocs** (Simple Voice
+  Chat : `max_voice_distance=25.0`, `whisper_distance=4.0` ; d'abord demandé 16, puis 25 ; le chat écrit reste à
+  48 blocs) et **talkie-walkie très simple, utilisable dès le début** : 1 bâton posé sur 1 planche de n'importe quel
+  bois (grille 2×2) → version 2.0.1. Ensuite (2.1.0) : **un vrai talkie-walkie en 3D** (pack de ressources LEQG
+  proposé à la connexion, repli sur le cristal d'écho si refusé) et **des sons de vraie radio** (plus de « ding ding »
+  de note_block : clic à l'appui, grésillement « kshhh » au début et à la fin des messages, joué dans le vocal).
+  Les progrès (advancements) : le propriétaire dit ne pas les voir chez lui (gamerule `show_advancement_messages`
+  vraie), non reproduit sur le banc (fenêtre, chat et menu L corrects) ; il a demandé de laisser tomber.
 
 Travail lancé (session du 28/11/2026) : un workflow construit deux branches **locales** `leqg11/survie` (plugin) et
 `leqg11/monde` (datapacks, Chunky, squaremap, `server/pack`, `build-pack.sh`), chacune contre-vérifiée puis réparée
