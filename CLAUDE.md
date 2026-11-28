@@ -1,0 +1,179 @@
+# CLAUDE.md — reprendre le projet LEQG
+
+Ce fichier est lu automatiquement par Claude Code au début de chaque session. Il dit **ce qu'est le projet, ce que
+le propriétaire a décidé, où on en est et comment travailler**. Mets-le à jour à chaque étape importante (section
+« Journal » en bas) : le propriétaire peut changer de session à tout moment, et la session suivante ne sait que ce qui
+est écrit ici et dans le dépôt.
+
+---
+
+## 1. Le projet en bref
+
+- **Pour qui** : une communauté Discord française, **LEQG** (prononcé « le QG » : le serveur est leur QG), 5 à 6 amis.
+  Le propriétaire n'est **pas développeur** : il suit des guides pas à pas, en français, et veut que tout marche du
+  premier coup (« teste tout »). Il écrit vite, souvent depuis son téléphone : réponds-lui en français, simplement,
+  et préviens-le quand quelque chose est fini.
+- **Quoi** : un serveur **Minecraft Java 26.3**, Paper 26.3 (dernier build ; testé 263 et 264), Java 25, avec notre
+  plugin **LEQG** (`plugin/`), Simple Voice Chat **2.6.27** (vocal de proximité) et GravesX **2026.4.9.3** (tombes).
+  Les joueurs installent le pack `dist/LEQG-client.mrpack` (Minecraft 26.3 + Fabric + Simple Voice Chat) : aucun autre
+  mod.
+- **Hébergement choisi** : **Minestrator**, offre **MyBox 8** (8 Go, ≈ 13,99 €/mois, abonnement mensuel qui se
+  renouvelle tout seul). Le propriétaire installe tout à la main dans le panneau web (onglets Console, Fichiers,
+  Versions, Accès avec ports dédiés, Sauvegardes/SmartBackup, Paramètres). Guide : `docs/DEPLOIEMENT-MINESTRATOR.md`.
+  Un guide Jelastic (Docker, image itzg) existe aussi (`docs/DEPLOIEMENT-JELASTIC.md`), en alternative.
+- **Éditions** :
+  - **« La Brume »** (histoire, chunks à débloquer par des offrandes, chapitres, PNJ, quêtes) : **abandonnée** le
+    28/11/2026 par le propriétaire (« c'est stylé, mais moins marrant entre potes »). Archivée dans l'historique git :
+    commit **`7af751c`** (dernier état complet et vérifié de La Brume, pack `dist/leqg-server-pack.zip` SHA-1
+    `cebaa10b…` publié au commit `19f5ccd`).
+  - **« LEQG — Survie »** (en cours, voir § 2) : une survie normale et simple, dans un monde plus beau et plein de
+    choses à explorer, avec les outils du QG.
+
+## 2. Feuille de route (décidée avec le propriétaire le 28/11/2026)
+
+### Phase 1 — LEQG Survie (EN COURS)
+**On garde** : le chat écrit de proximité (`!` ou `/g` pour tout le monde, filtre d'insultes, mute), le vocal de
+proximité Simple Voice Chat et le **talkie-walkie** (radio, fréquences), **tout le système admin** (mode écoute
+`/ecoute` annoncé aux joueurs, modération, `leqg diag/info/reload/save/debug`, sauvegarde auto, mode sécurité,
+mise à jour automatique des fichiers de réglages, message d'au revoir en français, ligne du pack), les tombes,
+l'identité LEQG (nom, icône, MOTD, textes en français).
+
+**On enlève** : toute l'histoire (modules `progression`, `brume`, `monde` du plugin : Cœur, offrandes, Lueurs,
+chapitres, Sanctuaire, Brume, Gardiens/PNJ, quêtes, marchand, Coffres de Brume, Pages d'Aldric, Nuits de Brume,
+Hall des héros). Nether et End ouverts dès le début, comme en vanilla.
+
+**On ajoute** :
+- Module plugin **`survie`** : tableau à droite par joueur (coordonnées, direction en français, biome — nom traduit
+  pour les biomes vanilla, nom lisible pour ceux des datapacks —, numéro du jour, joueurs en ligne), `/hud` pour le
+  masquer (mémorisé), en-tête/pied de la liste des joueurs (Tab) aux couleurs LEQG, message de bienvenue (premier
+  passage + « bon retour »), règle `playersSleepingPercentage` à 33 %. Version du plugin : **2.0.0**.
+- Datapacks de génération (côté serveur, clients vanilla OK), à mettre dans `world/datapacks/` **avant la création
+  du monde** : Terralith 2.6.5+26.3, Tectonic 3.0.29 (datapack 26.3), Dungeons and Taverns 6.2.0, Structory
+  1.3.18+26.3, Towns and Towers 26.3-datapack, Nullscape 2.0.1+26.3. (Incendium, Nether, n'existe qu'en alpha pour
+  26.3 : volontairement pas inclus.)
+- Plugins : **Chunky** 1.5.66 (pré-génération du monde), **squaremap** 1.4.4 pour Paper 26.3 (carte web, sur un
+  2e port dédié Minestrator).
+- **Choix du propriétaire** : **PvP activé** (défaut vanilla), **Phantoms gardés** (ne pas toucher `doInsomnia`),
+  **carte web : oui**.
+
+Travail lancé (session du 28/11/2026) : un workflow construit deux branches **locales** `leqg11/survie` (plugin) et
+`leqg11/monde` (datapacks, Chunky, squaremap, `server/pack`, `build-pack.sh`), chacune contre-vérifiée puis réparée
+si besoin. **Les branches locales et les worktrees disparaissent si le conteneur est recyclé** : seule la branche
+poussée (§ 4) survit. Si tu reprends et que ces branches n'existent pas, refais la phase 1 à partir de ce plan.
+Ensuite : fusionner, réécrire les docs utilisateur (guide Minestrator : monde neuf, datapacks, Chunky, squaremap ;
+`ADMIN.md`, `GUIDE-JOUEUR.md`, `README.md`, `CONCEPT.md`, page de présentation), vérifier à la lettre sur un serveur
+qui imite Minestrator avec un vrai client, reconstruire et publier le pack, prévenir le propriétaire.
+
+### Phase 2 — mini-jeux (APRÈS la phase 1, en arrière-plan)
+Demande du propriétaire : une commande (du genre `/qg minijeux`) emmène le joueur dans **un autre monde du même
+serveur** avec plein de **petits mini-jeux connus** (Build Battle, BedWars, et d'autres classiques type Hypixel),
+**entre amis**, puis le ramène en survie. Exigence absolue : **ne jamais interférer avec la survie en cours**.
+- Avant de partir : sauvegarder **sur disque** tout l'état de survie du joueur (inventaire, armure, main secondaire,
+  **coffre de l'Ender** — partagé entre mondes en vanilla —, XP, vie, faim, saturation, effets, position, mode de
+  jeu, feu/chute…) ; au retour, tout restaurer à l'identique ; même après une **déconnexion ou un plantage** pendant
+  un mini-jeu, le joueur revient en survie avec ses affaires.
+- Dans les mini-jeux : pas de tombes GravesX, pas de progrès (advancements) de survie (Paper :
+  `PlayerAdvancementCriterionGrantEvent` annulable), pas d'objets de survie qui passent d'un monde à l'autre.
+- Chaque mini-jeu testé à fond (bots + vrai client), puis livré par une **simple mise à jour du plugin**, sans
+  toucher au monde de survie. Le propriétaire installe la mise à jour lui-même (remplacer `LEQG.jar`, guide § 12).
+
+## 3. Règles de travail
+
+- **Tout tester avant de livrer** : tests unitaires, puis banc en jeu (bots), puis un vrai client 26.3 quand un
+  affichage est en jeu ; pour une procédure d'installation, la rejouer **à la lettre**. Ne jamais publier un pack non
+  vérifié : le propriétaire l'installe tel quel.
+- Textes joueurs/admin **en français**, naturels, accords corrects (jamais « (s) » : `TextUtil.count/plural`),
+  tutoiement, style MiniMessage existant.
+- Transparence : le **vocal n'est jamais enregistré** ; le chat écrit reste dans le journal du serveur ; le mode écoute
+  de l'admin est annoncé aux joueurs. Ne jamais changer ça sans le dire au propriétaire.
+- Git : travailler et pousser **uniquement** sur la branche `claude/peaceful-wright-kgx9pd` (c'est aussi la branche
+  par défaut du dépôt public `Agentleo23/serveur-minecraft-leqg`) ; `git push -u origin claude/peaceful-wright-kgx9pd`,
+  réessayer jusqu'à 4 fois en cas d'erreur réseau. **Pas de pull request** sauf demande. Pas de secrets dans le dépôt.
+  Ne jamais mettre de nom ou d'identifiant de modèle dans le code, les docs ou les commits. Messages de commit en
+  français, terminés par les deux lignes d'attribution demandées par la session.
+- Ne jamais partager l'adresse e-mail du propriétaire avec un service extérieur.
+- Le dépôt doit rester **public** : les guides donnent des liens de téléchargement « raw » vers `HEAD`.
+
+## 4. Carte du dépôt
+
+| Chemin | Contenu |
+|---|---|
+| `plugin/` | Plugin Paper LEQG (Java 25, Maven). `fr.leqg.core` (commandes admin, diag, fichiers de réglages, état `data.yml`, mode sécurité), `fr.leqg.social` (chat de proximité, filtre, mute, écoute ; `social.voice` : Simple Voice Chat, talkie-walkie). Avant la phase 1 : aussi `progression`, `brume`, `monde` (histoire). |
+| `server/pack/` | Ce que le pack serveur ajoute au serveur : réglages GravesX (`aa-leqg.yml`, français), Simple Voice Chat, icône, scripts de sauvegarde Docker. |
+| `server/leqg.env`, `server/docker-compose.yml` | Hébergement Docker/Jelastic (image `itzg/minecraft-server:2026.11.1-java25`). |
+| `scripts/` | `build-pack.sh` (construit `dist/leqg-server-pack.zip`, avec la ligne « Pack construit le … depuis le commit … »), `build-mrpack.py` (pack joueur), `compare-packs.py`, `check-config.py`, tests Python (`scripts/tests`). |
+| `dist/` | Ce que l'on télécharge : `leqg-server-pack.zip` (serveur) et `LEQG-client.mrpack` (joueurs). |
+| `tools/dev/` | Banc de test : `start-test-server.sh`, `stop-test-server.sh`, `rcon.py`, bots mineflayer `tools/dev/bot/*.js`. |
+| `docs/` | `DEPLOIEMENT-MINESTRATOR.md` (guide d'installation choisi), `DEPLOIEMENT-JELASTIC.md`, `ADMIN.md` (guide de l'admin), `GUIDE-JOUEUR.md`, `CONCEPT.md`, `REGLEMENT.md`, `dev/SPEC.md`, `dev/TESTING.md` (tout le banc de test, en détail). |
+
+## 5. Construire, tester, publier
+
+**Construire et tests hors jeu**
+```bash
+export JAVA_HOME=/opt/jdk25 PATH=/opt/jdk25/bin:$PATH
+cd plugin && mvn -q -o package            # plugin + tests JUnit (sans -o la première fois sur une machine neuve)
+python3 -m unittest discover -s scripts/tests
+python3 scripts/check-config.py
+```
+
+**Banc de test** (détails : `docs/dev/TESTING.md`). Les caches de la session précédente étaient dans le dossier
+temporaire de la session et **n'existent plus** dans une nouvelle session : recrée un dossier `LEQG_TEST_CACHE` avec
+- `paper.jar` : Paper 26.3, par exemple le build 264 (`curl -s https://fill.papermc.io/v3/projects/paper/versions/26.3/builds/264`
+  → `downloads["server:default"].url`, vérifier le SHA-256 donné) ;
+- `plugins/` : `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` (liens Modrinth exacts dans
+  `docs/DEPLOIEMENT-MINESTRATOR.md`) ;
+- `testplugins/` : ViaVersion et ViaBackwards compatibles 26.3 (pour les bots, qui parlent le protocole 1.20.4) ;
+- `libraries/` et `mojang-cache/` : facultatifs (copiés d'un premier démarrage pour aller plus vite).
+
+Puis `cd tools/dev/bot && npm install`, et :
+```bash
+LEQG_TEST_CACHE=<cache> tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-*.jar --fresh --prod
+python3 tools/dev/rcon.py --port 25781 --password test "leqg diag"
+tools/dev/stop-test-server.sh <dossier>
+```
+Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.md`, « Avec un vrai client ».
+
+**Publier une nouvelle version** (le propriétaire installe ce qui est publié) :
+1. tout commiter (sinon la ligne du pack dit « modifications non commitées ») ;
+2. `bash scripts/build-pack.sh` (construit le plugin, ses tests et `dist/leqg-server-pack.zip`) ;
+3. commiter le zip (« Pack serveur reconstruit … »), pousser ;
+4. vérifier que GitHub le sert (cache ≈ 5 min) :
+   `curl -sL https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip | sha1sum` ;
+5. dire au propriétaire quoi faire sur Minestrator (en général : arrêter le serveur, remplacer `plugins/LEQG.jar`
+   et `leqg-pack.txt`, redémarrer : guide § 12). Sur Minestrator, rien ne se met à jour tout seul.
+
+## 6. Pièges connus (appris à la dure)
+
+- Paper 26.3 : **ajouter ou retirer une recette** (RecipeManager add/remove) relit les progrès (advancements) de tous
+  les joueurs connectés depuis le disque → perte des progrès récents. Le plugin ne touche à la recette du talkie
+  qu'au démarrage, et au `leqg reload` seulement si elle a changé (joueurs sauvegardés d'abord).
+- Un kick à l'arrêt n'appelle pas les gestionnaires de déconnexion avant « Saving players ».
+- Les fichiers de réglages `plugins/LEQG/*.yml` modifiés par l'admin ne sont **jamais** remplacés ; ceux qu'il n'a pas
+  touchés sont mis à jour au démarrage (copie dans `anciens/`, modèle dans `modeles/`, suivi dans
+  `suivi-des-modeles.txt`). Seul `ConfigUpdates` écrit ces fichiers.
+- Datapacks de génération : à installer **avant** la création du monde (ils n'agissent que sur les nouveaux chunks).
+- Paper 26.3 crée seulement `world/` (Nether et End dans `world/dimensions/`).
+- Console des panneaux d'hébergement sans UTF-8 : accents et symboles (✔ ✘ ⚠ — …) deviennent « ? » ;
+  `logs/latest.log` reste correct.
+- Simple Voice Chat a besoin de son propre port UDP : sur Minestrator, un **port dédié** (onglet Accès) dans
+  `plugins/voicechat/voicechat-server.properties` (`port=`) ; le vocal se connecte ensuite tout seul.
+- Message de Paper pour un joueur non inscrit : « You are not whitelisted on this server! ». Un op entre même sans
+  être dans la liste blanche.
+- Bots mineflayer : ils ne lisent pas le tableau latéral (scoreboard) ; pour un affichage, utiliser le vrai client.
+
+## 7. Liens utiles
+
+- Guide d'installation Minestrator :
+  <https://github.com/Agentleo23/serveur-minecraft-leqg/blob/claude/peaceful-wright-kgx9pd/docs/DEPLOIEMENT-MINESTRATOR.md>
+- Page de présentation pour les amis (artifact du propriétaire, partagée par lien ; à republier quand le concept
+  change) : <https://claude.ai/artifact/MytyYWJGUxznMU47JW6BDa>. Il existe une copie privée en double
+  (`https://claude.ai/artifact/FVgSrw3ut4gcUPqPJDDkYL`) : ne la supprimer que si le propriétaire le demande.
+
+## 8. Journal (le plus récent en haut)
+
+- **28/11/2026** — Le propriétaire abandonne l'histoire « La Brume » (archivée au commit `7af751c`) pour
+  « LEQG — Survie », avec ses choix : PvP oui, Phantoms oui, carte web oui. Phase 1 lancée (branches locales
+  `leqg11/survie` et `leqg11/monde`). Phase 2 (mini-jeux, isolation totale de la survie) prévue juste après.
+  Hébergement : Minestrator MyBox 8 (guide écrit et testé à la lettre pour La Brume ; à adapter à la Survie).
+- **28/11/2026** (plus tôt) — La Brume terminée et vérifiée : 438 tests JUnit, 65 tests de scripts, 39 contrôles de
+  configuration, répétition Docker avec l'image réelle, vrai client ; pack `cebaa10b…` publié.
