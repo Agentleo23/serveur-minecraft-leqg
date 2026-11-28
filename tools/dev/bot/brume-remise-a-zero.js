@@ -210,11 +210,14 @@ async function apres () {
 (async () => {
   bot = createBot(NAME);
   await waitSpawn(bot);
-  rcon(`gamemode survival ${NAME}`, `effect give ${NAME} minecraft:resistance infinite 255 true`,
+  // pas de monstres pendant le test : la nuit, les flèches d'un squelette repoussaient le bot hors du portail avant
+  // les 4 s du passage, et le message « pas encore assez fort » n'arrivait pas
+  rcon('difficulty peaceful', `gamemode survival ${NAME}`, `effect give ${NAME} minecraft:resistance infinite 255 true`,
     `effect give ${NAME} minecraft:saturation infinite 255 true`, `effect give ${NAME} minecraft:fire_resistance infinite 255 true`,
     `clear ${NAME}`);
   await sleep(3000);
   if (phase === 'avant') await avant(); else await apres();
+  rcon('difficulty normal');
   bot.quit();
   await sleep(500);
   process.exit(summary() ? 1 : 0);

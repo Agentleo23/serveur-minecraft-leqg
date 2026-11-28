@@ -173,7 +173,7 @@ function lastMsgs (bot, n = 6) {
 
   const back = createBot(ABSENT);
   await waitSpawn(back);
-  await sleep(4500);
+  await sleep(7500); // ce qui a été mis de côté arrive 5 s après la connexion, après la transparence et l'accueil
   check('l\'absent reçoit ses récompenses à son retour', back.inbox.some((x) => /Pendant ton absence/.test(x)), back.inbox.slice(-5).join(' ⏎ '));
   back.quit();
 

@@ -10,7 +10,8 @@
 // Étapes : 1) refus par la liste blanche  2) /whitelist add via RCON puis connexion
 //          3) message Simple Voice Chat traduit (bot sans le mod)  4) mort tué par un squelette (« damage … by »)
 //          → tombe GravesX avec messages en français (client en fr_fr), sans « Tu as péri » ni nom de monstre
-//          en anglais (« Skeleton »)  5) menu /graves en français
+//          en anglais (« Skeleton ») ; le bot réapparaît lui-même 6 s plus tard (comme un vrai joueur), et reçoit la
+//          boussole de sa tombe  5) menu /graves en français
 //          6) hologramme de la tombe, lu par le bot ET par RCON (« Tombe : <pseudo> », « Ne disparaît jamais »,
 //          plus de « Cause : … » ni de « ✘ »)
 //          7) le bot ouvre sa tombe (titre « Tombe : <pseudo> », avis de décès signé « Valbrume », sans cause)
@@ -76,7 +77,9 @@ function rcon(cmds) {
 }
 
 function connect() {
-  return mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: NAME, version: '1.20.4', auth: 'offline' });
+  // respawn: false : le bot réapparaît lui-même, un instant après sa mort, comme un vrai joueur (voir l'étape 4)
+  return mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: NAME, version: '1.20.4', auth: 'offline',
+    respawn: false });
 }
 
 // Texte d'un objet (nom + lore) tel que lu par mineflayer.
@@ -160,6 +163,12 @@ async function main() {
   const dmg = await rcon([`damage ${NAME} 100 minecraft:mob_attack by @e[type=minecraft:skeleton,tag=leqg_test_tueur,limit=1]`]);
   await sleep(6000);
   await rcon(['kill @e[type=minecraft:skeleton,tag=leqg_test_tueur]']);
+  // Réapparition après l'écran de mort, comme un vrai joueur : GravesX ne donne la boussole qu'à une réapparition
+  // qui suit la pose de la tombe (la réapparition immédiate de mineflayer la manquait parfois).
+  const respawned = new Promise((resolve) => { bot.once('respawn', resolve); bot.once('spawn', resolve); });
+  bot.respawn();
+  await Promise.race([respawned, sleep(5000)]);
+  await sleep(1000);
   const after = messages.slice(before2).join(' || ');
   // les lignes de GravesX commencent par son préfixe « ☠ » (le message de mort de Minecraft, lui, est traduit par
   // le jeu de chaque joueur : mineflayer l'écrit en anglais, on ne le regarde pas)
