@@ -261,7 +261,12 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
    `bot.activateItem()`, sinon l'objet part dans l'ancienne direction.
 5. **Vrai vocal testable** : `voice-e2e.js` + `svc-client.js` (faux client Simple Voice Chat scriptable). Construire les
    outils avec `tools/dev/bot/voice-e2e/build.sh <dossier>` (OpusTool + `LeqgTestHooks.jar`, à copier dans
-   `<dossier-serveur>/plugins/` : il ajoute `/testspy` et `/testmute`, pour le banc uniquement).
+   `<dossier-serveur>/plugins/` : il ajoute `/testspy` et `/testmute`, pour le banc uniquement), puis les trames de
+   test : `java -cp <voicechat-bukkit-2.6.27.jar>:<dossier>/opus OpusTool gen <dossier-de-travail>/tone.opus 100`
+   (le fichier que lisent `voice-e2e.js`, `social-e2e.js` et `noyau-barres.js`). `voice-e2e.js` rend son admin op :
+   le module chat coupe l'écoute de qui n'a pas la permission `leqg.ecoute`. Sa vérification « un paquet vide de fin
+   de flux » donne la plus longue pause d'envoi du bot : au-delà de 350 ms (`fin-transmission-ms`), la transmission
+   est coupée en deux par le serveur, comme prévu ; machine trop chargée, relancer.
 6. **Montures et élytres** : un cheval se pilote en envoyant soi-même des paquets `vehicle_move` ; `bot.elytraFly()`
    avec des fusées donne un vrai vol plané (réessayer s'il ne démarre pas). Voir `brume-montures.js`.
 7. **Bruit « explosion »** : ViaBackwards transforme la poussée de vitesse (repoussée de la Brume) en paquet
