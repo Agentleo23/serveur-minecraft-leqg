@@ -6,28 +6,141 @@
 |---|---|
 | `start-test-server.sh <dossier> <port> <port-rcon> <LEQG.jar> [options]` | Lance un serveur Paper 26.3 jetable (offline, RCON mot de passe `test`, vocal UDP = port+1000) en arrière-plan, attend « Done ». Log : `<dossier>/server.log`. Options : `--fresh` (monde neuf), `--no-via` (sans ViaVersion : pas de bots), `--sans-voicechat`, `--sans-gravesx` (tester l'absence d'un plugin tiers), `--prod` (production : distances de vue/simulation 8/6 au lieu de 6/4, **et** réglages des plugins du server pack `server/pack/plugins` — GravesX en français, Simple Voice Chat — copiés s'ils manquent, donc aussi juste après `--fresh`, qui efface le dossier). Variable `LEQG_TEST_XMX` (défaut `2G`) : mémoire Java, `4G` comme en production. |
 | `stop-test-server.sh <dossier> <port-rcon>` | Arrête proprement le serveur (`stop` par RCON, sinon kill). |
-| `rcon.py --port <port-rcon> [--raw] "cmd1" "cmd2"...` | Exécute des commandes console et affiche les réponses complètes (ex. `leqg info`, `leqg diag` : une longue réponse arrive en plusieurs paquets de 4 Ko). Par défaut les codes `§` sont retirés ; `--raw` montre la réponse exacte du serveur (doit être du texte brut). Le vrai `rcon-cli` de l'image itzg (`image-fs/usr-local-bin/rcon-cli` dans le scratchpad, si présent) transforme les `§` en couleurs ANSI : c'est ce que voit l'admin. |
-| `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> <n>` | Boucle « démarrer → modifier l'état en continu → `kill -9` au hasard » puis vérifie que `data.yml` et `data.yml.bak` restent lisibles. |
+| `rcon.py --port <port-rcon> [--password <mdp>] [--host <hôte>] [--raw] "cmd1" "cmd2"...` | Exécute des commandes console et affiche les réponses complètes (ex. `leqg info`, `leqg diag` : une longue réponse arrive en plusieurs paquets de 4 Ko). Par défaut : port 25575, mot de passe `test` (celui du banc), codes `§` retirés ; `--raw` montre la réponse exacte du serveur (doit être du texte brut). Mot de passe refusé : « mot de passe RCON refusé » et code de sortie 2 ; serveur injoignable ou qui démarre encore : code 1. Le vrai `rcon-cli` de l'image itzg (`image-fs/usr-local-bin/rcon-cli` dans le scratchpad, si présent) transforme les `§` en couleurs ANSI : c'est ce que voit l'admin. |
+| `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> [n=5]` | Boucle « démarrer → modifier l'état en continu → `kill -9` au hasard » (n fois) puis vérifie que `data.yml` et `data.yml.bak` restent lisibles et que la partie se recharge. |
 | `robustesse-config.py <dossier>/plugins/LEQG <sauver\|syntaxe\|types\|supprimer\|restaurer>` | Abîme volontairement les 10 fichiers YAML (erreur de syntaxe, mauvais types / hors limites, suppression) pour vérifier les avertissements et les valeurs par défaut. |
-| `bot/` (mineflayer) | Bots joueurs scriptables. `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). |
+| `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
+| `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/monde-testplugin/build.sh <dossier-plugins>` (plugin de test `/mtest`, voir `monde-test.js`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
 
-Scénarios de bots existants : `coeur.js` (menu du Cœur, dépôts), `brume-test.js` + `brume-lib.js` (frontière, perles,
-portails, carte, `/lueur`), `monde-test.js` (PNJ, quêtes, coffres), `chat-test.js` (proximité, global, écoute, filtre,
-mute), `voice-radio.js` (talkie-walkie), `voice-e2e.js` + `svc-client.js` (vrai vocal, voir plus bas),
-`robustesse-jeu.js` (`jouer` : 3 bots modifient tout l'état ; `charge <minutes>` : 6 bots près de la frontière et du
-Sanctuaire ; `rester <s> [deposer]` : un bot garde le Sanctuaire chargé).
-`noyau-barres.js <x-bord-est> <z> <y-sol> <trames.opus>` (priorité des barres d'action : un admin en `/ecoute` marche
-dans la Brume pendant qu'un faux client vocal parle ; mesure les délais en ms).
-`progression-boucle.js` (boucle du chapitre 1 : dépôt avec objets gardés, relance, offrande remplie, carte, rite,
-récompenses hors ligne, refuge, victoire), `progression-reset.js avant|apres` (remise à zéro et reconstruction sur
-place), `progression-carte.js`, `progression-donnees.js`.
-`brume-portails.js` (aller-retour au Nether par son propre portail, portail dévié ; `SERVER_LOG=<dossier>/server.log`
-pour le scénario b), `brume-montures.js` (cheval piloté, cheval lancé, wagonnet, élytres contre la Brume).
-`brume-test.js` prépare tout seul son îlot de test (3 × 3 chunks en 5, -7) et le chapitre voulu, puis remet tout en
-place : aucun prérequis.
-`monde-narration.js <port> <rcon> <sortie> [2 3 4 5 victoire annuler rite !commande…]` (chat horodaté des grands
-moments, avec couleurs `{#rrggbb,b}`), `monde-gardiens.js <port> <rcon> <x> <y> <z> <sortie>` (Elya, Sila, boutique
-d'Orvin, `/quetes`).
+Scénarios de bots existants (dans `tools/dev/bot/`, lancés avec `node`). Ceux qui s'appuient sur `brume-lib.js` lisent
+`PORT` (jeu), `RCON` (port RCON) et `BOT` (pseudo) dans l'environnement, par exemple
+`PORT=25612 RCON=25712 node brume-test.js all` ; les autres prennent les ports en arguments.
+
+- **Noyau**
+  - `noyau-barres.js <x-bord-est> <z> <y-sol> <trames.opus>` (`PORT`, `RCON`) : priorité des barres d'action : un
+    admin en `/ecoute` marche dans la Brume pendant qu'un faux client vocal parle ; mesure les délais en ms.
+  - `noyau-commandes.js` (`PORT`, `RCON`, `BOT`) : `/lq` et `/leqg aide` d'un joueur sans permission (« Tu n'as pas
+    la permission. » et ses commandes), aide complète pour un op, `leqg diag xyz` (« Section inconnue »), en jeu et
+    par RCON.
+- **Progression** (tous avec `PORT`, `RCON`, sauf `coeur.js`)
+  - `coeur.js <port> <pseudo> <x> <y> <z> [actions…]` : clic droit sur le Cœur (x y z = bloc du Cœur), lecture du
+    menu, puis les actions `clic:<case>`, `attendre:<ms>`, `fermer`, `ouvrir`.
+  - `progression-boucle.js` : boucle du chapitre 1 (dépôt avec objets gardés, relance, offrande remplie, carte,
+    rite, récompenses hors ligne, refuge, victoire) ; monde neuf, `leqg debug progression on`.
+  - `progression-carte.js` : menu du Cœur → carte de la Brume → double clic sur une frontière : 1 Lueur = 1 chunk
+    (il faut au moins 1 Lueur).
+  - `progression-donnees.js` : objets qui portent toujours des données (livre enchanté, potions, carte, fusée…) :
+    le Cœur les juge-t-il « personnels » ? (`leqg debug progression on`).
+  - `progression-reset.js avant|apres` (`STATE=<fichier>` ; redémarrer entre les deux) : remise à zéro depuis le
+    chapitre 5 et reconstruction sur place.
+  - `progression-arrivee.js [redemarrage]` (monde neuf : récit de l'Éveil au tout premier passage, après la
+    transparence et l'accueil, une ligne toutes les 3 s, rien au retour ; un nouveau venu au chapitre III reçoit une
+    seule fois sa part des rites I et II, à ses pieds si son inventaire est plein, et la part des 4 rites après la
+    victoire ; phase `redemarrage` après un redémarrage : rien de plus ; `SERVER_LOG=<dossier>/server.log` vérifie
+    aussi le journal).
+  - `progression-mainsecondaire.js` : main secondaire comptée et prise après l'inventaire par « Déposer » et par une
+    livraison à Elya ; talkie, objet renommé, bouclier usé, pomme dorée sur une ligne « au choix » et armure jamais
+    pris.
+  - `progression-premieres.js` : aucun objet `selon-biome` dans les offrandes 1/8 et 2/8 du chapitre I, relances
+    admin et joueur comprises ; ils reviennent à 3/8.
+  - `progression-sommeil.js` : 3 bots ; à 33 %, 1 dormeur fait lever le jour ; témoin à 34 % : non.
+- **Brume** (tous avec `PORT`, `RCON`)
+  - `brume-test.js <groupe…|all>` : frontière, perles, portails, carte, `/lueur`… Groupes `move`, `pearl`, `blocks`,
+    `world`, `push`, `teleport`, `join`, `lueur`, `map`, `vehicles`, `elytra`, `chorus`, `toggle`, `fx`, `nether1`
+    (tous lancés par `all`, le défaut), plus `victory` et `nether4` à demander. Il prépare tout seul son îlot de test
+    (3 × 3 chunks en 5, -7) et le chapitre voulu, puis remet tout en place : aucun prérequis.
+  - `brume-portails.js [e] [a] [c] [b] [f] [d]` (sans argument : tous ; `SERVER_LOG=<dossier>/server.log` pour le
+    scénario b) : Nether fermé avant le chapitre 4, aller-retour au Nether par son propre portail, portails reliés,
+    portail dévié.
+  - `brume-montures.js [cheval] [pousse] [tp] [wagonnet] [monter] [elytres]` : cheval piloté, cheval lancé, wagonnet,
+    élytres contre la Brume.
+  - `brume-remise-a-zero.js avant|apres` (`SERVER_LOG=<dossier>/server.log`, `STATE=<fichier>` ; redémarrer entre
+    les deux) : remise à zéro au chapitre 4 → bordure du Nether inchangée, Nether scellé (le portail allumé ne mène
+    nulle part, le briquet ne crée pas de portail), « suspendue (remise à zéro en attente) » dans `leqg brume info`,
+    `leqg diag brume`, la console, `/lueur` et `/brume`, sous-commandes `leqg brume` qui changeraient la partie
+    refusées ; après le redémarrage, Nether scellé au chapitre 1, puis `leqg chapitre 4 silencieux` le rouvre, sans
+    annonce.
+  - `brume-equilibre-integre.js [carte] [feu] [arbre] [admin] [barres]` (sans argument : tous) : plugin intégré :
+    aucun objet volé dans la carte, feu et arbres à travers la frontière, commandes d'admin en jeu et
+    téléportations d'un non-admin, barres d'action Brume + `/ecoute` ; prérequis dans l'en-tête (îlot de
+    `brume-test.js` libéré et chargé).
+  - `brume-equilibre-perf.js [N=6] [secondes=60]` : charge : N bots au repos puis le long de la frontière ; mesure
+    la durée des ticks et `leqg diag serveur` dans les deux phases.
+  - `brume-equilibre-ressources.js <cx> <cz> [rayon=1]` : inventaire des ressources de la zone libre (bûches, eau,
+    sable, argile, minerais visibles, animaux…) par chunk, vu par un bot spectateur.
+  - `brume-debug.js [cart|chorus|particles|portal|flint|fall|elytra]` : diagnostic ponctuel sur l'îlot d'essai, qui
+    affiche tout ce qui se passe (sans verdict).
+- **Monde**
+  - `monde-test.js <port> <rcon> <scénario> [pseudo]` (`SERVER_DIR=<dossier>` pour `reload`) : PNJ, quêtes,
+    coffres, marchand, Nuit de Brume. Scénarios `pnj`, `chasser`, `livrer`, `coffre`, `coffresquete`, `marchand`,
+    `bavardage`, `nuit`, `miner`, `pecher`, `explorer`, `doublon`, `reload`, `dechargement`, `sanctuaire`, `victoire`
+    (irréversible : en dernier). Sur le plugin complet : monde neuf, plugin de test
+    (`monde-testplugin/build.sh <serveur>/plugins`), `mtest sanctuaire 88 70 -104`, `mtest liberer <cx> <cz>` pour cx
+    de 4 à 6 et cz de -8 à -6, puis les commandes de plateforme de l'en-tête du script ; les 16 scénarios passent.
+  - `monde-narration.js <port> <rcon> <sortie> [2 3 4 5 victoire annuler rite !commande…]` : chat horodaté des grands
+    moments, avec couleurs `{#rrggbb,b}`.
+  - `monde-gardiens.js <port> <rcon> <x> <y> <z> <sortie>` : Elya, Sila, boutique d'Orvin, `/quetes`.
+  - `monde-sommeil.js <port> <rcon> <x> <y> <z> <crepuscule|leve-tot|orage|nuit|sans-lit|combat> [pseudo]`
+    (`SERVER_LOG=<dossier>/server.log` recopie les lignes de débogage) : lit pris dès le crépuscule ou de jour sous
+    l'orage → l'aube vient quand même (visite d'Orvin) ; une seule aube à minuit ; Nuit de Brume tirée au coucher
+    (lit refusé si elle commence, pas de second tirage à la tombée de la nuit) ; `combat` (avec `probabilite: 1.0`) :
+    compteur, objectif et récompense à l'aube.
+  - `monde-objet-pnj.js <port> <rcon> <x> <y> <z> [pseudo]` : clic droit sur un Gardien avec un œil de l'Ender, un
+    talkie allumé, des perles, du pain, accroupi pour une livraison, ou sur Orvin : seul le Gardien réagit ; titres du
+    Coffre de Brume et de la boutique lisibles.
+  - `monde-piston.js <port> <rcon> <x> <y> <z> [pseudo]` : un minerai posé, poussé ou tiré par un piston, même dans le
+    chunk voisin, ne compte pas pour une quête « miner ».
+  - `monde-apres-victoire.js <port> <rcon> <x> <y> <z> [pseudo]` (`SERVER_LOG` facultatif ; irréversible) : après la
+    victoire, plus de Nuit de Brume, quêtes d'avant remplacées, Gardiens et Orvin sans Brume présente.
+  - `monde-repl.js <port> <dossier-de-travail> [pseudo]` : bot pilotable (instruction lue dans
+    `<dossier>/<pseudo>.cmd`, tout ce qu'il reçoit écrit dans `<dossier>/<pseudo>.log`), sans verdict.
+- **Chat et vocal**
+  - `chat-test.js <port> <rcon> <dossier-serveur> [redemarrage]` : proximité, global (`!` et `/g`), « personne ne
+    t'entend », écoute, filtre, mute (et sa fin), `/msg` et `/teammsg` copiés, transparence, rayon changé par
+    `/leqg reload` ; `redemarrage` : le mute survit au redémarrage (voir l'en-tête).
+  - `social-signe.js <port> <rcon> <dossier-serveur>` (serveur avec Simple Voice Chat ; chat signé, vérifié sur les
+    paquets bruts reçus par les bots : un message censuré ou un « !message » n'arrive jamais en player_chat avec le
+    texte d'origine mais en message du serveur, seule l'alerte du filtre cite l'original, la console note la ligne
+    censurée ; un message ordinaire reste signé ; `/ecoute` ne promet le vocal qu'à un admin qui l'entend : sans le
+    mod, mod non connecté, mod connecté, `ecoute.active: false`).
+  - `social-e2e.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` : chat et vrai vocal intégrés
+    (`/ecoute`, `/mute`, radio) ; prérequis `tone.opus`.
+  - `social-filter.js <port> <rcon>` : filtre sur panneau, livre, enclume.
+  - `social-join.js <port> <rcon> [sans-svc]` : transparence, détection du mod vocal, messages d'arrivée, barres
+    d'action `/ecoute` et talkie-walkie.
+  - `social-novc.js <port> <rcon>` (serveur lancé avec `--sans-voicechat`) : chat, `/ecoute` et `/mute` sans le
+    vocal, fin automatique d'un mute.
+  - `social-radio.js <port> <rcon> <dossier-serveur>` : talkie-walkie refusé au Cœur, tombe GravesX, boîte de
+    Shulker, coffre de l'Ender.
+  - `social-probe.js <port> <rcon> [secondes=6]` : ce que reçoit un admin en `/ecoute` pendant quelques secondes.
+  - `voice-radio.js <port> <rcon> [avec-svc|sans-svc]` : talkie-walkie (`avec-svc` vérifie aussi le rappel du mod
+    manquant ; `sans-svc` : radio muette mais utilisable).
+  - `voice-e2e.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : vrai vocal (voir
+    l'astuce 5).
+  - `voice-persist.js <port>` : après un redémarrage, le talkie-walkie garde son état (`/radio info`).
+- **Robustesse, parcours, déploiement**
+  - `robustesse-jeu.js <port> <rcon> jouer | charge <minutes> | rester <s> [deposer]` : `jouer` : 3 bots modifient
+    tout l'état ; `charge` : 6 bots près de la frontière et du Sanctuaire ; `rester` : un bot garde le Sanctuaire
+    chargé.
+  - `parcours-bot.js` (`PORT`, `CTRL`, `RCON`) + `parcours-ctl.js <port-ctrl> "<extrait>"` (ou `-f <fichier.js>`) :
+    des bots restent connectés et exécutent les extraits JavaScript envoyés, pas à pas ; extraits prêts :
+    `parcours-protection.js` (casser et poser dans et hors du Sanctuaire) et `parcours-yeux.js` (yeux de l'Ender dans
+    les cadres du Sceau).
+  - `ops-docker-test.js <port> <rcon> <mdp> [pseudo] [--sans-liste-blanche]` (ce qu'apporte le pack serveur : refus
+    par la liste blanche puis `whitelist add`, Simple Voice Chat en français, mort → tombe GravesX : messages du
+    chat, menu `/graves`, boussole, hologramme lu par le bot et par RCON, récupération accroupi + clic droit, objets
+    et expérience rendus ; aucun « (e) », « (s) », « ✘ » ni « 12.5x » ; `--sans-liste-blanche` sur le banc lancé avec
+    `--prod`).
+  - `deploiement-docker-test.js <port> <rcon> <mdp> <x> <y> <z> [charge-bots] [charge-secondes]` (dans le conteneur
+    Docker : inconnu refusé, op non inscrit accepté, joueur inscrit non op qui ouvre le Cœur près du spawn ; x y z =
+    bloc du Cœur = centre du Sanctuaire + (0, 2, -6) ; la charge facultative mesure la mémoire). Les deux s'arrêtent
+    avec « mot de passe RCON refusé » si le mot de passe est faux.
+  - `smoke.js <port> [pseudo]` : simple connexion d'un bot (`MCV` = version du protocole, 1.20.4 par défaut).
+  - `releve.js <port> <pseudo> <cx> <floorY> <cz> <sortie.json> [rayon=18]` : relevé des blocs autour d'un point,
+    pour vérifier le Sanctuaire à l'œil.
+- **Bibliothèques** (pas des scénarios) : `brume-lib.js` (bots et RCON, variables `PORT`, `RCON`, `BOT`),
+  `social-lib.js`, `rcon-client.js` (une réponse de plus de 4096 octets n'est lue qu'en partie), `svc-client.js`
+  (faux client Simple Voice Chat).
 
 Variable obligatoire : `LEQG_TEST_CACHE` = dossier contenant `paper.jar` (Paper 26.3 build 263),
 `libraries/` et `mojang-cache/` (copiés d'un premier démarrage, accélère les suivants), `plugins/`
@@ -73,6 +186,11 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
 9. **Carte de la Brume** : libérer une case demande deux clics (le second confirme).
 10. **Compter par RCON** : `execute if entity …` répond `Test passed. Count: N` (utile pour vérifier qu'aucun PNJ ou
     affichage n'est en double).
+11. **Heure du jour en 26.3** : `time query daytime` n'existe plus ; `time query day` répond « Timeline minecraft:day
+    is at N tick(s) ».
+12. **Cheval sauvage** (`brume-montures.js pousse`) : un cheval non apprivoisé désarçonne le bot au hasard ; le
+    contrôle « ramené avec sa monture » échoue alors environ une fois sur trois (aussi avec l'ancien plugin). Le
+    contrôle « le joueur est en zone libre » doit, lui, toujours passer.
 
 ## Robustesse : ce qui est vérifié et comment le refaire
 
@@ -88,14 +206,27 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
 - **Remise à zéro** : `leqg reset confirmer` → Brume suspendue, progression figée (Lueurs, chapitre, chunks,
   contributions…) et commandes de progression refusées jusqu'au redémarrage ; au redémarrage, nouvelle partie et
   Sanctuaire reconstruit à sa place (Sceau fermé, Cœur neuf, pas de PNJ ni d'affichage en double).
-  `progression-reset.js avant|apres` le vérifie.
+  `progression-reset.js avant|apres` le vérifie. Le Nether reste scellé et sa bordure ne bouge pas jusqu'au
+  redémarrage : `brume-remise-a-zero.js avant|apres` le vérifie.
+- **Sauvegarde et restauration (scripts du pack)** : `python3 -m unittest discover -s scripts/tests -v` lance les
+  vrais `server/pack/leqg-sauvegarde.sh` et `leqg-restauration.sh` sur un faux `/data` (variable `LEQG_DATA`,
+  réservée aux tests), avec un faux `rcon-cli` et un faux « java » qui réécrit `data.yml` toutes les 20 ms
+  (`pgrep` / `pkill` remplacés : ils ne visent que lui). Vérifié : code 1 de tar accepté, vraie erreur et coupure
+  (SIGHUP) sans `.tmp` restant ni `save-off` oublié, vieux `.tmp` supprimé, deux sauvegardes en même temps, serveur
+  qui démarre, restauration qui gagne la course contre la sauvegarde automatique (gel du serveur), échec avant ou
+  pendant l'échange, connexion coupée pendant l'échange. Dans le vrai conteneur : sauvegarde lancée ~25 s avant la
+  sauvegarde automatique de Paper (toutes les 5 min après « Done », visible à la date de `world/level.dat`) avec un
+  fichier factice de 1 Go dans `world/` ; restauration lancée ~2 s avant la sauvegarde automatique de LEQG (date de
+  `plugins/LEQG/data.yml`), en suivant l'état de java (`grep State /proc/$(pgrep -x java)/status` :
+  `T (stopped)` = gelé).
 - **Configs** : `robustesse-config.py … syntaxe|types|supprimer`, puis redémarrage ou `leqg reload`, puis
   `leqg diag config` (état de chaque fichier, ligne de l'erreur) et la console (avertissements par clé).
 - **Plugins tiers absents** : `--sans-voicechat`, `--sans-gravesx` → `leqg diag` explique ce qui manque.
 - **Charge** : `LEQG_TEST_XMX=4G start-test-server.sh … --prod`, `node robustesse-jeu.js <port> <rcon> charge 10`,
   et un profil JFR : `jcmd <pid-jvm> JFR.start duration=480s settings=profile filename=charge.jfr`, puis
-  `jfr print --events jdk.ExecutionSample charge.jfr` (ou `jfr summary`). La machine de test est partagée : les TPS
-  mesurés ici sont pessimistes.
+  `jfr print --events jdk.ExecutionSample charge.jfr` (ou `jfr summary`), ou
+  `python3 tools/dev/robustesse-jfr.py charge.jfr` pour la part de LEQG par point d'entrée. La machine de test est
+  partagée : les TPS mesurés ici sont pessimistes.
 
 ## Avec un vrai client Minecraft 26.3 (Fabric + Simple Voice Chat)
 
