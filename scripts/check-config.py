@@ -7,12 +7,15 @@ Contrôles :
   • server/leqg.env : format compatible Jelastic / docker --env-file / Compose (NOM=valeur,
     sans guillemets ni commentaire en fin de ligne, sans « $ »), variables indispensables ;
   • server/docker-compose.yml : même image épinglée, ports 25565/TCP et 24454/UDP, volume /data ;
-  • server/pack/ : port du vocal = port publié, enregistrement interdit, pas de données de partie ;
+  • server/pack/ : port du vocal = port publié, enregistrement interdit, pas de données de partie,
+    scripts de sauvegarde / restauration sans erreur de syntaxe (bash -n) ;
   • docs/DEPLOIEMENT-JELASTIC.md : cite la même image et le même port vocal.
 """
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -136,7 +139,7 @@ def main() -> int:
     r.check(props.get("port") == "24454", "pack : vocal sur le port 24454",
             f"pack : port du vocal = {props.get('port')!r} (24454 attendu, comme dans le compose)")
     r.check(props.get("allow_recording") == "false", "pack : enregistrement du vocal interdit",
-            "pack : allow_recording doit valoir false (règlement : rien n'est enregistré)")
+            "pack : allow_recording doit valoir false (règlement : le vocal n'est jamais enregistré)")
     r.check((pack / "server-icon.png").exists(), "pack : icône présente", "pack : server-icon.png manquant")
     icon = (pack / "server-icon.png").read_bytes()[:24] if (pack / "server-icon.png").exists() else b""
     r.check(icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[16:24] == b"\x00\x00\x00\x40\x00\x00\x00\x40",
@@ -154,6 +157,21 @@ def main() -> int:
                 r.error(f"pack : YAML invalide {y.relative_to(pack)} : {e}")
     except ImportError:
         r.ok("pack : PyYAML absent, syntaxe YAML non vérifiée")
+    # Les scripts du pack sont lancés à la main dans le Web SSH (bash /data/…) : une faute de syntaxe ne se
+    # verrait qu'au pire moment, le jour où il faut restaurer.
+    scripts = sorted(pack.glob("*.sh"))
+    names = {p.name for p in scripts}
+    r.check({"leqg-sauvegarde.sh", "leqg-restauration.sh"} <= names,
+            "pack : scripts de sauvegarde et de restauration présents",
+            "pack : leqg-sauvegarde.sh ou leqg-restauration.sh manquant")
+    bash = shutil.which("bash")
+    for sh in scripts:
+        if bash is None:
+            r.ok(f"pack : bash absent, syntaxe de {sh.name} non vérifiée")
+            continue
+        res = subprocess.run([bash, "-n", str(sh)], capture_output=True, text=True)
+        r.check(res.returncode == 0, f"pack : syntaxe bash valide {sh.name}",
+                f"pack : erreur de syntaxe dans {sh.name} : {res.stderr.strip()}")
 
     # ── documentation ──
     if doc_path.exists():
