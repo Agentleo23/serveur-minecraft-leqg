@@ -250,6 +250,14 @@ class ScriptsDuPack(unittest.TestCase):
         self.assertEqual(len(self.archives()), 1)
         self.assertFalse(any(l.startswith("rcon say") for l in self.log()), self.log())
 
+    def test_sauvegarde_refusee_si_le_serveur_tourne_sans_repondre(self):
+        # java tourne mais RCON ne répond pas (démarrage) : pas d'archive d'un monde en cours d'écriture.
+        self.start_java()
+        r = self.run_script(SAUVEGARDE, extra_env={"FAUX_SERVEUR": "off"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ne répond pas encore", r.stderr)
+        self.assertEqual(self.archives(), [])
+
     def test_deux_sauvegardes_en_meme_temps(self):
         dest = self.data / "sauvegardes"
         dest.mkdir(parents=True)

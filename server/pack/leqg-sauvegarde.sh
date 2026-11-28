@@ -72,6 +72,11 @@ if rcon-cli "save-off" >/dev/null 2>&1; then
   rcon-cli "leqg save" >/dev/null 2>&1 || true
   sleep 2
   echo "… serveur allumé : écriture des chunks suspendue pendant la sauvegarde"
+elif pgrep -x java >/dev/null 2>&1; then
+  # Serveur lancé mais muet (il démarre encore ?) : archiver un monde que Paper écrit en même temps pourrait
+  # garder des chunks à moitié écrits.
+  echo "✘ Le serveur tourne mais ne répond pas encore (démarrage en cours ?) : attends « Done » dans le journal, puis relance la sauvegarde." >&2
+  exit 1
 fi
 
 # Même chunks figés, Paper réécrit level.dat et quelques fichiers de données (sauvegarde automatique toutes les
