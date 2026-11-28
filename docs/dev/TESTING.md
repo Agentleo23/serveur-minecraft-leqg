@@ -28,6 +28,13 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     dimensions ; `leqg diag survie` sans avertissement.
   - `survie-sommeil.js` (`PORT`, `RCON`) : 3 bots sur une dalle au-dessus du point d'apparition ; à 33 %, 1 dormeur
     fait lever le jour ; témoin à 34 % : non ; `leqg diag survie` signale la valeur changée et `leqg reload` remet 33.
+  - `survie-affichages.js <port> <rcon>` (le banc doit avoir le plugin de sonde `/sonde tableau` du vérificateur, sinon
+    seule cette ligne échoue) : `/scoreboard … setdisplay list` (compteur de morts) et `below_name` (cœurs) restent
+    visibles avec le tableau LEQG : objectifs recopiés `leqg_liste` et `leqg_sous_pseudo` (titre, rendu, scores des
+    deux bots), un score changé arrive en ~0,2 s, aucun paquet quand rien ne change, `leqg diag survie` (✔ affichages
+    recopiés, « tous les 5 ticks », « 70 ticks après la connexion », ℹ pour un objectif mis à droite), `/hud` rend le
+    tableau principal, `setdisplay list` vide retire la copie. mineflayer (1.20.4) ne garde pas les scores 1.20.3+ :
+    le script lit lui-même les paquets.
   - Le tableau à droite lui-même ne se lit qu'avec un vrai client (mineflayer, en 1.20.4, ne reçoit pas les noms des
     lignes) : voir plus bas ; par RCON, `leqg info` et `leqg diag survie` disent combien de joueurs le voient.
 - **Noyau**
@@ -141,7 +148,7 @@ les distances de production. (À la main : `cp -r server/pack/plugins/* <dossier
 jamais avant, puisque `--fresh` efface le dossier.) Les valeurs de `server.properties` de production sont les variables
 itzg de `server/leqg.env` ; le banc garde les autres valeurs par défaut de Minecraft, par exemple
 `broadcast-rcon-to-ops=true` (un op y voit les lignes « [Rcon: …] » des commandes RCON, pas en production).
-Un pack de données de monde (Terralith…) se teste en le posant dans `<dossier>/world/datapacks/` AVANT le premier
+Un pack de données de monde se teste en le posant dans `<dossier>/world/datapacks/` AVANT le premier
 démarrage d'un monde neuf (sans `--fresh`, qui effacerait le dossier : créer le dossier, y mettre le pack, puis
 lancer `start-test-server.sh` sans `--fresh`).
 
@@ -279,12 +286,13 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   Placer la caméra par RCON : `tp LEQGTest x y z yaw pitch`.
 - Capturer : `DISPLAY=:78 import -window root capture.png`. Le journal du client est dans
   `mc/logs/latest.log` (lignes `[CHAT]`, connexion du vocal).
-- Vérifié ainsi (édition Survie, Paper 26.3 build 264, monde avec le pack de données Terralith 2.6.5+26.3) :
+- Vérifié ainsi (édition Survie, Paper 26.3 build 264) :
   connexion et vocal connecté ; « Première venue au QG », transparence et accueil dans le chat ; **tableau à droite** :
   titre « LEQG Survie », « X Y Z », « Direction : Nord-est (NE) », biome vanilla traduit (« Rivière », « Terres
-  désolées du Nether ») et biome de Terralith par son texte de repli (« Lush Desert »), « Jour 1 » puis « Jour 2 »
+  désolées du Nether »), « Jour 1 » puis « Jour 2 »
   après `time add 24000` (aussi dans le Nether), « 1 joueur en ligne » ; liste des joueurs (en-tête et pied LEQG ;
-  couleur d'une équipe `/team` bien affichée malgré le tableau à part) ; `/hud` masque puis réaffiche ; `leqg reload`
+  couleur d'une équipe `/team` bien affichée malgré le tableau à part ; compteur de morts de
+  `/scoreboard objectives setdisplay list` visible avec le tableau à droite) ; `/hud` masque puis réaffiche ; `leqg reload`
   (couleurs du tableau changées) sans tableau en double ; chat de proximité (« Personne ne t'entend… »), « ! » global,
   talkie-walkie (« Talkie-walkie allumé — canal 7 (Le QG) ») ; au revoir en français à l'arrêt, puis « Bon retour au
   QG » après le redémarrage, un seul tableau.
