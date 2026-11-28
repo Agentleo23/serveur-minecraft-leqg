@@ -30,6 +30,14 @@ public final class Msg {
 
     private static final MiniMessage MM = MiniMessage.miniMessage();
 
+    /**
+     * Réponse commune des commandes qui changeraient la partie entre « /leqg reset confirmer » et le redémarrage :
+     * {@link GameState} ignorerait le changement (la nouvelle partie est figée), on le dit plutôt que de répondre
+     * comme si cela avait marché. Le même texte partout (noyau, progression, brume, monde).
+     */
+    public static final String RESET_REFUSED = "<red>Partie remise à zéro : redémarre d'abord le serveur.</red> "
+            + "<gray>(Rien n'a été changé : la nouvelle partie commencera au redémarrage.)";
+
     private final LeqgPlugin plugin;
     private Component prefix = Component.empty();
 

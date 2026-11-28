@@ -1,6 +1,7 @@
 package fr.leqg.core;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.progression.TextUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -229,8 +230,10 @@ public final class GameState {
                 }
             }
         }
-        plugin.getLogger().info("Partie chargée : chapitre " + chapter + ", " + unlockedChunks.size() + " chunks, "
-                + lueurs + " Lueurs.");
+        int chunks = unlockedChunks.size();
+        plugin.getLogger().info("Partie chargée : chapitre " + chapter + ", " + chunks + " "
+                + TextUtil.plural(chunks, "chunk libéré", "chunks libérés") + ", " + lueurs + " "
+                + TextUtil.plural(lueurs, "Lueur", "Lueurs") + ".");
     }
 
     /** Lit un fichier d'état, ou null s'il est illisible (erreur journalisée en français, sans pile d'appels). */
@@ -241,7 +244,9 @@ public final class GameState {
             if (yml.getKeys(false).isEmpty()) {
                 // vide (0 octet après une coupure de courant) ou sans aucune donnée (rempli de zéros...) : illisible.
                 // LEQG n'écrit jamais de fichier vide, donc ce n'est jamais une « vraie » partie.
-                plugin.getLogger().severe(f.getName() + " ne contient aucune donnée de partie (" + f.length() + " octets).");
+                long size = f.length();
+                plugin.getLogger().severe(f.getName() + " ne contient aucune donnée de partie (" + size + " "
+                        + TextUtil.plural((int) Math.min(size, Integer.MAX_VALUE), "octet", "octets") + ").");
                 return null;
             }
             return yml;

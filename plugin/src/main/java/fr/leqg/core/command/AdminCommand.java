@@ -21,6 +21,21 @@ import java.util.stream.Collectors;
 /** /leqg &lt;sous-commande&gt; ... — routeur des sous-commandes d'administration. */
 public final class AdminCommand extends LeqgCommand {
 
+    /**
+     * Les sous-commandes que les modules enregistrent dans leur {@code enable()}, avec leur module. Quand ce module n'a
+     * pas démarré (mode sécurité, erreur au démarrage), {@code /leqg <nom>} le dit au lieu de répondre « Sous-commande
+     * inconnue ». À tenir à jour avec chaque {@code adminCommand().register(...)} d'un module :
+     * {@code SousCommandesDesModulesTest} échoue sinon.
+     */
+    static final Map<String, String> MODULE_SUBCOMMANDS = Map.ofEntries(
+            Map.entry("chapitre", "progression"), Map.entry("requete", "progression"),
+            Map.entry("sanctuaire", "progression"), Map.entry("victoire", "progression"),
+            Map.entry("brume", "brume"),
+            Map.entry("pnj", "monde"), Map.entry("quete", "monde"), Map.entry("coffre", "monde"),
+            Map.entry("marchand", "monde"), Map.entry("evenement", "monde"),
+            Map.entry("chat", "chat"),
+            Map.entry("voix", "voice"));
+
     private final LeqgPlugin plugin;
     private final Map<String, Subcommand> subs = new TreeMap<>();
 
@@ -49,6 +64,14 @@ public final class AdminCommand extends LeqgCommand {
         }
         Subcommand sub = subs.get(args[0].toLowerCase(Locale.ROOT));
         if (sub == null) {
+            String module = MODULE_SUBCOMMANDS.get(args[0].toLowerCase(Locale.ROOT));
+            if (module != null && !plugin.isModuleActive(module)) {
+                // commande d'un module arrêté : ce n'est pas une faute de frappe, le dire clairement
+                plugin.msg().send(sender, !sender.hasPermission("leqg.admin") && !sender.hasPermission("leqg.moderation")
+                                ? "<red>Tu n'as pas la permission." : stoppedModule(plugin.state().isLoadFailed()),
+                        Msg.p("m", module));
+                return;
+            }
             plugin.msg().send(sender, "<red>Sous-commande inconnue : <white><s></white>. Tape <yellow>/leqg aide</yellow>.",
                     Msg.p("s", args[0]));
             return;
@@ -82,6 +105,32 @@ public final class AdminCommand extends LeqgCommand {
             plugin.msg().raw(sender, " <yellow>/leqg <n></yellow> <gray><u></gray> <dark_gray>—</dark_gray> <white><d>",
                     Msg.p("n", sub.name()), Msg.p("u", sub.usage()), Msg.p("d", sub.description()));
         }
+        List<String> stopped = stoppedSubcommands(plugin::isModuleActive, subs.keySet());
+        if (!stopped.isEmpty()) {
+            plugin.msg().raw(sender, plugin.state().isLoadFailed()
+                            ? "<gray>Arrêtées par le mode sécurité : <white><l></white> (voir <white>/leqg diag partie</white>)."
+                            : "<gray>Indisponibles (module non démarré) : <white><l></white> (voir <white>/leqg diag</white>).",
+                    Msg.p("l", String.join(", ", stopped)));
+        }
+    }
+
+    /**
+     * Réponse à la sous-commande d'un module qui n'a pas démarré ({@code <m>} = le module) : en mode sécurité, toute
+     * cette partie de LEQG est arrêtée tant que data.yml n'est pas réparé.
+     */
+    static String stoppedModule(boolean safeMode) {
+        return safeMode
+                ? "<red>Mode sécurité : cette partie de LEQG est arrêtée</red> <gray>(module <white><m></white>). Répare"
+                + " data.yml puis redémarre le serveur : voir <white>/leqg diag partie</white>."
+                : "<red>Le module <white><m></white> n'a pas démarré :</red> <gray>cette commande est indisponible. Voir"
+                + " <white>/leqg diag <m></white> et la console du démarrage.";
+    }
+
+    /** Sous-commandes de modules arrêtés (non enregistrées), triées : pour l'aide en mode sécurité. */
+    static List<String> stoppedSubcommands(Predicate<String> moduleActive, java.util.Set<String> registered) {
+        return MODULE_SUBCOMMANDS.entrySet().stream()
+                .filter(e -> !moduleActive.test(e.getValue()) && !registered.contains(e.getKey()))
+                .map(Map.Entry::getKey).sorted().toList();
     }
 
     /**

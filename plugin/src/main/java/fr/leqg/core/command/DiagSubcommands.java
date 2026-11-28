@@ -2,12 +2,15 @@ package fr.leqg.core.command;
 
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.ConfigFiles;
+import fr.leqg.core.ConfigUpdates;
 import fr.leqg.core.Debug;
 import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Keys;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
+import fr.leqg.core.PackInfo;
 import fr.leqg.core.Profiler;
+import fr.leqg.progression.TextUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -15,6 +18,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
@@ -48,6 +52,8 @@ public final class DiagSubcommands {
     private static final java.util.Set<String> LAST_PERF_WORDS = java.util.Set.of("dernier", "resultat", "résultat", "last");
     /** Sections de « leqg diag » en plus des modules (« file » = ancien nom de « fichier »). */
     static final List<String> SECTIONS = List.of("serveur", "partie", "config", "fichier", "perf");
+    /** Sanctuaire en mode sécurité (leqg info, leqg diag partie) : debout dans le monde, mais data.yml n'a pas été lu. */
+    static final String SANCTUARY_UNKNOWN = "inconnu (mode sécurité : data.yml n'a pas été lu)";
     /** Dernier profil terminé (thread principal), null avant le premier. */
     private static volatile List<String> lastPerf;
     private static volatile String lastPerfAt = "";
@@ -195,8 +201,8 @@ public final class DiagSubcommands {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 List<String> lines = new ArrayList<>();
                 double[] tps = Bukkit.getTPS();
-                lines.add(String.format(Locale.ROOT, "Profil du thread principal : %d relevés — occupé %.0f %% du temps,"
-                                + " dont LEQG %.1f %% (TPS %.1f, %.1f ms/tick)", report.samples(), report.busyPercent(),
+                lines.add(String.format(Locale.ROOT, "Profil du thread principal : %s — occupé %.0f %% du temps,"
+                                + " dont LEQG %.1f %% (TPS %.1f, %.1f ms/tick)", count(report.samples(), "relevé"), report.busyPercent(),
                         report.leqgPercent(), tps.length > 0 ? Math.min(20, tps[0]) : 20, Bukkit.getAverageTickTime()));
                 if (report.leqg() > 0) {
                     lines.add("Points d'entrée LEQG (écouteur, tâche...) :");
@@ -288,6 +294,7 @@ public final class DiagSubcommands {
         d.info("══ Serveur ══");
         d.info("Minecraft " + Bukkit.getMinecraftVersion() + " — " + Bukkit.getName() + " " + Bukkit.getVersion());
         d.info("Java " + System.getProperty("java.version") + " — LEQG " + plugin.getPluginMeta().getVersion());
+        d.info("Pack serveur : " + PackInfo.describe(plugin));
         double[] tps = Bukkit.getTPS();
         double tps1 = tps.length > 0 ? Math.min(20.0, tps[0]) : 20.0;
         double tps5 = tps.length > 1 ? Math.min(20.0, tps[1]) : tps1;
@@ -303,8 +310,8 @@ public final class DiagSubcommands {
             }
         }
         String perf = String.format(Locale.ROOT, "TPS %.1f (1 min) / %.1f (5 min) / %.1f (15 min) — %.1f ms/tick en moyenne,"
-                + " pire tick récent %.0f ms (%d tick(s) > 50 ms sur les %d derniers)", tps1, tps5, tps15, mspt,
-                maxNs / 1e6, over50, ticks.length);
+                + " pire tick récent %.0f ms (%s > 50 ms sur les %d derniers)", tps1, tps5, tps15, mspt,
+                maxNs / 1e6, count(over50, "tick"), ticks.length);
         if (tps1 >= 18.5) {
             d.ok(perf);
         } else if (tps1 >= 15) {
@@ -321,15 +328,16 @@ public final class DiagSubcommands {
             gcCount += Math.max(0, gc.getCollectionCount());
             gcMs += Math.max(0, gc.getCollectionTime());
         }
-        String mem = "Mémoire " + used + " / " + max + " Mo (ramasse-miettes : " + gcCount + " passages, " + gcMs + " ms au total)";
+        String mem = "Mémoire " + used + " / " + max + " Mo (ramasse-miettes : " + count(gcCount, "passage") + ", " + gcMs
+                + " ms au total)";
         if (used > max * 0.9) {
             d.warn(mem + " — presque pleine (augmenter MEMORY / les cloudlets)");
         } else {
             d.ok(mem);
         }
         long uptimeMin = ManagementFactory.getRuntimeMXBean().getUptime() / 60000;
-        d.info("Allumé depuis " + (uptimeMin / 60) + " h " + (uptimeMin % 60) + " min — "
-                + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers() + " joueur(s) en ligne");
+        d.info("Allumé depuis " + (uptimeMin / 60) + " h " + (uptimeMin % 60) + " min — joueurs en ligne : "
+                + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers());
 
         Plugin voice = Bukkit.getPluginManager().getPlugin("voicechat");
         if (voice == null) {
@@ -357,9 +365,12 @@ public final class DiagSubcommands {
         for (World w : Bukkit.getWorlds()) {
             String border = w.getEnvironment() == World.Environment.NETHER
                     ? String.format(Locale.ROOT, ", bordure %.0f blocs", w.getWorldBorder().getSize()) : "";
+            int chunks = w.getChunkCount();
+            int tiles = w.getTileEntityCount();
             d.info("Monde " + w.getName() + " (" + w.getEnvironment().name().toLowerCase(Locale.ROOT) + ") : "
-                    + w.getChunkCount() + " chunks chargés, " + w.getEntityCount() + " entités, "
-                    + w.getTileEntityCount() + " blocs-entités, " + w.getPlayerCount() + " joueur(s)" + border);
+                    + chunks + " " + TextUtil.plural(chunks, "chunk chargé", "chunks chargés") + ", "
+                    + count(w.getEntityCount(), "entité") + ", " + tiles + " " + TextUtil.plural(tiles, "bloc-entité", "blocs-entités")
+                    + ", " + count(w.getPlayerCount(), "joueur") + border);
             for (Entity e : w.getEntities()) {
                 String role = e.getPersistentDataContainer().get(Keys.ENTITY_ROLE, PersistentDataType.STRING);
                 if (role != null) {
@@ -388,7 +399,10 @@ public final class DiagSubcommands {
         d.info("Brume : " + brumeState(st.isLoadFailed(), plugin.brume().isEnabled(), st.isResetPending(), false)
                 + " — victoire : "
                 + (st.isVictory() ? "oui" : "non") + String.format(Locale.ROOT, " — coûts ×%.2f", st.effectiveCostMultiplier()));
-        if (plugin.sanctuary().isBuilt()) {
+        if (st.isLoadFailed()) {
+            // data.yml n'a pas été lu : l'emplacement du Sanctuaire (qui est bien debout) n'est pas connu
+            d.info("Sanctuaire : " + SANCTUARY_UNKNOWN);
+        } else if (plugin.sanctuary().isBuilt()) {
             d.ok("Sanctuaire en " + plugin.sanctuary().world().getName() + " " + plugin.sanctuary().centerX() + " "
                     + plugin.sanctuary().floorY() + " " + plugin.sanctuary().centerZ());
             boolean spawnUnlocked = plugin.brume().isUnlocked(plugin.sanctuary().centerChunkX(), plugin.sanctuary().centerChunkZ());
@@ -494,7 +508,7 @@ public final class DiagSubcommands {
     }
 
     private static String size(long bytes) {
-        return bytes < 1024 ? bytes + " octets" : String.format(Locale.ROOT, "%.1f Ko", bytes / 1024.0);
+        return bytes < 1024 ? count(bytes, "octet") : String.format(Locale.ROOT, "%.1f Ko", bytes / 1024.0);
     }
 
     private static void config(LeqgPlugin plugin, Diagnostics d) {
@@ -502,6 +516,10 @@ public final class DiagSubcommands {
         ConfigFiles cf = plugin.configFiles();
         if (cf == null) {
             return;
+        }
+        String trackingProblem = cf.trackingProblem();
+        if (trackingProblem != null) {
+            d.warn(ConfigUpdates.recordProblemText(trackingProblem));
         }
         for (ConfigFiles.Status st : cf.statuses()) {
             switch (st.kind()) {
@@ -513,10 +531,35 @@ public final class DiagSubcommands {
                         + " → fichier ignoré, valeurs par défaut utilisées (corrige puis /leqg reload)");
                 case READ_ERROR -> d.error(st.file() + " illisible (" + st.detail() + ") → valeurs par défaut utilisées");
             }
+            Diagnostics.Line update = updateLine(cf.update(st.file()));
+            if (update != null) {
+                if (update.level() == Diagnostics.Level.WARN) {
+                    d.warn(update.text());
+                } else {
+                    d.info(update.text());
+                }
+            }
             for (String w : cf.valueWarnings(st.file())) {
                 d.warn(w);
             }
         }
+    }
+
+    /**
+     * Ligne « mise à jour » d'un fichier dans {@code leqg diag config} : ⚠ quand le plugin apporte une version plus
+     * récente d'un fichier modifié (ou d'un fichier sans suivi), ou qu'elle n'a pas pu être installée ; ℹ pour un
+     * fichier mis à jour au démarrage ou modifié par l'admin ; rien pour un fichier à jour.
+     */
+    static Diagnostics.@Nullable Line updateLine(ConfigUpdates.@Nullable Result r) {
+        String text = r == null ? null : ConfigUpdates.describe(r);
+        if (text == null) {
+            return null;
+        }
+        Diagnostics.Level level = switch (r.state()) {
+            case EDITED_NEWER, UNTRACKED, UPDATE_FAILED -> Diagnostics.Level.WARN;
+            default -> Diagnostics.Level.INFO;
+        };
+        return new Diagnostics.Line(level, text);
     }
 
     private static File writeReport(LeqgPlugin plugin, List<Diagnostics.Line> report) {
