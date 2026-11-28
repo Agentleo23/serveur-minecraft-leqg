@@ -1,4 +1,4 @@
-# GravesX — Français (France) — traduction du serveur LEQG « La Brume »
+# GravesX — Français (France) — traduction du serveur LEQG
 # Fichier du « server pack » LEQG (server/pack/ dans le dépôt).
 # Ne traduire que les valeurs. Garder les clés et les variables comme %owner_name%.
 # Codes couleur : &c = rouge, &r = normal, &e = jaune, &f = blanc.
@@ -55,11 +55,11 @@ message:
   autoloot-insufficient-balance: "Tu n'as pas assez d'argent pour vider ta tombe automatiquement."
   grave-in-use: "&cQuelqu'un est déjà en train de fouiller cette tombe."
 
-  # Noms des mondes (aux couleurs de Valbrume)
+  # Noms des mondes : les trois dimensions, nommées comme sur la carte web (squaremap)
   # Format : NOM_DU_MONDE: Nom affiché
   world:
-    - "world: Valbrume"
-    - "world_nether: Terres Brûlées"
+    - "world: Surface"
+    - "world_nether: Nether"
     - "world_the_end: End"
 
   # Causes de la mort : nos textes ne les affichent plus (voir aa-leqg.yml), elles restent traduites au cas où.

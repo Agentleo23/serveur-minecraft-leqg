@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-#  LEQG « La Brume » — réglages des tombes (plugin GravesX)
+#  LEQG — réglages des tombes (plugin GravesX)
 #  Fichier du « server pack » LEQG (server/pack/ dans le dépôt).
 #
 #  GravesX lit TOUS les fichiers .yml de ce dossier et les fusionne :
@@ -72,7 +72,7 @@ settings:
       obituary:
         title: "&cAvis de décès : %owner_name%"
         # (GravesX signe sinon le livre du nom du tueur, en anglais pour un monstre)
-        author: "Valbrume"
+        author: "LEQG"
         # Pas de ligne « Objets » ni « Expérience » : GravesX écrit le livre AVANT de ranger les objets
         # et l'expérience dans la tombe, il y mettait donc toujours « 0 ».
         line:
