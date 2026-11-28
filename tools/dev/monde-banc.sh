@@ -23,7 +23,7 @@
 set -euo pipefail
 TOOLS=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$TOOLS/../.." && pwd)
 CACHE="${LEQG_TEST_CACHE:?définir LEQG_TEST_CACHE (dossier avec paper.jar, libraries/, mojang-cache/, plugins/, testplugins/)}"
-[ $# -ge 3 ] || { sed -n '2,24p' "$0"; exit 2; }
+[ $# -ge 3 ] || { sed -n '2,22p' "$0"; exit 2; }
 DIR=$1; PORT=$2; RCON=$3; shift 3
 FRESH=0; DATAPACKS=""; LEQG=""; TIERS=1; VIA=0; CARTE_PORT=""; GRAINE=""; PLUGINS=()
 while [ $# -gt 0 ]; do
