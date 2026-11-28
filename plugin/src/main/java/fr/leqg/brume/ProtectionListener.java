@@ -83,9 +83,12 @@ final class ProtectionListener implements Listener {
 
     /**
      * true si le joueur ne doit pas toucher ce bloc (chunk verrouillé, pas de bypass). Affiche le message
-     * (avec délai anti-spam). Un joueur null = cause naturelle → seulement le test du chunk.
+     * (avec délai anti-spam) et note le refus dans le journal de débogage. Un joueur null = cause naturelle →
+     * seulement le test du chunk.
+     *
+     * @param what l'action refusée, pour le journal (« casser un bloc »…)
      */
-    private boolean denied(@Nullable Player p, Block b) {
+    private boolean denied(@Nullable Player p, Block b, String what) {
         if (!t.locked(b)) {
             return false;
         }
@@ -94,12 +97,26 @@ final class ProtectionListener implements Listener {
                 return false;
             }
             module.actionBar(p, "bloc-protege", module.cfg().messageCooldownMs);
+            refused(p, what, b);
         }
         return true;
     }
 
-    private boolean denied(@Nullable Player p, Entity target) {
-        return denied(p, target.getLocation().getBlock());
+    private boolean denied(@Nullable Player p, Entity target, String what) {
+        return denied(p, target.getLocation().getBlock(), what);
+    }
+
+    /** Journal de débogage : action d'un joueur refusée dans la Brume (une ligne par seconde et par action). */
+    private void refused(Player p, String what, Block b) {
+        module.debugThrottled(p.getUniqueId(), "bloc:" + what, 1000, () -> p.getName() + " : « " + what + " » refusé en "
+                + b.getX() + ", " + b.getY() + ", " + b.getZ() + " (chunk " + (b.getX() >> 4) + ", " + (b.getZ() >> 4)
+                + ", Brume) — libérer ce chunk d'abord");
+    }
+
+    /** Journal de débogage : le monde aurait débordé dans la Brume (une ligne toutes les 5 s par sorte). */
+    private void natural(String kind, Block at, String detail) {
+        module.debugThrottled(null, "nature:" + kind, 5000, () -> kind + " en " + at.getX() + ", " + at.getY() + ", "
+                + at.getZ() + " (bord de la Brume)" + (detail.isEmpty() ? "" : " : " + detail));
     }
 
     /** Joueur responsable d'un dégât (direct ou par projectile), ou null. */
@@ -123,20 +140,20 @@ final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBreak(BlockBreakEvent e) {
-        if (denied(e.getPlayer(), e.getBlock())) {
+        if (denied(e.getPlayer(), e.getBlock(), "casser un bloc")) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent e) {
-        if (denied(e.getPlayer(), e.getBlockPlaced())) {
+        if (denied(e.getPlayer(), e.getBlockPlaced(), "poser un bloc")) {
             e.setCancelled(true);
             return;
         }
         if (e instanceof BlockMultiPlaceEvent multi) { // lit, porte, plante haute… qui déborderait dans la Brume
             for (BlockState s : multi.getReplacedBlockStates()) {
-                if (denied(e.getPlayer(), s.getBlock())) {
+                if (denied(e.getPlayer(), s.getBlock(), "poser un bloc qui déborde dans la Brume")) {
                     e.setCancelled(true);
                     return;
                 }
@@ -146,21 +163,21 @@ final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBucketEmpty(PlayerBucketEmptyEvent e) {
-        if (denied(e.getPlayer(), e.getBlock())) {
+        if (denied(e.getPlayer(), e.getBlock(), "vider un seau")) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBucketFill(PlayerBucketFillEvent e) {
-        if (denied(e.getPlayer(), e.getBlock()) || denied(e.getPlayer(), e.getBlockClicked())) {
+        if (denied(e.getPlayer(), e.getBlock(), "remplir un seau") || denied(e.getPlayer(), e.getBlockClicked(), "remplir un seau")) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBucketEntity(PlayerBucketEntityEvent e) {
-        if (denied(e.getPlayer(), e.getEntity())) {
+        if (denied(e.getPlayer(), e.getEntity(), "capturer une créature dans un seau")) {
             e.setCancelled(true);
         }
     }
@@ -179,8 +196,12 @@ final class ProtectionListener implements Listener {
             case LEFT_CLICK_BLOCK -> {
                 e.setCancelled(true); // le bloc ne commence même pas à se casser
                 module.actionBar(p, "bloc-protege", module.cfg().messageCooldownMs);
+                refused(p, "frapper un bloc", b);
             }
-            case PHYSICAL -> e.setCancelled(true);
+            case PHYSICAL -> {
+                e.setCancelled(true);
+                refused(p, "marcher sur une plaque ou piétiner", b);
+            }
             case RIGHT_CLICK_BLOCK -> {
                 // le bloc visé ne réagit pas (coffre, porte, levier, lit…)
                 e.setUseInteractedBlock(Event.Result.DENY);
@@ -190,6 +211,8 @@ final class ProtectionListener implements Listener {
                 }
                 if (e.getHand() == EquipmentSlot.HAND) {
                     module.actionBar(p, "bloc-protege", module.cfg().messageCooldownMs);
+                    refused(p, "utiliser un bloc (clic droit" + (item != null && !item.isEmpty()
+                            ? ", " + item.getType().name().toLowerCase(java.util.Locale.ROOT) + " en main" : "") + ")", b);
                 }
             }
             default -> {
@@ -205,14 +228,16 @@ final class ProtectionListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityPlace(EntityPlaceEvent e) { // bateaux, wagonnets, supports d'armure, cristaux…
-        if (denied(e.getPlayer(), e.getBlock()) || denied(e.getPlayer(), e.getEntity())) {
+        if (denied(e.getPlayer(), e.getBlock(), "poser une entité (bateau, wagonnet, support…)")
+                || denied(e.getPlayer(), e.getEntity(), "poser une entité (bateau, wagonnet, support…)")) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHangingPlace(HangingPlaceEvent e) { // tableaux, cadres
-        if (denied(e.getPlayer(), e.getEntity()) || (e.getBlock() != null && denied(e.getPlayer(), e.getBlock()))) {
+        if (denied(e.getPlayer(), e.getEntity(), "accrocher un tableau ou un cadre")
+                || (e.getBlock() != null && denied(e.getPlayer(), e.getBlock(), "accrocher un tableau ou un cadre"))) {
             e.setCancelled(true);
         }
     }
@@ -220,7 +245,7 @@ final class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onHangingBreak(HangingBreakByEntityEvent e) {
         Player p = playerBehind(e.getRemover());
-        if (p != null && denied(p, e.getEntity())) {
+        if (p != null && denied(p, e.getEntity(), "décrocher un tableau ou un cadre")) {
             e.setCancelled(true);
         }
     }
@@ -231,14 +256,14 @@ final class ProtectionListener implements Listener {
         // les créatures vivantes restent libres (on peut nourrir un mouton à travers la frontière),
         // mais pas les objets posés ni les véhicules (cadres, supports d'armure, wagonnets à coffre…)
         if ((target instanceof Hanging || target instanceof ArmorStand || target instanceof Vehicle
-                || !(target instanceof LivingEntity)) && denied(e.getPlayer(), target)) {
+                || !(target instanceof LivingEntity)) && denied(e.getPlayer(), target, "utiliser une entité posée")) {
             e.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onArmorStand(PlayerArmorStandManipulateEvent e) {
-        if (denied(e.getPlayer(), e.getRightClicked())) {
+        if (denied(e.getPlayer(), e.getRightClicked(), "manipuler un support d'armure")) {
             e.setCancelled(true);
         }
     }
@@ -250,7 +275,7 @@ final class ProtectionListener implements Listener {
             return; // on peut toujours se défendre contre un monstre venu de la Brume
         }
         Player p = playerBehind(e.getDamager());
-        if (p != null && denied(p, victim)) {
+        if (p != null && denied(p, victim, "frapper un objet posé")) {
             e.setCancelled(true);
         }
     }
@@ -258,7 +283,7 @@ final class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onVehicleDamage(VehicleDamageEvent e) {
         Player p = playerBehind(e.getAttacker());
-        if (p != null && denied(p, e.getVehicle())) {
+        if (p != null && denied(p, e.getVehicle(), "abîmer un véhicule")) {
             e.setCancelled(true);
         }
     }
@@ -266,7 +291,7 @@ final class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onVehicleDestroy(VehicleDestroyEvent e) {
         Player p = playerBehind(e.getAttacker());
-        if (p != null && denied(p, e.getVehicle())) {
+        if (p != null && denied(p, e.getVehicle(), "détruire un véhicule")) {
             e.setCancelled(true);
         }
     }
@@ -282,6 +307,7 @@ final class ProtectionListener implements Listener {
         Block to = e.getToBlock();
         if (!sameChunk(from, to) && t.locked(to) && !t.locked(from)) {
             e.setCancelled(true);
+            natural("Écoulement (" + from.getType().name().toLowerCase(java.util.Locale.ROOT) + ") vers la Brume bloqué", to, "");
         }
     }
 
@@ -294,6 +320,7 @@ final class ProtectionListener implements Listener {
         BlockFace dir = e.getDirection();
         if (t.locked(piston.getRelative(dir)) || touchesBrume(e.getBlocks(), dir)) {
             e.setCancelled(true);
+            natural("Piston : poussée vers la Brume bloquée", piston, "");
         }
     }
 
@@ -301,6 +328,7 @@ final class ProtectionListener implements Listener {
     public void onPistonRetract(BlockPistonRetractEvent e) {
         if (!t.locked(e.getBlock()) && touchesBrume(e.getBlocks(), e.getDirection())) {
             e.setCancelled(true); // un piston collant ne vole pas de blocs à la Brume
+            natural("Piston collant : bloc de la Brume non tiré", e.getBlock(), "");
         }
     }
 
@@ -316,14 +344,23 @@ final class ProtectionListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onEntityExplode(EntityExplodeEvent e) {
         if (t.isOverworld(e.getLocation().getWorld()) && t.active()) {
-            e.blockList().removeIf(t::locked);
+            int before = e.blockList().size();
+            if (e.blockList().removeIf(t::locked)) {
+                int kept = before - e.blockList().size();
+                natural("Explosion (" + e.getEntityType().name().toLowerCase(java.util.Locale.ROOT) + ")",
+                        e.getLocation().getBlock(), kept + " bloc(s) de la Brume épargné(s)");
+            }
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBlockExplode(BlockExplodeEvent e) {
         if (t.isOverworld(e.getBlock().getWorld()) && t.active()) {
-            e.blockList().removeIf(t::locked);
+            int before = e.blockList().size();
+            if (e.blockList().removeIf(t::locked)) {
+                int kept = before - e.blockList().size();
+                natural("Explosion de bloc", e.getBlock(), kept + " bloc(s) de la Brume épargné(s)");
+            }
         }
     }
 
@@ -334,7 +371,10 @@ final class ProtectionListener implements Listener {
         if (!t.isOverworld(w) || !t.active() || t.locked(e.getLocation())) {
             return;
         }
-        e.getBlocks().removeIf(s -> t.lockedChunk(w, s.getX() >> 4, s.getZ() >> 4));
+        if (e.getBlocks().removeIf(s -> t.lockedChunk(w, s.getX() >> 4, s.getZ() >> 4))) {
+            natural("Croissance (" + e.getSpecies().name().toLowerCase(java.util.Locale.ROOT) + ")", e.getLocation().getBlock(),
+                    "les blocs qui dépassaient dans la Brume sont retirés");
+        }
     }
 
     /** Poudre d'os qui ferait pousser de l'herbe / des fleurs / de la mousse de l'autre côté. */
@@ -344,7 +384,9 @@ final class ProtectionListener implements Listener {
         if (!t.isOverworld(b.getWorld()) || !t.active() || t.locked(b)) {
             return;
         }
-        e.getBlocks().removeIf(s -> t.lockedChunk(b.getWorld(), s.getX() >> 4, s.getZ() >> 4));
+        if (e.getBlocks().removeIf(s -> t.lockedChunk(b.getWorld(), s.getX() >> 4, s.getZ() >> 4))) {
+            natural("Poudre d'os", b, "rien ne pousse de l'autre côté");
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -353,7 +395,9 @@ final class ProtectionListener implements Listener {
         if (!t.isOverworld(b.getWorld()) || !t.active() || t.locked(b)) {
             return;
         }
-        e.getBlocks().removeIf(s -> t.lockedChunk(b.getWorld(), s.getX() >> 4, s.getZ() >> 4));
+        if (e.getBlocks().removeIf(s -> t.lockedChunk(b.getWorld(), s.getX() >> 4, s.getZ() >> 4))) {
+            natural("Éponge", b, "l'eau de la Brume n'est pas absorbée");
+        }
     }
 
     /** Feu, herbe, champignons, lianes… qui se propageraient de la zone libre vers la Brume. */
@@ -363,6 +407,7 @@ final class ProtectionListener implements Listener {
         Block src = e.getSource();
         if (!sameChunk(src, to) && t.locked(to) && !t.locked(src)) {
             e.setCancelled(true);
+            natural("Propagation (" + src.getType().name().toLowerCase(java.util.Locale.ROOT) + ") vers la Brume bloquée", to, "");
         }
     }
 
@@ -377,17 +422,20 @@ final class ProtectionListener implements Listener {
             if (!module.bypass(p)) {
                 e.setCancelled(true);
                 module.actionBar(p, "bloc-protege", module.cfg().messageCooldownMs);
+                refused(p, "allumer un feu", b);
             }
             return;
         }
         Block src = e.getIgnitingBlock();
         if (src != null && !t.locked(src)) {
             e.setCancelled(true); // feu ou lave de la zone libre, briquet d'un distributeur…
+            natural("Feu venu de la zone libre : bloqué", b, "");
             return;
         }
         Player shooter = playerBehind(e.getIgnitingEntity());
         if (shooter != null && !module.bypass(shooter)) {
             e.setCancelled(true); // flèche enflammée, boule de feu…
+            refused(shooter, "mettre le feu à distance", b);
         }
         // foudre et feux nés dans la Brume : laissés à la nature
     }
@@ -397,6 +445,7 @@ final class ProtectionListener implements Listener {
         Block src = e.getIgnitingBlock();
         if (src != null && t.locked(e.getBlock()) && !t.locked(src)) {
             e.setCancelled(true);
+            natural("Combustion vers la Brume bloquée", e.getBlock(), "");
         }
     }
 
@@ -409,6 +458,7 @@ final class ProtectionListener implements Listener {
         }
         if (t.locked(d.getRelative(dir.getFacing()))) {
             e.setCancelled(true);
+            natural("Distributeur tourné vers la Brume : bloqué", d, "");
         }
     }
 }

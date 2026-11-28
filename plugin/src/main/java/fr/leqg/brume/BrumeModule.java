@@ -11,6 +11,7 @@ import net.kyori.adventure.sound.Sound;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.bukkit.command.CommandSender;
@@ -27,6 +28,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 
 /**
@@ -50,6 +54,7 @@ public final class BrumeModule implements Module {
     private BrumeConfig cfg;
     private Territory territory;
     private final Cooldowns cooldowns = new Cooldowns();
+    private final LogThrottle logThrottle = new LogThrottle();
     private BiomeLookup biomes;
     private SafeSpots safeSpots;
     private GuardListener guard;
@@ -139,6 +144,7 @@ public final class BrumeModule implements Module {
         }
         listeners.clear();
         cooldowns.clearAll();
+        logThrottle.clear();
     }
 
     @Override
@@ -407,8 +413,24 @@ public final class BrumeModule implements Module {
         to.playSound(Sound.sound(Key.key(key), Sound.Source.MASTER, volume, pitch), Sound.Emitter.self());
     }
 
-    /** Message selon le résultat d'une tentative de libération (carte, /lueur). */
-    void sendUnlockResult(Player p, BrumeService.UnlockResult result) {
+    /**
+     * Message selon le résultat d'une tentative de libération (carte, /lueur), et la raison d'un refus dans
+     * le journal de débogage.
+     *
+     * @param source d'où vient la tentative (« carte », « /lueur »…)
+     */
+    void sendUnlockResult(Player p, int cx, int cz, String source, BrumeService.UnlockResult result) {
+        debug(() -> p.getName() + " (" + source + ") : libération du chunk " + cx + ", " + cz + " → " + switch (result) {
+            case OK -> "libéré (1 Lueur dépensée, il en reste " + plugin.state().getLueurs() + ")";
+            case ALREADY_UNLOCKED -> "refusée : ce chunk est déjà libre";
+            case NOT_ADJACENT -> "refusée : il ne touche pas (N/S/E/O) un chunk libéré";
+            case NOT_ENOUGH_LUEURS -> plugin.state().isResetPending()
+                    ? "refusée : partie remise à zéro, progression figée jusqu'au redémarrage"
+                    : "refusée : pas assez de Lueurs (" + plugin.state().getLueurs() + " en réserve, il en faut "
+                    + BrumeService.LUEUR_COST_PER_CHUNK + ")";
+            case BRUME_DISABLED -> "refusée : la Brume est dissipée (plus rien à libérer)";
+            case WRONG_WORLD -> "refusée : la Brume ne couvre que l'Overworld";
+        });
         String key = switch (result) {
             case OK -> "resultat-ok";
             case ALREADY_UNLOCKED -> "resultat-deja-libre";
@@ -435,12 +457,66 @@ public final class BrumeModule implements Module {
         }
     }
 
+    // ════════════════════════════════════════════════════════════
+    //  Journal de débogage (/leqg debug brume on)
+    // ════════════════════════════════════════════════════════════
+
+    /** true si le journal détaillé du module est actif (test très bon marché). */
+    boolean debugging() {
+        return plugin.debug().isEnabled("brume");
+    }
+
+    /** Ligne du journal détaillé : le texte n'est construit que si le débogage est actif. */
+    void debug(Supplier<String> message) {
+        plugin.debug().log("brume", message);
+    }
+
+    /**
+     * Comme {@link #debug}, mais au plus une ligne par {@code everyMs} pour ce joueur (null = le monde) et cette
+     * clé : un joueur qui pousse contre la Brume est refusé à chaque déplacement.
+     */
+    void debugThrottled(@Nullable UUID who, String key, long everyMs, Supplier<String> message) {
+        if (!debugging()) {
+            return;
+        }
+        int skipped = logThrottle.pass((who == null ? "*" : who.toString()) + ":" + key, System.currentTimeMillis(), everyMs);
+        if (skipped < 0) {
+            return;
+        }
+        plugin.debug().log("brume", skipped == 0 ? message
+                : () -> message.get() + " (+" + skipped + " fois depuis la ligne précédente)");
+    }
+
+    /** Mode de jeu en français, pour le journal. */
+    static String mode(Player p) {
+        return switch (p.getGameMode()) {
+            case SURVIVAL -> "survie";
+            case ADVENTURE -> "aventure";
+            case CREATIVE -> "créatif";
+            case SPECTATOR -> "spectateur";
+        };
+    }
+
+    /** « x, y, z (chunk cx, cz, Brume|libre) » (+ le monde s'il ne s'agit pas de l'Overworld). */
+    String at(@Nullable Location l) {
+        if (l == null || l.getWorld() == null) {
+            return "?";
+        }
+        int cx = BorderMath.cell(l.getX());
+        int cz = BorderMath.cell(l.getZ());
+        boolean ow = territory.isOverworld(l.getWorld());
+        return String.format(Locale.ROOT, "%.1f, %.1f, %.1f (", l.getX(), l.getY(), l.getZ())
+                + (ow ? "chunk " + cx + ", " + cz + (plugin.brume().isUnlocked(cx, cz) ? ", libre" : ", Brume")
+                : l.getWorld().getName()) + ")";
+    }
+
     /** Nettoyage par joueur à la déconnexion. */
     private final class QuitListener implements Listener {
         @EventHandler
         public void onQuit(PlayerQuitEvent e) {
             Player p = e.getPlayer();
             cooldowns.clear(p.getUniqueId());
+            logThrottle.forget(p.getUniqueId().toString());
             guard.forget(p.getUniqueId());
             mist.forget(p.getUniqueId());
             lueurCommand.forget(p.getUniqueId());

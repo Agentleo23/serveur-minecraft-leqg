@@ -1,14 +1,23 @@
 // Tests en jeu du module Brume.
 // Usage : PORT=25612 RCON=25712 node brume-test.js <groupe...|all>
-// Prérequis : la zone libre = 3×3 chunks autour du chunk (5, -7) (/leqg brume liberer 5 -7 1),
-// chapitre 1 (groupes « ch1 ») ou chapitre ≥ 4 (groupe « nether4 »).
-// Zone libre : blocs x ∈ [64, 112[, z ∈ [-128, -80[. Bord est = x 112.
+// Le script prépare lui-même son terrain, où que soit le Sanctuaire : il libère 3×3 chunks autour du chunk (5, -7)
+// (îlot d'essai, en plus de la zone du Sanctuaire), garde ces chunks chargés (forceload), lit le nombre de chunks
+// libérés au départ dans « leqg brume info », règle le chapitre (< 4 pour « nether1 », ≥ 4 pour « nether4 »),
+// puis remet tout en place à la fin (îlot reverrouillé s'il l'a créé, forceload retiré, chapitre d'origine).
+// Îlot d'essai : blocs x ∈ [64, 112[, z ∈ [-128, -80[. Bord est = x 112.
 const L = require('./brume-lib');
 const { rcon, check, serverPos, serverDim, chunk, createBot, waitSpawn, waitFor, tpGround, walkTowards, sleep, Vec3 } = L;
 
 const NAME = process.env.BOT || 'BotBrume';
 const FREE = { minX: 64, maxX: 112, minZ: -128, maxZ: -80 };
 const inFree = (p) => p && p.x >= FREE.minX && p.x < FREE.maxX && p.z >= FREE.minZ && p.z < FREE.maxZ;
+// le Sanctuaire (lu au démarrage) : un joueur ramené « au Sanctuaire » n'est pas forcément sur l'îlot d'essai
+let SPAWN = null;
+const atSanctuary = (p) => p && SPAWN && Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z) < 4;
+const inFreeAny = (p) => inFree(p) || atSanctuary(p);
+// nombre de chunks libérés au départ (îlot compris), lu dans « leqg brume info »
+let BASE = 0;
+const unlockedRe = (n) => new RegExp(`Chunks libérés : ${n}\\b`);
 const fmt = (p) => p ? `(${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})` : 'null';
 
 let bot;
@@ -249,7 +258,7 @@ async function testTeleport () {
   try { bot.respawn() } catch (e) { /* déjà fait */ }
   await sleep(2500);
   sp = serverPos(NAME);
-  check('réapparition prévue dans la Brume → zone libre', inFree(sp), fmt(sp));
+  check('réapparition prévue dans la Brume → zone libre (îlot ou Sanctuaire)', inFreeAny(sp), fmt(sp));
   rcon(`spawnpoint ${NAME} 88 75 -104`);
   await setup();
 }
@@ -264,7 +273,7 @@ async function testJoin () {
   await connect();
   await sleep(2500);
   const sp = serverPos(NAME);
-  check('connexion dans un chunk verrouillé → ramené en zone libre', sp && !(chunk(sp.x) === 6 && chunk(sp.z) === -7) && inFree(sp), fmt(sp));
+  check('connexion dans un chunk verrouillé → ramené en zone libre (Sanctuaire)', sp && !(chunk(sp.x) === 6 && chunk(sp.z) === -7) && inFreeAny(sp), fmt(sp));
   check('message « Elya t\'a ramené au Sanctuaire »', saw(/ramené au Sanctuaire/));
   rcon('leqg brume liberer 6 -7');
   await setup();
@@ -312,15 +321,16 @@ async function testLueur () {
   if (cb) bot.chat(cb.startsWith('/') ? cb : '/' + cb);
   await sleep(1500);
   const info = rcon('leqg brume info');
-  check('clic sur le bouton : chunk 7,-7 libéré', /Chunks libérés : 10/.test(info), info.split('\n')[2]);
-  check('annonce « BotBrume a repoussé la Brume vers l\'est »', saw(/BotBrume a repoussé la Brume vers l'est/), bot.inbox.filter((m) => /repoussé/.test(m)).join(' | '));
+  check(`clic sur le bouton : chunk 7,-7 libéré (${BASE} → ${BASE + 1} chunks)`, unlockedRe(BASE + 1).test(info), info.split('\n')[2]);
+  // la direction est vue depuis le Sanctuaire : n'importe laquelle selon le monde
+  check(`annonce « ${NAME} a repoussé la Brume vers … »`, saw(new RegExp(`${NAME} a repoussé la Brume vers \\S`)), bot.inbox.filter((m) => /repoussé/.test(m)).join(' | '));
   check('Lueurs dépensées (2 → 1)', /Lueurs : 1/.test(info));
   // le même bouton ne marche qu'une fois
   clearMsgs();
   if (cb) bot.chat(cb.startsWith('/') ? cb : '/' + cb);
   await sleep(800);
   const info2 = rcon('leqg brume info');
-  check('bouton à usage unique', /Chunks libérés : 10/.test(info2) && /Lueurs : 1/.test(info2));
+  check('bouton à usage unique', unlockedRe(BASE + 1).test(info2) && /Lueurs : 1/.test(info2), info2.split('\n')[2]);
   bot.chat('/lueur confirmer');
   await sleep(800);
   check('/lueur confirmer sans cible : message d\'aide', saw(/Aucun chunk visé/));
@@ -364,7 +374,7 @@ async function testMap () {
   try { await bot.clickWindow(23, 0, 0) } catch (e) { /* ok */ }
   await sleep(1200);
   const info = rcon('leqg brume info');
-  check('2e clic → chunk libéré (10 chunks, 2 Lueurs)', /Chunks libérés : 10/.test(info) && /Lueurs : 2/.test(info), info.split('\n')[2]);
+  check(`2e clic → chunk libéré (${BASE + 1} chunks, 2 Lueurs)`, unlockedRe(BASE + 1).test(info) && /Lueurs : 2/.test(info), info.split('\n')[2]);
   check('la carte se met à jour (case devenue verte)', slotName(23) === 'lime_stained_glass_pane', slotName(23));
   // navigation : flèche est → le centre se décale de 3 chunks
   try { await bot.clickWindow(51, 0, 0) } catch (e) { /* ok */ }
@@ -611,7 +621,7 @@ async function testNether4 () {
   const back = await waitFor(() => serverDim(NAME) === 'minecraft:overworld', 20000, 500);
   await sleep(2500);
   const sp = serverPos(NAME);
-  check('retour du Nether vers une zone de Brume → dévié vers le Sanctuaire', back && inFree(sp), `${serverDim(NAME)} ${fmt(sp)}`);
+  check('retour du Nether vers une zone de Brume → dévié vers le Sanctuaire', back && inFreeAny(sp), `${serverDim(NAME)} ${fmt(sp)}`);
   check('message « La Brume a dévié le portail »', saw(/dévié le portail/), bot.inbox.slice(-4).join(' | '));
   rcon('execute in minecraft:the_nether run fill 36 99 -16 44 106 -10 minecraft:air', `fill 93 ${y} -118 96 ${y + 4} -118 minecraft:air`);
   // agrandissement de la bordure
@@ -625,10 +635,40 @@ async function testNether4 () {
 const GROUPS = { move: testMove, pearl: testPearl, blocks: testBlocks, world: testWorld, push: testPush, teleport: testTeleport, join: testJoin, lueur: testLueur, map: testMap, vehicles: testVehicles, elytra: testElytra, chorus: testChorus, toggle: testToggle, victory: testVictory, fx: testFx, nether1: testNether1, nether4: testNether4 };
 const CH1 = ['move', 'pearl', 'blocks', 'world', 'push', 'teleport', 'join', 'lueur', 'map', 'vehicles', 'elytra', 'chorus', 'toggle', 'fx', 'nether1'];
 
+/** Îlot d'essai libéré et chargé, chapitre adapté aux groupes demandés. @return ce qu'il faut défaire à la fin */
+function prepareWorld (wanted) {
+  const undo = { relock: false, chapter: null };
+  const lib = rcon('leqg brume liberer 5 -7 1');
+  const freed = parseInt((lib.match(/(\d+) chunk\(s\) libéré/) || [])[1] || '0');
+  undo.relock = freed === 9; // l'îlot n'existait pas : on le reverrouille à la fin
+  rcon('forceload add 48 -144 143 -64');
+  const info = rcon('leqg brume info');
+  BASE = parseInt((info.match(/Chunks libérés : (\d+)/) || [])[1] || '0');
+  const sanct = rcon('leqg sanctuaire info').match(/spawn (-?\d+) (-?\d+) (-?\d+)/);
+  SPAWN = sanct ? { x: parseInt(sanct[1]) + 0.5, z: parseInt(sanct[3]) + 0.5 } : null;
+  const chapter = parseInt((rcon('leqg info').match(/Chapitre : (\d)/) || [])[1] || '1');
+  const want = wanted.includes('nether4') ? 4 : (wanted.includes('nether1') ? 1 : null);
+  if (want !== null && (want >= 4) !== (chapter >= 4)) {
+    rcon(`leqg chapitre ${want} silencieux`);
+    undo.chapter = chapter;
+  }
+  console.log(`   îlot d'essai : ${freed} chunk(s) libéré(s) à l'instant ; ${BASE} chunks libérés au total ; Sanctuaire ${JSON.stringify(SPAWN)} ; chapitre ${chapter}${undo.chapter ? ' → ' + want : ''}`);
+  return undo;
+}
+
+function restoreWorld (undo) {
+  if (undo.relock) {
+    for (let x = 4; x <= 6; x++) for (let z = -8; z <= -6; z++) rcon(`leqg brume verrouiller ${x} ${z}`);
+  }
+  if (undo.chapter) rcon(`leqg chapitre ${undo.chapter} silencieux`);
+  rcon('forceload remove all');
+}
+
 (async () => {
   let wanted = process.argv.slice(2);
   if (wanted.length === 0 || wanted[0] === 'all') wanted = CH1;
   await connect();
+  const undo = prepareWorld(wanted);
   prepareArena();
   await setup();
   for (const g of wanted) {
@@ -641,6 +681,7 @@ const CH1 = ['move', 'pearl', 'blocks', 'world', 'push', 'teleport', 'join', 'lu
     bot.clearControlStates();
     if (bot.currentWindow) bot.closeWindow(bot.currentWindow);
   }
+  restoreWorld(undo);
   const failed = L.summary();
   bot.quit();
   setTimeout(() => process.exit(failed ? 1 : 0), 500);

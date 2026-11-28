@@ -301,9 +301,13 @@ final class BrumeMap implements Listener {
     private void clickCell(Player p, Holder h, int cx, int cz) {
         BrumeService brume = plugin.brume();
         if (!brume.isEnabled() || brume.isUnlocked(cx, cz)) {
+            module.debug(() -> p.getName() + " (carte) : clic sur le chunk " + cx + ", " + cz + " ignoré ("
+                    + (brume.isEnabled() ? "déjà libre" : "Brume dissipée") + ")");
             return;
         }
         if (!brume.isFrontier(cx, cz)) {
+            module.debug(() -> p.getName() + " (carte) : chunk " + cx + ", " + cz
+                    + " pas libérable (Brume épaisse : il ne touche aucun chunk libéré)");
             module.play(p, "minecraft:entity.villager.no", 0.5f, 1.0f);
             return;
         }
@@ -313,6 +317,8 @@ final class BrumeMap implements Listener {
         if (cfg.mapConfirm && (h.confirmKey != key || now >= h.confirmUntil)) {
             h.confirmKey = key;
             h.confirmUntil = now + cfg.mapConfirmMs;
+            module.debug(() -> p.getName() + " (carte) : 1er clic sur le chunk " + cx + ", " + cz
+                    + ", confirmation demandée (" + cfg.mapConfirmMs / 1000 + " s)");
             module.play(p, "minecraft:block.note_block.pling", 0.6f, 1.6f);
             render(p, h);
             return;
@@ -320,7 +326,7 @@ final class BrumeMap implements Listener {
         h.confirmKey = 0;
         h.confirmUntil = 0;
         BrumeService.UnlockResult result = brume.tryUnlockWithLueur(p, cx, cz);
-        module.sendUnlockResult(p, result);
+        module.sendUnlockResult(p, cx, cz, "carte", result);
         render(p, h);
     }
 
