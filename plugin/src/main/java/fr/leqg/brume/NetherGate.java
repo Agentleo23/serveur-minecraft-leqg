@@ -22,6 +22,8 @@ import org.bukkit.generator.structure.Structure;
 import org.bukkit.util.StructureSearchResult;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
 
@@ -125,10 +127,13 @@ final class NetherGate implements Listener {
         }
         if (!plugin.brume().isEnabled()) {
             if (borderApplied) {
+                double before = n.getWorldBorder().getSize();
                 n.getWorldBorder().reset();
                 borderApplied = false;
                 plugin.state().markDirty();
                 plugin.getLogger().info("[brume] Brume dissipée : bordure du Nether retirée.");
+                module.debug(() -> String.format(Locale.ROOT, "Bordure du Nether : %.0f → %.0f blocs (retirée, Brume dissipée)",
+                        before, n.getWorldBorder().getSize()));
             }
             return;
         }
@@ -169,6 +174,11 @@ final class NetherGate implements Listener {
 
     private void apply(World n, double newSize, long ticks) {
         WorldBorder wb = n.getWorldBorder();
+        double before = wb.getSize();
+        if (Math.abs(before - newSize) > 0.5 || wb.getCenter().getX() != 0 || wb.getCenter().getZ() != 0) {
+            module.debug(() -> String.format(Locale.ROOT, "Bordure du Nether : %.0f → %.0f blocs, centre 0, 0%s",
+                    before, newSize, ticks > 0 ? " (en " + ticks / 20 + " s)" : ""));
+        }
         wb.setCenter(0, 0);
         if (ticks > 0) {
             wb.changeSize(newSize, ticks);
@@ -257,6 +267,9 @@ final class NetherGate implements Listener {
         if (e.getReason() == PortalCreateEvent.CreateReason.FIRE && isLocked()
                 && e.getWorld().getEnvironment() != World.Environment.THE_END) {
             e.setCancelled(true);
+            module.debug(() -> "Portail du Nether éteint en " + module.at(firstLocation(e))
+                    + (p != null ? " (allumé par " + p.getName() + ")" : " (feu sans joueur)")
+                    + " : Nether scellé jusqu'au chapitre " + module.cfg().netherChapter);
             smoke(e);
             if (p != null) {
                 module.chatThrottled(p, "nether-ferme", 3000);
@@ -271,6 +284,8 @@ final class NetherGate implements Listener {
         if (e.getReason() == PortalCreateEvent.CreateReason.NETHER_PAIR) {
             if (e.getWorld().getEnvironment() == World.Environment.NETHER && isLocked()) {
                 e.setCancelled(true); // personne n'est censé aller dans le Nether avant le chapitre 4
+                module.debug(() -> "Création d'un portail dans le Nether refusée en " + module.at(firstLocation(e))
+                        + " : Nether scellé");
                 return;
             }
             Territory t = module.territory();
@@ -278,12 +293,20 @@ final class NetherGate implements Listener {
                 for (BlockState s : e.getBlocks()) {
                     if (t.lockedChunk(e.getWorld(), s.getX() >> 4, s.getZ() >> 4)) {
                         e.setCancelled(true);
-                        if (p != null) {
-                            // pas de portail dans la Brume : le voyageur est dévié vers le Sanctuaire
+                        List<Player> travellers = travellers(ent);
+                        module.debug(() -> "Portail de sortie que Minecraft voulait créer en " + module.at(firstLocation(e))
+                                + " refusé : il toucherait la Brume (bloc " + s.getX() + ", " + s.getY() + ", " + s.getZ()
+                                + ")" + (travellers.isEmpty() ? "" : " ; " + travellers.stream().map(Player::getName).toList()
+                                + " dévié(s) vers le Sanctuaire"));
+                        // pas de portail dans la Brume : les voyageurs sont déviés vers le Sanctuaire
+                        for (Player traveller : travellers) {
                             Bukkit.getScheduler().runTask(plugin, () -> {
-                                if (p.isOnline() && !module.territory().isOverworld(p.getWorld())) {
-                                    p.teleportAsync(module.safeSpots().sanctuaryReturn());
-                                    module.chatThrottled(p, "portail-devie", 3000);
+                                if (traveller.isOnline() && !module.territory().isOverworld(traveller.getWorld())) {
+                                    if (traveller.isInsideVehicle()) {
+                                        traveller.leaveVehicle();
+                                    }
+                                    traveller.teleportAsync(module.safeSpots().sanctuaryReturn());
+                                    module.chatThrottled(traveller, "portail-devie", 3000);
                                 }
                             });
                         }
@@ -292,6 +315,21 @@ final class NetherGate implements Listener {
                 }
             }
         }
+    }
+
+    /** Joueurs qui voyagent : l'entité elle-même, ou les joueurs à bord d'un véhicule qui passe le portail. */
+    private List<Player> travellers(@Nullable Entity ent) {
+        List<Player> out = new ArrayList<>();
+        if (ent instanceof Player pl) {
+            out.add(pl);
+        } else if (ent != null) {
+            for (Entity passenger : ent.getPassengers()) {
+                if (passenger instanceof Player pl && !module.bypass(pl)) {
+                    out.add(pl);
+                }
+            }
+        }
+        return out;
     }
 
     private static Location firstLocation(PortalCreateEvent e) {

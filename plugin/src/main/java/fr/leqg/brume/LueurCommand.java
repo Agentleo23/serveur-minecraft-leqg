@@ -80,6 +80,9 @@ final class LueurCommand extends LeqgCommand {
         Location l = p.getLocation();
         int[] c = BorderMath.aimedFrontier(l.getX(), l.getZ(), l.getYaw(), cfg.lueurRange, module.territory());
         if (c == null) {
+            module.debug(() -> p.getName() + " (/lueur) : aucune Brume libérable droit devant (regard "
+                    + Math.round(l.getYaw()) + "°, portée " + cfg.lueurRange + " chunks, depuis " + module.at(l)
+                    + ") : soit tout est libre devant, soit la première Brume rencontrée ne touche pas vos terres");
             plugin.msg().send(p, "<gray>🌫 Aucune Brume libérable droit devant toi <dark_gray>(portée : <r> chunks)</dark_gray>. "
                             + "Tourne-toi vers la frontière, ou ouvre la <carte>.",
                     Msg.p("r", cfg.lueurRange), Msg.c("carte", mapButton()));
@@ -89,6 +92,8 @@ final class LueurCommand extends LeqgCommand {
         int cz = c[1];
         pending.put(p.getUniqueId(), new Target(cx, cz, System.currentTimeMillis() + cfg.lueurValidityMs));
         double dist = BorderMath.distanceToChunk(l.getX(), l.getZ(), cx, cz);
+        module.debug(() -> p.getName() + " (/lueur) : vise le chunk " + cx + ", " + cz + " (à ~" + Math.round(dist)
+                + " blocs, " + plugin.state().getLueurs() + " Lueur(s) en réserve)");
         String dir = Compass.withArticle(cx * 16 + 8 - l.getX(), cz * 16 + 8 - l.getZ());
         plugin.msg().send(p, "<#B8BCC8>🌫 Vers <aqua><dir></aqua>, à <white>~<d> bloc<s></white>, la Brume recouvre : "
                         + "<white><biome></white> <dark_gray>(chunk <x>, <z>)",
@@ -127,6 +132,8 @@ final class LueurCommand extends LeqgCommand {
     private void confirm(Player p) {
         Target target = pending.get(p.getUniqueId());
         if (target == null || System.currentTimeMillis() > target.until()) {
+            module.debug(() -> p.getName() + " (/lueur confirmer) : " + (target == null ? "aucun chunk visé"
+                    : "visée du chunk " + target.cx() + ", " + target.cz() + " expirée"));
             pending.remove(p.getUniqueId());
             plugin.msg().send(p, "<gray>Aucun chunk visé. Regarde vers la Brume et tape <yellow>/lueur</yellow> d'abord.");
             return;
@@ -137,7 +144,7 @@ final class LueurCommand extends LeqgCommand {
     private void unlock(Player p, int cx, int cz) {
         pending.remove(p.getUniqueId());
         BrumeService.UnlockResult r = plugin.brume().tryUnlockWithLueur(p, cx, cz);
-        module.sendUnlockResult(p, r);
+        module.sendUnlockResult(p, cx, cz, "/lueur", r);
         if (r == BrumeService.UnlockResult.OK) {
             stopHighlight(p.getUniqueId());
         }
