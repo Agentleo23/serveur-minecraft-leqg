@@ -36,7 +36,7 @@ async function main() {
     svcA = new SvcClient(a);
     try { await svcA.connect(); } catch (e) { console.log('connexion vocale AvecMod : ' + e.message); }
   }
-  check(has(w, new RegExp(`Un nouvel Éveillé ouvre les yeux au Sanctuaire : ${names.S} !`), t0), 'première arrivée annoncée (texte du thème)', lines(w, t0).join(' | '));
+  check(has(w, new RegExp(`Première venue au QG pour ${names.S} : bienvenue parmi nous !`), t0), 'première arrivée annoncée (« Première venue au QG »)', lines(w, t0).join(' | '));
 
   await sleep(4000);
   const tr = lines(s, t0).filter((x) => L.E(x).includes('Vocal de proximité actif'));

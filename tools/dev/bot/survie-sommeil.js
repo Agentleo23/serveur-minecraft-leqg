@@ -1,7 +1,8 @@
-// Sommeil (module progression) : le Sanctuaire règle players_sleeping_percentage à 33 (chapitres.yml) ; avec
+// Sommeil (module survie) : survie.yml règle players_sleeping_percentage à 33 sur les mondes de survie ; avec
 // 3 joueurs dans le monde principal, 1 seul dormeur fait lever le jour. Témoin : à 34 %, il en faudrait 2.
-// Le scénario pose un lit sur la plateforme, passe en paisible le temps du test, puis remet tout en place.
-// Usage : PORT=25682 RCON=25782 node progression-sommeil.js
+// Le scénario pose un lit près du point d'apparition (« Spawn : » de leqg info), passe en paisible le temps du test,
+// puis remet tout en place (et la gamerule à 33, comme le ferait leqg reload).
+// Usage : PORT=25681 RCON=25781 node survie-sommeil.js
 const L = require('./bot-lib');
 const { rcon, createBot, waitSpawn, sleep, check, summary, Vec3 } = L;
 
@@ -33,17 +34,22 @@ async function sleepOnce (bot, bed) {
     await sleep(4500); // limite de reconnexion du serveur
   }
   await sleep(3000);
-  const m = rcon('leqg sanctuaire info').match(/centre (-?\d+) (-?\d+) (-?\d+)/);
-  const [cx, fy, cz] = [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
+  const m = rcon('leqg info').match(/Spawn : \S+ (-?\d+) (-?\d+) (-?\d+)/);
+  if (!m) throw new Error('leqg info : pas de ligne « Spawn : »');
+  const [sx, sy, sz] = [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
   const pct = rcon('gamerule players_sleeping_percentage').trim();
-  check('gamerule réglée par le Sanctuaire à 33', /set to:? 33\b/.test(pct), pct);
+  check('gamerule réglée par survie.yml à 33', /set to:? 33\b/.test(pct), pct);
   const [d] = bots;
-  const fx = cx + 3; const fz = cz + 3;
-  rcon('difficulty peaceful', 'weather clear', `setblock ${fx} ${fy + 1} ${fz - 1} minecraft:red_bed[facing=north,part=head]`,
-    `setblock ${fx} ${fy + 1} ${fz} minecraft:red_bed[facing=north,part=foot]`, `tp ${d.username} ${fx + 1.5} ${fy + 1} ${fz + 0.5}`,
-    `tp ${NAMES[1]} ${cx + 0.5} ${fy + 1} ${cz + 0.5}`, `tp ${NAMES[2]} ${cx - 2.5} ${fy + 1} ${cz + 0.5}`, 'time set 14000');
+  // une petite dalle de pierre en l'air au-dessus du spawn : le lit et les joueurs ne dépendent pas du relief
+  const fy = sy + 20;
+  rcon('difficulty peaceful', 'weather clear', `fill ${sx - 4} ${fy} ${sz - 4} ${sx + 4} ${fy} ${sz + 4} minecraft:stone`,
+    `fill ${sx - 4} ${fy + 1} ${sz - 4} ${sx + 4} ${fy + 3} ${sz + 4} minecraft:air`,
+    `setblock ${sx + 3} ${fy + 1} ${sz + 2} minecraft:red_bed[facing=north,part=head]`,
+    `setblock ${sx + 3} ${fy + 1} ${sz + 3} minecraft:red_bed[facing=north,part=foot]`,
+    `tp ${d.username} ${sx + 4.5} ${fy + 1} ${sz + 3.5}`, `tp ${NAMES[1]} ${sx + 0.5} ${fy + 1} ${sz + 0.5}`,
+    `tp ${NAMES[2]} ${sx - 2.5} ${fy + 1} ${sz + 0.5}`, 'time set 14000');
   await sleep(2500);
-  const bed = d.blockAt(new Vec3(fx, fy + 1, fz));
+  const bed = d.blockAt(new Vec3(sx + 3, fy + 1, sz + 3));
   check('lit posé', bed && /bed/.test(bed.name), bed ? bed.name : 'null');
 
   // 1) 33 % : 1 dormeur sur 3 joueurs suffit
@@ -65,10 +71,17 @@ async function sleepOnce (bot, bed) {
   check('témoin 34 % : 1 dormeur sur 3 ne suffit pas', r2 === 'couché' && !woke && t2 >= 14000, `${r2}, réveillé : ${woke}, heure ${t2}`);
   try { await d.wake(); } catch (e) { /* déjà debout */ }
 
-  rcon('gamerule players_sleeping_percentage 33', 'difficulty normal', `setblock ${fx} ${fy + 1} ${fz} minecraft:air`,
-    `setblock ${fx} ${fy + 1} ${fz - 1} minecraft:air`, 'time set day');
+  // 3) leqg reload remet le réglage de survie.yml (et le dit dans leqg diag survie)
+  const diagBefore = rcon('leqg diag survie');
+  check('leqg diag survie signale la valeur changée', /players_sleeping_percentage vaut world : 34 au lieu de 33/.test(diagBefore),
+    (diagBefore.match(/Sommeil[^\n]*/) || [''])[0]);
+  rcon('leqg reload');
+  const after = rcon('gamerule players_sleeping_percentage').trim();
+  check('leqg reload : de nouveau 33', /set to:? 33\b/.test(after), after);
+
+  rcon('difficulty normal', `fill ${sx - 4} ${fy} ${sz - 4} ${sx + 4} ${fy + 3} ${sz + 4} minecraft:air`, 'time set day');
   for (const b of bots) b.quit();
   await sleep(800);
   process.exit(summary() ? 1 : 0);
-})();
+})().catch((e) => { console.error(e); process.exit(2) });
 setTimeout(() => { console.log('TIMEOUT'); summary(); process.exit(4); }, 120000);

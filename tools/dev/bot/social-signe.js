@@ -85,7 +85,7 @@ async function main() {
   await sleep(1500);
   for (const k of Object.keys(N)) {
     await r.cmd(`unmute ${N[k]}`);
-    await r.cmd(`gamemode creative ${N[k]}`); // créatif : la Brume ne les repousse pas
+    await r.cmd(`gamemode creative ${N[k]}`); // créatif : ils ne tombent pas, en l'air à y = 150
   }
   for (const k of ['A', 'B', 'C']) await r.cmd(`deop ${N[k]}`);
   await r.cmd(`op ${N.M}`);

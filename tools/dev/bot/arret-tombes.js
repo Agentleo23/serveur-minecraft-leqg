@@ -1,14 +1,15 @@
 // Où GravesX pose les tombes avec les réglages du pack (server/pack/plugins/GravesX/config/aa-leqg.yml).
 //
 // Le défaut corrigé : mourir sur le bloc d'une tombe déjà là envoyait la nouvelle tombe tout droit vers le bas, à
-// travers le sol, jusqu'à la première grotte (18 et 47 blocs sous le Sanctuaire). Le pack coupe la « chute au sol »
+// travers le sol, jusqu'à la première grotte (18 et 47 blocs sous le point d'apparition, dans l'ancienne édition). Le pack coupe la « chute au sol »
 // (placement.ground: false) : la nouvelle tombe va juste au-dessus de la première, ou sur un bloc voisin. Et une tombe
 // de noyé remonte à la surface (water-top: true, water-bottom: false) au lieu de « couler » jusqu'à une eau trouvée bien
 // plus bas.
 //
 // Usage : node arret-tombes.js <port-jeu> <port-rcon> [spawn] [champ] [tete] [eau] [lave] [air]   (sans argument : tous)
 //   (serveur lancé par tools/dev/start-test-server.sh … --prod : GravesX avec les réglages du pack ; RCON « test »)
-//   spawn : deux morts sur le bloc du spawn du Sanctuaire → la 1re tombe sur ce bloc, la 2e sur un bloc voisin
+//   spawn : deux morts sur le bloc du point d'apparition du monde (« Spawn : » de leqg info) → la 1re tombe sur ce
+//           bloc, la 2e sur un bloc voisin
 //           (au plus 1 bloc plus haut ou plus bas), pas sous le sol ; les deux se récupèrent (accroupi + clic droit).
 //           Pour la 2e mort, le bot est placé DANS le bloc de la 1re tombe : c'est ainsi que la tombe partait sous
 //           le sol, mais un vrai joueur ne peut pas y être (voir tete)
@@ -170,10 +171,12 @@ async function main() {
   bot.setSettings({ locale: 'fr_fr' });
   await sleep(4000);
 
-  const info = await r.cmd('leqg sanctuaire info');
-  const m = /chunk (-?\d+), (-?\d+)\), spawn (-?\d+) (-?\d+) (-?\d+)/.exec(info);
-  if (!m) throw new Error('leqg sanctuaire info illisible : ' + info.slice(0, 120));
-  const [cx, cz, sx, sy, sz] = m.slice(1).map(Number);
+  // le point d'apparition du monde principal, d'après « leqg info » (« Spawn : world 80 69 -112 »)
+  const info = await r.cmd('leqg info');
+  const m = /Spawn : \S+ (-?\d+) (-?\d+) (-?\d+)/.exec(info);
+  if (!m) throw new Error('leqg info illisible (pas de ligne « Spawn : … ») : ' + info.slice(0, 200));
+  const [sx, sy, sz] = m.slice(1).map(Number);
+  const [cx, cz] = [Math.floor(sx / 16), Math.floor(sz / 16)];
   const sp = { x: sx, y: sy, z: sz };
   const box = { x1: (cx - 1) * 16, x2: (cx + 2) * 16 - 1, z1: (cz - 1) * 16, z2: (cz + 2) * 16 - 1 };
   await r.cmd(`forceload add ${box.x1} ${box.z1} ${box.x2} ${box.z2}`);
@@ -183,7 +186,7 @@ async function main() {
 
   try {
     if (RUN('spawn')) {
-      await twoDeaths('spawn du Sanctuaire', sp);
+      await twoDeaths('spawn', sp);
     }
     if (RUN('champ')) {
       if (!check(spots.length >= 1, 'sol libre pour le champ', `${spots.length} trouvés`)) throw new Error('pas de sol libre');

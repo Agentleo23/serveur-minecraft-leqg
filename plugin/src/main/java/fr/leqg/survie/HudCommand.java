@@ -59,9 +59,9 @@ final class HudCommand extends LeqgCommand {
                     : "<gray>C'est noté : le tableau restera masqué (il est de toute façon désactivé pour le moment).";
         }
         if (!show) {
-            return "<gray>Tableau masqué.</gray> <dark_gray>Retape /hud pour le revoir.";
+            return "<gray>Tableau masqué. Retape <white>/hud</white> pour le revoir.";
         }
-        return survivalWorld ? "<green>Tableau affiché.</green> <dark_gray>(/hud pour le masquer)"
+        return survivalWorld ? "<green>Tableau affiché.</green> <gray>(<white>/hud</white> pour le masquer)"
                 : "<green>C'est noté :</green> <gray>le tableau s'affichera dans les mondes de survie.";
     }
 

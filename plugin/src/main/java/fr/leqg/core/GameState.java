@@ -41,8 +41,8 @@ import java.util.logging.Level;
  * rien n'est écrit (les fichiers abîmés restent intacts pour être réparés) et les modules ne démarrent pas.</p>
  *
  * <p>Un data.yml de l'ancienne édition « La Brume » (chapitre, Lueurs, chunks, Sanctuaire…) se lit normalement :
- * seuls les joueurs, les mutes et les sections des modules qui existent encore sont repris. Avant la première
- * sauvegarde qui le réécrit, il est copié une fois pour toutes dans {@value #LEGACY_COPY_PREFIX}&lt;date&gt;.</p>
+ * seuls les joueurs, les mutes et les sections des modules qui existent encore sont repris. Dès son chargement (avant
+ * toute sauvegarde qui le réécrirait), il est copié une fois pour toutes dans {@value #LEGACY_COPY_PREFIX}&lt;date&gt;.</p>
  */
 public final class GameState {
 
@@ -73,9 +73,7 @@ public final class GameState {
     private volatile long lastSavePrepareMicros;
     /** false si data.yml était illisible au chargement : il ne doit alors PAS remplacer la bonne copie de secours. */
     private volatile boolean fileTrusted = true;
-    /** data.yml lu au démarrage venait de « La Brume » : à copier avant d'être réécrit. */
-    private boolean legacyToKeep;
-    /** Copie de l'ancien data.yml de « La Brume » (pour /leqg diag), null s'il n'y en a pas eu à ce démarrage. */
+    /** Copie de l'ancien data.yml de « La Brume » (pour /leqg diag), null si data.yml n'en venait pas à ce démarrage. */
     private String legacyCopy;
 
     // ── Joueurs ──
@@ -144,13 +142,14 @@ public final class GameState {
                     + " (sauvegarde précédente : au plus une sauvegarde automatique perdue)."
                     + " Le fichier abîmé est conservé sous " + broken.getName() + ".");
         }
-        if (isLegacy(yml) && fileTrusted) {
-            // ancienne partie de « La Brume » : sa progression n'est plus lue, mais on la garde de côté avant de
-            // réécrire data.yml (ce qui en est lu ici : joueurs, mutes, sections des modules qui existent encore)
-            legacyToKeep = true;
+        if (isLegacy(yml)) {
+            // ancienne partie de « La Brume » : sa progression n'est plus lue, mais elle est gardée de côté tout de
+            // suite, avant que data.yml soit réécrit (ce qui en est lu ici : joueurs, mutes, sections des modules qui
+            // existent encore). On copie le fichier d'où l'état vient vraiment (la copie de secours s'il a fallu la
+            // reprendre).
             plugin.getLogger().info("data.yml vient de l'ancienne édition « La Brume » : chapitre, Lueurs, chunks et"
-                    + " Sanctuaire ne servent plus (joueurs et mutes sont repris). Une copie sera gardée dans "
-                    + LEGACY_COPY_PREFIX + "<date> avant la première sauvegarde.");
+                    + " Sanctuaire ne servent plus (joueurs et mutes sont repris).");
+            keepLegacyCopy(fileTrusted ? file : bak);
         }
 
         names.clear();
@@ -269,9 +268,6 @@ public final class GameState {
             dirty = false; // mode sécurité : on ne touche pas aux fichiers abîmés
             return;
         }
-        if (legacyToKeep) {
-            keepLegacyCopy();
-        }
         long t0 = System.nanoTime();
         YamlConfiguration yml = new YamlConfiguration();
         yml.options().setHeader(List.of(
@@ -314,19 +310,20 @@ public final class GameState {
     }
 
     /**
-     * Avant de réécrire un data.yml de « La Brume » pour la première fois, le copie (une seule fois) : sa progression
-     * n'est plus lue, mais elle n'est jamais perdue. Si la copie échoue, data.yml.bak garde encore l'ancienne version.
+     * Garde une copie (une seule fois) d'un data.yml de « La Brume », dès son chargement : sa progression n'est plus
+     * lue, mais elle n'est jamais perdue. Si la copie échoue, data.yml.bak garde encore l'ancienne version jusqu'à la
+     * deuxième sauvegarde.
      */
-    private void keepLegacyCopy() {
-        legacyToKeep = false;
+    private void keepLegacyCopy(File source) {
         File dir = file.getParentFile();
         File[] existing = dir == null ? null : dir.listFiles((d, n) -> n.startsWith(LEGACY_COPY_PREFIX));
         if (existing != null && existing.length > 0) {
+            legacyCopy = existing[0].getName();
             return; // déjà copié lors d'un démarrage précédent (data.yml n'avait pas encore été réécrit)
         }
         File out = new File(dir, LEGACY_COPY_PREFIX + LocalDateTime.now().format(FILE_TS));
         try {
-            Files.copy(file.toPath(), out.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+            Files.copy(source.toPath(), out.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
             legacyCopy = out.getName();
             plugin.getLogger().info("Ancien data.yml de « La Brume » gardé dans " + out.getName() + ".");
         } catch (IOException | RuntimeException e) {

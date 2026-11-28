@@ -25,7 +25,7 @@ tableau:
   # Mise à jour, en ticks (20 ticks = 1 seconde ; de 5 à 100). Seules les lignes qui changent
   # sont renvoyées au joueur, et rien du tout quand il ne bouge pas.
   periode-ticks: 5
-  titre: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>Survie"
+  titre: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <white>Survie"
   # Lignes (15 au plus). Balises :
   #   <x> <y> <z>   position du joueur (en blocs)
   #   <direction>   direction du regard (« Nord », « Nord-est »…), <dir> en abrégé (« N », « NE »…)
@@ -35,14 +35,14 @@ tableau:
   #   <en-ligne>    nombre de joueurs connectés, <joueurs> la même chose accordée (« 3 joueurs »)
   lignes:
     - ""
-    - "<gray>X</gray> <white><x></white>  <gray>Y</gray> <white><y></white>  <gray>Z</gray> <white><z></white>"
-    - "<gray>Direction :</gray> <white><direction></white> <dark_gray>(<dir>)</dark_gray>"
-    - "<gray>Biome :</gray> <white><biome></white>"
+    - "<#8ec5fc>X</#8ec5fc> <white><x></white>  <#8ec5fc>Y</#8ec5fc> <white><y></white>  <#8ec5fc>Z</#8ec5fc> <white><z></white>"
+    - "<#8ec5fc>Direction :</#8ec5fc> <white><direction></white> <gray>(<dir>)</gray>"
+    - "<#8ec5fc>Biome :</#8ec5fc> <white><biome></white>"
     - ""
     - "<yellow>☀</yellow> <white>Jour <jour></white>"
-    - "<green>●</green> <white><joueurs></white> <gray>en ligne</gray>"
+    - "<green>●</green> <white><joueurs> en ligne</white>"
     - ""
-    - "<dark_gray>/hud pour masquer"
+    - "<gray>/hud pour masquer"
 
 # En-tête et pied de la liste des joueurs (touche Tab), mis à jour à chaque arrivée et départ.
 # Balises : <en-ligne> (nombre de joueurs connectés), <joueurs> (« 1 joueur », « 3 joueurs »),
@@ -56,7 +56,7 @@ liste-des-joueurs:
   pied:
     - ""
     - "<gray><joueurs> en ligne</gray> <dark_gray>·</dark_gray> <gray>survie entre potes</gray>"
-    - "<dark_gray>/hud : tableau à droite · ! devant un message : tout le monde te lit</dark_gray>"
+    - "<gray>/hud : tableau à droite · ! devant un message : tout le monde te lit</gray>"
     - ""
 
 # Accueil, quelques secondes après la connexion (après le message de transparence du chat,

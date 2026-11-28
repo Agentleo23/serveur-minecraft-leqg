@@ -1,4 +1,4 @@
-// Relevé des blocs autour d'un point (pour vérifier visuellement le Sanctuaire).
+// Relevé des blocs autour d'un point (pour vérifier une construction ou un terrain à l'œil, sans client).
 // Usage : node releve.js <port> <pseudo> <cx> <floorY> <cz> <sortie.json> [rayon=18]
 // Écrit { "top": [[nom, dy]...], "layers": { "<dy>": [[nom...]...] } } : bloc le plus haut de chaque colonne
 // et couches dy = -2..6 au-dessus du sol de la plateforme. Le bot doit être (téléporté) près du point.

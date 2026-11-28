@@ -25,17 +25,18 @@ public record SurvieSettings(List<String> worlds, Sidebar sidebar, TabList tabLi
     static final int DEFAULT_SLEEP = 33;
     static final int DEFAULT_WELCOME_DELAY = 70;
 
-    static final String DEF_TITLE = "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>Survie";
+    static final String DEF_TITLE = "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <white>Survie";
     static final List<String> DEF_LINES = List.of(
             "",
-            "<gray>X</gray> <white><x></white>  <gray>Y</gray> <white><y></white>  <gray>Z</gray> <white><z></white>",
-            "<gray>Direction :</gray> <white><direction></white> <dark_gray>(<dir>)</dark_gray>",
-            "<gray>Biome :</gray> <white><biome></white>",
+            "<#8ec5fc>X</#8ec5fc> <white><x></white>  <#8ec5fc>Y</#8ec5fc> <white><y></white>  <#8ec5fc>Z</#8ec5fc>"
+                    + " <white><z></white>",
+            "<#8ec5fc>Direction :</#8ec5fc> <white><direction></white> <gray>(<dir>)</gray>",
+            "<#8ec5fc>Biome :</#8ec5fc> <white><biome></white>",
             "",
             "<yellow>☀</yellow> <white>Jour <jour></white>",
-            "<green>●</green> <white><joueurs></white> <gray>en ligne</gray>",
+            "<green>●</green> <white><joueurs> en ligne</white>",
             "",
-            "<dark_gray>/hud pour masquer");
+            "<gray>/hud pour masquer");
     static final List<String> DEF_HEADER = List.of(
             "",
             "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— le QG des potes</gray>",
@@ -43,7 +44,7 @@ public record SurvieSettings(List<String> worlds, Sidebar sidebar, TabList tabLi
     static final List<String> DEF_FOOTER = List.of(
             "",
             "<gray><joueurs> en ligne</gray> <dark_gray>·</dark_gray> <gray>survie entre potes</gray>",
-            "<dark_gray>/hud : tableau à droite · ! devant un message : tout le monde te lit</dark_gray>",
+            "<gray>/hud : tableau à droite · ! devant un message : tout le monde te lit</gray>",
             "");
     static final List<String> DEF_FIRST = List.of(
             "<gold>Bienvenue au QG, <white><joueur></white> !</gold> <gray>Ici, c’est une survie entre potes : explore,"

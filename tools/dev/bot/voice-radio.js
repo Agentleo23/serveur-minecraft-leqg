@@ -135,10 +135,10 @@ async function main() {
     await sleep(600);
     st = await heldRadioState(r);
     record(st.freq === 99, 'menu −10, −1, −1 → canal 99 (boucle)', `freq=${st.freq}`);
-    await bot.clickWindow(19 + 4, 0, 0); // 5e préréglage : canal 7 « Sanctuaire »
+    await bot.clickWindow(19 + 4, 0, 0); // 5e préréglage : canal 7 « Le QG »
     await sleep(500);
     st = await heldRadioState(r);
-    record(st.freq === 7, 'préréglage « Sanctuaire » → canal 7', `freq=${st.freq}`);
+    record(st.freq === 7, 'préréglage « Le QG » → canal 7', `freq=${st.freq}`);
     const dial7 = bot.currentWindow && bot.currentWindow.slots[13];
     record(dial7 && dial7.count === 7, 'molette mise à jour (x7)', dial7 ? `x${dial7.count}` : 'vide');
     await bot.clickWindow(30, 0, 0); // éteindre
