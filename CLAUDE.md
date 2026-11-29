@@ -202,6 +202,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (nuit) — Le propriétaire veut **BedWars et Build Battle en priorité**, écrits par nous, avec
+  de **belles cartes sur le thème du QG** (« prends du temps »). Numérotation : **2.3.0 = BedWars + Build Battle**,
+  2.4.0 = TNT Run, Block Party, Parkour (début mis de côté, non testé : branche locale `leqg19/jeux`, commit
+  `fd860bd`), 2.5.0 = Sky Wars, Cache-cache. Workflow : construire (`leqg21/bedwars`, `leqg21/buildbattle`) →
+  directeur artistique → embellir → fusion `leqg21/integration` + sceptique. La 2.2.1 (son de la radio) est à
+  fusionner avant de publier la 2.3.0.
 - **29/11/2026** (soir, plus tard) — Le propriétaire trouve le grésillement de la radio **beaucoup trop fort** et
   demande de vrais sons de radio trouvés sur internet (clic de début et de fin, clair, bas). En cours : 2.2.1 sur la
   branche locale `leqg20/son-radio` (sons CC0/domaine public uniquement, provenance notée, niveau ≥ 12 dB sous la
