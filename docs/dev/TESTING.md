@@ -761,7 +761,19 @@ Vérifié le 29/11/2026 avec le plugin 2.2.0 et le Spleef (Paper 26.3 build 264,
   gagnées : LEQGTest 1, Ami1 0 » ; compte à rebours « 1 » / « Manche 2 sur 3 », l'ami revenu en face sur l'étage du
   haut ; « Spleef : LEQGTest gagne ! », « Tu as cassé 0 bloc de neige et gagné 2 manches. », retour au salon avec
   « Victoires : 1 » ; `/survie` : pioche, pain, bûches, 7 niveaux, position et tableau de survie revenus.
-Captures `s00-*.png` à `s18-*.png` dans le dossier de travail du banc.
+- **Mise à jour 2.1.0 → 2.2.0 rejouée** comme au § 14 du guide Minestrator, avec le pack 2.2.0 final
+  (`scripts/build-pack.sh --output …`) : pack 2.1.0 publié, joueur « Ancien » (diamants, pain, émeraude dans le
+  coffre de l'Ender, 9 niveaux) ; arrêt, `LEQG.jar` et `leqg-pack.txt` remplacés, démarrage : « minijeux.yml absent :
+  fichier par défaut (commenté) recréé », « Salon prêt : … 2 jeux (spleef, essai). », « LEQG 2.2.0 prêt … minijeux. »,
+  la ligne `keep_inventory` de GravesX ; `leqg diag` « Tout est en ordre ✔ » (une fois passée la première minute : le
+  TPS du démarrage fait un ⚠). Ancien et le vrai client dans la file sans admin (« la partie commence dans 30 s (2
+  joueurs) », tableau « File : Spleef — 27 s »), deux manches, puis une autre partie avec un bot ami : « LEQGTest
+  gagne ! » en grand avec « Partie terminée » et « Manches gagnées : LEQGTest 2, Ami1 0 » au tableau ; retour en survie
+  du vrai client avec son épée ; Ancien en survie : copie NBT **identique** à celle prise à
+  sa connexion en 2.2.0, ni pelle ni boule de neige. Seule différence avec la copie prise en 2.1.0 : `XpSeed`
+  0 → tirée au sort, la graine d'enchantement d'un joueur qui n'a jamais enchanté, retirée par Minecraft à sa
+  reconnexion après le redémarrage (avant tout départ aux mini-jeux).
+Captures `s00-*.png` à `s22-*.png` dans le dossier de travail du banc.
 
 ## Ce qu'on ne peut pas tester ici
 

@@ -746,3 +746,13 @@ le tableau de droite, le talkie-walkie en 3D, les objets, le coffre de l'Ender e
 ont aussi été testés avec des joueurs simulés dans les pires cas : six joueurs en même temps, déconnexion au salon,
 arrêt du serveur, plantage à chaque étape d'un passage, fichier abîmé ; les mini-jeux n'ont jamais fait perdre ni
 dupliquer un objet (un plantage ramène, comme toujours, à la dernière sauvegarde du monde).
+
+Avec le **Spleef**, la mise à jour a été rejouée encore une fois avec le pack 2.2.0 final : pack 2.1.0, un joueur
+avec des diamants, du pain, une émeraude dans son coffre de l'Ender et 9 niveaux ; serveur arrêté, `plugins/LEQG.jar`
+et `leqg-pack.txt` remplacés, démarrage : la console a écrit les lignes du § 14 (dont « 2 jeux (spleef, essai) »),
+`leqg diag` « Tout est en ordre ✔ ». Ce joueur et un vrai Minecraft en français ont fait une file d'attente
+(« la partie commence dans 30 s (2 joueurs) »), puis deux parties de Spleef en deux manches (titres des manches,
+compte à rebours, « LEQGTest gagne ! », bilan, « Victoires : 1 » au salon) ; au retour en survie, chacun avait
+exactement ses affaires. Le Spleef a aussi été joué par des joueurs simulés dans les pires cas : abandon en pleine
+manche, déconnexion, `leqg redemarrer` et plantage du serveur en pleine partie : chacun a retrouvé sa survie intacte,
+et l'arène a été supprimée.
