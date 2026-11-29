@@ -1,5 +1,7 @@
 package fr.leqg.minijeux;
 
+import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
+import fr.leqg.minijeux.jeux.buildbattle.Themes;
 import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import fr.leqg.minijeux.monde.DessinSalon;
 import org.bukkit.Material;
@@ -78,6 +80,46 @@ class MondesEtReglagesTest {
         assertEquals(6, w.size(), all);
         c.set("jeux.spleef.joueurs-min", 1);
         assertEquals(1, MiniJeuxSettings.from(c, x -> { }).spleef().joueursMin(), "1 : on peut s'entraîner seul");
+    }
+
+    @Test
+    void reglagesDuBuildBattleLivresEtAbimes() throws Exception {
+        ReglagesBuildBattle bb = MiniJeuxSettings.from(shipped(), x -> { }).buildBattle();
+        assertEquals(ReglagesBuildBattle.defaut(), bb, "minijeux.yml livré = valeurs du code");
+        assertTrue(bb.visible(), "Build Battle est proposé aux joueurs");
+        assertEquals(2, bb.joueursMin());
+        assertEquals(6, bb.joueursMax());
+        assertEquals(300, bb.constructionSec(), "cinq minutes pour construire");
+        assertTrue(bb.voteTheme());
+        assertEquals(12, bb.voteThemeSec());
+        assertEquals(20, bb.voteSec());
+        assertEquals(20, bb.entitesMax());
+        assertEquals(Themes.DEFAUT, bb.themes(), "les thèmes de minijeux.yml sont ceux du code");
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.buildbattle.joueurs-min", 6);
+        c.set("jeux.buildbattle.joueurs-max", 3);
+        c.set("jeux.buildbattle.construction-secondes", 10);
+        c.set("jeux.buildbattle.vote-du-theme", "oui");
+        c.set("jeux.buildbattle.vote-secondes", 500);
+        c.set("jeux.buildbattle.entites-max", -4);
+        c.set("jeux.buildbattle.themes", List.of("Château", "Dragon"));
+        List<String> w = new ArrayList<>();
+        ReglagesBuildBattle a = MiniJeuxSettings.from(c, w::add).buildBattle();
+        assertEquals(3, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(60, a.constructionSec());
+        assertTrue(a.voteTheme());
+        assertEquals(90, a.voteSec());
+        assertEquals(0, a.entitesMax());
+        assertEquals(Themes.DEFAUT, a.themes(), "deux thèmes ne suffisent pas");
+        String all = String.join("\n", w);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.joueurs-min (6) est plus grand que joueurs-max (3) : 3 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.construction-secondes = 10 hors limites (60 à 1800) : 60 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.vote-du-theme doit valoir true ou false (« oui ») : true utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.themes : il faut au moins 3 thèmes"), all);
+        assertEquals(6, w.size(), all);
+        c.set("jeux.buildbattle.joueurs-min", 1);
+        c.set("jeux.buildbattle.joueurs-max", 8);
+        assertEquals(1, MiniJeuxSettings.from(c, x -> { }).buildBattle().joueursMin(), "1 : on peut s'entraîner seul");
     }
 
     @Test

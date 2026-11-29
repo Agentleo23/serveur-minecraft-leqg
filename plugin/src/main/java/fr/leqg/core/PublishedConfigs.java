@@ -7,7 +7,8 @@ import java.util.Set;
  * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur déjà publiés : d'abord ceux d'AVANT
  * le suivi des mises à jour ({@link ConfigUpdates}), le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76,
  * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f) et de la 2.0.1
- * (pack du commit 4112350) pour les fichiers qu'une version suivante a changés (indiqué en commentaire : le premier
+ * (pack du commit 4112350) et de la 2.2.0 (pack du commit 57a5f75) pour les fichiers qu'une version
+ * suivante a changés (indiqué en commentaire : le premier
  * pack où apparaît chaque version).
  *
  * <p>Un fichier sans suivi identique, octet pour octet, à l'une de ces versions n'a jamais été modifié par l'admin :
@@ -36,6 +37,10 @@ final class PublishedConfigs {
                     // 2.0.0 et 2.0.1 (la 2.1.0 ajoute le pack de ressources du talkie-walkie en 3D
                     // et la section « redemarrage » du redémarrage programmé)
                     "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d" // aef9b1f (2.0.0), 4112350 (2.0.1)
+            )),
+            // 2.2.0 : le salon, le Spleef et le jeu d'essai (la 2.3.0 ajoute le Build Battle)
+            Map.entry("minijeux.yml", Set.of(
+                    "3d45b9dce93f7eb419996c4b1aad6fb198ad518a614436e3262ab552504abee3" // 57a5f75 (2.2.0)
             )),
             // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
             Map.entry("survie.yml", Set.of(

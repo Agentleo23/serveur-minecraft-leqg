@@ -19,6 +19,8 @@ import fr.leqg.minijeux.jeu.Presence;
 import fr.leqg.minijeux.jeu.RegistreJeux;
 import fr.leqg.minijeux.jeu.Tableau;
 import fr.leqg.minijeux.jeu.TypeDeJeu;
+import fr.leqg.minijeux.jeux.buildbattle.BuildBattle;
+import fr.leqg.minijeux.jeux.buildbattle.EcouteurBuildBattle;
 import fr.leqg.minijeux.jeux.essai.JeuEssai;
 import fr.leqg.minijeux.jeux.spleef.Spleef;
 import fr.leqg.minijeux.monde.Arenes;
@@ -74,6 +76,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private boolean tempsDuMonde = true;
     private @Nullable World salonWorld;
     private EcouteurJeux listener;
+    private EcouteurBuildBattle ecouteurBuildBattle;
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
@@ -134,6 +137,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             registrerJeux();
             listener = new EcouteurJeux(this);
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+            ecouteurBuildBattle = new EcouteurBuildBattle(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurBuildBattle, plugin);
             plugin.adminCommand().register(new MiniJeuxAdmin(plugin, this));
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
             enabled = true;
@@ -171,6 +176,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             HandlerList.unregisterAll(listener);
             listener = null;
         }
+        if (ecouteurBuildBattle != null) {
+            HandlerList.unregisterAll(ecouteurBuildBattle);
+            ecouteurBuildBattle = null;
+        }
         tableau.retirerTous();
         salon.fermer();
     }
@@ -201,6 +210,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private void registrerJeux() {
         RegistreJeux fresh = new RegistreJeux();
         fresh.enregistrer(new Spleef(settings.spleef()));
+        fresh.enregistrer(new BuildBattle(settings.buildBattle()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

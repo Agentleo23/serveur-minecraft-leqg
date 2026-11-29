@@ -252,9 +252,23 @@ final class EcouteurJeux implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent event) {
-        if (Espaces.isMiniJeux(event.getLocation().getWorld())
-                && event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CUSTOM
-                && event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.COMMAND) {
+        World w = event.getLocation().getWorld();
+        if (!Espaces.isMiniJeux(w) || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.CUSTOM
+                || event.getSpawnReason() == CreatureSpawnEvent.SpawnReason.COMMAND) {
+            return;
+        }
+        // une créature posée par un joueur pendant le jeu (Build Battle : un animal, un support d'armure) : au jeu
+        // de décider ; tout le reste (apparitions naturelles, golems, Wither…) n'apparaît jamais
+        Partie partie = salon(w) ? null : m.partieDuMonde(w);
+        boolean ok = false;
+        if (partie != null && partie.etat() == Cycle.Etat.EN_COURS && !partie.enEntracte()) {
+            try {
+                ok = partie.jeu().accepteCreature(event);
+            } catch (Throwable t) {
+                ok = false;
+            }
+        }
+        if (!ok) {
             event.setCancelled(true);
         }
     }

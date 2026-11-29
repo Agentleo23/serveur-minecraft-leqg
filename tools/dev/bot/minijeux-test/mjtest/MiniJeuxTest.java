@@ -175,6 +175,33 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     p.wakeup(false);
                     s.sendMessage("reveil");
                 }
+                case "heure" -> {
+                    // mjtest heure <joueur> <ticks|reset> : l'heure vue par ce joueur seulement (captures du vrai client ;
+                    // en 26.3, « time set » règle l'horloge minecraft:overworld, pas celle d'une arène)
+                    if (args.length < 3 || args[2].equalsIgnoreCase("reset")) {
+                        p.resetPlayerTime();
+                    } else {
+                        p.setPlayerTime(Long.parseLong(args[2]), false);
+                    }
+                    s.sendMessage("heure " + p.getPlayerTime());
+                }
+                case "bloc" -> {
+                    // mjtest bloc <joueur> <x> <y> <z> : le bloc (avec son état) à cette position du monde du joueur
+                    Block b = p.getWorld().getBlockAt(Integer.parseInt(args[2]), Integer.parseInt(args[3]),
+                            Integer.parseInt(args[4]));
+                    s.sendMessage("bloc " + b.getBlockData().getAsString());
+                }
+                case "entites" -> {
+                    // mjtest entites <joueur> : les entités (hors joueurs) du monde du joueur, par type
+                    Map<String, Integer> n = new TreeMap<>();
+                    for (var e : p.getWorld().getEntities()) {
+                        if (!(e instanceof Player)) {
+                            n.merge(e.getType().name().toLowerCase(Locale.ROOT)
+                                    + (e instanceof org.bukkit.entity.Mob mob && !mob.hasAI() ? "(sans IA)" : ""), 1, Integer::sum);
+                        }
+                    }
+                    s.sendMessage("entites " + n);
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {

@@ -130,6 +130,11 @@ public final class Partie implements Presence.Inscrite {
      */
     private void entrer() {
         long now = System.currentTimeMillis();
+        try {
+            jeu.preparer();
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : finitions de l'arène", t);
+        }
         Location salon = cadre.salon();
         World salonWorld = salon == null ? null : salon.getWorld();
         for (Participant part : participants.values()) {
@@ -453,6 +458,11 @@ public final class Partie implements Presence.Inscrite {
             return;
         }
         nettoyee = true;
+        try {
+            jeu.nettoyer();
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : nettoyage", t);
+        }
         for (Player p : joueursDansLArene()) {
             try {
                 cadre.auSalon(p);
@@ -658,7 +668,15 @@ public final class Partie implements Presence.Inscrite {
                 }
                 case FIN, NETTOYAGE -> lines.add(Msg.mm("<gold>Partie terminée"));
             }
-            lines.add(Msg.mm("<green>●</green> <white><n>", Msg.p("n", Classement.enVie(vivants()))));
+            String joueurs;
+            try {
+                joueurs = jeu.ligneVivants(vivants());
+            } catch (Throwable t) {
+                joueurs = null;
+            }
+            if (joueurs != null) {
+                lines.add(Msg.mm(joueurs));
+            }
             try {
                 for (String l : jeu.lignes(p)) {
                     lines.add(Msg.mm(l));
