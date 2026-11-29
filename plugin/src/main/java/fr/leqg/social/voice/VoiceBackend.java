@@ -59,10 +59,11 @@ public interface VoiceBackend {
     void shutdown();
 
     /**
-     * /leqg voix test : envoie au joueur, par le vocal, le « kshh » d'ouverture ({@code opening}) ou le « kshhhh » de
-     * fin de voix.yml (thread principal). @return true si c'est parti (vocal actif, grésillement réglé, joueur connecté)
+     * /leqg voix test : envoie au joueur, par le vocal, le son de début ({@code opening}) ou de fin d'une transmission,
+     * tel que voix.yml le règle (thread principal). @return true si c'est parti (vocal actif, son réglé, joueur
+     * connecté)
      */
-    default boolean testStatic(UUID player, boolean opening) {
+    default boolean testCue(UUID player, boolean opening) {
         return false;
     }
 

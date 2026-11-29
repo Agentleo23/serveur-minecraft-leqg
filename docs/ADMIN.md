@@ -7,7 +7,7 @@ Ce guide sert pendant la partie. La mise en ligne est expliquée dans
 [CONCEPT.md](CONCEPT.md).
 
 LEQG — Survie, c'est une survie Minecraft normale, entre potes : les règles sont celles du jeu (PvP activé,
-phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.2.0 ajoute le tableau à droite de l'écran, la liste
+phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.2.1 ajoute le tableau à droite de l'écran, la liste
 des joueurs aux couleurs du QG, l'accueil, le réglage du sommeil, le chat et le vocal de proximité, le talkie-walkie,
 les outils de l'admin, et un salon de **mini-jeux** à part, qui ne touche jamais à la survie (§ 9). Les tombes viennent du plugin GravesX, la carte web du plugin squaremap et la pré-génération
 du monde du plugin Chunky.
@@ -30,7 +30,7 @@ console interactive (quitter : Ctrl+D). En console, les réponses sont en texte 
 ## 1. Avant la première session
 
 1. **Le serveur va bien** : `leqg diag` doit finir par **« Tout est en ordre ✔ »**, et `leqg info` afficher
-   « Édition : LEQG — Survie (plugin 2.2.0) ».
+   « Édition : LEQG — Survie (plugin 2.2.1) ».
 2. **Le monde a ses datapacks** (les fichiers qui changent la génération du monde : grandes montagnes et vallées,
    donjons et tavernes, nouveaux villages et tours) : `datapack list` dans la console doit citer les trois fichiers
    du guide d'installation, `file/Dungeons and Taverns v6.2.0.zip`, `file/t_and_t-datapack-26.3.zip` et
@@ -127,7 +127,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
 | `leqg coffre <joueur> [liste\|voir <session> [ender]\|rendre <session>\|liberer]` | Les coffres de survie d'un joueur (§ 9) : la liste, une copie en lecture seule, rendre un coffre choisi, sortir de quarantaine. Marche aussi en mode sécurité. |
-| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, grésillement. `test` te joue les sons du talkie-walkie (en jeu) : le clic, le « kshh » d'ouverture puis le « kshhhh » de fin. |
+| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, sons de la radio (« Sons de la radio : « clic » (60 ms) au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une voix normale) »). `test` te joue les sons du talkie-walkie (en jeu) : ton clic d'appui et le son de début, puis, une seconde après, le son de fin et ton clic de fin — ce qu'entendent ceux qui t'écoutent. |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
 `leqg reset` répond « Sous-commande inconnue ».
@@ -447,21 +447,41 @@ dans `leqg diag config`). Tu peux les effacer.
   recettes de chaque joueur, onglet Équipement. Avant de choisir une autre recette, vérifie qu'elle ne prend pas la
   place d'une recette de Minecraft (le banc de test a un outil pour ça : `tools/dev/recettes-conflits.py`, voir
   `docs/dev/TESTING.md`).
-- `voix.yml` → `radio.gresillement` : les bruits d'un vrai talkie-walkie, chez ceux qui écoutent : un « kshh » bref
-  juste avant la voix et le « kshhhh » de fin (le souffle qui coupe) quand l'émetteur lâche son bouton. Ils passent
-  par Simple Voice Chat, sur le même canal que la voix (curseur « Talkie-walkie » du mod).
+- `voix.yml` → `radio.sons` (depuis la 2.2.1) : les sons d'un vrai talkie-walkie, chez ceux qui écoutent : un son
+  juste avant la voix (l'émetteur appuie sur son bouton) et un autre juste après (il le relâche). Ce sont de vrais
+  enregistrements de talkies-walkies, dans le domaine public (licence CC0, voir les crédits du `README.md`), rangés
+  dans le plugin. Ils passent par Simple Voice Chat, sur le même canal que la voix (curseur « Talkie-walkie » du
+  mod), et la voix n'attend que la durée du son de début (60 ms pour « clic »).
   ```yaml
-  gresillement:
+  sons:
     actif: true
-    ouverture-ms: 80     # durée du « kshh » (0 = aucun ; 200 au plus)
-    fermeture-ms: 200    # durée du « kshhhh » (0 = aucun ; 500 au plus)
-    volume: 0.35         # 0 (muet) à 1 (aussi fort qu'une voix qui parle fort)
+    debut: clic     # clic (un déclic, 60 ms), bip (le bip court d'un talkie Cobra, 140 ms) ou aucun
+    fin: clic       # clic (déclic… déclic, 285 ms), bip (le « bip-bip-bip » Cobra, 380 ms) ou aucun
+    volume: 0.18    # 0 (muet) à 1 (aussi fort qu'une voix normale) : 0.18 = 15 dB plus bas qu'une voix
   ```
-  `radio.clic-emetteur` : le petit clic discret de celui qui parle dans le poste (un son du jeu ; `[]` = aucun).
+  Le volume est mesuré comme une oreille (sonie, norme UIT-R BS.1770) : au volume 1, la tranche de 100 ms la plus
+  forte du son est aussi forte qu'une voix normale reçue par la radio ; 0.18 le met 15 dB plus bas (≈ 3 fois moins
+  fort à l'oreille), soit 6 dB (début) à 9 dB (fin) plus bas que le grésillement de la 2.1.0 et de la 2.2.0, que
+  les joueurs trouvaient bien trop fort. Pour plus discret encore : 0.1 (20 dB plus bas) ; pour plus net : 0.25
+  (12 dB plus bas). Un mot inconnu pour `debut` ou `fin` donne un ⚠ dans `leqg diag` et la valeur par défaut
+  (`clic`). Un volume hors de 0 à 1 donne aussi un ⚠, et il est ramené à 0 ou à 1 : écris bien `0.18` (ou `0,18`),
+  jamais `18` (ce n'est pas un pourcentage : `18` devient 1, aussi fort qu'une voix).
+
+  `radio.gresillement` : l'ancien grésillement calculé (« kshh » au début, « kshhhh » à la fin), le son de la
+  radio jusqu'à la 2.2.0. Coupé depuis la 2.2.1 (`actif: false`) ; il ne revient que si on coupe les sons
+  (`sons: actif: false`) et qu'on le remet (`gresillement: actif: true`), au volume 0.12 (15 dB sous une voix,
+  0.35 avant). Il sert aussi de secours, au même niveau discret que les sons, si un fichier son manquait dans le
+  plugin (un ⚠ « Son de la radio … : le grésillement calculé le remplace » dans `leqg diag` ; ça ne doit jamais
+  arriver avec le LEQG.jar du pack).
+
+  `radio.clic-emetteur` et `radio.clic-emetteur-fin` : les deux tout petits clics de celui qui parle (sons du jeu,
+  chez lui seul) : quand il passe à l'antenne, puis quand il a fini (bouton relâché, ou silence de
+  `fin-transmission-ms`). Volume 0.06 depuis la 2.2.1 (0.15 avant) ; `[]` = aucun clic.
   `radio.bips` : les anciens bips « ding » (sons du jeu) de la 2.0, coupés depuis la 2.1.0 (`actif: false`) ;
-  `true` pour les remettre. `leqg voix test` (en jeu) te joue le clic, puis le « kshh » et, une seconde après, le
-  « kshhhh » ; `leqg voix info` dit le réglage en place (« Grésillement : ouverture 80 ms, fin 200 ms, volume
-  0.35 ») et compte les trames envoyées.
+  `true` pour les remettre. `leqg voix test` (en jeu) te joue ton clic et le son de début puis, une seconde après,
+  le son de fin et ton clic de fin ; `leqg voix info` dit le réglage en place (« Sons de la radio : « clic » (60 ms)
+  au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une voix normale) ») et compte les trames
+  envoyées ; `leqg diag voice` en a la même ligne ℹ.
 - `voix.yml` → `radio.objet.lueur` (`allumee`) : le reflet enchanté (violet) d'un talkie-walkie allumé, seulement
   pour les joueurs **sans** le pack de ressources (avec lui, l'écran allumé du poste en 3D montre l'état, et le
   reflet colorerait tout le poste en violet). Le nom dit toujours « (allumé) » ou « (éteint) ».

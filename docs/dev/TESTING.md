@@ -10,7 +10,7 @@
 | `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> [n=5]` | Boucle « démarrer → modifier l'état en continu (mute / unmute d'un joueur déjà venu, « Fantome », qu'un bot fait passer au premier tour) → `kill -9` au hasard » (n fois) puis vérifie que `data.yml` et `data.yml.bak` restent lisibles (version, joueurs, muets, modules) et que l'état se recharge. |
 | `robustesse-config.py <dossier>/plugins/LEQG <sauver\|syntaxe\|types\|supprimer\|restaurer>` | Abîme volontairement les 4 fichiers YAML (config.yml, survie.yml, chat.yml, voix.yml : erreur de syntaxe, mauvais types / hors limites, suppression) pour vérifier les avertissements et les valeurs par défaut. |
 | `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
-| `gresillement-wav.py <voix.wav> [phrases=1]` | Le grésillement de la radio dans le son écrit par le vrai client (WAV d'OpenAL Soft, voir « Avec un vrai client ») : pour chaque phrase reçue par le talkie-walkie, durée, niveau et décroissance du « kshh » juste avant et du « kshhhh » juste après (numpy). |
+| `gresillement-wav.py <voix.wav> [phrases=1]` | Le grésillement de la radio (2.1.0 et 2.2.0) dans le son écrit par le vrai client (WAV d'OpenAL Soft, voir « Avec un vrai client ») : pour chaque phrase reçue par le talkie-walkie, durée, niveau et décroissance du « kshh » juste avant et du « kshhhh » juste après (numpy). Écrit pour le grésillement : avec les sons de la 2.2.1 (déclics de 60 et 285 ms, 15 dB sous la voix), ses seuils de durée et de niveau sont à adapter avant de s'en servir. |
 | `recettes-conflits.py [--voix <voix.yml>] <source>...` | Vérifie qu'**aucune autre recette de l'établi** ne se fabrique avec la grille du talkie-walkie (celle de `voix.yml`, par défaut celle du plugin) : recettes et tags d'objets lus dans le jar du serveur et dans les datapacks (voir « Recettes » plus bas). Code 0 : aucun conflit ; 1 : conflit ou recette à vérifier à la main ; 2 : rien lu. Il faut PyYAML. |
 | `minijeux-nbt.py dump --port <rcon> --dir <dossier-serveur> <joueur> <sortie.json>` | Copie NBT **complète** d'un joueur : enregistre les joueurs (`save-all flush`) puis lit son fichier `world/players/data/<uuid>.dat` (NBT binaire). « `data get entity` » ne convient pas : sa réponse est abrégée (`[{...`) dès qu'elle est longue. `diff <a.json> <b.json> --ignore-defaut [--marge 400]` compare **toutes** les clés (une nouvelle clé de Minecraft 26.x apparaît comme une différence), listes d'objets indexées par case ou par id (l'ordre des attributs ne compte pas), sauf les clés volatiles (mouvement, temps internes, `previousPlayerGameType`, le marqueur « rendu ») ; durées des effets et compteurs du Warden comparés avec une marge en ticks ; le livre de recettes comparé comme un ensemble (Minecraft l'écrit dans un ordre qui change à chaque démarrage du serveur) ; un attribut présent d'un seul côté à sa valeur d'origine et sans modificateur n'est pas une différence (un attribut jamais lu n'est pas écrit dans le `.dat`, et il y apparaît dès qu'un plugin le lit par l'API : relevé `mjtest etat`, photo du coffre). Code 0 : identiques. Testé par `scripts/tests/test_minijeux_nbt.py`. |
 | `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
@@ -111,17 +111,25 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
   - `voice-e2e.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : vrai vocal (voir
     l'astuce 5).
   - `voice-persist.js <port>` : après un redémarrage, le talkie-walkie garde son état (`/radio info`).
-  - `voice-gresillement.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : le
-    grésillement de la radio (2.1.0), avec 3 faux clients vocaux sur le canal 7 (Emetteur en main, Ecoutant à
-    200 blocs, Voisin à 3 blocs). Vérifié : sur le canal radio de l'émetteur, 4 trames de « kshh » juste avant la
-    première trame de voix, 10 trames de « kshhhh » juste après la dernière, puis le paquet vide de fin de flux, avec
-    des numéros de séquence qui se suivent, que la phrase finisse par le paquet vide d'un bouton relâché ou par
-    350 ms de silence ; décodés (`OpusTool stats`) : 3 840 et 9 600 échantillons (80 et 200 ms), « kshhhh » vers
-    −22 dBFS puis −58 dBFS sur la dernière trame, ≈ 92 % de l'énergie dans 300–3 400 Hz, aucun écrêtage, la voix
-    intacte ; rien chez le Voisin (« ignorer-si-proche »), rien quand la radio de l'émetteur ou de l'auditeur est
-    éteinte ; le clic discret chez l'émetteur, plus de bips « ding » ; `leqg voix test` (op) : « kshh » puis
-    « kshhhh » chez lui seul, sur un canal à part ; `leqg voix info` et `leqg diag voice` décrivent le réglage.
-    39 vérifications.
+  - `voice-sons-radio.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool> <dossier-serveur>` +
+    `svc-client.js` : les sons de la radio (2.2.1 ; il remplace `voice-gresillement.js`, le banc du grésillement de
+    la 2.1.0), avec 3 faux clients vocaux sur le canal 7 (Emetteur en main, Ecoutant à 200 blocs, Voisin à 3 blocs).
+    Il faut dans le dossier de travail `tone.opus` (`OpusTool gen … 100`) et `voix.opus` (`OpusTool voix … 4` : une
+    voix artificielle de 4 s, voyelles et consonnes, −20 dBFS dans le micro, la même recette que
+    `MesureSonore.voixArtificielle` des tests). Vérifié : sur le canal radio de l'émetteur, le son de début juste
+    avant la première trame de voix, le son de fin juste après la dernière, puis le paquet vide de fin de flux, avec
+    des numéros de séquence qui se suivent, que la phrase finisse par un bouton relâché ou par 350 ms de silence ;
+    décodés (`OpusTool stats`, qui donne aussi la **sonie** : pondération K de l'UIT-R BS.1770, tranche de 100 ms la
+    plus forte et sonie intégrée) : « clic » 3 et 15 trames (60 et 300 ms), « bip » 7 et 19 trames, voix reçue
+    −16,5 LUFS, sons −30,8 à −32,1 LUFS, soit 14,4 à 15,2 dB plus bas que la voix (attendu : 12 à 18), crête 0,11 au
+    plus, 99,8 % de l'énergie dans 300–3 400 Hz ; rien chez le Voisin, rien quand une des deux radios est éteinte ;
+    chez l'émetteur, deux clics seulement (`ui.button.click`, hauteur 2 puis 1,6, volume 0,06), plus de bips
+    « ding » ; `leqg voix test` (op) : 3 + 15 trames et deux fins de flux chez lui seul, sur un canal à part, et ses
+    deux clics ; voix.yml modifié par le banc puis `leqg reload` : style « bip », sons coupés et ancien grésillement
+    remis (4 et 10 trames, 16 à 18 dB sous la voix au volume 0.12), tout coupé (la voix seule), puis le fichier
+    d'origine remis ; `leqg voix info` et `leqg diag voice` décrivent le réglage. 87 vérifications. Pour comparer,
+    le même banc de décodage sur la 2.2.0 (`voice-gresillement.js`, avec l'`OpusTool` qui donne la sonie) : « kshh »
+    −25,2 LUFS et « kshhhh » −22,8 LUFS, soit seulement 6 à 9 dB sous cette voix.
   - `radio-ancien-poste.js <port> <rcon> donner|verifier` : un talkie-walkie fait avant la 2.1.0 (`donner`, serveur
     en 2.0.1 : éclat d'écho sans `custom_model_data`) prend son modèle 3D à la connexion en 2.1.0 (`verifier` :
     `leqg:talkie`, même canal, puis `leqg:talkie_allume` et le nom « (allumé) » une fois allumé ; un bot n'a pas le
@@ -231,7 +239,10 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
    outils avec `tools/dev/bot/voice-e2e/build.sh <dossier>` (OpusTool + `LeqgTestHooks.jar`, à copier dans
    `<dossier-serveur>/plugins/` : il ajoute `/testspy` et `/testmute`, pour le banc uniquement), puis les trames de
    test : `java -cp <voicechat-bukkit-2.6.27.jar>:<dossier>/opus OpusTool gen <dossier-de-travail>/tone.opus 100`
-   (le fichier que lisent `voice-e2e.js`, `social-e2e.js` et `noyau-barres.js`). `voice-e2e.js` rend son admin op :
+   (le fichier que lisent `voice-e2e.js`, `social-e2e.js` et `noyau-barres.js`) et, pour `voice-sons-radio.js`,
+   `… OpusTool voix <dossier-de-travail>/voix.opus 4` (une voix artificielle). `OpusTool stats` donne aussi la sonie
+   (pondération K de l'UIT-R BS.1770) : `sonie=` (tranche de 100 ms la plus forte) et `integree=` (sonie intégrée de
+   la norme ; −200 pour un son de moins de 400 ms). `voice-e2e.js` rend son admin op :
    le module chat coupe l'écoute de qui n'a pas la permission `leqg.ecoute`. Sa vérification « un paquet vide de fin
    de flux » donne la plus longue pause d'envoi du bot : au-delà de 350 ms (`fin-transmission-ms`), la transmission
    est coupée en deux par le serveur, comme prévu ; machine trop chargée, relancer.
@@ -283,7 +294,23 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   redémarrage avec le jar 2.1.0 (sans `--fresh`) : la console écrit « config.yml mis à jour avec la nouvelle version
   du plugin… » et la même ligne pour survie.yml et voix.yml, les trois anciennes versions sont dans
   `plugins/LEQG/anciens/`, « LEQG 2.1.0 prêt », `leqg diag config` « Tout est en ordre ✔ » ; puis
-  `radio-ancien-poste.js … verifier` (5/5) et `voice-gresillement.js` (39/39) sur ce serveur mis à jour.
+  `radio-ancien-poste.js … verifier` (5/5) et `voice-gresillement.js` (39/39, banc du grésillement de la 2.1.0,
+  remplacé par `voice-sons-radio.js` en 2.2.1) sur ce serveur mis à jour.
+- **Mise à jour 2.2.0 → 2.2.1 (guide § 14)** : `ConfigUpdatesTest.miseAJourDepuisLa220_voixJamaisModifieEstRemplace`
+  fait la vraie mise à jour du voix.yml de la 2.2.0 (copie dans `plugin/src/test/resources/publies/2.2.0/`,
+  identique à celui de la 2.1.0 ; empreinte `771365e3…` dans `PublishedConfigs`), avec et sans fichier de suivi. En
+  jeu (29/11/2026) : le pack 2.2.0 publié (`git show 57a5f75:dist/leqg-server-pack.zip`) décompressé dans un
+  dossier, `start-test-server.sh <dossier> … <copie du LEQG.jar 2.2.0> --prod` (« LEQG 2.2.0 prêt », voix.yml créé
+  et noté dans le suivi, « Grésillement de la radio : … volume 0.35 »), arrêt ; puis le `LEQG.jar` et le
+  `leqg-pack.txt` du pack 2.2.1 (`scripts/build-pack.sh --skip-build --output …`), démarrage : « voix.yml mis à jour
+  avec la nouvelle version du plugin… », l'ancien dans `plugins/LEQG/anciens/` (octet pour octet celui de la
+  2.2.0), le suivi à jour, « LEQG 2.2.1 prêt », `leqg diag` « Tout est en ordre ✔ » avec « ℹ Sons de la radio :
+  « clic » (60 ms) au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une voix normale) ». Sur
+  ce serveur mis à jour : `voice-sons-radio.js` 87/87, `voice-e2e.js` 32/32 (avec `LeqgTestHooks.jar`),
+  `voice-radio.js avec-svc` 50/50, `voice-portee.js` 20/20, `social-radio.js` 9/9, `voice-persist.js` ✔ ;
+  `social-e2e.js` 47/48 : la vérification « Admin à 5 blocs : … aucun paquet d'écoute en double » échoue aussi sur
+  la 2.2.0 (1 à 5 paquets d'écoute au début de la phrase, juste après le `tp` de l'admin), sans rapport avec les sons
+  de la radio.
 - **Mise à jour 2.0.0 → 2.0.1 (comme sur Minestrator, guide § 14)** : un dossier où l'on décompresse le pack 2.0.0
   (`git show aef9b1f:dist/leqg-server-pack.zip`), les trois datapacks dans `world/datapacks/`, puis
   `start-test-server.sh <dossier> … <copie du LEQG.jar 2.0.0> --prod` (sans `--fresh` ; le jar passé en argument
@@ -428,7 +455,7 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   `leqg-pack.txt` du pack de `scripts/build-pack.sh --output …` remplacés, démarrage ; ne jamais remplacer le jar
   avant la fin de l'arrêt : l'ancien plugin ne trouve plus ses classes et l'arrêt du vocal plante) : trois fichiers
   mis à jour, `leqg diag` « Tout est en ordre ✔ », `radio-ancien-poste.js verifier` 5/5, `voice-gresillement.js`
-  39/39, `admin-menu.js menu` 80/80 et `redemarrage` 20/20 ; pack servi en local derrière une redirection (adresse
+  39/39 (le banc de la 2.1.0), `admin-menu.js menu` 80/80 et `redemarrage` 20/20 ; pack servi en local derrière une redirection (adresse
   changée dans config.yml) : question, Oui (« 1 avec le pack ») puis Non (« 1 l'a refusé ») ; pack obligatoire
   refusé par un bot (paquet `resource_pack_receive` résultat 1, mineflayer ne sait pas le faire seul en 1.20.4) :
   déconnecté avec « Le pack de ressources LEQG est obligatoire sur ce serveur. » ; chaque menu ouvert dans le vrai
@@ -463,7 +490,8 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   (2.0.1, portée 25 / 4), deux fois, mêmes chiffres : repère −19,2 dBFS ; voix normale à 10 blocs −22,9 dBFS, à
   24 blocs (V − 1) −46,5 dBFS (faible, mais là), à 25,5 blocs (V + 0,5) silence complet ; chuchotement à 3 blocs
   (C − 1) −30,5 dBFS, à 5 blocs (C + 1) silence complet.
-- **Entendre le grésillement de la radio** (2.1.0), même installation (WAV) : le joueur du vrai client a un
+- **Entendre le grésillement de la radio** (2.1.0 ; pas refait pour les sons de la 2.2.1, voir
+  `gresillement-wav.py` plus haut), même installation (WAV) : le joueur du vrai client a un
   talkie-walkie allumé sur le canal 1 ; `node voice-gresillement-client.js <port> <rcon> <tone.opus>` (le bot
   Parleur, talkie-walkie allumé en main sur le canal 1, à 60 blocs, dit trois phrases d'1 s finies par un bouton
   relâché), arrêt du client, puis `python3 -I tools/dev/gresillement-wav.py <dossier>/voix.wav 2`. Attention : le jeu
@@ -602,12 +630,12 @@ plugin de TEST écrit à part de LEQG (oracle indépendant), `tools/dev/bot/mini
 ```bash
 export LEQG_TEST_CACHE=<cache> LEQG_TEST_XMX=3G
 bash tools/dev/bot/minijeux-test/build.sh /tmp/mjtest
-tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.0.jar --fresh --prod
+tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.1.jar --fresh --prod
 cp /tmp/mjtest/MiniJeuxTest.jar <dossier>/plugins/
 sed -i 's/^    visible: false/    visible: true/' <dossier>/plugins/LEQG/minijeux.yml   # plateforme d'essai (B4)
 tools/dev/stop-test-server.sh <dossier> 25781
-tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.0.jar --prod
-cd tools/dev/bot && node minijeux-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.0.jar tout   # ou B1 B3 …
+tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.1.jar --prod
+cd tools/dev/bot && node minijeux-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.1.jar tout   # ou B1 B3 …
 ```
 
 Le script prépare un banc calme (jour figé, pas de monstres : un zombie ferait refuser un départ, « tu viens de
@@ -707,7 +735,7 @@ Captures dans le dossier de travail du banc (`c01-*.png` à `c20-*.png`).
 `plugins/`, voir plus haut) ; il redémarre lui-même le serveur (S4, S5) :
 
 ```bash
-cd tools/dev/bot && node spleef-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.0.jar tout   # ou S1 S3 …
+cd tools/dev/bot && node spleef-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.1.jar tout   # ou S1 S3 …
 ```
 
 Les bots (protocole 1.20.4 par ViaVersion) creusent pour de vrai : `bot.dig` sur le bloc sous leurs pieds (la pelle

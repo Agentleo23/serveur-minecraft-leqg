@@ -7,10 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Le grésillement du talkie-walkie : durée, niveau, bande 300–3 400 Hz, décroissance, jamais d'écrêtage. */
+/**
+ * Le grésillement calculé du talkie-walkie (le son de la radio en 2.1.0 et 2.2.0, désactivé par défaut depuis la
+ * 2.2.1 et gardé en secours) : durée, niveau, bande 300–3 400 Hz, décroissance, jamais d'écrêtage.
+ */
 class RadioStaticTest {
 
     private static final RadioEffect.Settings BAND = RadioEffect.Settings.DEFAULT;
+    /** Les réglages par défaut de la 2.1.0 et de la 2.2.0. */
+    private static final RadioStatic.Settings ANCIEN = new RadioStatic.Settings(true, 80, 200, 0.35);
 
     /** Tous les échantillons à la suite, normalisés (−1…1). */
     private static double[] flat(short[][] frames) {
@@ -66,7 +71,7 @@ class RadioStaticTest {
         assertEquals(8, RadioStatic.frames(150), "150 ms → 8 trames, la dernière finie par du silence");
         assertEquals(10, RadioStatic.frames(200));
         assertEquals(13, RadioStatic.frames(250));
-        RadioStatic.Settings s = RadioStatic.Settings.DEFAULT;
+        RadioStatic.Settings s = ANCIEN;
         assertEquals(4, RadioStatic.opening(s, BAND, 1).length, "« kshh » de 80 ms");
         assertEquals(10, RadioStatic.closing(s, BAND, 1).length, "« kshhhh » de 200 ms");
         double[] x = flat(RadioStatic.closing(new RadioStatic.Settings(true, 80, 150, 0.35), BAND, 1));
@@ -83,7 +88,7 @@ class RadioStaticTest {
             double expected = volume * RadioStatic.FULL_RMS * 0.97; // marge sous le plein échelle (RadioEffect.toShort)
             assertEquals(expected, plateau, expected * 0.2, "volume " + volume + " : RMS du plateau");
         }
-        double[] open = flat(RadioStatic.opening(RadioStatic.Settings.DEFAULT, BAND, 42));
+        double[] open = flat(RadioStatic.opening(ANCIEN, BAND, 42));
         double plateau = rms(open, 3 * 48, 28 * 48);
         assertEquals(0.35 * RadioStatic.FULL_RMS * 0.97, plateau, 0.35 * RadioStatic.FULL_RMS * 0.2,
                 "ouverture : même niveau que la fermeture");
@@ -92,7 +97,7 @@ class RadioStaticTest {
 
     @Test
     void decroissanceRapideEtAucunClic() {
-        double[] x = flat(RadioStatic.closing(RadioStatic.Settings.DEFAULT, BAND, 7));
+        double[] x = flat(RadioStatic.closing(ANCIEN, BAND, 7));
         double first = rms(x, 0, 40 * 48);
         double last = rms(x, 180 * 48, 200 * 48);
         assertTrue(db(first) - db(last) > 25, "les 20 dernières ms sont bien plus faibles : " + (db(first) - db(last)) + " dB");
@@ -161,13 +166,23 @@ class RadioStaticTest {
 
     @Test
     void deterministeEtVarie() {
-        RadioStatic.Settings s = RadioStatic.Settings.DEFAULT;
+        RadioStatic.Settings s = ANCIEN;
         short[][] a = RadioStatic.closing(s, BAND, 99);
         short[][] b = RadioStatic.closing(s, BAND, 99);
         for (int i = 0; i < a.length; i++) {
             assertArrayEquals(a[i], b[i], "même graine → mêmes échantillons");
         }
         assertFalse(java.util.Arrays.equals(a[1], RadioStatic.closing(s, BAND, 100)[1]), "autre graine → autre bruit");
+    }
+
+    @Test
+    void depuisLa221_desactiveParDefautEtPlusDiscret() {
+        RadioStatic.Settings d = RadioStatic.Settings.DEFAULT;
+        assertFalse(d.opens() || d.closes(), "remplacé par les sons enregistrés (RadioClips)");
+        assertEquals(80, d.openMs());
+        assertEquals(200, d.closeMs());
+        assertEquals(0.12, d.volume(), 1e-9, "s'il est remis : 15 dB sous une voix (0,35 avant)");
+        assertEquals(0, RadioStatic.opening(d, BAND, 1).length);
     }
 
     @Test

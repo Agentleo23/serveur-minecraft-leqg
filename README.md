@@ -4,15 +4,15 @@ Serveur Minecraft de la communauté **LEQG** (« le QG ») : une survie Minecraf
 5 à 6 joueurs, dans un monde plus beau et plein de choses à explorer. Les règles restent celles de Minecraft :
 PvP activé, phantoms, Nether et End ouverts dès le début.
 
-Le plugin **LEQG 2.2.0** (ce dépôt) ajoute :
+Le plugin **LEQG 2.2.1** (ce dépôt) ajoute :
 - le **tableau à droite** de l'écran (coordonnées, direction, biome, jour, joueurs en ligne ; `/hud` pour le
   masquer), la liste des joueurs aux couleurs de LEQG, l'accueil à la connexion et le sommeil comme dans Minecraft
   de base (tout le monde doit dormir pour passer la nuit) ;
 - le **chat écrit de proximité** (`!` ou `/g` pour écrire à tout le monde, filtre d'insultes, mute) ;
 - le **talkie-walkie** (un bâton posé au-dessus d'une planche, dès les premières minutes), par-dessus le vocal de
   proximité de Simple Voice Chat (25 blocs) : un vrai poste en 3D grâce au petit pack de ressources LEQG que le
-  serveur propose à chaque joueur (`dist/ressources/`, sources dans `client/ressources/`), et les bruits d'une vraie
-  radio (« kshh » avant la voix, « kshhhh » à la fin) ;
+  serveur propose à chaque joueur (`dist/ressources/`, sources dans `client/ressources/`), et les sons d'un vrai
+  talkie-walkie (un déclic avant la voix, « déclic… déclic » à la fin, discrets : de vrais enregistrements) ;
 - tous les **outils d'administration** : `/leqg info`, `/leqg diag`, mode écoute `/ecoute` (annoncé aux joueurs ;
   le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité, arrêt annoncé par un compte à
   rebours (`leqg redemarrer 10m`) et un menu admin en jeu (`/admin`) ;
@@ -47,7 +47,7 @@ git (commit `7af751c`).
 |---|---|
 | Minecraft Java | 26.3 |
 | Serveur | Paper 26.3 (dernier build ; testé avec les builds 263 et 264), Java 25 |
-| Plugins | LEQG 2.2.0 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
+| Plugins | LEQG 2.2.1 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
 | Datapacks du monde | Tectonic 3.0.29, Dungeons and Taverns 6.2.0, Towns and Towers 26.3 |
 | Joueurs | Minecraft Java 26.3 + Fabric + Simple Voice Chat (pack `dist/LEQG-client.mrpack`) |
 
@@ -89,3 +89,11 @@ LEQG s'appuie sur le travail d'autres projets, merci à eux :
 
 Ces plugins et ces datapacks ne sont pas dans ce dépôt : on les télécharge sur Modrinth (certaines licences
 interdisent ou encadrent leur redistribution). Le guide d'installation donne les liens exacts.
+
+Les **sons du talkie-walkie** (dans le plugin, `plugin/src/main/resources/sons/`) sont de vrais enregistrements
+publiés sur [Freesound](https://freesound.org) sous licence **CC0 1.0** (domaine public, redistribution libre) :
+« [Walkie-talkie end of transmission](https://freesound.org/people/LukaCafuka/sounds/760245/) » par LukaCafuka
+(talkie ELBEX GT 410 : les sons « clic »), « [Walkie Talkie button press tone](https://freesound.org/people/SEF7/sounds/701314/) »
+et « [Walkie Talkie famous beep](https://freesound.org/people/SEF7/sounds/701326/) » par SEF7 (talkie Cobra : les sons
+« bip »). Merci à eux. Provenance complète (liens, empreintes SHA-256, découpe) : `plugin/src/main/resources/sons/PROVENANCE.txt` ;
+préparation : `tools/ressources/sons_radio.py`.

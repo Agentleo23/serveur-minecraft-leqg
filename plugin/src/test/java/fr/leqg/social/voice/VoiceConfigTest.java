@@ -50,6 +50,7 @@ class VoiceConfigTest {
         assertEquals("minecraft:block.note_block.bit", c.openBeep().get(0).namespacedKey());
         assertFalse(c.beepsEnabled());
         assertEquals(RadioStatic.Settings.DEFAULT, c.radioStatic());
+        assertEquals(RadioClips.Settings.DEFAULT, c.radioClips());
         assertEquals("ECHO_SHARD", c.itemMaterial());
         assertEquals(VoiceConfig.Glint.WHEN_ON, c.glint());
         assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
@@ -115,24 +116,63 @@ class VoiceConfigTest {
         assertEquals(RadioEffect.Settings.DEFAULT, c.effect());
         assertTrue(c.presets().isEmpty());
         assertEquals(RadioStatic.Settings.DEFAULT, c.radioStatic());
+        assertEquals(RadioClips.Settings.DEFAULT, c.radioClips());
         assertFalse(c.beepsEnabled());
         assertEquals(VoiceConfig.DEFAULT_SENDER_CLICK, c.senderBeep());
+        assertEquals(VoiceConfig.DEFAULT_SENDER_RELEASE_CLICK, c.senderEndBeep());
     }
 
     @Test
-    void sonsDeLaRadio_gresillementAuLieuDesBips() throws Exception {
+    void sonsDeLaRadio_vraisSonsDeTalkieAuLieuDuGresillement() throws Exception {
         VoiceConfig c = VoiceConfig.load(embedded(), w -> {
         });
+        // 2.2.1 : de vrais enregistrements, « clic » au début et à la fin, à 0,18 (15 dB sous une voix)
+        assertEquals(RadioClips.Settings.DEFAULT, c.radioClips(), "fichier livré = réglages par défaut du code");
+        assertEquals(new RadioClips.Settings(true, RadioClips.Style.CLIC, RadioClips.Style.CLIC, 0.18), c.radioClips());
+        assertTrue(c.radioClips().opens() && c.radioClips().closes());
+        assertEquals(-14.9, c.radioClips().decibels(), 0.05);
+        // l'ancien grésillement : coupé, et plus discret s'il est remis
         assertEquals(RadioStatic.Settings.DEFAULT, c.radioStatic(), "fichier livré = réglages par défaut du code");
-        assertTrue(c.radioStatic().opens() && c.radioStatic().closes());
+        assertFalse(c.radioStatic().opens() || c.radioStatic().closes());
         assertEquals(80, c.radioStatic().openMs());
         assertEquals(200, c.radioStatic().closeMs());
+        assertEquals(0.12, c.radioStatic().volume(), 1e-9);
         assertFalse(c.beepsEnabled(), "les anciens bips « ding » sont coupés par défaut");
-        assertEquals(VoiceConfig.DEFAULT_SENDER_CLICK, c.senderBeep(), "le clic de l'émetteur reste (discret)");
-        assertTrue(c.senderBeep().get(0).volume() <= 0.2f);
+        // les clics de l'émetteur : au début et à la fin, bien plus discrets qu'en 2.2.0 (0,15)
+        assertEquals(VoiceConfig.DEFAULT_SENDER_CLICK, c.senderBeep(), "fichier livré = clic par défaut du code");
+        assertEquals(VoiceConfig.DEFAULT_SENDER_RELEASE_CLICK, c.senderEndBeep());
+        assertTrue(c.senderBeep().get(0).volume() <= 0.06f && c.senderEndBeep().get(0).volume() <= 0.06f);
+        assertEquals("minecraft:ui.button.click", c.senderEndBeep().get(0).namespacedKey());
+        assertTrue(c.senderEndBeep().get(0).pitch() < c.senderBeep().get(0).pitch(), "le clic de fin, un peu plus grave");
+
+        // réglages des sons abîmés : valeurs sûres, un avertissement chacun
+        List<String> warnings = new ArrayList<>();
+        c = fromYaml("""
+                radio:
+                  sons:
+                    actif: oui
+                    debut: tut-tut
+                    fin: BIP
+                    volume: 3
+                  clic-emetteur-fin: []
+                """, warnings);
+        assertEquals(new RadioClips.Settings(true, RadioClips.Style.CLIC, RadioClips.Style.BIP, 1), c.radioClips());
+        assertTrue(c.senderEndBeep().isEmpty(), "liste vide = aucun clic de fin");
+        assertEquals(2, warnings.stream().filter(w -> w.startsWith("radio.sons.")).count(), warnings.toString());
+        assertTrue(warnings.stream().anyMatch(w -> w.contains("« tut-tut » inconnu (clic, bip ou aucun) → clic")), warnings.toString());
+        warnings.clear();
+        c = fromYaml("""
+                radio:
+                  sons:
+                    debut: aucun
+                    fin: false
+                """, warnings);
+        assertTrue(warnings.stream().noneMatch(w -> w.startsWith("radio.sons")), warnings.toString());
+        assertFalse(c.radioClips().opens() || c.radioClips().closes(), "aucun son, ni au début ni à la fin");
+        assertTrue(c.radioClips().enabled(), "l'ancien grésillement ne revient pas pour autant");
 
         // réglages abîmés : ramenés dans les limites, avec un avertissement chacun
-        List<String> warnings = new ArrayList<>();
+        warnings.clear();
         c = fromYaml("""
                 radio:
                   gresillement:
@@ -144,7 +184,8 @@ class VoiceConfigTest {
                   bips:
                     actif: true
                 """, warnings);
-        assertEquals(new RadioStatic.Settings(true, 200, 0, 0.35), c.radioStatic());
+        // « peut-etre » illisible → la valeur par défaut, désactivé depuis la 2.2.1
+        assertEquals(new RadioStatic.Settings(false, 200, 0, 0.12), c.radioStatic());
         assertFalse(c.radioStatic().closes());
         assertTrue(c.senderBeep().isEmpty(), "liste vide = aucun clic");
         assertTrue(c.beepsEnabled(), "les bips se remettent");

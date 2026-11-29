@@ -460,6 +460,16 @@ class ConfigUpdatesTest {
         assertTrue(new String(shipped("config.yml"), StandardCharsets.UTF_8).contains("pack-de-ressources:"));
     }
 
+    @Test
+    void miseAJourDepuisLa220_voixJamaisModifieEstRemplace() throws Exception {
+        // la 2.2.1 : vrais sons de talkie-walkie (radio.sons), grésillement coupé, clics de l'émetteur plus discrets
+        assertUpdatedFrom("2.2.0", List.of("voix.yml"));
+        String old = new String(published("2.2.0", "voix.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("voix.yml"), StandardCharsets.UTF_8);
+        assertTrue(old.contains("volume: 0.35") && !old.contains("  sons:"), "la 2.2.0 : grésillement à 0.35");
+        assertTrue(now.contains("  sons:") && now.contains("volume: 0.18") && now.contains("clic-emetteur-fin:"));
+    }
+
     /** Chaque fichier de {@code files} livré par la version publiée {@code version}, jamais modifié, est remplacé. */
     private void assertUpdatedFrom(String version, List<String> files) throws Exception {
         for (String f : files) {

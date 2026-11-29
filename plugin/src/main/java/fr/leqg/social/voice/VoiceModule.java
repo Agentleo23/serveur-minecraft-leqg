@@ -100,6 +100,7 @@ public final class VoiceModule implements Module {
     private List<Cue> openCues = List.of();
     private List<Cue> closeCues = List.of();
     private List<Cue> senderCues = List.of();
+    private List<Cue> senderEndCues = List.of();
 
     /** Heure de connexion (lue par {@link #hasVoiceMod}, qui peut être appelé hors du thread principal). */
     private final Map<UUID, Long> joinedAt = new ConcurrentHashMap<>();
@@ -298,6 +299,13 @@ public final class VoiceModule implements Module {
         openCues = cues(cfg.openBeep());
         closeCues = cues(cfg.closeBeep());
         senderCues = cues(cfg.senderBeep());
+        senderEndCues = cues(cfg.senderEndBeep());
+        // les sons du talkie-walkie (sons/*.wav du jar), lus une fois : un fichier illisible est signalé ici
+        if (cfg.radioClips().enabled()) {
+            for (String problem : RadioClips.Library.shared().problems()) {
+                plugin.getLogger().warning("Son de la radio " + problem + " : le grésillement calculé le remplace");
+            }
+        }
         ctx.setConfig(cfg);
     }
 
@@ -581,6 +589,9 @@ public final class VoiceModule implements Module {
                     }
                 }
                 case VoiceContext.CloseBeep close -> {
+                    if (close.senderClick()) {
+                        play(close.sender(), senderEndCues); // le clic du bouton relâché (radio.clic-emetteur-fin)
+                    }
                     if (cfg.beepsEnabled()) {
                         VoiceSnapshot snap = ctx.snapshot();
                         for (UUID r : close.receivers()) {
@@ -973,9 +984,9 @@ public final class VoiceModule implements Module {
     }
 
     /**
-     * /leqg voix test : les sons de la radio, pour les vérifier sans second joueur : le clic de l'émetteur, le
-     * « kshh » d'ouverture puis, une seconde plus tard, le « kshhhh » de fin (par Simple Voice Chat), et les anciens
-     * bips s'ils sont remis. @return true si le grésillement part par le vocal
+     * /leqg voix test : les sons de la radio, pour les vérifier sans second joueur : le clic de l'émetteur et le son
+     * de début (par Simple Voice Chat) puis, une seconde plus tard, le son de fin et le clic du bouton relâché, et les
+     * anciens bips s'ils sont remis. @return true si les sons de début et de fin partent par le vocal
      */
     boolean testBeeps(Player p) {
         UUID id = p.getUniqueId();
@@ -984,14 +995,17 @@ public final class VoiceModule implements Module {
         if (beeps) {
             play(id, openCues);
         }
-        boolean noise = backend.testStatic(id, true);
+        boolean start = backend.testCue(id, true);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            play(id, senderEndCues);
             if (beeps) {
                 play(id, closeCues);
             }
-            backend.testStatic(id, false);
+            backend.testCue(id, false);
         }, 20L);
-        return noise;
+        // vrai si au moins un des deux sons part par le vocal (le début peut être réglé sur « aucun »)
+        return start || backend.isServerRunning() && backend.linkInfo(id).connected()
+                && !RadioClips.closing(config()).isEmpty();
     }
 
     // ════════════════════════════════════════════════════════════
@@ -1137,12 +1151,12 @@ public final class VoiceModule implements Module {
                 "Recette du talkie-walkie absente (voir la console au démarrage)");
         d.check(pump != null, "Tâche vocale active (instantané tous les 4 ticks)", "Tâche vocale arrêtée");
         packOffer.diagnose(d);
-        RadioStatic.Settings noise = cfg.radioStatic();
-        d.info(noise.opens() || noise.closes()
-                ? "Grésillement de la radio : « kshh » " + noise.openMs() + " ms à l'ouverture, « kshhhh » "
-                + noise.closeMs() + " ms à la fin, volume " + VoiceConfig.fmt(noise.volume())
-                + (cfg.beepsEnabled() ? " (et les anciens bips)" : "")
-                : "Grésillement de la radio désactivé (voix.yml)" + (cfg.beepsEnabled() ? " — anciens bips actifs" : ""));
+        d.info("Sons de la radio : " + RadioClips.describe(cfg) + (cfg.beepsEnabled() ? " (et les anciens bips)" : ""));
+        if (cfg.radioClips().enabled()) {
+            for (String problem : RadioClips.Library.shared().problems()) {
+                d.warn("Son de la radio " + problem + " : le grésillement calculé le remplace");
+            }
+        }
         int radios = 0;
         for (PlayerVoiceState s : ctx.snapshot().all()) {
             if (!s.listening().isEmpty()) {

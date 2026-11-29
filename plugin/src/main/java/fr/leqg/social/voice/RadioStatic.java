@@ -1,7 +1,10 @@
 package fr.leqg.social.voice;
 
 /**
- * Grésillement d'un vrai talkie-walkie, calculé en Java pur (PCM 48 kHz, mono, 16 bits, trames de 20 ms) :
+ * Grésillement de talkie-walkie, calculé en Java pur (PCM 48 kHz, mono, 16 bits, trames de 20 ms). C'était le son de
+ * la radio en 2.1.0 et 2.2.0 ; depuis la 2.2.1, ce sont de vrais enregistrements ({@link RadioClips}) : ce
+ * grésillement est désactivé par défaut (voix.yml, {@code radio.gresillement}) et sert de secours si un fichier son
+ * manque. Deux bruits :
  * <ul>
  *   <li>le « kshh » bref d'OUVERTURE, juste avant la première trame de voix ;</li>
  *   <li>le « kshhhh » de FERMETURE (la « queue de squelch » : le souffle qui coupe quand l'émetteur lâche le
@@ -23,7 +26,11 @@ public final class RadioStatic {
     public static final int FRAME = 960;
     /** Échantillons par milliseconde. */
     static final int PER_MS = RadioEffect.SAMPLE_RATE / 1000;
-    /** RMS du plateau pour un volume de 1 : −12 dBFS (une voix forte ; une voix normale est vers −20 dBFS). */
+    /**
+     * RMS du plateau pour un volume de 1 : −12 dBFS. Mesuré en sonie (RadioClipsTest), le volume 0,68 sonne comme une
+     * voix normale reçue par la radio, 0,35 (le défaut de la 2.1.0) 6 dB plus bas, 0,12 (le défaut depuis la 2.2.1)
+     * 15 dB plus bas, comme les sons enregistrés.
+     */
     public static final double FULL_RMS = 0.25;
     /** Durées maximales (ms), aussi bornées dans voix.yml. */
     public static final int MAX_OPEN_MS = 200;
@@ -43,7 +50,8 @@ public final class RadioStatic {
      */
     public record Settings(boolean enabled, int openMs, int closeMs, double volume) {
 
-        public static final Settings DEFAULT = new Settings(true, 80, 200, 0.35);
+        /** Réglages par défaut de voix.yml depuis la 2.2.1 : désactivé, et 0,12 s'il est remis (0,35 avant). */
+        public static final Settings DEFAULT = new Settings(false, 80, 200, 0.12);
         public static final Settings OFF = new Settings(false, 0, 0, 0);
 
         public Settings {

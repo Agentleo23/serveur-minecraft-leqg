@@ -1,0 +1,55 @@
+LEQG — sons du talkie-walkie (depuis la 2.2.1)
+==============================================
+
+Ces quatre sons sont joués par le plugin LEQG dans le vocal (Simple Voice Chat), chez ceux qui écoutent une
+transmission de talkie-walkie : juste avant la voix (début) et juste après (fin). Ce sont de vrais enregistrements
+de talkies-walkies, publiés sur Freesound sous licence Creative Commons Zero (CC0 1.0 Universal : l'auteur a
+renoncé à tous ses droits, le son est dans le domaine public ; on peut le copier, le modifier et le redistribuer,
+même dans un logiciel, sans demander la permission ni citer l'auteur). On cite quand même les auteurs : merci à eux.
+
+Licence : CC0 1.0 Universal — https://creativecommons.org/publicdomain/zero/1.0/
+Téléchargés le 29/11/2026 : l'aperçu public « HQ » (Ogg Vorbis) de chaque son, accessible sans compte.
+
+Fichier          Rôle (voix.yml, radio.sons)          Source
+---------------  -----------------------------------  ---------------------------------------------------------
+clic-debut.wav   debut: clic  (un déclic, 60 ms)       « Walkie-talkie end of transmission » par LukaCafuka
+clic-fin.wav     fin: clic    (déclic… déclic, 285 ms) « Walkie-talkie end of transmission » par LukaCafuka
+bip-debut.wav    debut: bip   (un bip court, 140 ms)   « Walkie Talkie button press tone » par SEF7
+bip-fin.wav      fin: bip     (bip-bip-bip, 380 ms)    « Walkie Talkie famous beep » par SEF7
+
+Sources
+-------
+1. « Walkie-talkie end of transmission » — LukaCafuka — CC0 1.0
+   Page        : https://freesound.org/people/LukaCafuka/sounds/760245/
+   Description : talkie-walkie ELBEX GT 410, le bruit quand on relâche le bouton d'émission (enregistré au Zoom H1n)
+   Téléchargé  : https://cdn.freesound.org/previews/760/760245_16236894-hq.ogg
+   SHA-256     : c1198be3b265bf3b1c34a24ad3ef60ecfaa3a7d51c2b108a2fd0156fcc79a375
+   Utilisé     : 15 → 75 ms (clic-debut.wav) et 15 → 300 ms (clic-fin.wav)
+
+2. « Walkie Talkie button press tone » — SEF7 — CC0 1.0
+   Page        : https://freesound.org/people/SEF7/sounds/701314/
+   Description : talkie-walkie Cobra, le bip quand on appuie sur le bouton (enregistré au Zoom H4n)
+   Téléchargé  : https://cdn.freesound.org/previews/701/701314_15203576-hq.ogg
+   SHA-256     : caf9b26127f3100ad6c3eb6dd48efbccfc070ff7aee8b58bf613c374be6e30ae
+   Utilisé     : 0 → 140 ms (bip-debut.wav)
+
+3. « Walkie Talkie famous beep » — SEF7 — CC0 1.0
+   Page        : https://freesound.org/people/SEF7/sounds/701326/
+   Description : talkie-walkie Cobra, le « roger beep » de fin de transmission (enregistré au Zoom H4n)
+   Téléchargé  : https://cdn.freesound.org/previews/701/701326_15203576-hq.ogg
+   SHA-256     : f1d60da414b188e6cd0ef82f017db46e9ff909a3038ffb05b3db5257b692bbee
+   Utilisé     : 0 → 380 ms (bip-fin.wav)
+
+Traitement (tools/ressources/sons_radio.py, dans le dépôt LEQG ; déterministe)
+---------------------------------------------------------------------------
+Mono 48 kHz, découpe, bande 300–3 400 Hz de l'effet radio de la voix (mêmes filtres, appliqués dans les deux sens),
+fondus d'entrée et de sortie, niveau : la tranche de 100 ms la plus forte, pondérée « K » (UIT-R BS.1770), au niveau
+d'une voix normale reçue par le talkie-walkie (−16 LUFS ; c'est le « volume 1 » de voix.yml), crête sous −1 dBFS ;
+WAV PCM 16 bits. Le volume par défaut (radio.sons.volume: 0.18) les joue 15 dB plus bas qu'une voix normale.
+
+SHA-256 des fichiers produits
+-----------------------------
+fb56bf51cacfba1fd7b403c9ac8f59d090b6c00f1263eb8300a719357983d982  clic-debut.wav
+7443284f5b980fef98e250a6f60244a2790171a7e7c02d8cf21f68b24058a288  clic-fin.wav
+8f6a2fec4510d4cbf7d18d2cc20d362c1d04db102a8e72cfa1f6a59441e50560  bip-debut.wav
+18bd1212285e77a3fbd79395e8fbd506a3d0f71535573af7d753d316bc48260b  bip-fin.wav

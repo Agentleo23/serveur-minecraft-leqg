@@ -31,7 +31,7 @@ nécessaire : tout se fait dans le navigateur, avec le panneau de Minestrator.
 >    vocal. Au § 7, remplace la ligne `motd` et vérifie les autres. La liste blanche et les ops sont gardés : au
 >    § 10, vérifie seulement avec `whitelist list`.
 >
-> Au premier démarrage (§ 9), LEQG 2.2.0 s'occupe du reste :
+> Au premier démarrage (§ 9), LEQG 2.2.1 s'occupe du reste :
 > - il garde ton ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` et n'en reprend que les joueurs déjà
 >   venus et les mutes (la progression de La Brume ne sert plus). La console l'écrit :
 >   `Ancien data.yml de « La Brume » gardé dans data.yml.la-brume-…` ;
@@ -68,7 +68,7 @@ Ce que tu vas mettre sur le serveur :
 | Tectonic (datapack : grandes montagnes, falaises, vallées) | **3.0.29** | [`tectonic-datapack-3.0.29.zip`](https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip) (§ 3) |
 | Dungeons and Taverns (datapack : donjons, tavernes et autres constructions) | **6.2.0** | [`Dungeons and Taverns v6.2.0.zip`](https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip) (§ 3) |
 | Towns and Towers (datapack : villages et avant-postes) | **26.3** | [`t_and_t-datapack-26.3.zip`](https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip) (§ 3) |
-| Le pack LEQG : plugin LEQG 2.2.0 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
+| Le pack LEQG : plugin LEQG 2.2.1 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
 | Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [`voicechat-bukkit-2.6.27.jar`](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) (§ 5) |
 | GravesX (tombes) | **2026.4.9.3** | [`GravesX-2026.4.9.3.jar`](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) (§ 5) |
 | Chunky (pré-génération du monde) | **1.5.66** | [`Chunky-Paper-1.5.66.jar`](https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar) (§ 5) |
@@ -343,7 +343,7 @@ recommencer le monde.
      laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
    - `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 2 jeux (spleef, essai).` (le
      salon des mini-jeux, un monde à part que LEQG crée tout seul)
-   - `[LEQG] LEQG 2.2.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.`
+   - `[LEQG] LEQG 2.2.1 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.`
    - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
      revois le § 6)
    - `[Chunky] Aucune tâche à continuer.`
@@ -372,7 +372,7 @@ recommencer le monde.
    console affiche les couleurs ; en rouge, le plugin n'a pas démarré).
 4. Tape `datapack list` : la réponse doit citer les trois fichiers (`file/Dungeons and Taverns v6.2.0.zip`,
    `file/t_and_t-datapack-26.3.zip` et `file/tectonic-datapack-3.0.29.zip`), en plus de `vanilla` et `paper`.
-5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.2.0) », et la dernière ligne donne la date du
+5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.2.1) », et la dernière ligne donne la date du
    pack (« Pack serveur : construit le … »).
 6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [3318095]`. Sans graine choisie,
    n'importe quel nombre est normal.
@@ -555,6 +555,32 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.2.0 à la 2.2.1 (des sons de radio bien plus discrets : de vrais sons de talkie-walkie)
+
+Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Ta
+survie et les mini-jeux ne sont pas touchés.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] voix.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
+  est gardée dans plugins/LEQG/anciens/voix-….yml.` (les nouveaux sons de la radio) ;
+- `[LEQG] LEQG 2.2.1 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.`
+
+Les autres fichiers de réglages (`config.yml`, `survie.yml`, `chat.yml`, `minijeux.yml`) ne changent pas avec cette
+version. Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec dans la partie « Module voice » la ligne
+`ℹ Sons de la radio : « clic » (60 ms) au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une
+voix normale)`.
+
+Ce que tes amis entendent à la radio : plus de « kshh » ni de « kshhhh » (trop forts), mais un petit **déclic** juste
+avant la voix et un « déclic… déclic » quand celui qui parle lâche sa touche : de vrais sons de talkie-walkie
+enregistrés, bien plus bas qu'une voix. Celui qui parle entend seulement deux tout petits clics, quand il commence
+et quand il a fini. `leqg voix test` (en jeu) te fait entendre tout ça.
+
+Pour régler (guide de l'admin, `voix.yml` → `radio.sons`) : `volume: 0.18` (plus bas : 0.1 ; plus net : 0.25), et
+`debut:` / `fin:` : `clic` (le déclic), `bip` (le célèbre « bip-bip-bip » de fin des talkies-walkies Cobra) ou
+`aucun`, puis `leqg reload`. Si tu avais modifié `voix.yml`, LEQG n'y touche pas (⚠ « … version plus récente » dans
+`leqg diag`) : les nouveaux sons marchent quand même (ils sont dans le plugin), avec les réglages par défaut ; pour
+avoir le nouveau fichier commenté, supprime `plugins/LEQG/voix.yml`, tape `leqg reload` et refais tes changements.
+
 ### Passer de la 2.1.0 à la 2.2.0 (le salon des mini-jeux et le Spleef, sans toucher à la survie)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas de
@@ -612,7 +638,8 @@ Au démarrage (étape 4), la console doit écrire, entre autres :
 
 Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec dans la partie « Module voice » les lignes
 `✔ Pack de ressources LEQG proposé à la connexion (facultatif) — celui de cette version : https://github.com/…`
-et `ℹ Grésillement de la radio : « kshh » 80 ms à l'ouverture, « kshhhh » 200 ms à la fin, volume 0.35`.
+et `ℹ Grésillement de la radio : « kshh » 80 ms à l'ouverture, « kshhhh » 200 ms à la fin, volume 0.35` (avec le
+pack 2.2.1 : `ℹ Sons de la radio : « clic » (60 ms) au début…`, voir plus haut).
 
 Ce que tes amis voient à leur prochaine connexion :
 - la question « Ce serveur recommande l'utilisation d'un pack de ressources personnalisé… » avec « Le pack LEQG
@@ -624,7 +651,8 @@ Ce que tes amis voient à leur prochaine connexion :
 - leurs talkie-walkies déjà fabriqués prennent l'apparence 3D tout seuls (même canal, même état), et le nom dit
   « (allumé) » ou « (éteint) » ;
 - à la radio, plus de « bip » : un « kshh » juste avant la voix et un « kshhhh » quand celui qui parle lâche sa
-  touche, comme un vrai talkie-walkie. `leqg voix test` (en jeu) te les fait entendre.
+  touche, comme un vrai talkie-walkie (depuis la 2.2.1 : un petit déclic, bien plus discret). `leqg voix test` (en
+  jeu) te les fait entendre.
 
 Pour toi, deux nouveautés (§ 13 et [guide de l'admin](ADMIN.md), § 3) : `leqg redemarrer 10m mise à jour` (compte
 à rebours pour tout le monde, puis sauvegarde et arrêt ; `leqg redemarrer annuler` pour l'annuler) et, en jeu, le
@@ -746,6 +774,15 @@ le tableau de droite, le talkie-walkie en 3D, les objets, le coffre de l'Ender e
 ont aussi été testés avec des joueurs simulés dans les pires cas : six joueurs en même temps, déconnexion au salon,
 arrêt du serveur, plantage à chaque étape d'un passage, fichier abîmé ; les mini-jeux n'ont jamais fait perdre ni
 dupliquer un objet (un plantage ramène, comme toujours, à la dernière sauvegarde du monde).
+
+La mise à jour 2.2.1 (§ 14 : les sons de la radio) a été rejouée à partir du pack 2.2.0 publié : serveur arrêté,
+`plugins/LEQG.jar` et `leqg-pack.txt` remplacés, démarrage. `voix.yml` a été remplacé tout seul (l'ancien, identique à
+celui de la 2.2.0, gardé dans `plugins/LEQG/anciens/`), `leqg diag` a fini par « Tout est en ordre ✔ ». Puis des
+joueurs simulés, avec de faux clients vocaux, ont parlé à la radio avec une voix artificielle de niveau normal : le
+déclic arrive juste avant la voix et le « déclic… déclic » juste après, chez ceux qui écoutent seulement, 15 dB plus
+bas que la voix (mesuré comme une oreille, en sonie) ; l'ancien grésillement n'était que 6 à 9 dB plus bas. Le style
+« bip », l'ancien grésillement remis et les sons coupés ont été essayés avec `leqg reload`. Personne n'a pu les écouter
+avec des oreilles (pas de carte son sur les serveurs de test) : dis-moi s'ils te plaisent.
 
 Avec le **Spleef**, la mise à jour a été rejouée encore une fois avec le pack 2.2.0 final : pack 2.1.0, un joueur
 avec des diamants, du pain, une émeraude dans son coffre de l'Ender et 9 niveaux ; serveur arrêté, `plugins/LEQG.jar`
