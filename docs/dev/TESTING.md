@@ -919,9 +919,14 @@ générateurs : rythmes, niveaux, calendrier, minuterie ; répartition ; amélio
 élimination finale, abandon, lits détruits, entraînement ; résultat d'équipe ; terrain : hauteurs, zones, bord, blocs
 posés), `CarteQGTest` (chaque état est un vrai bloc ; autant de bases que d'équipes, toutes à la même distance du
 centre et de leurs diamants ; on apparaît sur le sol, libre ; le lit dans son alcôve, ouvert devant, couvert dessus ;
-« QG » sur les quatre faces, le Q à gauche ; balises avec leur pyramide et le ciel libre ; la carte dans la bordure ; les îles ne se touchent pas, de 1 à 6 équipes ;
-chaque joueur sur la base de son équipe ; même graine, même carte ; clôtures et vitres liées ; états tournés par le
-repère), `MondesEtReglagesTest` (`jeux.bedwars` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
+« QG » entier sur les quatre faces, le Q à gauche, du verre devant chaque lettre, un bloc de ciel autour, rien qui
+dépasse de l'écran ; une allée sans obstacle vers chaque base et chaque île aux diamants, de 1 à 6 équipes ; poteaux
+sans bras accroché aux plantes et sans plante collée ; faîte coiffé d'une dalle, feux de cheminée sans signal, au fond
+d'une couronne de murets ; pas d'auvent bleu ciel ; l'améthyste en poches ; balises avec leur pyramide et le ciel
+libre ; la carte dans la bordure ; les îles ne se touchent pas, de 1 à 6 équipes ; chaque joueur sur la base de son
+équipe ; même graine, même carte ; clôtures et vitres liées ; états tournés par le repère), `ToileTest` (une clôture
+ne s'accroche ni aux plantes ni aux blocs fins, mais aux blocs pleins même quand leur nom ressemble à celui d'un bloc
+fin ; les murets se lient comme dans Minecraft), `MondesEtReglagesTest` (`jeux.bedwars` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
 modifié : remplacé par celui de la 2.3.0).
 
 Avec un vrai client 26.3 en français (Xvfb, `portablemc`, comme plus haut), contre un bot : la boutique (rangée des

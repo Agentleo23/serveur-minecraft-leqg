@@ -274,10 +274,12 @@ tout en bas un filet (pas de vide, pas de lave : on ne se fait jamais mal).
 ### 🛏 Le BedWars (2 à 6 joueurs, sur la carte « QG »)
 
 Chaque équipe a son **île**, avec son petit QG à sa couleur : le **lit** dans une alcôve au milieu de la façade, la
-**forge** (fer et or), le **marchand** (la boutique) et l'**intendant** (les améliorations) sous leurs auvents, et un
-**mât radio** qui envoie un faisceau de lumière à la couleur de l'équipe : on voit de loin où est chaque base. Entre
-les bases, des **îles aux diamants** (des relais radio), et au centre le **grand QG** : une tour au ciel de nuit avec
-« QG » en lettres lumineuses et une grande antenne, et les **émeraudes** dans la salle du bas.
+**forge** (fer et or), le **marchand** (la boutique, une émeraude sur son auvent) et l'**intendant** (les
+améliorations, un livre enchanté sur son auvent), et un **mât radio** qui envoie un faisceau de lumière à la couleur
+de l'équipe : on voit de loin où est chaque base. Entre les bases, des **îles aux diamants** (des relais radio), et au
+centre le **grand QG** : une tour au ciel de nuit avec « QG » en lettres lumineuses (bleu ciel puis lilas), la salle
+radio et sa grande antenne sur le toit, et les **émeraudes** dans la salle du bas, ouverte de tous les côtés. Une allée
+part du centre vers chaque base (et une plus fine vers chaque île aux diamants) : elle montre le chemin.
 - **Rejoindre** : au salon, boussole → BedWars (ou `/qg rejoindre bedwars`). Chacun joue pour son équipe : Rouge,
   Bleue, Verte, Jaune, Violette, Orange (le 1er de la file est Rouge, le 2e Bleu…). L'admin peut choisir des
   **équipes de deux**. Seul (lancé par l'admin), c'est un entraînement : la boutique, la forge et les ponts, sans

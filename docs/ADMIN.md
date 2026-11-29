@@ -716,11 +716,13 @@ De 2 à 6 joueurs (réglable : `jeux.bedwars` dans `minijeux.yml`), chacun pour 
 carte **« QG »**, dessinée par le plugin à chaque partie (rien à télécharger) : une base par équipe en cercle autour
 du centre, toutes à la même distance (la carte s'adapte : 2 équipes, 2 bases ; 6 équipes, 6 bases). Chaque base est
 un petit QG à la couleur de l'équipe : le lit dans une alcôve de la façade (on ne l'attaque que par devant), la forge
-(fer et or), le marchand (la boutique) et l'intendant (les améliorations, en diamants), un mât radio dont le faisceau
-de lumière (une balise) est à la couleur de l'équipe. Une île aux diamants à côté de chaque base ; au centre, le
-grand QG : une tour « ciel de nuit » avec **QG** en lettres lumineuses (bleu ciel puis lilas, les couleurs du logo)
-sur ses quatre faces, une grande antenne dont le faisceau passe du bleu ciel au lilas, et les émeraudes dans la salle
-du bas.
+(fer et or), le marchand (la boutique, une émeraude sur son auvent) et l'intendant (les améliorations, en diamants ;
+un livre enchanté sur son auvent), un mât radio dont le faisceau de lumière (une balise) est à la couleur de
+l'équipe. Une île aux diamants à côté de chaque base ; au centre, le grand QG : une tour à contreforts avec **QG** en
+lettres lumineuses sous du verre (bleu ciel puis lilas, les couleurs du logo) sur ses quatre écrans « ciel de nuit »,
+la salle radio sur le toit et sa grande antenne dont le faisceau passe du bleu ciel au lilas, et les émeraudes dans la
+salle du bas, ouverte par une grande arche sur chaque côté. Une allée part du centre vers chaque base, une plus fine
+vers chaque île aux diamants, quel que soit le nombre d'équipes.
 
 Les règles : tant que le lit d'une équipe tient, ses joueurs réapparaissent 5 secondes après une mort (coup mortel,
 chute dans le vide : jamais de vraie mort, jamais de tombe) ; sans lit, la mort suivante est une **élimination

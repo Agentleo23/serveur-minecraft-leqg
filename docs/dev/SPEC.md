@@ -391,7 +391,9 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   `Classement.Resultat.equipe(joueurs, égalité, phrase)` (« L'équipe Bleue gagne ! » en titre et dans le chat).
   `monde/Toile` : une carte détaillée (l'état complet de chaque bloc, rangé par chunk : escaliers orientés,
   lanternes suspendues, lits…), remplie chunk par chunk par `Generateur` (états lus d'avance au thread principal,
-  `Generateur.prechauffer`), avec `relier()` pour les liaisons des clôtures, vitres et barreaux ; `monde/Repere` :
+  `Generateur.prechauffer`), avec `relier()` pour les liaisons des clôtures, vitres, barreaux et murets, comme
+  Minecraft (`plein` : jamais aux herbes, fleurs, feuilles ou lanternes ; un muret a un poteau aux bouts, aux coins
+  et sous un bloc) ; `monde/Repere` :
   dessiner une pièce une fois dans un repère (droite, avant, haut) et la poser dans les quatre orientations
   (`{avant}`, `{droite}`, `{axeU}`, `{banniere}`… dans les états). `GardeEspaces` : un clic droit sur un lit, une
   ancre ou un coffre de l'Ender aux mini-jeux ne s'en sert pas, mais l'objet en main sert encore (poser un bloc
@@ -403,13 +405,21 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   lits ; équipe gagnante ; tués, éliminations finales, lits cassés), `Repartition` (nombre d'équipes, équipe du
   n-ième joueur de la file), `Terrain` (blocs posés par les joueurs, hauteurs, zones protégées, bord), `Equipe`,
   `Ressource`, `ReglagesBedWars`. La carte « QG » : `CarteQG` (bases en cercle, distance 44 ou 48, îles aux diamants
-  décalées de 36° au plus, centre ; points d'apparition, d'attente, lits, forges, marchands, générateurs, zones,
-  bordure), `BaseQG` (l'île, la cour, la maison à colombages à la couleur de l'équipe avec l'alcôve du lit, la forge,
-  les étals, les mâts, le mât radio et sa balise), `Relais` (île aux diamants), `Centre` (la tour « QG », ses lettres
-  `lettreQG`, l'antenne et sa balise bleu ciel puis lilas, la place, les cerisiers), `Ile` (contour irrégulier,
-  dessous en pointe, lianes lumineuses). Le jeu : `BedWars` (`TypeDeJeu` ; survie, combat, chute, explosions ; la carte
+  à 33 blocs, décalées de 36° au plus, centre ; points d'apparition, d'attente, lits, forges, marchands, générateurs,
+  zones, bordure ; pièces communes : cerisier, lampadaire, police 6 × 8 des enseignes `lettre`, `degagerPoteaux`),
+  `BaseQG` (l'île, la cour, la maison à colombages à la couleur de l'équipe — pignons à entrait et jambes de force,
+  volets, faîte coiffé, bas des pans à la couleur de l'équipe, cheminée sur le faîte au feu enfoncé — avec l'alcôve du
+  lit, la forge, les étals (boutique à la couleur de l'équipe, améliorations en rayures neutres), les mâts, le mât
+  radio et sa balise), `Relais` (île aux diamants), `Centre` (une allée par base et une plus fine par île aux diamants,
+  la place, la tour à contreforts : salle aux quatre arches, bandeau, écrans « ciel de nuit » tramés avec « QG »
+  `lettreQG` sous du verre en dégradé `degrade`, projecteurs, corniche, salle radio aux fenêtres éclairées, l'antenne
+  et sa balise bleu ciel puis lilas ; les cerisiers loin des allées), `Ile` (contour irrégulier, dessous en couches de
+  bruit lisse `Bruit` : terre, roche veinée de calcite, pointe de tuf ; calcite, tuf, basalte et poches d'améthyste
+  pour les îles aux diamants ; racines, stalactites, lianes lumineuses). Le jeu : `BedWars` (`TypeDeJeu` ; survie,
+  combat, chute, explosions ; la carte
   retrouvée par sa `Toile` ; bordure du monde 128 blocs au-delà de la limite de construction, pour que ses rayures ne
-  se voient jamais), `PartieBedWars` (`Jeu` : décor et villageois immobiles et invulnérables, équipes,
+  se voient jamais), `PartieBedWars` (`Jeu` : décor et villageois immobiles et invulnérables, leurs étiquettes et
+  leurs enseignes (émeraude, livre enchanté) au-dessus des auvents, équipes,
   équipement, générateurs avec plafond au sol, étiquettes et blocs qui tournent, morts et réapparitions, butin, lits,
   éliminations finales, TNT qui s'allume, boules de feu, œufs-ponts, améliorations, source de soins, couleurs des
   pseudos dans le tableau à part de chaque joueur, barre de repérage coupée, distance de vue 8 et chunks retenus),

@@ -88,4 +88,59 @@ class ToileTest {
         assertEquals("false", b.get("south"));
         assertEquals("spruce_fence[north=true,east=false,south=false,west=false]", t.etat(10, 1, 10), "déjà lié : gardé");
     }
+
+    @Test
+    void uneClotureNeSAccrochePasAuxPlantesNiAuxBlocsFins() {
+        // les herbes, fleurs et feuilles d'une carte ne doivent jamais faire pousser des bras aux lampadaires
+        for (String fin : List.of("fern", "short_grass", "allium", "azure_bluet", "blue_orchid", "lily_of_the_valley",
+                "poppy", "dandelion", "red_tulip", "cornflower", "oxeye_daisy", "pink_petals[facing=north,flower_amount=2]",
+                "cherry_leaves[persistent=true,distance=1]", "lantern", "dark_oak_slab[type=bottom]", "light[level=12]",
+                "end_rod[facing=up]", "potted_azure_bluet", "chest[facing=north]", "enchanting_table", "red_bed[part=foot]")) {
+            Toile t = new Toile(0, 16);
+            t.poser(0, 1, 0, "dark_oak_fence");
+            t.poser(1, 1, 0, fin);
+            t.relier();
+            assertEquals("false", Toile.proprietes(t.etat(0, 1, 0)).get("east"), "clôture accrochée à " + fin);
+            assertTrue(!Toile.plein(fin), fin + " n'est pas un bloc plein");
+        }
+        // mais bien aux blocs pleins, même quand leur nom ressemble à celui d'un bloc fin
+        for (String plein : List.of("stone_bricks", "sea_lantern", "bookshelf", "chiseled_bookshelf", "crafting_table",
+                "light_blue_concrete", "light_gray_wool", "pearlescent_froglight", "grass_block", "glass", "barrel[facing=up]",
+                "stripped_dark_oak_log[axis=y]", "polished_deepslate")) {
+            Toile t = new Toile(0, 16);
+            t.poser(0, 1, 0, "dark_oak_fence");
+            t.poser(1, 1, 0, plein);
+            t.relier();
+            assertEquals("true", Toile.proprietes(t.etat(0, 1, 0)).get("east"), "clôture pas accrochée à " + plein);
+        }
+    }
+
+    @Test
+    void lesMuretsSeLientCommeDansMinecraft() {
+        Toile t = new Toile(0, 16);
+        // une couronne de murets 2 × 2 : chacun fait un coin (deux liens à angle droit) et garde son poteau
+        t.remplir(0, 1, 0, 1, 1, 1, "deepslate_brick_wall");
+        // une ligne droite de trois : le muret du milieu n'a pas de poteau, sauf s'il porte quelque chose
+        t.remplir(5, 1, 0, 7, 1, 0, "brick_wall");
+        t.remplir(5, 1, 3, 7, 1, 3, "brick_wall");
+        t.poser(6, 2, 3, "lantern");
+        // un muret seul, contre un mur plein et sous un bloc plein : liaison haute
+        t.poser(10, 1, 0, "stone_bricks");
+        t.poser(11, 1, 0, "cobblestone_wall");
+        t.poser(11, 2, 0, "stone_bricks");
+        t.relier();
+        assertEquals("deepslate_brick_wall[north=none,east=low,south=low,west=none,up=true]", t.etat(0, 1, 0));
+        assertEquals("deepslate_brick_wall[north=low,east=none,south=none,west=low,up=true]", t.etat(1, 1, 1));
+        assertEquals("brick_wall[north=none,east=low,south=none,west=low,up=false]", t.etat(6, 1, 0));
+        assertEquals("brick_wall[north=none,east=none,south=none,west=low,up=true]", t.etat(7, 1, 0), "un bout : poteau");
+        assertEquals("brick_wall[north=none,east=low,south=none,west=low,up=true]", t.etat(6, 1, 3), "sous une lanterne");
+        assertEquals("cobblestone_wall[north=none,east=none,south=none,west=tall,up=true]", t.etat(11, 1, 0));
+        // une bannière murale ou un panneau mural n'est pas un muret
+        Toile u = new Toile(0, 16);
+        u.poser(0, 1, 0, "red_wall_banner[facing=north]");
+        u.poser(1, 1, 0, "oak_wall_sign[facing=north]");
+        u.relier();
+        assertEquals("red_wall_banner[facing=north]", u.etat(0, 1, 0));
+        assertEquals("oak_wall_sign[facing=north]", u.etat(1, 1, 0));
+    }
 }

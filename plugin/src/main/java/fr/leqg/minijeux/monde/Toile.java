@@ -237,19 +237,48 @@ public final class Toile implements Dessin {
     //  Clôtures, vitres et barreaux : leurs liaisons
     // ════════════════════════════════════════════════════════════
 
-    private static final Set<String> NON_PLEINS = Set.of("slab", "stairs", "fence", "pane", "bars", "lantern", "chain",
-            "carpet", "torch", "rod", "candle", "banner", "bed", "button", "plate", "sign", "door", "wall", "leaves",
-            "grass", "flower", "petals", "vine", "roots", "lichen", "cluster", "bud", "sapling", "light", "barrier",
-            "campfire", "pot", "anvil", "lectern", "chest", "table", "bell", "head", "skull", "ladder", "scaffolding",
-            "snow", "dripleaf", "dripstone", "bush", "moss_carpet", "litter", "shelf", "frame", "glass");
+    /** Des blocs pleins dont le nom contient un morceau de nom de bloc fin (« sea_lantern », « bookshelf »…). */
+    private static final Set<String> PLEINS_MALGRE_LE_NOM = Set.of("sea_lantern", "bookshelf", "chiseled_bookshelf",
+            "crafting_table", "smithing_table", "fletching_table", "cartography_table", "redstone_lamp", "grass_block",
+            "snow_block", "moss_block", "dripstone_block", "budding_amethyst", "amethyst_block", "mushroom_stem",
+            "brown_mushroom_block", "red_mushroom_block", "bedrock", "beacon", "nether_wart_block", "warped_wart_block",
+            "dried_kelp_block", "bamboo_block", "stripped_bamboo_block", "bamboo_planks", "bamboo_mosaic");
 
-    /** Un bloc plein auquel une clôture ou une vitre se lie (approximation par le nom, suffisante pour nos cartes). */
+    /** Des blocs fins qu'un morceau de nom ne trouverait pas. */
+    private static final Set<String> FINS_EXACTS = Set.of("light", "snow", "air", "water", "lava", "bamboo", "cactus");
+
+    /**
+     * Des morceaux de noms de blocs fins, ajourés ou plus petits qu'un cube, et des blocs auxquels Minecraft ne relie
+     * jamais une clôture (feuilles, citrouilles, pastèques, boîtes de Shulker, barrière).
+     */
+    private static final List<String> FINS = List.of("slab", "stairs", "fence", "pane", "bars", "lantern", "chain",
+            "carpet", "torch", "_rod", "candle", "banner", "_bed", "button", "pressure_plate", "sign", "door", "_wall",
+            "leaves", "grass", "fern", "flower", "petals", "tulip", "orchid", "allium", "bluet", "daisy", "poppy",
+            "dandelion", "cornflower", "lily_", "rose", "lilac", "peony", "eyeblossom", "pitcher", "azalea", "bush",
+            "vine", "roots", "lichen", "cluster", "_bud", "sapling", "barrier", "campfire", "potted_", "anvil", "lectern",
+            "chest", "enchanting_table", "brewing_stand", "bell", "head", "skull", "ladder", "scaffolding", "dripleaf",
+            "dripstone", "spore_blossom", "hanging_moss", "litter", "shelf", "frame", "portal", "rail", "cobweb",
+            "cauldron", "hopper", "dirt_path", "farmland", "seagrass", "kelp", "coral", "pickle", "grindstone",
+            "stonecutter", "conduit", "daylight", "comparator", "repeater", "redstone_wire", "tripwire", "lever", "cake",
+            "egg", "decorated_pot", "pumpkin", "melon", "shulker", "mushroom", "fungus", "sprouts", "wart", "sugar_cane",
+            "berry", "cocoa", "structure_void");
+
+    /**
+     * Un bloc plein auquel une clôture ou une vitre se lie (approché par le nom, comme Minecraft quand on pose une
+     * clôture : jamais aux herbes, aux fleurs, aux feuilles, aux lanternes ou aux autres blocs fins).
+     */
     static boolean plein(@Nullable String etat) {
         if (etat == null) {
             return false;
         }
         String id = id(etat);
-        for (String n : NON_PLEINS) {
+        if (PLEINS_MALGRE_LE_NOM.contains(id) || id.endsWith("_froglight") || id.endsWith("_coral_block")) {
+            return true;
+        }
+        if (FINS_EXACTS.contains(id)) {
+            return false;
+        }
+        for (String n : FINS) {
             if (id.contains(n)) {
                 return false;
             }
@@ -269,18 +298,23 @@ public final class Toile implements Dessin {
                 || id.equals("tinted_glass")) {
             return 2;
         }
+        if (id.endsWith("_wall")) {
+            return 4; // les murets (« red_wall_banner », « oak_wall_sign »… ne finissent pas par « _wall »)
+        }
         return 0;
     }
 
     /**
-     * Donne aux clôtures, vitres et barreaux leurs liaisons avec leurs voisins (de la même famille ou pleins), sauf s'ils
-     * en ont déjà. À appeler une fois la carte finie.
+     * Donne aux clôtures, vitres, barreaux et murets leurs liaisons avec leurs voisins, comme Minecraft quand un joueur
+     * les pose (une clôture aux clôtures, aux portillons et aux blocs pleins ; une vitre aux vitres, aux murets et aux
+     * blocs pleins ; un muret aux murets, aux vitres, aux portillons et aux blocs pleins, avec un poteau aux bouts, aux
+     * coins et sous un bloc), sauf s'ils en ont déjà. À appeler une fois la carte finie.
      */
     public void relier() {
         List<int[]> todo = new ArrayList<>();
         parcourir((x, y, z, s) -> {
             String id = id(s);
-            boolean f = id.endsWith("_fence") || id.endsWith("glass_pane") || id.endsWith("_bars");
+            boolean f = id.endsWith("_fence") || id.endsWith("glass_pane") || id.endsWith("_bars") || id.endsWith("_wall");
             if (f && !proprietes(s).containsKey("north")) {
                 todo.add(new int[]{x, y, z});
             }
@@ -291,10 +325,30 @@ public final class Toile implements Dessin {
             String s = etat(p[0], p[1], p[2]);
             int fam = famille(s);
             Map<String, String> props = proprietes(s);
+            boolean[] lie = new boolean[4];
             for (int d = 0; d < 4; d++) {
                 String n = etat(p[0] + dirs[d][0], p[1], p[2] + dirs[d][1]);
-                boolean lie = n != null && (famille(n) == fam || plein(n));
-                props.put(noms[d], Boolean.toString(lie));
+                int fn = famille(n);
+                boolean portillon = n != null && id(n).endsWith("_fence_gate");
+                lie[d] = n != null && switch (fam) {
+                    case 2 -> fn == 2 || fn == 4 || plein(n);
+                    case 4 -> fn == 4 || fn == 2 || portillon || plein(n);
+                    default -> fn == fam || plein(n);
+                };
+            }
+            if (fam == 4) {
+                String dessus = etat(p[0], p[1] + 1, p[2]);
+                boolean sousUnBloc = dessus != null && !id(dessus).endsWith("_carpet");
+                int liens = (lie[0] ? 1 : 0) + (lie[1] ? 1 : 0) + (lie[2] ? 1 : 0) + (lie[3] ? 1 : 0);
+                boolean droit = liens == 2 && ((lie[0] && lie[2]) || (lie[1] && lie[3]));
+                for (int d = 0; d < 4; d++) {
+                    props.put(noms[d], !lie[d] ? "none" : sousUnBloc && plein(dessus) ? "tall" : "low");
+                }
+                props.put("up", Boolean.toString(!droit || sousUnBloc));
+            } else {
+                for (int d = 0; d < 4; d++) {
+                    props.put(noms[d], Boolean.toString(lie[d]));
+                }
             }
             poser(p[0], p[1], p[2], etat(id(s), props));
         }

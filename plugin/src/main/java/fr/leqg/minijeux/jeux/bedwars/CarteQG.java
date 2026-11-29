@@ -24,6 +24,8 @@ public final class CarteQG {
     /** Plus bas et plus haut blocs qu'un joueur peut poser. */
     public static final int Y_POSE_MIN = SOL - 12;
     public static final int Y_POSE_MAX = SOL + 24;
+    /** Distance des îles aux diamants au centre. */
+    static final int RAYON_DIAMANTS = 33;
 
     /** Une position de la carte (le milieu d'un bloc pour un point d'apparition). */
     public record Point(double x, double y, double z, float yaw, float pitch) {
@@ -118,30 +120,41 @@ public final class CarteQG {
             throw new IllegalArgumentException("équipes : " + equipes);
         }
         SplittableRandom rnd = new SplittableRandom(graine);
-        Toile t = new Toile(SOL - 40, 96);
+        Toile t = new Toile(SOL - 40, 112);
         List<Base> bases = new ArrayList<>();
         List<Gen> gens = new ArrayList<>();
         List<Terrain.Zone> zones = new ArrayList<>();
         int r = rayonBases(equipes);
         double decalage = Math.min(Math.PI / equipes, Math.toRadians(36));
-        int rayonDiamants = 32;
+        int rayonDiamants = RAYON_DIAMANTS;
 
-        Centre.dessiner(t, equipes, rnd.nextLong(), gens, zones);
-
+        // où sont les bases et les îles aux diamants (le centre trace une allée vers chacune)
+        List<Repere> reperesBases = new ArrayList<>();
+        List<Repere> reperesRelais = new ArrayList<>();
+        List<double[]> versBases = new ArrayList<>();
+        List<double[]> versRelais = new ArrayList<>();
         for (int i = 0; i < equipes; i++) {
-            Equipe e = Equipe.values()[i];
             double a = Math.PI / 2 + 2 * Math.PI * i / equipes;
             int bx = (int) Math.round(Math.cos(a) * r);
             int bz = (int) Math.round(Math.sin(a) * r);
             Repere rep = new Repere(t, bx, SOL, bz, Repere.versLePoint(-bx, -bz));
-            bases.add(BaseQG.dessiner(rep, e, rnd.nextLong(), zones));
-
+            reperesBases.add(rep);
+            // l'allée du centre vise le bout de l'allée de la base : là où arrive le pont qu'on construit
+            versBases.add(new double[]{rep.x(0, BaseQG.ALLEE_BOUT), rep.z(0, BaseQG.ALLEE_BOUT)});
             double ad = a + decalage;
             int dx = (int) Math.round(Math.cos(ad) * rayonDiamants);
             int dz = (int) Math.round(Math.sin(ad) * rayonDiamants);
-            Repere rd = new Repere(t, dx, SOL, dz, Repere.versLePoint(-dx, -dz));
-            gens.add(Relais.dessiner(rd, rnd.nextLong(), zones));
+            reperesRelais.add(new Repere(t, dx, SOL, dz, Repere.versLePoint(-dx, -dz)));
+            versRelais.add(new double[]{dx, dz});
         }
+
+        Centre.dessiner(t, equipes, rnd.nextLong(), gens, zones, versBases, versRelais);
+
+        for (int i = 0; i < equipes; i++) {
+            bases.add(BaseQG.dessiner(reperesBases.get(i), Equipe.values()[i], rnd.nextLong(), zones));
+            gens.add(Relais.dessiner(reperesRelais.get(i), rnd.nextLong(), zones));
+        }
+        degagerPoteaux(t);
         t.relier();
         double demi = r + 24;
         Point spect = new Point(0.5, SOL + 30, r + 14.5, 180f, 28f);
@@ -160,74 +173,172 @@ public final class CarteQG {
         r.poser(u, hauteur + 1, v, "lantern");
     }
 
-    /** Un arbre en fleurs (cerisier) : tronc, houppier arrondi, pétales au pied. */
-    static void cerisier(Toile t, int x, int y, int z, long graine) {
-        cerisier(t, x, y, z, graine, 3.0);
-    }
-
-    /** Un cerisier dont le houppier a ce rayon. */
-    static void cerisier(Toile t, int x, int y, int z, long graine, double rayon) {
-        SplittableRandom r = new SplittableRandom(graine);
-        int tronc = 4 + r.nextInt(2);
-        for (int k = 1; k <= tronc; k++) {
-            t.poser(x, y + k, z, "cherry_log[axis=y]");
-        }
-        int cy = y + tronc + 1;
-        int m = (int) Math.ceil(rayon);
-        for (int dx = -m; dx <= m; dx++) {
-            for (int dz = -m; dz <= m; dz++) {
-                for (int dy = -2; dy <= 2; dy++) {
-                    double d = (dx * dx + dz * dz) / (rayon * rayon) + (dy * dy) / 3.2;
-                    if (d <= 1.0 && (d < 0.75 || r.nextInt(3) > 0)) {
-                        t.poserSiVide(x + dx, cy + dy, z + dz, "cherry_leaves[persistent=true,distance=1]");
-                    }
-                }
-            }
-        }
-        t.poser(x, cy - 1, z, "cherry_log[axis=y]");
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                String sol = t.etat(x + dx, y, z + dz);
-                if ((dx != 0 || dz != 0) && "grass_block".equals(sol) && t.vide(x + dx, y + 1, z + dz) && r.nextInt(3) > 0) {
-                    t.poser(x + dx, y + 1, z + dz, "pink_petals[facing=north,flower_amount=" + (1 + r.nextInt(4)) + "]");
-                }
-            }
-        }
-    }
-
-    /** Un petit arbre d'azalée (vert sombre, fleurs roses). */
-    static void azalee(Toile t, int x, int y, int z, long graine) {
-        SplittableRandom r = new SplittableRandom(graine);
-        int tronc = 3;
-        for (int k = 1; k <= tronc; k++) {
-            t.poser(x, y + k, z, "oak_log[axis=y]");
-        }
-        int cy = y + tronc + 1;
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    int d = Math.abs(dx) + Math.abs(dz) + Math.abs(dy);
-                    if (d <= 3 && !(Math.abs(dx) == 2 && Math.abs(dz) == 2)) {
-                        t.poserSiVide(x + dx, cy + dy, z + dz, r.nextInt(3) == 0
-                                ? "flowering_azalea_leaves[persistent=true,distance=1]"
-                                : "azalea_leaves[persistent=true,distance=1]");
-                    }
-                }
-            }
-        }
-    }
 
     /**
-     * Lettres 5 × 7 pour les enseignes (une ligne de haut en bas, « # » plein). Le Q est un O de six rangées avec sa
-     * queue en dessous, le G a la même hauteur : vus de loin, ils se lisent sans hésiter.
+     * Un cerisier (même allure que ceux du Build Battle) : un tronc, deux branches qui partent en biais, une couronne
+     * rose en plusieurs boules, des feuilles qui pendent dessous et des pétales au pied.
+     *
+     * @param couronne rayon de la grande boule de la couronne (les branches portent des boules un peu plus petites)
+     */
+    static void cerisier(Toile t, int x, int y, int z, long graine, double couronne) {
+        Bruit b = new Bruit(graine);
+        int h = couronne >= 3 ? 5 : 4;
+        for (int k = 1; k <= h; k++) {
+            t.poser(x, y + k, z, "cherry_log[axis=y]");
+        }
+        String feuilles = "cherry_leaves[persistent=true,distance=1]";
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        int d1 = (int) (b.hasard(x, y, z) * 4);
+        int d2 = (d1 + 1 + (int) (b.hasard(z, y, x) * 2)) % 4;
+        for (int d : new int[]{d1, d2}) {
+            int bx = x + dirs[d][0] * 2;
+            int bz = z + dirs[d][1] * 2;
+            t.poser(x + dirs[d][0], y + h - 1, z + dirs[d][1], "cherry_log[axis=" + (dirs[d][0] != 0 ? "x" : "z") + "]");
+            t.poser(bx, y + h, bz, "cherry_log[axis=y]");
+            boule(t, bx, y + h + 2, bz, couronne * 0.8, 1.7, feuilles);
+        }
+        boule(t, x, y + h + 2, z, couronne, 2.1, feuilles);
+        // des feuilles qui pendent sous la couronne
+        int m = (int) Math.ceil(couronne) + 2;
+        for (int dx = -m; dx <= m; dx++) {
+            for (int dz = -m; dz <= m; dz++) {
+                int yy = y + h;
+                if (feuilles.equals(t.etat(x + dx, yy + 1, z + dz)) && t.vide(x + dx, yy, z + dz)
+                        && b.hasard(x + dx, yy, z + dz) < 0.35) {
+                    t.poser(x + dx, yy, z + dz, feuilles);
+                }
+            }
+        }
+        // des pétales au pied, sur l'herbe
+        String[] faces = {"north", "east", "south", "west"};
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                if (dx * dx + dz * dz <= 16 && (dx != 0 || dz != 0) && b.hasard(x + dx, y + 1, z + dz) < 0.45
+                        && "grass_block".equals(t.etat(x + dx, y, z + dz)) && t.vide(x + dx, y + 1, z + dz)) {
+                    t.poser(x + dx, y + 1, z + dz, "pink_petals[facing=" + faces[Math.floorMod(dx * 3 + dz, 4)]
+                            + ",flower_amount=" + (1 + Math.floorMod(dx + dz * 2, 4)) + "]");
+                }
+            }
+        }
+    }
+
+    /** Une boule aplatie de feuilles (sans rien écraser). */
+    private static void boule(Toile t, int cx, int cy, int cz, double r, double ry, String etat) {
+        int ir = (int) Math.ceil(r);
+        int iy = (int) Math.ceil(ry);
+        for (int dx = -ir; dx <= ir; dx++) {
+            for (int dy = -iy; dy <= iy; dy++) {
+                for (int dz = -ir; dz <= ir; dz++) {
+                    if ((dx * dx + dz * dz) / (r * r) + (dy * dy) / (ry * ry) <= 1.0) {
+                        t.poserSiVide(cx + dx, cy + dy, cz + dz, etat);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Les plantes du sol qu'on écarte des poteaux (herbes, fougères, fleurs, pétales). */
+    static boolean plante(String etat) {
+        String id = Toile.id(etat);
+        return id.equals("short_grass") || id.equals("fern") || id.equals("pink_petals") || id.endsWith("_tulip")
+                || FLEURS.contains(id);
+    }
+
+    /** Les fleurs de la carte, aux couleurs du QG (bleu ciel, lilas, blanc). */
+    static final List<String> FLEURS = List.of("blue_orchid", "allium", "azure_bluet", "cornflower",
+            "lily_of_the_valley", "oxeye_daisy", "white_tulip", "pink_tulip");
+
+    /**
+     * Garde un bloc libre autour de chaque poteau (lampadaires, mâts à bannières) : ni herbe ni fleur ne s'y colle, et
+     * le poteau reste droit et propre à hauteur des yeux.
+     */
+    static void degagerPoteaux(Toile t) {
+        List<int[]> poteaux = new ArrayList<>();
+        t.parcourir((x, y, z, etat) -> {
+            if (Toile.id(etat).endsWith("_fence") && t.etat(x, y - 1, z) != null && !Toile.id(t.etat(x, y - 1, z)).endsWith("_fence")) {
+                poteaux.add(new int[]{x, y, z});
+            }
+        });
+        for (int[] p : poteaux) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    String s = t.etat(p[0] + dx, p[1], p[2] + dz);
+                    if (s != null && plante(s)) {
+                        t.poser(p[0] + dx, p[1], p[2] + dz, null);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Largeur d'une lettre, hauteur des capitales, espace entre deux lettres (police des enseignes). */
+    static final int LETTRE_LARGEUR = 6;
+    static final int LETTRE_HAUTEUR = 8;
+    static final int LETTRE_ESPACE = 1;
+
+    /**
+     * Les lettres des enseignes, 6 blocs de large et 8 de haut, jambages de 2 blocs (la même police que les enseignes
+     * du Build Battle) : une ligne de haut en bas, « X » plein ; la neuvième ligne du Q est sa queue, sous la ligne.
      */
     static String[] lettre(char c) {
         return switch (c) {
-            case 'Q' -> new String[]{".###.", "#...#", "#...#", "#...#", "#..##", ".####", "....#"};
-            case 'G' -> new String[]{".####", "#....", "#....", "#.###", "#...#", ".###.", "....."};
-            case 'L' -> new String[]{"#....", "#....", "#....", "#....", "#....", "#....", "#####"};
-            case 'E' -> new String[]{"#####", "#....", "#....", "####.", "#....", "#....", "#####"};
+            case 'Q' -> new String[]{
+                " XXXX ",
+                "XXXXXX",
+                "XX  XX",
+                "XX  XX",
+                "XX  XX",
+                "XX XXX",
+                "XXXXXX",
+                " XXXX ",
+                "    XX"};
+            case 'G' -> new String[]{
+                " XXXXX",
+                "XXXXXX",
+                "XX    ",
+                "XX XXX",
+                "XX XXX",
+                "XX  XX",
+                "XXXXXX",
+                " XXXX "};
+            case 'L' -> new String[]{
+                "XX    ",
+                "XX    ",
+                "XX    ",
+                "XX    ",
+                "XX    ",
+                "XX    ",
+                "XXXXXX",
+                "XXXXXX"};
+            case 'E' -> new String[]{
+                "XXXXXX",
+                "XXXXXX",
+                "XX    ",
+                "XXXXX ",
+                "XXXXX ",
+                "XX    ",
+                "XXXXXX",
+                "XXXXXX"};
             default -> throw new IllegalArgumentException("lettre " + c);
         };
+    }
+
+    /** Largeur d'un mot écrit avec {@link #lettre}. */
+    static int largeur(String mot) {
+        return mot.length() * LETTRE_LARGEUR + Math.max(0, mot.length() - 1) * LETTRE_ESPACE;
+    }
+
+    /** Le bloc d'un mot à cette colonne (0 à gauche) et cette ligne (0 en haut, 8 sous la ligne) : plein ou non. */
+    static boolean pleinDansLeMot(String mot, int colonne, int ligne) {
+        if (colonne < 0 || ligne < 0) {
+            return false;
+        }
+        int i = colonne / (LETTRE_LARGEUR + LETTRE_ESPACE);
+        int c = colonne % (LETTRE_LARGEUR + LETTRE_ESPACE);
+        if (i >= mot.length() || c >= LETTRE_LARGEUR) {
+            return false;
+        }
+        String[] g = lettre(mot.charAt(i));
+        return ligne < g.length && g[ligne].charAt(c) == 'X';
     }
 }

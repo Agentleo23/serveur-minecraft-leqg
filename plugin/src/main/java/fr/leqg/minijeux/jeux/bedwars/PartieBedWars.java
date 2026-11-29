@@ -95,6 +95,12 @@ final class PartieBedWars extends Jeu {
     private final Map<CarteQG.Gen, Generateurs.Minuterie> iles = new LinkedHashMap<>();
     private final Map<CarteQG.Gen, TextDisplay> etiquettes = new HashMap<>();
     private final Map<CarteQG.Gen, ItemDisplay> toupies = new HashMap<>();
+    /**
+     * Hauteur, au-dessus des pieds du marchand, du dessus de l'auvent de son étal : son enseigne s'y tient (une émeraude
+     * sur la boutique, un livre enchanté sur les améliorations : on les distingue de loin, quelle que soit la couleur de
+     * l'équipe), et son étiquette au-dessus.
+     */
+    private static final double AUVENT = 3.45;
     private final List<Generateurs.Etape> calendrier;
     private final Map<UUID, BukkitTask> oeufs = new HashMap<>();
     private final Map<UUID, Long> dernierFeu = new HashMap<>();
@@ -171,6 +177,20 @@ final class PartieBedWars extends Jeu {
         for (CarteQG.Base b : carte.bases()) {
             pnj(w, b.marchand(), b.equipe(), true);
             pnj(w, b.intendant(), b.equipe(), false);
+            for (boolean boutique : new boolean[]{true, false}) {
+                ItemStack objet = ItemStack.of(boutique ? Material.EMERALD : Material.ENCHANTED_BOOK);
+                if (!boutique) {
+                    objet.editMeta(m -> m.setEnchantmentGlintOverride(true));
+                }
+                Location dessus = loc(w, boutique ? b.marchand() : b.intendant()).add(0, AUVENT, 0);
+                w.spawn(dessus, ItemDisplay.class, d -> {
+                    d.setItemStack(objet);
+                    d.setPersistent(false);
+                    d.setBillboard(Display.Billboard.VERTICAL);
+                    d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
+                            new Vector3f(0.7f, 0.7f, 0.7f), new AxisAngle4f()));
+                });
+            }
             Location f = loc(w, b.forge()).add(0, 1.6, 0);
             etiquette(w, f, "<" + b.equipe().balise() + ">Forge</" + b.equipe().balise() + ">\n<gray>fer et or", 0.7f);
         }
@@ -208,7 +228,7 @@ final class PartieBedWars extends Jeu {
             v.getPersistentDataContainer().set(Keys.of(PNJ), PersistentDataType.STRING,
                     (marchand ? "marchand:" : "intendant:") + e.name());
         });
-        etiquette(w, at.clone().add(0, 2.35, 0), marchand
+        etiquette(w, at.clone().add(0, AUVENT + 0.75, 0), marchand
                 ? "<gold><bold>Boutique</bold></gold>\n<gray>clic droit"
                 : "<aqua><bold>Améliorations</bold></aqua>\n<gray>clic droit", 1f);
     }

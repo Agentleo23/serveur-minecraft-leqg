@@ -128,34 +128,192 @@ class CarteQGTest {
     void leQGDuCentreAffiche_QG_SurSesQuatreFaces() {
         CarteQG c = CarteQG.dessiner(4, 5);
         Toile t = c.toile();
-        int q = 0;
-        int g = 0;
+        int attendu = 0;
+        for (int col = 0; col < Centre.largeurMot(); col++) {
+            for (int l = 0; l <= 8; l++) {
+                attendu += CarteQG.pleinDansLeMot("QG", col, l) ? 1 : 0;
+            }
+        }
+        assertTrue(attendu > 60, "des lettres grasses : " + attendu);
+        assertTrue(Centre.largeurMot() <= 2 * Centre.TOUR - 3, "au moins un bloc de ciel de chaque côté des lettres");
         for (int[] n : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) {
-            int fq = 0;
-            int fg = 0;
-            for (int k = -5; k <= 5; k++) {
+            int rx = n[1];
+            int rz = -n[0];
+            int lettres = 0;
+            for (int k = -Centre.TOUR + 1; k <= Centre.TOUR - 1; k++) {
                 for (int y = SOL + Centre.FACADE_BAS; y <= SOL + Centre.FACADE_HAUT; y++) {
-                    int x = n[0] * Centre.TOUR + n[1] * k;
-                    int z = n[1] * Centre.TOUR - n[0] * k;
+                    int x = n[0] * Centre.TOUR + rx * k;
+                    int z = n[1] * Centre.TOUR + rz * k;
+                    int col = k + Centre.largeurMot() / 2;
+                    String l = Centre.lettreQG(col, Centre.LETTRES_HAUT - (y - SOL));
                     String s = t.etat(x, y, z);
-                    if ("sea_lantern".equals(s)) {
-                        fq++;
-                    } else if ("pearlescent_froglight".equals(s)) {
-                        fg++;
+                    String devant = t.etat(x + n[0], y, z + n[1]);
+                    if (l != null) {
+                        lettres++;
+                        assertEquals(l, s);
+                        assertNotNull(devant, "du verre devant chaque bloc des lettres");
+                        assertTrue(devant.endsWith("_stained_glass"), devant);
+                        assertTrue(Math.abs(k) < Centre.TOUR - 1, "une lettre touche le cadre en k " + k);
+                    } else {
+                        assertNotNull(s, "un trou dans l'écran");
+                        assertFalse(s.startsWith("end_rod"), "plus de baguettes plantées dans l'écran");
+                        boolean projecteur = y == SOL + Centre.TOIT - 1 && "end_rod[facing=down]".equals(devant);
+                        assertTrue(devant == null || projecteur, "rien ne dépasse de l'écran hors des lettres : " + devant);
                     }
                 }
             }
-            assertTrue(fq >= 15, "le Q sur chaque face : " + fq);
-            assertTrue(fg >= 15, "le G sur chaque face : " + fg);
-            q += fq;
-            g += fg;
+            assertEquals(attendu, lettres, "« QG » entier sur chaque face");
         }
-        assertEquals(q / 4 * 4, q, "les quatre faces pareilles");
-        assertEquals(g / 4 * 4, g);
-        // le Q à gauche et le G à droite pour qui regarde la face (pas de lettres à l'envers)
+        // le Q à gauche et le G à droite pour qui regarde la face (pas de lettres à l'envers), un espace entre les deux
         assertEquals("sea_lantern", Centre.lettreQG(0, 1));
-        assertEquals("pearlescent_froglight", Centre.lettreQG(6, 1));
-        assertNull(Centre.lettreQG(5, 3), "l'espace entre les lettres");
+        assertEquals("pearlescent_froglight", Centre.lettreQG(Centre.largeurMot() - 1, 1));
+        assertNull(Centre.lettreQG(CarteQG.LETTRE_LARGEUR, 3), "l'espace entre les lettres");
+        // le verre fait le dégradé du logo : bleu ciel sur le Q, lilas sur le G
+        assertEquals("light_blue_stained_glass", Centre.degrade(0, Centre.largeurMot(), 0));
+        assertTrue(Centre.degrade(Centre.largeurMot() - 1, Centre.largeurMot(), 0).matches("(purple|magenta)_stained_glass"));
+    }
+
+    @Test
+    void uneAlleeMeneAChaqueBaseEtAChaqueIleAuxDiamants() {
+        for (int equipes = 1; equipes <= 6; equipes++) {
+            CarteQG c = CarteQG.dessiner(equipes, 31 + equipes);
+            Toile t = c.toile();
+            for (CarteQG.Base b : c.bases()) {
+                int bx = (int) Math.floor(b.centreIle().x());
+                int bz = (int) Math.floor(b.centreIle().z());
+                fr.leqg.minijeux.monde.Repere r = new fr.leqg.minijeux.monde.Repere(t, bx, SOL, bz,
+                        fr.leqg.minijeux.monde.Repere.versLePoint(-bx, -bz));
+                assertAllee(t, r.x(0, BaseQG.ALLEE_BOUT), r.z(0, BaseQG.ALLEE_BOUT), equipes + " équipes, base " + b.equipe());
+            }
+            for (CarteQG.Gen g : c.generateurs()) {
+                if (g.ressource() == Ressource.DIAMANT) {
+                    assertAllee(t, Math.floor(g.point().x()), Math.floor(g.point().z()), equipes + " équipes, île aux diamants");
+                }
+            }
+        }
+    }
+
+    /** Du centre vers ce point, de la tour au bord de l'île : un chemin sombre sans interruption. */
+    private static void assertAllee(Toile t, double vx, double vz, String quoi) {
+        double n = Math.hypot(vx, vz);
+        for (double d = Centre.TOUR + 2; d <= Centre.RAYON - 2.5; d += 0.5) {
+            int x = (int) Math.round(vx / n * d);
+            int z = (int) Math.round(vz / n * d);
+            if (Math.max(Math.abs(x), Math.abs(z)) <= Centre.TOUR + 1) {
+                continue; // au pied de la tour (on entre dans la salle par l'arche la plus proche)
+            }
+            String s = t.etat(x, SOL, z);
+            assertTrue("polished_deepslate".equals(s) || "deepslate_tiles".equals(s), quoi + " : pas d'allée en " + x
+                    + ", " + z + " (" + s + ")");
+            String dessus = t.etat(x, SOL + 1, z);
+            assertTrue(dessus == null || dessus.equals("short_grass") || dessus.equals("fern"),
+                    quoi + " : un obstacle sur l'allée en " + x + ", " + z + " : " + dessus);
+        }
+    }
+
+    @Test
+    void lesPoteauxRestentDroitsEtDegages() {
+        for (int equipes : new int[]{2, 5, 6}) {
+            CarteQG c = CarteQG.dessiner(equipes, 77);
+            Toile t = c.toile();
+            int[] poteaux = {0};
+            t.parcourir((x, y, z, s) -> {
+                if (!Toile.id(s).endsWith("_fence")) {
+                    return;
+                }
+                Map<String, String> p = Toile.proprietes(s);
+                int[][] dirs = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                String[] noms = {"north", "east", "south", "west"};
+                for (int d = 0; d < 4; d++) {
+                    String voisin = t.etat(x + dirs[d][0], y, z + dirs[d][1]);
+                    if ("true".equals(p.get(noms[d]))) {
+                        assertNotNull(voisin);
+                        assertFalse(CarteQG.plante(voisin), "un bras de clôture accroché à " + voisin + " en " + x + ", "
+                                + y + ", " + z);
+                    }
+                }
+                String sous = t.etat(x, y - 1, z);
+                if (sous != null && !Toile.id(sous).endsWith("_fence")) {
+                    poteaux[0]++;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        for (int dz = -1; dz <= 1; dz++) {
+                            String v = t.etat(x + dx, y, z + dz);
+                            assertTrue(v == null || !CarteQG.plante(v), "une plante collée au poteau en " + x + ", " + y
+                                    + ", " + z + " : " + v);
+                        }
+                    }
+                }
+            });
+            assertTrue(poteaux[0] >= equipes * 4, "des lampadaires et des mâts : " + poteaux[0]);
+        }
+    }
+
+    @Test
+    void lesMaisonsOntUnFaiteCoiffeEtDesCheminéesSansDanger() {
+        for (int equipes : new int[]{2, 3, 6}) {
+            CarteQG c = CarteQG.dessiner(equipes, 13);
+            Toile t = c.toile();
+            for (CarteQG.Base b : c.bases()) {
+                // au-dessus du lit : le faîte, coiffé d'une dalle (plus de crête de béton qui dépasse du toit)
+                int top = SOL + 40;
+                while (top > SOL && t.vide(b.tete().x(), top, b.tete().z())) {
+                    top--;
+                }
+                assertEquals(SOL + 11, top);
+                assertEquals("dark_oak_slab[type=bottom]", t.etat(b.tete().x(), top, b.tete().z()));
+                assertEquals(b.equipe().teinte() + "_concrete", t.etat(b.tete().x(), top - 1, b.tete().z()));
+            }
+            List<int[]> feux = new ArrayList<>();
+            t.parcourir((x, y, z, s) -> {
+                if (Toile.id(s).equals("campfire")) {
+                    feux.add(new int[]{x, y, z});
+                    assertEquals("false", Toile.proprietes(s).get("signal_fire"), "une fumée courte, pas un signal");
+                }
+                // la boutique est aux couleurs de l'équipe, les améliorations en rayures neutres
+                assertFalse(s.equals("light_blue_wool"), "plus d'auvent bleu ciel sur toutes les bases");
+            });
+            assertEquals(equipes, feux.size(), "une cheminée par base");
+            for (int[] f : feux) {
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    String bord = t.etat(f[0] + d[0], f[1] + 1, f[2] + d[1]);
+                    assertNotNull(bord, "le feu est au fond de la cheminée");
+                    assertTrue(Toile.id(bord).endsWith("_wall"), bord);
+                }
+                assertNull(t.etat(f[0], f[1] + 1, f[2]), "la fumée sort");
+            }
+        }
+    }
+
+    @Test
+    void leDessousDesIlesEstEnCouchesEtLAmethysteEnPoches() {
+        CarteQG c = CarteQG.dessiner(4, 8);
+        Toile t = c.toile();
+        for (CarteQG.Gen g : c.generateurs()) {
+            if (g.ressource() != Ressource.DIAMANT) {
+                continue;
+            }
+            int gx = (int) Math.floor(g.point().x());
+            int gz = (int) Math.floor(g.point().z());
+            int amethyste = 0;
+            int pierre = 0;
+            for (int x = gx - 9; x <= gx + 9; x++) {
+                for (int z = gz - 9; z <= gz + 9; z++) {
+                    for (int y = SOL - 12; y < SOL; y++) {
+                        String s = t.etat(x, y, z);
+                        if (s == null) {
+                            continue;
+                        }
+                        if (s.equals("amethyst_block") || s.equals("budding_amethyst")) {
+                            amethyste++;
+                        } else if (s.equals("calcite") || s.equals("tuff") || s.equals("smooth_basalt")) {
+                            pierre++;
+                        }
+                    }
+                }
+            }
+            assertTrue(amethyste > 0 && amethyste < pierre / 5, "l'améthyste seulement en poches : " + amethyste
+                    + " sur " + pierre);
+        }
     }
 
     @Test
