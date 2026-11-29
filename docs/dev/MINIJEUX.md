@@ -19,7 +19,7 @@ spécification suivie).
   entre deux manches, arène jetable supprimée à la fin. Le cadre a gagné les **manches** (`entracte`,
   `nouvelleManche`), le **rang partagé** des joueurs tombés ensemble, le **minimum d'une partie lancée par l'admin**,
   les **projectiles** transmis aux jeux, le **bilan** de fin et la ligne du temps propres au jeu. Banc : `TESTING.md`,
-  « Le Spleef » (S1 à S9) ; vrai client vérifié.
+  « Le Spleef » (S1 à S10) ; vrai client vérifié.
 - **Réparé ensuite** (branche `leqg18/minijeux-r`, contre-vérification du Spleef) : avec **deux parties en même
   temps**, un joueur qui quittait la partie 1 puis rentrait en survie (ou se déconnectait) pendant le compte à rebours
   de la partie 2 restait compté dans la partie 2 : au départ, elle **vidait son inventaire de survie** pour lui donner
@@ -29,8 +29,17 @@ spécification suivie).
   spectateurs volent (ils tombaient à travers l'arène et se faisaient remonter toutes les 3 s), et la console dit
   « des mini-jeux vers la survie » (et non « de les mini-jeux »). Banc S7 (deux parties, `/survie`), S8 (deux parties,
   déconnexion), S9 (vol des spectateurs, téléportation refusée).
+- **Réparé encore** (branche `leqg18/minijeux-r2`, deuxième contre-vérification) : (1) un joueur qui se
+  déconnectait aux mini-jeux puis revenait gagnait en survie des recettes (et donc, avec les futurs jeux, des
+  progrès) grâce aux objets des mini-jeux : à la connexion, Minecraft passe en revue l'inventaire chargé (celui du
+  salon : boussole → recette de la carte ; celui du Spleef : boules de neige → recettes de la neige) avant que LEQG
+  rende le coffre. Désormais progrès, statistiques et recettes restent figés tant que le joueur porte l'état des
+  mini-jeux (marqueur de session ou quarantaine), même debout en survie. (2) Un trident lancé (encore en l'air au
+  moment du départ) n'était pas dans le coffre ; avec Loyauté, il filait à travers la survie vers les coordonnées
+  du salon et se perdait. Désormais le départ (et `leqg minijeux envoyer`) est refusé tant qu'un trident du joueur
+  vole ou revient (« Attends que ton trident soit revenu. »). Banc : B2 (tridents), B6 (joueur sans boussole), S10.
 - **À faire pour publier la 2.2.0** : reconstruire et publier le pack (`scripts/build-pack.sh`) depuis la branche
-  réparée `leqg18/minijeux-r`. Le propriétaire installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt`
+  réparée `leqg18/minijeux-r2`. Le propriétaire installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt`
   (guide Minestrator § 14), rien d'autre.
 - Écarts avec `architecture.md` (choix faits en construisant) : le départ se téléporte au salon de façon
   **synchrone** (le salon est toujours chargé : tout le départ tient en un tick) ; le retour charge le chunk d'arrivée
@@ -80,10 +89,13 @@ chaque jeu testé à fond avant d'être livré.
    monde ; vérifier `time.affects-all-worlds` de `paper-global.yml` au démarrage.
 3. **Aucune fuite** : pas de vraie mort en mini-jeu (dégâts mortels interceptés → élimination) ; en secours :
    `keepInventory`, pas de messages de mort, et annulation de `GraveCreateEvent` de GravesX ; annulation de
-   `PlayerAdvancementCriterionGrantEvent` et `PlayerSetSpawnEvent` dans les mini-jeux ; coffre de l'Ender bloqué ;
-   perles de l'Ender en vol retirées ; téléportations d'un espace à l'autre refusées ; inventaire ouvert et objet du
-   curseur gérés ; refus de partir si le joueur tombe, vole en élytres, est sur une monture, dort, brûle, vient de
-   prendre des dégâts…
+   `PlayerAdvancementCriterionGrantEvent` et `PlayerSetSpawnEvent` dans les mini-jeux (progrès, statistiques et
+   recettes figés aussi tant que le joueur porte l'état des mini-jeux : marqueur de session ou quarantaine, même en
+   survie à sa reconnexion, quand Minecraft relit l'inventaire du salon avant que le coffre soit rendu) ; coffre de
+   l'Ender bloqué ; perles de l'Ender en vol retirées ; téléportations d'un espace à l'autre refusées ; inventaire
+   ouvert et objet du curseur gérés ; refus de partir si le joueur tombe, vole en élytres, est sur une monture, dort,
+   brûle, vient de prendre des dégâts, a une perle ou un trident lancé encore en l'air (un trident Loyauté revient
+   vers son lanceur même dans un autre monde : il se perdrait dans la survie)…
 4. **Les autres modules** : le tableau et la liste des joueurs du module `survie` ne s'affichent que pour les joueurs
    en survie (contrat « Espaces » + `EspaceChangeEvent`) ; le talkie-walkie et le chat de proximité ne traversent pas
    les espaces (`!` reste global) ; squaremap ne rend que les mondes de survie (réglage par monde, désactivé par défaut
@@ -94,8 +106,8 @@ Livraisons successives, chacune une simple mise à jour de `LEQG.jar`, la survie
 1. **2.2.0** : la fondation (coffre, passages, gardes, salon, cadre de jeu) **+ Spleef**, livrée seulement quand tous
    les scénarios de banc B1 à B12 passent (aller-retour complet comparé champ par champ, tentatives de fuite, morts,
    déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre abîmé, 6 joueurs en même
-   temps…) et ceux du Spleef S1 à S9 (dont deux parties en même temps). **Fait : fondation et Spleef construits,
-   réparés et vérifiés (B1 à B12 : 119/119, S1 à S9 : 217/217, vrai client) ; reste à publier le pack.**
+   temps…) et ceux du Spleef S1 à S10 (dont deux parties en même temps). **Fait : fondation et Spleef construits,
+   réparés deux fois et vérifiés (B1 à B12 : 137/137, S1 à S10 : 227/227, vrai client) ; reste à publier le pack.**
 2. **2.3.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
 3. **2.4.0** : Build Battle ;
 4. **2.5.0** : BedWars ;

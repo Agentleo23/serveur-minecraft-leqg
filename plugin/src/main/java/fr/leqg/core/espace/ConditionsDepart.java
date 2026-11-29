@@ -5,8 +5,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Peut-on partir aux mini-jeux maintenant ? (logique pure, testée). Chaque refus a sa phrase, en français, pour que
  * le joueur sache quoi faire. Les conditions évitent tout ce qui pourrait se perdre ou se dédoubler pendant le
- * passage : une chute, un vol en élytres, une monture, un animal en laisse, une perle de l'Ender en l'air, le feu,
- * un combat…
+ * passage : une chute, un vol en élytres, une monture, un animal en laisse, une perle de l'Ender en l'air, un
+ * trident lancé (hors de l'inventaire, donc hors du coffre), le feu, un combat…
  */
 public final class ConditionsDepart {
 
@@ -39,12 +39,16 @@ public final class ConditionsDepart {
      * @param portail         il est dans un portail
      * @param enTransfert     un passage est déjà en cours pour lui
      * @param quarantaine     il est en quarantaine (son coffre attend l'admin)
+     * @param tridentRevient  un trident qu'il a lancé, avec Loyauté, est en l'air ou revient vers lui : parti, il
+     *                        filerait à travers la survie vers les coordonnées du salon et serait perdu
+     * @param tridentEnVol    un trident qu'il a lancé, sans Loyauté, est encore en l'air (il retomberait loin de lui)
      */
     public record Etat(boolean ouvert, @Nullable String fermeture, boolean enSurvie, boolean marqueur,
                        boolean coffreEnCours, @Nullable String stockage, boolean salonPret, boolean mort, boolean dort,
                        boolean auSol, boolean modeLibre, boolean plane, boolean trident, boolean monture,
                        boolean passagers, boolean laisse, boolean perles, boolean brule, long depuisDegatsMs,
-                       long combatMs, boolean portail, boolean enTransfert, boolean quarantaine) {
+                       long combatMs, boolean portail, boolean enTransfert, boolean quarantaine,
+                       boolean tridentRevient, boolean tridentEnVol) {
     }
 
     private ConditionsDepart() {
@@ -99,6 +103,12 @@ public final class ConditionsDepart {
         }
         if (e.perles()) {
             return "<yellow>Attends que ta perle de l'Ender soit retombée.</yellow>";
+        }
+        if (e.tridentRevient()) {
+            return "<yellow>Attends que ton trident soit revenu.</yellow>";
+        }
+        if (e.tridentEnVol()) {
+            return "<yellow>Attends que ton trident soit retombé</yellow> <gray>et ramasse-le avant de partir.</gray>";
         }
         if (e.brule()) {
             return "<yellow>Éteins-toi d'abord</yellow> <gray>: tu es en feu !</gray>";

@@ -221,8 +221,9 @@ mini-jeux**, une grande plateforme flottante dans un autre monde du serveur. **T
 
 - **Partir** : tape `/minijeux` et **ne bouge plus pendant 5 secondes** (le compte à rebours s'affiche en bas de
   l'écran). Pour pouvoir partir, il faut être debout sur la terre ferme, ni en feu, ni sur une monture, ni en vol en
-  élytres, ni dans un lit, sans perle de l'Ender en l'air ni animal en laisse, et ne pas avoir pris de dégâts depuis
-  10 secondes (pas de fuite en plein combat !). Sinon, une phrase te dit quoi faire.
+  élytres, ni dans un lit, sans perle de l'Ender ni trident en l'air (attends que ton trident soit revenu ou
+  retombé) ni animal en laisse, et ne pas avoir pris de dégâts depuis 10 secondes (pas de fuite en plein combat !).
+  Sinon, une phrase te dit quoi faire.
 - **Tes affaires restent au chaud** : à ton départ, LEQG range **tout** dans un coffre de survie sur le disque du
   serveur : inventaire, armure, main secondaire, **coffre de l'Ender**, expérience, vie, faim, effets de potion,
   position, mode de jeu… Tu arrives au salon les mains vides, en pleine forme.

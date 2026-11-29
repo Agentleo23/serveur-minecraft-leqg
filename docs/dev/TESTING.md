@@ -625,7 +625,14 @@ scénario a ses propres pseudos. `B8_TOURS=n` refait n fois chaque arrêt brutal
   console (LEQG refait une photo et compare).
 - **B2** refus (une phrase chacun, rien de changé, aucun fichier) : en chute, en élytres, à cheval, en bateau, un
   cochon en laisse, une perle en l'air, dans un lit, après des dégâts (« attends encore 10 s »), en feu, et bouger
-  pendant les 5 secondes de préparation (« Départ annulé : tu as bougé »).
+  pendant les 5 secondes de préparation (« Départ annulé : tu as bougé »). Puis les **tridents** (réparation du
+  29/11/2026 : un trident lancé n'est plus dans l'inventaire, donc pas dans le coffre ; avec Loyauté, il filait à
+  travers la survie vers les coordonnées du salon et se perdait) : « Fourche de Léo » (Loyauté III) lancée tout droit
+  vers le haut (le bot a Résistance V : le trident qui retombe sur lui ne le blesse pas), puis `/minijeux` (« Attends
+  que ton trident soit revenu. ») ; lancée puis `leqg minijeux envoyer` (« n'a pas pu partir », même phrase pour le
+  joueur) ; lancée vers 4,5 s de la préparation, encore en l'air à 5 s : départ refusé à la fin ; chaque fois rien de
+  changé, aucun coffre, et le trident revient dans l'inventaire ; un trident sans Loyauté : « Attends que ton trident
+  soit retombé et ramasse-le avant de partir. » tant qu'il vole, départ de nouveau possible une fois retombé.
 - **B3** fuites : coffre de l'Ender rempli par RCON aux mini-jeux, objet ramassé au salon, coffre de l'Ender posé au
   salon (ouverture refusée : compteur de la garde dans `leqg diag coffres`), `/radio donner` refusé, chat de
   proximité du salon pas reçu en survie mais `!` oui, `execute in … run tp` dans les deux sens refusé (« Téléportation
@@ -638,7 +645,11 @@ scénario a ses propres pseudos. `B8_TOURS=n` refait n fois chaque arrêt brutal
   et `save-all`, `world/players/advancements/<uuid>.json` identique et `stats/<uuid>.json` identique (à 400 ticks
   près pour les temps).
 - **B6** déconnexion au salon puis reconnexion : en survie, au point de départ, état identique, « Te revoilà en
-  survie… », plus de coffre en cours.
+  survie… », plus de coffre en cours. Puis un joueur **sans état riche** (du pain, jamais de boussole ; déjà venu une
+  fois : voir la graine d'enchantement plus bas) se déconnecte au salon et revient : `advancements/<uuid>.json`
+  identique, pas de recette de la carte dans `recipeBook`, copie NBT identique (réparation du 29/11/2026 : Minecraft
+  passe les critères « inventaire changé » sur l'inventaire chargé, celui du salon, dès l'entrée dans le monde, avant
+  que LEQG rende le coffre ; la boussole débloquait `recipes/misc/map` et le message « Nouvelles recettes ! »).
 - **B7** `kill -9` juste après un départ, avant toute sauvegarde : le joueur retrouve l'état de la **dernière
   sauvegarde** (une émeraude donnée après elle est perdue, comme le reste du monde : pas de doublon), son coffre va
   aux orphelins ; puis départ, `save-all`, `kill -9` : coffre rendu à la connexion, archivé.
@@ -664,8 +675,10 @@ champ facultatif absent → valeur par défaut et avertissement ; fixture `src/t
 garder telle quelle : un nouveau format = une nouvelle fixture), `CoffreStoreTest` (faux disque en panne à chaque
 étape : première écriture, seconde copie, relecture différente, rangement interrompu, deux fois, copies abîmées,
 nettoyage 30 jours et 5 dernières, orphelins jamais supprimés), `DecisionTest` (la table complète, 432 cas),
-`RetourSurTest`, `ConditionsDepartTest`, `EspacesTest`, `CadreDesJeuxTest` (files, étapes d'une partie, équipes,
-gagnants et égalités), `RegistreEtTextesTest`, `MondesEtReglagesTest` (minijeux.yml livré, salon), `MenuEspacesTest`.
+`RetourSurTest`, `ConditionsDepartTest` (dont les tridents lancés), `GardeEspacesTest` (progrès figés tant que
+le joueur porte l'état des mini-jeux : les 16 cas), `EspacesTest`, `CadreDesJeuxTest` (files, étapes d'une partie,
+équipes, gagnants et égalités), `RegistreEtTextesTest`, `MondesEtReglagesTest` (minijeux.yml livré, salon),
+`MenuEspacesTest`.
 
 Vérifié le 29/11/2026 avec le plugin 2.2.0 (Paper 26.3 build 264, Simple Voice Chat 2.6.27, GravesX 2026.4.9.3) :
 - **Banc** : B1 à B6, B9, B10 et B12 en une série (B12 : LEQG à 2,4-3,3 % du thread principal, TPS 19,9 ; 50
@@ -738,6 +751,10 @@ on fait un relevé (`mjtest etat`) **puis** une copie NBT ; au retour, les deux 
   envoie le paquet du menu des spectateurs vers Vol4, resté en survie : il reste dans l'arène, et la console dit
   « Téléportation de Vol3 refusée (SPECTATE, des mini-jeux vers la survie) » ; `/qg quitter` : au salon, aventure,
   sans vol ; survie identique.
+- **S10** déconnexion en pleine manche (entraînement) avec une boule de neige dans l'inventaire, puis reconnexion :
+  en survie, `advancements/<uuid>.json` identique (ni `recipes/building_blocks/snow_block` ni
+  `recipes/decorations/snow`, « has_snowball »), aucune recette de neige dans `recipeBook`, survie identique, arène
+  supprimée.
 
 S7, S8 et S9 ont été lancés aussi sur le plugin **d'avant** la réparation (`ce24a6f`) : 12 échecs (l'inventaire de
 survie de Deux1 remplacé par la pelle de Spleef au départ de la partie 2, Deux1 spectateur en survie sous y 60, « Deux1
@@ -763,7 +780,14 @@ Pièges vus en construisant le Spleef :
   `abilities.flying` à part ;
 - S7 et S8 comparent la survie une minute après le retour (et les autres joueurs après deux minutes aux mini-jeux) :
   les effets s'écoulent en survie et `warden_spawn_tracker.ticks_since_last_warning` avance aussi aux mini-jeux,
-  d'où une marge de 2400 ticks pour ces durées (le reste est comparé exactement).
+  d'où une marge de 2400 ticks pour ces durées (le reste est comparé exactement) ;
+- à la connexion, Minecraft passe les critères « inventaire changé » sur l'inventaire **chargé**, dès l'entrée dans
+  le monde et avant `PlayerJoinEvent` : un joueur qui revient des mini-jeux a encore l'inventaire du salon ou du
+  Spleef à ce moment-là (B6, S10 : il faut un joueur qui n'a jamais eu de boussole ni de boule de neige, sinon rien
+  ne se voit) ;
+- un trident Loyauté suit son lanceur **dans un autre monde** : il vole à travers les blocs vers ses coordonnées,
+  puis se fige dans les chunks endormis (B2). Pour le lancer, un bot regarde en l'air (`bot.look(0, Math.PI / 2)`),
+  `activateItem`, une seconde, `deactivateItem`.
 
 Tests JUnit : `SpleefTest` (étages pleins et seuls cassables, tour fermée sans rebord, filet sous la hauteur
 d'élimination, rien qui fasse mal, lumières sous chaque étage seulement, taille et couleur, points de départ sur la
@@ -816,6 +840,23 @@ mémoire 657 → 802 Mo), puis `spleef-banc.js tout` (S1 à S9 : 217/217). Conso
   différence), puis à la « mine » (y 30) il reste en survie, affaires intactes ; éliminé dans une partie 3, il
   plane au-dessus de la tour (y 94,0 pendant 10 s, `mayfly` et `flying` à `1b`) avec « LEQGTest est tombé tout en
   bas. 2 joueurs en vie. » ; au salon : aventure, sans vol ; retour en survie. Captures `m01-*.png` à `m10-*.png`.
+
+Revérifié le 29/11/2026 après la réparation de la reconnexion (progrès et recettes) et des tridents (branche
+`leqg18/minijeux-r2`), sur un serveur **neuf** et en une seule série : `minijeux-banc.js tout` (B1 à B12, tridents de
+B2 et joueur sans boussole de B6 compris : 137/137 ; B12 : LEQG à 2,2 % du thread principal, TPS 20,0, 50 arènes
+créées et supprimées, mémoire relevée sans ramasse-miettes 553 → 1044 Mo), puis `spleef-banc.js tout` (S1 à S10 :
+227/227). Console sans « n'est plus dans l'arène », « n'est pas aux mini-jeux avec son coffre » ni « différences
+après la remise ». Les nouveaux contrôles lancés sur le plugin **d'avant** (`c155097`) : B2 et B6 23/32, S10 7/10
+(le joueur part avec le trident en l'air, qui n'est plus jamais rendu ; `recipes/misc/map` « has_compass » et
+`recipes/building_blocks/snow_block`, `recipes/decorations/snow` « has_snowball » gagnés à la reconnexion, avec
+`recipeBook.recipes` et `toBeDisplayed` en plus dans la copie NBT).
+- **Vrai client** (`lang:fr_fr`, Xvfb) : un joueur qui n'a jamais eu de boussole part au salon (boussole et lit en
+  main), le client est tué, puis relancé : « Te revoilà en survie avec toutes tes affaires… », et pendant les 10
+  secondes qui suivent, aucun « Nouvelle(s) recette(s) ! » (seulement « Impossible de vérifier les messages ») ;
+  `advancements/<uuid>.json` identique, pas de recette de la carte, copie NBT identique (sauf le compteur du Warden
+  qui avance tout seul). Trident Loyauté lancé tout droit en l'air vers 4,5 s de la préparation : « Attends que ton
+  trident soit revenu. », la barre d'action « ne bouge pas » s'efface, toujours en survie, aucun coffre en cours, le
+  trident revient dans la main (et « Une blague tombée à l'eau », le progrès de survie mérité, s'affiche normalement).
 
 ## Ce qu'on ne peut pas tester ici
 

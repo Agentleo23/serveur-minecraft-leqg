@@ -1,13 +1,16 @@
 // Banc des mini-jeux (fondation 2.2.0) : scénarios B1 à B12 de docs/dev/minijeux/architecture.md § 18.
 //   B1 aller-retour complet (copie NBT et relevé indépendant identiques, coffre de l'Ender compris)
 //   B2 chaque refus de départ (chute, élytres, monture, bateau, laisse, perle en l'air, feu, dégâts récents, lit,
-//      bouger pendant la préparation) : message, rien de changé, aucun fichier
+//      bouger pendant la préparation, trident en l'air ou qui revient : à la demande, à la fin de la préparation et
+//      par « leqg minijeux envoyer ») : message, rien de changé, aucun fichier, le trident revient
 //   B3 tentatives de fuite aux mini-jeux (coffre de l'Ender par RCON et par le bloc, ramassage, /radio donner,
 //      perle puis /survie, /tp et execute in d'un espace à l'autre, chat de proximité) : au retour, l'état est A
 //   B4 mort « pour de faux » dans le vide d'une arène, et vraie mort par /kill au salon : aucune tombe, inventaire
 //      gardé, réapparition aux mini-jeux, point de réapparition et morts de survie inchangés
 //   B5 progrès et statistiques : actions aux mini-jeux, fichiers advancements/stats identiques après le retour
-//   B6 déconnexion aux mini-jeux puis reconnexion : en survie au point de départ, état A
+//   B6 déconnexion aux mini-jeux puis reconnexion : en survie au point de départ, état A ; et un joueur sans
+//      boussole qui se déconnecte au salon : à la reconnexion, aucun progrès ni recette de survie gagné (Minecraft
+//      lit l'inventaire du salon dès l'entrée dans le monde, avant que le coffre soit rendu)
 //   B7 kill -9 aux mini-jeux avant toute sauvegarde (orphelin, état de la dernière sauvegarde, pas de doublon) et
 //      après une sauvegarde (rendu)
 //   B8 arrêt brutal (Runtime.halt) à CHAQUE étape du départ et du retour (MiniJeuxTest « halte »)
@@ -214,8 +217,100 @@ S.B2 = async () => {
   await sleep(5000);
   check(said(b, /Départ annulé : tu as bougé/, t) && dim('Refus') === 'minecraft:overworld' && pending().length === 0,
     'B2 bouger pendant la préparation annule le départ', b.inbox.slice(t).join(' | '));
+  await tridentsB2(b);
   await quit(b);
 };
+
+/**
+ * B2, les tridents : un trident lancé est hors de l'inventaire (donc hors du coffre). Avec Loyauté, il revient vers
+ * son lanceur : parti aux mini-jeux, il filerait à travers le monde de survie vers les coordonnées du salon et
+ * serait perdu. Sans Loyauté, il retomberait loin du joueur parti. Refus tant qu'il est en l'air ou en chemin, à la
+ * demande, à la fin des 5 secondes de préparation et pour « leqg minijeux envoyer ».
+ */
+async function tridentsB2 (b) {
+  const n = b.username;
+  const tridents = () => { const o = rcon(`clear ${n} minecraft:trident 0`); const m = o.match(/Found (\d+)/); return m ? Number(m[1]) : 0; };
+  const enVol = () => /Test passed/.test(rcon('execute in minecraft:overworld if entity @e[type=minecraft:trident,nbt=!{inGround:1b}]'));
+  const aucun = () => /Test failed/.test(rcon('execute in minecraft:overworld if entity @e[type=minecraft:trident]'));
+  const lancer = async () => {
+    b.setQuickBarSlot(0);
+    await b.look(0, Math.PI / 2, true); // tout droit vers le haut : il retombe sur la dalle
+    await sleep(200);
+    b.activateItem();
+    await sleep(1000);
+    b.deactivateItem();
+    await sleep(150);
+  };
+  const remettre = async () => {
+    if (dim(n) === 'leqg:minijeux') await retour(b); // la version d'avant la réparation le laisse partir
+    rcon('execute in minecraft:overworld run kill @e[type=minecraft:trident]');
+    await settle(n, 300);
+    rcon(`effect give ${n} minecraft:resistance 120 4 true`); // le trident qui retombe sur lui ne le blesse pas
+  };
+  const loyal = `give ${n} minecraft:trident[minecraft:enchantments={"minecraft:loyalty":3},minecraft:custom_name="Fourche de Léo"] 1`;
+  await settle(n, 500);
+  rcon(`clear ${n}`, loyal, `effect give ${n} minecraft:resistance 120 4 true`);
+  await sleep(800);
+  check(tridents() === 1, 'B2 trident : « Fourche de Léo » (Loyauté III) dans l\'inventaire');
+
+  // (a) lancé, puis /minijeux
+  await lancer();
+  check(enVol(), 'B2 trident lancé : en l\'air');
+  let t = b.inbox.length;
+  b.chat('/minijeux');
+  await sleep(900);
+  check(said(b, /Attends que ton trident soit revenu/, t) && dim(n) === 'minecraft:overworld' && pending().length === 0,
+    'B2 refus « trident (Loyauté) en l\'air » à la demande : message, rien de changé, aucun coffre', b.inbox.slice(t).join(' | '));
+  check(await waitFor(() => tridents() === 1 && aucun(), 20000, 300), 'B2 le trident revient dans l\'inventaire', `${tridents()} trident(s)`);
+  await remettre();
+
+  // (b) « leqg minijeux envoyer » (sans préparation) pendant qu'il est en l'air
+  await lancer();
+  t = b.inbox.length;
+  const env = rcon(`leqg minijeux envoyer ${n}`);
+  await sleep(700);
+  check(/n'a pas pu partir/.test(env) && said(b, /Attends que ton trident soit revenu/, t) && dim(n) === 'minecraft:overworld'
+    && pending().length === 0, 'B2 « leqg minijeux envoyer » refusé tant que le trident est en l\'air', `${env.trim()} || ${b.inbox.slice(t).join(' | ')}`);
+  check(await waitFor(() => tridents() === 1 && aucun(), 20000, 300), 'B2 le trident revient (après l\'envoi refusé)', `${tridents()} trident(s)`);
+  await remettre();
+
+  // (c) lancé pendant les 5 secondes de préparation (encore en l'air à la fin) : refusé à la fin, trident gardé
+  t = b.inbox.length;
+  b.chat('/minijeux');
+  await sleep(3300);
+  await lancer(); // relâché vers 4,5 s : il monte encore au moment du départ
+  await sleep(2000);
+  const parti = dim(n) === 'leqg:minijeux';
+  check(!parti && said(b, /Attends que ton trident soit revenu/, t) && pending().length === 0,
+    'B2 trident lancé pendant la préparation : départ refusé à la fin, rien de changé', `${dim(n)} || ${b.inbox.slice(t).join(' | ')}`);
+  if (parti) await retour(b);
+  check(await waitFor(() => tridents() === 1 && aucun(), 20000, 300), 'B2 le trident lancé pendant la préparation revient dans l\'inventaire',
+    `${tridents()} trident(s) ; en survie : ${rcon('execute in minecraft:overworld if entity @e[type=minecraft:trident]').trim()}`);
+  await remettre();
+
+  // (d) sans Loyauté : refusé tant qu'il vole, permis une fois retombé (il est par terre, comme un objet posé)
+  rcon(`clear ${n}`, `give ${n} minecraft:trident 1`);
+  await sleep(500);
+  await lancer();
+  t = b.inbox.length;
+  b.chat('/minijeux');
+  await sleep(900);
+  check(said(b, /Attends que ton trident soit retombé/, t) && dim(n) === 'minecraft:overworld' && pending().length === 0,
+    'B2 refus « trident sans Loyauté en l\'air »', b.inbox.slice(t).join(' | '));
+  if (dim(n) === 'leqg:minijeux') await retour(b);
+  check(await waitFor(() => !enVol(), 20000, 300), 'B2 le trident sans Loyauté est retombé');
+  await sleep(300);
+  if (dim(n) === 'minecraft:overworld') {
+    t = b.inbox.length;
+    b.chat('/minijeux');
+    await sleep(900);
+    check(said(b, /Départ pour les mini-jeux dans/, t), 'B2 trident retombé : le départ redevient possible', b.inbox.slice(t).join(' | '));
+    b.setControlState('forward', true); await sleep(1200); b.clearControlStates(); // annule ce départ
+    await sleep(800);
+  }
+  await remettre();
+  rcon(`clear ${n}`, `effect clear ${n}`);
+}
 
 S.B3 = async () => {
   const a = await join('Fugue');
@@ -369,6 +464,7 @@ S.B6 = async () => {
   check(said(a, /Te revoilà en survie/, 0), 'B6 message de retour à la connexion');
   check(pending().length === 0, 'B6 plus aucun coffre en cours');
   await quit(a);
+  await b6SansBoussole();
 };
 
 S.B7 = async () => {
@@ -599,6 +695,50 @@ S.B12 = async () => {
   console.log(`   mémoire avant ${mem0 && mem0[1]} Mo, après ${mem1 && mem1[1]} Mo`);
   check(/50 créées, 50 supprimées/.test(rcon('leqg diag minijeux')), 'B12 diag : 50 arènes créées, 50 supprimées');
 };
+
+/** Le fichier des progrès d'un joueur (après une sauvegarde), sans la version des données. */
+async function progres (id) {
+  rcon('save-all flush');
+  await sleep(2500);
+  const f = path.join(DIR, 'world/players/advancements', `${id}.json`);
+  if (!fs.existsSync(f)) return {};
+  const o = JSON.parse(fs.readFileSync(f, 'utf8'));
+  delete o.DataVersion;
+  return o;
+}
+const progresGagnes = (a, b) => Object.keys(b).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+  .map((k) => `${k} ${JSON.stringify((b[k] || {}).criteria)}`);
+const recetteConnue = (n, r) => /Test passed/.test(rcon(`execute if data entity ${n} recipeBook{recipes:["${r}"]}`));
+
+async function b6SansBoussole () {
+  // Un joueur qui n'a jamais eu de boussole se déconnecte au salon (boussole et lit dans son inventaire), puis
+  // revient : Minecraft passe en revue l'inventaire chargé dès la connexion, avant que le coffre soit rendu. Aucun
+  // progrès ni recette de survie ne doit venir des objets du salon (ici : la recette de la carte, « has_compass »).
+  let a = await join('Reco1');
+  await settle('Reco1');
+  rcon('clear Reco1', 'give Reco1 minecraft:bread 2');
+  await quit(a); // une première visite : un joueur déjà enregistré (voir XpSeed dans TESTING.md)
+  a = await join('Reco1');
+  await settle('Reco1');
+  const id = uuidOf('Reco1');
+  const adv0 = await progres(id);
+  const n0 = nbt('Reco1', 'b6-reco-avant');
+  check(!recetteConnue('Reco1', 'minecraft:map'), 'B6 sans boussole, avant : la recette de la carte n\'est pas connue');
+  await depart(a);
+  check(dim('Reco1') === 'leqg:minijeux' && hasItem('Reco1', 'minecraft:compass'), 'B6 sans boussole : au salon, la boussole en main');
+  await quit(a);
+  await sleep(2000);
+  a = await join('Reco1');
+  await sleep(2500);
+  check(dim('Reco1') === 'minecraft:overworld', 'B6 sans boussole : reconnexion en survie', dim('Reco1'));
+  const gagnes = progresGagnes(adv0, await progres(id));
+  check(gagnes.length === 0, 'B6 sans boussole : aucun progrès de survie gagné à la reconnexion (fichier advancements identique)', gagnes.join(' | '));
+  check(!recetteConnue('Reco1', 'minecraft:map'), 'B6 sans boussole : aucune recette débloquée par la boussole du salon (pas de « Nouvelles recettes »)');
+  const d = nbtDiff(n0, nbt('Reco1', 'b6-reco-apres'));
+  check(d.length === 0, 'B6 sans boussole : copie NBT identique (livre de recettes compris)', d.join(' | '));
+  check(pending().length === 0, 'B6 sans boussole : plus aucun coffre en cours');
+  await quit(a);
+}
 
 (async () => {
   // un banc calme : le jour, pas de monstres (un zombie ferait rater un départ : « tu viens de prendre des dégâts »)

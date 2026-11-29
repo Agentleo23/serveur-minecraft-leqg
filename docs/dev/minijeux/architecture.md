@@ -140,6 +140,7 @@ DEPARTURE (/qg minijeux; the admin command uses the same code):
 - not in a vehicle and carrying no passengers;
 - not holding a leash (nearby LivingEntity#isLeashed() with getLeashHolder() equal to the player);
 - Player#getEnderPearls() is empty;
+- no trident thrown by the player is still moving in his world (added in 2.2.0 after a skeptic run: a thrown trident is out of the inventory, so out of the vault; with Loyalty it keeps homing on its owner even in another world, flies through the survival world towards the lobby's coordinates and freezes in non-ticking chunks; without Loyalty it would land far from him). Checked at the request and again at the end of the warm-up, and for the admin '/leqg minijeux envoyer';
 - getFireTicks() is 0 or less;
 - no damage in the last 10 s;
 - not standing in a portal block.
@@ -220,8 +221,9 @@ Sources: org.bukkit.event.entity.EntityDamageEvent, org.bukkit.event.entity.Play
 ### 9. Advancements, statistics, recipe book
 
 - PlayerAdvancementCriterionGrantEvent is cancelled for players in a leqg world AND for players in transfer: restoring the inventory would otherwise trigger inventory_changed criteria, and recipe-unlock advancements are criteria too. SHOW_ADVANCEMENT_MESSAGES false as a second layer.
+- It is also cancelled (as are statistics and recipe discoveries) while the player carries the mini-games state: a session marker or a quarantine marker, even when he stands in survival. Found by a skeptic run: a player who disconnects in the lobby reappears directly in survival (AsyncPlayerSpawnLocationEvent), and Minecraft runs the inventory_changed criteria over the loaded inventory (the lobby compass, Spleef snowballs) as he enters the world, before PlayerJoinEvent, where the vault decision and the transfer flag happen. Without this, the map recipe (has_compass) or the snow recipes (has_snowball) were unlocked in survival with their toast.
 - PlayerStatisticIncrementEvent is cancelled in leqg worlds (kills, deaths, blocks, items, jumps, damage, LEAVE_GAME at quit). The 22 statistics that never fire it are restored at return from the snapshot of all untyped statistics. Leftover risk: after a crash between a return and the next player save, a few minutes of distance and play-time statistics from mini-games can remain, because Player#saveData does not save stats.
-- PlayerRecipeDiscoverEvent is cancelled in leqg worlds and during transfers.
+- PlayerRecipeDiscoverEvent is cancelled in leqg worlds, during transfers and while the player carries a session or quarantine marker.
 - Never add or remove recipes at runtime for mini-games (in Paper 26.3 that reloads online players' advancements from disk); disable crafting per game with PrepareItemCraftEvent and CraftItemEvent instead.
 
 Sources: com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent, org.bukkit.event.player.PlayerStatisticIncrementEvent, org.bukkit.event.player.PlayerRecipeDiscoverEvent, org.bukkit.craftbukkit.event.CraftEventFactory$1, /home/user/serveur-minecraft-leqg/CLAUDE.md (section 6 pitfalls)
@@ -379,11 +381,11 @@ Tools: the existing start-test-server.sh, rcon.py and mineflayer bots, plus a te
 The oracles are RCON 'data get entity' compared with ALL keys and only volatile ones excluded (so new 26.x fields show up), plus world/players/stats and advancements JSON after save-all.
 Scenarios:
 - B1: full round trip; dump and NBT identical, ender chest identical.
-- B2: every refusal (falling, elytra, horse, boat, bed, fire, recent damage, pearl in flight, leash): message shown, nothing changed, no file.
+- B2: every refusal (falling, elytra, horse, boat, bed, fire, recent damage, pearl in flight, leash, a thrown trident still moving: at the request, at the end of the warm-up and for '/leqg minijeux envoyer'): message shown, nothing changed, no file, the trident comes back.
 - B3: leak attempts in mini-games (ender chest block, /item into enderchest by RCON, pickups, crafting a radio, /radio, a pearl followed by /qg survie, cross-space /tp and execute in, a portal if building is allowed): all refused or wiped; back in survival, the dump equals the one taken before leaving (call it A).
 - B4: fake death in the void and real death by /kill: no grave (reuse arret-tombes.js counting), inventory kept, respawn in the lobby, survival spawn point and anchor charges unchanged, DEATHS unchanged.
 - B5: actions that would grant advancements or stats in mini-games (give diamond, summon then kill a zombie, eat, jump, walk 300 blocks); after return and save-all, the advancements and stats JSON are identical.
-- B6: quit mid-game, rejoin: in survival at the departure point, dump equals A.
+- B6: quit mid-game, rejoin: in survival at the departure point, dump equals A; a player who never had a compass quits in the lobby and rejoins: advancements JSON and recipe book unchanged (Spleef: the same with snowballs, S10).
 - B7: kill -9 mid-game before any save (orphan, state of the last save, no duplicates when counting player plus nearby chests) and after a save-all (restore).
 - B8: halt at each step (after vault write, after marker, after clear, during the async teleport; on return after clear, during teleport, after restore before saveData, after saveData before archive), 10 times each: final state as expected, no duplicates.
 - B9: /stop with players in mini-games: all back in survival, no pending vault.

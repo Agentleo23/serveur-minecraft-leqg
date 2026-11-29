@@ -20,6 +20,8 @@
 //   S8 la même chose par une déconnexion pendant le compte à rebours, puis la reconnexion
 //   S9 un éliminé et un joueur venu regarder volent (spectateurs), restent au-dessus du filet ; le menu des
 //      spectateurs vers un joueur en survie est refusé (« des mini-jeux vers la survie ») ; plus de vol au salon
+//   S10 déconnexion en pleine manche avec des boules de neige, reconnexion : aucun progrès ni recette de survie
+//      (bloc et couche de neige) gagné, survie identique
 // Usage : node spleef-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <S1 S2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -618,6 +620,53 @@ S.S9 = async () => {
   for (const n of names) comparerSurvie(n, avant[n], 'S9');
   check(mode('Vol5') === 0 && !vole('Vol5'), 'S9 le spectateur rentré en survie : en survie, sans vol', `${mode('Vol5')} ${abilities('Vol5').trim()}`);
   for (const x of [...bots, s, v]) await quit(x);
+};
+
+/** Le fichier des progrès d'un joueur (après une sauvegarde), sans la version des données. */
+async function progres (id) {
+  rcon('save-all flush');
+  await sleep(2500);
+  const f = path.join(DIR, 'world/players/advancements', `${id}.json`);
+  if (!fs.existsSync(f)) return {};
+  const o = JSON.parse(fs.readFileSync(f, 'utf8'));
+  delete o.DataVersion;
+  return o;
+}
+const progresGagnes = (a, b) => Object.keys(b).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+  .map((k) => `${k} ${JSON.stringify((b[k] || {}).criteria)}`);
+const recetteConnue = (n, r) => /Test passed/.test(rcon(`execute if data entity ${n} recipeBook{recipes:["${r}"]}`));
+
+S.S10 = async () => {
+  // déconnexion en pleine manche avec des boules de neige, puis reconnexion : Minecraft passe en revue l'inventaire
+  // chargé (celui du Spleef) dès la connexion, avant que le coffre soit rendu ; rien ne doit en venir en survie
+  const { bots, avant } = await preparer(['Boule1']);
+  let [a] = bots;
+  const id = uuidOf('Boule1');
+  const adv0 = await progres(id);
+  const recettes = ['minecraft:snow_block', 'minecraft:snow'];
+  check(recettes.every((r) => !recetteConnue('Boule1', r)), 'S10 avant : ni bloc de neige ni couche de neige dans le livre de recettes');
+  await depart(a);
+  a.chat('/qg rejoindre spleef');
+  await sleep(1000);
+  rcon('leqg minijeux lancer spleef');
+  await waitFor(() => /^leqg:partie_spleef_/.test(dim('Boule1') || ''), 15000, 400);
+  check(await attendrePelle(['Boule1']), 'S10 manche lancée (entraînement) : la pelle');
+  await creuserACote(a, 1, 0);
+  await creuserACote(a, 1, 1);
+  await sleep(500);
+  check(hasItem('Boule1', 'minecraft:snowball'), 'S10 une boule de neige dans l\'inventaire');
+  await quit(a);
+  await sleep(2000);
+  a = await join('Boule1');
+  await sleep(2500);
+  check(dim('Boule1') === 'minecraft:overworld', 'S10 reconnexion : en survie', dim('Boule1'));
+  const gagnes = progresGagnes(adv0, await progres(id));
+  check(gagnes.length === 0, 'S10 aucun progrès de survie gagné par les boules de neige (fichier advancements identique)', gagnes.join(' | '));
+  check(recettes.every((r) => !recetteConnue('Boule1', r)), 'S10 aucune recette de neige débloquée en survie');
+  comparerSurvie('Boule1', avant.Boule1, 'S10');
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'S10 arène supprimée');
+  await quit(a);
 };
 
 (async () => {

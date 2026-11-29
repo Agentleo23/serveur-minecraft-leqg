@@ -61,6 +61,13 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
   `setStorm(true)`, remettre `setClearWeatherDuration(0)` (un ancien `weather clear` arrêterait aussitôt la pluie).
   `World#setDifficulty` est gardé au redémarrage (le `difficulty` de server.properties ne le remplace pas).
 - Chunky 1.5.66 enregistre son API comme service Bukkit (`org.popcraft.chunky.api.ChunkyAPI`, `isRunning(monde)`).
+- À la connexion, Minecraft passe les critères « inventaire changé » sur l'inventaire chargé **dès l'entrée dans le
+  monde, avant `PlayerJoinEvent`** (recette de la carte grâce à une boussole, recettes de la neige grâce à des
+  boules de neige…) : `PlayerAdvancementCriterionGrantEvent` arrive alors que le joueur est déjà à son point
+  d'apparition (celui choisi par `AsyncPlayerSpawnLocationEvent`).
+- Un trident Loyauté lancé suit son lanceur **même dans un autre monde** : il vole à travers les blocs de son propre
+  monde vers les coordonnées du joueur, puis se fige dans les chunks endormis. `Trident#getLoyaltyLevel`,
+  `AbstractArrow#isInBlock`, `Projectile#getOwnerUniqueId`, `Entity#isTicking` existent.
 - Le premier démarrage d'un monde prend ~30 s.
 
 ## 2. Règles communes (OBLIGATOIRES)
@@ -309,7 +316,10 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
 - **`Decision.decide(Entree)`**, la seule règle (pure, testée case par case) : RENDRE, QUARANTAINE, ARCHIVER, ORPHELIN,
   ANOMALIE ou RIEN, à la connexion (`onJoin` LOW, après l'expulsion du mode sécurité), au démarrage (coffres de joueurs
   hors ligne, d'après le PDC de leur .dat) et au contrôle de chaque seconde (et à chaque changement de monde).
-- `Passage` : départ (contrôles `ConditionsDepart` → préparation immobile → libération inventaire/curseur/hameçon/
+- `Passage` : départ (contrôles `ConditionsDepart`, refaits à la fin de la préparation et pour `leqg minijeux
+  envoyer` ; dont « trident lancé encore en mouvement » : `Passage.tridentsLances`, tridents du joueur dans son monde,
+  avec Loyauté tant qu'ils existent, sans Loyauté tant qu'ils ne sont pas plantés, seulement s'ils bougent encore
+  (`Entity#isTicking`) → préparation immobile → libération inventaire/curseur/hameçon/
   perroquets → photo `Capture` → écriture durable → marqueur → vidage → téléportation **synchrone** au salon) ;
   retour (sortie de partie → monture, perles, hameçon → coffre du marqueur → chunk chargé en arrière-plan → même tick :
   vidage, téléportation au point sûr `RetourSur`, remise, marqueur retiré + « rendu », `Player#saveData()`,
@@ -318,7 +328,9 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   (ServicesManager) pour le banc seulement.
 - `GardeEspaces` : téléportations d'un espace à l'autre sans jeton annulées (LOWEST et HIGHEST), portails coupés dans
   les mondes leqg, coffre de l'Ender, lits et ancres bloqués, `PlayerSetSpawnEvent` annulé, progrès
-  (`PlayerAdvancementCriterionGrantEvent`), statistiques et recettes figés aux mini-jeux et pendant un passage, plus
+  (`PlayerAdvancementCriterionGrantEvent`), statistiques et recettes figés aux mini-jeux, pendant un passage **et
+  tant que le joueur porte l'état des mini-jeux** (marqueur de session ou quarantaine, même debout en survie :
+  `GardeEspaces.progresFiges`, pur et testé ; réparation du 29/11/2026, voir les faits vérifiés § 1), plus
   aucun ramassage/clic/dégât pendant un passage, filet de sécurité des morts (keepInventory, pas de message),
   réapparition redirigée, `GraveCreateEvent` de GravesX annulé (branché par réflexion), objets LEQG non fabricables.
 - Commandes du noyau : `/minijeux` (`/mj`), `/survie`, `/qg …` (délèguent au module par `MiniJeuxPorte` s'il tourne),

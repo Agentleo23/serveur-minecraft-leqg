@@ -16,6 +16,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.FishHook;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Trident;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -171,6 +172,7 @@ public final class Passage {
         long since = derniersDegats.containsKey(id) ? System.currentTimeMillis() - derniersDegats.get(id) : Long.MAX_VALUE;
         int combat = door == null ? ConditionsDepart.COMBAT_SECONDES_DEFAUT : door.combatSecondes();
         GameMode gm = p.getGameMode();
+        TridentsLances tridents = tridentsLances(p);
         return ConditionsDepart.refus(new ConditionsDepart.Etat(
                 closed == null, closed, Espaces.of(p) == Espace.SURVIE, Marqueurs.session(p) != null,
                 store.enAttente(id) != null || store.illisibles().containsKey(id), store.probleme(),
@@ -178,7 +180,35 @@ public final class Passage {
                 gm == GameMode.CREATIVE || gm == GameMode.SPECTATOR, p.isGliding(), p.isRiptiding(),
                 p.isInsideVehicle(), !p.getPassengers().isEmpty(), tientEnLaisse(p), !p.getEnderPearls().isEmpty(),
                 p.getFireTicks() > 0, since, combat * 1000L, dansUnPortail(p), Espaces.isInTransfer(id),
-                Marqueurs.quarantaine(p)));
+                Marqueurs.quarantaine(p), tridents.revient(), tridents.enVol()));
+    }
+
+    /** Les tridents lancés par un joueur qui ne sont pas encore revenus (Loyauté) ou retombés (sans Loyauté). */
+    record TridentsLances(boolean revient, boolean enVol) {
+    }
+
+    /**
+     * Les tridents que ce joueur a lancés, dans son monde : un trident lancé n'est plus dans l'inventaire, donc pas
+     * dans le coffre. Avec Loyauté, il revient vers son lanceur, même parti dans un autre monde : il filerait à
+     * travers la survie vers les coordonnées du salon et s'y perdrait. Sans Loyauté, il est refusé tant qu'il vole
+     * (planté dans le sol, c'est un objet posé, comme un autre). Seuls ceux qui bougent encore (chunk actif) comptent :
+     * un trident figé dans un chunk endormi ne reviendrait pas en attendant, le départ ne serait jamais possible.
+     */
+    static TridentsLances tridentsLances(Player p) {
+        UUID id = p.getUniqueId();
+        boolean revient = false;
+        boolean enVol = false;
+        for (Trident t : p.getWorld().getEntitiesByClass(Trident.class)) {
+            if (!t.isValid() || !t.isTicking() || !id.equals(t.getOwnerUniqueId())) {
+                continue;
+            }
+            if (t.getLoyaltyLevel() > 0) {
+                revient = true;
+            } else if (!t.isInBlock()) {
+                enVol = true;
+            }
+        }
+        return new TridentsLances(revient, enVol);
     }
 
     /** Les pieds sur un sol, vu par le serveur (pas l'avis du client) : à 5 centièmes de bloc près. */
@@ -261,7 +291,10 @@ public final class Passage {
         if (left <= 0) {
             preparations.remove(id);
             prep.task.cancel();
-            partir(p, prep.raison);
+            if (!partir(p, prep.raison) && p.isOnline()) {
+                // refusé à la fin (un trident ou une perle lancés pendant l'attente…) : plus de « ne bouge pas »
+                p.sendActionBar(net.kyori.adventure.text.Component.empty());
+            }
             return;
         }
         long s = (left + 999) / 1000;

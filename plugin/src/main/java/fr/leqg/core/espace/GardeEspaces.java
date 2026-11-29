@@ -56,8 +56,9 @@ import java.util.logging.Level;
 /**
  * Les gardes entre les deux espaces : rien ne passe de la survie aux mini-jeux (ni l'inverse) autrement que par le
  * coffre. Téléportations d'un espace à l'autre refusées (sauf les nôtres), portails coupés dans les mondes des
- * mini-jeux, coffre de l'Ender bloqué, point de réapparition intouchable, progrès, statistiques et recettes figés,
- * morts sans perte ni tombe, et, pendant un passage, plus aucun ramassage, clic ni dégât.
+ * mini-jeux, coffre de l'Ender bloqué, point de réapparition intouchable, progrès, statistiques et recettes figés
+ * (tant que le joueur porte l'état des mini-jeux, même en survie à sa reconnexion), morts sans perte ni tombe, et,
+ * pendant un passage, plus aucun ramassage, clic ni dégât.
  */
 final class GardeEspaces implements Listener {
 
@@ -251,26 +252,39 @@ final class GardeEspaces implements Listener {
     //  Progrès, statistiques, recettes
     // ════════════════════════════════════════════════════════════
 
+    /**
+     * Les progrès, statistiques et recettes de survie sont-ils figés pour ce joueur ? Oui aux mini-jeux et pendant un
+     * passage, mais aussi tant qu'il porte l'état des mini-jeux : marqueur de session (son état de survie est dans le
+     * coffre) ou quarantaine (son coffre attend un admin), même debout en survie. C'est le cas à la reconnexion :
+     * le joueur apparaît directement en survie, et Minecraft passe en revue l'inventaire chargé (celui des mini-jeux :
+     * boussole, boules de neige…) dès l'entrée dans le monde, avant que la connexion décide de lui rendre son coffre.
+     * Logique pure, testée.
+     */
+    static boolean progresFiges(boolean auxMiniJeux, boolean enPassage, boolean marqueur, boolean quarantaine) {
+        return auxMiniJeux || enPassage || marqueur || quarantaine;
+    }
+
+    private static boolean progresFiges(Player p) {
+        return progresFiges(mj(p), enTransfert(p), Marqueurs.session(p) != null, Marqueurs.quarantaine(p));
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onAdvancement(PlayerAdvancementCriterionGrantEvent event) {
-        Player p = event.getPlayer();
-        if (mj(p) || enTransfert(p)) {
+        if (progresFiges(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onStatistic(PlayerStatisticIncrementEvent event) {
-        Player p = event.getPlayer();
-        if (mj(p) || enTransfert(p)) {
+        if (progresFiges(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onRecipe(PlayerRecipeDiscoverEvent event) {
-        Player p = event.getPlayer();
-        if (mj(p) || enTransfert(p)) {
+        if (progresFiges(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
