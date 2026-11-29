@@ -12,3 +12,6 @@ plugin/target/
 .DS_Store
 # Outils locaux (worktrees des agents)
 /.claude/
+# Python compilé
+__pycache__/
+*.pyc
