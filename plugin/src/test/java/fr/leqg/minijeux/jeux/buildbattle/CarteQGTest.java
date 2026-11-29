@@ -75,6 +75,30 @@ class CarteQGTest {
     }
 
     @Test
+    void autourDeLaParcelleLeSolEstPleinAssezLoinPourQueLEauSEtaleDedans() {
+        // l'eau cherche une pente à 4 blocs au plus : à moins de 5 blocs du bord de la parcelle (en marchant), pas de
+        // vide sous le niveau du sol, quelle que soit la graine de la partie (sinon l'eau posée au bord ne coule que
+        // vers le vide, le jeu l'arrête au bord, et elle ne s'étale pas dans la parcelle)
+        for (long graine : new long[]{1L, 12345L, 987654321L, -42L, 20261129L}) {
+            CarteQG.Carte c = CarteQG.pour(graine, 6);
+            Maquette m = c.maquette();
+            for (Parcelle p : c.parcelles()) {
+                for (int x = p.minX() - 5; x <= p.maxX() + 5; x++) {
+                    for (int z = p.minZ() - 5; z <= p.maxZ() + 5; z++) {
+                        int pas = Math.max(0, p.minX() - x) + Math.max(0, x - p.maxX())
+                                + Math.max(0, p.minZ() - z) + Math.max(0, z - p.maxZ());
+                        if (pas == 0 || pas > 5) {
+                            continue;
+                        }
+                        assertNotNull(m.etat(x, p.sol(), z), "graine " + graine + " : vide au ras du sol en " + x + ","
+                                + z + " (parcelle " + p.index() + ")");
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void chaqueParcelleEstBordeeEtEclairee() {
         CarteQG.Carte c = carte(6);
         Maquette m = c.maquette();

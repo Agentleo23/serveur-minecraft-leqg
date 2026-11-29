@@ -76,7 +76,10 @@ en sont prévenus dans le règlement et à chaque connexion. C'est obligatoire :
 partent des petits jeux connus à faire entre amis ; `/survie` le ramène en survie. Le premier jeu est le **Spleef**
 (2 à 6 joueurs) : des étages de neige au-dessus d'un filet, une pelle qui casse la neige d'un coup, des boules de neige
 pour creuser de loin ; on fait tomber les autres, le dernier debout gagne la manche, et celui qui gagne le plus de
-manches gagne la partie.
+manches gagne la partie. Le deuxième est le **Build Battle** (2 à 6 joueurs) : un thème voté parmi trois, quelques
+minutes en créatif sur son île flottante, puis tout le monde note les constructions des autres sans savoir à qui elles
+sont, de « Bof » à « Légendaire » ; la carte est « le QG dans les nuages » (l'île du QG avec sa maison au toit lilas,
+le mât de la radio, un talkie-walkie géant et l'enseigne LEQG qui s'allume au crépuscule).
 
 La règle absolue : **ne jamais toucher à la survie en cours**. Avant le départ, tout l'état de survie du joueur
 (inventaire, coffre de l'Ender, expérience, vie, position…) est mis de côté sur le disque, puis rendu à l'identique

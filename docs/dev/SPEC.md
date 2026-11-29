@@ -296,7 +296,7 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.
 
-## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef)
+## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef ; 2.3.0 : le Build Battle)
 
 Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `docs/dev/minijeux/architecture.md`.
 
@@ -377,6 +377,69 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   (sinon la boule continue sa course après le bloc cassé) ; étages remis à neuf sans physique entre deux manches ;
   seul = entraînement d'une manche, « Entraînement terminé », temps tenu), `ReglagesSpleef` (`minijeux.yml`
   `jeux.spleef`).
+- **Crochets du cadre ajoutés pour le Build Battle** (2.3.0, tous facultatifs) : `Jeu.preparer()` (l'arène est chargée,
+  juste avant l'entrée des joueurs : motifs de bannières, étiquettes `TextDisplay`), `Jeu.nettoyer()` (juste avant le
+  retour au salon : barre de boss, heure propre au joueur), `Jeu.ligneVivants(n)` (la ligne « ● 3 joueurs en vie » du
+  tableau, ou null), `Jeu.accepteCreature(CreatureSpawnEvent)` (`EcouteurJeux.onSpawn` demande au jeu, pendant le
+  jeu et hors entracte, s'il garde une créature posée par un joueur : par défaut, non).
+- `monde/maquette/` : **les cartes dessinées avec de vrais états de blocs** (réutilisable par les jeux suivants).
+  `Maquette` (pur : états complets « minecraft:spruce_stairs[facing=north,half=bottom,…] » rangés par sections de
+  16 × 16 × 16 et une palette ; `relier()` relie barrières, vitres, barreaux et murets à leurs voisins, comme les
+  mises à jour d'un joueur, par `Connexions`), `Pinceau` (pavés, murs, disques, cylindres, boules, lignes), `Etats`
+  (escaliers, dalles, bûches, lanternes, feuilles persistantes, portes, trappes, bougies, bannières…), `Bruit` (bruit
+  lisse reproductible), `Ile` (île flottante : dessous rocheux en pointe, terre, mousse, racines, stalactites,
+  lianes à baies lumineuses), `Decor` (cerisier, buisson d'azalée, lampadaire, potence, banc, fleurs), `Police` (lettres
+  grasses 6 × 8 pour « LEQG »), `GenerateurMaquette` (le `ChunkGenerator` : les états sont lus une fois sur le thread
+  principal ; un état inconnu du serveur est remplacé par son bloc de base et signalé — le banc vérifie qu'il n'y en
+  a aucun ; il porte aussi un objet du jeu, la carte, que le jeu retrouve par `plan().generateur()`).
+- `jeux/buildbattle/` : le **Build Battle** (2.3.0).
+  - `CarteQG` (pur, testé) : « le QG dans les nuages ». Sol à y 100. Une île centrale (rayon 28, centre (0,5 ; −4,5)) :
+    la place dallée (rose des vents purpur et lilas, centre lumineux), le QG (maison à colombages de 15 × 11, deux
+    étages, toit en purpur, fenêtres bleu ciel, jardinières, auvent et lanternes, bannières au dégradé du logo, cheminée
+    qui fume, intérieur éclairé), le mât de la radio (treillis rayé rouge et blanc, parabole, feu au sommet), un
+    talkie-walkie géant (écran bleu ciel lumineux, bouton rouge, antenne), l'enseigne LEQG (z −20 à −24, y 120 à 132 :
+    verre teinté du bleu ciel au lilas devant des lanternes de mer, ciel de nuit tramé obsidienne → bleu-violet →
+    lavande avec étoiles et nuages, lisible des deux côtés), le podium (or, fer, cuivre ciré), des cerisiers, buissons,
+    bancs, lampadaires, chemins et lanternes pendues sous l'île. Un anneau de 6 places (rayon 58 ; 8 places, rayon 64,
+    au-delà de 6 joueurs) : `places(n, 6|8)` répartit les parcelles régulièrement (2 joueurs face à face…), les autres
+    places sont des jardins (cerisier, étang, banc, lilas). Chaque parcelle (23 × 23, 30 de haut, `Parcelle`) : sol
+    d'herbe, bordure calcite puis terre cuite bleu clair, lumière nacrée au milieu de chaque côté, pilier de purpur et
+    lanterne aux coins, île en dessous, rebord de fleurs basses ; **rien au-dessus du sol** (testé). Des pas japonais
+    moussus, une mer de nuages (jamais juste sous une île : sans ciel au-dessus, elle serait noire) et quelques nuages
+    hauts. La bordure du monde est à ±600 (au-delà de toute distance d'affichage : son mur bleuté ne se voit jamais ;
+    les joueurs sont gardés par le jeu, pas par elle). Dessinée en ≈ 150 ms, la même graine donne la même carte.
+  - `Parcelle` (pur) : bornes (sol compris), zone du bâtisseur (`MARGE` 2) et des votants (`MARGE_VOTE` 12),
+    `ramener` (le point le plus proche dans la zone : un mur invisible sans à-coup), arrivée au milieu (tourné vers le
+    QG), vue des votants (devant, côté QG, 9 blocs en retrait, 9 de haut).
+  - `Votes` (pur) : six notes (`Bof` 1 … `Légendaire` 6) ; seuls comptent les votants encore là à la fin (les votes
+    d'un parti disparaissent partout) ; un votant sans note donne « Bien » (3) : chaque parcelle reçoit autant de
+    notes ; jamais sa propre parcelle (sauf seul) ; places partagées à points égaux (1, 1, 3).
+  - `Themes` (pur) : lecture tolérante de la liste de `minijeux.yml` (texte, 28 caractères, sans `<>`, sans doublon,
+    au moins 3, sinon ceux du code), tirage de 3 en évitant les 12 derniers (`Recents`, en mémoire), choix du plus voté
+    (égalité ou aucune voix : au hasard parmi les premiers).
+  - `Interdits` (pur) : objets refusés par l'inventaire créatif (explosifs, téléportation, blocs de commande et outils
+    d'admin, œufs de monstres : `Enemy`, `Boss`, Warden, Wither, dragon) et créatures refusées.
+  - `PartieBuildBattle` (`Jeu`) : phases THEME (aventure, papiers, entracte) → CONSTRUCTION (créatif, étoile « Ma
+    parcelle » en case 9, rendue si perdue ; barre de boss du thème et du temps, rouge sous 30 s ; rappels à 60 et
+    30 s puis les 10 dernières) → VOTE (pour chaque parcelle dans un ordre tiré au sort, qui est aussi le numéro
+    affiché : téléportation devant, vol permis, heure de la parcelle, six blocs de vote sauf pour le bâtisseur, fin
+    3 s après le dernier vote ; parcelle d'un bâtisseur parti sautée) → RESULTATS (9 s : classement, podium, coucher
+    du soleil, feux d'artifice, noms révélés sur les étiquettes) → FINIE (le cadre affiche le gagnant). Seul : on note
+    sa propre parcelle, « Entraînement terminé ». À plusieurs, s'il n'en reste qu'un, il gagne. L'heure d'une parcelle
+    est **propre à chaque joueur** (`setPlayerTime`, jamais l'horloge du monde), remise à zéro au départ et au
+    nettoyage. Un joueur parti : on ne touche qu'à ce que le jeu lui montre (barre de boss, heure), jamais à son état.
+  - `EcouteurBuildBattle` (enregistré par le module, seulement pour les arènes du Build Battle) : zone (déplacements
+    ramenés au bord ; THEME et CONSTRUCTION : sa parcelle, VOTE : la parcelle notée, RESULTATS : la place `PLACE`),
+    téléportations par perle, chorus et menu des spectateurs annulées, inventaire créatif (objets interdits refusés ;
+    créatif seulement pour les bâtisseurs en construction), objets du jeu (papiers, notes, étoile), clics sur les blocs
+    hors de chez soi, œufs (monstre refusé, limite), coffres et fours ouverts seulement en construction, eau et lave
+    (`BlockFromToEvent` : même parcelle), pistons, seaux, poudre d'os, arbres, éponges, formation de blocs hors
+    parcelle, distributeurs, explosions, TNT, feu (seulement le briquet du bâtisseur chez lui), brûlure, fonte, pousse,
+    feuilles, blocs qui tombent, toute apparition (objets, orbes, projectiles sauf feux d'artifice des résultats ;
+    autres entités dans une parcelle, sous la limite), cadres, supports d'armure, véhicules (on n'y monte pas), dégâts
+    (jamais pour les joueurs ; décor : seulement le bâtisseur chez lui).
+  - `MenuParcelle` (54 cases) : 27 sols, 9 biomes (clé lue dans le registre au clic ; `refreshChunk` des chunks de la
+    parcelle), 4 heures. `ReglagesBuildBattle` (`minijeux.yml` `jeux.buildbattle`).
 - `jeux/essai/JeuEssai` : la plateforme d'essai (cachée par défaut), qui sert au banc du cadre (B4, B12).
 - `MiniJeuxModule` (implémente `MiniJeuxPorte` et `Cadre`), `EcouteurJeux` (dégâts : jamais de vraie mort, salon
   sans dégâts ni faim, vide du salon, attente immobile, blocs, objets, menu), `MenuJeux`, `ObjetsSalon`

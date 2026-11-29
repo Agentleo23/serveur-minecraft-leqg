@@ -358,7 +358,12 @@ final class PartieBuildBattle extends Jeu {
                 + " papier de ton choix.");
     }
 
+    private void journal(String texte) {
+        partie.cadre().plugin().getLogger().info("[minijeux] Partie " + partie.id() + " : " + texte);
+    }
+
     private void construction(long now) {
+        journal("thème « " + theme + " », construction (" + minutesTexte(reglages.constructionSec()) + ").");
         phase = Phase.CONSTRUCTION;
         phaseDebut = now;
         phaseJusqua = now + reglages.constructionSec() * 1000L;
@@ -420,6 +425,7 @@ final class PartieBuildBattle extends Jeu {
             resultats(now);
             return;
         }
+        journal("vote de la parcelle " + numeros.getOrDefault(idx, 1) + " sur " + ordre.size() + ".");
         phase = Phase.VOTE;
         parcelleVotee = idx;
         phaseDebut = now;
@@ -500,6 +506,8 @@ final class PartieBuildBattle extends Jeu {
         }
         classement = votes.classement(bat, noms, votants, seul());
         List<String> premiers = Votes.premiers(classement);
+        journal("résultats : " + String.join(", ", classement.stream().map(l -> Votes.place(l.place()) + " " + l.nom()
+                + " " + l.points()).toList()) + ".");
         resultat = seul() ? Classement.Resultat.sansGagnant("Entraînement terminé")
                 : premiers.isEmpty() ? Classement.Resultat.aucun() : new Classement.Resultat(premiers, premiers.size() > 1);
         // sur le podium, les trois premiers (dans l'ordre du classement) ; les autres devant

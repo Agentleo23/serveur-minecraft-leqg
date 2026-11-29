@@ -341,7 +341,10 @@ S.BB1 = async () => {
   await sleep(4000);
   check(blocAt('Bati1', p1.minX - 1, SOL + 1, p1.cz + 6) === 'minecraft:air' && blocAt('Bati1', p1.minX - 2, SOL + 1, p1.cz + 6) === 'minecraft:air',
     'BB1 l\'eau ne coule pas hors de la parcelle', blocAt('Bati1', p1.minX - 1, SOL + 1, p1.cz + 6));
-  check(/water/.test(blocAt('Bati1', p1.minX + 1, SOL + 1, p1.cz + 6)), 'BB1 l\'eau coule dans la parcelle');
+  // (le rebord d'herbe autour de la bordure est assez large : l'eau ne « voit » pas le vide et s'étale dedans)
+  const dedans = [blocAt('Bati1', p1.minX + 1, SOL + 1, p1.cz + 6), blocAt('Bati1', p1.minX + 2, SOL + 1, p1.cz + 6),
+    blocAt('Bati1', p1.minX, SOL + 1, p1.cz + 7)];
+  check(dedans.every((x) => /water/.test(x)), 'BB1 l\'eau s\'étale dans la parcelle', dedans.join(' '));
   // rien ne tombe au sol
   await tenir(a, 'stone');
   try { await a.tossStack(a.heldItem); } catch (e) { /* */ }

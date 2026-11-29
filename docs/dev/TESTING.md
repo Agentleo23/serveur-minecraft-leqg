@@ -858,6 +858,95 @@ après la remise ». Les nouveaux contrôles lancés sur le plugin **d'avant** (
   trident soit revenu. », la barre d'action « ne bouge pas » s'efface, toujours en survie, aucun coffre en cours, le
   trident revient dans la main (et « Une blague tombée à l'eau », le progrès de survie mérité, s'affiche normalement).
 
+## Le Build Battle (2.3.0)
+
+`tools/dev/bot/buildbattle-banc.js`, sur le même serveur de test que les scénarios B et S (avec `MiniJeuxTest.jar`) ;
+il raccourcit lui-même les temps dans `plugins/LEQG/minijeux.yml` (construction 60 s, vote du thème 6 s, vote 10 s,
+puis `leqg reload`) et redémarre le serveur pour BB5 :
+
+```bash
+cd tools/dev/bot && node buildbattle-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-<version>.jar tout   # ou BB1 BB3 …
+```
+
+Les bots (protocole 1.20.4 par ViaVersion) jouent en **créatif pour de vrai** : `bot.placeBlock` et `bot.dig` sur leur
+parcelle et sur sa bordure, `bot.creative.setInventorySlot` pour les objets interdits (le serveur annule
+`InventoryCreativeEvent`), `bot.activateBlock` avec un œuf, `bot.setQuickBarSlot` + `activateItem` pour les papiers du
+thème et les blocs de vote. La parcelle de chaque bot se lit à son arrivée (le milieu de sa parcelle). Avant chaque
+scénario, un relevé (`mjtest etat`) et une copie NBT ; au retour, les deux sont comparés, et on vérifie qu'aucun objet
+du créatif (pierre, œufs, étoile, papiers, blocs de vote…) n'est en survie et que le joueur n'est plus en créatif.
+- **BB1** partie à trois bots (51 contrôles) : arène `leqg:partie_buildbattle_<n>`, **aucun état de bloc inconnu** dans
+  la carte (le journal le dirait), aventure à l'arrivée, une parcelle chacun ; vote du thème (le thème choisi est celui
+  du papier du milieu, voté par tous) ; créatif et étoile ; un bloc posé puis cassé chez soi ; poser et casser sur la
+  bordure refusés (« Tu ne peux construire que sur ta parcelle ») ; en marchant vers le vide, retenu au bord de sa zone
+  ; TNT, œuf de zombie et perle refusés par l'inventaire créatif, planches acceptées ; œuf de vache → une vache **sans
+  IA**, œuf de zombie → rien ; eau posée au bord : elle s'étale dans la parcelle, jamais dehors ; un objet jeté
+  disparaît ; vote : chacun note les deux autres parcelles et jamais la sienne, la règle est annoncée, aucun nom de
+  bâtisseur pendant le vote ; notes 6, 1 et 4 → « 1re Bati2 — 10 points », « 2e Bati3 — 7 points », « 3e Bati1 — 5
+  points », Bati2 sur la plus haute marche (y 104), « Build Battle : Bati2 gagne ! », bilans exacts (« Ta construction :
+  10 points, 1re place sur 3. Tes notes : 1 « Très bien », 1 « Légendaire ». ») ; salon (boussole, aventure, rien du
+  créatif), arène supprimée, victoire comptée ; `/survie` : survie identique pour les trois.
+- **BB2** entraînement seul : « Il manque encore 1 joueur. », `leqg minijeux lancer buildbattle`, thème, un bloc posé,
+  on note sa propre construction (« Superbe ») : « 1re Seul1 — 5 points (parcelle 1) », « Build Battle : Entraînement
+  terminé. », « Entraînement sur « … » : tu l'as notée « Superbe » (5 points). », salon, survie identique.
+- **BB3** abandons en pleine construction, en créatif avec de la pierre et des œufs en main : `/survie` (survie
+  identique, « Fuite1 abandonne »), puis une déconnexion : « tous les autres sont partis », « Fuite3 gagne ! » ; à la
+  reconnexion, survie identique ; le gagnant revient au salon sans rien du créatif ; arène supprimée.
+- **BB4** `entites-max: 2` à chaud et égalité : quatre œufs de vache → 2 vaches (« Ta parcelle a déjà 2 créatures… ») ;
+  les deux se donnent « Superbe » : « 1re Egal1 — 5 points », « 1re Egal2 — 5 points », « Égalité entre … ! ».
+- **BB5** `save-all flush` puis `kill -9` en pleine construction, de la pierre, un établi, des œufs et des blocs de
+  diamant dans l'inventaire créatif : au redémarrage, l'arène restée est supprimée, la survie est rendue à la
+  connexion, identique, **aucun progrès ni recette** gagné grâce aux objets du créatif (`advancements/<uuid>.json`
+  identique), plus aucun coffre en cours.
+
+Tests JUnit : `CarteQGTest` (une parcelle par joueur sur l'anneau de 6 ou 8, réparties régulièrement ; **rien au-dessus
+du sol des parcelles** jusqu'au plafond et la marge ; sol plein, île dessous ; bordure et lanternes ; sol plein à 5
+pas autour de chaque parcelle, pour plusieurs graines (voir l'eau ci-dessous) ; parcelles
+éloignées les unes des autres et du QG ; votants devant la parcelle, tournés vers elle, devant tourné vers le QG ;
+podium et public sur des blocs pleins avec de la place ; QG, mât, enseigne lisible des deux côtés, cerisiers, nuages ;
+chaque bloc existe ; carte dessinée en moins de 3 s, la même graine donne la même carte ; vitres reliées),
+`BuildBattleTest` (bornes et zone, retour doux au bord, points, changement d'avis, pas de note pour soi, « Bien » par
+défaut, votes d'un parti retirés, égalités 1-1-3, seul, thèmes tirés sans les récents, vote du thème et égalités,
+lecture de la liste, objets et créatures interdits — chaque œuf d'apparition connu —, règles, textes, menu),
+`MaquetteTest` (poser, lire, sections, barrières, vitres et murets reliés, blocs pleins, états, police, bruit, île),
+`MondesEtReglagesTest` (`jeux.buildbattle` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
+modifié → remplacé par celui de la 2.3.0).
+
+**Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`, 1920 × 1080, Xvfb, op ; captures dans le dossier de
+travail du banc) : boussole → « Build Battle » (infobulle : « Un thème, 5 min en créatif sur ton île… », « Joueurs : 2
+à 6 ») → file → `leqg minijeux lancer buildbattle` ; arrivée au milieu de la parcelle, face à l'île du QG ; titre « Vote
+du thème », trois papiers, clic droit : « Tu votes pour « Champignon géant » », le papier brille, le tableau compte les
+voix ; titre du thème en dégradé, créatif, barre de boss « Thème : … — 2:29 » (rouge sous 30 s), tableau
+« Construction », « Ta parcelle : n° 1 » ; un bloc posé à la main ; l'étoile ouvre « Ma parcelle » : sol « Mousse »
+et « Planches de cerisier » posés sur toute la parcelle, biome « Cerisaie », heure « Coucher du soleil » puis « Nuit
+étoilée » (le ciel change pour le bâtisseur) ; au vote, la parcelle vue de devant, **à l'heure choisie par son
+bâtisseur**, six blocs de couleur dans la barre, « ✔ Légendaire », « Tout le monde a voté ! », tableau « Ton vote :
+Légendaire » ; résultats au coucher du soleil devant le podium, le QG et l'enseigne allumée, feux d'artifice lilas et
+bleu ciel, « Entraînement terminé », « Ta construction : 6 points », « Résultats du Build Battle (thème : « … ») »,
+« 1re LEQGTest — 6 points (parcelle 1) » ; retour au salon (heure normale), puis `/survie` : « Te revoilà en survie
+avec toutes tes affaires », mode survie, arène supprimée. La carte, regardée en spectateur (`gamemode spectator` par
+RCON : le jeu ne retient pas les spectateurs) de jour, au crépuscule et de nuit (`mjtest heure <joueur> <ticks>`) : vue
+aérienne, place, parcelle depuis le point des votants, îles et dessous.
+
+Pièges vus en construisant le Build Battle :
+- en 26.3, `time set` (même avec `execute in <arène>`) règle **l'horloge `minecraft:overworld`**, pas l'heure de
+  l'arène : pour une capture au crépuscule, `mjtest heure <joueur> 12900` (heure propre au joueur) ; le jeu, lui,
+  n'utilise que l'heure propre à chaque joueur ;
+- la bordure du monde se voit (un mur bleuté, et un voile rouge au-delà) dès qu'elle est à portée d'affichage : celle
+  des arènes du Build Battle est à ±600 blocs, les joueurs étant gardés par le jeu ;
+- un bloc sans ciel au-dessus (nuages sous une île) est tout noir : la mer de nuages évite le dessous des îles ;
+- `generateSurface` pose les blocs tels quels, sans mise à jour : les barrières, vitres et murets doivent être reliés
+  par la maquette (`Maquette.relier`), les feuilles posées persistantes, les lanternes suspendues dites suspendues ;
+- l'eau cherche une pente à 4 blocs au plus et ne coule que vers elle : avec un rebord d'herbe trop étroit autour de
+  la bordure, l'eau posée au bord d'une parcelle ne coulait que vers le vide (arrêtée au bord par le jeu) et restait
+  un bloc seul, selon la graine de la partie (vu par BB1 dans la série finale) ; le rebord fait maintenant au moins
+  3 blocs (`CarteQG.REBORD`), vérifié par un test sur plusieurs graines ;
+- RCON renvoie d'abord la commande tapée (« > mjtest bloc … ») : chercher la réponse en début de ligne
+  (`/^bloc (\S+)/m`) ;
+- `Material` et `EntityType` se lisent dans les tests sans serveur, mais pas `Biome` ni les registres : le menu garde
+  la clé du biome (« cherry_grove ») et la lit dans le registre au clic ;
+- un client réel resté aux mini-jeux quand on l'arrête garde son coffre de survie en cours jusqu'à sa reconnexion :
+  le banc ne compte que les coffres de ses propres bots.
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

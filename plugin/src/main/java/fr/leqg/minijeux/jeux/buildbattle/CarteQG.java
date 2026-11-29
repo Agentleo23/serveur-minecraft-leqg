@@ -157,7 +157,7 @@ public final class CarteQG {
         // joueurs sont gardés sur leur parcelle par le jeu, pas par elle
         double demi = BORDURE_DEMI;
         double carteDemi = r + TAILLE / 2.0 + Parcelle.MARGE_VOTE + 4;
-        PlanArene.Point publicPt = new PlanArene.Point(0.5, SOL + 1, 7.5, 180f, -12f);
+        PlanArene.Point publicPt = new PlanArene.Point(0.5, SOL + 1, 11.5, 180f, -18f);
         List<PlanArene.Point> podium = List.of(
                 new PlanArene.Point(0.5, SOL + 4, -0.5, 0f, 0f),
                 new PlanArene.Point(-2.5, SOL + 3, -0.5, 0f, 0f),
@@ -175,6 +175,8 @@ public final class CarteQG {
     static final String BORD_INTERIEUR = "calcite";
     static final String BORD_EXTERIEUR = "light_blue_terracotta";
     static final String SOL_PARCELLE = "grass_block[snowy=false]";
+    /** Le rebord d'herbe plein autour de la bordure (en blocs, au moins). */
+    static final int REBORD = 3;
 
     private void ileParcelle(Parcelle pc) {
         int x1 = pc.minX() - 2;
@@ -196,11 +198,15 @@ public final class CarteQG {
             p.colonne(q[0], q[1], SOL + 1, SOL + 2, Etats.axe("purpur_pillar", 'y'));
             m.poser(q[0], SOL + 3, q[1], Etats.lanterne("lantern", false));
         }
-        Ile.Forme forme = Ile.carree(b, x1, z1, x2, z2, 1.0, 3.2);
-        Ile.dessiner(m, b, forme, x1 - 6, z1 - 6, x2 + 6, z2 + 6, SOL, 21, 1.05);
+        // un rebord d'herbe d'au moins REBORD blocs autour de la bordure : l'eau posée au bord de la parcelle cherche
+        // une pente à 4 blocs au plus ; si le vide était si près, elle ne coulerait que vers lui (et le jeu l'arrête
+        // au bord), au lieu de s'étaler dans la parcelle
+        Ile.Forme forme = Ile.carree(b, x1, z1, x2, z2, REBORD, 3.2);
+        int e = REBORD + 5;
+        Ile.dessiner(m, b, forme, x1 - e, z1 - e, x2 + e, z2 + e, SOL, 21, 1.05);
         // le rebord d'herbe : des fleurs basses (rien de haut près de la parcelle)
-        for (int x = x1 - 6; x <= x2 + 6; x++) {
-            for (int z = z1 - 6; z <= z2 + 6; z++) {
+        for (int x = x1 - e; x <= x2 + e; x++) {
+            for (int z = z1 - e; z <= z2 + e; z++) {
                 if (x >= x1 && x <= x2 && z >= z1 && z <= z2) {
                     continue;
                 }
@@ -478,10 +484,17 @@ public final class CarteQG {
         m.poser(2, SOL + 3, zf + 2, "dark_oak_fence");
         m.poser(-2, SOL + 3, zf + 1, Etats.lanterne("lantern", true));
         m.poser(1, SOL + 3, zf + 1, Etats.lanterne("lantern", true));
-        // jardinières sous les fenêtres de devant
+        // jardinières sous les fenêtres de devant, aux deux étages
         for (int x : new int[]{-6, -5, 5, 6}) {
             m.poser(x, SOL + 1, zf + 1, Etats.trappe("spruce_trapdoor", "south", true, false));
             m.poser(x, SOL + 2, zf + 1, (x % 2 == 0) ? "potted_blue_orchid" : "potted_allium");
+            m.poser(x, SOL + 5, zf + 1, Etats.trappe("spruce_trapdoor", "south", true, false));
+            m.poser(x, SOL + 6, zf + 1, (x % 2 == 0) ? "potted_allium" : "potted_azure_bluet");
+        }
+        // des lanternes sous les débords du toit, aux quatre coins
+        for (int x : new int[]{xa - 1, xb + 1}) {
+            m.poser(x, SOL + 8, zf + 1, Etats.lanterne("lantern", true));
+            m.poser(x, SOL + 8, zb - 1, Etats.lanterne("lantern", true));
         }
         // bannières de la façade (motifs posés une fois l'arène chargée)
         for (int x : new int[]{-3, 3}) {
@@ -567,6 +580,17 @@ public final class CarteQG {
             m.poser(q[0], SOL + 4, q[1], Etats.lanterne("lantern", true));
             m.poser(q[0], SOL + 8, q[1], Etats.lanterne("lantern", true));
         }
+        // une lumière franche dans chaque pièce : les fenêtres s'allument au crépuscule
+        for (int[] q : new int[][]{{-5, -9}, {5, -9}, {-5, -15}, {5, -15}, {0, -9}, {0, -15}}) {
+            m.poserSiVide(q[0], SOL + 3, q[1], "light[level=15,waterlogged=false]");
+            m.poserSiVide(q[0], SOL + 7, q[1], "light[level=15,waterlogged=false]");
+        }
+        // à l'étage : un lit, un bureau, des fleurs
+        m.poser(-5, SOL + 6, -14, "light_blue_bed[facing=north,occupied=false,part=head]");
+        m.poser(-5, SOL + 6, -13, "light_blue_bed[facing=north,occupied=false,part=foot]");
+        m.poser(5, SOL + 6, -15, "bookshelf");
+        m.poser(4, SOL + 6, -15, "bookshelf");
+        m.poser(5, SOL + 6, -9, "potted_cherry_sapling");
     }
 
     // ════════════════════════════════════════════════════════════

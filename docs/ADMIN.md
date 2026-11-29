@@ -354,6 +354,18 @@ dans `leqg diag config`). Tu peux les effacer.
   - `etages` (3) : étages de neige (1 à 4).
   - `boules-de-neige` (true) et `blocs-par-boule` (2) : une boule de neige tous les 2 blocs cassés (16 au plus) ;
     lancée sur la neige, elle la casse de loin.
+- `jeux.buildbattle` : le Build Battle (§ 9).
+  - `visible` (true), `joueurs-min` (2) et `joueurs-max` (6) : comme pour le Spleef (8 joueurs au plus : une parcelle
+    chacun ; `joueurs-min: 1` pour que chacun puisse s'entraîner seul).
+  - `construction-secondes` (300) : le temps de construction (60 à 1800).
+  - `vote-du-theme` (true) et `vote-du-theme-secondes` (12) : on vote pour le thème parmi trois tirés au sort (5 à 60
+    secondes) ; `false` : il est tiré au sort directement.
+  - `vote-secondes` (20) : le temps pour noter chaque construction (8 à 90) ; on passe à la suivante 3 secondes après
+    que tout le monde a voté.
+  - `entites-max` (20) : animaux des œufs, supports d'armure, cadres, véhicules… au plus sur une parcelle (0 à 60).
+  - `themes` : la liste des thèmes (au moins 3, 28 caractères au plus chacun ; sans `<` ni `>`). Ajoute les tiens,
+    enlève ceux qui ne te plaisent pas, puis `leqg reload`. Les thèmes des 12 dernières parties ne sont pas reproposés
+    tant qu'il en reste d'autres.
 - `jeux.essai` : la plateforme d'essai (`visible: false` : seuls les admins la voient dans le menu ;
   `duree-secondes`). D'autres jeux arriveront avec les prochaines mises à jour, chacun avec ses réglages ici.
 
@@ -649,8 +661,8 @@ neuf ; ses mutes, eux, restent.
 `world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
-affaires. Le premier jeu est le **Spleef** (2 à 6 joueurs, détails plus bas) ; d'autres arriveront avec les
-prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
+affaires. Les jeux : le **Spleef** et le **Build Battle** (2 à 6 joueurs chacun, détails plus bas) ; d'autres
+arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
 **La règle d'or : rien ne passe d'un monde à l'autre.** Au départ, LEQG range **tout** l'état de survie du joueur
@@ -696,6 +708,36 @@ manche : rien de la survie n'entre dans l'arène, rien de l'arène n'en sort.
 **Essayer seul** : au salon, prends Spleef dans la boussole (tu es seul dans la file), puis `leqg minijeux lancer
 spleef` : c'est une partie d'**entraînement** (une manche, jusqu'à ce que tu tombes tout en bas, puis « Entraînement
 terminé » et ton temps). Pour que tout le monde puisse s'entraîner seul : `joueurs-min: 1`.
+
+### Le Build Battle
+De 2 à 6 joueurs (réglable : `jeux.buildbattle` dans `minijeux.yml`). La carte, **« le QG dans les nuages »**, est
+dessinée par le plugin à chaque partie : l'île du QG au centre (la maison du QG au toit lilas, le mât de la radio rayé
+rouge et blanc, un talkie-walkie géant, l'enseigne **LEQG** en lettres lumineuses sur un ciel de nuit comme l'icône du
+serveur, la place et le podium), et autour, sur un anneau, une île par joueur avec sa **parcelle** de 23 × 23 blocs
+(30 de haut) ; les places libres de l'anneau sont des jardins suspendus. Le déroulement :
+1. **le thème** : trois thèmes tirés au sort, chacun vote avec les papiers de sa barre (12 secondes) ;
+2. **la construction** : chacun passe en **créatif** sur sa parcelle (5 minutes) ; l'étoile « Ma parcelle » change le
+   sol, le biome et l'heure de la parcelle ;
+3. **le vote** : tout le monde vole devant chaque parcelle tour à tour, sans savoir à qui elle est, et la note avec six
+   blocs, de « Bof » (1 point) à « Légendaire » (6 points) ; sans vote, c'est « Bien » (3) ; on ne note jamais sa
+   propre construction ;
+4. **les résultats** : le podium devant le QG au coucher du soleil, le classement dans le chat (à points égaux, même
+   place ; si deux joueurs sont premiers, ils gagnent ensemble), puis le retour au salon.
+
+**Ce que le créatif ne permet pas**, pour qu'aucune parcelle ne déborde sur les autres ni ne fasse ramer le serveur :
+poser ou casser hors de sa parcelle, s'en éloigner (on est retenu au bord), TNT, cristaux de l'End, perles et yeux de
+l'Ender, chorus, œuf de dragon, blocs de commande et de structure, bâton de débogage, **œufs de monstres** (un œuf
+d'animal donne une statue sans IA, 20 entités au plus par parcelle) ; aucun projectile ne part (sauf les feux
+d'artifice des résultats), rien n'explose ni ne brûle, l'eau et la lave ne sortent pas de la parcelle, les pistons
+non plus, le sable ne tombe pas, les plantes ne poussent pas hors de la parcelle, les distributeurs ne marchent pas,
+les objets jetés disparaissent. **Rien du créatif ne revient en survie** : l'inventaire est vidé à chaque étape et au
+retour au salon, l'arène (coffres, cadres, animaux compris) est supprimée à la fin, et le coffre de survie rend
+l'inventaire de survie tel qu'il était, même après une déconnexion ou un plantage en pleine construction.
+
+**Essayer seul** : au salon, prends Build Battle dans la boussole, puis `leqg minijeux lancer buildbattle` : tu
+construis, puis tu notes ta propre construction (« Entraînement terminé »). Pour une partie de démonstration plus
+courte, baisse `construction-secondes` (60 au moins) et fais `leqg reload`. Le journal du serveur suit chaque étape
+(« thème « Château », construction (5 min) », « vote de la parcelle 2 sur 4 », « résultats : 1re Alice 23, … »).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
