@@ -43,7 +43,7 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
 - **Noyau**
   - `noyau-commandes.js` (`PORT`, `RCON`, `BOT`) : `/lq` et `/leqg aide` d'un joueur sans permission (« Tu n'as pas
     la permission. » et ses commandes `/hud, /g, /radio`), aide complète pour un op sans les sous-commandes de La Brume,
-    `leqg reset` inconnue, `leqg info` (édition Survie 2.0.1, sans chapitre ni Lueurs), `leqg diag xyz` et
+    `leqg reset` inconnue, `leqg info` (édition Survie 2.1.0, sans chapitre ni Lueurs), `leqg diag xyz` et
     `leqg diag brume` (« Section inconnue »), `leqg diag survie`, en jeu et par RCON.
   - `noyau-securite.js` (`PORT`, `RCON`, `SERVER_DIR=<dossier>` ; serveur démarré avec data.yml ET data.yml.bak
     abîmés) : console « LEQG prêt, en MODE SÉCURITÉ », joueur non op refusé (maintenance), op admis et averti, ni accueil
@@ -61,6 +61,23 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     dans `data.yml.la-brume-<date>` puis réécrit au format 2 (joueurs et mute repris), « Bon retour au QG » ; rien de
     plus au redémarrage suivant ; adoption par suppression + `leqg reload` ; avec un plugin plus récent, fichier suivi
     mis à jour et ⚠ pour le fichier modifié.
+  - `admin-menu.js menu|redemarrage` (`PORT`, `RCON`, `SERVER_DIR=<dossier>` ; banc `--prod` avec Chunky dans
+    `plugins/` du cache, pour son bouton) : `menu` (80 vérifications) : AdminBot (op) sur une dalle de verre en
+    hauteur avec Ami1 et Ami2 ; `/admin` et `/leqg menu` refusés à un non-op, `leqg menu` dans la console explique
+    qu'il s'ouvre en jeu ; chaque partie du menu (principal, Joueurs, menu d'un joueur, inventaire et coffre de
+    l'Ender en lecture seule, Serveur, Monde, Liste blanche, confirmations) et chaque action vérifiée par RCON (mode de
+    jeu, vie et faim, effets, téléportations, mute et démute par `/mute`, expulsion, bannissement puis `pardon`, écoute
+    par `/ecoute`, compte à rebours de 5 minutes puis annulation, sauvegarde, `leqg reload`, `leqg diag`, jour et nuit
+    par `time query day`, pluie et beau temps par le niveau de pluie reçu — les paquets « start/stop_raining » arrivent
+    inversés chez mineflayer à travers ViaBackwards —, difficulté, Chunky en cours puis en pause, liste blanche :
+    inscrire, activer, retirer, désactiver, `white-list=true` dans server.properties) ; aucun objet ne sort (clic,
+    clic maj, touche 1) ; les lignes « [LEQG] Admin AdminBot : … » de la console. `redemarrage` (20 vérifications,
+    **arrête le serveur**) : difficulté Facile par le menu juste avant (gardée au redémarrage suivant : `difficulty`),
+    `leqg redemarrer 40s Test du banc` (annonce avec la raison, barre « Arrêt du serveur dans 0:39 », état par RCON),
+    remplacé par 15 s (« Changement : … », la console dit ce qu'il restait), un joueur qui arrive voit le temps restant,
+    annonces 10, 5, 4, 3, 2, 1 secondes mais pas 30, titres 10 … 1 et sous-titre « Arrêt du serveur », départ de tous
+    avec « Le serveur s'arrête pour un moment », console « Monde sauvegardé. » et « Pour le relancer : bouton
+    « Démarrer » du panneau », arrêt propre.
 - **Chat et vocal**
   - `chat-test.js <port> <rcon> <dossier-serveur> [redemarrage]` : proximité, global (`!` et `/g`), « personne ne
     t'entend », écoute, filtre, mute (et sa fin), `/msg` et `/teammsg` copiés, transparence, messages d'arrivée et de
@@ -388,6 +405,23 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   second porteur (bot, `radio donner Ami1 7` puis `/radio on`), `leqg voix info` : « LEQGTest écoute [7] — en main :
   canal 7 » et « Ami1 écoute [7] — en main : canal 7 » ; `/radio info` et l'aide de `/radio` (ligne « Fabrication :
   un bâton au-dessus d'une planche de n'importe quel bois, dans ton inventaire ou à l'établi »).
+- Vérifié ainsi pour le menu admin et le redémarrage programmé (banc `--prod`, Paper 26.3 build 264, `lang:fr_fr`,
+  deux bots Ami1 et Ami2 connectés, dossier du client à part : `assets`, `libraries`, `versions` et `bin` en liens
+  vers celui du client de référence, `options.txt`, `config` et `mods` copiés) : `/admin` ouvre « ⚙ Menu admin —
+  LEQG » (Joueurs « 3 joueurs en ligne », Serveur, Monde, Liste blanche, « 🎧 Mode écoute : désactivé », infobulles en
+  français) ; Joueurs → tête d'Ami1 (mode de jeu, vie et faim, « Monde : Surface (world) », position, ping) → son menu
+  (« Soigner et nourrir », « 🎧 Écouter Ami1 », trois boutons « 🔇 Muter … », expulser, bannir) ; « Inventaire de Ami1 »
+  (diamants, épée, pain, bûches dans la barre, chapeau en cuir et plastron, bouclier) : un clic sur les diamants ne
+  prend rien (toujours 5 chez Ami1, aucun chez l'admin) ; « Coffre de l'Ender de Ami1 » (émeraudes, pommes dorées) ;
+  « Expulser Ami1 ? » (Oui / Non) ; Serveur : « État du serveur » (TPS 20,0, mémoire, joueurs, « Allumé depuis »,
+  versions) et « Arrêt dans 5 minutes » (« Relance-le avec « Démarrer » dans le panneau ») ; Monde → Nuit : le ciel
+  du coucher de soleil et « ✔ La nuit tombe. » dans le chat (horloge de 2427 à 13000 ticks : `World#setTime` va au
+  prochain 13000) ; Liste blanche : Ami1 inscrit d'un clic (« ✔ Ami1 est inscrit dans la liste blanche. ») ;
+  écoute activée depuis le menu (« Écoute activée : tout le serveur » et l'indicateur 🎧 en barre d'action).
+  `leqg redemarrer 25s Mise à jour du plugin` par RCON : barre « Arrêt du serveur dans 0:23 » en haut, chat « ⚠ Arrêt
+  du serveur dans 25 secondes. Raison : Mise à jour du plugin », puis 10, 5, 4, 3, 2, 1 secondes, grand « 7 » rouge et
+  « Arrêt du serveur » au milieu de l'écran, et à zéro l'écran « Connexion perdue » : « Le serveur s'arrête pour un
+  moment. Tu pourras revenir dès que l'admin l'aura relancé. À bientôt ! Raison : Mise à jour du plugin ».
 - **Entendre ce que joue le vrai client** (la portée du vocal) : pas de carte son, mais OpenAL Soft (le son de
   Minecraft et de Simple Voice Chat) sait écrire ce qu'il joue dans un fichier WAV. Un fichier `alsoft.conf` :
   ```

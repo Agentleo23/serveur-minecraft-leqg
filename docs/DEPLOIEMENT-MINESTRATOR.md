@@ -31,7 +31,7 @@ nécessaire : tout se fait dans le navigateur, avec le panneau de Minestrator.
 >    vocal. Au § 7, remplace la ligne `motd` et vérifie les autres. La liste blanche et les ops sont gardés : au
 >    § 10, vérifie seulement avec `whitelist list`.
 >
-> Au premier démarrage (§ 9), LEQG 2.0.1 s'occupe du reste :
+> Au premier démarrage (§ 9), LEQG 2.1.0 s'occupe du reste :
 > - il garde ton ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` et n'en reprend que les joueurs déjà
 >   venus et les mutes (la progression de La Brume ne sert plus). La console l'écrit :
 >   `Ancien data.yml de « La Brume » gardé dans data.yml.la-brume-…` ;
@@ -68,7 +68,7 @@ Ce que tu vas mettre sur le serveur :
 | Tectonic (datapack : grandes montagnes, falaises, vallées) | **3.0.29** | [`tectonic-datapack-3.0.29.zip`](https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip) (§ 3) |
 | Dungeons and Taverns (datapack : donjons, tavernes et autres constructions) | **6.2.0** | [`Dungeons and Taverns v6.2.0.zip`](https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip) (§ 3) |
 | Towns and Towers (datapack : villages et avant-postes) | **26.3** | [`t_and_t-datapack-26.3.zip`](https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip) (§ 3) |
-| Le pack LEQG : plugin LEQG 2.0.1 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
+| Le pack LEQG : plugin LEQG 2.1.0 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
 | Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [`voicechat-bukkit-2.6.27.jar`](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) (§ 5) |
 | GravesX (tombes) | **2026.4.9.3** | [`GravesX-2026.4.9.3.jar`](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) (§ 5) |
 | Chunky (pré-génération du monde) | **1.5.66** | [`Chunky-Paper-1.5.66.jar`](https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar) (§ 5) |
@@ -341,7 +341,7 @@ recommencer le monde.
      `Found new data pack paper, loading it automatically`, est normale aussi). Ces lignes n'apparaissent qu'à ce
      démarrage-là, celui qui crée le monde. **Si elles manquent**, les datapacks n'étaient pas au bon endroit : ne
      laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
-   - `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.`
+   - `[LEQG] LEQG 2.1.0 prêt (édition Survie) — modules actifs : survie, chat, voice.`
    - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
      revois le § 6)
    - `[Chunky] Aucune tâche à continuer.`
@@ -369,7 +369,7 @@ recommencer le monde.
    console affiche les couleurs ; en rouge, le plugin n'a pas démarré).
 4. Tape `datapack list` : la réponse doit citer les trois fichiers (`file/Dungeons and Taverns v6.2.0.zip`,
    `file/t_and_t-datapack-26.3.zip` et `file/tectonic-datapack-3.0.29.zip`), en plus de `vanilla` et `paper`.
-5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.0.1) », et la dernière ligne donne la date du
+5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.1.0) », et la dernière ligne donne la date du
    pack (« Pack serveur : construit le … »).
 6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [3318095]`. Sans graine choisie,
    n'importe quel nombre est normal.
@@ -500,6 +500,16 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
 
 - **Rien à allumer ni à éteindre** : le serveur reste en ligne. Si un jour il est arrêté (maintenance, plantage),
   redémarre-le depuis le panneau (bouton **Démarrer**).
+- **Redémarrer en prévenant tout le monde** (mise à jour, souci) : dans la console, tape par exemple
+  `leqg redemarrer 10m mise à jour` (`30s`, `5m`, `1h`… ; la raison est facultative). Les joueurs voient un compte à
+  rebours (chat, barre en haut de l'écran, dernières secondes en grand). À zéro, tout est sauvegardé, les joueurs
+  sont déconnectés et le serveur **s'arrête** : Minestrator ne le relance pas tout seul, alors clique sur
+  **Démarrer** dans le panneau. Pour annuler avant la fin : `leqg redemarrer annuler`. Le menu admin a les mêmes
+  boutons (ci-dessous).
+- **Le menu admin** : en jeu, une fois op, tape **`/admin`** (ou `/leqg menu`) : des menus pour gérer les joueurs
+  (téléporter, soigner, mode de jeu, voir l'inventaire, muter, expulser, bannir), le serveur (compte à rebours,
+  sauvegarde, diagnostic), le monde (jour, nuit, météo, difficulté) et la liste blanche. Tout est expliqué dans le
+  [guide de l'admin](ADMIN.md) (§ 3).
 - **La console du panneau** : tu y tapes les commandes du jeu sans « / » (`leqg diag`, `leqg info`,
   `whitelist add …`). Si le guide de l'admin parle de `rcon-cli`, de « Web SSH » ou de commandes de terminal (`diff`,
   `bash …`, `rm`), c'est pour l'hébergement Docker : ici, tape la commande du jeu dans la console, sans `rcon-cli`,
@@ -525,7 +535,9 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 
 1. Télécharge le nouveau `leqg-server-pack.zip` (même lien qu'au § 4) et **décompresse-le sur ton PC**.
 2. **Arrête le serveur** (bouton **Arrêter**) et attends qu'il soit bien arrêté : remplacer le plugin pendant que
-   le serveur tourne peut le faire planter à l'arrêt, avant qu'il enregistre la partie.
+   le serveur tourne peut le faire planter à l'arrêt, avant qu'il enregistre la partie. Depuis la 2.1.0, si des amis
+   jouent, préviens-les plutôt avec `leqg redemarrer 5m mise à jour` dans la console : à zéro, tout est sauvegardé
+   et le serveur s'arrête tout seul (§ 13).
 3. Dans l'onglet **Fichiers**, dossier `plugins` : envoie le nouveau **`LEQG.jar`** à la place de l'ancien
    (remplace-le). Remplace aussi `leqg-pack.txt` à la racine (il sert à `leqg info`, pour voir la date du pack).
 4. **Démarre** le serveur. Les fichiers de réglages `plugins/LEQG/*.yml` que tu n'as pas modifiés se mettent à
@@ -540,7 +552,7 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
-### Passer de la 2.0.1 à la 2.1.0 (talkie-walkie en 3D, vrais bruits de radio)
+### Passer de la 2.0.1 à la 2.1.0 (talkie-walkie en 3D, vrais bruits de radio, compte à rebours, menu admin)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre à
 envoyer**. Le pack de ressources du talkie-walkie en 3D n'est pas sur ton serveur : LEQG donne à chaque joueur son
@@ -550,7 +562,8 @@ ensemble.
 
 Au démarrage (étape 4), la console doit écrire, entre autres :
 - `[LEQG] config.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
-  est gardée dans plugins/LEQG/anciens/config-….yml.` : c'est le réglage du pack de ressources. La même ligne pour
+  est gardée dans plugins/LEQG/anciens/config-….yml.` : ce sont les réglages du pack de ressources et du compte à
+  rebours (section `redemarrage`). La même ligne pour
   `voix.yml` (les bruits de radio) et pour `survie.yml` (l'accueil parle du talkie-walkie en 3D) ;
 - `[LEQG] LEQG 2.1.0 prêt (édition Survie) — modules actifs : survie, chat, voice.`
 
@@ -569,6 +582,10 @@ Ce que tes amis voient à leur prochaine connexion :
   « (allumé) » ou « (éteint) » ;
 - à la radio, plus de « bip » : un « kshh » juste avant la voix et un « kshhhh » quand celui qui parle lâche sa
   touche, comme un vrai talkie-walkie. `leqg voix test` (en jeu) te les fait entendre.
+
+Pour toi, deux nouveautés (§ 13 et [guide de l'admin](ADMIN.md), § 3) : `leqg redemarrer 10m mise à jour` (compte
+à rebours pour tout le monde, puis sauvegarde et arrêt ; `leqg redemarrer annuler` pour l'annuler) et, en jeu, le
+menu admin **`/admin`**.
 
 Si tu avais modifié `config.yml`, `voix.yml` ou `survie.yml`, LEQG n'y touche pas (⚠ « … version plus récente » dans
 `leqg diag`) : pour prendre la nouvelle version, supprime ce fichier dans `plugins/LEQG`, tape `leqg reload`, et

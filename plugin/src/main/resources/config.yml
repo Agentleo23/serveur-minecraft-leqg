@@ -33,6 +33,36 @@ pack-de-ressources:
   # Texte affiché sous la question de Minecraft (format MiniMessage)
   message: "<gold>Le pack LEQG ajoute le vrai talkie-walkie en 3D.</gold> <gray>Sans lui, le talkie-walkie ressemble à un éclat d'écho."
 
+# ── Redémarrage programmé : leqg redemarrer <durée> [raison] (console ou en jeu), ou le menu admin ──
+# Exemples : « leqg redemarrer 10m mise à jour », « leqg redemarrer 30s », « leqg redemarrer annuler ».
+redemarrage:
+  # Ce qui se passe à la fin du compte à rebours (après la sauvegarde et le départ des joueurs) :
+  #   arret       : le serveur s'arrête. Le bon choix sur Minestrator, qui ne relance pas tout seul un serveur
+  #                 arrêté : relance-le avec le bouton « Démarrer » du panneau. Les annonces disent « Arrêt ».
+  #   redemarrage : le serveur s'arrête et ton hébergeur le relance tout seul (Docker avec
+  #                 « restart: unless-stopped »). Les annonces disent « Redémarrage ».
+  fin: arret
+  # Moments des annonces, en temps restant : 15m = 15 minutes, 30s = 30 secondes. Seuls ceux qui tombent
+  # avant la fin sont annoncés (en plus de l'annonce du départ). Les 10 dernières secondes s'affichent aussi
+  # en grand au milieu de l'écran, et une barre en haut de l'écran montre le temps qui reste.
+  annonces: [15m, 10m, 5m, 2m, 1m, 30s, 10s, 5s, 4s, 3s, 2s, 1s]
+  # Petit son à chaque annonce et pendant les 10 dernières secondes (true / false).
+  son: true
+  # Textes (format MiniMessage). Balises : <quoi> = « Arrêt » ou « Redémarrage » (selon « fin »),
+  # <temps> = le temps restant (« 10 minutes » ; dans la barre : « 4:32 » ; dans le titre : « 10 »),
+  # <raison> = « Raison : … » si l'admin en a donné une. Texte vide : texte par défaut.
+  textes:
+    annonce: "<gold>⚠ <quoi> du serveur dans <white><temps></white>.</gold><raison>"
+    # quand l'admin relance un compte à rebours alors qu'un autre était en cours
+    changement: "<gold>⚠ Changement : <quoi> du serveur dans <white><temps></white>.</gold><raison>"
+    annule: "<green>✔ <quoi> du serveur annulé : on continue de jouer !"
+    barre: "<quoi> du serveur dans <temps>"
+    titre: "<red><bold><temps>"
+    sous-titre: "<gold><quoi> du serveur"
+    # message affiché aux joueurs quand ils sont déconnectés à la fin (<newline> = retour à la ligne)
+    depart-arret: "<gold>Le serveur s'arrête pour un moment.</gold><newline><gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !"
+    depart-redemarrage: "<gold>Le serveur redémarre, reviens dans une minute !"
+
 # Lien vers le guide joueur (installation du mod vocal, etc.)
 lien-guide: "https://github.com/Agentleo23/serveur-minecraft-leqg/blob/HEAD/docs/GUIDE-JOUEUR.md"
 # Lien d'invitation Discord LEQG affiché en jeu (laisser vide pour ne rien afficher)

@@ -495,4 +495,30 @@ class ConfigUpdatesTest {
             }
         }
     }
+    // ── la vraie mise à jour 2.0.1 → 2.1.0 (config.yml : section « redemarrage ») ──
+
+    @Test
+    void miseAJourDepuisLa201_configJamaisModifieEstRemplace() throws Exception {
+        String f = "config.yml";
+        byte[] old = published("2.0.1", f);
+        byte[] jar = shipped(f);
+        assertFalse(java.util.Arrays.equals(old, jar), "ce plugin apporte une nouvelle version de config.yml");
+        assertTrue(new String(jar, StandardCharsets.UTF_8).contains("redemarrage:"), "nouvelle section « redemarrage »");
+        assertTrue(PublishedConfigs.HASHES.get(f).contains(ConfigUpdates.sha256(old)),
+                "la version 2.0.1 (pack 4112350) est dans la liste des versions publiées");
+        for (boolean withRecord : new boolean[]{true, false}) {
+            Path sub = Files.createDirectories(dir.resolve("config-201" + (withRecord ? "-suivi" : "-sans-suivi")));
+            Files.write(sub.resolve(f), old);
+            if (withRecord) {
+                Files.writeString(sub.resolve(ConfigUpdates.RECORD_FILE),
+                        ConfigUpdates.formatRecord(Map.of(f, ConfigUpdates.sha256(old))), StandardCharsets.UTF_8);
+            }
+            ConfigUpdates u = new ConfigUpdates(sub.toFile(), logger, "plugins/LEQG", PublishedConfigs.HASHES,
+                    () -> LocalDateTime.of(2026, 11, 29, 10, 0, 0));
+            ConfigUpdates.Result r = u.check(f, old, jar, true);
+            assertEquals(ConfigUpdates.State.UPDATED, r.state(), withRecord ? "avec suivi" : "sans suivi");
+            assertArrayEquals(jar, Files.readAllBytes(sub.resolve(f)));
+            assertArrayEquals(old, Files.readAllBytes(sub.resolve("anciens").resolve("config-20261129-100000.yml")));
+        }
+    }
 }

@@ -7,7 +7,7 @@ Ce guide sert pendant la partie. La mise en ligne est expliquée dans
 [CONCEPT.md](CONCEPT.md).
 
 LEQG — Survie, c'est une survie Minecraft normale, entre potes : les règles sont celles du jeu (PvP activé,
-phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.0.1 ajoute le tableau à droite de l'écran, la liste
+phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.1.0 ajoute le tableau à droite de l'écran, la liste
 des joueurs aux couleurs du QG, l'accueil, le réglage du sommeil, le chat et le vocal de proximité, le talkie-walkie et
 les outils de l'admin. Les tombes viennent du plugin GravesX, la carte web du plugin squaremap et la pré-génération
 du monde du plugin Chunky.
@@ -30,7 +30,7 @@ console interactive (quitter : Ctrl+D). En console, les réponses sont en texte 
 ## 1. Avant la première session
 
 1. **Le serveur va bien** : `leqg diag` doit finir par **« Tout est en ordre ✔ »**, et `leqg info` afficher
-   « Édition : LEQG — Survie (plugin 2.0.1) ».
+   « Édition : LEQG — Survie (plugin 2.1.0) ».
 2. **Le monde a ses datapacks** (les fichiers qui changent la génération du monde : grandes montagnes et vallées,
    donjons et tavernes, nouveaux villages et tours) : `datapack list` dans la console doit citer les trois fichiers
    du guide d'installation, `file/Dungeons and Taverns v6.2.0.zip`, `file/t_and_t-datapack-26.3.zip` et
@@ -122,6 +122,8 @@ touche Tab propose la suite de chaque commande.
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
 | `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml` et `voix.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
+| `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et arrêt du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
+| `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste` ou `leqg menu Pseudo` ouvrent directement une partie. |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
 | `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, grésillement. `test` te joue les sons du talkie-walkie (en jeu) : le clic, le « kshh » d'ouverture puis le « kshhhh » de fin. |
 
@@ -141,6 +143,86 @@ Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `
 
 ### La carte et la pré-génération
 Les commandes `squaremap …` (carte web) et `chunky …` (pré-génération) sont au § 7.
+
+### Redémarrer le serveur (compte à rebours)
+Pour une mise à jour ou un redémarrage, préviens tout le monde avec un compte à rebours, depuis la console (sans
+« / ») ou en jeu (`/leqg redemarrer …`, si tu es op) :
+
+| Tu tapes | Ce qui se passe |
+|---|---|
+| `leqg redemarrer 10m mise à jour` | Compte à rebours de 10 minutes, avec la raison « mise à jour » (facultative). |
+| `leqg redemarrer 30s` · `leqg redemarrer 1h` · `leqg redemarrer 1h30` · `leqg redemarrer 2m30` | 30 secondes · 1 heure · 1 h 30 · 2 min 30 s. Un nombre seul compte en minutes (`leqg redemarrer 10` = 10 minutes). 24 heures au plus. |
+| `leqg redemarrer` | Où en est le compte à rebours (temps restant, qui l'a lancé, raison). |
+| `leqg redemarrer annuler` | L'annule ; tout le monde lit « ✔ Arrêt du serveur annulé : on continue de jouer ! ». |
+
+- **Ce que voient les joueurs** : un message dans le chat au départ (« ⚠ Arrêt du serveur dans 10 minutes. Raison :
+  mise à jour »), puis à 15, 10, 5, 2 et 1 minutes, 30 et 10 secondes, et 5, 4, 3, 2, 1 (seulement les moments
+  plus courts que la durée choisie), avec un petit son. Une barre en haut de l'écran montre le temps qui reste
+  (« Arrêt du serveur dans 4:32 »), et les 10 dernières secondes s'affichent en grand au milieu de l'écran. Un joueur
+  qui arrive pendant le compte à rebours voit la barre et le temps restant. Chaque annonce s'écrit aussi dans la
+  console.
+- **Deux fois de suite** : un nouveau `leqg redemarrer …` remplace le compte à rebours en cours (« ⚠ Changement :
+  Arrêt du serveur dans 2 minutes. ») ; la réponse te dit combien il restait à l'ancien.
+- **À zéro** : LEQG sauvegarde ses données (`data.yml`), chaque joueur est déconnecté avec « Le serveur s'arrête pour
+  un moment. Tu pourras revenir dès que l'admin l'aura relancé. À bientôt ! », le monde est sauvegardé, puis le
+  serveur **s'arrête**.
+- **Sur Minestrator, relance-le toi-même** avec le bouton **Démarrer** du panneau (environ une minute) : Minestrator
+  ne relance pas tout seul un serveur qui s'est arrêté (ses « tâches planifiées » ne tournent que quand le serveur
+  est allumé), et la commande `restart` de Spigot, sans script de démarrage sur le serveur, ne fait que l'arrêter.
+  C'est pour ça que les annonces disent honnêtement **« Arrêt »** et pas « Redémarrage ». La console le rappelle :
+  « Pour le relancer : bouton « Démarrer » du panneau ».
+- **Si ton hébergeur relance le serveur tout seul** (par exemple Docker avec `restart: unless-stopped`, comme dans
+  `server/docker-compose.yml`), mets `fin: redemarrage` dans la section `redemarrage` de `config.yml`
+  (§ 5), puis `leqg reload` : les annonces disent alors « Redémarrage du serveur dans … » et les joueurs partent avec
+  « Le serveur redémarre, reviens dans une minute ! ». Pour savoir si c'est ton cas, essaie une fois
+  `leqg redemarrer 10s` quand personne ne joue : si le serveur revient sans que tu touches à rien, c'est oui.
+- Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**.
+
+### Le menu admin (`/admin`)
+En jeu, si tu es op, **`/admin`** (ou `/leqg menu`) ouvre un menu coffre : clique sur les objets. Rien ne peut en
+être retiré (les objets montrés sont des images), et chaque action est écrite dans la console (`[LEQG] Admin
+TonPseudo : …`) et confirmée dans ton chat. Raccourcis : `/admin joueurs`, `/admin serveur`, `/admin monde`,
+`/admin liste` (liste blanche) ou `/admin Pseudo` (un joueur connecté). Dans chaque menu : **← Retour** (en bas à
+gauche) et **Fermer**.
+
+**Menu principal** : Joueurs, Serveur, Monde, Liste blanche, et **🎧 Mode écoute** (le même que `/ecoute` : un clic
+pour écouter tout le serveur, un autre pour arrêter ; les joueurs en sont toujours prévenus à leur connexion, comme
+avant).
+
+**Joueurs** : une tête par joueur connecté, avec son mode de jeu, sa vie et sa faim, son monde, sa position, son
+ping, et s'il est muet ou op. Un clic ouvre son menu :
+
+| Bouton | Effet |
+|---|---|
+| Aller vers lui (perle de l'Ender) | Tu es téléporté à côté de lui. |
+| Faire venir (laisse) | Il est téléporté près de toi (il en est prévenu). |
+| Soigner et nourrir (pomme dorée) | Vie, faim et air au maximum, feu éteint (il en est prévenu). |
+| Retirer ses effets (seau de lait) | Retire les effets en cours (potions, poison…). |
+| Voir son inventaire (coffre) | Son inventaire, sa barre d'objets, son armure et sa main secondaire, **en lecture seule**. **Actualiser** (horloge) les relit. |
+| Voir son coffre de l'Ender | Son coffre de l'Ender, en lecture seule. |
+| Mode Survie, Créatif, Aventure, Spectateur | Change son mode de jeu (le mode actuel brille ; il en est prévenu). |
+| 🎧 Écouter (capteur sculk) | Le même que `/ecoute Pseudo` : tu lis ses messages et entends sa voix, où qu'il soit. Un second clic arrête l'écoute. |
+| 🔇 Muter 10 minutes · 1 heure · jusqu'à nouvel ordre | Le même que `/mute` (chat écrit et vocal). Quand il est muet : **Rendre la parole** (`/unmute`). |
+| Expulser (porte en fer) | Après confirmation (Oui / Non), il est déconnecté avec « Un admin t'a expulsé du serveur. Tu peux te reconnecter quand tu veux. » |
+| Bannir (enclume) | Après confirmation, il est déconnecté et ne peut plus revenir. Pour lever le bannissement : `pardon Pseudo` dans la console. |
+
+Sur toi-même, se téléporter, expulser, bannir, muter et écouter répondent « C'est toi 😉 ». Donner ou retirer l'op
+n'est pas dans le menu, exprès : c'est dans la console (`op` / `deop`).
+
+**Serveur** : l'**état du serveur** (TPS, mémoire, joueurs, depuis quand il est allumé, versions ; un clic
+l'actualise), le **compte à rebours** (Arrêt dans 1, 5, 10 ou 15 minutes, Annuler ; pour une autre durée ou une
+raison : `leqg redemarrer`), **Sauvegarder maintenant** (le monde avec `save-all`, et l'état de LEQG),
+**Diagnostic** (lance `leqg diag` ; le menu se ferme pour que tu lises le bilan dans le chat) et **Recharger LEQG**
+(`leqg reload`).
+
+**Monde** (la Surface où tu es) : **Jour**, **Nuit**, **Beau temps**, **Pluie**, **Orage**, la **difficulté**
+(Paisible, Facile, Normale, Difficile ; pour la Surface, le Nether et l'End, et gardée quand le serveur redémarre),
+et, si Chunky est installé, la **pré-génération** : en pause d'un clic (`chunky pause`) ou reprise (`chunky
+continue`).
+
+**Liste blanche** : activée ou désactivée (un clic, puis confirmation), les joueurs inscrits (un clic pour en
+retirer un, avec confirmation) et, en bas, les joueurs connectés qui ne sont pas inscrits (un clic les inscrit).
+Pour un ami qui n'est jamais venu : `whitelist add Pseudo` dans la console.
 
 ---
 
@@ -227,7 +309,7 @@ commencent par `#`).
 
 | Fichier | Contenu |
 |---|---|
-| `config.yml` | Préfixe des messages, sauvegarde automatique, au revoir à l'arrêt du serveur, pack de ressources LEQG (talkie-walkie en 3D), lien du guide joueur, Discord. |
+| `config.yml` | Préfixe des messages, sauvegarde automatique, au revoir à l'arrêt du serveur, pack de ressources LEQG (talkie-walkie en 3D), redémarrage programmé (section `redemarrage` : `fin: arret` ou `redemarrage`, moments des annonces, son, textes ; § 3), lien du guide joueur, Discord. |
 | `survie.yml` | Le tableau à droite, l'en-tête et le pied de la liste des joueurs (touche Tab), l'accueil et le sommeil. |
 | `chat.yml` | Chat de proximité, préfixe global, filtre d'insultes, message de transparence, indicateur d'écoute, messages d'arrivée et de départ. |
 | `voix.yml` | Talkie-walkie (recette, fréquences, effet radio), écoute admin, mute vocal, rappel aux joueurs sans le mod. |
@@ -497,7 +579,7 @@ sur un monde créé avec eux. Sur Minestrator :
    (tout ce qui suit l'effacement du monde de test) : les trois datapacks dans `world/datapacks`, le nouveau pack
    LEQG, Chunky et squaremap, le port de la carte, les réglages du serveur. Décompresser le pack entier remet le
    port du vocal à 24454 : refais aussi le réglage du port du vocal.
-4. Au démarrage, LEQG 2.0.1 fait le reste tout seul :
+4. Au démarrage, LEQG 2.1.0 fait le reste tout seul :
    - il garde l'ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` (jamais effacé) et n'en reprend que
      les joueurs et les mutes ; `leqg diag partie` le rappelle par une ligne ℹ ;
    - il remplace les fichiers de réglages que tu n'avais jamais modifiés (`config.yml`, `chat.yml`, `voix.yml` ;

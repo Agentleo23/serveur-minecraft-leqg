@@ -48,6 +48,10 @@ public final class CoreSubcommands {
                 }
                 plugin.msg().raw(sender, " <gray>Modules :</gray> " + mods);
                 plugin.msg().raw(sender, " <gray>Pack serveur :</gray> <white><p></white>", Msg.p("p", PackInfo.describe(plugin)));
+                if (plugin.countdown() != null && plugin.countdown().isActive()) {
+                    plugin.msg().raw(sender, " <gold>Compte à rebours :</gold> <white><etat></white> <dark_gray>(leqg redemarrer)",
+                            Msg.p("etat", plugin.countdown().describe()));
+                }
             }
         });
 

@@ -75,6 +75,12 @@ Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Le
   lignes d'aide, puis « Bon retour au QG » les fois suivantes.
 - Les autres voient ton arrivée (« … rejoint le QG. », ou « Première venue au QG pour … » la première fois) et ton
   départ (« … quitte le QG. »).
+- **Quand l'admin arrête le serveur** (mise à jour, redémarrage), tu es prévenu à l'avance : un message dans le chat
+  (« ⚠ Arrêt du serveur dans 10 minutes. ») avec un petit son, de nouveau à 5, 2 et 1 minutes, 30 et 10 secondes,
+  une barre en haut de l'écran avec le temps qui reste, et les dernières secondes en grand au milieu de l'écran.
+  Mets-toi à l'abri et range tes affaires : à zéro, le serveur sauvegarde tout et te déconnecte (« Le serveur s'arrête
+  pour un moment »). Rien n'est perdu ; reconnecte-toi quand l'admin l'a relancé (en général une ou deux minutes).
+  Si l'admin annule, le chat le dit : « Arrêt du serveur annulé : on continue de jouer ! ».
 
 ## 3. Le tableau à droite et la liste des joueurs
 

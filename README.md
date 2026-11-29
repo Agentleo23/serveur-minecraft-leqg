@@ -14,7 +14,8 @@ Le plugin **LEQG 2.1.0** (ce dépôt) ajoute :
   serveur propose à chaque joueur (`dist/ressources/`, sources dans `client/ressources/`), et les bruits d'une vraie
   radio (« kshh » avant la voix, « kshhhh » à la fin) ;
 - tous les **outils d'administration** : `/leqg info`, `/leqg diag`, mode écoute `/ecoute` (annoncé aux joueurs ;
-  le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité.
+  le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité, arrêt annoncé par un compte à
+  rebours (`leqg redemarrer 10m`) et un menu admin en jeu (`/admin`).
 
 À côté de LEQG, le serveur utilise d'autres plugins : **Simple Voice Chat** (le vocal de proximité), **GravesX** (les
 tombes), **squaremap** (une carte du monde dans le navigateur, sur son propre port) et **Chunky** (pour créer le monde

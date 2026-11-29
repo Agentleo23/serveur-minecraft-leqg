@@ -31,6 +31,9 @@ public final class AdminCommand extends LeqgCommand {
             Map.entry("chat", "chat"),
             Map.entry("voix", "voice"));
 
+    /** Autres façons de taper une sous-commande (avec l'accent, comme on l'écrit). */
+    static final Map<String, String> ALIASES = Map.of("redémarrer", "redemarrer");
+
     private final LeqgPlugin plugin;
     private final Map<String, Subcommand> subs = new TreeMap<>();
 
@@ -57,7 +60,8 @@ public final class AdminCommand extends LeqgCommand {
             sendHelp(sender);
             return;
         }
-        Subcommand sub = subs.get(args[0].toLowerCase(Locale.ROOT));
+        String key = args[0].toLowerCase(Locale.ROOT);
+        Subcommand sub = subs.get(ALIASES.getOrDefault(key, key));
         if (sub == null) {
             String module = MODULE_SUBCOMMANDS.get(args[0].toLowerCase(Locale.ROOT));
             if (module != null && !plugin.isModuleActive(module)) {
