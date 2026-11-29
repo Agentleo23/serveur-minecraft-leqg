@@ -6,9 +6,9 @@ import java.util.Set;
 /**
  * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur déjà publiés : d'abord ceux d'AVANT
  * le suivi des mises à jour ({@link ConfigUpdates}), le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76,
- * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f) et de la 2.0.1
- * (pack du commit 4112350) pour les fichiers qu'une version suivante a changés (indiqué en commentaire : le premier
- * pack où apparaît chaque version).
+ * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f), de la 2.0.1
+ * (pack du commit 4112350), de la 2.1.0 (pack 309d2e9) et de la 2.2.0 (pack 57a5f75) pour les fichiers qu'une
+ * version suivante a changés (indiqué en commentaire : le premier pack où apparaît chaque version).
  *
  * <p>Un fichier sans suivi identique, octet pour octet, à l'une de ces versions n'a jamais été modifié par l'admin :
  * il peut être remplacé sans rien perdre (une copie est gardée dans anciens/). Les fichiers créés depuis le suivi
@@ -48,7 +48,10 @@ final class PublishedConfigs {
                     "8c758d5339177bae5efe831d35d2574a24462ce930f502783f63c1506aa5f62a", // 30462ac
                     "9209d777d0cab7a4e006de31668746722ffae922e56a8a07a111192d8da3a8e8", // aef9b1f (2.0.0, recette au paratonnerre)
                     // 2.0.1 : bips « ding » (la 2.1.0 les remplace par le grésillement de la radio)
-                    "d0a45ff4824fe5aa32cc5fadbb63ff9e4c5928597e8ece238bd5986cca5dbdce" // 4112350 (2.0.1)
+                    "d0a45ff4824fe5aa32cc5fadbb63ff9e4c5928597e8ece238bd5986cca5dbdce", // 4112350 (2.0.1)
+                    // 2.1.0 et 2.2.0 : grésillement « kshh » au volume 0.35 (la 2.2.1 le remplace par de vrais sons de
+                    // talkie-walkie, 15 dB plus bas qu'une voix, et ajoute le clic de fin de l'émetteur)
+                    "771365e3804ffe471d32643f9cc1fc32926b6479c629f54fe2ade0fc96777de4" // 309d2e9 (2.1.0), 57a5f75 (2.2.0)
             ))
     );
 }

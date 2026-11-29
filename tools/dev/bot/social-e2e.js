@@ -99,11 +99,12 @@ async function main() {
   check(since(m0, 'O').filter(fromE).length === 0, 'Autre (radio sur 8) : rien du canal 7');
   check(since(m0, 'T').filter(fromE).length === 0, 'Temoin (ni radio ni écoute) : rien');
   check(since(m0, 'E').length === 0, 'l\'émetteur ne reçoit rien de lui-même');
-  // 2.1.0 : plus de bips (sons du jeu) mais le grésillement, sur le canal radio (4 trames avant la voix, 10 après)
+  // depuis la 2.1.0 : plus de bips (sons du jeu) mais les sons de la radio, sur le canal radio (2.2.1 : le « clic »,
+  // 3 trames avant la voix, 15 après ; 2.1.0 et 2.2.0 : le grésillement, 4 et 10)
   const rPitches = bots.R.soundsHeard.slice(soundMark.R).map((s) => s.pitch);
   // (le monde joue aussi ses propres sons, de hauteur quelconque : on regarde seulement le bip d'ouverture, 1.6)
-  check(!rPitches.includes(1.6) && rAudio.length >= 55 + 14,
-    'grésillement (« kshh » et « kshhhh ») chez Ecoutant, plus de bips', `${rAudio.length} trames radio, sons ${JSON.stringify(rPitches)}`);
+  check(!rPitches.includes(1.6) && rAudio.length >= 55 + 18,
+    'sons de début et de fin de la radio chez Ecoutant, plus de bips', `${rAudio.length} trames radio, sons ${JSON.stringify(rPitches)}`);
   check(!bots.T.soundsHeard.slice(soundMark.T).some((s) => s.pitch === 1.6) && !bots.A.soundsHeard.slice(soundMark.A).some((s) => s.pitch === 1.6),
     'pas de bip radio chez Temoin ni Admin');
   await sleep(1200);

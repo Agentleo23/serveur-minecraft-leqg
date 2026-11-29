@@ -30,8 +30,11 @@ public final class VoiceContext {
     public record OpenBeep(UUID sender, int frequency, List<UUID> receivers, boolean senderClick) implements Event {
     }
 
-    /** Fin de transmission : bip de fermeture pour {@code receivers}. */
-    public record CloseBeep(UUID sender, int frequency, Set<UUID> receivers) implements Event {
+    /**
+     * Fin de transmission : bip de fermeture pour {@code receivers} (s'ils sont remis), clic de fin pour l'émetteur
+     * (bouton relâché) si {@code senderClick}.
+     */
+    public record CloseBeep(UUID sender, int frequency, Set<UUID> receivers, boolean senderClick) implements Event {
     }
 
     /** Un joueur muet essaie de parler. */

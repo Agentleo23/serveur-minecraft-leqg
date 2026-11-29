@@ -5,7 +5,7 @@
 ## 0. Vue d'ensemble
 
 Serveur Minecraft **Java 26.3**, logiciel **Paper 26.3** (builds 263 et 264 testés), **Java 25**.
-Un seul plugin maison : **LEQG** 2.2.0, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
+Un seul plugin maison : **LEQG** 2.2.1, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
 des plugins tiers : **Simple Voice Chat** (`voicechat`, 2.6.27, API `de.maxhenkel.voicechat:voicechat-api:2.6.27`) et
 **GravesX** (tombes), et ce qu'installe le pack serveur (voir `docs/DEPLOIEMENT-MINESTRATOR.md`).
 Les joueurs installent seulement Fabric + le mod Simple Voice Chat (client) : le reste du jeu est vanilla.
@@ -28,7 +28,7 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 ## 1. Environnement de dev
 
 - JDK 25 : `/opt/jdk25` → `export JAVA_HOME=/opt/jdk25 PATH=/opt/jdk25/bin:$PATH`
-- Build : `cd plugin && mvn -q -B package` (hors ligne : `-o`) → `plugin/target/LEQG-2.2.0.jar` (tests JUnit 5 inclus).
+- Build : `cd plugin && mvn -q -B package` (hors ligne : `-o`) → `plugin/target/LEQG-2.2.1.jar` (tests JUnit 5 inclus).
 - API : `paper-api 26.3.build.263-stable` (Adventure **5.2.0**), `voicechat-api 2.6.27`. Pour vérifier une API :
   jars dans `~/.m2/repository/...` → `javap -cp <jar> <classe>`.
 - Banc de test : voir `TESTING.md` (même dossier).
@@ -103,7 +103,7 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 - `LeqgPlugin` : accès `msg()`, `state()`, `spy()`, `mutes()`, `debug()`, `adminCommand()`, `configFiles()`, modules
   `survie()`, `chat()`, `voice()`, `miniJeux()`, `espaces()`, `loadModuleConfig()`. Ordre d'activation : service
   des espaces (noyau, **avant** les modules et même en mode sécurité, § 7) → survie → chat → voice → minijeux. Un
-  module en erreur n'empêche pas les autres. Fin du démarrage : « LEQG 2.2.0 prêt (édition Survie) — modules actifs :
+  module en erreur n'empêche pas les autres. Fin du démarrage : « LEQG 2.2.1 prêt (édition Survie) — modules actifs :
   survie, chat, voice, minijeux. » À l'arrêt, `espaces().disable()` passe **en premier** (tout le monde rentre en
   survie, avant l'au revoir et l'arrêt des modules).
 - `GameState` (data.yml, **format 2**) : joueurs connus (`joueurs.<uuid>.nom`, `.vu` : `touchPlayer`, `nameOf`,
@@ -259,15 +259,27 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 3. **`MicrophonePacketEvent`** (thread réseau SVC) : émetteur muet → annulé ; écoute admin (son statique aux admins
    qui n'entendent pas déjà l'émetteur) ; **radio** : l'émetteur TIENT une radio allumée sur F → envoi aux autres
    radios allumées sur F (même monde si `inter-dimension: false`), avec l'effet radio (décodage Opus, passe-bande
-   300–3400 Hz, saturation, souffle, ré-encodage) ; `currentSpeakers()`. **Grésillement** (2.1.0, `RadioStatic`,
-   Java pur et testé) : bruit blanc passé dans les filtres de l'effet radio (300–3 400 Hz, lissage), enveloppe
-   attaque / plateau / décroissance exponentielle / fondu, niveau calibré en RMS (0,35 × −12 dBFS par défaut),
-   limiteur : jamais d'écrêtage. Envoyé sur le canal radio de l'émetteur, encodé par son `RadioCodec`, avec des
-   numéros de séquence réservés dans l'ordre sur le thread SVC : « kshh » (80 ms) juste avant la première trame de
-   voix d'une transmission, « kshhhh » (200 ms) juste après la dernière, avant le paquet vide de fin de flux, aux
-   auditeurs de la dernière trame (donc pas à ceux qui entendent déjà l'émetteur, `ignorer-si-proche`) qui écoutent
-   encore ce canal. `voix.yml` : `radio.gresillement` (actif, ouverture-ms, fermeture-ms, volume),
-   `radio.clic-emetteur` (son du jeu chez l'émetteur) ; les anciens bips (`radio.bips`) sont coupés par défaut.
+   300–3400 Hz, saturation, souffle, ré-encodage) ; `currentSpeakers()`. **Sons de la radio** (2.2.1,
+   `RadioClips`, Java pur et testé) : de vrais enregistrements de talkies-walkies (Freesound, CC0 ; provenance et
+   SHA-256 dans `sons/PROVENANCE.txt` du jar), préparés par `tools/ressources/sons_radio.py` (mono 48 kHz 16 bits,
+   bande 300–3 400 Hz de l'effet radio appliquée dans les deux sens, fondus, tranche de 100 ms la plus forte en
+   pondération K (BS.1770) au niveau d'une voix normale reçue par la radio, −16 LUFS = « volume 1 »), rangés en WAV
+   dans `plugin/src/main/resources/sons/` : `clic-debut.wav` (60 ms) et `clic-fin.wav` (285 ms, talkie ELBEX),
+   `bip-debut.wav` (140 ms) et `bip-fin.wav` (380 ms, talkie Cobra). Lus une fois (`RadioClips.Library`), multipliés
+   par `radio.sons.volume` (0,18 par défaut : 15 dB sous la voix), découpés en trames de 20 ms ; `RadioClips.Cue` =
+   nombre de trames (réservées sur le thread SVC) + calcul des trames (sur le fil radio). Envoyés sur le canal radio
+   de l'émetteur, encodés par son `RadioCodec`, avec des numéros de séquence réservés dans l'ordre sur le thread
+   SVC : le son de début juste avant la première trame de voix d'une transmission (la voix est retardée de sa
+   durée), le son de fin juste après la dernière, avant le paquet vide de fin de flux, aux auditeurs de la dernière
+   trame (donc pas à ceux qui entendent déjà l'émetteur, `ignorer-si-proche`) qui écoutent encore ce canal. Règle
+   (`RadioClips.cue`) : `radio.sons.actif` → le son enregistré (s'il est illisible : le grésillement calculé, au même
+   niveau, `STATIC_PER_CLIP_VOLUME`) ; sinon le **grésillement** de la 2.1.0 (`RadioStatic` : bruit blanc dans les
+   filtres de l'effet radio, enveloppe attaque / plateau / décroissance / fondu, limiteur) s'il est remis
+   (`radio.gresillement.actif`, coupé par défaut, volume 0,12) ; sinon rien. Chez l'émetteur, deux sons du jeu très
+   discrets (volume 0,06) : `radio.clic-emetteur` quand la transmission commence (`OpenBeep`) et
+   `radio.clic-emetteur-fin` quand elle finit (`CloseBeep.senderClick`, toujours, même sans auditeur) ; les anciens
+   bips (`radio.bips`) sont coupés par défaut. Niveaux mesurés (tests `RadioClipsTest`, banc `voice-sons-radio.js`) :
+   voix normale reçue −16 LUFS ; sons au volume 0,18 : −31 LUFS ; ancien grésillement à 0,35 : −23 à −25 LUFS.
 4. **Talkie-walkie** : `ECHO_SHARD` (aucune action au clic droit), nom + lore (« Une voix qui porte loin. »), PDC,
    `Keys.markCustom`, jamais ingrédient vanilla. **Modèle 3D** (2.1.0) : composant `custom_model_data` texte
    `leqg:talkie` / `leqg:talkie_allume` (`RadioItems.render`), lu par le pack de ressources LEQG

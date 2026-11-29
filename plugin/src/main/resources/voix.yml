@@ -31,7 +31,7 @@ radio:
   main-secondaire: true
 
   # Silence (en millisecondes) après lequel la transmission est considérée finie
-  # → « kshhhh » de fin chez ceux qui écoutent
+  # → son de fin chez ceux qui écoutent
   fin-transmission-ms: 350
 
   # Préréglages proposés dans le menu de fréquence (7 au maximum)
@@ -61,27 +61,42 @@ radio:
     # Gain de sortie (1 = neutre ; la sortie est toujours protégée contre l'écrêtage)
     gain: 1.0
 
-  # Bruits du talkie-walkie, comme une vraie radio, chez ceux qui écoutent : un « kshh » bref quand
-  # une transmission commence, et le « kshhhh » de fin (le souffle qui coupe) quand l'émetteur lâche
-  # le bouton. Ils arrivent par Simple Voice Chat, avec la voix (curseur « Talkie-walkie » du mod).
-  gresillement:
+  # Sons d'un vrai talkie-walkie, chez ceux qui écoutent : un petit son quand une transmission commence (juste
+  # avant la voix) et un autre quand l'émetteur relâche son bouton (juste après). Ce sont de vrais enregistrements
+  # de talkies-walkies (domaine public, voir le guide de l'admin). Ils arrivent par Simple Voice Chat, avec la voix
+  # (curseur « Talkie-walkie » du mod). L'émetteur, lui, entend seulement ses petits clics (plus bas).
+  sons:
     actif: true
-    # Durée du « kshh » d'ouverture, en millisecondes (0 = aucun ; 200 au plus)
-    ouverture-ms: 80
-    # Durée du « kshhhh » de fin, en millisecondes (0 = aucun ; 500 au plus)
-    fermeture-ms: 200
-    # Volume : 0 (muet) à 1 (aussi fort qu'une voix qui parle fort)
-    volume: 0.35
+    # Son du début : clic (un déclic de talkie-walkie, très court), bip (le bip court d'un talkie Cobra) ou aucun
+    debut: clic
+    # Son de la fin : clic (déclic… déclic), bip (le « bip-bip-bip » de fin d'un talkie Cobra) ou aucun
+    fin: clic
+    # Volume : 0 (muet) à 1 (aussi fort qu'une voix normale). 0.18 = 15 dB plus bas qu'une voix : discret mais net.
+    volume: 0.18
 
-  # Petit clic pour celui qui émet, quand il commence à parler dans le poste (son du jeu, discret)
+  # Ancien grésillement calculé (« kshh » au début, « kshhhh » à la fin), le son de la radio jusqu'à la 2.2.0.
+  # Il ne sert que si les sons ci-dessus sont coupés (sons: actif: false) ET qu'on le remet ici (actif: true).
+  gresillement:
+    actif: false
+    # Durée du « kshh » du début, en millisecondes (0 = aucun ; 200 au plus)
+    ouverture-ms: 80
+    # Durée du « kshhhh » de la fin, en millisecondes (0 = aucun ; 500 au plus)
+    fermeture-ms: 200
+    # Volume : 0 (muet) à 1. 0.12 = 15 dB plus bas qu'une voix, comme les sons ci-dessus (0.35 jusqu'à la 2.2.0)
+    volume: 0.12
+
+  # Petits clics pour celui qui émet (sons du jeu, chez lui seul, très discrets) : quand il commence à parler dans
+  # le poste, puis quand il a fini (bouton relâché, ou silence de « fin-transmission-ms »).
   #   son : identifiant de son Minecraft (liste : commande /playsound)
   #   volume : 0 à 1 — hauteur : 0.5 (grave) à 2 (aigu) — delai : en ticks (20 ticks = 1 s)
   # Liste vide ([]) = aucun clic.
   clic-emetteur:
-    - { son: "minecraft:ui.button.click", volume: 0.15, hauteur: 2.0 }
+    - { son: "minecraft:ui.button.click", volume: 0.06, hauteur: 2.0 }
+  clic-emetteur-fin:
+    - { son: "minecraft:ui.button.click", volume: 0.06, hauteur: 1.6 }
 
   # Anciens bips (sons du jeu : « bip » puis « bip-bop ») chez ceux qui reçoivent, au début et à la
-  # fin d'une transmission. Remplacés par le grésillement depuis la 2.1.0 : true pour les remettre.
+  # fin d'une transmission. Remplacés par les sons de la radio depuis la 2.1.0 : true pour les remettre.
   bips:
     actif: false
     ouverture:

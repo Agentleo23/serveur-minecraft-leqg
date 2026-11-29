@@ -16,9 +16,10 @@ const rconPort = parseInt(process.argv[3] || '25715');
 const work = process.argv[4] || '/tmp';
 const opusCp = process.argv[5];
 const N = { E: 'Emetteur', R: 'Ecoutant', A: 'AdminEcoute', P: 'Voisin' };
-// grésillement de voix.yml (2.1.0) : trames de « kshh » avant la voix et de « kshhhh » après (GRESILLEMENT=0 : aucun)
-const OPEN = process.env.GRESILLEMENT === '0' ? 0 : 4;
-const CLOSE = process.env.GRESILLEMENT === '0' ? 0 : 10;
+// sons de la radio de voix.yml (2.2.1) : trames du son de début avant la voix et du son de fin après — « clic » par
+// défaut : 3 et 15 trames (SONS_DEBUT / SONS_FIN pour d'autres réglages, SONS=0 : aucun ; l'ancien grésillement : 4 et 10)
+const OPEN = process.env.SONS === '0' ? 0 : parseInt(process.env.SONS_DEBUT || '3');
+const CLOSE = process.env.SONS === '0' ? 0 : parseInt(process.env.SONS_FIN || '15');
 
 const results = [];
 function record(ok, name, detail) {
@@ -148,7 +149,7 @@ async function main() {
 
   const rRadio = since(m0, 'R').filter((s) => s.type === 3 && s.channelId === radioCh);
   const rAll = rRadio.filter((s) => s.data.length > 0).sort((a, b) => a.seq - b.seq);
-  record(rAll.length >= 55 + OPEN + CLOSE, `grésillement : ${OPEN} trames avant la voix et ${CLOSE} après`, `${rAll.length} trames`);
+  record(rAll.length >= 55 + OPEN + CLOSE, `sons de la radio : ${OPEN} trames avant la voix et ${CLOSE} après`, `${rAll.length} trames`);
   const rAudio = rAll.slice(OPEN, rAll.length - CLOSE); // la voix seule
   const rEnd = rRadio.filter((s) => s.data.length === 0);
   record(rAudio.length >= 55, 'Ecoutant (200 blocs) reçoit la radio', `${rAudio.length}/60 trames, catégorie ${rAudio[0] && rAudio[0].category}`);
@@ -193,12 +194,14 @@ async function main() {
   record(Math.abs(s2['1000'] - s2['100']) < 4 && Math.abs(s2['1000'] - s2['6000']) < 4, 'écoute : son intact (pas d\'effet)',
     `100 Hz ${s2['100']}, 1 kHz ${s2['1000']}, 6 kHz ${s2['6000']} dBFS`);
 
-  // sons du jeu joués par le serveur : depuis la 2.1.0, plus de bips (voix.yml : bips.actif: false), le clic seulement
+  // sons du jeu joués par le serveur : depuis la 2.1.0, plus de bips (voix.yml : bips.actif: false), les clics seulement
   const rSounds = bots.R.soundsHeard.slice(soundMark.R).map((s) => s.pitch);
   const eSounds = bots.E.soundsHeard.slice(soundMark.E).map((s) => s.pitch);
   console.log(`  sons Ecoutant : ${JSON.stringify(rSounds)} / sons Emetteur : ${JSON.stringify(eSounds)}`);
-  record(!rSounds.some((p) => [1.6, 1.25, 0.95].includes(p)), 'plus de bips « ding » chez Ecoutant (le grésillement les remplace)');
+  record(!bots.R.soundsHeard.slice(soundMark.R).some((s) => s.volume >= 0.3 && [1.6, 1.25, 0.95].includes(s.pitch)),
+    'plus de bips « ding » chez Ecoutant (les sons de la radio les remplacent)');
   record(eSounds.includes(2), 'clic côté émetteur au début de la transmission (hauteur 2)');
+  record(eSounds.includes(1.6), 'clic côté émetteur à la fin de la transmission (hauteur 1,6, 2.2.1)');
   record(!bots.P.soundsHeard.slice(soundMark.P).some((s) => s.pitch === 1.6), 'pas de bip chez Voisin (il n\'est pas auditeur)');
 
   // ── 2. fin explicite (paquet micro vide) : fermeture immédiate ──

@@ -13,8 +13,9 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Chaîne radio d'UN émetteur : décodeur Opus → {@link RadioEffect} → encodeur Opus, plus son canal
- * statique (identifiant stable) et son numéro de séquence. Le grésillement ({@link fr.leqg.social.voice.RadioStatic})
- * passe par le même encodeur et le même canal, juste avant la première trame de voix et juste après la dernière.
+ * statique (identifiant stable) et son numéro de séquence. Les sons de début et de fin de la radio
+ * ({@link fr.leqg.social.voice.RadioClips} : sons enregistrés, ou grésillement) passent par le même encodeur et le même
+ * canal, juste avant la première trame de voix et juste après la dernière.
  *
  * <p>THREAD-SAFE : les codecs ont un état interne, toutes les opérations sont synchronisées sur
  * l'instance (le fil « LEQG-radio » transcode, le thread principal ferme les codecs inactifs).</p>
@@ -124,8 +125,8 @@ final class RadioCodec {
     }
 
     /**
-     * Encode une trame PCM de grésillement avec l'encodeur de ce canal (le même flux que la voix qui suit ou qui
-     * précède). Après un silence, les états repartent de zéro, comme pour une nouvelle phrase.
+     * Encode une trame PCM d'un son de la radio (début ou fin) avec l'encodeur de ce canal (le même flux que la voix
+     * qui suit ou qui précède). Après un silence, les états repartent de zéro, comme pour une nouvelle phrase.
      *
      * @return le paquet Opus, ou null (codec fermé, trame vide)
      * @throws RuntimeException si l'encodage échoue (les codecs sont alors réinitialisés)

@@ -36,10 +36,12 @@ public record VoiceConfig(
         boolean effectEnabled,
         RadioEffect.Settings effect,
         RadioStatic.Settings radioStatic,
+        RadioClips.Settings radioClips,
         boolean beepsEnabled,
         List<SoundCue> openBeep,
         List<SoundCue> closeBeep,
         List<SoundCue> senderBeep,
+        List<SoundCue> senderEndBeep,
         String itemMaterial,
         Glint glint,
         boolean recipeEnabled,
@@ -68,8 +70,13 @@ public record VoiceConfig(
     public static final String DEFAULT_MOD_DISCONNECTED = "<gold>🎙</gold> <yellow>Ton mod vocal est bien là, mais il n'arrive pas"
             + " à se connecter au serveur vocal. Appuie sur <white>V</white> pour vérifier, ou préviens un admin.</yellow> <lien>";
 
-    /** Clic de l'émetteur par défaut (comme voix.yml) : un clic de bouton, discret et aigu. */
-    public static final List<SoundCue> DEFAULT_SENDER_CLICK = List.of(new SoundCue("minecraft:ui.button.click", 0.15f, 2.0f, 0));
+    /**
+     * Clic de l'émetteur quand il commence à parler (comme voix.yml) : un clic de bouton aigu, très discret (volume
+     * 0,06 depuis la 2.2.1 ; 0,15 avant, 8 dB plus fort).
+     */
+    public static final List<SoundCue> DEFAULT_SENDER_CLICK = List.of(new SoundCue("minecraft:ui.button.click", 0.06f, 2.0f, 0));
+    /** Clic de l'émetteur quand il a fini (bouton relâché, 2.2.1) : le même clic, un peu plus grave. */
+    public static final List<SoundCue> DEFAULT_SENDER_RELEASE_CLICK = List.of(new SoundCue("minecraft:ui.button.click", 0.06f, 1.6f, 0));
 
     /** Lueur (reflet enchanté) de l'objet radio. */
     public enum Glint { ALWAYS, WHEN_ON, NEVER }
@@ -137,12 +144,20 @@ public record VoiceConfig(
                 r.number("radio.effet.souffle", d.noise(), 0, 0.1),
                 r.number("radio.effet.gain", d.outputGain(), 0, 4)).sanitized();
 
-        RadioStatic.Settings noise = new RadioStatic.Settings(r.bool("radio.gresillement.actif", true),
-                r.integer("radio.gresillement.ouverture-ms", RadioStatic.Settings.DEFAULT.openMs(), 0, RadioStatic.MAX_OPEN_MS),
-                r.integer("radio.gresillement.fermeture-ms", RadioStatic.Settings.DEFAULT.closeMs(), 0, RadioStatic.MAX_CLOSE_MS),
-                r.number("radio.gresillement.volume", RadioStatic.Settings.DEFAULT.volume(), 0, 1));
+        // les sons d'un vrai talkie-walkie (2.2.1) ; l'ancien grésillement calculé (2.1.0) ne sert plus que si on
+        // coupe ces sons et qu'on le remet (ou en secours, si un fichier son manque : voir RadioClips)
+        RadioClips.Settings dc = RadioClips.Settings.DEFAULT;
+        RadioClips.Settings clips = new RadioClips.Settings(r.bool("radio.sons.actif", dc.enabled()),
+                style(r.string("radio.sons.debut", dc.start().yaml()), "radio.sons.debut", dc.start(), warn),
+                style(r.string("radio.sons.fin", dc.end().yaml()), "radio.sons.fin", dc.end(), warn),
+                r.number("radio.sons.volume", dc.volume(), 0, 1));
+        RadioStatic.Settings ds = RadioStatic.Settings.DEFAULT;
+        RadioStatic.Settings noise = new RadioStatic.Settings(r.bool("radio.gresillement.actif", ds.enabled()),
+                r.integer("radio.gresillement.ouverture-ms", ds.openMs(), 0, RadioStatic.MAX_OPEN_MS),
+                r.integer("radio.gresillement.fermeture-ms", ds.closeMs(), 0, RadioStatic.MAX_CLOSE_MS),
+                r.number("radio.gresillement.volume", ds.volume(), 0, 1));
 
-        // les anciens bips (sons du jeu) : désactivés par défaut depuis la 2.1.0, le grésillement les remplace
+        // les anciens bips (sons du jeu) : désactivés par défaut depuis la 2.1.0 (remplacés par les sons de la radio)
         boolean beeps = r.bool("radio.bips.actif", false);
         List<SoundCue> open = SoundCue.parseList(cfg == null ? null : cfg.getList("radio.bips.ouverture"),
                 "radio.bips.ouverture", warn);
@@ -151,6 +166,9 @@ public record VoiceConfig(
         // le petit clic de celui qui émet (avant la 2.1.0 : radio.bips.emetteur, qui n'est plus lu)
         List<SoundCue> sender = cfg == null || !cfg.contains("radio.clic-emetteur") ? DEFAULT_SENDER_CLICK
                 : SoundCue.parseList(cfg.getList("radio.clic-emetteur"), "radio.clic-emetteur", warn);
+        // et quand il a fini (2.2.1 ; un voix.yml plus ancien n'a pas cette clé : clic par défaut)
+        List<SoundCue> senderEnd = cfg == null || !cfg.contains("radio.clic-emetteur-fin") ? DEFAULT_SENDER_RELEASE_CLICK
+                : SoundCue.parseList(cfg.getList("radio.clic-emetteur-fin"), "radio.clic-emetteur-fin", warn);
 
         String material = r.string("radio.objet.materiau", "ECHO_SHARD").trim().toUpperCase(Locale.ROOT);
         if (material.isEmpty()) {
@@ -176,8 +194,8 @@ public record VoiceConfig(
         String missing = r.string("detection-mod.message-absent", DEFAULT_MOD_MISSING);
         String disconnected = r.string("detection-mod.message-deconnecte", DEFAULT_MOD_DISCONNECTED);
 
-        return new VoiceConfig(radio, defFreq, cross, range, ignore, offHand, endMs, presets, fx, effect, noise, beeps, open,
-                close, sender, material, glint, recipe, List.copyOf(shape), Map.copyOf(ingredients), spy, reminder,
+        return new VoiceConfig(radio, defFreq, cross, range, ignore, offHand, endMs, presets, fx, effect, noise, clips, beeps,
+                open, close, sender, senderEnd, material, glint, recipe, List.copyOf(shape), Map.copyOf(ingredients), spy, reminder,
                 modCheck, delay, link, missing, disconnected);
     }
 
@@ -231,6 +249,15 @@ public record VoiceConfig(
             out.add(new Preset(freq, name, icon.isEmpty() ? "PAPER" : icon));
         }
         return List.copyOf(out);
+    }
+
+    private static RadioClips.Style style(String raw, String path, RadioClips.Style def, Consumer<String> warn) {
+        RadioClips.Style s = RadioClips.Style.parse(raw);
+        if (s == null) {
+            warn.accept(path + " : « " + raw + " » inconnu (clic, bip ou aucun) → " + def.yaml());
+            return def;
+        }
+        return s;
     }
 
     private static Glint glint(String raw, Consumer<String> warn) {

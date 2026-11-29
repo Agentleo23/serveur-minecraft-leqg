@@ -36,12 +36,14 @@ final class VoiceAdminCommand extends Subcommand {
             case "info" -> info(sender);
             case "test", "bips" -> {
                 if (sender instanceof Player p) {
-                    boolean noise = module.testBeeps(p);
-                    module.msg().send(p, noise
-                            ? "<gray>Clic du bouton et « kshh » d'ouverture… puis « kshhhh » de fin dans une seconde."
-                            : "<gray>Clic du bouton" + (module.config().beepsEnabled() ? " et bips" : "")
-                            + " (le grésillement passe par le vocal : il faut le mod Simple Voice Chat connecté,"
-                            + " et le grésillement actif dans voix.yml).");
+                    boolean sounds = module.testBeeps(p);
+                    module.msg().send(p, sounds
+                            ? "<gray>Clic du bouton et son de début de la radio… puis, dans une seconde, le son de fin et"
+                            + " le clic du bouton relâché. Tes amis entendent les sons de début et de fin ; toi, seulement"
+                            + " les clics."
+                            : "<gray>Clics du bouton" + (module.config().beepsEnabled() ? " et bips" : "")
+                            + " (les sons de début et de fin passent par le vocal : il faut le mod Simple Voice Chat"
+                            + " connecté, et les sons actifs dans voix.yml).");
                 } else {
                     module.msg().send(sender, "<red>À lancer en jeu (les sons se jouent chez toi).");
                 }
@@ -174,12 +176,8 @@ final class VoiceAdminCommand extends Subcommand {
                 Msg.p("x", String.format(Locale.ROOT, "%.0f", st.maxDspMicros())),
                 Msg.p("j", st.radioDropped.sum()),
                 Msg.c("e2", Msg.mm(st.errors.sum() == 0 ? "<green>0" : "<red>" + st.errors.sum())));
-        RadioStatic.Settings noise = cfg.radioStatic();
-        msg.raw(sender, " <gray>Grésillement : <white><g></white> — trames envoyées <white><n></white>",
-                Msg.p("g", noise.opens() || noise.closes()
-                        ? "ouverture " + noise.openMs() + " ms, fin " + noise.closeMs() + " ms, volume " + VoiceConfig.fmt(noise.volume())
-                        : "désactivé"),
-                Msg.p("n", st.staticPacketsSent.sum()));
+        msg.raw(sender, " <gray>Sons de la radio : <white><g></white> — trames envoyées <white><n></white>",
+                Msg.p("g", RadioClips.describe(cfg)), Msg.p("n", st.staticPacketsSent.sum()));
         if (st.lastError() != null) {
             msg.raw(sender, " <red>Dernière erreur :</red> <gray><e>", Msg.p("e", st.lastError()));
         }

@@ -136,10 +136,12 @@ est allumé. Dans tous les cas, son nom dit où il en est : « Talkie-walkie **(
   fréquence 1. Des canaux tout prêts ont un nom : 1 « Canal commun », 2 « Bâtisseurs », 3 « Mineurs »,
   4 « Éclaireurs », 7 « Le QG », 42 « La Grande Question » et 99 « Urgence ».
 - Pour **parler** à la radio, tiens le talkie-walkie **allumé en main** (main principale ou main secondaire) et
-  parle normalement. Un petit clic discret te dit que tu passes à l'antenne.
-- Comme une vraie radio, ceux qui t'écoutent entendent un « kshh » bref juste avant ta voix, et le « kshhhh » de
-  fin (le souffle qui coupe) quand tu lâches ta touche pour parler : ils savent que c'est à eux. Ces bruits
-  arrivent avec la voix, par le vocal : leur volume se règle avec le curseur « Talkie-walkie » du mod (touche V).
+  parle normalement. Un tout petit clic te dit que tu passes à l'antenne, et un autre, un peu plus grave, quand tu
+  as fini (touche relâchée).
+- Comme un vrai talkie-walkie, ceux qui t'écoutent entendent un petit **déclic** juste avant ta voix, et un
+  « déclic… déclic » quand tu lâches ta touche pour parler : ils savent que c'est à eux. Ce sont de vrais sons de
+  talkie-walkie, enregistrés, et **discrets** (bien plus bas qu'une voix). Ils arrivent avec la voix, par le vocal :
+  leur volume se règle avec le curseur « Talkie-walkie » du mod (touche V), comme celui des voix de la radio.
 - Tu **entends** la radio si tu as un talkie-walkie **allumé** sur la même fréquence **sur toi** (inventaire,
   barre d'objets ou main secondaire), même à l'autre bout du monde, mais pas d'une dimension à l'autre (de la
   Surface au Nether, par exemple). Rangé dans un coffre, une boîte de shulker, le coffre de l'Ender ou un sac, il ne
