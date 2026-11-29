@@ -187,6 +187,8 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   les packs du serveur ; celui qui a dit « Non » doit réactiver les packs du serveur (Multijoueur → Modifier).
 - Paper 26.3 refuse `WorldCreator.ofNameAndKey("world_minijeux", leqg:minijeux)` (« Cannot create world with
   mismatched name and key identities ») : pour les mondes des mini-jeux, le nom et la clé doivent correspondre.
+- Mini-jeux : un joueur peut figurer dans deux parties ; seule `Presence.partieDe` (parties actives) fait foi.
+  `setAllowFlight(false)` après `setGameMode(SPECTATOR)` retire le vol des spectateurs (ils tombent dans l'arène).
 - Le tableau de droite donne à chaque joueur son propre scoreboard : les affichages vanilla `/scoreboard … setdisplay
   list|below_name` du scoreboard principal ne sont visibles que s'ils sont recopiés (voir la réparation P1).
 
@@ -200,6 +202,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (plus tard) — 2.2.0 construite : fondation (`leqg18/fondation`, B1-B12 OK) + Spleef
+  (`leqg18/spleef`). Le sceptique a trouvé un bug **critique** (deux parties en même temps : un joueur qui quittait la
+  1re puis rentrait en survie pendant le compte à rebours de la 2e perdait son inventaire de survie et pouvait mourir
+  en survie), réparé sur `leqg18/minijeux-r` (c155097 : `Presence`, `Partie.dansLArene`, `quitterLesParties`).
+  **Règle d'or du code de jeu** : ne jamais prendre « la première partie qui contient le joueur » ; quitter toutes
+  ses parties sur /survie, /qg quitter ou déconnexion ; vérifier `partie.dansLArene(p)` avant de toucher un joueur.
+  Deuxième sceptique en cours avant publication (rien n'est publié : le propriétaire est en 2.1.0).
 - **29/11/2026** — Le propriétaire lance la phase 2 (« continue pour les mini-jeux »). Numérotation décalée :
   **2.2.0 = fondation (coffre de survie, espaces, gardes, salon, cadre de jeu) + Spleef**, 2.3.0 TNT Run / Block
   Party / Parkour, 2.4.0 Build Battle, 2.5.0 BedWars, 2.6.0 Sky Wars / Cache-cache. Question Build Battle/BedWars
