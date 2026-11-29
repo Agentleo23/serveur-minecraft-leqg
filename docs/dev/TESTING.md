@@ -297,6 +297,69 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   talkie-walkie (« Talkie-walkie allumé — canal 7 (Le QG) ») ; au revoir en français à l'arrêt, puis « Bon retour au
   QG » après le redémarrage, un seul tableau.
 
+## Pack de ressources : le talkie-walkie en 3D
+
+`client/ressources/` contient les sources du pack de ressources LEQG et `dist/leqg-ressources.zip` le zip publié
+(fait pour être proposé par le serveur aux joueurs à la connexion). Le pack ne modifie qu'un objet de Minecraft, l'éclat d'écho :
+`assets/minecraft/items/echo_shard.json` choisit le modèle d'après le premier texte du composant
+`custom_model_data` (`leqg:talkie` → talkie éteint, `leqg:talkie_allume` → talkie allumé) et retombe sur le modèle
+vanilla `minecraft:item/echo_shard` pour tout le reste. Un joueur qui refuse le pack voit donc l'éclat d'écho normal.
+Détails (fichiers, modifier le dessin) : `client/README.md`.
+
+**Reconstruire et tester hors jeu**
+```bash
+python3 tools/ressources/dessiner_talkie.py      # textures, modèles 3D et pack.png (Pillow) dans client/ressources/
+python3 tools/ressources/dessiner_talkie.py --apercu /tmp/apercu.png   # planche agrandie : textures et vues de face
+python3 scripts/build-ressources.py              # vérifie les sources, écrit dist/leqg-ressources.zip, affiche taille et SHA-1
+python3 -m unittest scripts/tests/test_ressources.py -v
+# en plus, comparaison avec le vrai jeu (format des packs, modèle vanilla de l'éclat d'écho) :
+LEQG_CLIENT_JAR=<client>/mc/versions/fabric-26.3-0.20.1/fabric-26.3-0.20.1.jar python3 -m unittest scripts/tests/test_ressources.py -v
+```
+- Le zip est reproductible : mêmes sources → même SHA-1 (entrées triées, date et droits fixes, fichiers stockés sans
+  compression). À chaque changement de `client/ressources/`, le reconstruire et le commiter : `test_zip_publie_a_jour`
+  échoue sinon. Le SHA-1 change alors aussi : c'est celui que le serveur annonce aux joueurs (le jeu refuse un pack
+  dont le SHA-1 ne correspond pas).
+- `build-ressources.py` refuse d'écrire le zip si un JSON est invalide, si un modèle ou une texture cités manquent,
+  si le format du pack n'inclut pas celui de 26.3 ou si le repli de l'éclat d'écho n'est plus le modèle vanilla.
+- Vérifié dans le jeu 26.3 lui-même (classes du client, lisibles avec `javap`) : packs de ressources au format 97.1
+  (`version.json` : `resource_major` 97, `resource_minor` 1) ; `pack.mcmeta` avec `min_format` et `max_format` (un
+  entier = toute la version majeure ; `supported_formats` est refusé au-delà du format 64) ; éléments des modèles :
+  `from`/`to` entre -16 et 32, rotation `axis` + `angle` (n'importe quel angle) ou `x`/`y`/`z`, `light_emission`
+  de 0 à 15, `shade_direction_override` (il n'y a plus de `shade`) ; affichages `thirdperson_righthand`/`lefthand`,
+  `firstperson_righthand`/`lefthand`, `head`, `gui`, `ground`, `fixed`, `on_shelf` (le jeu met lui-même en miroir
+  les réglages « main gauche » : ils ont les mêmes valeurs que la main droite) ; propriété `select`
+  `minecraft:custom_model_data` avec `index` (défaut 0) qui compare des textes.
+
+**Vérifier avec le vrai client** (installation : section précédente)
+1. Servir le zip : `python3 -m http.server 25771 --bind 127.0.0.1 --directory <dossier du zip>`.
+2. Dans le `server.properties` du serveur de test : `resource-pack=http\://127.0.0.1\:25771/leqg-ressources.zip`,
+   `resource-pack-sha1=<SHA-1 affiché par build-ressources.py>`, `require-resource-pack=false`, `online-mode=false`.
+3. À la connexion, le jeu demande « Ce serveur recommande l'utilisation d'un pack de ressources personnalisé.
+   Voulez-vous le télécharger et l'installer automagiquement ? » : cliquer sur **Oui** (`xdotool mousemove X Y click 1`
+   sur le bouton ; le choix est ensuite retenu pour ce serveur dans `servers.dat`). Pour revoir la question, effacer
+   `servers.dat` et le dossier `downloads/` du client.
+4. Donner les objets (console ou RCON) :
+   ```
+   give LEQGTest minecraft:echo_shard[minecraft:custom_model_data={strings:["leqg:talkie"]}]
+   give LEQGTest minecraft:echo_shard[minecraft:custom_model_data={strings:["leqg:talkie_allume"]}]
+   give LEQGTest minecraft:echo_shard[minecraft:custom_model_data={strings:["leqg:talkie_allume"]},minecraft:enchantment_glint_override=true]
+   give LEQGTest minecraft:echo_shard
+   ```
+   (`item replace entity LEQGTest weapon.offhand with …` pour la main gauche ; au sol : `summon minecraft:item … {Item:{id:"minecraft:echo_shard",count:1,components:{"minecraft:custom_model_data":{strings:["leqg:talkie"]}}}}` ;
+   dans un cadre : `summon minecraft:item_frame … {Facing:2b,Item:{…}}`.)
+5. Regarder chaque vue : barre d'objets et inventaire (E), main droite, main gauche, troisième personne (F5, deux
+   fois pour se voir de face), au sol, dans un cadre, sur une étagère, la nuit (l'écran et le voyant du talkie allumé
+   brillent : `light_emission`). L'éclat d'écho sans `custom_model_data` doit rester celui de Minecraft.
+6. Journal du client (`mc/logs/latest.log`) : « Reloading ResourceManager: … server/… » et aucune erreur de modèle
+   ou de texture (`Unable to load`, `Missing`, `Couldn't`, exception). Au premier téléchargement, « Existing file
+   …/downloads/… not found or had mismatched hash » est normal (le pack n'était pas encore en cache).
+
+Pour régler les positions (dans la main, au sol, dans un cadre…) sans reconstruire à chaque fois : un pack local
+dans `<mc>/resourcepacks/<nom>/`, activé dans `options.txt` (`resourcePacks:["vanilla","file/<nom>"]`), se recharge
+en jeu avec F3+T. Le pack du serveur passe par-dessus les packs locaux : mettre les variantes à comparer sur un autre
+objet (par exemple l'éclat d'améthyste, avec `custom_model_data` "v1", "v2"…) pour les voir côte à côte dans la
+barre d'objets, puis reporter les valeurs choisies dans `AFFICHAGE` (`tools/ressources/dessiner_talkie.py`).
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

@@ -1,0 +1,722 @@
+{
+  "textures": {
+    "talkie": "leqg:item/talkie_walkie_allume",
+    "particle": "leqg:item/talkie_walkie_allume"
+  },
+  "gui_light": "front",
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [80, 180, 0],
+      "translation": [0, 3, 2.5],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [80, 180, 0],
+      "translation": [0, 3, 2.5],
+      "scale": [0.45, 0.45, 0.45]
+    },
+    "firstperson_righthand": {
+      "rotation": [0, -20, 0],
+      "translation": [1, 3.5, -1],
+      "scale": [0.42, 0.42, 0.42]
+    },
+    "firstperson_lefthand": {
+      "rotation": [0, -20, 0],
+      "translation": [1, 3.5, -1],
+      "scale": [0.42, 0.42, 0.42]
+    },
+    "head": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 11, 0],
+      "scale": [0.6, 0.6, 0.6]
+    },
+    "gui": {
+      "rotation": [0, 15, 0],
+      "translation": [0, -0.5, 0],
+      "scale": [1, 1, 1]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 3, 0],
+      "scale": [0.5, 0.5, 0.5]
+    },
+    "fixed": {
+      "rotation": [0, 180, 0],
+      "translation": [0, 0, -1.5],
+      "scale": [1, 1, 1]
+    },
+    "on_shelf": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 0, 0],
+      "scale": [0.8, 0.8, 0.8]
+    }
+  },
+  "elements": [
+    {
+      "name": "boitier_large",
+      "from": [4.5, 1.5, 7],
+      "to": [11.5, 11.5, 9],
+      "faces": {
+        "west": {
+          "uv": [6, 0, 8, 10],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [8, 0, 6, 10],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "boitier_haut",
+      "from": [5, 1, 7],
+      "to": [11, 12, 9],
+      "faces": {
+        "up": {
+          "uv": [0, 12.25, 6, 14.25],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "boitier_profond",
+      "from": [5, 1.5, 6.5],
+      "to": [11, 11.5, 9.5],
+      "faces": {
+        "south": {
+          "uv": [0, 0, 6, 10],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "grille",
+      "from": [5.75, 7.75, 9.5],
+      "to": [10.25, 10.75, 9.75],
+      "faces": {
+        "south": {
+          "uv": [8, 6.75, 12.5, 9.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [15.25, 10, 16, 10.75],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [15.25, 10, 16, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [15.25, 10, 16, 10.75],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [15.25, 10, 16, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "ecran",
+      "from": [5.75, 4.5, 9.5],
+      "to": [10.25, 6.75, 9.625],
+      "faces": {
+        "south": {
+          "uv": [0, 10, 4.5, 12.25],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "touche_00",
+      "from": [6, 3.25, 9.5],
+      "to": [7, 4, 9.75],
+      "faces": {
+        "south": {
+          "uv": [4.5, 10, 5.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_01",
+      "from": [7.5, 3.25, 9.5],
+      "to": [8.5, 4, 9.75],
+      "faces": {
+        "south": {
+          "uv": [4.5, 10, 5.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_02",
+      "from": [9, 3.25, 9.5],
+      "to": [10, 4, 9.75],
+      "faces": {
+        "south": {
+          "uv": [4.5, 10, 5.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_10",
+      "from": [6, 2.25, 9.5],
+      "to": [7, 3, 9.75],
+      "faces": {
+        "south": {
+          "uv": [4.5, 10, 5.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_11",
+      "from": [7.5, 2.25, 9.5],
+      "to": [8.5, 3, 9.75],
+      "faces": {
+        "south": {
+          "uv": [4.5, 10, 5.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_12",
+      "from": [9, 2.25, 9.5],
+      "to": [10, 3, 9.75],
+      "faces": {
+        "south": {
+          "uv": [4.5, 10, 5.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "bouton_appel",
+      "from": [4.25, 6, 7.25],
+      "to": [4.5, 9, 8.75],
+      "faces": {
+        "west": {
+          "uv": [13.5, 6, 15, 9],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_laterale_1",
+      "from": [4.25, 4.75, 7.5],
+      "to": [4.5, 5.5, 8.5],
+      "faces": {
+        "west": {
+          "uv": [7, 12.25, 8, 13],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "touche_laterale_2",
+      "from": [4.25, 3.75, 7.5],
+      "to": [4.5, 4.5, 8.5],
+      "faces": {
+        "west": {
+          "uv": [7, 12.25, 8, 13],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "cache_prise",
+      "from": [11.5, 8, 7.5],
+      "to": [11.75, 10, 8.5],
+      "faces": {
+        "east": {
+          "uv": [6, 12.25, 7, 14.25],
+          "texture": "#talkie"
+        },
+        "north": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "antenne_pied",
+      "from": [5.25, 12, 7.25],
+      "to": [6.75, 13, 8.75],
+      "faces": {
+        "north": {
+          "uv": [8.75, 10, 10.25, 11],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [8.75, 10, 10.25, 11],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [8.75, 10, 10.25, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [8.75, 10, 10.25, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "antenne",
+      "from": [5.5, 13, 7.5],
+      "to": [6.5, 15.5, 8.5],
+      "faces": {
+        "north": {
+          "uv": [15, 6, 16, 8.5],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [15, 6, 16, 8.5],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [15, 6, 16, 8.5],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [15, 6, 16, 8.5],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "antenne_bout",
+      "from": [5.375, 15.5, 7.375],
+      "to": [6.625, 16, 8.625],
+      "faces": {
+        "north": {
+          "uv": [10.25, 10, 11.5, 10.5],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [10.25, 10, 11.5, 10.5],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [10.25, 10, 11.5, 10.5],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [10.25, 10, 11.5, 10.5],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [11.5, 10, 12.75, 11.25],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "voyant",
+      "from": [7.25, 12, 7.625],
+      "to": [8, 12.375, 8.375],
+      "faces": {
+        "north": {
+          "uv": [12.75, 10, 13.5, 10.75],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [12.75, 10, 13.5, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [12.75, 10, 13.5, 10.75],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [12.75, 10, 13.5, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [12.75, 10, 13.5, 10.75],
+          "texture": "#talkie"
+        }
+      },
+      "light_emission": 15
+    },
+    {
+      "name": "molette",
+      "from": [8.75, 12, 7.125],
+      "to": [10.5, 12.75, 8.875],
+      "faces": {
+        "north": {
+          "uv": [5.5, 10, 7.25, 10.75],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [5.5, 10, 7.25, 10.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [5.5, 10, 7.25, 10.75],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [5.5, 10, 7.25, 10.75],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [14.5, 10, 15.25, 10.75],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "molette_chapeau",
+      "from": [8.875, 12.75, 7.25],
+      "to": [10.375, 13.25, 8.75],
+      "faces": {
+        "north": {
+          "uv": [4.5, 10.75, 6, 11.25],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [4.5, 10.75, 6, 11.25],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [4.5, 10.75, 6, 11.25],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [4.5, 10.75, 6, 11.25],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [7.25, 10, 8.75, 11.5],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "batterie",
+      "from": [5.25, 1.75, 6.25],
+      "to": [10.75, 8.5, 6.5],
+      "faces": {
+        "north": {
+          "uv": [8, 0, 13.5, 6.75],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "clip",
+      "from": [6.75, 4, 5.75],
+      "to": [9.25, 10, 6],
+      "faces": {
+        "north": {
+          "uv": [13.5, 0, 16, 6],
+          "texture": "#talkie"
+        },
+        "south": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    },
+    {
+      "name": "clip_charniere",
+      "from": [6.75, 9.25, 6],
+      "to": [9.25, 10.25, 6.5],
+      "faces": {
+        "north": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "west": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "east": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "up": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        },
+        "down": {
+          "uv": [13.5, 10, 14.5, 11],
+          "texture": "#talkie"
+        }
+      }
+    }
+  ]
+}

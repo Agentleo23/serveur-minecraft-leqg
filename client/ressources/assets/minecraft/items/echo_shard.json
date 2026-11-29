@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:custom_model_data",
+    "index": 0,
+    "cases": [
+      {
+        "when": "leqg:talkie",
+        "model": {
+          "type": "minecraft:model",
+          "model": "leqg:item/talkie_walkie"
+        }
+      },
+      {
+        "when": "leqg:talkie_allume",
+        "model": {
+          "type": "minecraft:model",
+          "model": "leqg:item/talkie_walkie_allume"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "minecraft:item/echo_shard"
+    }
+  }
+}

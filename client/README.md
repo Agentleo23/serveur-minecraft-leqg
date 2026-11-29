@@ -19,3 +19,27 @@ Fabric API).
   (`MODRINTH_PROJECTS` dans `server/leqg.env`) pour qu'elles restent compatibles.
 - `server.address` (facultatif) : ajoute le serveur dans la liste Multijoueur de l'instance (fichier `servers.dat`).
   L'adresse devient alors visible dans le dépôt public.
+
+## `ressources/` — le pack de ressources LEQG (talkie-walkie en 3D)
+
+Ce pack est fait pour être proposé par le serveur aux joueurs à la connexion (`dist/leqg-ressources.zip`, construit
+depuis ce dossier). Il ne change qu'un objet : l'éclat d'écho. Un éclat d'écho qui porte le texte `leqg:talkie` (talkie éteint) ou
+`leqg:talkie_allume` (talkie allumé) en premier dans son composant `custom_model_data` devient un vrai talkie-walkie
+en 3D (antenne, voyant, bouton rotatif, grille de haut-parleur, écran, touches, bouton d'appel, batterie et clip) ;
+tous les autres éclats d'écho gardent le modèle de Minecraft. Un joueur qui refuse le pack voit l'éclat d'écho normal.
+
+| Fichier | Fait comment |
+|---|---|
+| `pack.mcmeta` | À la main : description et format (97 = Minecraft 26.3). |
+| `assets/minecraft/items/echo_shard.json` | À la main : choix du modèle d'après `custom_model_data`, repli sur le modèle vanilla. |
+| `assets/leqg/models/item/talkie_walkie*.json` | Générés par `tools/ressources/dessiner_talkie.py` (blocs du modèle et positions d'affichage). |
+| `assets/leqg/textures/item/talkie_walkie*.png` | Générés par le même script (64×64, dessinés pixel par pixel en Python). |
+| `pack.png` | Généré par le même script : le talkie allumé sur le ciel de l'icône du serveur. |
+
+Modifier le dessin, le modèle ou les positions (`AFFICHAGE`) : changer `tools/ressources/dessiner_talkie.py`, puis
+```
+python3 tools/ressources/dessiner_talkie.py      # réécrit les fichiers générés (Pillow nécessaire)
+python3 scripts/build-ressources.py              # reconstruit dist/leqg-ressources.zip et affiche son SHA-1
+```
+et commiter les deux. Le zip est reproductible (même contenu → même SHA-1) ; un nouveau SHA-1 doit être annoncé par
+le serveur, sinon le jeu refuse le pack. Vérifier en jeu : `docs/dev/TESTING.md`, « Pack de ressources ».
