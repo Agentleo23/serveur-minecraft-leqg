@@ -65,6 +65,12 @@ Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Le
 - Juste après ta connexion, le chat affiche deux lignes de **transparence** : le vocal de proximité est actif, le
   staff peut écouter le vocal et lire le chat pour la modération, **le vocal n'est jamais enregistré** et le chat
   écrit reste dans le journal du serveur ; puis un rappel sur le chat de proximité.
+- La première fois, Minecraft te pose une question : « Ce serveur recommande l'utilisation d'un pack de ressources
+  personnalisé. Voulez-vous le télécharger et l'installer automagiquement ? », avec en dessous « Le pack LEQG
+  ajoute le vrai talkie-walkie en 3D. ». Réponds **Oui** (conseillé : c'est tout petit, moins de 40 Ko, et ton
+  talkie-walkie devient un vrai poste radio en 3D). **Non** marche aussi : le talkie-walkie ressemble alors à un
+  éclat d'écho, et il fonctionne pareil. Minecraft retient ta réponse pour ce serveur (pour changer d'avis : § 5,
+  « Le pack de ressources »).
 - Quelques secondes plus tard, le serveur t'accueille : « Bienvenue au QG ! » la toute première fois, avec deux
   lignes d'aide, puis « Bon retour au QG » les fois suivantes.
 - Les autres voient ton arrivée (« … rejoint le QG. », ou « Première venue au QG pour … » la première fois) et ton
@@ -113,12 +119,20 @@ est aussi dans le livre de recettes, onglet Équipement, dès ta première conne
 | Bâton (l'antenne) |
 | Planche, n'importe quel bois (le boîtier) |
 
+Avec le pack LEQG (§ 2), c'est un vrai poste en 3D : antenne, haut-parleur, touches, et un **écran qui s'allume**
+(« LEQG ») avec un voyant vert quand il est allumé. Sans le pack, il a l'air d'un éclat d'écho qui brille quand il
+est allumé. Dans tous les cas, son nom dit où il en est : « Talkie-walkie **(éteint)** » ou « Talkie-walkie
+**(allumé)** · canal 7 » (il s'affiche au-dessus de ta barre d'objets quand tu le prends en main).
+
 - **Clic droit** (talkie-walkie en main) : allumer / éteindre.
 - **Accroupi + clic droit** : choisir la **fréquence**, de 1 à 99. Un talkie-walkie tout neuf est sur la
   fréquence 1. Des canaux tout prêts ont un nom : 1 « Canal commun », 2 « Bâtisseurs », 3 « Mineurs »,
   4 « Éclaireurs », 7 « Le QG », 42 « La Grande Question » et 99 « Urgence ».
 - Pour **parler** à la radio, tiens le talkie-walkie **allumé en main** (main principale ou main secondaire) et
-  parle normalement.
+  parle normalement. Un petit clic discret te dit que tu passes à l'antenne.
+- Comme une vraie radio, ceux qui t'écoutent entendent un « kshh » bref juste avant ta voix, et le « kshhhh » de
+  fin (le souffle qui coupe) quand tu lâches ta touche pour parler : ils savent que c'est à eux. Ces bruits
+  arrivent avec la voix, par le vocal : leur volume se règle avec le curseur « Talkie-walkie » du mod (touche V).
 - Tu **entends** la radio si tu as un talkie-walkie **allumé** sur la même fréquence **sur toi** (inventaire,
   barre d'objets ou main secondaire), même à l'autre bout du monde, mais pas d'une dimension à l'autre (de la
   Surface au Nether, par exemple). Rangé dans un coffre, une boîte de shulker, le coffre de l'Ender ou un sac, il ne
@@ -140,13 +154,13 @@ rien à installer chez toi.
 Le **Nether** et l'**End** sont ouverts dès le début, comme dans Minecraft : construis un portail quand tu veux.
 Leur terrain est celui de Minecraft, et l'End a toujours son dragon.
 
-**Le pack de ressources (facultatif).** Si l'admin l'a activé, Minecraft te demande en arrivant : « Ce serveur
-recommande l'utilisation d'un pack de ressources personnalisé. Voulez-vous le télécharger et l'installer
-automagiquement ? ». C'est le pack de Dungeons and Taverns (22 Mo, téléchargés une seule fois) : avec lui, les
-clés des donjons ont leur propre dessin, et une partie des noms de Dungeons and Taverns s'affichent en français.
-Réponds **Oui** ou **Non** : les deux marchent. Pour changer d'avis plus tard : **Multijoueur** → sélectionne
-**LEQG** → **Modifier** → **Packs de ressources** (clique dessus pour choisir **Activés**, **Désactivés** ou
-**Demander**) → **Terminé**.
+**Le pack de ressources.** Le serveur te propose le pack LEQG (le talkie-walkie en 3D, § 2 et § 4). Si l'admin l'a
+aussi activé, il te propose en plus celui de Dungeons and Taverns (22 Mo, téléchargés une seule fois) : avec lui,
+les clés des donjons ont leur propre dessin, et une partie des noms de Dungeons and Taverns s'affichent en
+français. Dans ce cas, Minecraft ne pose la question qu'**une fois** (sans le texte sur le talkie-walkie), et ta
+réponse vaut pour les deux packs : **Oui**, tu as les deux ; **Non**, aucun des deux. Les deux réponses marchent.
+Pour changer d'avis plus tard : **Multijoueur** → sélectionne **LEQG** → **Modifier** → **Packs de ressources**
+(clique dessus pour choisir **Activés**, **Désactivés** ou **Demander**) → **Terminé**, puis reconnecte-toi.
 
 Bon à savoir :
 - Même avec ce pack, certains noms restent en anglais, par exemple des progrès de Dungeons and Taverns annoncés dans

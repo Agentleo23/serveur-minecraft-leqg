@@ -309,6 +309,11 @@ En arrivant, chacun voit alors « Ce serveur recommande l'utilisation d'un pack 
 **Oui** le télécharge (22 Mo, une seule fois), **Non** marche aussi. Au démarrage, la console écrit
 `resource-pack-id missing, using default of …` : c'est normal.
 
+Le pack de ressources **LEQG** (le talkie-walkie en 3D, moins de 40 Ko), lui, ne se règle pas ici : le plugin LEQG
+le propose tout seul à chaque joueur (`plugins/LEQG/config.yml`, `pack-de-ressources`), en plus de celui de
+Dungeons and Taverns. Avec les deux, Minecraft ne pose qu'une question (celle de Dungeons and Taverns) et la
+réponse vaut pour les deux packs.
+
 ---
 
 ## 8. Récapitulatif avant le grand démarrage
@@ -483,8 +488,9 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
 - Le vocal de proximité porte à 25 blocs (4 en chuchotant). Pour se parler de plus loin, le **talkie-walkie** se
   fabrique dès les premières minutes : un bâton posé au-dessus d'une planche de n'importe quel bois, dans
   l'inventaire ou à l'établi (`/radio` pour l'aide).
-- Si tu as activé le pack de ressources de Dungeons and Taverns (§ 7), Minecraft propose de le télécharger :
-  **Oui** ou **Non**, les deux marchent.
+- Minecraft propose le pack de ressources LEQG (« Le pack LEQG ajoute le vrai talkie-walkie en 3D. ») : **Oui**
+  (conseillé) ou **Non**, les deux marchent. Si tu as aussi activé celui de Dungeons and Taverns (§ 7), il n'y a
+  qu'une question, et la réponse vaut pour les deux packs.
 - Avant la première soirée, lis le [guide de l'admin](ADMIN.md) (10 minutes) : la modération du chat et du vocal,
   et les commandes utiles.
 
@@ -533,6 +539,41 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
+
+### Passer de la 2.0.1 à la 2.1.0 (talkie-walkie en 3D, vrais bruits de radio)
+
+Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre à
+envoyer**. Le pack de ressources du talkie-walkie en 3D n'est pas sur ton serveur : LEQG donne à chaque joueur son
+adresse sur GitHub, et c'est son jeu qui le télécharge (moins de 40 Ko). Ne touche pas non plus à
+`server.properties` : si tu as mis le pack de Dungeons and Taverns (§ 7), il reste, et les deux packs marchent
+ensemble.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] config.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
+  est gardée dans plugins/LEQG/anciens/config-….yml.` : c'est le réglage du pack de ressources. La même ligne pour
+  `voix.yml` (les bruits de radio) et pour `survie.yml` (l'accueil parle du talkie-walkie en 3D) ;
+- `[LEQG] LEQG 2.1.0 prêt (édition Survie) — modules actifs : survie, chat, voice.`
+
+Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec dans la partie « Module voice » les lignes
+`✔ Pack de ressources LEQG proposé à la connexion (facultatif) — celui de cette version : https://github.com/…`
+et `ℹ Grésillement de la radio : « kshh » 80 ms à l'ouverture, « kshhhh » 200 ms à la fin, volume 0.35`.
+
+Ce que tes amis voient à leur prochaine connexion :
+- la question « Ce serveur recommande l'utilisation d'un pack de ressources personnalisé… » avec « Le pack LEQG
+  ajoute le vrai talkie-walkie en 3D. » : **Oui** (conseillé) ; **Non** marche aussi (le talkie-walkie garde l'air
+  d'un éclat d'écho) ;
+- si tu as mis le pack de Dungeons and Taverns, ceux qui y avaient déjà répondu **Oui** reçoivent le pack LEQG sans
+  question ; ceux qui avaient répondu **Non** ne le reçoivent pas : pour l'avoir, **Multijoueur** → sélectionner
+  LEQG → **Modifier** → **Packs de ressources : Activés** → **Terminé**, puis se reconnecter ;
+- leurs talkie-walkies déjà fabriqués prennent l'apparence 3D tout seuls (même canal, même état), et le nom dit
+  « (allumé) » ou « (éteint) » ;
+- à la radio, plus de « bip » : un « kshh » juste avant la voix et un « kshhhh » quand celui qui parle lâche sa
+  touche, comme un vrai talkie-walkie. `leqg voix test` (en jeu) te les fait entendre.
+
+Si tu avais modifié `config.yml`, `voix.yml` ou `survie.yml`, LEQG n'y touche pas (⚠ « … version plus récente » dans
+`leqg diag`) : pour prendre la nouvelle version, supprime ce fichier dans `plugins/LEQG`, tape `leqg reload`, et
+refais tes changements dedans. Sans la nouvelle version de `config.yml`, le pack est quand même proposé (avec les
+réglages par défaut de cette version).
 
 ### Passer de la 2.0.0 à la 2.0.1 (vocal à 25 blocs, talkie-walkie tout simple, nuit pour tout le monde)
 

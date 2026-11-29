@@ -10,6 +10,7 @@
 | `robustesse-crash.sh <dossier> <port> <port-rcon> <jar> [n=5]` | Boucle « démarrer → modifier l'état en continu (mute / unmute d'un joueur déjà venu, « Fantome », qu'un bot fait passer au premier tour) → `kill -9` au hasard » (n fois) puis vérifie que `data.yml` et `data.yml.bak` restent lisibles (version, joueurs, muets, modules) et que l'état se recharge. |
 | `robustesse-config.py <dossier>/plugins/LEQG <sauver\|syntaxe\|types\|supprimer\|restaurer>` | Abîme volontairement les 4 fichiers YAML (config.yml, survie.yml, chat.yml, voix.yml : erreur de syntaxe, mauvais types / hors limites, suppression) pour vérifier les avertissements et les valeurs par défaut. |
 | `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
+| `gresillement-wav.py <voix.wav> [phrases=1]` | Le grésillement de la radio dans le son écrit par le vrai client (WAV d'OpenAL Soft, voir « Avec un vrai client ») : pour chaque phrase reçue par le talkie-walkie, durée, niveau et décroissance du « kshh » juste avant et du « kshhhh » juste après (numpy). |
 | `recettes-conflits.py [--voix <voix.yml>] <source>...` | Vérifie qu'**aucune autre recette de l'établi** ne se fabrique avec la grille du talkie-walkie (celle de `voix.yml`, par défaut celle du plugin) : recettes et tags d'objets lus dans le jar du serveur et dans les datapacks (voir « Recettes » plus bas). Code 0 : aucun conflit ; 1 : conflit ou recette à vérifier à la main ; 2 : rien lu. Il faut PyYAML. |
 | `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
 
@@ -92,6 +93,21 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
   - `voice-e2e.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : vrai vocal (voir
     l'astuce 5).
   - `voice-persist.js <port>` : après un redémarrage, le talkie-walkie garde son état (`/radio info`).
+  - `voice-gresillement.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : le
+    grésillement de la radio (2.1.0), avec 3 faux clients vocaux sur le canal 7 (Emetteur en main, Ecoutant à
+    200 blocs, Voisin à 3 blocs). Vérifié : sur le canal radio de l'émetteur, 4 trames de « kshh » juste avant la
+    première trame de voix, 10 trames de « kshhhh » juste après la dernière, puis le paquet vide de fin de flux, avec
+    des numéros de séquence qui se suivent, que la phrase finisse par le paquet vide d'un bouton relâché ou par
+    350 ms de silence ; décodés (`OpusTool stats`) : 3 840 et 9 600 échantillons (80 et 200 ms), « kshhhh » vers
+    −22 dBFS puis −58 dBFS sur la dernière trame, ≈ 92 % de l'énergie dans 300–3 400 Hz, aucun écrêtage, la voix
+    intacte ; rien chez le Voisin (« ignorer-si-proche »), rien quand la radio de l'émetteur ou de l'auditeur est
+    éteinte ; le clic discret chez l'émetteur, plus de bips « ding » ; `leqg voix test` (op) : « kshh » puis
+    « kshhhh » chez lui seul, sur un canal à part ; `leqg voix info` et `leqg diag voice` décrivent le réglage.
+    39 vérifications.
+  - `radio-ancien-poste.js <port> <rcon> donner|verifier` : un talkie-walkie fait avant la 2.1.0 (`donner`, serveur
+    en 2.0.1 : éclat d'écho sans `custom_model_data`) prend son modèle 3D à la connexion en 2.1.0 (`verifier` :
+    `leqg:talkie`, même canal, puis `leqg:talkie_allume` et le nom « (allumé) » une fois allumé ; un bot n'a pas le
+    pack, donc la lueur reste).
   - `voice-portee.js <port> <rcon> <tone.opus> [voix=25] [chuchotement=4]` + `svc-client.js` : la portée du vocal
     du pack (serveur lancé avec `--prod`). Six faux clients vocaux sur une plate-forme de verre (même hauteur,
     distances exactes) : le Parleur, talkie-walkie allumé en main (canal 7), et cinq auditeurs à C − 1, C + 1, V − 1,
@@ -242,6 +258,14 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   `ConfigUpdatesTest` (versions publiées : chat.yml, config.yml, voix.yml d'avant le suivi, survie.yml et voix.yml
   de la 2.0.0 ; la vraie mise à jour 2.0.0 → 2.0.1 de voix.yml et survie.yml, avec et sans fichier de suivi, sur les
   copies de `plugin/src/test/resources/publies/2.0.0/`).
+- **Mise à jour 2.0.1 → 2.1.0 (guide § 14)** : `ConfigUpdatesTest` fait la vraie mise à jour de config.yml,
+  voix.yml et survie.yml de la 2.0.1 (copies dans `plugin/src/test/resources/publies/2.0.1/`, empreintes dans
+  `PublishedConfigs`), avec et sans fichier de suivi. En jeu : `start-test-server.sh … <LEQG.jar du pack 2.0.1>
+  --fresh --prod` (`git show 4112350:dist/leqg-server-pack.zip`), `radio-ancien-poste.js … donner`, arrêt, puis
+  redémarrage avec le jar 2.1.0 (sans `--fresh`) : la console écrit « config.yml mis à jour avec la nouvelle version
+  du plugin… » et la même ligne pour survie.yml et voix.yml, les trois anciennes versions sont dans
+  `plugins/LEQG/anciens/`, « LEQG 2.1.0 prêt », `leqg diag config` « Tout est en ordre ✔ » ; puis
+  `radio-ancien-poste.js … verifier` (5/5) et `voice-gresillement.js` (39/39) sur ce serveur mis à jour.
 - **Mise à jour 2.0.0 → 2.0.1 (comme sur Minestrator, guide § 14)** : un dossier où l'on décompresse le pack 2.0.0
   (`git show aef9b1f:dist/leqg-server-pack.zip`), les trois datapacks dans `world/datapacks/`, puis
   `start-test-server.sh <dossier> … <copie du LEQG.jar 2.0.0> --prod` (sans `--fresh` ; le jar passé en argument
@@ -386,6 +410,16 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   (2.0.1, portée 25 / 4), deux fois, mêmes chiffres : repère −19,2 dBFS ; voix normale à 10 blocs −22,9 dBFS, à
   24 blocs (V − 1) −46,5 dBFS (faible, mais là), à 25,5 blocs (V + 0,5) silence complet ; chuchotement à 3 blocs
   (C − 1) −30,5 dBFS, à 5 blocs (C + 1) silence complet.
+- **Entendre le grésillement de la radio** (2.1.0), même installation (WAV) : le joueur du vrai client a un
+  talkie-walkie allumé sur le canal 1 ; `node voice-gresillement-client.js <port> <rcon> <tone.opus>` (le bot
+  Parleur, talkie-walkie allumé en main sur le canal 1, à 60 blocs, dit trois phrases d'1 s finies par un bouton
+  relâché), arrêt du client, puis `python3 -I tools/dev/gresillement-wav.py <dossier>/voix.wav 2`. Attention : le jeu
+  rouvre le WAV depuis le début à chaque démarrage de son moteur de son, et le chargement d'un pack de ressources le
+  redémarre : seules les dernières secondes du fichier viennent sûrement du vocal (la première phrase y était
+  recouverte). Vérifié le 29/11/2026 (2.1.0, client 26.3 + Simple Voice Chat 2.6.27) : deux phrases trouvées, chacune
+  avec un « kshh » de 90 à 100 ms juste avant la voix (crête −18 à −22 dBFS) et un « kshhhh » de 170 ms juste après,
+  de −25 à −56 dBFS (tranches de 10 ms : −29 −25 −27 −27 −28 −30 −34 −36 −38 −40 −42 −46 −48 −52 −54 −55),
+  voix à −13 dBFS ; aucun trou entre le bruit et la voix.
 - Clics dans les menus (1280 × 720, `guiScale:2`) : inventaire sans le livre de recettes : grille 2 × 2 aux points
   (676, 246), (712, 246), (676, 282), (712, 282), résultat (788, 266), barre d'objets (496 + 36 × n, 494), bouton du
   livre (692, 334) ; livre ouvert, tout l'inventaire se décale de +154 px en x. Établi avec le livre ouvert (il garde
@@ -396,8 +430,9 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
 
 ## Pack de ressources : le talkie-walkie en 3D
 
-`client/ressources/` contient les sources du pack de ressources LEQG et `dist/leqg-ressources.zip` le zip publié
-(fait pour être proposé par le serveur aux joueurs à la connexion). Le pack ne modifie qu'un objet de Minecraft, l'éclat d'écho :
+`client/ressources/` contient les sources du pack de ressources LEQG et `dist/ressources/leqg-ressources-<SHA-1>.zip`
+le zip publié (son nom porte les 12 premiers caractères de son SHA-1), que le plugin propose aux joueurs à la
+connexion. Le pack ne modifie qu'un objet de Minecraft, l'éclat d'écho :
 `assets/minecraft/items/echo_shard.json` choisit le modèle d'après le premier texte du composant
 `custom_model_data` (`leqg:talkie` → talkie éteint, `leqg:talkie_allume` → talkie allumé) et retombe sur le modèle
 vanilla `minecraft:item/echo_shard` pour tout le reste. Un joueur qui refuse le pack voit donc l'éclat d'écho normal.
@@ -407,15 +442,17 @@ Détails (fichiers, modifier le dessin) : `client/README.md`.
 ```bash
 python3 tools/ressources/dessiner_talkie.py      # textures, modèles 3D et pack.png (Pillow) dans client/ressources/
 python3 tools/ressources/dessiner_talkie.py --apercu /tmp/apercu.png   # planche agrandie : textures et vues de face
-python3 scripts/build-ressources.py              # vérifie les sources, écrit dist/leqg-ressources.zip, affiche taille et SHA-1
+python3 scripts/build-ressources.py              # vérifie les sources, écrit dist/ressources/leqg-ressources-<SHA-1>.zip
 python3 -m unittest scripts/tests/test_ressources.py -v
 # en plus, comparaison avec le vrai jeu (format des packs, modèle vanilla de l'éclat d'écho) :
 LEQG_CLIENT_JAR=<client>/mc/versions/fabric-26.3-0.20.1/fabric-26.3-0.20.1.jar python3 -m unittest scripts/tests/test_ressources.py -v
 ```
 - Le zip est reproductible : mêmes sources → même SHA-1 (entrées triées, date et droits fixes, fichiers stockés sans
   compression). À chaque changement de `client/ressources/`, le reconstruire et le commiter : `test_zip_publie_a_jour`
-  échoue sinon. Le SHA-1 change alors aussi : c'est celui que le serveur annonce aux joueurs (le jeu refuse un pack
-  dont le SHA-1 ne correspond pas).
+  échoue sinon. Le SHA-1 change alors aussi, donc le nom du fichier : reporter l'adresse et le SHA-1 affichés par le
+  script dans `config.yml` (`pack-de-ressources`) et `ResourcePackSettings.java` (`test_le_plugin_annonce_le_zip_publie`
+  échoue sinon ; le jeu refuse un pack dont le SHA-1 ne correspond pas), et garder les anciens zips
+  (`test_chaque_zip_publie_porte_son_empreinte`).
 - `build-ressources.py` refuse d'écrire le zip si un JSON est invalide, si un modèle ou une texture cités manquent,
   si le format du pack n'inclut pas celui de 26.3 ou si le repli de l'éclat d'écho n'est plus le modèle vanilla.
 - Vérifié dans le jeu 26.3 lui-même (classes du client, lisibles avec `javap`) : packs de ressources au format 97.1
@@ -427,14 +464,26 @@ LEQG_CLIENT_JAR=<client>/mc/versions/fabric-26.3-0.20.1/fabric-26.3-0.20.1.jar p
   les réglages « main gauche » : ils ont les mêmes valeurs que la main droite) ; propriété `select`
   `minecraft:custom_model_data` avec `index` (défaut 0) qui compare des textes.
 
+**Le plugin propose le pack** (2.1.0) : `config.yml` → `pack-de-ressources` (adresse, SHA-1, facultatif). Ses
+valeurs par défaut sont celles du zip publié (`test_le_plugin_annonce_le_zip_publie`), dont l'adresse
+`https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-<SHA-1>.zip` répond par
+une redirection vers raw.githubusercontent.com (le jeu suit les redirections : `HttpUtil.downloadFile`,
+`setInstanceFollowRedirects(true)`). Le fichier n'est sur GitHub qu'une fois poussé : sur le banc, servir le zip en
+local avec la même redirection et mettre cette adresse dans le `config.yml` du serveur de test, puis `leqg reload`.
+
 **Vérifier avec le vrai client** (installation : section précédente)
-1. Servir le zip : `python3 -m http.server 25771 --bind 127.0.0.1 --directory <dossier du zip>`.
-2. Dans le `server.properties` du serveur de test : `resource-pack=http\://127.0.0.1\:25771/leqg-ressources.zip`,
-   `resource-pack-sha1=<SHA-1 affiché par build-ressources.py>`, `require-resource-pack=false`, `online-mode=false`.
+1. Servir le zip : `python3 -m http.server 25771 --bind 127.0.0.1 --directory <dossier du zip>`, ou un petit serveur
+   qui répond à `/raw/HEAD/…/<nom>` par une redirection 302 vers `/fichiers/<nom>` (comme GitHub).
+2. Dans `plugins/LEQG/config.yml` du serveur de test : `url: "http://127.0.0.1:25771/…/leqg-ressources-<…>.zip"`
+   (le SHA-1 par défaut est déjà le bon), puis `leqg reload` ; `leqg diag voice` : « Pack de ressources LEQG proposé
+   à la connexion (facultatif) — adresse et empreinte personnalisées : … ». Pour tester un pack hors du plugin, les
+   lignes `resource-pack=…`, `resource-pack-sha1=…`, `require-resource-pack=false` de `server.properties` marchent
+   aussi (c'est ainsi que se teste la cohabitation avec le pack de Dungeons and Taverns, plus bas).
 3. À la connexion, le jeu demande « Ce serveur recommande l'utilisation d'un pack de ressources personnalisé.
-   Voulez-vous le télécharger et l'installer automagiquement ? » : cliquer sur **Oui** (`xdotool mousemove X Y click 1`
-   sur le bouton ; le choix est ensuite retenu pour ce serveur dans `servers.dat`). Pour revoir la question, effacer
-   `servers.dat` et le dossier `downloads/` du client.
+   Voulez-vous le télécharger et l'installer automagiquement ? » avec « Message du serveur : Le pack LEQG ajoute le
+   vrai talkie-walkie en 3D. … » : cliquer sur **Oui** (`xdotool mousemove 485 435 click 1` en 1280 × 720 ; le choix
+   est ensuite retenu pour ce serveur dans `servers.dat`). Pour revoir la question, effacer `servers.dat` et le
+   dossier `downloads/` du client.
 4. Donner les objets (console ou RCON) :
    ```
    give LEQGTest minecraft:echo_shard[minecraft:custom_model_data={strings:["leqg:talkie"]}]
@@ -450,6 +499,26 @@ LEQG_CLIENT_JAR=<client>/mc/versions/fabric-26.3-0.20.1/fabric-26.3-0.20.1.jar p
 6. Journal du client (`mc/logs/latest.log`) : « Reloading ResourceManager: … server/… » et aucune erreur de modèle
    ou de texture (`Unable to load`, `Missing`, `Couldn't`, exception). Au premier téléchargement, « Existing file
    …/downloads/… not found or had mismatched hash » est normal (le pack n'était pas encore en cache).
+
+Vérifié le 29/11/2026 avec le plugin 2.1.0 (Paper 26.3 build 264, client 26.3 + Fabric + Simple Voice Chat,
+`lang:fr_fr`, serveur mis à jour depuis la 2.0.1), trois connexions :
+- **Oui** : la question avec le message LEQG en français ; le jeu suit la redirection (302 puis 200 dans le journal
+  du petit serveur) ; `leqg diag voice` passe à « 1 avec le pack » ; un bâton au-dessus d'une planche de chêne dans
+  la grille 2 × 2 donne « 📻 Talkie-walkie (éteint) », déjà en 3D dans la case du résultat ; en main et dans la barre
+  d'objets, le poste éteint (écran noir), puis, après un clic droit, allumé (écran « LEQG » et voyant vert), sans
+  reflet violet (`enchantment_glint_override` à 0b chez ce joueur) ; au-dessus de la barre d'objets,
+  « Talkie-walkie (éteint) » puis « Talkie-walkie (allumé) · canal 1 ».
+- **Non** (servers.dat effacé) : « 1 l'a refusé » ; le talkie-walkie est l'éclat d'écho de Minecraft, avec le reflet
+  quand il est allumé (`enchantment_glint_override` 1b), nom « Talkie-walkie (allumé) · canal 1 », puis éteint : plus
+  de reflet, « Talkie-walkie (éteint) ».
+- **Cohabitation** : un autre pack dans `server.properties` (comme celui de Dungeons and Taverns ; ici un petit pack
+  de test qui renomme l'éclat d'améthyste) : une seule question, celle du pack de `server.properties`, pendant la
+  connexion ; **Oui** → le pack LEQG est accepté tout seul à l'arrivée (Minecraft retient « Activés » pour le
+  serveur) ; le journal du client charge les deux (`server/…/2fcfc107…` et `server/…/d769a488…`), l'éclat
+  d'améthyste s'appelle « Éclat du pack de server.properties » et le talkie-walkie est en 3D. (« Non » à cette
+  question refuse aussi le pack LEQG, sauf pack obligatoire : vérifié dans le code du jeu,
+  `ClientCommonPacketListenerImpl`.)
+Captures dans le dossier de travail du banc (`d1-*.png`, `d2-*.png`, `d3-*.png`).
 
 Pour régler les positions (dans la main, au sol, dans un cadre…) sans reconstruire à chaque fois : un pack local
 dans `<mc>/resourcepacks/<nom>/`, activé dans `options.txt` (`resourcePacks:["vanilla","file/<nom>"]`), se recharge

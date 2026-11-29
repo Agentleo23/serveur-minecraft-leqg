@@ -126,12 +126,16 @@ public final class RadioStatic {
         return out;
     }
 
-    /** Bruit blanc uniforme passé dans un passe-haut puis un passe-bas d'ordre 4 (Butterworth). */
+    /**
+     * Bruit blanc uniforme passé dans la chaîne de filtres de {@link RadioEffect} : passe-haut et passe-bas d'ordre 4
+     * (Butterworth), puis le même passe-bas de lissage (coupure haute × 1,35).
+     */
     static double[] bandNoise(int length, double lowHz, double highHz, long seed) {
         Biquad hp1 = Biquad.highPass(RadioEffect.SAMPLE_RATE, lowHz, BUTTER4_Q1);
         Biquad hp2 = Biquad.highPass(RadioEffect.SAMPLE_RATE, lowHz, BUTTER4_Q2);
         Biquad lp1 = Biquad.lowPass(RadioEffect.SAMPLE_RATE, highHz, BUTTER4_Q1);
         Biquad lp2 = Biquad.lowPass(RadioEffect.SAMPLE_RATE, highHz, BUTTER4_Q2);
+        Biquad smooth = Biquad.lowPass(RadioEffect.SAMPLE_RATE, Math.min(RadioEffect.SAMPLE_RATE * 0.45, highHz * 1.35), 0.7071);
         long rng = seed == 0 ? 0x9E3779B97F4A7C15L : seed;
         double[] out = new double[length];
         for (int i = -PRE_ROLL; i < length; i++) {
@@ -139,7 +143,7 @@ public final class RadioStatic {
             rng ^= rng << 25;
             rng ^= rng >>> 27;
             double white = (((rng * 0x2545F4914F6CDD1DL) >>> 11) * 0x1.0p-53) * 2.0 - 1.0;
-            double y = lp2.process(lp1.process(hp2.process(hp1.process(white))));
+            double y = smooth.process(lp2.process(lp1.process(hp2.process(hp1.process(white)))));
             if (i >= 0) {
                 out[i] = y;
             }

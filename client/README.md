@@ -22,8 +22,9 @@ Fabric API).
 
 ## `ressources/` — le pack de ressources LEQG (talkie-walkie en 3D)
 
-Ce pack est fait pour être proposé par le serveur aux joueurs à la connexion (`dist/leqg-ressources.zip`, construit
-depuis ce dossier). Il ne change qu'un objet : l'éclat d'écho. Un éclat d'écho qui porte le texte `leqg:talkie` (talkie éteint) ou
+Le plugin LEQG propose ce pack à chaque joueur à la connexion (`config.yml` → `pack-de-ressources`), sous la forme du
+zip `dist/ressources/leqg-ressources-<12 premiers caractères du SHA-1>.zip`, construit depuis ce dossier. Il ne
+change qu'un objet : l'éclat d'écho. Un éclat d'écho qui porte le texte `leqg:talkie` (talkie éteint) ou
 `leqg:talkie_allume` (talkie allumé) en premier dans son composant `custom_model_data` devient un vrai talkie-walkie
 en 3D (antenne, voyant, bouton rotatif, grille de haut-parleur, écran, touches, bouton d'appel, batterie et clip) ;
 tous les autres éclats d'écho gardent le modèle de Minecraft. Un joueur qui refuse le pack voit l'éclat d'écho normal.
@@ -39,7 +40,12 @@ tous les autres éclats d'écho gardent le modèle de Minecraft. Un joueur qui r
 Modifier le dessin, le modèle ou les positions (`AFFICHAGE`) : changer `tools/ressources/dessiner_talkie.py`, puis
 ```
 python3 tools/ressources/dessiner_talkie.py      # réécrit les fichiers générés (Pillow nécessaire)
-python3 scripts/build-ressources.py              # reconstruit dist/leqg-ressources.zip et affiche son SHA-1
+python3 scripts/build-ressources.py              # écrit dist/ressources/leqg-ressources-<SHA-1>.zip, affiche son SHA-1
 ```
-et commiter les deux. Le zip est reproductible (même contenu → même SHA-1) ; un nouveau SHA-1 doit être annoncé par
-le serveur, sinon le jeu refuse le pack. Vérifier en jeu : `docs/dev/TESTING.md`, « Pack de ressources ».
+et commiter le tout. Le zip est reproductible (même contenu → même SHA-1). Un nouveau contenu donne un nouveau
+fichier (son nom porte son empreinte) : garder les anciens dans `dist/ressources/` (des serveurs les annoncent encore),
+et reporter la nouvelle adresse et le nouveau SHA-1 (affichés par le script) dans `plugin/src/main/resources/config.yml`
+et `ResourcePackSettings.java` (`DEFAULT_SHA1`) : `scripts/tests/test_ressources.py` échoue tant que ce n'est pas fait,
+et le jeu refuse un pack dont l'empreinte annoncée ne correspond pas. Comme `config.yml` change alors, ajouter son
+ancienne empreinte à `PublishedConfigs` (mise à jour automatique chez l'admin). Vérifier en jeu : `docs/dev/TESTING.md`,
+« Pack de ressources ».

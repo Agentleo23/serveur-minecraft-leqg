@@ -123,7 +123,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml` et `voix.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
-| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions. `test` te joue les bips du talkie-walkie (en jeu). |
+| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, grésillement. `test` te joue les sons du talkie-walkie (en jeu) : le clic, le « kshh » d'ouverture puis le « kshhhh » de fin. |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
 `leqg reset` répond « Sous-commande inconnue ».
@@ -227,7 +227,7 @@ commencent par `#`).
 
 | Fichier | Contenu |
 |---|---|
-| `config.yml` | Préfixe des messages, sauvegarde automatique, au revoir à l'arrêt du serveur, lien du guide joueur, Discord. |
+| `config.yml` | Préfixe des messages, sauvegarde automatique, au revoir à l'arrêt du serveur, pack de ressources LEQG (talkie-walkie en 3D), lien du guide joueur, Discord. |
 | `survie.yml` | Le tableau à droite, l'en-tête et le pied de la liste des joueurs (touche Tab), l'accueil et le sommeil. |
 | `chat.yml` | Chat de proximité, préfixe global, filtre d'insultes, message de transparence, indicateur d'écoute, messages d'arrivée et de départ. |
 | `voix.yml` | Talkie-walkie (recette, fréquences, effet radio), écoute admin, mute vocal, rappel aux joueurs sans le mod. |
@@ -278,6 +278,29 @@ dans `leqg diag config`). Tu peux les effacer.
   autre chose qu'un texte entre guillemets (une liste, un nombre) : l'au revoir par défaut est utilisé, et la
   console comme `leqg diag config` le signalent ; une ligne `message-arret:` sans rien derrière compte comme absente
   (au revoir par défaut, sans avertissement). Pris en compte après `leqg reload`.
+- `config.yml` → `pack-de-ressources` : le pack de ressources LEQG, qui fait du talkie-walkie un vrai poste en 3D
+  (sans lui, c'est un éclat d'écho). LEQG le propose à chaque joueur à la connexion ; chacun l'accepte ou le refuse
+  (« Le pack LEQG ajoute le vrai talkie-walkie en 3D. »). Il **s'ajoute** au pack de `server.properties` (celui de
+  Dungeons and Taverns, si tu l'as mis) sans le remplacer ; dans ce cas, Minecraft ne pose qu'une question et la
+  réponse vaut pour les deux packs.
+  ```yaml
+  pack-de-ressources:
+    actif: true
+    url: "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-746bfa95780a.zip"
+    sha1: "746bfa95780a06e418bac0a3700b2c2da3f7e2fe"
+    obligatoire: false
+    message: "<gold>Le pack LEQG ajoute le vrai talkie-walkie en 3D.</gold> <gray>Sans lui, …"
+  ```
+  `url` et `sha1` vont ensemble : n'y touche pas (le nom du fichier contient le début de son empreinte, il ne change
+  donc jamais de contenu ; une nouvelle version de LEQG qui change le pack apporte une nouvelle paire, mise en place
+  toute seule si tu n'as pas modifié `config.yml`). `actif: false` : plus de pack (le talkie-walkie reste un éclat
+  d'écho) ; `obligatoire: true` : un joueur qui refuse est déconnecté avec un message en français (déconseillé).
+  Un changement s'applique aux joueurs qui se connectent ensuite. `leqg diag voice` donne l'état : « Pack de
+  ressources LEQG proposé à la connexion (facultatif) — celui de cette version… » puis, pour les joueurs connectés,
+  combien l'ont chargé, refusé ou n'ont pas pu le télécharger. Un joueur dont le téléchargement échoue reçoit un mot
+  en français (« Le pack LEQG n'a pas pu se télécharger… ») ; les détails (refus, échecs) vont dans la console avec
+  `leqg debug voice on`. Une adresse ou une empreinte mal écrite : un ⚠ dans `leqg diag config` et le pack n'est
+  pas proposé.
 - `voix.yml` → `radio.recette` : la recette du talkie-walkie. Au départ, **un bâton au-dessus d'une planche de
   n'importe quel bois**, de quoi en fabriquer un dès les premières minutes, dans la grille de l'inventaire comme à
   l'établi :
@@ -304,6 +327,24 @@ dans `leqg diag config`). Tu peux les effacer.
   recettes de chaque joueur, onglet Équipement. Avant de choisir une autre recette, vérifie qu'elle ne prend pas la
   place d'une recette de Minecraft (le banc de test a un outil pour ça : `tools/dev/recettes-conflits.py`, voir
   `docs/dev/TESTING.md`).
+- `voix.yml` → `radio.gresillement` : les bruits d'un vrai talkie-walkie, chez ceux qui écoutent : un « kshh » bref
+  juste avant la voix et le « kshhhh » de fin (le souffle qui coupe) quand l'émetteur lâche son bouton. Ils passent
+  par Simple Voice Chat, sur le même canal que la voix (curseur « Talkie-walkie » du mod).
+  ```yaml
+  gresillement:
+    actif: true
+    ouverture-ms: 80     # durée du « kshh » (0 = aucun ; 200 au plus)
+    fermeture-ms: 200    # durée du « kshhhh » (0 = aucun ; 500 au plus)
+    volume: 0.35         # 0 (muet) à 1 (aussi fort qu'une voix qui parle fort)
+  ```
+  `radio.clic-emetteur` : le petit clic discret de celui qui parle dans le poste (un son du jeu ; `[]` = aucun).
+  `radio.bips` : les anciens bips « ding » (sons du jeu) de la 2.0, coupés depuis la 2.1.0 (`actif: false`) ;
+  `true` pour les remettre. `leqg voix test` (en jeu) te joue le clic, puis le « kshh » et, une seconde après, le
+  « kshhhh » ; `leqg voix info` dit le réglage en place (« Grésillement : ouverture 80 ms, fin 200 ms, volume
+  0.35 ») et compte les trames envoyées.
+- `voix.yml` → `radio.objet.lueur` (`allumee`) : le reflet enchanté (violet) d'un talkie-walkie allumé, seulement
+  pour les joueurs **sans** le pack de ressources (avec lui, l'écran allumé du poste en 3D montre l'état, et le
+  reflet colorerait tout le poste en violet). Le nom dit toujours « (allumé) » ou « (éteint) ».
 - `voix.yml` → `radio.recette` et `radio.objet` : `leqg reload` ne touche à la recette du talkie-walkie que si elle a
   changé. Quand elle change avec des joueurs connectés, LEQG les sauvegarde d'abord, sinon Minecraft leur ferait
   perdre leurs progrès récents. La console écrit alors « Recette du talkie-walkie modifiée : sauvegarde des joueurs

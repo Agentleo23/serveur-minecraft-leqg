@@ -16,6 +16,9 @@ const rconPort = parseInt(process.argv[3] || '25715');
 const work = process.argv[4] || '/tmp';
 const opusCp = process.argv[5];
 const N = { E: 'Emetteur', R: 'Ecoutant', A: 'AdminEcoute', P: 'Voisin' };
+// grésillement de voix.yml (2.1.0) : trames de « kshh » avant la voix et de « kshhhh » après (GRESILLEMENT=0 : aucun)
+const OPEN = process.env.GRESILLEMENT === '0' ? 0 : 4;
+const CLOSE = process.env.GRESILLEMENT === '0' ? 0 : 10;
 
 const results = [];
 function record(ok, name, detail) {
@@ -144,7 +147,9 @@ async function main() {
   await sleep(1200);
 
   const rRadio = since(m0, 'R').filter((s) => s.type === 3 && s.channelId === radioCh);
-  const rAudio = rRadio.filter((s) => s.data.length > 0);
+  const rAll = rRadio.filter((s) => s.data.length > 0).sort((a, b) => a.seq - b.seq);
+  record(rAll.length >= 55 + OPEN + CLOSE, `grésillement : ${OPEN} trames avant la voix et ${CLOSE} après`, `${rAll.length} trames`);
+  const rAudio = rAll.slice(OPEN, rAll.length - CLOSE); // la voix seule
   const rEnd = rRadio.filter((s) => s.data.length === 0);
   record(rAudio.length >= 55, 'Ecoutant (200 blocs) reçoit la radio', `${rAudio.length}/60 trames, catégorie ${rAudio[0] && rAudio[0].category}`);
   record(rAudio.every((s) => s.category === 'leqg_radio' && s.sender === E), 'paquets radio : catégorie leqg_radio, émetteur correct');
@@ -188,13 +193,12 @@ async function main() {
   record(Math.abs(s2['1000'] - s2['100']) < 4 && Math.abs(s2['1000'] - s2['6000']) < 4, 'écoute : son intact (pas d\'effet)',
     `100 Hz ${s2['100']}, 1 kHz ${s2['1000']}, 6 kHz ${s2['6000']} dBFS`);
 
-  // bips : sons vanilla joués par le serveur
+  // sons du jeu joués par le serveur : depuis la 2.1.0, plus de bips (voix.yml : bips.actif: false), le clic seulement
   const rSounds = bots.R.soundsHeard.slice(soundMark.R).map((s) => s.pitch);
   const eSounds = bots.E.soundsHeard.slice(soundMark.E).map((s) => s.pitch);
   console.log(`  sons Ecoutant : ${JSON.stringify(rSounds)} / sons Emetteur : ${JSON.stringify(eSounds)}`);
-  record(rSounds.includes(1.6), 'bip d\'ouverture chez Ecoutant (hauteur 1.6)');
-  record(rSounds.includes(1.25) && rSounds.includes(0.95), 'bip-bop de fermeture chez Ecoutant (1.25 puis 0.95)');
-  record(eSounds.includes(1.9), 'clic côté émetteur au début de la transmission (1.9)');
+  record(!rSounds.some((p) => [1.6, 1.25, 0.95].includes(p)), 'plus de bips « ding » chez Ecoutant (le grésillement les remplace)');
+  record(eSounds.includes(2), 'clic côté émetteur au début de la transmission (hauteur 2)');
   record(!bots.P.soundsHeard.slice(soundMark.P).some((s) => s.pitch === 1.6), 'pas de bip chez Voisin (il n\'est pas auditeur)');
 
   // ── 2. fin explicite (paquet micro vide) : fermeture immédiate ──

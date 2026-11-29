@@ -225,9 +225,27 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 3. **`MicrophonePacketEvent`** (thread réseau SVC) : émetteur muet → annulé ; écoute admin (son statique aux admins
    qui n'entendent pas déjà l'émetteur) ; **radio** : l'émetteur TIENT une radio allumée sur F → envoi aux autres
    radios allumées sur F (même monde si `inter-dimension: false`), avec l'effet radio (décodage Opus, passe-bande
-   300–3400 Hz, saturation, souffle, ré-encodage) et des bips d'ouverture/fermeture ; `currentSpeakers()`.
-4. **Talkie-walkie** : `ECHO_SHARD` (aucune action au clic droit), nom + lore (« Une voix qui porte loin. »), reflet
-   quand allumé, PDC, `Keys.markCustom`, jamais ingrédient vanilla. Recette façonnée de 2 cases (depuis la 2.0.1) :
+   300–3400 Hz, saturation, souffle, ré-encodage) ; `currentSpeakers()`. **Grésillement** (2.1.0, `RadioStatic`,
+   Java pur et testé) : bruit blanc passé dans les filtres de l'effet radio (300–3 400 Hz, lissage), enveloppe
+   attaque / plateau / décroissance exponentielle / fondu, niveau calibré en RMS (0,35 × −12 dBFS par défaut),
+   limiteur : jamais d'écrêtage. Envoyé sur le canal radio de l'émetteur, encodé par son `RadioCodec`, avec des
+   numéros de séquence réservés dans l'ordre sur le thread SVC : « kshh » (80 ms) juste avant la première trame de
+   voix d'une transmission, « kshhhh » (200 ms) juste après la dernière, avant le paquet vide de fin de flux, aux
+   auditeurs de la dernière trame (donc pas à ceux qui entendent déjà l'émetteur, `ignorer-si-proche`) qui écoutent
+   encore ce canal. `voix.yml` : `radio.gresillement` (actif, ouverture-ms, fermeture-ms, volume),
+   `radio.clic-emetteur` (son du jeu chez l'émetteur) ; les anciens bips (`radio.bips`) sont coupés par défaut.
+4. **Talkie-walkie** : `ECHO_SHARD` (aucune action au clic droit), nom + lore (« Une voix qui porte loin. »), PDC,
+   `Keys.markCustom`, jamais ingrédient vanilla. **Modèle 3D** (2.1.0) : composant `custom_model_data` texte
+   `leqg:talkie` / `leqg:talkie_allume` (`RadioItems.render`), lu par le pack de ressources LEQG
+   (`client/ressources/`, zip `dist/ressources/leqg-ressources-<SHA-1>.zip`). Le pack est proposé à la connexion
+   (`ResourcePackOffer`, API plusieurs packs de Paper, `replace(false)` : il s'ajoute au pack de `server.properties`),
+   identifiant fixe `ResourcePackSettings.PACK_ID`, réglages `config.yml` → `pack-de-ressources` (actif, url, sha1,
+   obligatoire, message ; valeurs par défaut du code = config.yml = zip publié, vérifié par
+   `scripts/tests/test_ressources.py`) ; réponse suivie par `PlayerResourcePackStatusEvent`. Reflet (lueur) seulement
+   pour un porteur qui n'a pas chargé le pack (`RadioItems.glint`) ; le nom dit « (allumé) » / « (éteint) ». Un poste
+   d'avant la 2.1.0 reçoit son modèle à la connexion, à la réponse au pack, au ramassage, à la fermeture d'un
+   inventaire ou à l'usage (`VoiceModule.refreshRadios`, seulement les cases qui changent).
+   Recette façonnée de 2 cases (depuis la 2.0.1) :
    un bâton au-dessus d'une planche de n'importe quel bois (`forme: ["B", "P"]`, `B: STICK`,
    `P: "#minecraft:planks"`), dans la grille 2 × 2 de l'inventaire comme à l'établi, n'importe où dans la grille.
    Ingrédient = un objet (`STICK`, l'ancienne syntaxe) ou un tag d'objets (`#espace:chemin`, résolu par

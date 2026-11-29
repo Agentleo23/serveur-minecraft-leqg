@@ -115,6 +115,29 @@ class RadioStaticTest {
         assertTrue(10 * Math.log10(in / power(x, 8000)) > 20, "8 kHz atténué de plus de 20 dB");
         assertTrue(10 * Math.log10(in / power(x, 15000)) > 30, "15 kHz atténué de plus de 30 dB");
         assertTrue(Math.abs(10 * Math.log10(in / power(x, 2500))) < 6, "1 et 2,5 kHz : même niveau (bruit plat dans la bande)");
+        // part de l'énergie (pas de 25 Hz, comme OpusTool stats sur le banc) : presque tout dans 300–3 400 Hz
+        double[] y0 = java.util.Arrays.copyOf(x, 9600);
+        double band = 0;
+        double low = 0;
+        double total = 0;
+        for (double f = 25; f < RadioEffect.SAMPLE_RATE / 2.0; f += 25) {
+            double re = 0;
+            double im = 0;
+            double w = 2 * Math.PI * f / RadioEffect.SAMPLE_RATE;
+            for (int i = 0; i < y0.length; i++) {
+                re += y0[i] * Math.cos(w * i);
+                im -= y0[i] * Math.sin(w * i);
+            }
+            double p = re * re + im * im;
+            total += p;
+            if (f < 300) {
+                low += p;
+            } else if (f <= 3400) {
+                band += p;
+            }
+        }
+        assertTrue(band / total > 0.9, "plus de 90 % de l'énergie dans 300–3 400 Hz : " + band / total);
+        assertTrue(low / total < 0.03, "moins de 3 % sous 300 Hz : " + low / total);
         // la bande suit les coupures de l'effet radio
         RadioEffect.Settings narrow = new RadioEffect.Settings(800, 2000, 0, 0, 0, 1);
         double[] y = flat(RadioStatic.closing(new RadioStatic.Settings(true, 0, 500, 0.35), narrow, 3));
