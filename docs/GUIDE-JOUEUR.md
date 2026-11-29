@@ -244,8 +244,33 @@ mini-jeux**, une grande plateforme flottante dans un autre monde du serveur. **T
 - **Les commandes du salon** : `/qg jeux` (le menu), `/qg rejoindre <jeu>`, `/qg quitter` (quitter sa partie ou de
   regarder, pour revenir au salon), `/qg regarder` (regarder une partie en cours, en spectateur).
 
-Les premiers vrais jeux (Spleef, puis TNT Run, Block Party, Parkour, Build Battle, BedWars…) arrivent avec les
-prochaines mises à jour du serveur. L'admin peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
+### ❄ Le Spleef (2 à 6 joueurs)
+
+Le premier jeu. L'arène est une tour aux murs de verre avec **trois étages de neige**, l'un au-dessus de l'autre, et
+tout en bas un filet (pas de vide, pas de lave : on ne se fait jamais mal).
+- **Rejoindre** : au salon, boussole → Spleef (ou `/qg rejoindre spleef`). Dès que vous êtes deux, la partie démarre
+  après 30 secondes (10 secondes si la file est pleine). Dans l'arène, tout le monde attend immobile sur l'étage du
+  haut pendant le compte à rebours.
+- **Le but** : casser la neige **sous les pieds des autres** pour les faire tomber. Au signal, chacun reçoit une
+  **pelle de Spleef** : elle casse la neige **d'un seul coup** (même en sautant), et rien d'autre. On ne peut pas se
+  taper dessus.
+- **Les boules de neige** : tous les 2 blocs de neige cassés, tu gagnes une boule de neige (16 au plus). Lance-la
+  (clic droit) sur la neige : le bloc touché disparaît. Pratique pour creuser sous quelqu'un de loin !
+- **Tomber** : un trou te fait descendre à l'étage du dessous ; tu peux continuer à jouer. Tu n'es **éliminé de la
+  manche** que si tu passes sous l'étage du bas : tu deviens spectateur et tu regardes la fin de la manche.
+- **Les manches** : le **dernier debout gagne la manche** (un point, au tableau à droite : « Manches gagnées »). Entre
+  deux manches, les étages sont remis à neuf et tout le monde revient en haut. Il y a **3 manches** ; celui qui en
+  gagne le plus gagne la partie (elle s'arrête plus tôt si le premier ne peut plus être rattrapé). Une manche dure
+  au plus 2 min 30 s : au bout, ceux encore debout la gagnent ensemble. À égalité de points, la victoire est
+  partagée.
+- **À la fin** : le gagnant s'affiche en grand, le chat te donne ton bilan (« Tu as cassé 37 blocs de neige et gagné
+  2 manches. ») et tout le monde revient au salon, où tes victoires s'affichent. La pelle et les boules de neige
+  disparaissent : elles ne vont jamais en survie.
+- **Partir** : `/qg quitter` (retour au salon) ou `/survie` en pleine partie, c'est un abandon. S'il ne reste qu'un
+  joueur, il gagne.
+
+D'autres jeux (TNT Run, Block Party, Parkour, Build Battle, BedWars…) arriveront avec les prochaines mises à jour du
+serveur. L'admin peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Commandes utiles
 

@@ -1,4 +1,4 @@
-# Phase 2 — les mini-jeux (conception du 28/11/2026, fondation construite le 29/11/2026)
+# Phase 2 — les mini-jeux (conception du 28/11/2026, fondation et Spleef construits le 29/11/2026)
 
 Résumé en français des deux recherches faites avant d'écrire le moindre code. Les rapports complets (en anglais, avec
 les noms exacts des API Paper vérifiées par `javap`, les sources et les détails) sont dans
@@ -10,12 +10,18 @@ spécification suivie).
 - **Fondation construite** (branche `leqg18/fondation`, version **2.2.0**) : le noyau `fr.leqg.core.espace` (coffre
   de survie, décision, passages, gardes, `/minijeux`, `/survie`, `/qg`, `/leqg coffre`), le module `minijeux` (salon
   `leqg:minijeux`, arènes jetables, files d'attente, cadre des parties, spectateurs, tableau, `/leqg minijeux`,
-  `minijeux.yml`), le contrat « Espaces » suivi par la survie, le chat, le vocal et le menu admin. Seul jeu : la
-  **plateforme d'essai** (cachée aux joueurs), qui sert à tester le cadre. Détail du code : `SPEC.md` § 7 ; banc :
-  `TESTING.md`, « Mini-jeux ».
-- **À faire pour publier la 2.2.0** : le premier vrai jeu, **Spleef**, sur ce cadre, testé à fond ; puis reconstruire
-  et publier le pack. Le propriétaire installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt` (guide
-  Minestrator § 14), rien d'autre.
+  `minijeux.yml`), le contrat « Espaces » suivi par la survie, le chat, le vocal et le menu admin. Détail du code :
+  `SPEC.md` § 7 ; banc : `TESTING.md`, « Mini-jeux » (B1 à B12).
+- **Spleef construit** (branche `leqg18/spleef`, toujours la **2.2.0**) : premier vrai jeu, 2 à 6 joueurs (seul =
+  entraînement, lancé par l'admin ou avec `joueurs-min: 1`), tour de verre à 3 étages de neige au-dessus d'un filet,
+  pelle en diamant Efficacité V qui ne casse que la neige (d'un coup), boules de neige qui cassent la neige de loin,
+  manches (3 par défaut, arrêt dès que le premier ne peut plus être rattrapé, égalités partagées), étages remis à neuf
+  entre deux manches, arène jetable supprimée à la fin. Le cadre a gagné les **manches** (`entracte`,
+  `nouvelleManche`), le **rang partagé** des joueurs tombés ensemble, le **minimum d'une partie lancée par l'admin**,
+  les **projectiles** transmis aux jeux, le **bilan** de fin et la ligne du temps propres au jeu. Banc : `TESTING.md`,
+  « Le Spleef » (S1 à S6) ; vrai client vérifié.
+- **À faire pour publier la 2.2.0** : reconstruire et publier le pack (`scripts/build-pack.sh`). Le propriétaire
+  installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt` (guide Minestrator § 14), rien d'autre.
 - Écarts avec `architecture.md` (choix faits en construisant) : le départ se téléporte au salon de façon
   **synchrone** (le salon est toujours chargé : tout le départ tient en un tick) ; le retour charge le chunk d'arrivée
   en arrière-plan puis fait tout le reste en un tick ; une recherche du point de retour sûr **à côté** (4 blocs autour,
@@ -78,7 +84,8 @@ Livraisons successives, chacune une simple mise à jour de `LEQG.jar`, la survie
 1. **2.2.0** : la fondation (coffre, passages, gardes, salon, cadre de jeu) **+ Spleef**, livrée seulement quand tous
    les scénarios de banc B1 à B12 passent (aller-retour complet comparé champ par champ, tentatives de fuite, morts,
    déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre abîmé, 6 joueurs en même
-   temps…). **La fondation est faite et ses scénarios passent ; reste Spleef.**
+   temps…) et ceux du Spleef S1 à S6. **Fait : fondation et Spleef construits et vérifiés ; reste à publier le
+   pack.**
 2. **2.3.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
 3. **2.4.0** : Build Battle ;
 4. **2.5.0** : BedWars ;
@@ -93,13 +100,17 @@ seulement sur SpigotMC). Le rapport `recherche-plugins.md` détaille les deux vo
 ## Ajouter un jeu (sur la fondation)
 1. Un paquet `fr.leqg.minijeux.jeux.<id>` : une classe qui implémente `TypeDeJeu` (id en minuscules, nom et
    description en français, joueurs min/max, `Regles`, `PlanArene` avec un `Dessin` pur testé, `Jeu` avec ses
-   crochets) ; l'enregistrer dans `MiniJeuxModule.registrerJeux()`.
+   crochets) ; l'enregistrer dans `MiniJeuxModule.registrerJeux()`. Le Spleef (`jeux/spleef/`) est l'exemple complet :
+   manches (`Partie.entracte`, `Partie.nouvelleManche`), objets donnés par le jeu (marqués, retirés à chaque fin de
+   manche), arène remise à neuf depuis son `Dessin` (`Generateur.dessin()`), projectiles (`evenement` reçoit les
+   `ProjectileHitEvent` des joueurs en jeu ; retirer soi-même le projectile si on casse le bloc touché), bilan de
+   fin (`Jeu.bilan`), partie seule (`Resultat.sansGagnant`).
 2. Ses réglages dans `minijeux.yml` (`jeux.<id>.…`) lus par `MiniJeuxSettings` (avec un test du fichier livré), et
    enregistrer l'empreinte de l'ancien `minijeux.yml` publié dans `PublishedConfigs` (copie dans
    `src/test/resources/publies/<version>/`).
 3. Tests JUnit de la carte (sol plein, points d'apparition dessus) et de la logique (gagnant, égalité), puis une partie
-   scriptée avec des bots sur le banc (`tools/dev/bot/minijeux-banc.js` montre comment lancer une partie), puis un vrai
-   client.
+   scriptée avec des bots sur le banc (`tools/dev/bot/spleef-banc.js` : bots qui creusent par ViaVersion, copies NBT
+   avant et après, arrêt et plantage en pleine partie), puis un vrai client.
 
 ## Règles pour la suite
 - Ne copier **aucun code GPL** (Plugily, Despical, BattleArena…) dans LEQG : nos jeux sont écrits de zéro ; les plugins

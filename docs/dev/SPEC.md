@@ -289,7 +289,7 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.
 
-## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation)
+## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef)
 
 Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `docs/dev/minijeux/architecture.md`.
 
@@ -330,12 +330,29 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   `TextDisplay` non enregistrées), `Arenes` (mondes jetables `leqg:partie_<jeu>_<n>`, autosave coupé, déchargés sans
   sauvegarde puis supprimés en arrière-plan ; restes supprimés au démarrage), `Generateur` (vide + `Dessin`),
   `ReglesMonde` (game rules, difficulté, météo, temps par monde ; refuse tout monde hors des mini-jeux).
-- `jeu/` : `TypeDeJeu`, `Jeu` (crochets : démarrer, tick, élimine, fin, lignes du tableau, événements), `Regles`,
+- `jeu/` : `TypeDeJeu`, `Jeu` (crochets : démarrer, tick, élimine, fin, fin au temps, lignes du tableau, ligne du
+  temps, bilan de fin par joueur, phrase de chute, événements : bloc cassé ou posé, projectile qui touche), `Regles`,
   `PlanArene`, `Partie` (préparation → attente immobile → jeu → fin → nettoyage, `Cycle` pur), `FileAttente` (pure),
-  `Participant`, `Classement` (dernier debout, meilleur score, égalités), `Equipes` (pure), `Tableau` (un tableau de
-  scores par joueur), `RegistreJeux`, `Cadre`.
-- `jeux/essai/JeuEssai` : la plateforme d'essai (cachée par défaut). **Pas encore de vrai jeu dans la fondation** :
-  Spleef vient compléter la 2.2.0 sur ce cadre, puis les autres jeux (`MINIJEUX.md`).
+  `Participant`, `Classement` (dernier debout, meilleur score, égalités ; `Resultat` peut porter une phrase du jeu
+  quand il n'y a pas de gagnant), `Rangs` (pur : les éliminés d'un même passage de la boucle ont le même rang, donc
+  tombés ensemble = égalité ; minimum d'une partie lancée par un admin avec moins de joueurs), `Equipes` (pure),
+  `Tableau` (un tableau de scores par joueur), `RegistreJeux`, `Cadre`.
+  - **Manches** (ajoutées pour le Spleef, utiles aux jeux suivants) : `Partie.entracte(true)` coupe les éliminations
+    (chute, dégâts, blocs) entre deux manches ; `Partie.nouvelleManche(gelMs)` remet en jeu chaque joueur encore là
+    (`Participant.ranimer`, jamais un joueur parti), le pose à son point de départ, inventaire vidé, immobile pendant
+    `gelMs` (même garde que l'attente du départ).
+- `jeux/spleef/` : le **Spleef** (2.2.0). `DessinSpleef` (pur : tour ronde de verre, 1 à 4 étages de neige tous les 8
+  blocs, filet de verre 8 blocs sous l'étage du bas, élimination 4 blocs sous lui, blocs `LIGHT` invisibles à
+  mi-hauteur sous chaque étage, rayon 9/11/13/15 selon les joueurs, couleur du verre tirée de la graine), `Spleef`
+  (`TypeDeJeu` : aventure, pas de combat ni de chute ; points de départ en cercle sur l'étage du haut, face au centre),
+  `Manches` (pur : manche finie, gagnants de manche, partie jouée quand le premier ne peut plus être rattrapé),
+  `PartieSpleef` (`Jeu` : phases MANCHE → ENTRE (4 s) → DEPART (3 s, compte à rebours) → MANCHE… → FINIE ; pelle en
+  diamant Efficacité V incassable avec `CAN_BREAK` neige seulement, donc instantanée même en l'air ; boules de neige
+  tous les `blocs-par-boule` blocs, 16 au plus, qui cassent un bloc de neige des étages et disparaissent tout de suite
+  (sinon la boule continue sa course après le bloc cassé) ; étages remis à neuf sans physique entre deux manches ;
+  seul = entraînement d'une manche, « Entraînement terminé », temps tenu), `ReglagesSpleef` (`minijeux.yml`
+  `jeux.spleef`).
+- `jeux/essai/JeuEssai` : la plateforme d'essai (cachée par défaut), qui sert au banc du cadre (B4, B12).
 - `MiniJeuxModule` (implémente `MiniJeuxPorte` et `Cadre`), `EcouteurJeux` (dégâts : jamais de vraie mort, salon
   sans dégâts ni faim, vide du salon, attente immobile, blocs, objets, menu), `MenuJeux`, `ObjetsSalon`
   (boussole, lit, porte), `MiniJeuxAdmin` (`/leqg minijeux …`), `MiniJeuxSettings` (`minijeux.yml`, suivi par

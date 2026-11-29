@@ -10,15 +10,35 @@ import java.util.List;
 /** Qui a gagné (logique pure, testée) : le dernier debout, ou le meilleur score, égalités comprises. */
 public final class Classement {
 
-    /** Le ou les gagnants (plusieurs en cas d'égalité ; aucun si personne n'a joué). */
-    public record Resultat(List<String> gagnants, boolean egalite) {
+    /**
+     * Le ou les gagnants (plusieurs en cas d'égalité ; aucun si personne n'a joué).
+     *
+     * @param texte une phrase propre au jeu quand il n'y a pas de gagnant (« Entraînement terminé »), sinon null
+     */
+    public record Resultat(List<String> gagnants, boolean egalite, @Nullable String texte) {
+
+        public Resultat {
+            gagnants = List.copyOf(gagnants);
+        }
+
+        public Resultat(List<String> gagnants, boolean egalite) {
+            this(gagnants, egalite, null);
+        }
 
         public static Resultat aucun() {
             return new Resultat(List.of(), false);
         }
 
-        /** « Alice gagne ! », « Égalité entre Alice et Bob ! », « Personne ne gagne. » */
+        /** Pas de gagnant, mais une phrase du jeu (une partie d'entraînement en solo…). */
+        public static Resultat sansGagnant(String texte) {
+            return new Resultat(List.of(), false, texte);
+        }
+
+        /** « Alice gagne ! », « Égalité entre Alice et Bob ! », « Personne ne gagne. » (ou la phrase du jeu). */
         public String phrase() {
+            if (gagnants.isEmpty() && texte != null) {
+                return texte;
+            }
             if (gagnants.isEmpty()) {
                 return "Personne ne gagne cette fois.";
             }

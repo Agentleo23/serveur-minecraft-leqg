@@ -45,7 +45,15 @@ public final class Partie {
     private final Set<UUID> visiteurs = new LinkedHashSet<>();
     /** Où chaque joueur attend le départ (il ne doit pas en bouger). */
     private final Map<UUID, Location> departs = new HashMap<>();
-    private int rangElimination;
+    /** Les éliminations d'un même passage de la boucle (5 ticks) ont le même rang : ils tombent « ensemble ». */
+    private final Rangs rangs = new Rangs();
+    private long tours;
+    /** Minimum de joueurs de cette partie (moins que celui du jeu si un admin l'a lancée avec moins de joueurs). */
+    private int minimum;
+    /** Entre deux manches : personne n'est éliminé. */
+    private boolean entracte;
+    /** Début d'une manche : les joueurs restent sur leur point de départ jusqu'à ce moment (ms). */
+    private long gelJusqua;
     private long dernierAffichage;
     private long dernierCompte = -1;
     private Classement.Resultat resultat;
@@ -76,6 +84,8 @@ public final class Partie {
         for (Player j : joueurs) {
             p.participants.put(j.getUniqueId(), new Participant(j.getUniqueId(), j.getName(), n++));
         }
+        // une partie lancée par un admin avec moins de joueurs que le minimum du jeu (pour essayer seul…)
+        p.minimum = Rangs.minimum(type.minJoueurs(), p.participants.size());
         p.preparer();
         return p;
     }
@@ -113,14 +123,14 @@ public final class Partie {
         for (Participant part : participants.values()) {
             Player p = Bukkit.getPlayer(part.id());
             if (p == null || part.statut() == Participant.Statut.PARTI) {
-                part.partir(++rangElimination);
+                part.partir(rangs.depart());
                 continue;
             }
             PlanArene.Point pt = plan.apparition(part.numero());
             Location at = new Location(world, pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch());
             remettreAZero(p, type.regles().mode());
             if (!p.teleport(at)) {
-                part.partir(++rangElimination);
+                part.partir(rangs.depart());
                 cadre.auSalon(p);
                 continue;
             }
@@ -158,12 +168,13 @@ public final class Partie {
         if (nettoyee) {
             return;
         }
+        tours++;
         Cycle.Etat before = cycle.etat();
         if (before == Cycle.Etat.EN_COURS) {
-            for (Participant part : List.copyOf(participants.values())) {
+            for (Participant part : entracte ? List.<Participant>of() : List.copyOf(participants.values())) {
                 Player p = Bukkit.getPlayer(part.id());
                 if (part.enVie() && p != null && p.getLocation().getY() < plan.yElimination()) {
-                    eliminer(p, "est tombé dans le vide", null);
+                    eliminer(p, chute(), null);
                 }
             }
             try {
@@ -174,7 +185,7 @@ public final class Partie {
         }
         garderLesSpectateurs();
         Classement.Resultat fin = before == Cycle.Etat.EN_COURS ? jeu.fin() : null;
-        boolean changed = cycle.tick(now, presents(), vivants(), type.minJoueurs(), fin != null);
+        boolean changed = cycle.tick(now, presents(), vivants(), minimum, fin != null);
         Cycle.Etat after = cycle.etat();
         if (after == Cycle.Etat.ATTENTE) {
             long s = cycle.secondesRestantes(now);
@@ -216,9 +227,75 @@ public final class Partie {
         }
     }
 
-    /** Pendant l'attente, les joueurs restent sur leur point de départ. */
+    /** « est tombé dans le vide », ou la phrase du jeu (« est tombé dans la fosse »). */
+    private String chute() {
+        try {
+            String c = jeu.chute();
+            return c == null || c.isBlank() ? "est tombé dans le vide" : c;
+        } catch (Throwable t) {
+            return "est tombé dans le vide";
+        }
+    }
+
+    /** Pendant l'attente (et au début de chaque manche), les joueurs restent sur leur point de départ. */
     public boolean doitResterSurPlace(UUID id) {
-        return cycle.etat() == Cycle.Etat.ATTENTE && departs.containsKey(id);
+        if (!departs.containsKey(id)) {
+            return false;
+        }
+        return cycle.etat() == Cycle.Etat.ATTENTE
+                || (cycle.etat() == Cycle.Etat.EN_COURS && System.currentTimeMillis() < gelJusqua);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Manches (jeux en plusieurs manches)
+    // ════════════════════════════════════════════════════════════
+
+    /**
+     * Entre deux manches (true) : plus personne n'est éliminé (ni chute, ni dégâts), le jeu prépare la suite. Remis à
+     * false au départ de la manche suivante.
+     */
+    public void entracte(boolean on) {
+        entracte = on;
+    }
+
+    public boolean enEntracte() {
+        return entracte;
+    }
+
+    /**
+     * Nouvelle manche : chaque joueur encore là, éliminé ou non, revient en jeu à son point de départ (inventaire
+     * vidé, vie et faim pleines) et y reste immobile pendant {@code gelMs}. Ceux qui regardent depuis le salon
+     * restent spectateurs. Thread principal.
+     *
+     * @return les joueurs remis en jeu
+     */
+    public List<Player> nouvelleManche(long gelMs) {
+        if (cycle.etat() != Cycle.Etat.EN_COURS || nettoyee) {
+            return List.of();
+        }
+        departs.clear();
+        List<Player> back = new ArrayList<>();
+        for (Participant part : participants.values()) {
+            if (part.statut() == Participant.Statut.PARTI) {
+                continue;
+            }
+            Player p = Bukkit.getPlayer(part.id());
+            if (p == null || !p.getWorld().getUID().equals(world.getUID())) {
+                part.partir(rangs.depart()); // il n'est plus dans l'arène : abandon
+                continue;
+            }
+            part.ranimer();
+            remettreAZero(p, type.regles().mode());
+            PlanArene.Point pt = plan.apparition(part.numero());
+            Location at = new Location(world, pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch());
+            if (!p.teleport(at)) {
+                cadre.plugin().getLogger().warning("Partie " + id + " : " + p.getName() + " non remis à son point de départ");
+            }
+            departs.put(p.getUniqueId(), at);
+            back.add(p);
+        }
+        gelJusqua = System.currentTimeMillis() + Math.max(0, gelMs);
+        return back;
     }
 
     public @Nullable Location pointDeDepart(UUID id) {
@@ -247,7 +324,8 @@ public final class Partie {
             default -> Classement.Resultat.aucun();
         };
         String title = switch (issue) {
-            case GAGNANT, TEMPS -> resultat.gagnants().isEmpty() ? "<gray>Fin de la partie"
+            case GAGNANT, TEMPS -> resultat.gagnants().isEmpty() ? (resultat.texte() != null
+                    ? "<gold>" + Msg.mini().escapeTags(resultat.texte()) : "<gray>Fin de la partie")
                     : resultat.egalite() ? "<gold>Égalité !" : "<gold>" + Msg.mini().escapeTags(resultat.gagnants().getFirst())
                     + " gagne !";
             case ANNULEE -> "<gray>Partie annulée";
@@ -267,19 +345,33 @@ public final class Partie {
             p.playSound(p.getLocation(), won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.BLOCK_NOTE_BLOCK_BELL, 0.6f, 1f);
         }
         String line = switch (issue) {
-            case GAGNANT, TEMPS -> "<gold>" + type.nom() + "</gold> <gray>: " + Msg.mini().escapeTags(resultat.phrase());
+            case GAGNANT, TEMPS -> "<gold>" + type.nom() + "</gold> <gray>: " + Msg.mini().escapeTags(phrase(resultat));
             case ANNULEE -> "<gold>" + type.nom() + "</gold> <gray>: partie annulée (pas assez de joueurs).";
             case ARRETEE -> "<gold>" + type.nom() + "</gold> <gray>: partie arrêtée.";
             default -> "<gold>" + type.nom() + "</gold> <gray>: fin de la partie.";
         };
         for (Player p : joueursDansLArene()) {
             cadre.msg().send(p, line);
+            try {
+                String b = jeu.bilan(p);
+                if (b != null) {
+                    cadre.msg().send(p, b);
+                }
+            } catch (Throwable t) {
+                cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : bilan", t);
+            }
         }
         try {
             cadre.partieFinie(this, resultat);
         } catch (Throwable t) {
             cadre.plugin().getLogger().log(Level.WARNING, "Fin de partie " + id, t);
         }
+    }
+
+    /** La phrase du résultat, avec sa ponctuation finale (« Entraînement terminé. »). */
+    static String phrase(Classement.Resultat r) {
+        String s = r.phrase().strip();
+        return s.endsWith(".") || s.endsWith("!") || s.endsWith("?") || s.endsWith("…") ? s : s + ".";
     }
 
     /** Tout le monde revient au salon, l'arène est supprimée. */
@@ -327,10 +419,10 @@ public final class Partie {
      */
     public void eliminer(Player p, String cause, @Nullable Player killer) {
         Participant part = participants.get(p.getUniqueId());
-        if (part == null || !part.enVie() || cycle.etat() != Cycle.Etat.EN_COURS) {
+        if (part == null || !part.enVie() || cycle.etat() != Cycle.Etat.EN_COURS || entracte) {
             return;
         }
-        part.eliminer(++rangElimination);
+        part.eliminer(rangs.elimination(tours));
         if (killer != null) {
             Participant k = participants.get(killer.getUniqueId());
             if (k != null) {
@@ -341,8 +433,8 @@ public final class Partie {
         p.teleport(pointSpectateurs());
         cadre.msg().title(p, "<red>Éliminé !", "<gray>Tu regardes la fin de la partie", 0, 40, 10);
         String text = "<gray><white>" + Msg.mini().escapeTags(p.getName()) + "</white> " + cause
-                + (killer != null ? " (par <white>" + Msg.mini().escapeTags(killer.getName()) + "</white>)" : "") + ". "
-                + Classement.enVie(vivants()) + ".";
+                + (killer != null ? " (par <white>" + Msg.mini().escapeTags(killer.getName()) + "</white>)" : "") + "."
+                + (participants.size() > 1 ? " " + Classement.enVie(vivants()) + "." : ""); // seul : rien à compter
         for (Player x : joueursDansLArene()) {
             cadre.msg().send(x, text);
         }
@@ -367,7 +459,7 @@ public final class Partie {
             return;
         }
         boolean wasAlive = part.enVie();
-        part.partir(++rangElimination);
+        part.partir(rangs.depart());
         departs.remove(id);
         if (wasAlive && cycle.etat() == Cycle.Etat.EN_COURS) {
             String text = "<gray><white>" + Msg.mini().escapeTags(p.getName()) + "</white> abandonne. "
@@ -405,7 +497,8 @@ public final class Partie {
         return pointSpectateurs();
     }
 
-    private List<Player> joueursDansLArene() {
+    /** Tous les joueurs dans l'arène (en jeu, éliminés, ou venus regarder). */
+    public List<Player> joueursDansLArene() {
         return new ArrayList<>(world.getPlayers());
     }
 
@@ -443,9 +536,19 @@ public final class Partie {
                 case PREPARATION -> lines.add(Msg.mm("<gray>Préparation de l'arène…"));
                 case ATTENTE -> lines.add(Msg.mm("<yellow>Départ dans <white><s> s", Msg.p("s", cycle.secondesRestantes(now))));
                 case EN_COURS -> {
-                    long left = cycle.secondesRestantes(now);
-                    lines.add(left >= 0 ? Msg.mm("<#8ec5fc>Temps :</#8ec5fc> <white><t>", Msg.p("t", minutes(left)))
-                            : Msg.mm("<#8ec5fc>Temps :</#8ec5fc> <white><t>", Msg.p("t", minutes(cycle.tempsDeJeu(now) / 1000))));
+                    String custom = null;
+                    try {
+                        custom = jeu.ligneTemps(now);
+                    } catch (Throwable t) {
+                        // la ligne du cadre à la place
+                    }
+                    if (custom != null) {
+                        lines.add(Msg.mm(custom));
+                    } else {
+                        long left = cycle.secondesRestantes(now);
+                        lines.add(Msg.mm("<#8ec5fc>Temps :</#8ec5fc> <white><t>", Msg.p("t",
+                                minutes(left >= 0 ? left : cycle.tempsDeJeu(now) / 1000))));
+                    }
                 }
                 case FIN, NETTOYAGE -> lines.add(Msg.mm("<gold>Partie terminée"));
             }
@@ -477,6 +580,15 @@ public final class Partie {
 
     public String id() {
         return id;
+    }
+
+    public Cadre cadre() {
+        return cadre;
+    }
+
+    /** Minimum de joueurs de cette partie (celui du jeu, ou moins si un admin l'a lancée avec moins de joueurs). */
+    public int minimum() {
+        return minimum;
     }
 
     public TypeDeJeu type() {

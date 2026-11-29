@@ -24,6 +24,7 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.PrepareItemCraftEvent;
@@ -83,7 +84,7 @@ final class EcouteurJeux implements Listener {
         }
         Partie p = m.partieDuMonde(w);
         Participant part = p == null ? null : p.participant(victim.getUniqueId());
-        if (p == null || part == null || !part.enVie() || p.etat() != Cycle.Etat.EN_COURS) {
+        if (p == null || part == null || !part.enVie() || p.etat() != Cycle.Etat.EN_COURS || p.enEntracte()) {
             event.setCancelled(true);
             if (event.getCause() == EntityDamageEvent.DamageCause.VOID && p != null) {
                 victim.teleport(p.pointSpectateurs());
@@ -174,7 +175,7 @@ final class EcouteurJeux implements Listener {
         Partie partie = m.partieDuMonde(p.getWorld());
         Participant part = partie == null ? null : partie.participant(p.getUniqueId());
         if (partie == null || part == null || !part.enVie() || partie.etat() != Cycle.Etat.EN_COURS
-                || !partie.type().regles().casser()) {
+                || partie.enEntracte() || !partie.type().regles().casser()) {
             event.setCancelled(true);
             return;
         }
@@ -197,8 +198,25 @@ final class EcouteurJeux implements Listener {
         Partie partie = m.partieDuMonde(p.getWorld());
         Participant part = partie == null ? null : partie.participant(p.getUniqueId());
         if (partie == null || part == null || !part.enVie() || partie.etat() != Cycle.Etat.EN_COURS
-                || !partie.type().regles().poser()) {
+                || partie.enEntracte() || !partie.type().regles().poser()) {
             event.setCancelled(true);
+            return;
+        }
+        partie.jeu().evenement(p, event);
+    }
+
+    /** Un projectile lancé par un joueur en jeu touche un bloc ou une entité : au jeu de décider (boules de neige…). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onProjectileHit(ProjectileHitEvent event) {
+        Projectile pr = event.getEntity();
+        if (!(pr.getShooter() instanceof Player p) || !Espaces.isMiniJeux(pr.getWorld())
+                || !pr.getWorld().getUID().equals(p.getWorld().getUID())) {
+            return;
+        }
+        Partie partie = m.partieDuMonde(pr.getWorld());
+        Participant part = partie == null ? null : partie.participant(p.getUniqueId());
+        if (partie == null || part == null || !part.enVie() || partie.etat() != Cycle.Etat.EN_COURS
+                || partie.enEntracte()) {
             return;
         }
         partie.jeu().evenement(p, event);

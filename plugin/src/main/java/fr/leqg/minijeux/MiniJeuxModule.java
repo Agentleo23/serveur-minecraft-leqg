@@ -19,6 +19,7 @@ import fr.leqg.minijeux.jeu.RegistreJeux;
 import fr.leqg.minijeux.jeu.Tableau;
 import fr.leqg.minijeux.jeu.TypeDeJeu;
 import fr.leqg.minijeux.jeux.essai.JeuEssai;
+import fr.leqg.minijeux.jeux.spleef.Spleef;
 import fr.leqg.minijeux.monde.Arenes;
 import fr.leqg.minijeux.monde.Salon;
 import net.kyori.adventure.text.Component;
@@ -198,6 +199,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     /** Les jeux connus (relu à /leqg reload : visibilité, durées). Les files existantes sont gardées. */
     private void registrerJeux() {
         RegistreJeux fresh = new RegistreJeux();
+        fresh.enregistrer(new Spleef(settings.spleef()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

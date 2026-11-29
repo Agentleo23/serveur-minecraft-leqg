@@ -49,8 +49,33 @@ partie:
   # Écran de fin avant le retour au salon (de 3 à 30 secondes).
   fin-secondes: 8
 
-# Les jeux. Les vrais jeux arrivent avec les prochaines mises à jour de LEQG.
+# Les jeux (d'autres arrivent avec les prochaines mises à jour de LEQG).
 jeux:
+  # Spleef : des étages de neige au-dessus d'un filet. Chacun reçoit une pelle
+  # qui casse la neige d'un coup ; on creuse sous les pieds des autres, et qui
+  # tombe tout en bas est éliminé de la manche. Le dernier debout gagne la
+  # manche, celui qui gagne le plus de manches gagne la partie. Pas de coups.
+  spleef:
+    # false : Spleef n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (de 1 à 8 ; 1 = chacun peut s'entraîner
+    # seul) et joueurs au plus (de 2 à 8 ; l'arène grandit avec eux).
+    joueurs-min: 2
+    joueurs-max: 6
+    # Manches par partie (de 1 à 9). La partie s'arrête plus tôt quand le
+    # premier ne peut plus être rattrapé.
+    manches: 3
+    # Durée maximale d'une manche (de 30 à 600 secondes) : à la fin, ceux qui
+    # sont encore debout gagnent la manche ensemble.
+    duree-manche-secondes: 150
+    # Étages de neige, l'un au-dessus de l'autre (de 1 à 4).
+    etages: 3
+    # Boules de neige : on en gagne une tous les « blocs-par-boule » blocs
+    # cassés (de 1 à 10 ; 16 au plus dans l'inventaire). Lancées sur la neige,
+    # elles la cassent de loin.
+    boules-de-neige: true
+    blocs-par-boule: 2
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

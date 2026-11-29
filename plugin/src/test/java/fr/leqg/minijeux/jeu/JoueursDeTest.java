@@ -2,7 +2,7 @@ package fr.leqg.minijeux.jeu;
 
 import java.util.UUID;
 
-/** Des participants pour les tests (élimination et départ sont réservés au cadre). */
+/** Des participants pour les tests (élimination, départ et retour en jeu sont réservés au cadre). */
 public final class JoueursDeTest {
 
     private JoueursDeTest() {
@@ -18,5 +18,9 @@ public final class JoueursDeTest {
 
     public static void partir(Participant p, int rang) {
         p.partir(rang);
+    }
+
+    public static void ranimer(Participant p) {
+        p.ranimer();
     }
 }

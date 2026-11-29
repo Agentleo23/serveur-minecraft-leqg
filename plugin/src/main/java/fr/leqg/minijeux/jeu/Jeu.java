@@ -47,7 +47,29 @@ public abstract class Jeu {
         return List.of();
     }
 
-    /** Un événement de jeu (bloc cassé, projectile…) d'un joueur de cette partie : le jeu peut l'annuler ou agir. */
+    /**
+     * La ligne du temps au tableau pendant le jeu (MiniMessage), ou null pour celle du cadre (temps restant de la
+     * partie). Un jeu en manches y met le temps de la manche.
+     */
+    public @Nullable String ligneTemps(long now) {
+        return null;
+    }
+
+    /** Ce qu'on dit d'un joueur qui tombe sous la carte, après son pseudo (« est tombé dans le vide »). */
+    public String chute() {
+        return "est tombé dans le vide";
+    }
+
+    /** Une ligne de bilan pour ce joueur à la fin de la partie (MiniMessage : « Tu as cassé 87 blocs »), ou null. */
+    public @Nullable String bilan(Player viewer) {
+        return null;
+    }
+
+    /**
+     * Un événement de jeu d'un joueur en vie de cette partie, pendant le jeu : bloc cassé ou posé
+     * ({@code BlockBreakEvent}, {@code BlockPlaceEvent}), projectile qui touche ({@code ProjectileHitEvent}). Le jeu
+     * peut l'annuler ou agir.
+     */
     public void evenement(Player p, Event e) {
     }
 }

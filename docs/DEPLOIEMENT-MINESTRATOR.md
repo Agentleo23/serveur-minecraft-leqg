@@ -341,7 +341,7 @@ recommencer le monde.
      `Found new data pack paper, loading it automatically`, est normale aussi). Ces lignes n'apparaissent qu'à ce
      démarrage-là, celui qui crée le monde. **Si elles manquent**, les datapacks n'étaient pas au bon endroit : ne
      laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
-   - `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 1 jeu (essai).` (le
+   - `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 2 jeux (spleef, essai).` (le
      salon des mini-jeux, un monde à part que LEQG crée tout seul)
    - `[LEQG] LEQG 2.2.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.`
    - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
@@ -555,7 +555,7 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
-### Passer de la 2.1.0 à la 2.2.0 (le salon des mini-jeux, sans toucher à la survie)
+### Passer de la 2.1.0 à la 2.2.0 (le salon des mini-jeux et le Spleef, sans toucher à la survie)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas de
 nouveau plugin, pas de carte à envoyer, pas de port en plus, pas de réglage à changer : le salon des mini-jeux est un
@@ -565,7 +565,7 @@ survie (le monde, les inventaires, les coffres) n'est pas touchée.
 Au démarrage (étape 4), la console doit écrire, entre autres :
 - `[LEQG] minijeux.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.` (le nouveau fichier de
   réglages des mini-jeux, § 9 du [guide de l'admin](ADMIN.md)) ;
-- `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 1 jeu (essai).` ;
+- `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 2 jeux (spleef, essai).` ;
 - `[LEQG] LEQG 2.2.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.` ;
 - et, de GravesX, `Compatibility: World "leqg_minijeux" has keep_inventory set to true, Graves will not be created
   here…` : c'est voulu (pas de tombe aux mini-jeux).
@@ -581,10 +581,14 @@ Ce que tes amis voient :
 - `/minijeux` (après 5 secondes sans bouger) les emmène au salon, une grande plateforme flottante, avec une boussole
   (le menu des jeux) et un lit (le retour) ; `/survie` les ramène exactement où ils étaient, avec exactement leurs
   affaires. Le [guide du joueur](GUIDE-JOUEUR.md) (§ 9) explique tout ;
-- pour l'instant, le menu dit « Aucun jeu pour le moment » : le premier vrai jeu (Spleef) arrive avec la prochaine
-  mise à jour. Toi, tu y vois une plateforme d'essai (réservée aux admins) pour essayer avec un ami.
+- dans le menu, le premier jeu : le **Spleef** (2 à 6 joueurs) : des étages de neige, une pelle qui casse la neige
+  d'un coup, des boules de neige ; on fait tomber les autres, le dernier debout gagne la manche, et celui qui gagne le
+  plus de manches gagne la partie (règles : guide du joueur, § 9). Toi, tu y vois aussi une plateforme d'essai
+  (réservée aux admins).
 
-Pour toi (guide de l'admin, § 9) : `leqg minijeux fermer` (et `ouvrir`) pour fermer les départs un moment,
+Pour toi (guide de l'admin, § 9) : pour essayer le Spleef **seul**, prends-le dans la boussole puis tape
+`leqg minijeux lancer spleef` (une partie d'entraînement) ; `leqg minijeux fermer` (et `ouvrir`) pour fermer les
+départs un moment,
 `leqg minijeux renvoyer tous` pour ramener tout le monde en survie, et `leqg coffre <joueur>` pour voir les coffres de
 survie d'un joueur. Au redémarrage (`leqg redemarrer`, bouton **Arrêter**), ceux qui sont aux mini-jeux rentrent
 d'abord en survie avec leurs affaires. **Les sauvegardes SmartBackup™ restent à restaurer en entier** (le monde et

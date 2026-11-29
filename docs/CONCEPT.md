@@ -60,7 +60,7 @@ Le Nether et l'End gardent le terrain de Minecraft, et ils sont ouverts dès le 
 Le plugin squaremap affiche une carte du monde dans le navigateur, sur un port à part : la Surface, le Nether et
 l'End, mais seulement là où quelqu'un est déjà passé (ou là où le monde a été pré-généré), avec les joueurs
 connectés en direct. Comme le PvP est activé, l'adresse reste entre nous, et l'admin peut cacher un joueur qui ne
-veut pas apparaître. Seuls les mondes de la survie sont sur la carte : un futur monde de mini-jeux n'y apparaîtra
+veut pas apparaître. Seuls les mondes de la survie sont sur la carte : les mondes des mini-jeux n'y apparaissent
 pas.
 
 ## 6. La transparence
@@ -70,17 +70,20 @@ insultes, et couper le chat et le micro d'un joueur (`/mute`). **Le vocal n'est 
 fait en direct. Le chat écrit, lui, reste dans le journal du serveur, comme sur tout serveur Minecraft. Les joueurs
 en sont prévenus dans le règlement et à chaque connexion. C'est obligatoire : on n'écoute pas les gens à leur insu.
 
-## 7. Plus tard : les mini-jeux
+## 7. Les mini-jeux
 
-Prévu, **pas encore construit**. Une commande (du genre `/qg minijeux`) emmènera un joueur dans **un autre monde du
-même serveur**, avec des petits jeux connus à faire entre amis (Build Battle, BedWars et d'autres classiques), puis
-le ramènera en survie.
+`/minijeux` (ou `/qg minijeux`) emmène un joueur dans **un autre monde du même serveur**, un salon flottant d'où
+partent des petits jeux connus à faire entre amis ; `/survie` le ramène en survie. Le premier jeu est le **Spleef**
+(2 à 6 joueurs) : des étages de neige au-dessus d'un filet, une pelle qui casse la neige d'un coup, des boules de neige
+pour creuser de loin ; on fait tomber les autres, le dernier debout gagne la manche, et celui qui gagne le plus de
+manches gagne la partie.
 
 La règle absolue : **ne jamais toucher à la survie en cours**. Avant le départ, tout l'état de survie du joueur
 (inventaire, coffre de l'Ender, expérience, vie, position…) est mis de côté sur le disque, puis rendu à l'identique
 au retour, même après une déconnexion ou un plantage. Dans les mini-jeux : pas de tombes, pas de progrès de survie,
-et aucun objet ne passe d'un monde à l'autre. Les jeux arriveront un par un, par de simples mises à jour du plugin,
-chacun testé à fond avant d'être livré. Le plan est dans [docs/dev/MINIJEUX.md](dev/MINIJEUX.md).
+pas de vraie mort, et aucun objet ne passe d'un monde à l'autre. Les autres jeux (TNT Run, Block Party, Parkour,
+Build Battle, BedWars, Sky Wars, Cache-cache…) arriveront un par un, par de simples mises à jour du plugin, chacun
+testé à fond avant d'être livré. Le plan est dans [docs/dev/MINIJEUX.md](dev/MINIJEUX.md).
 
 ## 8. Et « La Brume » ?
 

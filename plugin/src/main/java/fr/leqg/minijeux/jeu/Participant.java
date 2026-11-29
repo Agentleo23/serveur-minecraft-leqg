@@ -77,6 +77,16 @@ public final class Participant {
         }
     }
 
+    /** Nouvelle manche : un joueur éliminé revient en jeu (un joueur parti, jamais). */
+    void ranimer() {
+        if (statut == Statut.ELIMINE) {
+            statut = Statut.EN_VIE;
+        }
+        if (statut == Statut.EN_VIE) {
+            rangElimination = 0;
+        }
+    }
+
     void partir(int rang) {
         if (statut == Statut.EN_VIE) {
             rangElimination = rang;

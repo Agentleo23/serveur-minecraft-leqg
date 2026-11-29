@@ -12,7 +12,7 @@
 | `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
 | `gresillement-wav.py <voix.wav> [phrases=1]` | Le grésillement de la radio dans le son écrit par le vrai client (WAV d'OpenAL Soft, voir « Avec un vrai client ») : pour chaque phrase reçue par le talkie-walkie, durée, niveau et décroissance du « kshh » juste avant et du « kshhhh » juste après (numpy). |
 | `recettes-conflits.py [--voix <voix.yml>] <source>...` | Vérifie qu'**aucune autre recette de l'établi** ne se fabrique avec la grille du talkie-walkie (celle de `voix.yml`, par défaut celle du plugin) : recettes et tags d'objets lus dans le jar du serveur et dans les datapacks (voir « Recettes » plus bas). Code 0 : aucun conflit ; 1 : conflit ou recette à vérifier à la main ; 2 : rien lu. Il faut PyYAML. |
-| `minijeux-nbt.py dump --port <rcon> --dir <dossier-serveur> <joueur> <sortie.json>` | Copie NBT **complète** d'un joueur : enregistre les joueurs (`save-all flush`) puis lit son fichier `world/players/data/<uuid>.dat` (NBT binaire). « `data get entity` » ne convient pas : sa réponse est abrégée (`[{...`) dès qu'elle est longue. `diff <a.json> <b.json> --ignore-defaut [--marge 400]` compare **toutes** les clés (une nouvelle clé de Minecraft 26.x apparaît comme une différence), listes d'objets indexées par case ou par id (l'ordre des attributs ne compte pas), sauf les clés volatiles (mouvement, temps internes, `previousPlayerGameType`, le marqueur « rendu ») ; durées des effets et compteurs du Warden comparés avec une marge en ticks. Code 0 : identiques. |
+| `minijeux-nbt.py dump --port <rcon> --dir <dossier-serveur> <joueur> <sortie.json>` | Copie NBT **complète** d'un joueur : enregistre les joueurs (`save-all flush`) puis lit son fichier `world/players/data/<uuid>.dat` (NBT binaire). « `data get entity` » ne convient pas : sa réponse est abrégée (`[{...`) dès qu'elle est longue. `diff <a.json> <b.json> --ignore-defaut [--marge 400]` compare **toutes** les clés (une nouvelle clé de Minecraft 26.x apparaît comme une différence), listes d'objets indexées par case ou par id (l'ordre des attributs ne compte pas), sauf les clés volatiles (mouvement, temps internes, `previousPlayerGameType`, le marqueur « rendu ») ; durées des effets et compteurs du Warden comparés avec une marge en ticks ; le livre de recettes comparé comme un ensemble (Minecraft l'écrit dans un ordre qui change à chaque démarrage du serveur) ; un attribut présent d'un seul côté à sa valeur d'origine et sans modificateur n'est pas une différence (un attribut jamais lu n'est pas écrit dans le `.dat`, et il y apparaît dès qu'un plugin le lit par l'API : relevé `mjtest etat`, photo du coffre). Code 0 : identiques. Testé par `scripts/tests/test_minijeux_nbt.py`. |
 | `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
 
 Scénarios de bots (dans `tools/dev/bot/`, lancés avec `node`). Ceux qui s'appuient sur `bot-lib.js` lisent `PORT`
@@ -680,13 +680,88 @@ Vérifié le 29/11/2026 avec le plugin 2.2.0 (Paper 26.3 build 264, Simple Voice
   le joueur retrouve tout, part au salon et revient avec tout.
 - **Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`) sur ce serveur mis à jour : question du pack
   (Oui) et talkie-walkie en 3D ; tableau de survie ; `/minijeux` : préparation dans la barre d'action, salon
-  (plateforme, étiquettes, tableau « LEQG Mini-jeux », en-tête Tab « LEQG — mini-jeux ») ; boussole : « Aucun jeu
-  pour le moment » pour un joueur, plateforme d'essai et file d'attente pour un op ; aucun objet ne sort par
+  (plateforme, étiquettes, tableau « LEQG Mini-jeux », en-tête Tab « LEQG — mini-jeux ») ; boussole (avant le
+  Spleef) : « Aucun jeu pour le moment » pour un joueur, plateforme d'essai et file d'attente pour un op ; aucun objet ne sort par
   Maj+clic ; partie d'essai avec un bot ami (compte à rebours dans la file, arène, tableau « Départ dans 7 s » puis
   « Temps : 1:57 », victoire quand l'ami quitte, retour au salon avec « Victoires : 1 », arène supprimée) ; `/survie` :
   tableau de survie, Tab, talkie-walkie en 3D, objets, coffre de l'Ender et position revenus. Les symboles 🧭 et 🛏
   s'affichaient en tout petit et peu lisibles (la boussole ressemblait à « ⊘ ») : retirés des noms et des étiquettes.
 Captures dans le dossier de travail du banc (`c01-*.png` à `c20-*.png`).
+
+## Le Spleef (2.2.0)
+
+`tools/dev/bot/spleef-banc.js`, sur le même serveur de test que les scénarios B (avec `MiniJeuxTest.jar` dans
+`plugins/`, voir plus haut) ; il redémarre lui-même le serveur (S4, S5) :
+
+```bash
+cd tools/dev/bot && node spleef-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.0.jar tout   # ou S1 S3 …
+```
+
+Les bots (protocole 1.20.4 par ViaVersion) creusent pour de vrai : `bot.dig` sur le bloc sous leurs pieds (la pelle
+du jeu casse la neige d'un coup : trois coups, trois étages, puis la fosse), `bot.activateItem` pour une boule de
+neige. Avant chaque scénario, les joueurs reçoivent un état de survie (`mjtest remplir`, ou des bûches et du pain) dont
+on fait un relevé (`mjtest etat`) **puis** une copie NBT ; au retour, les deux sont comparés (`comparerSurvie`).
+- **S1** partie à trois bots : file, `leqg minijeux lancer spleef`, arène `leqg:partie_spleef_<n>` ; en aventure,
+  sans pelle et immobile pendant le compte à rebours ; au départ, une pelle chacun (`can_break` neige, Efficacité V,
+  incassable) et la règle dans le chat ; le mur de verre ne se casse pas ; quatre blocs cassés d'un coup, deux boules
+  de neige ; une boule lancée casse **un seul** bloc (ni derrière, ni à l'étage du dessous) ; deux bots creusent
+  jusqu'en bas : spectateurs, « Neige2 est tombé tout en bas. 2 joueurs en vie. », « Neige1 gagne la manche 1 sur 3.
+  Points : … » ; plus de pelle en fin de manche ; manche 2 : éliminés revenus en jeu, tous sur l'étage du haut,
+  étages remis à neuf, immobiles pendant le compte à rebours, nouvelles pelles ; 2 à 0 : « Spleef : Neige1 gagne ! »
+  sans troisième manche ; bilans exacts (« Tu as cassé 5 blocs de neige et gagné 2 manches. », « … 6 blocs de neige
+  et gagné 0 manche. ») ; retour au salon (boussole, ni pelle ni boule), arène supprimée du disque, victoire comptée
+  dans `data.yml` ; `/survie` : relevé et copie NBT identiques, ni pelle ni boule de neige, aucune tombe, plus aucun
+  coffre en cours.
+- **S2** entraînement : un seul joueur dans la file (« Il manque encore 1 joueur. »), `leqg minijeux lancer spleef`
+  : la partie n'est pas annulée ; deux blocs (une boule), la boule lancée, trois étages : « Spleef : Entraînement
+  terminé. », « Entraînement : tu as tenu 0:08 et cassé 6 blocs de neige. », salon, survie identique.
+- **S3** abandons : `/survie` en pleine manche (survie identique, « Fuite3 abandonne. 2 joueurs en vie. »), puis une
+  déconnexion : le dernier gagne par forfait ; à la reconnexion, survie identique ; arène supprimée.
+- **S4** `leqg redemarrer 10s` en pleine partie : « 2 joueurs ramenés des mini-jeux en survie avec leurs affaires
+  avant l'arrêt. », plus aucun coffre en cours, arène supprimée à l'arrêt ; au redémarrage, survie identique.
+- **S5** `save-all flush` puis `kill -9` en pleine partie : au redémarrage, l'arène restée sur le disque est supprimée
+  (« 1 ancienne arène supprimée »), chacun retrouve sa survie à la connexion (coffre rendu), plus aucun coffre en cours.
+- **S6** réglages changés à chaud (`leqg reload` : une manche de 30 s) et un joueur du salon qui regarde (`/qg
+  regarder`) : au temps, « temps écoulé : Temps2 et Temps1 gagnent la manche 1 sur 1. », « Égalité entre … ! », une
+  victoire chacun ; le spectateur voit la fin (sans bilan) et revient au salon ; survie identique.
+
+Pièges vus en construisant le Spleef :
+- une boule de neige dont le bloc touché est cassé **pendant** `ProjectileHitEvent` continue sa course et casse les
+  blocs derrière : le jeu la retire tout de suite (S1 le vérifie) ;
+- le relevé `mjtest etat` lit tous les attributs du joueur par l'API, ce qui les fait apparaître dans son `.dat` (à
+  leur valeur d'origine) : sur un joueur tout neuf, une copie NBT faite **avant** le relevé en avait moins (B1 l'a
+  montré sur un serveur neuf). `minijeux-nbt.py` ne compte plus un attribut à sa valeur d'origine ;
+- le livre de recettes du `.dat` change d'ordre à chaque démarrage du serveur : comparé comme un ensemble (S4, S5) ;
+- une graine d'enchantement à 0 (joueur tout neuf) est retirée au sort à la reconnexion **après un redémarrage** : S4
+  et S5 « remplissent » tous leurs joueurs ;
+- `leqg save` écrit `data.yml` en arrière-plan : attendre un peu avant de le relire ;
+- B12 compte « 50 créées, 50 supprimées » depuis le démarrage : à lancer sur un serveur qui vient de démarrer (dans
+  `tout`, B7 à B11 le redémarrent juste avant).
+
+Tests JUnit : `SpleefTest` (étages pleins et seuls cassables, tour fermée sans rebord, filet sous la hauteur
+d'élimination, rien qui fasse mal, lumières sous chaque étage seulement, taille et couleur, points de départ sur la
+neige face au centre, manches finies, gagnants de manche et égalités, partie jouée, règles, registre, textes),
+`MancheEtRangsTest` (rang partagé, retour en jeu, minimum d'une partie lancée par l'admin, phrase de fin),
+`MondesEtReglagesTest` (`jeux.spleef` du fichier livré et valeurs abîmées).
+
+Vérifié le 29/11/2026 avec le plugin 2.2.0 et le Spleef (Paper 26.3 build 264, Simple Voice Chat 2.6.27, GravesX
+2026.4.9.3), sur un serveur **neuf** et en une seule série : les scénarios de la fondation `minijeux-banc.js tout`
+(B1 à B12 : 119/119 ; B12 : LEQG à 2,5 % du thread principal, TPS 19,9, 50 arènes créées et supprimées, mémoire 632 →
+762 Mo), puis `spleef-banc.js tout` (S1 à S6 : 116/116).
+- **Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`, op) : boussole → « Spleef » (infobulle :
+  description, « Joueurs : 2 à 6 », « Dans la file : 0 (encore 2 joueurs) », « Clic : rejoindre la file ») ; un clic :
+  « Tu es dans la file de Spleef. Il manque encore 1 joueur. », pelle qui brille dans le menu, tableau du salon
+  « File : Spleef — 1/2 » ; `leqg minijeux lancer spleef` : tour de verre, étage de neige, tableau « Spleef » /
+  « Départ dans 8 s », titre « 4 » / « Spleef » ; au départ, pelle en main, tableau « Entraînement : 2:16 » /
+  « Blocs cassés : 0 » ; deux blocs cassés d'un clic, une boule de neige lancée : une tranchée de trois blocs, « Blocs
+  cassés : 3 » ; l'étage du dessous bien éclairé (lumières invisibles) ; trois étages creusés : titre « Entraînement
+  terminé », « Entraînement : tu as tenu 1:11 et cassé 6 blocs de neige. », vue de spectateur au-dessus de la tour ;
+  retour au salon. Puis une partie à deux avec un bot ami (qui creuse jusqu'en bas à chaque manche) : titre
+  « Manche 1 : LEQGTest ! » / « Manche suivante dans un instant », tableau « Manche 1/3 : terminée » et « Manches
+  gagnées : LEQGTest 1, Ami1 0 » ; compte à rebours « 1 » / « Manche 2 sur 3 », l'ami revenu en face sur l'étage du
+  haut ; « Spleef : LEQGTest gagne ! », « Tu as cassé 0 bloc de neige et gagné 2 manches. », retour au salon avec
+  « Victoires : 1 » ; `/survie` : pioche, pain, bûches, 7 niveaux, position et tableau de survie revenus.
+Captures `s00-*.png` à `s18-*.png` dans le dossier de travail du banc.
 
 ## Ce qu'on ne peut pas tester ici
 

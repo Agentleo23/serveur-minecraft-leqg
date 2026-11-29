@@ -1,5 +1,6 @@
 package fr.leqg.minijeux;
 
+import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import fr.leqg.minijeux.monde.DessinSalon;
 import org.bukkit.Material;
 import org.bukkit.configuration.MemoryConfiguration;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,6 +38,46 @@ class MondesEtReglagesTest {
         assertTrue(s.ouvert());
         assertEquals(5, s.preparationSecondes());
         assertEquals(10, s.combatSecondes());
+        ReglagesSpleef sp = s.spleef();
+        assertTrue(sp.visible(), "Spleef est proposé aux joueurs");
+        assertEquals(2, sp.joueursMin());
+        assertEquals(6, sp.joueursMax());
+        assertEquals(3, sp.manches());
+        assertEquals(150, sp.dureeMancheSec());
+        assertEquals(3, sp.etages());
+        assertTrue(sp.boulesDeNeige());
+        assertEquals(2, sp.blocsParBoule());
+        assertFalse(s.essaiVisible(), "la plateforme d'essai reste cachée");
+    }
+
+    @Test
+    void reglagesDuSpleefAbimes() {
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.spleef.joueurs-min", 7);
+        c.set("jeux.spleef.joueurs-max", 4);
+        c.set("jeux.spleef.manches", 0);
+        c.set("jeux.spleef.etages", 9);
+        c.set("jeux.spleef.duree-manche-secondes", "longtemps");
+        c.set("jeux.spleef.boules-de-neige", "non");
+        c.set("jeux.spleef.blocs-par-boule", 50);
+        List<String> w = new ArrayList<>();
+        ReglagesSpleef sp = MiniJeuxSettings.from(c, w::add).spleef();
+        assertEquals(4, sp.joueursMin(), "jamais plus que le maximum");
+        assertEquals(4, sp.joueursMax());
+        assertEquals(1, sp.manches());
+        assertEquals(4, sp.etages());
+        assertEquals(150, sp.dureeMancheSec());
+        assertTrue(sp.boulesDeNeige());
+        assertEquals(10, sp.blocsParBoule());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.joueurs-min (7) est plus grand que joueurs-max (4) : 4 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.manches = 0 hors limites (1 à 9) : 1 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.etages = 9 hors limites (1 à 4) : 4 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.duree-manche-secondes doit être un nombre entier"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.boules-de-neige doit valoir true ou false (« non ») : true utilisé"), all);
+        assertEquals(6, w.size(), all);
+        c.set("jeux.spleef.joueurs-min", 1);
+        assertEquals(1, MiniJeuxSettings.from(c, x -> { }).spleef().joueursMin(), "1 : on peut s'entraîner seul");
     }
 
     @Test

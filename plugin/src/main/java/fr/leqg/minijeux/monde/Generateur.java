@@ -22,6 +22,11 @@ public final class Generateur extends ChunkGenerator {
         this.dessin = dessin;
     }
 
+    /** La carte dessinée (un jeu s'en sert pour remettre son arène à neuf entre deux manches). */
+    public Dessin dessin() {
+        return dessin;
+    }
+
     @Override
     public void generateSurface(@NotNull WorldInfo info, @NotNull Random random, int chunkX, int chunkZ,
                                 @NotNull ChunkData data) {

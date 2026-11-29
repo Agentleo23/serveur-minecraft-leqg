@@ -1,5 +1,6 @@
 package fr.leqg.minijeux;
 
+import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.function.Consumer;
@@ -20,22 +21,41 @@ import java.util.function.Consumer;
  * @param finSecondes         écran de fin (3 à 30)
  * @param essaiVisible        le jeu d'essai est proposé aux joueurs (sinon : admins seulement)
  * @param essaiDureeSecondes  durée maximale d'une partie d'essai (30 à 1800)
+ * @param spleef              les réglages du Spleef
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
                                int fileCompletSecondes, int attenteSecondes, int finSecondes, boolean essaiVisible,
-                               int essaiDureeSecondes) {
+                               int essaiDureeSecondes, ReglagesSpleef spleef) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
 
     static MiniJeuxSettings defaults() {
-        return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120);
+        return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
+                ReglagesSpleef.defaut());
     }
 
     static MiniJeuxSettings from(ConfigurationSection c, Consumer<String> warn) {
         Reader r = new Reader(c, warn);
         MiniJeuxSettings d = defaults();
+        ReglagesSpleef ds = d.spleef();
+        int spMin = r.integer("jeux.spleef.joueurs-min", ds.joueursMin(), 1, 8);
+        int spMax = r.integer("jeux.spleef.joueurs-max", ds.joueursMax(), 2, 8);
+        if (spMin > spMax) {
+            warn.accept("minijeux.yml : jeux.spleef.joueurs-min (" + spMin + ") est plus grand que joueurs-max (" + spMax
+                    + ") : " + spMax + " utilisé");
+            spMin = spMax;
+        }
+        ReglagesSpleef spleef = new ReglagesSpleef(
+                r.bool("jeux.spleef.visible", ds.visible()),
+                spMin,
+                spMax,
+                r.integer("jeux.spleef.manches", ds.manches(), 1, 9),
+                r.integer("jeux.spleef.duree-manche-secondes", ds.dureeMancheSec(), 30, 600),
+                r.integer("jeux.spleef.etages", ds.etages(), 1, 4),
+                r.bool("jeux.spleef.boules-de-neige", ds.boulesDeNeige()),
+                r.integer("jeux.spleef.blocs-par-boule", ds.blocsParBoule(), 1, 10));
         return new MiniJeuxSettings(
                 r.bool("ouvert", d.ouvert()),
                 r.integer("preparation-secondes", d.preparationSecondes(), 0, 30),
@@ -48,7 +68,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.integer("partie.compte-a-rebours-secondes", d.attenteSecondes(), 3, 30),
                 r.integer("partie.fin-secondes", d.finSecondes(), 3, 30),
                 r.bool("jeux.essai.visible", d.essaiVisible()),
-                r.integer("jeux.essai.duree-secondes", d.essaiDureeSecondes(), 30, 1800));
+                r.integer("jeux.essai.duree-secondes", d.essaiDureeSecondes(), 30, 1800),
+                spleef);
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

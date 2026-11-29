@@ -248,6 +248,50 @@ def dump(port: int, password: str, name: str):
     return parse(m.group(1))
 
 
+# Valeur de base d'origine des attributs d'un joueur (Minecraft 26.3). Un attribut jamais lu n'est pas écrit dans le
+# .dat ; dès qu'un plugin le lit par l'API Bukkit (le relevé « mjtest etat », la photo du coffre…), il y apparaît avec
+# cette valeur. Un attribut présent d'un seul côté, à sa valeur d'origine et sans modificateur, n'est donc pas une
+# différence.
+ATTRIBUTS_DEFAUT = {
+    "minecraft:air_drag_modifier": 1.0, "minecraft:armor": 0.0, "minecraft:armor_toughness": 0.0,
+    "minecraft:attack_damage": 1.0, "minecraft:attack_knockback": 0.0, "minecraft:attack_speed": 4.0,
+    "minecraft:below_name_distance": 10.0, "minecraft:block_break_speed": 1.0,
+    "minecraft:block_interaction_range": 4.5, "minecraft:bounciness": 0.0, "minecraft:burning_time": 1.0,
+    "minecraft:camera_distance": 4.0, "minecraft:entity_interaction_range": 3.0,
+    "minecraft:explosion_knockback_resistance": 0.0, "minecraft:fall_damage_multiplier": 1.0,
+    "minecraft:friction_modifier": 1.0, "minecraft:gravity": 0.08, "minecraft:jump_strength": 0.41999998688697815,
+    "minecraft:knockback_resistance": 0.0, "minecraft:luck": 0.0, "minecraft:max_absorption": 0.0,
+    "minecraft:max_health": 20.0, "minecraft:mining_efficiency": 0.0, "minecraft:movement_efficiency": 0.0,
+    "minecraft:movement_speed": 0.10000000149011612, "minecraft:name_tag_distance": 64.0,
+    "minecraft:oxygen_bonus": 0.0, "minecraft:safe_fall_distance": 3.0, "minecraft:scale": 1.0,
+    "minecraft:sneaking_speed": 0.3, "minecraft:step_height": 0.6, "minecraft:submerged_mining_speed": 0.2,
+    "minecraft:sweeping_damage_ratio": 0.0, "minecraft:water_movement_efficiency": 0.0,
+    "minecraft:waypoint_receive_range": 60000000.0, "minecraft:waypoint_transmit_range": 60000000.0,
+}
+
+
+def attributs_a_l_origine(fa: dict, fb: dict) -> set[str]:
+    """Les clés des attributs présents d'un seul côté à leur valeur d'origine, sans modificateur (à ne pas compter)."""
+    out = set()
+    for one, other in ((fa, fb), (fb, fa)):
+        for k, v in one.items():
+            m = re.match(r"^attributes\[([^]]+)\]\.base$", k)
+            if not m or f"attributes[{m.group(1)}].id" in other:
+                continue
+            name = m.group(1)
+            keys = [x for x in one if x.startswith(f"attributes[{name}].")]
+            base = v["v"] if isinstance(v, dict) and "v" in v else v
+            if name in ATTRIBUTS_DEFAUT and abs(base - ATTRIBUTS_DEFAUT[name]) < 1e-9 \
+                    and set(keys) == {f"attributes[{name}].base", f"attributes[{name}].id"}:
+                out.update(keys)
+    return out
+
+
+# Des listes qui sont des ensembles : Minecraft les écrit dans l'ordre de son tableau de hachage, qui change d'un
+# démarrage du serveur à l'autre (livre de recettes). Comparées sans tenir compte de l'ordre.
+ENSEMBLES = {"recipeBook.recipes", "recipeBook.toBeDisplayed"}
+
+
 def flat(v, prefix=""):
     """Aplatit en {chemin: valeur} ; les listes d'objets sont indexées par Slot (inventaires) ou par id (attributs,
     effets…) quand ils en ont un : l'ordre d'une liste sans importance (attributs) ne compte pas."""
@@ -255,6 +299,11 @@ def flat(v, prefix=""):
     if isinstance(v, dict) and "__int__" not in v and "__float__" not in v and "__array__" not in v:
         for k, x in v.items():
             out.update(flat(x, f"{prefix}.{k}" if prefix else k))
+    elif isinstance(v, list) and prefix in ENSEMBLES and all(isinstance(x, str) for x in v):
+        for x in sorted(v):
+            out[f"{prefix}[{x}]"] = True
+        if not v:
+            out[prefix] = "[]"
     elif isinstance(v, list):
         for i, x in enumerate(v):
             key = i
@@ -334,8 +383,9 @@ def main():
     fa = flat(json.loads(Path(a.a).read_text("utf-8")))
     fb = flat(json.loads(Path(a.b).read_text("utf-8")))
     diffs = []
+    origine = attributs_a_l_origine(fa, fb)
     for k in sorted(set(fa) | set(fb)):
-        if ignored(k, ignore):
+        if ignored(k, ignore) or k in origine:
             continue
         if k not in fa:
             diffs.append(f"+ {k} = {show(fb[k])}")

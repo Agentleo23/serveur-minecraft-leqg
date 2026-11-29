@@ -65,9 +65,9 @@ final class MenuJeux implements InventoryHolder {
             }
         }
         if (types.isEmpty()) {
-            inventory.setItem(13, bouton(Material.CLOCK, "<yellow>Aucun jeu pour le moment", List.of(
-                    "<gray>Les premiers mini-jeux arrivent avec", "<gray>la prochaine mise à jour du serveur.",
-                    "", "<gray>En attendant, le salon est à toi !")));
+            inventory.setItem(13, bouton(Material.CLOCK, "<yellow>Aucun jeu ouvert pour le moment", List.of(
+                    "<gray>L'admin a mis les jeux de côté.", "",
+                    "<gray>En attendant, le salon est à toi !")));
         }
         int slot = 10;
         for (TypeDeJeu t : types) {

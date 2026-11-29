@@ -343,8 +343,19 @@ dans `leqg diag config`). Tu peux les effacer.
 - `file-attente.delai-secondes` (30) et `delai-complet-secondes` (10) : le compte à rebours d'une file quand le
   minimum de joueurs est atteint, et quand elle est pleine.
 - `partie.compte-a-rebours-secondes` (10) et `partie.fin-secondes` (8) : le départ dans l'arène et l'écran de fin.
+- `jeux.spleef` : le Spleef (§ 9).
+  - `visible` (true) : `false` le retire du menu des jeux.
+  - `joueurs-min` (2) et `joueurs-max` (6) : joueurs pour lancer une partie (1 à 8 ; `1` permet à chacun de
+    s'entraîner seul) et joueurs au plus (2 à 8 ; l'arène grandit avec eux).
+  - `manches` (3) : manches par partie (1 à 9) ; la partie s'arrête plus tôt quand le premier ne peut plus être
+    rattrapé.
+  - `duree-manche-secondes` (150) : durée maximale d'une manche (30 à 600) ; au bout, ceux encore debout la gagnent
+    ensemble.
+  - `etages` (3) : étages de neige (1 à 4).
+  - `boules-de-neige` (true) et `blocs-par-boule` (2) : une boule de neige tous les 2 blocs cassés (16 au plus) ;
+    lancée sur la neige, elle la casse de loin.
 - `jeux.essai` : la plateforme d'essai (`visible: false` : seuls les admins la voient dans le menu ;
-  `duree-secondes`). Les vrais jeux arrivent avec les prochaines mises à jour, chacun avec ses réglages ici.
+  `duree-secondes`). D'autres jeux arriveront avec les prochaines mises à jour, chacun avec ses réglages ici.
 
 **`survie.yml`, réglage par réglage** (entre parenthèses, la valeur de départ)
 - `mondes` (`[]`) : la liste vide veut dire « automatique » : les mondes de survie sont le monde principal, son
@@ -638,8 +649,9 @@ neuf ; ses mutes, eux, restent.
 `world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
-affaires. Les premiers vrais jeux arrivent avec les prochaines mises à jour (Spleef d'abord) ; en attendant, une
-**plateforme d'essai** (le dernier debout gagne) est réservée aux admins (`minijeux.yml`, `jeux.essai.visible`).
+affaires. Le premier jeu est le **Spleef** (2 à 6 joueurs, détails plus bas) ; d'autres arriveront avec les
+prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
+(`minijeux.yml`, `jeux.essai.visible`).
 
 **La règle d'or : rien ne passe d'un monde à l'autre.** Au départ, LEQG range **tout** l'état de survie du joueur
 dans un **coffre de survie**, un fichier sur le disque : inventaire, armure, main secondaire, coffre de l'Ender (vidé
@@ -662,10 +674,28 @@ retour.
 | `leqg minijeux fermer` / `ouvrir` | Fermer les départs pour un moment (gardé au redémarrage), puis les rouvrir. Ceux qui y sont peuvent toujours rentrer. `ouvert: false` dans `minijeux.yml` les ferme aussi. |
 | `leqg minijeux envoyer <joueur>` | Envoyer un joueur au salon tout de suite (sans les 5 secondes, mais avec les mêmes conditions : pas en l'air, pas en combat…). |
 | `leqg minijeux renvoyer <joueur\|tous>` | Ramener en survie un joueur, ou tous ceux qui sont aux mini-jeux. |
-| `leqg minijeux lancer <jeu> [graine]` | Lancer tout de suite une partie avec les joueurs de la file de ce jeu (même s'il en manque). |
+| `leqg minijeux lancer <jeu> [graine]` | Lancer tout de suite une partie avec les joueurs de la file de ce jeu, même s'il en manque (seul dans la file : une partie d'entraînement). |
 | `leqg minijeux arreter <partie\|tout>` | Arrêter une partie (retour au salon dans quelques secondes). |
 | `leqg minijeux jeux` | Les jeux connus, leurs joueurs minimum et maximum, cachés ou proposés. |
 | `leqg minijeux salon regenerer` | Redessiner la plateforme du salon (les décorations faites dessus sont remplacées). |
+
+### Le Spleef
+De 2 à 6 joueurs (réglable : `jeux.spleef` dans `minijeux.yml`). L'arène est une tour ronde aux murs de verre, avec
+trois étages de neige l'un au-dessus de l'autre et, tout en bas, un filet de verre : pas de vide, pas de lave. Le jeu
+donne à chacun une **pelle de Spleef** (pelle en diamant Efficacité V, incassable, qui ne casse **que** la neige, d'un
+coup, même en sautant) ; en cassant la neige, on gagne des **boules de neige** (une tous les 2 blocs, 16 au plus) qui
+cassent la neige là où elles tombent. On ne peut pas se taper dessus. Qui passe sous l'étage du bas est **éliminé de
+la manche** (spectateur, pas de mort) ; le dernier debout gagne la manche (un point). Entre deux manches, les étages
+sont remis à neuf et tout le monde revient en haut, immobile pendant un compte à rebours. Celui qui gagne le plus de
+manches (3 par défaut, la partie s'arrête plus tôt si le premier ne peut plus être rattrapé) gagne la partie : sa
+victoire compte au tableau du salon (`data.yml`, jamais en survie). Une manche dure au plus 2 min 30 s : au bout,
+ceux encore debout la gagnent ensemble. Celui qui part (`/survie`, `/qg quitter`, déconnexion) abandonne ; s'il ne
+reste qu'un joueur, il gagne. Les pelles et les boules de neige viennent du jeu et disparaissent à la fin de chaque
+manche : rien de la survie n'entre dans l'arène, rien de l'arène n'en sort.
+
+**Essayer seul** : au salon, prends Spleef dans la boussole (tu es seul dans la file), puis `leqg minijeux lancer
+spleef` : c'est une partie d'**entraînement** (une manche, jusqu'à ce que tu tombes tout en bas, puis « Entraînement
+terminé » et ton temps). Pour que tout le monde puisse s'entraîner seul : `joueurs-min: 1`.
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
