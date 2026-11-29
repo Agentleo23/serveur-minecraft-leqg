@@ -422,6 +422,24 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   du serveur dans 25 secondes. Raison : Mise à jour du plugin », puis 10, 5, 4, 3, 2, 1 secondes, grand « 7 » rouge et
   « Arrêt du serveur » au milieu de l'écran, et à zéro l'écran « Connexion perdue » : « Le serveur s'arrête pour un
   moment. Tu pourras revenir dès que l'admin l'aura relancé. À bientôt ! Raison : Mise à jour du plugin ».
+- Vérifié ainsi pour la 2.1.0 complète (talkie-walkie en 3D + menu admin et compte à rebours), sur un serveur mis
+  à jour depuis le pack 2.0.1 comme au § 14 du guide Minestrator (arrêt par `stop`, `plugins/LEQG.jar` et
+  `leqg-pack.txt` du pack de `scripts/build-pack.sh --output …` remplacés, démarrage ; ne jamais remplacer le jar
+  avant la fin de l'arrêt : l'ancien plugin ne trouve plus ses classes et l'arrêt du vocal plante) : trois fichiers
+  mis à jour, `leqg diag` « Tout est en ordre ✔ », `radio-ancien-poste.js verifier` 5/5, `voice-gresillement.js`
+  39/39, `admin-menu.js menu` 80/80 et `redemarrage` 20/20 ; pack servi en local derrière une redirection (adresse
+  changée dans config.yml) : question, Oui (« 1 avec le pack ») puis Non (« 1 l'a refusé ») ; pack obligatoire
+  refusé par un bot (paquet `resource_pack_receive` résultat 1, mineflayer ne sait pas le faire seul en 1.20.4) :
+  déconnecté avec « Le pack de ressources LEQG est obligatoire sur ce serveur. » ; chaque menu ouvert dans le vrai
+  client, chaque action une fois sur un bot (soigner, effets, modes, aller vers, faire venir, inventaire et coffre
+  de l'Ender en lecture seule, muter et rendre la parole, écouter, expulser avec Non puis Oui, jour, pluie, orage,
+  beau temps, difficulté, sauvegarder, recharger, diagnostic, arrêt dans 5 minutes puis Annuler, liste blanche :
+  inscrire, activer, désactiver, retirer) ; rien ne sort (clic maj, glisser, touches 2 et 3, Q, Ctrl+Q, F) et une
+  touche au-dessus d'un bouton ne le déclenche pas (seuls les clics gauche et droit, `MenuClicsTest`) ; pas de
+  « Dans la main principale : … » sous les épées et la pioche des boutons ; compte à rebours de 2 minutes remplacé
+  par 1 minute (« Changement : … ») puis annulé, et un autre de 2 minutes suivi jusqu'au bout (annonces 2 et 1 min,
+  30 et 10 s, 5 à 1 s, barre, titres, écran « Le serveur s'arrête pour un moment », data.yml réécrit, arrêt) ;
+  `leqg redemarrer annuler` par RCON répond « ✔ Compte à rebours annulé. ».
 - **Entendre ce que joue le vrai client** (la portée du vocal) : pas de carte son, mais OpenAL Soft (le son de
   Minecraft et de Simple Voice Chat) sait écrire ce qu'il joue dans un fichier WAV. Un fichier `alsoft.conf` :
   ```

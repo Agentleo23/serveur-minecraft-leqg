@@ -685,3 +685,11 @@ un talkie-walkie de la 2.0.0 toujours allumé sur son canal, et les recettes de 
 bâtons, torches, pancartes) toujours les mêmes. Le vocal a été écouté avec un vrai client après la mise à jour : un
 joueur qui parle juste en deçà des 25 blocs s'entend encore (faiblement), plus du tout juste au-delà ; un joueur qui
 chuchote s'entend en deçà des 4 blocs, plus du tout au-delà.
+
+La mise à jour 2.1.0 (§ 14 : talkie-walkie en 3D, bruits de radio, compte à rebours, menu admin) a été rejouée de
+la même façon, en partant du pack 2.0.1 : serveur arrêté, `plugins/LEQG.jar` et `leqg-pack.txt` remplacés,
+démarrage. `config.yml`, `voix.yml` et `survie.yml` ont été remplacés tout seuls, `leqg diag` a fini par « Tout est
+en ordre ✔ », et un talkie-walkie de la 2.0.1 a pris son apparence 3D. Avec un vrai client : la question du pack
+(Oui puis, une autre fois, Non), le talkie-walkie éteint puis allumé, chaque partie du menu `/admin` et ses
+boutons, et un compte à rebours de 2 minutes suivi jusqu'au bout (chat, barre en haut de l'écran, chiffres en
+grand, puis l'écran « Le serveur s'arrête pour un moment » et l'arrêt du serveur).

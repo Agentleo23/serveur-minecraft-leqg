@@ -179,8 +179,9 @@ Pour une mise à jour ou un redémarrage, préviens tout le monde avec un compte
 - Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**.
 
 ### Le menu admin (`/admin`)
-En jeu, si tu es op, **`/admin`** (ou `/leqg menu`) ouvre un menu coffre : clique sur les objets. Rien ne peut en
-être retiré (les objets montrés sont des images), et chaque action est écrite dans la console (`[LEQG] Admin
+En jeu, si tu es op, **`/admin`** (ou `/leqg menu`) ouvre un menu coffre : clique sur les objets (clic gauche ou
+droit ; une touche du clavier au-dessus d'un bouton ne fait rien). Rien ne peut en être retiré (les objets montrés
+sont des images), et chaque action est écrite dans la console (`[LEQG] Admin
 TonPseudo : …`) et confirmée dans ton chat. Raccourcis : `/admin joueurs`, `/admin serveur`, `/admin monde`,
 `/admin liste` (liste blanche) ou `/admin Pseudo` (un joueur connecté). Dans chaque menu : **← Retour** (en bas à
 gauche) et **Fermer**.

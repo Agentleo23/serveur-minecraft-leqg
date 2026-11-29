@@ -1,6 +1,8 @@
 package fr.leqg.core.admin;
 
 import fr.leqg.core.Msg;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -102,6 +104,16 @@ final class Menu implements InventoryHolder {
         set(slot, item, null);
     }
 
+    /**
+     * Les clics qui déclenchent un bouton : clic gauche ou droit, avec ou sans Maj. Une touche (chiffre de la barre
+     * d'objets, Q pour jeter, F pour la main secondaire) ou un double-clic sur un bouton ne fait rien : l'admin
+     * qui tape une touche au-dessus de « Mode Créatif » ou de « Soigner » ne lance pas l'action sans le vouloir.
+     */
+    static boolean pressesButton(ClickType click) {
+        return click == ClickType.LEFT || click == ClickType.RIGHT
+                || click == ClickType.SHIFT_LEFT || click == ClickType.SHIFT_RIGHT;
+    }
+
     /** Clic dans le menu (déjà annulé). */
     void click(Player admin, int slot, ClickType click) {
         Action a = actions.get(slot);
@@ -130,6 +142,9 @@ final class Menu implements InventoryHolder {
             }
             meta.lore(lore);
         });
+        // une épée ou une pioche (difficulté, mode de jeu, Chunky) n'affiche pas « Dans la main principale : … »
+        item.setData(DataComponentTypes.TOOLTIP_DISPLAY,
+                TooltipDisplay.tooltipDisplay().addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS).build());
         return item;
     }
 

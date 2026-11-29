@@ -5,6 +5,7 @@ import fr.leqg.core.Msg;
 import fr.leqg.core.command.LeqgCommand;
 import fr.leqg.core.command.Subcommand;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.Arrays;
@@ -34,6 +35,14 @@ final class RestartSubcommand extends Subcommand {
         return sender instanceof Player p ? p.getName() : "la console";
     }
 
+    /**
+     * Qui reçoit « ✔ Compte à rebours annulé. » : tout le monde sauf la vraie console du serveur, qui lit déjà
+     * l'annonce à tous dans son journal. Un admin en jeu ou par RCON (rcon-cli sur Jelastic) a sa réponse.
+     */
+    static boolean repliesToCancel(CommandSender sender) {
+        return !(sender instanceof ConsoleCommandSender);
+    }
+
     @Override
     public void execute(CommandSender sender, String[] args) {
         String first = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
@@ -42,7 +51,7 @@ final class RestartSubcommand extends Subcommand {
             case "annuler", "annule", "stop", "off", "non", "cancel" -> {
                 if (!countdown.cancel(who(sender))) {
                     plugin.msg().send(sender, "<gray>Aucun compte à rebours à annuler.");
-                } else if (sender instanceof Player) {
+                } else if (repliesToCancel(sender)) {
                     plugin.msg().send(sender, "<green>✔ Compte à rebours annulé.");
                 }
             }

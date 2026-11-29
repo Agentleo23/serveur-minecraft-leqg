@@ -116,7 +116,7 @@ public final class AdminMenus implements Listener {
         }
         int raw = event.getRawSlot();
         ClickType click = event.getClick();
-        if (raw < 0 || raw >= menu.size() || click == ClickType.DOUBLE_CLICK || !menu.hasAction(raw)) {
+        if (raw < 0 || raw >= menu.size() || !Menu.pressesButton(click) || !menu.hasAction(raw)) {
             return;
         }
         long now = System.currentTimeMillis();
