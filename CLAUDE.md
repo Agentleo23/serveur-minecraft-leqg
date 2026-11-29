@@ -200,6 +200,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** — Le propriétaire lance la phase 2 (« continue pour les mini-jeux »). Numérotation décalée :
+  **2.2.0 = fondation (coffre de survie, espaces, gardes, salon, cadre de jeu) + Spleef**, 2.3.0 TNT Run / Block
+  Party / Parkour, 2.4.0 Build Battle, 2.5.0 BedWars, 2.6.0 Sky Wars / Cache-cache. Question Build Battle/BedWars
+  (nos versions ou plugins) à poser au moment d'y arriver. Travail en cours sur les branches locales
+  `leqg18/fondation`, `leqg18/spleef` (puis `leqg18/minijeux-r` si réparations), workflow construire → Spleef →
+  sceptique (plantages injectés) → réparer.
 - **29/11/2026** (matin) — **2.1.0 publiée** : talkie-walkie en 3D (pack de ressources LEQG proposé à la connexion,
   custom_model_data `leqg:talkie` / `leqg:talkie_allume`, cristal d'écho pour qui refuse), grésillement réaliste
   (« kshh » 80 ms / « kshhhh » 200 ms dans l'audio de Simple Voice Chat, clic doux pour l'émetteur, plus de
