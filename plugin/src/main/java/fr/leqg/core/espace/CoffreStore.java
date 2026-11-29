@@ -229,8 +229,18 @@ public final class CoffreStore {
     private final Map<UUID, EnAttente> enAttente = new ConcurrentHashMap<>();
     /** Coffres en cours illisibles trouvés au démarrage (joueur → détail), pour le diagnostic. */
     private final Map<UUID, String> illisibles = new ConcurrentHashMap<>();
+    private final List<String> notesChargement = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile String derniereErreur;
     private volatile long derniereEcritureMicros;
+
+    private static final DateTimeFormatter SESSION_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
+
+    /** Un nouvel identifiant de session : « 20261129-103000-a1b2c3 » (date, puis 6 chiffres hexadécimaux au hasard). */
+    public static String nouvelleSession() {
+        byte[] r = new byte[3];
+        java.util.concurrent.ThreadLocalRandom.current().nextBytes(r);
+        return LocalDateTime.now().format(SESSION_TS) + "-" + java.util.HexFormat.of().formatHex(r);
+    }
 
     public CoffreStore(Path base, Disque disque, LongSupplier horloge) {
         this.base = base;
@@ -270,6 +280,7 @@ public final class CoffreStore {
     public void charger() {
         enAttente.clear();
         illisibles.clear();
+        notesChargement.clear();
         List<Path> files;
         try {
             files = disque.fichiers(base);
@@ -291,6 +302,9 @@ public final class CoffreStore {
             Recherche r = lireEnCours(id);
             if (r instanceof Trouve t) {
                 enAttente.put(id, resume(t.lu()));
+                for (String note : t.notes()) {
+                    notesChargement.add(t.coffre().meta().nom() + " (" + id + ") : " + note);
+                }
             } else if (r instanceof Illisible i) {
                 illisibles.put(id, i.detail());
             }
@@ -314,6 +328,11 @@ public final class CoffreStore {
     /** Coffres en cours illisibles trouvés au démarrage (joueur → détail). */
     public Map<UUID, String> illisibles() {
         return Map.copyOf(illisibles);
+    }
+
+    /** Réparations faites au chargement (copie principale abîmée remplacée par la seconde…). */
+    public List<String> notesChargement() {
+        return List.copyOf(notesChargement);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -509,6 +528,32 @@ public final class CoffreStore {
         if (!(l instanceof CoffreCodec.Ok ok) || !ok.coffre().equals(c)) {
             throw new IOException("relecture de " + base.relativize(dest) + " : coffre différent");
         }
+    }
+
+    /**
+     * Range un coffre en cours ILLISIBLE (et sa seconde copie) dans {@code abimes/}, une fois que l'admin a tranché
+     * (« rendre » un autre coffre, « liberer ») : les fichiers sont gardés, mais ne bloquent plus le joueur. Un coffre en
+     * cours lisible n'est jamais déplacé ici.
+     *
+     * @return true si quelque chose a été déplacé
+     */
+    public boolean mettreDeCoteIllisible(UUID id) throws IOException {
+        if (lireEnCours(id) instanceof Trouve) {
+            return false;
+        }
+        boolean moved = false;
+        long now = horloge.getAsLong();
+        for (Path p : List.of(enCours(id), secours(id))) {
+            if (disque.existe(p)) {
+                String suffix = p.equals(enCours(id)) ? "" : "-secours";
+                disque.ecrireDurable(base.resolve("abimes").resolve(id + "-" + now + suffix + ".json"), disque.lire(p));
+                disque.supprimer(p);
+                moved = true;
+            }
+        }
+        illisibles.remove(id);
+        enAttente.remove(id);
+        return moved;
     }
 
     /**

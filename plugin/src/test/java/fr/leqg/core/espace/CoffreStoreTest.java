@@ -98,6 +98,13 @@ class CoffreStoreTest {
         assertEquals(c, ((CoffreCodec.Ok) CoffreCodec.decode(disque.fichiers.get(main()))).coffre());
         assertTrue(disque.fichiers.keySet().stream().anyMatch(p -> p.toString().contains("/abimes/")));
         assertEquals(CoffreStore.Ou.EN_COURS, ((CoffreStore.Trouve) store.lireEnCours(ID)).ou());
+        // au démarrage, la réparation est notée (pour la console et leqg diag coffres)
+        disque.abimer(BASE.resolve(ID + ".json"));
+        CoffreStore again = new CoffreStore(BASE, disque, () -> disque.horloge);
+        again.charger();
+        assertTrue(again.notesChargement().stream().anyMatch(n -> n.contains("seconde copie utilisée")),
+                again.notesChargement().toString());
+        assertTrue(again.notesChargement().stream().allMatch(n -> n.startsWith("Élodie_42 (" + ID + ")")));
     }
 
     @Test
@@ -123,6 +130,20 @@ class CoffreStoreTest {
         again.charger();
         assertNull(again.enAttente(ID));
         assertTrue(again.illisibles().containsKey(ID));
+    }
+
+    @Test
+    void unCoffreIllisibleSeMetDeCoteSansRienSupprimer() throws Exception {
+        store.ecrire(Coffres.complet());
+        assertFalse(store.mettreDeCoteIllisible(ID), "un coffre lisible n'est jamais mis de côté");
+        disque.abimer(main());
+        disque.abimer(copy());
+        byte[] bad = disque.fichiers.get(main()).clone();
+        assertTrue(store.mettreDeCoteIllisible(ID));
+        assertFalse(disque.existe(main()) || disque.existe(copy()), "il ne bloque plus le joueur");
+        assertEquals(2, disque.fichiers(BASE.resolve("abimes")).size(), "les deux copies sont gardées à part");
+        assertTrue(disque.fichiers(BASE.resolve("abimes")).stream().anyMatch(f -> java.util.Arrays.equals(bad, disque.fichiers.get(f))));
+        assertInstanceOf(CoffreStore.Absent.class, store.lireEnCours(ID));
     }
 
     @Test

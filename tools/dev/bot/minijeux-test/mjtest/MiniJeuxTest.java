@@ -146,6 +146,10 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     p.setFireTicks(200);
                     s.sendMessage("feu " + p.getFireTicks());
                 }
+                case "eteindre" -> {
+                    p.setFireTicks(0);
+                    s.sendMessage("eteint");
+                }
                 case "degats" -> {
                     p.damage(1.0);
                     s.sendMessage("degats " + p.getHealth());

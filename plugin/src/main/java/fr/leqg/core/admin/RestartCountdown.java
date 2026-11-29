@@ -2,6 +2,7 @@ package fr.leqg.core.admin;
 
 import fr.leqg.LeqgPlugin;
 import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -274,8 +275,10 @@ public final class RestartCountdown implements Listener {
         }
         try {
             // les joueurs des mini-jeux rentrent d'abord en survie, avec toutes leurs affaires
-            if (plugin.espaces() != null) {
-                plugin.espaces().passage().toutRamener("fin du compte à rebours");
+            int n = plugin.espaces() == null ? 0 : plugin.espaces().passage().toutRamener("fin du compte à rebours");
+            if (n > 0) {
+                plugin.getLogger().info(TextUtil.count(n, "joueur ramené", "joueurs ramenés") + " des mini-jeux en survie"
+                        + " avec " + TextUtil.plural(n, "ses", "leurs") + " affaires avant l'arrêt.");
             }
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Retour des joueurs des mini-jeux avant l'arrêt (ils le retrouveront à"

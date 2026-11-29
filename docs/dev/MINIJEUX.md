@@ -1,10 +1,27 @@
-# Phase 2 — les mini-jeux (conception, 28/11/2026)
+# Phase 2 — les mini-jeux (conception du 28/11/2026, fondation construite le 29/11/2026)
 
 Résumé en français des deux recherches faites avant d'écrire le moindre code. Les rapports complets (en anglais, avec
 les noms exacts des API Paper vérifiées par `javap`, les sources et les détails) sont dans
 [`minijeux/recherche-plugins.md`](minijeux/recherche-plugins.md) (plugins existants pour Paper 26.3) et
-[`minijeux/architecture.md`](minijeux/architecture.md) (architecture, coffre de survie, jeux, plan de test).
-**Rien n'est encore construit.** Les décisions marquées « à valider » attendent l'accord du propriétaire.
+[`minijeux/architecture.md`](minijeux/architecture.md) (architecture, coffre de survie, jeux, plan de test : c'est la
+spécification suivie).
+
+## Où on en est
+- **Fondation construite** (branche `leqg18/fondation`, version **2.2.0**) : le noyau `fr.leqg.core.espace` (coffre
+  de survie, décision, passages, gardes, `/minijeux`, `/survie`, `/qg`, `/leqg coffre`), le module `minijeux` (salon
+  `leqg:minijeux`, arènes jetables, files d'attente, cadre des parties, spectateurs, tableau, `/leqg minijeux`,
+  `minijeux.yml`), le contrat « Espaces » suivi par la survie, le chat, le vocal et le menu admin. Seul jeu : la
+  **plateforme d'essai** (cachée aux joueurs), qui sert à tester le cadre. Détail du code : `SPEC.md` § 7 ; banc :
+  `TESTING.md`, « Mini-jeux ».
+- **À faire pour publier la 2.2.0** : le premier vrai jeu, **Spleef**, sur ce cadre, testé à fond ; puis reconstruire
+  et publier le pack. Le propriétaire installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt` (guide
+  Minestrator § 14), rien d'autre.
+- Écarts avec `architecture.md` (choix faits en construisant) : le départ se téléporte au salon de façon
+  **synchrone** (le salon est toujours chargé : tout le départ tient en un tick) ; le retour charge le chunk d'arrivée
+  en arrière-plan puis fait tout le reste en un tick ; une recherche du point de retour sûr **à côté** (4 blocs autour,
+  même hauteur) avant de monter ; les copies NBT du banc lisent le fichier `.dat` complet du joueur (« data get
+  entity » abrège les longues réponses) ; une `/leqg coffre … rendre` met d'abord l'état actuel du joueur dans ses
+  archives ; un joueur **hors ligne** ne reçoit pas de coffre choisi par l'admin (il doit être connecté).
 
 ## La demande du propriétaire
 Une commande (du genre `/qg minijeux`) emmène un joueur de la survie vers **un autre monde du même serveur** avec
@@ -56,22 +73,33 @@ chaque jeu testé à fond avant d'être livré.
    les espaces (`!` reste global) ; squaremap ne rend que les mondes de survie (réglage par monde, désactivé par défaut
    pour les autres) ; Simple Voice Chat : groupes pour les équipes et les éliminés.
 
-## Le plan proposé (à valider avec le propriétaire)
+## Le plan (numéros de version décalés : la 2.1.0 a servi au talkie-walkie en 3D)
 Livraisons successives, chacune une simple mise à jour de `LEQG.jar`, la survie n'étant jamais touchée :
-1. **2.1.0** : la fondation (coffre, passages, gardes, salon, cadre de jeu) **+ Spleef**, livrée seulement quand tous les
-   scénarios de banc B1 à B12 passent (voir le plan de test du rapport : aller-retour complet comparé champ par champ,
-   tentatives de fuite, morts, déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre
-   abîmé, 6 joueurs en même temps…) ;
-2. **2.2.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
-3. **2.3.0** : Build Battle ;
-4. **2.4.0** : BedWars ;
-5. **2.5.0** : Sky Wars et Cache-cache ; plus tard Murder Mystery, Capture du drapeau.
+1. **2.2.0** : la fondation (coffre, passages, gardes, salon, cadre de jeu) **+ Spleef**, livrée seulement quand tous
+   les scénarios de banc B1 à B12 passent (aller-retour complet comparé champ par champ, tentatives de fuite, morts,
+   déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre abîmé, 6 joueurs en même
+   temps…). **La fondation est faite et ses scénarios passent ; reste Spleef.**
+2. **2.3.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
+3. **2.4.0** : Build Battle ;
+4. **2.5.0** : BedWars ;
+5. **2.6.0** : Sky Wars et Cache-cache ; plus tard Murder Mystery, Capture du drapeau.
 
 **Question ouverte pour Build Battle et BedWars** : les écrire nous-mêmes (contrôle total, français natif, cartes
 générées, plus long), ou installer Plugily BuildBattle et ScreamingBedWars en plus du coffre LEQG (plus rapide, mais
 règles d'intégration strictes : leur gestion d'inventaire coupée, leurs commandes bloquées hors du salon, leur chat
 séparé coupé, joueurs cachés de la liste Tab pendant leurs parties, traductions en « vous » et partielles, téléchargement
 seulement sur SpigotMC). Le rapport `recherche-plugins.md` détaille les deux voies.
+
+## Ajouter un jeu (sur la fondation)
+1. Un paquet `fr.leqg.minijeux.jeux.<id>` : une classe qui implémente `TypeDeJeu` (id en minuscules, nom et
+   description en français, joueurs min/max, `Regles`, `PlanArene` avec un `Dessin` pur testé, `Jeu` avec ses
+   crochets) ; l'enregistrer dans `MiniJeuxModule.registrerJeux()`.
+2. Ses réglages dans `minijeux.yml` (`jeux.<id>.…`) lus par `MiniJeuxSettings` (avec un test du fichier livré), et
+   enregistrer l'empreinte de l'ancien `minijeux.yml` publié dans `PublishedConfigs` (copie dans
+   `src/test/resources/publies/<version>/`).
+3. Tests JUnit de la carte (sol plein, points d'apparition dessus) et de la logique (gagnant, égalité), puis une partie
+   scriptée avec des bots sur le banc (`tools/dev/bot/minijeux-banc.js` montre comment lancer une partie), puis un vrai
+   client.
 
 ## Règles pour la suite
 - Ne copier **aucun code GPL** (Plugily, Despical, BattleArena…) dans LEQG : nos jeux sont écrits de zéro ; les plugins

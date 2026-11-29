@@ -43,7 +43,7 @@ const COFFRES = path.join(DIR, 'plugins/LEQG/minijeux/coffres');
 const uuidOf = (name) => { const m = rcon(`data get entity ${name} UUID`).match(/\[I; (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/); if (!m) return null; const h = (n) => (Number(n) >>> 0).toString(16).padStart(8, '0'); const s = h(m[1]) + h(m[2]) + h(m[3]) + h(m[4]); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; };
 const pending = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
 const ls = (rel) => { const d = path.join(COFFRES, rel); return fs.existsSync(d) ? fs.readdirSync(d) : []; };
-const dim = (n) => { const m = rcon(`data get entity ${n} Dimension`).match(/"([a-z_:]+)"/); return m ? m[1] : null; };
+const dim = (n) => { const m = rcon(`data get entity ${n} Dimension`).match(/"([a-z0-9_:]+)"/); return m ? m[1] : null; };
 const nbt = (n, tag) => { const f = path.join(OUT, `${tag}.json`); execFileSync('python3', [path.join(TOOLS, 'minijeux-nbt.py'), 'dump', '--port', RCONP, '--dir', DIR, n, f]); return f; };
 const nbtDiff = (a, b, ignore = [], marge = 600) => {
   const r = spawnSync('python3', [path.join(TOOLS, 'minijeux-nbt.py'), 'diff', a, b, '--ignore-defaut', '--tolerance', '1e-6', '--marge', String(marge), '--ignore', ...ignore], { encoding: 'utf8' });
@@ -89,15 +89,20 @@ async function join (name) {
   return bot;
 }
 async function quit (bot) { try { bot.quit(); } catch (e) { /* déjà parti */ } await sleep(1200); }
-/** Le bot attend d'être posé sur un sol (et sans dégâts récents). */
+/** Le bot est posé sur la dalle de pierre du banc (une place par pseudo), en survie, sans effets. */
+const SPOT = {};
 async function settle (name, ms = 1500) {
-  rcon(`effect clear ${name}`, `gamemode survival ${name}`);
+  if (SPOT[name] === undefined) SPOT[name] = Object.keys(SPOT).length;
+  const i = SPOT[name];
+  const x = 301.5 + (i % 8) * 2; const z = 301.5 + Math.floor(i / 8) * 2;
+  rcon(`effect clear ${name}`, `gamemode survival ${name}`, `execute in minecraft:overworld run tp ${name} ${x} 121 ${z} 0 0`);
   await sleep(ms);
 }
 async function depart (bot, wait = 7000) {
   const t = bot.inbox.length;
   bot.chat('/minijeux');
-  await waitFor(() => dim(bot.username) === 'leqg:minijeux', wait, 250);
+  const ok = await waitFor(() => dim(bot.username) === 'leqg:minijeux', wait, 250);
+  if (!ok) console.log(`   (départ de ${bot.username} raté : ${bot.inbox.slice(t).join(' | ')})`);
   return t;
 }
 async function retour (bot) {
@@ -108,14 +113,25 @@ async function retour (bot) {
   return t;
 }
 function stopServer () { spawnSync(path.join(TOOLS, 'stop-test-server.sh'), [DIR, RCONP], { stdio: 'inherit' }); }
+/** kill -9 de la JVM du serveur (server.pid est celui de « timeout », qui l'a lancée : on tue d'abord ses enfants). */
 function kill9 () {
   const pid = fs.readFileSync(path.join(DIR, 'server.pid'), 'utf8').trim();
+  const kids = spawnSync('pgrep', ['-P', pid], { encoding: 'utf8' }).stdout.trim().split(/\s+/).filter(Boolean);
+  for (const k of kids) spawnSync('kill', ['-9', k]);
   spawnSync('kill', ['-9', pid]);
-  for (let i = 0; i < 50; i++) { if (spawnSync('kill', ['-0', pid]).status !== 0) return; spawnSync('sleep', ['0.2']); }
+  for (let i = 0; i < 100; i++) {
+    const alive = [pid, ...kids].some((p) => spawnSync('kill', ['-0', p]).status === 0);
+    if (!alive) return;
+    spawnSync('sleep', ['0.2']);
+  }
 }
 async function waitDead () {
   const pid = fs.readFileSync(path.join(DIR, 'server.pid'), 'utf8').trim();
-  for (let i = 0; i < 150; i++) { if (spawnSync('kill', ['-0', pid]).status !== 0) return true; await sleep(200); }
+  const kids = spawnSync('pgrep', ['-P', pid], { encoding: 'utf8' }).stdout.trim().split(/\s+/).filter(Boolean);
+  for (let i = 0; i < 300; i++) {
+    if (![pid, ...kids].some((p) => spawnSync('kill', ['-0', p]).status === 0)) return true;
+    await sleep(200);
+  }
   return false;
 }
 function start () {
@@ -169,9 +185,9 @@ S.B2 = async () => {
     ['bateau', 'descendre', /Descends d'abord/],
     ['laisse', null, /en laisse/],
     ['perle', null, /perle de l'Ender/],
-    ['feu', null, /en feu/],
+    ['lit', 'reveil', /lit/],
     ['degats', null, /prendre des dégâts/],
-    ['lit', 'reveil', /lit/]
+    ['feu', 'eteindre', /en feu/]
   ];
   for (const [what, undo, re] of cases) {
     await settle('Refus', 300);
@@ -185,9 +201,9 @@ S.B2 = async () => {
     if (undo) rcon(`mjtest ${undo} Refus`);
     rcon('kill @e[type=minecraft:pig]', 'kill @e[type=minecraft:ender_pearl]', 'kill @e[type=minecraft:horse]', 'kill @e[type=minecraft:oak_boat]');
     rcon('execute as Refus at @s run fill ~ ~ ~ ~ ~1 ~ air replace minecraft:red_bed');
-    rcon('tp Refus @s'); rcon('effect give Refus minecraft:slow_falling 3 0 true');
-    await sleep(what === 'degats' ? 11000 : 2500);
-    rcon('effect clear Refus', 'extinguish Refus');
+    rcon('effect give Refus minecraft:slow_falling 3 0 true');
+    await sleep(what === 'degats' || what === 'feu' ? 11000 : 2500);
+    rcon('effect clear Refus', 'mjtest eteindre Refus', 'time set day');
   }
   // bouger pendant la préparation : départ annulé
   await settle('Refus');
@@ -202,28 +218,31 @@ S.B2 = async () => {
 };
 
 S.B3 = async () => {
-  const a = await join('Fuite');
-  const w = await join('Temoin');
-  await settle('Fuite'); await settle('Temoin');
-  rcon('tp Temoin Fuite');
-  rcon('mjtest remplir Fuite');
+  const a = await join('Fugue');
+  const w = await join('Garde');
+  await settle('Fugue'); await settle('Garde');
+  rcon('tp Garde Fugue');
+  rcon('mjtest remplir Fugue');
   await sleep(1000);
-  const e0 = etat('Fuite', 'b3-avant');
+  const e0 = etat('Fugue', 'b3-avant');
   await depart(a);
+  check(dim('Fugue') === 'leqg:minijeux', 'B3 départ au salon');
   // coffre de l'Ender rempli par RCON aux mini-jeux
-  rcon('item replace entity Fuite enderchest.3 with minecraft:diamond 64');
+  rcon('item replace entity Fugue enderchest.3 with minecraft:diamond 64');
   // ramassage d'un objet posé au salon
   rcon('execute in leqg:minijeux run summon minecraft:item 0.5 65 0.5 {Item:{id:"minecraft:netherite_ingot",count:9}}');
-  rcon('execute in leqg:minijeux run tp Fuite 0.5 65 0.5');
+  rcon('execute in leqg:minijeux run tp Fugue 0.5 65 0.5');
   await sleep(1500);
   // un coffre de l'Ender posé au salon : ne s'ouvre pas
   rcon('execute in leqg:minijeux run setblock 2 65 2 minecraft:ender_chest');
   await sleep(300);
+  const guards = () => { const m = rcon('leqg diag coffres').match(/coffre de l'Ender (\d+)/); return m ? parseInt(m[1]) : 0; };
+  const g0 = guards();
   try { const blk = a.blockAt(new L.Vec3(2, 65, 2)); if (blk) await a.activateBlock(blk); } catch (e) { /* le bot ne voit pas le bloc */ }
   await sleep(800);
-  check(!a.currentWindow, 'B3 coffre de l\'Ender du salon : ne s\'ouvre pas');
+  check(guards() === g0 + 1, 'B3 coffre de l\'Ender du salon : ouverture refusée par la garde', `${g0} → ${guards()}`);
   // /radio donner refusé aux mini-jeux
-  const give = rcon('radio donner Fuite');
+  const give = rcon('radio donner Fugue');
   check(/est aux mini-jeux/.test(give), 'B3 /radio donner refusé aux mini-jeux', give.trim());
   // chat : la proximité ne traverse pas, « ! » si
   const tw = w.inbox.length;
@@ -234,23 +253,23 @@ S.B3 = async () => {
   check(!said(w, /coucou de proximité/, tw), 'B3 chat de proximité du salon : pas reçu en survie');
   check(said(w, /coucou pour tous/, tw), 'B3 « ! » (chat global) : reçu en survie');
   // téléportations d'un espace à l'autre : refusées
-  rcon('execute in minecraft:overworld run tp Fuite 0 100 0');
+  rcon('execute in minecraft:overworld run tp Fugue 0 100 0');
   await sleep(500);
-  check(dim('Fuite') === 'leqg:minijeux', 'B3 tp vers la survie sans le coffre : refusé');
-  rcon('execute in leqg:minijeux run tp Temoin 0.5 66 0.5');
+  check(dim('Fugue') === 'leqg:minijeux', 'B3 tp vers la survie sans le coffre : refusé');
+  rcon('execute in leqg:minijeux run tp Garde 0.5 66 0.5');
   await sleep(500);
-  check(dim('Temoin') === 'minecraft:overworld', 'B3 tp d\'un joueur de survie vers les mini-jeux : refusé');
-  check(/Téléportation refusée/.test(logText()), 'B3 refus noté dans la console');
+  check(dim('Garde') === 'minecraft:overworld', 'B3 tp d\'un joueur de survie vers les mini-jeux : refusé');
+  check(/Téléportation de Fugue refusée/.test(logText()) && /Téléportation de Garde refusée/.test(logText()), 'B3 refus noté dans la console');
   // une perle en l'air, puis /survie
-  rcon('mjtest perle Fuite');
+  rcon('mjtest perle Fugue');
   await sleep(200);
   await retour(a);
   await sleep(2500);
-  check(dim('Fuite') === 'minecraft:overworld', 'B3 retour');
-  const e1 = etat('Fuite', 'b3-apres');
+  check(dim('Fugue') === 'minecraft:overworld', 'B3 retour');
+  const e1 = etat('Fugue', 'b3-apres');
   const de = etatDiff(e0, e1, { margin: 800 });
   check(de.length === 0, 'B3 au retour : exactement l\'état d\'avant le départ (rien des mini-jeux n\'a passé)', de.join(' | '));
-  check(!/ender_pearl/.test(rcon('execute in leqg:minijeux run data get entity @e[type=minecraft:ender_pearl,limit=1] Pos')), 'B3 la perle a disparu');
+  check(/No entity was found/.test(rcon('execute in leqg:minijeux run data get entity @e[type=minecraft:ender_pearl,limit=1] Pos')), 'B3 la perle a disparu');
   await quit(a); await quit(w);
 };
 
@@ -363,17 +382,18 @@ S.B7 = async () => {
   const saved = etat('Crash', 'b7-sauve');
   rcon('give Crash minecraft:emerald 1'); // après la sauvegarde : perdu avec le monde, comme pour tout le monde
   await sleep(300);
+  const id = uuidOf('Crash');
+  const orphans0 = ls(`orphelins/${id}`).length;
   await depart(a);
   kill9();
   start(); await sleep(1500);
   a = await join('Crash');
   await sleep(2000);
-  const id = uuidOf('Crash');
   const e1 = etat('Crash', 'b7-a-apres');
   check(dim('Crash') === 'minecraft:overworld', 'B7a après kill -9 : en survie');
   const de = etatDiff(saved, e1, { margin: 1200, pos: 50 });
   check(de.length === 0, 'B7a état = celui de la dernière sauvegarde (cohérent avec le monde, pas de doublon)', de.join(' | '));
-  check(ls(`orphelins/${id}`).length === 1, 'B7a le coffre du départ est rangé aux orphelins (gardé)', ls(`orphelins/${id}`).join(','));
+  check(ls(`orphelins/${id}`).length === orphans0 + 1, 'B7a le coffre du départ est rangé aux orphelins (gardé)', ls(`orphelins/${id}`).join(','));
   check(pending().length === 0, 'B7a plus de coffre en cours');
   // (b) départ, sauvegarde, kill -9 : rendu à la connexion
   const before = etat('Crash', 'b7-b-avant');
@@ -392,20 +412,20 @@ S.B7 = async () => {
 };
 
 S.B8 = async () => {
-  const steps = ['DEPART_COFFRE_ECRIT', 'DEPART_MARQUEUR', 'DEPART_VIDE', 'DEPART_TELEPORTE',
+  const steps = process.env.B8_ETAPES ? process.env.B8_ETAPES.split(',') : ['DEPART_COFFRE_ECRIT', 'DEPART_MARQUEUR', 'DEPART_VIDE', 'DEPART_TELEPORTE',
     'RETOUR_VIDE', 'RETOUR_TELEPORTE', 'RETOUR_REMIS', 'RETOUR_SAUVE', 'RETOUR_ARCHIVE'];
   const rounds = parseInt(process.env.B8_TOURS || '1');
   for (let round = 1; round <= rounds; round++) {
     for (const step of steps) {
-      let a = await join('Halte');
-      await settle('Halte');
-      if (Marked('Halte')) { await retour(a); }
-      rcon('mjtest remplir Halte');
+      let a = await join('Arret9');
+      await settle('Arret9');
+      if (Marked('Arret9')) { await retour(a); }
+      rcon('mjtest remplir Arret9');
       await sleep(800);
       rcon('save-all flush');
       await sleep(2500);
-      const s0 = etat('Halte', `b8-${step}-avant`);
-      const id = uuidOf('Halte');
+      const s0 = etat('Arret9', `b8-${step}-avant`);
+      const id = uuidOf('Arret9');
       if (step.startsWith('RETOUR')) {
         await depart(a);
         rcon('save-all flush');
@@ -416,11 +436,11 @@ S.B8 = async () => {
       const died = await waitDead();
       check(died && new RegExp(`HALTE ${step}`).test(logText()), `B8 [${round}] halte à ${step} (JVM arrêtée net)`);
       start(); await sleep(1500);
-      a = await join('Halte');
+      a = await join('Arret9');
       await sleep(2500);
-      const e1 = etat('Halte', `b8-${step}-apres`);
+      const e1 = etat('Arret9', `b8-${step}-apres`);
       const de = etatDiff(s0, e1, { margin: 2000 });
-      check(dim('Halte') === 'minecraft:overworld' && de.length === 0, `B8 [${round}] ${step} : en survie avec exactement son état (rien perdu, rien en double)`, de.join(' | '));
+      check(dim('Arret9') === 'minecraft:overworld' && de.length === 0, `B8 [${round}] ${step} : en survie avec exactement son état (rien perdu, rien en double)`, de.join(' | '));
       check(pending().length === 0, `B8 [${round}] ${step} : plus aucun coffre en cours`, pending().join(','));
       const where = step.startsWith('DEPART') ? 'orphelins' : 'archives';
       check(ls(`${where}/${id}`).length >= 1, `B8 [${round}] ${step} : coffre rangé dans ${where}`);
@@ -431,31 +451,33 @@ S.B8 = async () => {
 function Marked (n) { return /minijeux_session/.test(rcon(`data get entity ${n} BukkitValues`)); }
 
 S.B9 = async () => {
-  let a = await join('Stop1'); let b = await join('Stop2');
-  await settle('Stop1'); await settle('Stop2');
-  rcon('mjtest remplir Stop1'); rcon('give Stop2 minecraft:golden_carrot 9');
+  let a = await join('Arret1'); let b = await join('Arret2');
+  await settle('Arret1'); await settle('Arret2');
+  rcon('mjtest remplir Arret1'); rcon('mjtest remplir Arret2'); rcon('give Arret2 minecraft:golden_carrot 9');
   await sleep(800);
-  const e1 = etat('Stop1', 'b9-1'); const e2 = etat('Stop2', 'b9-2');
+  const e1 = etat('Arret1', 'b9-1'); const e2 = etat('Arret2', 'b9-2');
   await depart(a); await depart(b);
   stopServer(); await waitDead();
   check(/Arrêt : 2 joueurs ramenés des mini-jeux en survie avec leurs affaires/.test(logText()), 'B9 /stop : les 2 joueurs ramenés avant l\'arrêt');
   check(pending().length === 0, 'B9 plus aucun coffre en cours après l\'arrêt');
   start(); await sleep(1500);
-  a = await join('Stop1'); b = await join('Stop2');
+  a = await join('Arret1'); b = await join('Arret2');
   await sleep(1500);
-  check(dim('Stop1') === 'minecraft:overworld' && dim('Stop2') === 'minecraft:overworld', 'B9 reconnexion : en survie');
-  const d1 = etatDiff(e1, etat('Stop1', 'b9-1b'), { margin: 1500 }); const d2 = etatDiff(e2, etat('Stop2', 'b9-2b'), { margin: 1500 });
-  check(d1.length === 0 && d2.length === 0, 'B9 états identiques', [...d1, ...d2].join(' | '));
+  check(dim('Arret1') === 'minecraft:overworld' && dim('Arret2') === 'minecraft:overworld', 'B9 reconnexion : en survie');
+  // l'arrêt les a déconnectés (en survie, après leur retour) : LEAVE_GAME + 1, comme pour tout joueur à l'arrêt
+  e1.statistiques.LEAVE_GAME += 1; e2.statistiques.LEAVE_GAME += 1;
+  const d1 = etatDiff(e1, etat('Arret1', 'b9-1b'), { margin: 1500 }); const d2 = etatDiff(e2, etat('Arret2', 'b9-2b'), { margin: 1500 });
+  check(d1.length === 0 && d2.length === 0, 'B9 états identiques (LEAVE_GAME + 1 : l\'arrêt les a déconnectés)', [...d1, ...d2].join(' | '));
   await quit(a); await quit(b);
 };
 
 S.B10 = async () => {
-  let a = await join('Admin1'); let b = await join('Joueur1');
-  await settle('Admin1'); await settle('Joueur1');
-  rcon('op Admin1');
-  rcon('mjtest remplir Admin1'); rcon('give Joueur1 minecraft:emerald 17');
+  let a = await join('Admin2'); let b = await join('Joueur2');
+  await settle('Admin2'); await settle('Joueur2');
+  rcon('op Admin2');
+  rcon('mjtest remplir Admin2'); rcon('give Joueur2 minecraft:emerald 17');
   await sleep(800);
-  const ea = etat('Admin1', 'b10-a'); const eb = etat('Joueur1', 'b10-b');
+  const ea = etat('Admin2', 'b10-a'); const eb = etat('Joueur2', 'b10-b');
   await depart(a); await depart(b);
   rcon('save-all flush'); await sleep(2500);
   kill9();
@@ -465,13 +487,13 @@ S.B10 = async () => {
   fs.writeFileSync(data + '.bak', 'non plus: [');
   start(); await sleep(1500);
   check(/MODE SÉCURITÉ/.test(logText()), 'B10 mode sécurité au démarrage');
-  a = await join('Admin1');
+  a = await join('Admin2');
   await sleep(2500);
-  check(dim('Admin1') === 'minecraft:overworld' && etatDiff(ea, etat('Admin1', 'b10-a2'), { margin: 2000 }).length === 0,
+  check(dim('Admin2') === 'minecraft:overworld' && etatDiff(ea, etat('Admin2', 'b10-a2'), { margin: 2000 }).length === 0,
     'B10 mode sécurité : l\'op retrouve sa survie (le noyau des coffres tourne)');
-  const kicked = L.createBot('Joueur1');
+  const kicked = L.createBot('Joueur2');
   let reason = '';
-  kicked.on('kicked', (r) => { reason = String(r); });
+  kicked.on('kicked', (r) => { reason = typeof r === 'string' ? r : JSON.stringify(r); });
   await sleep(6000);
   check(/maintenance/.test(reason), 'B10 mode sécurité : le joueur est expulsé', reason.slice(0, 120));
   check(pending().length === 1, 'B10 son coffre attend, intact', pending().join(','));
@@ -483,30 +505,30 @@ S.B10 = async () => {
   stopServer(); await waitDead();
   fs.writeFileSync(data, good); try { fs.unlinkSync(data + '.bak'); } catch (e) { /* rien */ }
   start(); await sleep(1500);
-  b = await join('Joueur1');
+  b = await join('Joueur2');
   await sleep(2500);
-  const d = etatDiff(eb, etat('Joueur1', 'b10-b2'), { margin: 4000 });
-  check(dim('Joueur1') === 'minecraft:overworld' && d.length === 0, 'B10 après réparation : le joueur retrouve sa survie', d.join(' | '));
-  rcon('deop Admin1');
+  const d = etatDiff(eb, etat('Joueur2', 'b10-b2'), { margin: 4000 });
+  check(dim('Joueur2') === 'minecraft:overworld' && d.length === 0, 'B10 après réparation : le joueur retrouve sa survie', d.join(' | '));
+  rcon('deop Admin2');
   await quit(b);
 };
 
 S.B11 = async () => {
-  let a = await join('Abime');
-  await settle('Abime');
-  rcon('mjtest remplir Abime');
+  let a = await join('Brise');
+  await settle('Brise');
+  rcon('mjtest remplir Brise');
   await sleep(800);
-  const e0 = etat('Abime', 'b11-avant');
-  const id = uuidOf('Abime');
+  const e0 = etat('Brise', 'b11-avant');
+  const id = uuidOf('Brise');
   await depart(a);
   rcon('save-all flush'); await sleep(2500);
   kill9();
   const flip = (f) => { const b = fs.readFileSync(f); const s = b.toString('utf8'); const i = s.indexOf('"contenu": "') + 200; b[i] = b[i] === 65 ? 66 : 65; fs.writeFileSync(f, b); };
   flip(path.join(COFFRES, `${id}.json`));
   start(); await sleep(1500);
-  a = await join('Abime');
+  a = await join('Brise');
   await sleep(2500);
-  check(dim('Abime') === 'minecraft:overworld' && etatDiff(e0, etat('Abime', 'b11-apres'), { margin: 2000 }).length === 0,
+  check(dim('Brise') === 'minecraft:overworld' && etatDiff(e0, etat('Brise', 'b11-apres'), { margin: 2000 }).length === 0,
     'B11 copie principale abîmée : la seconde copie rend tout');
   check(/seconde copie utilisée/.test(logText()), 'B11 réparation notée dans la console');
   // les deux copies abîmées : quarantaine
@@ -515,24 +537,32 @@ S.B11 = async () => {
   kill9();
   flip(path.join(COFFRES, `${id}.json`)); flip(path.join(COFFRES, 'secours', `${id}.json`));
   start(); await sleep(1500);
-  a = await join('Abime');
+  a = await join('Brise');
   await sleep(2500);
-  check(/: 3$/m.test(rcon('data get entity Abime playerGameType')) && dim('Abime') === 'minecraft:overworld', 'B11 les deux copies abîmées : quarantaine (spectateur, en survie)');
+  check(/: 3$/m.test(rcon('data get entity Brise playerGameType')) && dim('Brise') === 'minecraft:overworld', 'B11 les deux copies abîmées : quarantaine (spectateur, en survie)');
   check(fs.existsSync(path.join(COFFRES, `${id}.json`)) && fs.existsSync(path.join(COFFRES, 'secours', `${id}.json`)), 'B11 fichiers abîmés gardés');
-  const list = rcon('leqg coffre Abime');
+  const list = rcon('leqg coffre Brise');
   check(/QUARANTAINE/.test(list) && /ILLISIBLE/.test(list), 'B11 /leqg coffre montre la quarantaine et les fichiers illisibles', list.slice(0, 300));
   const arch = ls(`archives/${id}`).map((f) => f.replace('.json', '')).sort().pop();
-  const r = rcon(`leqg coffre Abime rendre ${arch}`);
-  check(/rendu à Abime/.test(r) && /: 0$/m.test(rcon('data get entity Abime playerGameType')), 'B11 /leqg coffre … rendre <session> : rendu (état d\'avant mis de côté)', r.trim());
-  check(etatDiff(e0, etat('Abime', 'b11-rendu'), { margin: 6000 }).length === 0, 'B11 le coffre rendu est bien l\'état de survie d\'avant');
+  const r = rcon(`leqg coffre Brise rendre ${arch}`);
+  check(/rendu à Brise/.test(r) && /: 0$/m.test(rcon('data get entity Brise playerGameType')), 'B11 /leqg coffre … rendre <session> : rendu (état d\'avant mis de côté)', r.trim());
+  check(etatDiff(e0, etat('Brise', 'b11-rendu'), { margin: 6000 }).length === 0, 'B11 le coffre rendu est bien l\'état de survie d\'avant');
+  check(!fs.existsSync(path.join(COFFRES, `${id}.json`)) && ls('abimes').some((f) => f.startsWith(id)),
+    'B11 après « rendre » : le coffre illisible est rangé à part (abimes/), il ne bloque plus');
+  await sleep(1500); // le passage fait par l'admin se termine (drapeau « en passage » retiré 5 ticks après)
+  const t = a.inbox.length;
+  a.chat('/minijeux');
+  await sleep(7000);
+  check(dim('Brise') === 'leqg:minijeux', 'B11 il peut de nouveau partir aux mini-jeux', a.inbox.slice(t).join(' | '));
+  await retour(a);
   await quit(a);
 };
 
 S.B12 = async () => {
-  const names = ['Six1', 'Six2', 'Six3', 'Six4', 'Six5', 'Six6'];
+  const names = ['Lot1', 'Lot2', 'Lot3', 'Lot4', 'Lot5', 'Lot6'];
   const bots = [];
   for (const n of names) bots.push(await join(n));
-  const walker = await join('Marcheur');
+  const walker = await join('Promeneur');
   const states = {};
   for (const n of names) { await settle(n, 200); rcon(`give ${n} minecraft:diamond ${3 + names.indexOf(n)}`); }
   await sleep(1500);
@@ -571,6 +601,15 @@ S.B12 = async () => {
 };
 
 (async () => {
+  // un banc calme : le jour, pas de monstres (un zombie ferait rater un départ : « tu viens de prendre des dégâts »)
+  rcon('time set day', 'weather clear', 'gamerule spawn_monsters false', 'gamerule advance_time false',
+    'execute in minecraft:overworld run kill @e[type=!minecraft:player,type=!minecraft:item]',
+    // une dalle de pierre au sec, loin de l'eau du point d'apparition (chunks chargés d'abord)
+    'execute in minecraft:overworld run forceload add 296 296 324 324');
+  await sleep(3000);
+  const filled = rcon('execute in minecraft:overworld run fill 298 120 298 322 120 322 minecraft:smooth_stone',
+    'execute in minecraft:overworld run fill 298 121 298 322 126 322 minecraft:air');
+  if (!/Successfully filled|No blocks were filled|filled/.test(filled)) console.log('   (dalle du banc : ' + filled.trim() + ')');
   const list = WANT.includes('tout') ? Object.keys(S) : WANT;
   for (const k of list) {
     console.log(`\n═════ ${k} ═════`);

@@ -25,16 +25,12 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.BoundingBox;
 import org.jetbrains.annotations.Nullable;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 
@@ -59,7 +55,6 @@ public final class Passage {
 
     /** Ticks pendant lesquels un joueur reste « en passage » après la fin (critères de progrès d'inventaire…). */
     private static final long FIN_TRANSFERT_TICKS = 5;
-    private static final DateTimeFormatter SESSION_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final LeqgPlugin plugin;
     private final CoffreStore store;
@@ -156,9 +151,7 @@ public final class Passage {
     }
 
     static String nouvelleSession() {
-        byte[] r = new byte[3];
-        ThreadLocalRandom.current().nextBytes(r);
-        return LocalDateTime.now().format(SESSION_TS) + "-" + HexFormat.of().formatHex(r);
+        return CoffreStore.nouvelleSession();
     }
 
     // ════════════════════════════════════════════════════════════
@@ -413,15 +406,18 @@ public final class Passage {
             pending++;
         }
         InventoryView view = p.getOpenInventory();
-        if (view.getTopInventory().getType() == InventoryType.CRAFTING) {
-            for (int i = 1; i < view.getTopInventory().getSize(); i++) {
+        if (RENDUS_A_LA_FERMETURE.contains(view.getTopInventory().getType())) {
+            // grille d'artisanat, établi, enclume, meule… : leur contenu revient dans l'inventaire à la fermeture
+            int first = view.getTopInventory().getType() == InventoryType.CRAFTING
+                    || view.getTopInventory().getType() == InventoryType.WORKBENCH ? 1 : 0;
+            for (int i = first; i < view.getTopInventory().getSize(); i++) {
                 ItemStack it = view.getTopInventory().getItem(i);
                 if (it != null && !it.isEmpty()) {
                     pending++;
                 }
             }
         }
-        if (pending > 0 && p.getInventory().firstEmpty() < 0 && pending > freeSlots(p)) {
+        if (pending > freeSlots(p)) {
             return "<yellow>Range d'abord ce que tu tiens à la souris</yellow> <gray>(ton inventaire est plein).</gray>";
         }
         p.closeInventory(InventoryCloseEvent.Reason.PLUGIN);
@@ -437,6 +433,12 @@ public final class Passage {
         p.releaseRightShoulderEntity();
         return null;
     }
+
+    /** Les inventaires dont le contenu revient au joueur quand il les ferme (sinon, il tomberait au sol en survie). */
+    private static final Set<InventoryType> RENDUS_A_LA_FERMETURE = Set.of(InventoryType.CRAFTING,
+            InventoryType.WORKBENCH, InventoryType.ANVIL, InventoryType.GRINDSTONE, InventoryType.SMITHING,
+            InventoryType.STONECUTTER, InventoryType.LOOM, InventoryType.CARTOGRAPHY, InventoryType.ENCHANTING,
+            InventoryType.MERCHANT);
 
     private static int freeSlots(Player p) {
         int n = 0;

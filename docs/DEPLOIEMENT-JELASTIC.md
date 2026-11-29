@@ -190,7 +190,7 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    `docker logs`). Tu dois voir, dans l'ordre :
    - `[init] Generic pack(s) are out of date. Re-applying...` puis `Applying generic pack ...` → pack LEQG installé ;
    - `Downloaded /data/plugins/voicechat-bukkit-2.6.27.jar` et `…/GravesX-2026.4.9.3.jar` ;
-   - `[LEQG] LEQG 2.1.0 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
+   - `[LEQG] LEQG 2.2.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.` ;
    - `Done (…s)! For help, type "help"` → **le serveur est prêt** ;
    - `[voicechat] Voice chat server started at port 24454` → **le vocal est prêt**.
 
@@ -204,7 +204,7 @@ Le premier démarrage prend **2 à 4 minutes** (téléchargements + création du
    ```
    `leqg-pack.txt` décrit le pack LEQG installé (version du plugin, date et commit de construction, empreintes) ;
    `ls` doit montrer `LEQG.jar`, `voicechat-bukkit-2.6.27.jar` et `GravesX-2026.4.9.3.jar` ; `grep` doit trouver
-   « LEQG 2.1.0 prêt (édition Survie) », « Done » et « Voice chat server started ». (Pour suivre le journal en
+   « LEQG 2.2.0 prêt (édition Survie) », « Done » et « Voice chat server started ». (Pour suivre le journal en
    direct : `tail -f /data/logs/latest.log`, quitter avec Ctrl+C.)
 2. **L'adresse IP** : déplie le conteneur dans le tableau de bord, l'IPv4 publique y est affichée (bouton copier).
 3. **Test depuis chez toi** : dans Minecraft → Multijoueur → Nouveau serveur → l'IP. Tu dois voir le message

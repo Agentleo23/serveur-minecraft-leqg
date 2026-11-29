@@ -12,6 +12,7 @@
 | `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
 | `gresillement-wav.py <voix.wav> [phrases=1]` | Le grésillement de la radio dans le son écrit par le vrai client (WAV d'OpenAL Soft, voir « Avec un vrai client ») : pour chaque phrase reçue par le talkie-walkie, durée, niveau et décroissance du « kshh » juste avant et du « kshhhh » juste après (numpy). |
 | `recettes-conflits.py [--voix <voix.yml>] <source>...` | Vérifie qu'**aucune autre recette de l'établi** ne se fabrique avec la grille du talkie-walkie (celle de `voix.yml`, par défaut celle du plugin) : recettes et tags d'objets lus dans le jar du serveur et dans les datapacks (voir « Recettes » plus bas). Code 0 : aucun conflit ; 1 : conflit ou recette à vérifier à la main ; 2 : rien lu. Il faut PyYAML. |
+| `minijeux-nbt.py dump --port <rcon> --dir <dossier-serveur> <joueur> <sortie.json>` | Copie NBT **complète** d'un joueur : enregistre les joueurs (`save-all flush`) puis lit son fichier `world/players/data/<uuid>.dat` (NBT binaire). « `data get entity` » ne convient pas : sa réponse est abrégée (`[{...`) dès qu'elle est longue. `diff <a.json> <b.json> --ignore-defaut [--marge 400]` compare **toutes** les clés (une nouvelle clé de Minecraft 26.x apparaît comme une différence), listes d'objets indexées par case ou par id (l'ordre des attributs ne compte pas), sauf les clés volatiles (mouvement, temps internes, `previousPlayerGameType`, le marqueur « rendu ») ; durées des effets et compteurs du Warden comparés avec une marge en ticks. Code 0 : identiques. |
 | `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
 
 Scénarios de bots (dans `tools/dev/bot/`, lancés avec `node`). Ceux qui s'appuient sur `bot-lib.js` lisent `PORT`
@@ -577,6 +578,94 @@ dans `<mc>/resourcepacks/<nom>/`, activé dans `options.txt` (`resourcePacks:["v
 en jeu avec F3+T. Le pack du serveur passe par-dessus les packs locaux : mettre les variantes à comparer sur un autre
 objet (par exemple l'éclat d'améthyste, avec `custom_model_data` "v1", "v2"…) pour les voir côte à côte dans la
 barre d'objets, puis reporter les valeurs choisies dans `AFFICHAGE` (`tools/ressources/dessiner_talkie.py`).
+
+## Mini-jeux : le coffre de survie et les passages (2.2.0)
+
+Les scénarios B1 à B12 de `docs/dev/minijeux/architecture.md` § 18, dans `tools/dev/bot/minijeux-banc.js`, avec un
+plugin de TEST écrit à part de LEQG (oracle indépendant), `tools/dev/bot/minijeux-test/` :
+- `build.sh <dossier>` → `MiniJeuxTest.jar` (après `mvn package`) ; à poser dans `plugins/` du serveur de test (il
+  dépend de LEQG). **Jamais en production** (il installe des crochets d'arrêt brutal ; `leqg diag coffres` le signale
+  par un ⚠ « Crochets de test des passages installés »).
+- `mjtest remplir <joueur>` : un état de survie riche (armure enchantée et ornée, boîte de Shulker et sac remplis, livre
+  écrit accentué, potions, bannière, carte, feux d'artifice, objet renommé avec modificateur d'attribut, élytres
+  abîmées, coffre de l'Ender, vision nocturne infinie, deux vitesses dont une cachée sous l'autre, 37 niveaux, vie
+  13,5 sur 24 (attribut de base), faim, statistiques, étiquette, dernier lieu de mort, point de réapparition) ;
+- `mjtest etat <joueur> <nom>` : relevé JSON par l'API Bukkit (`plugins/MiniJeuxTest/<nom>.json`), et
+  `mjtest comparer <joueur> <a> <b>` : objets comparés pour ce qu'ils sont (`ItemStack.equals` ; l'ordre des
+  composants dans les octets peut changer d'une sérialisation à l'autre) ;
+- `mjtest halte <ETAPE> [n]` : `Runtime.halt(137)` (comme `kill -9`) quand un passage atteint cette étape
+  (`PassageHooks.Etape` : `DEPART_COFFRE_ECRIT`, `DEPART_MARQUEUR`, `DEPART_VIDE`, `DEPART_TELEPORTE`, `RETOUR_VIDE`,
+  `RETOUR_TELEPORTE`, `RETOUR_REMIS`, `RETOUR_SAUVE`, `RETOUR_ARCHIVE`) ;
+- `mjtest perle|monture|bateau|descendre|laisse|feu|eteindre|degats|planer|chute|lit|reveil <joueur>` : les situations
+  qui doivent empêcher un départ.
+
+```bash
+export LEQG_TEST_CACHE=<cache> LEQG_TEST_XMX=3G
+bash tools/dev/bot/minijeux-test/build.sh /tmp/mjtest
+tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.0.jar --fresh --prod
+cp /tmp/mjtest/MiniJeuxTest.jar <dossier>/plugins/
+sed -i 's/^    visible: false/    visible: true/' <dossier>/plugins/LEQG/minijeux.yml   # plateforme d'essai (B4)
+tools/dev/stop-test-server.sh <dossier> 25781
+tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.0.jar --prod
+cd tools/dev/bot && node minijeux-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.0.jar tout   # ou B1 B3 …
+```
+
+Le script prépare un banc calme (jour figé, pas de monstres : un zombie ferait refuser un départ, « tu viens de
+prendre des dégâts ») et une dalle de pierre au sec (x 298 à 322, y 120, z 298 à 322) où chaque bot est posé : le
+point d'apparition du monde du banc est dans l'eau (« pose-toi sur la terre ferme »). Il redémarre lui-même le serveur
+(B7 à B11) : `kill -9` tue la JVM (enfant du `timeout` de `server.pid`, sinon le verrou `session.lock` reste pris).
+Un bot qui garde un mauvais état d'une série précédente (noyé, en l'air) fausse le scénario suivant : chaque
+scénario a ses propres pseudos. `B8_TOURS=n` refait n fois chaque arrêt brutal.
+
+- **B1** aller-retour : au salon, rien que la boussole et le lit, coffre de l'Ender vide, expérience à zéro, aventure,
+  coffre en cours et seconde copie sur le disque, marqueur dans les données du joueur ; 30 s aux mini-jeux ; au
+  retour, copie NBT complète **identique** (`minijeux-nbt.py diff`) et relevé indépendant identique (objets, Ender,
+  XP, vie, faim, effets **avec l'effet caché**, attributs, statistiques à 400 ticks près pour celles qui avancent
+  seules, point de réapparition), coffre archivé, marqueur retiré, aucune « différence après la remise » dans la
+  console (LEQG refait une photo et compare).
+- **B2** refus (une phrase chacun, rien de changé, aucun fichier) : en chute, en élytres, à cheval, en bateau, un
+  cochon en laisse, une perle en l'air, dans un lit, après des dégâts (« attends encore 10 s »), en feu, et bouger
+  pendant les 5 secondes de préparation (« Départ annulé : tu as bougé »).
+- **B3** fuites : coffre de l'Ender rempli par RCON aux mini-jeux, objet ramassé au salon, coffre de l'Ender posé au
+  salon (ouverture refusée : compteur de la garde dans `leqg diag coffres`), `/radio donner` refusé, chat de
+  proximité du salon pas reçu en survie mais `!` oui, `execute in … run tp` dans les deux sens refusé (« Téléportation
+  de … refusée » dans la console), perle lancée puis `/survie` (perle retirée) : au retour, l'état est **exactement**
+  celui d'avant le départ.
+- **B4** morts : `/kill` au salon (réapparition aux mini-jeux, objets du salon gardés, aucune tombe) ; plateforme
+  d'essai à deux, l'un téléporté sous la plateforme : éliminé (spectateur), annoncé à l'autre, fin de partie et retour
+  au salon ; en survie : `DEATHS` et point de réapparition inchangés, état identique, aucune tombe GravesX.
+- **B5** progrès et statistiques : diamants, fer et établi donnés, zombie tué, sauts, marche au salon ; après le retour
+  et `save-all`, `world/players/advancements/<uuid>.json` identique et `stats/<uuid>.json` identique (à 400 ticks
+  près pour les temps).
+- **B6** déconnexion au salon puis reconnexion : en survie, au point de départ, état identique, « Te revoilà en
+  survie… », plus de coffre en cours.
+- **B7** `kill -9` juste après un départ, avant toute sauvegarde : le joueur retrouve l'état de la **dernière
+  sauvegarde** (une émeraude donnée après elle est perdue, comme le reste du monde : pas de doublon), son coffre va
+  aux orphelins ; puis départ, `save-all`, `kill -9` : coffre rendu à la connexion, archivé.
+- **B8** arrêt brutal à chacune des 9 étapes : après redémarrage et reconnexion, le joueur est en survie avec
+  **exactement** son état (sans perte ni doublon), plus aucun coffre en cours, le coffre rangé aux orphelins (étapes du
+  départ) ou aux archives (étapes du retour).
+- **B9** `stop` avec deux joueurs au salon : « Arrêt : 2 joueurs ramenés des mini-jeux en survie avec leurs
+  affaires. », plus aucun coffre en cours, états identiques à la reconnexion.
+- **B10** mode sécurité (`data.yml` et `.bak` abîmés) avec un op et un joueur aux mini-jeux (sauvegardés, `kill -9`) :
+  l'op retrouve sa survie, le joueur est expulsé (« maintenance ») et son coffre attend, `/minijeux` répond « fermés
+  pour maintenance » ; après réparation, le joueur retrouve sa survie.
+- **B11** copie principale abîmée (un octet du contenu) : la seconde copie rend tout (« seconde copie utilisée ») ;
+  les deux abîmées : quarantaine (spectateur, en survie), fichiers gardés, `leqg coffre` montre « QUARANTAINE » et
+  « ILLISIBLE », `leqg coffre … rendre <archive>` rend le bon état (l'état d'avant mis de côté).
+- **B12** six bots partent puis reviennent dans la même seconde pendant qu'un septième marche en survie (`leqg diag
+  perf`) : tous au salon puis tous en survie, six états identiques ; 50 parties d'essai lancées sans joueur (arènes
+  créées puis annulées et supprimées) : aucun monde `leqg_partie_*` chargé ni dossier `world/dimensions/leqg/partie_*`
+  restant, « 50 créées, 50 supprimées » dans `leqg diag minijeux`, mémoire relevée avant et après.
+
+Tests JUnit (hors jeu) : `CoffreCodecTest` (aller-retour de chaque champ, octets identiques, chaque octet abîmé un à
+un → échec ou coffre identique, jamais d'exception ; fichiers vides, tronqués, zéros, JSON invalide ; format 99 refusé ;
+champ facultatif absent → valeur par défaut et avertissement ; fixture `src/test/resources/coffres/format-1.json`, à
+garder telle quelle : un nouveau format = une nouvelle fixture), `CoffreStoreTest` (faux disque en panne à chaque
+étape : première écriture, seconde copie, relecture différente, rangement interrompu, deux fois, copies abîmées,
+nettoyage 30 jours et 5 dernières, orphelins jamais supprimés), `DecisionTest` (la table complète, 432 cas),
+`RetourSurTest`, `ConditionsDepartTest`, `EspacesTest`, `CadreDesJeuxTest` (files, étapes d'une partie, équipes,
+gagnants et égalités), `RegistreEtTextesTest`, `MondesEtReglagesTest` (minijeux.yml livré, salon), `MenuEspacesTest`.
 
 ## Ce qu'on ne peut pas tester ici
 

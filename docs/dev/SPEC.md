@@ -5,7 +5,7 @@
 ## 0. Vue d'ensemble
 
 Serveur Minecraft **Java 26.3**, logiciel **Paper 26.3** (builds 263 et 264 testés), **Java 25**.
-Un seul plugin maison : **LEQG** 2.1.0, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
+Un seul plugin maison : **LEQG** 2.2.0, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
 des plugins tiers : **Simple Voice Chat** (`voicechat`, 2.6.27, API `de.maxhenkel.voicechat:voicechat-api:2.6.27`) et
 **GravesX** (tombes), et ce qu'installe le pack serveur (voir `docs/DEPLOIEMENT-MINESTRATOR.md`).
 Les joueurs installent seulement Fabric + le mod Simple Voice Chat (client) : le reste du jeu est vanilla.
@@ -28,7 +28,7 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 ## 1. Environnement de dev
 
 - JDK 25 : `/opt/jdk25` → `export JAVA_HOME=/opt/jdk25 PATH=/opt/jdk25/bin:$PATH`
-- Build : `cd plugin && mvn -q -B package` (hors ligne : `-o`) → `plugin/target/LEQG-2.1.0.jar` (tests JUnit 5 inclus).
+- Build : `cd plugin && mvn -q -B package` (hors ligne : `-o`) → `plugin/target/LEQG-2.2.0.jar` (tests JUnit 5 inclus).
 - API : `paper-api 26.3.build.263-stable` (Adventure **5.2.0**), `voicechat-api 2.6.27`. Pour vérifier une API :
   jars dans `~/.m2/repository/...` → `javap -cp <jar> <classe>`.
 - Banc de test : voir `TESTING.md` (même dossier).
@@ -94,9 +94,11 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 ## 3. Le noyau (`fr.leqg.core`, `LeqgPlugin`)
 
 - `LeqgPlugin` : accès `msg()`, `state()`, `spy()`, `mutes()`, `debug()`, `adminCommand()`, `configFiles()`, modules
-  `survie()`, `chat()`, `voice()`, `loadModuleConfig()`. Ordre d'activation : survie → chat → voice. Un module en
-  erreur n'empêche pas les autres. Fin du démarrage : « LEQG 2.1.0 prêt (édition Survie) — modules actifs : survie,
-  chat, voice. »
+  `survie()`, `chat()`, `voice()`, `miniJeux()`, `espaces()`, `loadModuleConfig()`. Ordre d'activation : service
+  des espaces (noyau, **avant** les modules et même en mode sécurité, § 7) → survie → chat → voice → minijeux. Un
+  module en erreur n'empêche pas les autres. Fin du démarrage : « LEQG 2.2.0 prêt (édition Survie) — modules actifs :
+  survie, chat, voice, minijeux. » À l'arrêt, `espaces().disable()` passe **en premier** (tout le monde rentre en
+  survie, avant l'au revoir et l'arrêt des modules).
 - `GameState` (data.yml, **format 2**) : joueurs connus (`joueurs.<uuid>.nom`, `.vu` : `touchPlayer`, `nameOf`,
   `knownPlayerCount`), mutes (`mutes`, gérés par `MuteService`), sections `modules.<id>`. Écriture atomique + forcée
   sur le disque, copie de secours `data.yml.bak`, restauration automatique ; si tout est illisible : **mode
@@ -287,20 +289,63 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.
 
-## 7. La suite : un monde de mini-jeux (pas encore commencé)
+## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation)
 
-Une phase suivante ajoutera, sur le même serveur, un monde de mini-jeux rejoint par une commande, avec l'état de survie
-de chaque joueur (inventaire, position, expérience, effets…) mis de côté et rendu intact au retour. Ce qui est déjà
-prêt pour elle :
+Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `docs/dev/minijeux/architecture.md`.
 
-- tout ce qui dépend du monde dans le module survie passe par `SurvivalWorlds` : un monde de mini-jeux (créé par un
-  plugin) n'est jamais pris pour la survie (pas de tableau LEQG, pas de réglage du sommeil) ;
-- un joueur qui quitte les mondes de survie retrouve le tableau principal, et un tableau posé par un autre plugin n'est
-  jamais remplacé ;
-- l'accueil et la liste des joueurs sont communs au serveur ; le chat de proximité et le vocal sont déjà « même monde ».
+**Le noyau `fr.leqg.core.espace`** (toujours actif, même en mode sécurité ou si le module ne démarre pas) :
+- `Espace` (SURVIE, MINIJEUX) et **`Espaces`**, le contrat pour tous les modules : `of(World|Entity|Location)`
+  (clé de monde dans l'espace de noms `leqg` → MINIJEUX ; tout le reste, inconnu compris → SURVIE), `ofKey(String)`,
+  `isMiniJeux(…)`, `isInTransfer(UUID)`. **Les modules utilisent ceci, jamais des noms de mondes.**
+- `fr.leqg.core.event.EspaceChangeEvent(player, from, to, cause DEPART|RETOUR|CONNEXION)` : lancé après un passage
+  terminé.
+- `CoffreSurvie` (record pur : méta, lieu, objets en base64 de `ItemStack.serializeItemsAsBytes`, corps, attributs,
+  effets avec leur chaîne cachée, 78 statistiques sans type, dernier lieu de mort, point de réapparition pour le
+  diagnostic, étiquettes) ; `CoffreCodec` (JSON Gson : en-tête lisible + `contenu` base64 d'un JSON canonique +
+  SHA-256 ; format 1 ; `decode` ne lève jamais d'exception : `Ok`/`Echec(CHECKSUM|ILLISIBLE|TROP_RECENT)`) ;
+  `CoffreStore` (fichiers `plugins/LEQG/minijeux/coffres/` : en cours, `secours/`, `archives/` 30 jours et 5 derniers,
+  `orphelins/` jamais supprimés, `abimes/`, `journal.log` ; écriture durable relue ; derrière l'interface `Disque`).
+- `Marqueurs` (PDC du joueur : `leqg:minijeux_session`, `leqg:minijeux_rendu`, `leqg:minijeux_quarantaine`).
+- **`Decision.decide(Entree)`**, la seule règle (pure, testée case par case) : RENDRE, QUARANTAINE, ARCHIVER, ORPHELIN,
+  ANOMALIE ou RIEN, à la connexion (`onJoin` LOW, après l'expulsion du mode sécurité), au démarrage (coffres de joueurs
+  hors ligne, d'après le PDC de leur .dat) et au contrôle de chaque seconde (et à chaque changement de monde).
+- `Passage` : départ (contrôles `ConditionsDepart` → préparation immobile → libération inventaire/curseur/hameçon/
+  perroquets → photo `Capture` → écriture durable → marqueur → vidage → téléportation **synchrone** au salon) ;
+  retour (sortie de partie → monture, perles, hameçon → coffre du marqueur → chunk chargé en arrière-plan → même tick :
+  vidage, téléportation au point sûr `RetourSur`, remise, marqueur retiré + « rendu », `Player#saveData()`,
+  archivage, contrôle par une nouvelle photo). Jetons de téléportation à usage unique ; drapeau « en passage » retiré
+  5 ticks après. `toutRamener()` à l'arrêt du plugin et à la fin de `leqg redemarrer`. Crochets `PassageHooks`
+  (ServicesManager) pour le banc seulement.
+- `GardeEspaces` : téléportations d'un espace à l'autre sans jeton annulées (LOWEST et HIGHEST), portails coupés dans
+  les mondes leqg, coffre de l'Ender, lits et ancres bloqués, `PlayerSetSpawnEvent` annulé, progrès
+  (`PlayerAdvancementCriterionGrantEvent`), statistiques et recettes figés aux mini-jeux et pendant un passage, plus
+  aucun ramassage/clic/dégât pendant un passage, filet de sécurité des morts (keepInventory, pas de message),
+  réapparition redirigée, `GraveCreateEvent` de GravesX annulé (branché par réflexion), objets LEQG non fabricables.
+- Commandes du noyau : `/minijeux` (`/mj`), `/survie`, `/qg …` (délèguent au module par `MiniJeuxPorte` s'il tourne),
+  `/leqg coffre <joueur> [liste|voir|rendre|liberer]`. Diagnostic : `leqg diag coffres`.
 
-À faire alors : sauvegarder et rendre l'état de survie de chaque joueur (y compris à la déconnexion et au plantage
-pendant un mini-jeu), décider du chat et du vocal entre mondes, et des tombes GravesX (jamais dans un mini-jeu).
+**Le module `fr.leqg.minijeux`** (id `minijeux`, dernier de la liste ; arrêté en mode sécurité) :
+- `monde/` : `Salon` (monde persistant `WorldCreator.ofKey(leqg:minijeux)`, nom Bukkit `leqg_minijeux`, dossier
+  `world/dimensions/leqg/minijeux/`, plateforme `DessinSalon` dessinée une fois, tickets de chunks, étiquettes
+  `TextDisplay` non enregistrées), `Arenes` (mondes jetables `leqg:partie_<jeu>_<n>`, autosave coupé, déchargés sans
+  sauvegarde puis supprimés en arrière-plan ; restes supprimés au démarrage), `Generateur` (vide + `Dessin`),
+  `ReglesMonde` (game rules, difficulté, météo, temps par monde ; refuse tout monde hors des mini-jeux).
+- `jeu/` : `TypeDeJeu`, `Jeu` (crochets : démarrer, tick, élimine, fin, lignes du tableau, événements), `Regles`,
+  `PlanArene`, `Partie` (préparation → attente immobile → jeu → fin → nettoyage, `Cycle` pur), `FileAttente` (pure),
+  `Participant`, `Classement` (dernier debout, meilleur score, égalités), `Equipes` (pure), `Tableau` (un tableau de
+  scores par joueur), `RegistreJeux`, `Cadre`.
+- `jeux/essai/JeuEssai` : la plateforme d'essai (cachée par défaut). **Pas encore de vrai jeu dans la fondation** :
+  Spleef vient compléter la 2.2.0 sur ce cadre, puis les autres jeux (`MINIJEUX.md`).
+- `MiniJeuxModule` (implémente `MiniJeuxPorte` et `Cadre`), `EcouteurJeux` (dégâts : jamais de vraie mort, salon
+  sans dégâts ni faim, vide du salon, attente immobile, blocs, objets, menu), `MenuJeux`, `ObjetsSalon`
+  (boussole, lit, porte), `MiniJeuxAdmin` (`/leqg minijeux …`), `MiniJeuxSettings` (`minijeux.yml`, suivi par
+  `ConfigUpdates`). État dans `data.yml` `modules.minijeux` (fermé par l'admin, parties jouées, victoires) : rien ne
+  repart vers la survie.
+
+**Ce que font les autres modules** : survie (tableau et liste des joueurs seulement pour les joueurs en survie et
+pas en passage, remis tout de suite sur `EspaceChangeEvent`), chat (`worldLabel` « Mini-jeux » ; la proximité est déjà
+par monde, `!` reste global), voice (`radioCapable` faux aux mini-jeux : ni émettre ni recevoir ; `/radio donner`
+refuse un joueur aux mini-jeux), menu admin (« Aller vers » / « Faire venir » refusés d'un espace à l'autre).
 
 ## 8. Déploiement (ops)
 

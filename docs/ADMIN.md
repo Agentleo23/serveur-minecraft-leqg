@@ -7,9 +7,9 @@ Ce guide sert pendant la partie. La mise en ligne est expliquée dans
 [CONCEPT.md](CONCEPT.md).
 
 LEQG — Survie, c'est une survie Minecraft normale, entre potes : les règles sont celles du jeu (PvP activé,
-phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.1.0 ajoute le tableau à droite de l'écran, la liste
-des joueurs aux couleurs du QG, l'accueil, le réglage du sommeil, le chat et le vocal de proximité, le talkie-walkie et
-les outils de l'admin. Les tombes viennent du plugin GravesX, la carte web du plugin squaremap et la pré-génération
+phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.2.0 ajoute le tableau à droite de l'écran, la liste
+des joueurs aux couleurs du QG, l'accueil, le réglage du sommeil, le chat et le vocal de proximité, le talkie-walkie,
+les outils de l'admin, et un salon de **mini-jeux** à part, qui ne touche jamais à la survie (§ 9). Les tombes viennent du plugin GravesX, la carte web du plugin squaremap et la pré-génération
 du monde du plugin Chunky.
 
 Les commandes `/leqg …` marchent en jeu (si tu es **op**, l'opérateur du serveur) **et** depuis la console du
@@ -30,7 +30,7 @@ console interactive (quitter : Ctrl+D). En console, les réponses sont en texte 
 ## 1. Avant la première session
 
 1. **Le serveur va bien** : `leqg diag` doit finir par **« Tout est en ordre ✔ »**, et `leqg info` afficher
-   « Édition : LEQG — Survie (plugin 2.1.0) ».
+   « Édition : LEQG — Survie (plugin 2.2.0) ».
 2. **Le monde a ses datapacks** (les fichiers qui changent la génération du monde : grandes montagnes et vallées,
    donjons et tavernes, nouveaux villages et tours) : `datapack list` dans la console doit citer les trois fichiers
    du guide d'installation, `file/Dungeons and Taverns v6.2.0.zip`, `file/t_and_t-datapack-26.3.zip` et
@@ -120,11 +120,13 @@ touche Tab propose la suite de chaque commande.
 | `leqg info` | État du serveur : édition et version du plugin, mondes de survie et point d'apparition (« Spawn : world X Y Z »), sommeil, nombre de joueurs qui voient le tableau à droite ou l'ont masqué, joueurs en ligne, déjà venus et muets, modules, date de construction du pack installé. |
 | `leqg diag [section]` | Bilan de santé, qui doit finir par « Tout est en ordre ✔ » (§ 4). |
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
-| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml` et `voix.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
+| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml` et `minijeux.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et arrêt du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
 | `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste` ou `leqg menu Pseudo` ouvrent directement une partie. |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
+| `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
+| `leqg coffre <joueur> [liste\|voir <session> [ender]\|rendre <session>\|liberer]` | Les coffres de survie d'un joueur (§ 9) : la liste, une copie en lecture seule, rendre un coffre choisi, sortir de quarantaine. Marche aussi en mode sécurité. |
 | `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, grésillement. `test` te joue les sons du talkie-walkie (en jeu) : le clic, le « kshh » d'ouverture puis le « kshhhh » de fin. |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
@@ -138,8 +140,11 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | `/radio` | Le talkie-walkie : `/radio on`, `off`, `freq <1–99>`, `menu`, `info` ; `/radio` seul donne l'aide, avec la recette (un bâton au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi). Alias `/talkie`. |
 | `/radio donner [joueur] [fréquence]` | (Admin) Donner un talkie-walkie. Depuis la console, le joueur est obligatoire. |
 | `/msg`, `/tell`, `/w` | Les messages privés de Minecraft (copiés aux admins en écoute, § 2). |
+| `/minijeux` (ou `/qg minijeux`, `/mj`) | Partir au salon des mini-jeux, après 5 secondes sans bouger (§ 9). Au salon : ouvre le menu des jeux. |
+| `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes ses affaires, là où on était. |
+| `/qg jeux\|rejoindre <jeu>\|quitter\|regarder` | Au salon : le menu, entrer dans la file d'un jeu, quitter sa partie, regarder une partie en spectateur. |
 
-Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/g`, `/radio`.
+Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/g`, `/radio`, `/minijeux`.
 
 ### La carte et la pré-génération
 Les commandes `squaremap …` (carte web) et `chunky …` (pré-génération) sont au § 7.
@@ -239,6 +244,11 @@ Pour un ami qui n'est jamais venu : `whitelist add Pseudo` dans la console.
     de 16 × 16 blocs du monde), entités et joueurs.
   - `leqg diag partie` : joueurs déjà venus, muets et en ligne, `data.yml` (taille, dernière sauvegarde, période de
     la sauvegarde automatique), sa copie de secours, mode sécurité (§ 6).
+  - `leqg diag coffres` : les coffres de survie des mini-jeux (§ 9) : dossier accessible et place libre, joueurs en
+    survie et aux mini-jeux, coffres en cours, orphelins, quarantaines, passages depuis le démarrage, GravesX
+    branché. Marche aussi en mode sécurité.
+  - `leqg diag minijeux` : le salon (son monde et son dossier), départs ouverts ou fermés, jeux, parties en cours,
+    arènes créées et supprimées, temps des mondes, squaremap et Simple Voice Chat.
   - `leqg diag config` : l'état de chaque fichier de réglages `.yml` (OK, recréé, pas en UTF-8, erreur de syntaxe
     avec la ligne et la colonne), ce que les mises à jour du plugin ont fait de chaque fichier (mis à jour, modifié par toi, version
     plus récente à adopter, voir § 5), et les fichiers de La Brume restés là (§ 8).
@@ -274,6 +284,9 @@ Pour un ami qui n'est jamais venu : `whitelist add Pseudo` dans la console.
 | Deux amis de la même maison : « Connection throttled! » | Le second s'est connecté moins de 4 s après le premier : attendre 5 s et recommencer. |
 | Un module a planté au démarrage | `leqg diag` affiche l'erreur. Une config mal écrite ne bloque pas le serveur (voir § 5). |
 | Les joueurs voient « LEQG est en maintenance » | Le **mode sécurité** est actif (voir § 6) : `data.yml` et sa copie de secours sont illisibles. |
+| Un joueur dit avoir perdu ses affaires après les mini-jeux | `leqg coffre <joueur>` : son coffre en cours, ses archives (gardées 30 jours) et ses orphelins. Voir § 9, « Après un plantage ». |
+| Un joueur est en spectateur en survie et ne peut plus rien faire | Il est en **quarantaine** : son coffre de survie n'a pas pu être relu. `leqg coffre <joueur>` puis `rendre` ou `liberer` (§ 9). |
+| « Téléportation refusée » dans la console | Une téléportation (`/tp`, `execute in …`, un plugin) aurait fait passer quelqu'un de la survie aux mini-jeux (ou l'inverse) sans le coffre : LEQG l'a annulée. Utilise `leqg minijeux envoyer` ou `renvoyer` (§ 9). |
 
 ---
 
@@ -319,6 +332,19 @@ commencent par `#`).
 Les fichiers de l'ancienne édition « La Brume » (`brume.yml`, `chapitres.yml`, `coffres.yml`, `evenements.yml`,
 `marchand.yml`, `pnj.yml`, `quetes.yml`) ne servent plus : LEQG ne les lit pas et ne les supprime pas (une ligne ℹ
 dans `leqg diag config`). Tu peux les effacer.
+
+**`minijeux.yml`, réglage par réglage** (entre parenthèses, la valeur de départ)
+- `ouvert` (true) : l'interrupteur des mini-jeux. `false` : plus aucun départ ; ceux qui y sont peuvent toujours rentrer
+  avec `/survie`. Pour fermer un moment sans toucher au fichier : `leqg minijeux fermer` (et `ouvrir`).
+- `preparation-secondes` (5) : le temps pendant lequel un joueur reste immobile avant de partir (0 à 30).
+- `combat-secondes` (10) : il faut ne pas avoir pris de dégâts depuis ce temps pour partir (0 à 60).
+- `annonce-connexion` : une ligne grise à la connexion qui fait connaître `/minijeux` (`actif`, `texte`).
+- `annonces-en-survie` (false) : annoncer en survie le début de chaque partie.
+- `file-attente.delai-secondes` (30) et `delai-complet-secondes` (10) : le compte à rebours d'une file quand le
+  minimum de joueurs est atteint, et quand elle est pleine.
+- `partie.compte-a-rebours-secondes` (10) et `partie.fin-secondes` (8) : le départ dans l'arène et l'écran de fin.
+- `jeux.essai` : la plateforme d'essai (`visible: false` : seuls les admins la voient dans le menu ;
+  `duree-secondes`). Les vrais jeux arrivent avec les prochaines mises à jour, chacun avec ses réglages ici.
 
 **`survie.yml`, réglage par réglage** (entre parenthèses, la valeur de départ)
 - `mondes` (`[]`) : la liste vide veut dire « automatique » : les mondes de survie sont le monde principal, son
@@ -459,6 +485,13 @@ plus. Le chat écrit de proximité a sa propre portée, **48 blocs** (`chat.yml`
 
 ## 6. Sauvegardes
 
+- **Les mini-jeux et les sauvegardes** : le coffre de survie d'un joueur aux mini-jeux est dans
+  `plugins/LEQG/minijeux/coffres/`, et le marqueur qui dit « il est aux mini-jeux » est dans son fichier de joueur, dans
+  `world/`. **Restaure toujours `world/` et `plugins/LEQG/` ensemble, de la même sauvegarde** (c'est ce que font
+  SmartBackup™ et `leqg-restauration.sh`) : un `world/` d'un moment avec un `plugins/LEQG/` d'un autre peut séparer
+  un joueur de son coffre (LEQG ne supprime alors rien : le joueur est mis en quarantaine ou son coffre va aux
+  orphelins, et tu tranches avec `leqg coffre`, § 9).
+
 - **Les sauvegardes du serveur** : sur Minestrator, SmartBackup™ sauvegarde tout le serveur (monde, plugins,
   réglages) tout seul (onglet **Sauvegardes**) ; sur Jelastic, les scripts de sauvegarde et de restauration sont
   expliqués dans le guide de déploiement. Avant une opération risquée (mise à jour, nouveau monde), tape `leqg save`
@@ -595,3 +628,106 @@ sur un monde créé avec eux. Sur Minestrator :
 
 La liste blanche et les ops sont gardés. Chaque joueur reçoit l'accueil de première venue, puisque le monde est
 neuf ; ses mutes, eux, restent.
+
+---
+
+## 9. Les mini-jeux
+
+### Ce que c'est
+`/minijeux` emmène un joueur au **salon des mini-jeux** : un monde vide à part (`leqg:minijeux`, rangé dans
+`world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
+créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
+télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
+affaires. Les premiers vrais jeux arrivent avec les prochaines mises à jour (Spleef d'abord) ; en attendant, une
+**plateforme d'essai** (le dernier debout gagne) est réservée aux admins (`minijeux.yml`, `jeux.essai.visible`).
+
+**La règle d'or : rien ne passe d'un monde à l'autre.** Au départ, LEQG range **tout** l'état de survie du joueur
+dans un **coffre de survie**, un fichier sur le disque : inventaire, armure, main secondaire, coffre de l'Ender (vidé
+ensuite), expérience, vie, faim, effets, position, mode de jeu, vol, statistiques (dont le temps depuis le dernier
+sommeil, pour que les Phantoms ne viennent pas plus tôt), dernier lieu de mort… Le joueur arrive au salon les mains
+vides. Au retour, tout est remis **à l'identique** (chaque case est réécrite : rien ne peut se dédoubler) et ce
+qu'il avait aux mini-jeux disparaît.
+
+Aux mini-jeux : pas de vraie mort (un joueur « tué » ou tombé dans le vide est éliminé et regarde la fin, sans tombe
+GravesX ni perte), pas de progrès ni de statistiques de survie, le coffre de l'Ender et les lits sont fermés, le point
+de réapparition de survie ne bouge jamais, les portails ne marchent pas, le talkie-walkie non plus. Le chat et le
+vocal de proximité restent à l'intérieur de chaque monde ; `!` (le chat global) et le mode écoute marchent partout.
+Le tableau à droite et la liste des joueurs de la survie sont remplacés par ceux des mini-jeux, et reviennent au
+retour.
+
+### Les commandes de l'admin
+| Commande | Effet |
+|---|---|
+| `leqg minijeux info` | Ouverts ou fermés, qui est en survie et aux mini-jeux, les parties en cours et les files d'attente. |
+| `leqg minijeux fermer` / `ouvrir` | Fermer les départs pour un moment (gardé au redémarrage), puis les rouvrir. Ceux qui y sont peuvent toujours rentrer. `ouvert: false` dans `minijeux.yml` les ferme aussi. |
+| `leqg minijeux envoyer <joueur>` | Envoyer un joueur au salon tout de suite (sans les 5 secondes, mais avec les mêmes conditions : pas en l'air, pas en combat…). |
+| `leqg minijeux renvoyer <joueur\|tous>` | Ramener en survie un joueur, ou tous ceux qui sont aux mini-jeux. |
+| `leqg minijeux lancer <jeu> [graine]` | Lancer tout de suite une partie avec les joueurs de la file de ce jeu (même s'il en manque). |
+| `leqg minijeux arreter <partie\|tout>` | Arrêter une partie (retour au salon dans quelques secondes). |
+| `leqg minijeux jeux` | Les jeux connus, leurs joueurs minimum et maximum, cachés ou proposés. |
+| `leqg minijeux salon regenerer` | Redessiner la plateforme du salon (les décorations faites dessus sont remplacées). |
+
+**Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
+poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
+
+**Aller voir un joueur aux mini-jeux** : le menu admin (`/admin`) refuse « Aller vers » et « Faire venir » d'un monde à
+l'autre, avec la marche à suivre : pour le rejoindre, passe par `/minijeux` comme tout le monde ; pour le faire
+venir, renvoie-le d'abord en survie (`leqg minijeux renvoyer <joueur>`). De même, un `/tp` ou un `execute in …` qui
+ferait passer quelqu'un d'un monde à l'autre est annulé (« Téléportation refusée » dans la console).
+
+### Les coffres de survie
+Ils sont dans `plugins/LEQG/minijeux/coffres/`, hors de `data.yml` :
+- `<uuid>.json` : le coffre en cours d'un joueur aux mini-jeux, et `secours/<uuid>.json`, sa seconde copie ;
+- `archives/<uuid>/<session>.json` : les coffres rendus, gardés 30 jours (et toujours les 5 derniers) ;
+- `orphelins/<uuid>/<session>.json` : les coffres jamais appliqués (voir ci-dessous), **jamais supprimés** ;
+- `abimes/` : les fichiers abîmés mis de côté (une copie principale remplacée par sa seconde copie, ou un coffre
+  illisible réglé par `rendre` ou `liberer`), jamais supprimés ;
+- `journal.log` : une ligne par passage (départ, retour, réparation, orphelin, quarantaine).
+
+Chaque fichier commence par un résumé lisible (« 23 objets, 4 dans le coffre de l'Ender, niveau 12… »). **Ne les
+modifie pas** : une empreinte SHA-256 vérifie le contenu ; un fichier modifié à la main est refusé (puis la seconde
+copie est utilisée).
+
+`leqg coffre <joueur>` les liste (en cours, seconde copie, archives, orphelins, avec leur état et leur résumé) et dit
+où en est le joueur (en survie, aux mini-jeux, en quarantaine). Ensuite :
+- `leqg coffre <joueur> voir <session>` ouvre une **copie en lecture seule** de ce coffre (inventaire, barre,
+  armure, main secondaire ; ajoute `ender` pour le coffre de l'Ender) ; rien ne peut en être pris. Depuis la console,
+  la liste des objets ;
+- `leqg coffre <joueur> rendre <session>` (joueur connecté) : lui remet ce coffre, à sa position. Son état actuel est
+  d'abord mis de côté dans ses archives (rien n'est perdu) ;
+- `leqg coffre <joueur> liberer` : sort un joueur de quarantaine en lui laissant son état actuel ; le coffre illisible
+  est rangé dans `abimes/` (gardé). Cela sert aussi pour un joueur dont un ancien coffre illisible bloque les départs
+  (« Un ancien coffre de survie t'attend encore »).
+
+Après `rendre` d'un joueur en quarantaine, son coffre illisible est lui aussi rangé dans `abimes/`.
+
+### Après un plantage, une coupure, un arrêt
+- **Arrêt normal** (`stop`, bouton Arrêter, fin de `leqg redemarrer`) : tous les joueurs aux mini-jeux sont ramenés
+  en survie avant l'arrêt (la console écrit « Arrêt : 2 joueurs ramenés des mini-jeux en survie avec leurs
+  affaires. »).
+- **Déconnexion** aux mini-jeux : à sa prochaine connexion, le joueur réapparaît directement en survie avec ses
+  affaires (« Te revoilà en survie avec toutes tes affaires (tu étais aux mini-jeux à ta dernière visite). »).
+- **Plantage** (ou coupure de courant) : au redémarrage, chaque coffre en cours est réglé tout seul. Si le joueur
+  avait été enregistré par Minecraft depuis son départ, son coffre lui est rendu à sa connexion. S'il ne l'avait
+  pas encore été (plantage juste après son départ), il retrouve l'état de survie de la **dernière sauvegarde du
+  monde**, comme tout le reste du monde, et son coffre (plus récent de quelques instants) est rangé aux
+  **orphelins** : une ligne ⚠ dans `leqg diag coffres`, un message aux admins. Rien n'est perdu ni dédoublé : si le
+  joueur réclame ce qu'il avait juste avant de partir, `leqg coffre <joueur> voir <session>` le montre, et `rendre`
+  le lui remet.
+- **Coffre abîmé** (disque, fichier modifié) : la seconde copie est utilisée et la principale réparée (une ligne dans la
+  console). Si les deux sont abîmées, le joueur est mis en **quarantaine** : spectateur en survie, inventaire non
+  touché, fichiers gardés, admins prévenus (« ⚠ Coffre de survie illisible pour … »). Règle-le avec
+  `leqg coffre <joueur>` : `rendre` une archive ou un orphelin, ou `liberer`.
+- **Mode sécurité** (§ 6) : les mini-jeux sont fermés (« fermés pour maintenance »), mais les coffres marchent : un op
+  qui était aux mini-jeux retrouve sa survie en se connectant ; un joueur expulsé garde son coffre intact, qui lui est
+  rendu une fois `data.yml` réparé.
+- **Disque plein** (moins de 50 Mo) ou dossier des coffres en lecture seule : plus aucun départ (« tes affaires ne
+  pourraient pas être mises de côté en sécurité »), les retours marchent toujours.
+
+### Ce que l'admin peut contourner (à éviter)
+Les admins sont de confiance : certaines commandes d'op traversent quand même les mondes, par exemple `/clone … to
+<dimension>`, `/data modify` sur un joueur, `/item replace` sur le coffre de l'Ender d'un joueur aux mini-jeux (ce
+qui est donné là-bas disparaît au retour), `/attribute` (un modificateur ajouté aux mini-jeux reste après le retour :
+seuls ceux de LEQG sont retirés), ou un éditeur d'inventaire hors ligne qui modifierait le fichier d'un joueur dont le
+coffre est en cours. Ne t'en sers pas sur un joueur aux mini-jeux.
+

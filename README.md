@@ -4,7 +4,7 @@ Serveur Minecraft de la communauté **LEQG** (« le QG ») : une survie Minecraf
 5 à 6 joueurs, dans un monde plus beau et plein de choses à explorer. Les règles restent celles de Minecraft :
 PvP activé, phantoms, Nether et End ouverts dès le début.
 
-Le plugin **LEQG 2.1.0** (ce dépôt) ajoute :
+Le plugin **LEQG 2.2.0** (ce dépôt) ajoute :
 - le **tableau à droite** de l'écran (coordonnées, direction, biome, jour, joueurs en ligne ; `/hud` pour le
   masquer), la liste des joueurs aux couleurs de LEQG, l'accueil à la connexion et le sommeil comme dans Minecraft
   de base (tout le monde doit dormir pour passer la nuit) ;
@@ -15,7 +15,11 @@ Le plugin **LEQG 2.1.0** (ce dépôt) ajoute :
   radio (« kshh » avant la voix, « kshhhh » à la fin) ;
 - tous les **outils d'administration** : `/leqg info`, `/leqg diag`, mode écoute `/ecoute` (annoncé aux joueurs ;
   le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité, arrêt annoncé par un compte à
-  rebours (`leqg redemarrer 10m`) et un menu admin en jeu (`/admin`).
+  rebours (`leqg redemarrer 10m`) et un menu admin en jeu (`/admin`) ;
+- un **salon de mini-jeux** à part (`/minijeux`, `/survie`) : un autre monde du même serveur, où chaque joueur arrive
+  les mains vides pendant que toute sa survie (inventaire, coffre de l'Ender, expérience, position…) l'attend dans un
+  coffre sur le disque, rendu à l'identique au retour, même après une déconnexion ou un plantage. Les premiers jeux
+  arrivent avec les prochaines versions (Spleef d'abord).
 
 À côté de LEQG, le serveur utilise d'autres plugins : **Simple Voice Chat** (le vocal de proximité), **GravesX** (les
 tombes), **squaremap** (une carte du monde dans le navigateur, sur son propre port) et **Chunky** (pour créer le monde
@@ -42,7 +46,7 @@ git (commit `7af751c`).
 |---|---|
 | Minecraft Java | 26.3 |
 | Serveur | Paper 26.3 (dernier build ; testé avec les builds 263 et 264), Java 25 |
-| Plugins | LEQG 2.1.0 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
+| Plugins | LEQG 2.2.0 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
 | Datapacks du monde | Tectonic 3.0.29, Dungeons and Taverns 6.2.0, Towns and Towers 26.3 |
 | Joueurs | Minecraft Java 26.3 + Fabric + Simple Voice Chat (pack `dist/LEQG-client.mrpack`) |
 

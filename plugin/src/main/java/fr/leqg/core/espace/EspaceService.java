@@ -66,6 +66,15 @@ public final class EspaceService implements Listener {
     public void enable() {
         try {
             store.charger();
+            for (String note : store.notesChargement()) {
+                plugin.getLogger().warning("Coffre de survie de " + note);
+                store.journal("REPARE " + note);
+                notesDemarrage.add("coffre de " + note);
+            }
+            for (Map.Entry<UUID, String> e : store.illisibles().entrySet()) {
+                plugin.getLogger().severe("Coffre de survie en cours ILLISIBLE pour " + e.getKey() + " : " + e.getValue()
+                        + " (fichiers gardés ; à sa connexion, le joueur sera mis à l'abri : leqg coffre <joueur>).");
+            }
             for (World w : Bukkit.getWorlds()) {
                 if (Espaces.of(w) == Espace.SURVIE) {
                     mondesSurvie.put(w.getUID(), w);
@@ -413,6 +422,9 @@ public final class EspaceService implements Listener {
                 store.journal("REMPLACE " + p.getName() + " (" + id + ") : état actuel gardé dans l'archive " + keep
                         + " par " + admin);
             }
+            if (m != null) {
+                mettreDeCote(p, admin); // le coffre illisible de la quarantaine ne bloque plus le joueur (gardé à part)
+            }
             CoffreSurvie c = t.coffre();
             Location target = Capture.location(c.lieu());
             if (target == null) {
@@ -445,6 +457,11 @@ public final class EspaceService implements Listener {
     /** Lève la quarantaine sans rien rendre (le joueur garde son état actuel), fichiers gardés. */
     @Nullable String liberer(Player p, String admin) {
         if (!Marqueurs.quarantaine(p) && Marqueurs.session(p) == null) {
+            if (store.illisibles().containsKey(p.getUniqueId())) {
+                // un ancien coffre illisible bloquait ses départs : rangé à part, il garde son état actuel
+                mettreDeCote(p, admin);
+                return null;
+            }
             return "<gray>Ce joueur n'est ni en quarantaine ni aux mini-jeux : rien à libérer.</gray>";
         }
         if (Marqueurs.session(p) != null && !Marqueurs.quarantaine(p)) {
@@ -452,6 +469,7 @@ public final class EspaceService implements Listener {
                     + " (<white>/leqg minijeux renvoyer " + p.getName() + "</white>).</gray>";
         }
         String m = Marqueurs.session(p);
+        mettreDeCote(p, admin);
         Marqueurs.annuler(p);
         Marqueurs.leverQuarantaine(p);
         if (Espaces.of(p) == Espace.MINIJEUX) {
@@ -464,6 +482,18 @@ public final class EspaceService implements Listener {
         store.journal("LIBERE " + p.getName() + " (" + p.getUniqueId() + ") session=" + m + " par " + admin);
         plugin.msg().send(p, "<yellow>Un admin t'a libéré</yellow> <gray>: tu repars avec ton état actuel.</gray>");
         return null;
+    }
+
+    /** Range à part (dans abimes/) le coffre en cours illisible d'un joueur, s'il en a un. */
+    private void mettreDeCote(Player p, String admin) {
+        try {
+            if (store.mettreDeCoteIllisible(p.getUniqueId())) {
+                store.journal("MIS-DE-COTE " + p.getName() + " (" + p.getUniqueId() + ") : coffre illisible rangé dans"
+                        + " abimes/ par " + admin);
+            }
+        } catch (Exception e) {
+            plugin.getLogger().log(Level.WARNING, "Coffre illisible de " + p.getName() + " non rangé à part", e);
+        }
     }
 
     // ════════════════════════════════════════════════════════════

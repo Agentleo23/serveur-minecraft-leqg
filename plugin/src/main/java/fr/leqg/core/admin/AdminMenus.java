@@ -684,10 +684,13 @@ public final class AdminMenus implements Listener {
     //  Monde
     // ════════════════════════════════════════════════════════════
 
-    /** Le monde du jour, de la nuit et de la météo : celui de l'admin s'il est à la surface, sinon le monde principal. */
+    /**
+     * Le monde du jour, de la nuit et de la météo : celui de l'admin s'il est à la surface de la survie, sinon le monde
+     * principal (jamais un monde des mini-jeux : leur temps et leur météo sont réglés par le module).
+     */
     private static World surface(Player admin) {
         World w = admin.getWorld();
-        return w.getEnvironment() == World.Environment.NORMAL ? w : Bukkit.getWorlds().getFirst();
+        return w.getEnvironment() == World.Environment.NORMAL && !Espaces.isMiniJeux(w) ? w : Bukkit.getWorlds().getFirst();
     }
 
     private Menu world() {
@@ -775,7 +778,9 @@ public final class AdminMenus implements Listener {
                 "<dark_gray>Surface, Nether et End ; gardée", "<dark_gray>quand le serveur redémarre.");
         m.set(slot, current ? Menu.glow(item) : item, current ? null : (a, c) -> {
             for (World x : Bukkit.getWorlds()) {
-                x.setDifficulty(d);
+                if (!Espaces.isMiniJeux(x)) {
+                    x.setDifficulty(d); // la survie ; les mondes des mini-jeux gardent la leur
+                }
             }
             done(a, "met la difficulté " + name, "Difficulté : <white><d></white>.", Msg.p("d", name));
             m.render();

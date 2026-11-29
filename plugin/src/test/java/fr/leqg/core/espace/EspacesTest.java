@@ -32,6 +32,18 @@ class EspacesTest {
         assertFalse(Espaces.isInTransfer(id));
     }
 
+    /** Une session sert de nom de fichier (archives triées par date) : chiffres, tiret et hexadécimal seulement. */
+    @Test
+    void sessions() {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 200; i++) {
+            String s = CoffreStore.nouvelleSession();
+            assertTrue(s.matches("\\d{8}-\\d{6}-[0-9a-f]{6}"), s);
+            seen.add(s);
+        }
+        assertTrue(seen.size() > 190, "presque toutes différentes dans la même seconde");
+    }
+
     @Test
     void textes() {
         assertEquals("la survie", Espace.SURVIE.texte());
