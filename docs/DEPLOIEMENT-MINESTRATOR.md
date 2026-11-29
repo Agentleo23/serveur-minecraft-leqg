@@ -343,9 +343,10 @@ recommencer le monde.
      revois le § 6)
    - `[Chunky] Aucune tâche à continuer.`
    - `Done (…)! For help, type "help"`
-   - juste après : `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 16
-     blocs, chuchotement 4 blocs).`, puis `[voicechat] Voice chat server started at port 25843` (**ton** port du
-     vocal : sinon, revois le § 6)
+   - juste après, ces deux lignes, dans un ordre ou dans l'autre (ça change d'un démarrage à l'autre) :
+     `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 25 blocs,
+     chuchotement 4 blocs).` et `[voicechat] Voice chat server started at port 25843` (**ton** port du vocal :
+     sinon, revois le § 6)
 
    Si la console affiche des `?` à la place des lettres accentuées et des symboles (`✔`, `✘`, `⚠`, `—`, `…`), ce
    n'est qu'un souci d'affichage de la console : dans le jeu, tout est correct, et le fichier `logs/latest.log`
@@ -480,7 +481,7 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
   dormeur jusqu'à 3 joueurs, deux de 4 à 6).
 - À la mort, les affaires attendent dans une **tombe** : le chat donne sa position et sa dimension (« Ton équipement
   t'attend dans ta tombe : X …, Y …, Z … (Surface). ») et une boussole y mène.
-- Le vocal de proximité porte à 16 blocs (4 en chuchotant). Pour se parler de plus loin, le **talkie-walkie** se
+- Le vocal de proximité porte à 25 blocs (4 en chuchotant). Pour se parler de plus loin, le **talkie-walkie** se
   fabrique dès les premières minutes : un bâton posé au-dessus d'une planche de n'importe quel bois, dans
   l'inventaire ou à l'établi (`/radio` pour l'aide).
 - Si tu as activé le pack de ressources de Dungeons and Taverns (§ 7), Minecraft propose de le télécharger :
@@ -534,32 +535,34 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
-### Passer de la 2.0.0 à la 2.0.1 (vocal à 16 blocs, talkie-walkie tout simple)
+### Passer de la 2.0.0 à la 2.0.1 (vocal à 25 blocs, talkie-walkie tout simple)
 
 Fais les étapes 1 à 4 ci-dessus, avec en plus, **pendant que le serveur est arrêté** (après l'étape 2) :
 
-- onglet **Fichiers** → `plugins/voicechat/voicechat-server.properties` → ouvre-le pour le modifier, et change
-  seulement ces deux lignes (elles valaient `48.0` et `16.0`) :
+- onglet **Fichiers** → `plugins/voicechat/voicechat-server.properties` → ouvre-le pour le modifier, et mets
+  exactement ces deux lignes (avec le pack 2.0.0, elles valaient `48.0` et `16.0` ; si tu les as déjà changées à la
+  main, corrige-les pour qu'elles disent bien ceci) :
   ```
-  max_voice_distance=16.0
+  max_voice_distance=25.0
   whisper_distance=4.0
   ```
-  Ne touche pas à la ligne `port=` (ton port dédié du § 6). Enregistre.
+  Ne touche à rien d'autre, surtout pas à la ligne `port=` (ton port dédié du § 6). Enregistre.
 
 Au démarrage (étape 4), la console doit écrire, entre autres :
 - `[LEQG] voix.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
   est gardée dans plugins/LEQG/anciens/voix-….yml.` : c'est la nouvelle recette du talkie-walkie. La même ligne
   pour `survie.yml` : le message d'accueil des nouveaux joueurs donne la recette ;
 - `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
-- `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 16 blocs, chuchotement
-  4 blocs).` (si tu lis encore `voix 48 blocs`, le fichier du vocal n'a pas été enregistré : recommence avec le
-  serveur arrêté).
+- `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 25 blocs, chuchotement
+  4 blocs).` (si tu lis autre chose que `voix 25 blocs`, par exemple 48 comme avec la 2.0.0, le fichier du vocal
+  n'a pas été enregistré : arrête le serveur et recommence).
 
-Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec la ligne `✔ Recette du talkie-walkie enregistrée :
-un bâton au-dessus d'une planche de n'importe quel bois (dans l'inventaire ou à l'établi)`. Les talkie-walkies déjà
-fabriqués restent tels quels (même canal). Si tu avais modifié `voix.yml` ou `survie.yml`, LEQG n'y touche pas :
-`leqg diag` le signale par un ⚠ « … version plus récente » ; pour prendre la nouvelle version, supprime ce fichier
-(dans `plugins/LEQG`) puis tape `leqg reload`, et refais tes changements dedans.
+Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec les lignes `✔ Serveur vocal démarré — voix 25
+blocs, chuchotement 4 blocs` et `✔ Recette du talkie-walkie enregistrée : un bâton au-dessus d'une planche de
+n'importe quel bois (dans l'inventaire ou à l'établi)`. Les talkie-walkies déjà fabriqués restent tels quels (même
+canal). Si tu avais modifié `voix.yml` ou `survie.yml`, LEQG n'y touche pas : `leqg diag` le signale par un ⚠ « …
+version plus récente » ; pour prendre la nouvelle version, supprime ce fichier (dans `plugins/LEQG`) puis tape
+`leqg reload`, et refais tes changements dedans.
 
 ---
 
@@ -613,7 +616,7 @@ port pour le jeu, un pour le vocal et un pour la carte), avec un vrai client. Ce
 onglets du panneau, les ports dédiés) vient de sa documentation : je ne pouvais pas me connecter à ton panneau pour
 le vérifier moi-même.
 
-La mise à jour 2.0.1 (§ 14 : talkie-walkie avec un bâton et une planche, vocal à 16 blocs) a été rejouée sur un
+La mise à jour 2.0.1 (§ 14 : talkie-walkie avec un bâton et une planche, vocal à 25 blocs) a été rejouée sur un
 serveur de test parti du pack 2.0.0 avec les trois datapacks : `voix.yml` et `survie.yml` remplacés tout seuls,
 `leqg diag` « Tout est en ordre ✔ », le talkie-walkie fabriqué dans l'inventaire et à l'établi avec un vrai client,
 un talkie-walkie de la 2.0.0 toujours allumé sur son canal, et les recettes de Minecraft (épée et pelle en bois,

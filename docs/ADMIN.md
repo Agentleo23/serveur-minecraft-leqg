@@ -77,7 +77,7 @@ dorment pour passer la nuit (§ 5, `survie.yml`).
 - Pendant l'écoute, la barre d'action (le texte au-dessus de la barre d'objets) affiche **🎧 Écoute** et le nom de
   ceux qui parlent au micro (🎙), à une demi-seconde près. Elle passe après les autres messages (talkie-walkie,
   mute…), qui restent lisibles environ 3 s avant qu'elle revienne.
-- Tu entends une seule fois chaque voix : à moins de 16 blocs (la portée du vocal, 4 blocs pour un joueur qui
+- Tu entends une seule fois chaque voix : à moins de 25 blocs (la portée du vocal, 4 blocs pour un joueur qui
   chuchote), c'est la proximité normale, sans doublon ; plus loin, c'est l'écoute qui te l'apporte. Pour
   entendre, il te faut le mod Simple Voice Chat sur ton jeu, connecté au vocal : sinon `/ecoute` ne couvre que le
   chat écrit, et la commande te le dit (« Tu n'as pas le mod vocal : seul le chat écrit te parvient. », ou « Ton
@@ -123,7 +123,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml` et `voix.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
-| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 16 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions. `test` te joue les bips du talkie-walkie (en jeu). |
+| `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions. `test` te joue les bips du talkie-walkie (en jeu). |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
 `leqg reset` répond « Sous-commande inconnue ».
@@ -313,19 +313,19 @@ dans `leqg diag config`). Tu peux les effacer.
 Les réglages des tombes (GravesX), du vocal (Simple Voice Chat), de la carte (squaremap) et de la pré-génération
 (Chunky) viennent du pack serveur : voir le guide de déploiement, et le § 7 pour la carte.
 
-**La portée du vocal de proximité** (Simple Voice Chat) : **16 blocs**, et **4 blocs** pour un joueur qui
+**La portée du vocal de proximité** (Simple Voice Chat) : **25 blocs**, et **4 blocs** pour un joueur qui
 chuchote. Elle se règle dans `plugins/voicechat/voicechat-server.properties` (sur Minestrator : onglet
 **Fichiers**), pas dans les fichiers de LEQG :
 1. **Arrête le serveur** : Simple Voice Chat ne lit ce fichier qu'au démarrage (et le réécrit, avec ses commentaires
    en anglais).
 2. Change seulement ces deux lignes, par exemple :
    ```
-   max_voice_distance=16.0
+   max_voice_distance=25.0
    whisper_distance=4.0
    ```
    Le chuchotement doit rester plus petit que la voix. Ne touche pas à la ligne `port=` (le port du vocal).
 3. **Démarre le serveur** : la console écrit « Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal
-   opérationnels (voix 16 blocs, chuchotement 4 blocs). », et `leqg voix info` donne « Distance vocale 16 blocs,
+   opérationnels (voix 25 blocs, chuchotement 4 blocs). », et `leqg voix info` donne « Distance vocale 25 blocs,
    chuchotement 4 blocs. ».
 
 Le talkie-walkie n'a pas de limite de portée (`radio.portee: 0` dans `voix.yml`) : il porte là où la voix ne porte

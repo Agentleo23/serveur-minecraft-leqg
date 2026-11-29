@@ -195,12 +195,13 @@ class CheckConfigTests(unittest.TestCase):
             self.assertEqual(checkcfg.main(), 0)
 
     def run_on_copy(self, change):
-        """check-config.py sur une copie de server/ et docs/ modifiée par change(copie) : (code, sortie)."""
+        """check-config.py sur une copie de server/, docs/ et README.md modifiée par change(copie) : (code, sortie)."""
         root = SCRIPTS.parent
         with tempfile.TemporaryDirectory() as d:
             copy = Path(d)
             for sub in ("server", "docs"):
                 shutil.copytree(root / sub, copy / sub)
+            shutil.copy2(root / "README.md", copy / "README.md")
             change(copy)
             old_root, checkcfg.ROOT = checkcfg.ROOT, copy
             try:
@@ -234,24 +235,40 @@ class CheckConfigTests(unittest.TestCase):
             self.assertIn("✘ 1 problème (", out)    # accord, jamais « problème(s) »
 
     def test_voice_distance_matches_the_guides(self):
-        """Portée du vocal du pack (16 blocs, chuchotement 4) : la même dans les guides, chuchotement plus court."""
+        """Portée du vocal du pack (25 blocs, chuchotement 4) : la même dans README.md et dans tous les guides qui la
+        citent, chuchotement plus court que la voix."""
         def pack(voice, whisper):
             def change(copy):
                 vc = copy / "server" / "pack" / "plugins" / "voicechat" / "voicechat-server.properties"
                 text = vc.read_text(encoding="utf-8")
-                self.assertIn("\nmax_voice_distance=16.0\n", text)
+                self.assertIn("\nmax_voice_distance=25.0\n", text)
                 self.assertIn("\nwhisper_distance=4.0\n", text)
-                text = text.replace("\nmax_voice_distance=16.0\n", f"\nmax_voice_distance={voice}\n")
+                text = text.replace("\nmax_voice_distance=25.0\n", f"\nmax_voice_distance={voice}\n")
                 vc.write_text(text.replace("\nwhisper_distance=4.0\n", f"\nwhisper_distance={whisper}\n"), encoding="utf-8")
             return change
         rc, out = self.run_on_copy(lambda copy: None)
         self.assertEqual(rc, 0, out)
-        self.assertIn("✔ pack : voix 16 blocs, chuchotement 4 blocs", out)
-        # le pack change, pas les guides : chaque citation périmée est montrée
+        self.assertIn("✔ pack : voix 25 blocs, chuchotement 4 blocs", out)
+        self.assertIn("✔ guides (README.md, docs/) : portée du vocal citée partout comme dans le pack (25 / 4 blocs)", out)
+        # le pack change, pas les guides : chaque guide qui cite la voix est montré, avec les valeurs à taper du
+        # guide § 14 et la ligne de console coupée sur deux lignes
         rc, out = self.run_on_copy(pack("24.0", "4.0"))
         self.assertEqual(rc, 1, out)
-        self.assertIn("docs : portée du vocal différente du pack (24 / 4 blocs)", out)
-        self.assertIn("docs/GUIDE-JOUEUR.md:", out)
+        self.assertIn("guides (README.md, docs/) : portée du vocal différente du pack (24 / 4 blocs)", out)
+        for where in ("README.md:", "docs/ADMIN.md:", "docs/CONCEPT.md:", "docs/DEPLOIEMENT-JELASTIC.md:",
+                      "docs/DEPLOIEMENT-MINESTRATOR.md:", "docs/GUIDE-JOUEUR.md:", "docs/dev/SPEC.md:",
+                      "docs/dev/TESTING.md:"):
+            self.assertIn(where, out)
+        self.assertIn("« max_voice_distance=25.0 »", out)
+        self.assertIn("« voix 25 blocs, chuchotement 4 blocs »", out)
+        self.assertIn("« vocal à 25 blocs »", out)
+        self.assertIn("« Distance vocale 25 blocs, chuchotement 4 blocs »", out)
+        # même chose pour le chuchotement
+        rc, out = self.run_on_copy(pack("25.0", "5.0"))
+        self.assertEqual(rc, 1, out)
+        self.assertIn("(25 / 5 blocs)", out)
+        self.assertIn("« whisper_distance=4.0 »", out)
+        self.assertIn("« 4 en chuchotant »", out)
         rc, out = self.run_on_copy(pack("16.0", "20.0"))
         self.assertEqual(rc, 1, out)
         self.assertIn("le chuchotement plus petit que la voix", out)
@@ -263,7 +280,62 @@ class CheckConfigTests(unittest.TestCase):
         rc, out = self.run_on_copy(old_doc)
         self.assertEqual(rc, 1, out)
         self.assertIn("« voix 48 blocs, chuchotement 16 blocs »", out)
+        # les rapports de recherche bruts des mini-jeux (en anglais, datés) ne sont pas relus
+        def research(copy):
+            doc = copy / "docs" / "dev" / "minijeux" / "architecture.md"
+            doc.write_text(doc.read_text(encoding="utf-8") + "\nPack: max_voice_distance=48\n", encoding="utf-8")
+        rc, out = self.run_on_copy(research)
+        self.assertEqual(rc, 0, out)
 
+    def test_voice_citations_in_every_phrasing(self):
+        """Toutes les façons de citer la portée du vocal sont vues, même coupées sur deux lignes, en gras, dans un
+        tableau, un titre ou un bloc de code ; les autres distances (chat écrit, tailles, radio) et les anciennes
+        valeurs écrites sans « blocs » ne le sont pas."""
+        def wrong(text, voice=25.0, whisper=4.0):
+            return [snippet for _, snippet in checkcfg.wrong_voice_citations(text, voice, whisper)]
+        text = (
+            "Le vocal de proximité porte à 25 blocs (4 en chuchotant). Pour se parler de plus loin, le talkie-walkie.\n"
+            "\n"
+            "- `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 25\n"
+            "  blocs, chuchotement 4 blocs).` (si le nombre après `voix` n'est pas 25, par exemple 48, recommence)\n"
+            "\n"
+            "**La portée du vocal** (Simple Voice Chat) : **25 blocs**, et **4 blocs** pour un joueur qui chuchote.\n"
+            "\n"
+            "```\nmax_voice_distance=25.0\nwhisper_distance=4.0\n```\n"
+            "\n"
+            "| `leqg voix info` | Sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs ») |\n"
+            "\n"
+            "> Tu entends les joueurs proches, jusqu'à environ 25 blocs (4 blocs quand ils chuchotent).\n"
+            "\n"
+            "### Passer de la 2.0.0 à la 2.0.1 (vocal à 25 blocs, talkie-walkie tout simple)\n"
+            "\n"
+            "Le talkie-walkie porte là où la voix ne porte plus. Le chat écrit, lui, porte à **48 blocs**.\n"
+            "Le staff peut écouter le vocal ; le chat écrit est de proximité (48 blocs), et `!` parle à tout le monde.\n"
+            "\n"
+            "Le vocal se règle ici. Les morceaux de 16 × 16 blocs du monde, un carré de 4 000 × 4 000 blocs.\n"
+            "Elles valaient `48.0` et `16.0` dans le fichier du vocal.\n"
+            "\n"
+            "La voix de l'Emetteur : son talkie-walkie, à 200 blocs, porte jusqu'à l'Ecoutant.\n"
+        )
+        self.assertEqual(wrong(text), [])
+        voice_moved = wrong(text, voice=16.0)
+        self.assertEqual(len(voice_moved), 7, voice_moved)
+        for snippet in ("vocal de proximité porte à 25 blocs", "voix 25 blocs, chuchotement 4 blocs",
+                        "Voice Chat) : 25 blocs", "max_voice_distance=25.0",
+                        "Distance vocale 25 blocs, chuchotement 4 blocs", "jusqu'à environ 25 blocs",
+                        "vocal à 25 blocs"):
+            self.assertIn(snippet, voice_moved)
+        whisper_moved = wrong(text, whisper=3.0)
+        self.assertEqual(len(whisper_moved), 6, whisper_moved)
+        for snippet in ("4 en chuchotant", "voix 25 blocs, chuchotement 4 blocs", "whisper_distance=4.0",
+                        "Distance vocale 25 blocs, chuchotement 4 blocs"):
+            self.assertIn(snippet, whisper_moved)
+        # la ligne de la citation, même quand elle est coupée sur deux lignes
+        lines = {snippet: n for n, snippet in checkcfg.wrong_voice_citations(text, 16.0, 4.0)}
+        self.assertEqual(lines["voix 25 blocs, chuchotement 4 blocs"], 3)
+        self.assertEqual(lines["max_voice_distance=25.0"], 9)
+        # une autre valeur, sans « chuchotement », est vue aussi : « voix 48 blocs »
+        self.assertEqual(wrong("Le vocal : voix 48 blocs."), ["voix 48 blocs"])
 
 class IconTests(unittest.TestCase):
     def test_render_is_deterministic_and_sized(self):

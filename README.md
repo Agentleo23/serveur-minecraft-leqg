@@ -10,7 +10,7 @@ Le plugin **LEQG 2.0.1** (ce dépôt) ajoute :
   joueurs couchés suffit pour passer la nuit) ;
 - le **chat écrit de proximité** (`!` ou `/g` pour écrire à tout le monde, filtre d'insultes, mute) ;
 - le **talkie-walkie** (un bâton posé au-dessus d'une planche, dès les premières minutes), par-dessus le vocal de
-  proximité de Simple Voice Chat (16 blocs) ;
+  proximité de Simple Voice Chat (25 blocs) ;
 - tous les **outils d'administration** : `/leqg info`, `/leqg diag`, mode écoute `/ecoute` (annoncé aux joueurs ;
   le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité.
 

@@ -235,11 +235,11 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   `start-test-server.sh <dossier> … <copie du LEQG.jar 2.0.0> --prod` (sans `--fresh` ; le jar passé en argument
   doit être une copie hors de `<dossier>/plugins`, que le script vide) : LEQG 2.0.0 crée ses fichiers et les note
   dans `suivi-des-modeles.txt`, un bot passe ; arrêt. Puis, serveur arrêté : le `LEQG.jar` et le `leqg-pack.txt` du
-  nouveau pack (`scripts/build-pack.sh --skip-build --output <fichier.zip>`), et `max_voice_distance=16.0` /
+  nouveau pack (`scripts/build-pack.sh --skip-build --output <fichier.zip>`), et `max_voice_distance=25.0` /
   `whisper_distance=4.0` dans `plugins/voicechat/voicechat-server.properties` ; redémarrage avec le nouveau jar. À
   vérifier : « voix.yml mis à jour avec la nouvelle version du plugin… » et la même ligne pour survie.yml dans la
   console, les anciennes versions dans `plugins/LEQG/anciens/` (identiques octet pour octet à celles de la 2.0.0), le
-  suivi à jour, « LEQG 2.0.1 prêt », « Serveur vocal prêt : … (voix 16 blocs, chuchotement 4 blocs) »,
+  suivi à jour, « LEQG 2.0.1 prêt », « Serveur vocal prêt : … (voix 25 blocs, chuchotement 4 blocs) »,
   `leqg diag` « Tout est en ordre ✔ » (avec deux lignes ℹ « … mis à jour … » dans la partie « Fichiers de
   configuration »), le bot revient (« Bon retour au QG ») et fabrique le talkie avec la nouvelle recette, plus avec
   l'ancienne. Un talkie-walkie fait sous la 2.0.0 (`radio donner BotRadio 42` puis `/radio on`) est intact après la

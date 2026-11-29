@@ -51,7 +51,7 @@ Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Le
   guide de configuration en français : clique sur « Suivant » pour choisir ton micro et le tester.
 - Par défaut, le micro est en **push-to-talk** : maintiens **Verr. Maj** pour parler. Tu peux passer en
   « activation vocale » dans le menu.
-- Dans le jeu, tu entends les joueurs **proches**, jusqu'à environ 16 blocs (4 blocs quand ils chuchotent) : plus
+- Dans le jeu, tu entends les joueurs **proches**, jusqu'à environ 25 blocs (4 blocs quand ils chuchotent) : plus
   ils sont loin, moins tu les entends. Pour parler de plus loin, il y a le talkie-walkie (§ 4), qui se fabrique dès
   les premières minutes.
 - Pas de micro ? Tu peux jouer quand même avec le chat écrit.

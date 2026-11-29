@@ -8,7 +8,7 @@ Contrôles :
     sans guillemets ni commentaire en fin de ligne, sans « $ »), variables indispensables ;
   • server/docker-compose.yml : même image épinglée, ports 25565/TCP et 24454/UDP, volume /data ;
   • server/pack/ : port du vocal = port publié, enregistrement interdit, portée du vocal (chuchotement plus court
-    que la voix, et la même dans les guides de docs/ qui la citent), pas de données de partie,
+    que la voix, et la même dans README.md et les guides de docs/ qui la citent), pas de données de partie,
     scripts de sauvegarde / restauration sans erreur de syntaxe (bash -n), carte web (squaremap : une seule
     ligne « port: », bind 0.0.0.0, en français), pré-génération (Chunky : en français, reprise au redémarrage) ;
   • docs/DEPLOIEMENT-JELASTIC.md : cite la même image et le même port vocal.
@@ -105,23 +105,134 @@ def fmt(value: float | None) -> str:
     return str(int(value)) if value == int(value) else str(value)
 
 
-# Façons dont les guides citent la portée du vocal (le chat écrit, à 48 blocs, a ses propres mots : « chat »).
-VOICE_IN_DOCS = re.compile(r"voix (\d+(?:[.,]\d+)?) blocs, chuchotement (\d+(?:[.,]\d+)?) blocs")
-VOICE_UP_TO = re.compile(r"jusqu[’']à environ (\d+(?:[.,]\d+)?) blocs")
+# ── Portée du vocal citée dans les guides ──
+# Les guides lus : README.md et docs/**.md, sauf les rapports de recherche bruts des mini-jeux (en anglais, datés du
+# 28/11/2026 : ils décrivent le dépôt de ce jour-là). Une citation peut être coupée sur deux lignes : dans un
+# paragraphe ou un élément de liste, un retour à la ligne compte comme un espace ; le gras (**) et les `…` sont
+# ignorés. Une ligne de tableau, une ligne de code et un titre sont lus seuls.
+VOICE_DOCS_SKIPPED = ("docs/dev/minijeux/",)
+_NUM = r"(\d+(?:[.,]\d+)?)"
+_SPACE = "[ \u00a0\u202f]"     # espace, espace insécable, espace fine insécable
+# Citations précises : pour chaque nombre capturé, ce qu'il doit valoir : la voix du pack (« voix »), son
+# chuchotement (« chuchotement »), ou l'un des deux (« portée »).
+VOICE_EXACT = (
+    (re.compile(r"\bmax_voice_distance" + _SPACE + "*=" + _SPACE + "*" + _NUM), ("voix",)),
+    (re.compile(r"\bwhisper_distance" + _SPACE + "*=" + _SPACE + "*" + _NUM), ("chuchotement",)),
+    (re.compile(r"\bvoix " + _NUM + r" blocs?, chuchotement " + _NUM + r"(?: blocs?\b)?"), ("voix", "chuchotement")),
+    (re.compile(r"\bDistance vocale " + _NUM + r" blocs?, chuchotement " + _NUM + r"(?: blocs?\b)?"),
+     ("voix", "chuchotement")),
+    (re.compile(r"\bchuchotement " + _NUM), ("chuchotement",)),
+    (re.compile(r"(?<![\d.,])" + _NUM + r" (?:blocs? )?en chuchotant\b"), ("chuchotement",)),
+    (re.compile(r"\bjusqu[’']à environ " + _NUM + r" blocs?\b"), ("portée",)),
+)
+# Toute autre distance « N blocs » dont le mot repère le plus proche dans la même phrase (celui d'avant, sinon celui
+# d'après) parle du vocal doit valoir la voix ou le chuchotement du pack : « le vocal porte à 25 blocs », « vocal à
+# 25 blocs », « Simple Voice Chat (25 blocs) ». « 4 000 blocs » et « 16 × 16 blocs » (des tailles, pas des portées)
+# sont laissés de côté ; le chat écrit (48 blocs), la radio et le talkie-walkie ont leurs propres mots repères.
+VOICE_BLOCKS = re.compile(r"(?<![\d.,×])(?<![\d×]" + _SPACE + r")(?<![\d ]x )(?<!\dx)" + _NUM + _SPACE + r"blocs?\b")
+VOICE_WORDS = re.compile(r"vocal\w*|\bvoix\b|Voice Chat|chuchot\w*|\bentend\w*", re.IGNORECASE)
+OTHER_WORDS = re.compile(r"(?<!voice )\bchat\b|\bradio\w*|\btalkie", re.IGNORECASE)
+SENTENCE_END = re.compile(r"(?<=[.!?…;])" + _SPACE + "+")
+BLOCK_START = re.compile(r"(?:[-*+] |\d+\. |\||#)")
 
 
-def voice_distances_in_docs(docs: Path, voice: float, whisper: float) -> list[str]:
-    """Citations de la portée du vocal dans docs/**.md qui ne correspondent pas au pack : « fichier:ligne : texte »."""
+def doc_pieces(text: str) -> list[list[tuple[int, str]]]:
+    """Les morceaux d'un guide où chercher une citation, chacun en (numéro de ligne, texte) : paragraphes et éléments
+    de liste (sur plusieurs lignes), lignes de tableau, titres, lignes de code (une par une)."""
+    pieces: list[list[tuple[int, str]]] = []
+    current: list[tuple[int, str]] = []
+    in_code = False
+
+    def close() -> None:
+        nonlocal current
+        if current:
+            pieces.append(current)
+        current = []
+
+    for n, raw in enumerate(text.splitlines(), start=1):
+        line = raw.strip()
+        if line.startswith("```"):
+            close()
+            in_code = not in_code
+            continue
+        if in_code:
+            close()
+            pieces.append([(n, line)])
+            continue
+        if line.startswith(">"):        # citation : on lit le texte qu'elle contient
+            line = line[1:].strip()
+        if not line:
+            close()
+            continue
+        if BLOCK_START.match(line):
+            close()
+            if line.startswith(("|", "#")):
+                pieces.append([(n, line)])
+                continue
+        current.append((n, line))
+    close()
+    return pieces
+
+
+def flatten(piece: list[tuple[int, str]]) -> tuple[str, list[int]]:
+    """Le texte d'un morceau sur une seule ligne, sans ** ni `, et pour chaque caractère sa ligne d'origine."""
+    chars: list[str] = []
+    lines: list[int] = []
+    for n, line in piece:
+        if chars:
+            chars.append(" ")
+            lines.append(n)
+        for ch in line.replace("**", "").replace("`", ""):
+            chars.append(ch)
+            lines.append(n)
+    return "".join(chars), lines
+
+
+def wrong_voice_citations(text: str, voice: float, whisper: float) -> list[tuple[int, str]]:
+    """Citations de la portée du vocal qui ne correspondent pas au pack (voix, chuchotement) : (ligne, extrait)."""
+    allowed = {"voix": {voice}, "chuchotement": {whisper}, "portée": {voice, whisper}}
+    wrong: dict[tuple[int, int], tuple[int, str]] = {}   # (morceau, position du nombre) → (ligne, extrait)
+
+    def value(m: re.Match, group: int) -> float | None:
+        return number(m.group(group).replace(",", "."))
+
+    for index, piece in enumerate(doc_pieces(text)):
+        flat, lines = flatten(piece)
+        base = 0
+        for sentence in SENTENCE_END.split(flat):
+            start = flat.index(sentence, base)
+            base = start + len(sentence)
+            for pattern, kinds in VOICE_EXACT:
+                for m in pattern.finditer(sentence):
+                    for group, kind in enumerate(kinds, start=1):
+                        at = start + m.start(group)
+                        if value(m, group) not in allowed[kind]:
+                            wrong.setdefault((index, at), (lines[at], m.group(0)))
+            words = [(m.start(), m.end(), True) for m in VOICE_WORDS.finditer(sentence)]
+            words += [(m.start(), m.end(), False) for m in OTHER_WORDS.finditer(sentence)]
+            for m in VOICE_BLOCKS.finditer(sentence):
+                before = [w for w in words if w[1] <= m.start()]
+                after = [w for w in words if w[0] >= m.end()]
+                if not before and not after:
+                    continue
+                near = max(before, key=lambda w: w[1]) if before else min(after, key=lambda w: w[0])
+                if near[2] and value(m, 1) not in (voice, whisper):
+                    a, b, at = min(near[0], m.start()), max(near[1], m.end()), start + m.start(1)
+                    wrong.setdefault((index, at), (lines[at], sentence[a:b]))
+    return sorted(set(wrong.values()))
+
+
+def voice_distances_in_docs(root: Path, voice: float, whisper: float) -> list[str]:
+    """Citations de la portée du vocal dans README.md et docs/**.md qui ne correspondent pas au pack :
+    « fichier:ligne « extrait » »."""
+    docs = [root / "README.md"] + sorted((root / "docs").rglob("*.md"))
     wrong = []
-    for md in sorted(docs.rglob("*.md")):
-        for n, line in enumerate(md.read_text(encoding="utf-8").splitlines(), start=1):
-            where = f"{md.relative_to(docs.parent)}:{n}"
-            for m in VOICE_IN_DOCS.finditer(line):
-                if number(m.group(1).replace(",", ".")) != voice or number(m.group(2).replace(",", ".")) != whisper:
-                    wrong.append(f"{where} « {m.group(0)} »")
-            for m in VOICE_UP_TO.finditer(line):
-                if number(m.group(1).replace(",", ".")) != voice:
-                    wrong.append(f"{where} « {m.group(0)} »")
+    for md in docs:
+        rel = md.relative_to(root).as_posix()
+        if not md.exists() or rel.startswith(VOICE_DOCS_SKIPPED):
+            continue
+        for n, snippet in wrong_voice_citations(md.read_text(encoding="utf-8"), voice, whisper):
+            wrong.append(f"{rel}:{n} « {snippet} »")
     return wrong
 
 
@@ -213,16 +324,18 @@ def main() -> int:
     r.check(props.get("allow_recording") == "false", "pack : enregistrement du vocal interdit",
             "pack : allow_recording doit valoir false (règlement : le vocal n'est jamais enregistré)")
     # Portée du vocal : un nombre de blocs, le chuchotement plus court que la voix, et les guides qui la citent
-    # (« voix 16 blocs, chuchotement 4 blocs », « jusqu'à environ 16 blocs ») d'accord avec le pack.
+    # (README.md et docs/ : « voix 25 blocs, chuchotement 4 blocs », « max_voice_distance=25.0 », « le vocal porte à
+    # 25 blocs »…) d'accord avec le pack.
     voice, whisper = number(props.get("max_voice_distance")), number(props.get("whisper_distance"))
     if r.check(voice is not None and whisper is not None and 0 < whisper < voice,
                f"pack : voix {fmt(voice)} blocs, chuchotement {fmt(whisper)} blocs",
                "pack : max_voice_distance et whisper_distance doivent être des nombres, le chuchotement plus petit"
                f" que la voix (trouvé : {props.get('max_voice_distance')!r} / {props.get('whisper_distance')!r})"):
-        wrong = voice_distances_in_docs(ROOT / "docs", voice, whisper)
-        r.check(not wrong, f"docs : portée du vocal citée partout comme dans le pack ({fmt(voice)} / {fmt(whisper)} blocs)",
-                "docs : portée du vocal différente du pack (" + fmt(voice) + " / " + fmt(whisper) + " blocs) : "
-                + " ; ".join(wrong))
+        wrong = voice_distances_in_docs(ROOT, voice, whisper)
+        r.check(not wrong, "guides (README.md, docs/) : portée du vocal citée partout comme dans le pack"
+                f" ({fmt(voice)} / {fmt(whisper)} blocs)",
+                "guides (README.md, docs/) : portée du vocal différente du pack (" + fmt(voice) + " / " + fmt(whisper)
+                + " blocs) : " + " ; ".join(wrong))
     # Carte web (squaremap) : une seule ligne « port: » (celle que l'admin remplace par son port dédié), un port
     # valide qui n'est ni celui du jeu ni celui du vocal, joignable de partout, textes en français.
     sq = pack / "plugins" / "squaremap" / "config.yml"

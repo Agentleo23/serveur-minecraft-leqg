@@ -238,7 +238,7 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
    voice` et `leqg voix info`. Aucune recette vanilla 26.3 ni des trois datapacks ne prend cette grille
    (`tools/dev/recettes-conflits.py`). Clic droit = allumer/éteindre ; accroupi + clic droit = menu de fréquence
    (1–99, préréglages dont « Le QG » sur le canal 7) ; `/radio [on|off|freq <n>|menu|info]` (alias `/talkie`) ;
-   admin `/radio donner`. Portée du vocal (Simple Voice Chat, `voicechat-server.properties` du pack) : 16 blocs,
+   admin `/radio donner`. Portée du vocal (Simple Voice Chat, `voicechat-server.properties` du pack) : 25 blocs,
    chuchotement 4 ; la radio, elle, n'a pas de limite (`radio.portee: 0`).
 5. **Détection du mod** : ~15 s après la connexion, message aimable + lien du guide si le joueur n'a pas le mod.
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
