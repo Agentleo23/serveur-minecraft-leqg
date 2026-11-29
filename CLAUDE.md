@@ -202,6 +202,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (soir, plus tard) — Le propriétaire trouve le grésillement de la radio **beaucoup trop fort** et
+  demande de vrais sons de radio trouvés sur internet (clic de début et de fin, clair, bas). En cours : 2.2.1 sur la
+  branche locale `leqg20/son-radio` (sons CC0/domaine public uniquement, provenance notée, niveau ≥ 12 dB sous la
+  voix). En parallèle : 2.3.0 (TNT Run, Block Party, Parkour) sur `leqg19/jeux`. Quand la 2.3.0 sera prête, y
+  fusionner la 2.2.1 (version, empreintes PublishedConfigs de voix.yml 2.2.1).
 - **29/11/2026** (soir) — **2.2.0 publiée** : fondation des mini-jeux (coffre de survie, espaces, gardes, salon
   `leqg:minijeux`, arènes jetables, `/minijeux`, `/survie`, `/qg`, `leqg minijeux …`, `leqg coffre …`) + **Spleef**.
   Deux contre-vérifications : bug critique (deux parties) réparé, puis recettes gagnées à la reconnexion et trident
