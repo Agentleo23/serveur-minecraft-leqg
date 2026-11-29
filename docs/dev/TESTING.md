@@ -858,6 +858,84 @@ après la remise ». Les nouveaux contrôles lancés sur le plugin **d'avant** (
   trident soit revenu. », la barre d'action « ne bouge pas » s'efface, toujours en survie, aucun coffre en cours, le
   trident revient dans la main (et « Une blague tombée à l'eau », le progrès de survie mérité, s'affiche normalement).
 
+## Le BedWars (2.3.0)
+
+`tools/dev/bot/bedwars-banc.js`, sur le même serveur de test que les scénarios B et S (avec `MiniJeuxTest.jar`) :
+
+```bash
+cd tools/dev/bot && node bedwars-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-*.jar tout   # ou W1 W2 W3
+```
+
+La carte à deux équipes est connue d'avance (graine 42) : Rouge au sud (base en (0, 44), lit en (0, 65, 49/50)),
+Bleue au nord (base en (0, -44), lit en (0, 65, -49/-50)), le dessus des îles à y 64. Les bots jouent pour de vrai
+quand ils le peuvent (ramasser le fer, ouvrir la boutique d'un clic droit sur le marchand et cliquer dans le menu,
+poser de la laine, construire un pont, casser un lit, frapper) ; RCON les place (`tp`), leur donne de quoi payer ou
+les jette dans le vide.
+- **W1** partie complète Rouge contre Bleue : file, arène, immobiles en survie pendant le compte à rebours, les lits à
+  leur place ; au départ l'épée en bois, le casque et le plastron en cuir **à la couleur de l'équipe**
+  (`dyed_color`), les règles et les équipes dans le chat ; du fer ramassé à la forge ; la boutique (laine × 16 pour
+  4 fer, épée en pierre qui remplace l'épée en bois, armure en mailles refusée tant qu'il manque du fer puis achetée) ;
+  laine posée puis cassée, un bloc de la carte qui ne se casse pas, pas de bloc sur le point d'apparition, un pont de
+  six blocs au-dessus du vide depuis le bord de l'île ; son propre lit ne se casse pas ; Bleue1 jeté dans le vide :
+  spectateur, « Bleue1 est tombé dans le vide. », réapparu 5 s plus tard sur sa base avec son épée en bois ; le lit bleu
+  cassé par Rouge1 (les deux moitiés) et « Le lit de l'équipe Bleue a été détruit par Rouge1 ! » ; un coup qui fait
+  mal, puis le vide : « Bleue1 a été poussé dans le vide par Rouge1. ÉLIMINATION FINALE ! », « L'équipe Bleue est
+  éliminée ! », « BedWars : L'équipe Rouge gagne ! », bilan « Tu as tué 1 joueur (dont 1 élimination finale) et
+  cassé 1 lit. » ; retour au salon (la boussole, rien du BedWars), arène supprimée, victoire comptée ; en survie :
+  relevé et copie NBT identiques, aucun objet du BedWars, **aucun progrès de survie** (fichier `advancements` identique
+  pour les deux, alors que Rouge1 a ramassé du fer et acheté une épée), aucune tombe, plus aucun coffre en cours.
+- **W2** entraînement seul : l'intendant (améliorations) ; Forge I payée 2 diamants et annoncée ; au moins 5 fer en
+  6 s à la forge ; trois blocs de laine posés, une TNT posée qui s'allume toute seule : la laine casse, **le pavé de
+  la carte reste** ; une boule de feu lancée ; l'œuf-pont acheté (1 émeraude) et lancé au-dessus du vide : un pont de
+  laine rouge derrière lui ; pas de bloc à plus de 24 blocs au-dessus des îles ; `/qg quitter` : au salon, arène
+  supprimée ; survie identique.
+- **W3** équipes de deux (`joueurs-par-equipe: 2`, rechargé à chaud) : quatre bots, « Équipe Rouge : Duo1 et Duo3. »,
+  « Équipe Bleue : Duo2 et Duo4. » ; un coup entre coéquipiers ne fait rien, entre adversaires si ; Duo2 puis Duo4
+  rentrent en survie : « Duo2 abandonne. », « L'équipe Bleue est éliminée ! », « L'équipe Rouge gagne ! » ; les
+  gagnants au salon ; les quatre survies identiques.
+
+Pièges vus en construisant le BedWars :
+- mineflayer (1.20.4, par ViaVersion) : un clic droit sur une entité doit passer par `activateEntityAt`
+  (« interact_at ») ; le simple `activateEntity` n'arrive pas jusqu'à Paper 26.3 (le vrai client envoie les deux) ;
+- les files d'attente gardent l'ordre d'arrivée et les équipes en dépendent : les bots rejoignent la file l'un après
+  l'autre ;
+- `execute if items entity … container.*` répond « Test passed. Count: N » (avec une majuscule) ;
+- en difficulté paisible, la vie et la faim remontent toutes seules entre le relevé et le départ : le banc remet la
+  difficulté normale ;
+- une explosion (TNT du BedWars) pose `last_explosion_impact_pos` sur le joueur ; Paper ne permet ni de le lire ni de
+  l'effacer, il revient donc en survie, et Minecraft l'efface tout seul à la chute suivante : `minijeux-nbt.py` le
+  range avec les champs « impulse » qui bougent seuls ;
+- dans une carte dessinée par le code, les blocs à contenu (lits, bannières, coffres, balises, feux de camp) sont
+  reposés par le monde une fois l'arène chargée (`Jeu.preparer`) : leur contenu est créé, la balise trouve sa
+  pyramide et allume son faisceau ;
+- Minecraft dessine les rayures de la bordure du monde dès qu'on en est à moins de la distance d'affichage (huit
+  chunks dans l'arène, 128 blocs) : avec une bordure juste autour des îles, le ciel était rayé de partout. La bordure
+  du BedWars est donc 128 blocs au-delà de la limite de construction (`BedWars.MARGE_BORDURE`) ;
+- l'icône d'un rayon de la boutique (pioche, épée, potion) montrait les « points d'attaque » de Minecraft dans son
+  infobulle : elle cache ces composants comme les articles.
+
+Tests JUnit : `BedWarsLogiqueTest` (boutique : prix, verdicts, outils niveau par niveau, ce qu'on garde ;
+générateurs : rythmes, niveaux, calendrier, minuterie ; répartition ; améliorations ; vies : réapparition,
+élimination finale, abandon, lits détruits, entraînement ; résultat d'équipe ; terrain : hauteurs, zones, bord, blocs
+posés), `CarteQGTest` (chaque état est un vrai bloc ; autant de bases que d'équipes, toutes à la même distance du
+centre et de leurs diamants ; on apparaît sur le sol, libre ; le lit dans son alcôve, ouvert devant, couvert dessus ;
+« QG » sur les quatre faces, le Q à gauche ; balises avec leur pyramide et le ciel libre ; la carte dans la bordure ; les îles ne se touchent pas, de 1 à 6 équipes ;
+chaque joueur sur la base de son équipe ; même graine, même carte ; clôtures et vitres liées ; états tournés par le
+repère), `MondesEtReglagesTest` (`jeux.bedwars` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
+modifié : remplacé par celui de la 2.3.0).
+
+Avec un vrai client 26.3 en français (Xvfb, `portablemc`, comme plus haut), contre un bot : la boutique (rangée des
+rayons, prix en fer, or, diamants ou émeraudes dans les infobulles, achat de laine, d'armure et d'épée, « Acheté : … »
+sous le menu), le tableau de droite, le compte à rebours et le départ, le lit bleu cassé (« Le lit de l'équipe Bleue a
+été détruit par … ! » dans le chat, « Lits 1 » au tableau), « … est tombé dans le vide. ÉLIMINATION FINALE ! » et le
+titre « L'équipe Rouge gagne ! » ; la carte photographiée au crépuscule (l'heure par défaut), de jour et de nuit, vue
+du ciel et à hauteur de joueur (QG de chaque équipe, tour centrale « QG » avec son faisceau, relais de diamants,
+dessous des îles), et la carte à six équipes (vue du ciel, de dessus, depuis une base) : ciel sans rayures,
+infobulles des rayons sans « points d'attaque ».
+
+Résultats sur le banc (29/11/2026, Paper 26.3 build 264) : W1-W3 93/93, B1-B12 137/137, S1-S10 227/227 sur un serveur
+neuf, puis W1-W3 de nouveau avec le plugin final (93/93).
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

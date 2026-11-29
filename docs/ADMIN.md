@@ -354,6 +354,20 @@ dans `leqg diag config`). Tu peux les effacer.
   - `etages` (3) : étages de neige (1 à 4).
   - `boules-de-neige` (true) et `blocs-par-boule` (2) : une boule de neige tous les 2 blocs cassés (16 au plus) ;
     lancée sur la neige, elle la casse de loin.
+- `jeux.bedwars` : le BedWars (§ 9).
+  - `visible` (true) : `false` le retire du menu des jeux.
+  - `joueurs-min` (2) et `joueurs-max` (6) : joueurs pour lancer une partie (1 à 12) et joueurs au plus (2 à 24,
+    mais six équipes au plus : 6 chacun pour soi, 12 par deux).
+  - `joueurs-par-equipe` (1) : 1 = chacun pour soi, 2 = par équipes de deux (1 à 4). Les équipes se forment dans
+    l'ordre de la file d'attente (le 1er Rouge, le 2e Bleu, le 3e Vert…, puis on recommence).
+  - `equipes` (0) : nombre de bases sur la carte ; 0 = automatique (autant que d'équipes), 2 à 6 = toujours ce
+    nombre (les bases sans joueur n'ont pas de lit à défendre).
+  - `duree-max-minutes` (30) : durée maximale d'une partie (5 à 120) ; au bout, les équipes encore en vie finissent
+    à égalité.
+  - `lits-detruits-apres-minutes` (20) : tous les lits sont détruits à ce moment (0 à 120 ; 0 = jamais), pour que la
+    partie se termine.
+  - `reapparition-secondes` (5) : le temps avant de réapparaître tant que son lit tient (1 à 30).
+  - `ambiance` (crepuscule) : l'heure dans l'arène, où le temps est arrêté : `jour`, `crepuscule` ou `nuit`.
 - `jeux.essai` : la plateforme d'essai (`visible: false` : seuls les admins la voient dans le menu ;
   `duree-secondes`). D'autres jeux arriveront avec les prochaines mises à jour, chacun avec ses réglages ici.
 
@@ -649,8 +663,8 @@ neuf ; ses mutes, eux, restent.
 `world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
-affaires. Le premier jeu est le **Spleef** (2 à 6 joueurs, détails plus bas) ; d'autres arriveront avec les
-prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
+affaires. Les jeux : le **Spleef** et le **BedWars** (2 à 6 joueurs chacun, détails plus bas) ; d'autres arriveront
+avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
 **La règle d'or : rien ne passe d'un monde à l'autre.** Au départ, LEQG range **tout** l'état de survie du joueur
@@ -696,6 +710,29 @@ manche : rien de la survie n'entre dans l'arène, rien de l'arène n'en sort.
 **Essayer seul** : au salon, prends Spleef dans la boussole (tu es seul dans la file), puis `leqg minijeux lancer
 spleef` : c'est une partie d'**entraînement** (une manche, jusqu'à ce que tu tombes tout en bas, puis « Entraînement
 terminé » et ton temps). Pour que tout le monde puisse s'entraîner seul : `joueurs-min: 1`.
+
+### Le BedWars
+De 2 à 6 joueurs (réglable : `jeux.bedwars` dans `minijeux.yml`), chacun pour soi ou par équipes de deux, sur la
+carte **« QG »**, dessinée par le plugin à chaque partie (rien à télécharger) : une base par équipe en cercle autour
+du centre, toutes à la même distance (la carte s'adapte : 2 équipes, 2 bases ; 6 équipes, 6 bases). Chaque base est
+un petit QG à la couleur de l'équipe : le lit dans une alcôve de la façade (on ne l'attaque que par devant), la forge
+(fer et or), le marchand (la boutique) et l'intendant (les améliorations, en diamants), un mât radio dont le faisceau
+de lumière (une balise) est à la couleur de l'équipe. Une île aux diamants à côté de chaque base ; au centre, le
+grand QG : une tour « ciel de nuit » avec **QG** en lettres lumineuses (bleu ciel puis lilas, les couleurs du logo)
+sur ses quatre faces, une grande antenne dont le faisceau passe du bleu ciel au lilas, et les émeraudes dans la salle
+du bas.
+
+Les règles : tant que le lit d'une équipe tient, ses joueurs réapparaissent 5 secondes après une mort (coup mortel,
+chute dans le vide : jamais de vraie mort, jamais de tombe) ; sans lit, la mort suivante est une **élimination
+finale**. La dernière équipe qui a encore un joueur gagne (sa victoire compte pour chacun de ses joueurs). Au bout de
+20 minutes, tous les lits sont détruits ; au bout de 30, les équipes restantes finissent à égalité. On ne casse que
+les blocs posés par les joueurs (la carte reste intacte, même à la TNT), on ne pose rien sur les points d'apparition,
+la forge et les marchands, ni plus de 24 blocs au-dessus des îles. Pas de coups entre coéquipiers. Tout ce qui
+s'achète vient du jeu et disparaît au retour au salon : rien ne va en survie.
+
+**Essayer seul** : au salon, prends BedWars dans la boussole, puis `leqg minijeux lancer bedwars` : c'est un
+**entraînement** (la boutique, la forge, les améliorations, les ponts ; ni victoire ni défaite), qui dure jusqu'à
+`duree-max-minutes` ou `/qg quitter`. Pour voir la grande carte seul : `equipes: 4` (ou 6), puis `leqg reload`.
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

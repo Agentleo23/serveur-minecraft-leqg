@@ -19,6 +19,7 @@ import fr.leqg.minijeux.jeu.Presence;
 import fr.leqg.minijeux.jeu.RegistreJeux;
 import fr.leqg.minijeux.jeu.Tableau;
 import fr.leqg.minijeux.jeu.TypeDeJeu;
+import fr.leqg.minijeux.jeux.bedwars.BedWars;
 import fr.leqg.minijeux.jeux.essai.JeuEssai;
 import fr.leqg.minijeux.jeux.spleef.Spleef;
 import fr.leqg.minijeux.monde.Arenes;
@@ -201,6 +202,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private void registrerJeux() {
         RegistreJeux fresh = new RegistreJeux();
         fresh.enregistrer(new Spleef(settings.spleef()));
+        fresh.enregistrer(new BedWars(settings.bedwars()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

@@ -130,6 +130,11 @@ public final class Partie implements Presence.Inscrite {
      */
     private void entrer() {
         long now = System.currentTimeMillis();
+        try {
+            jeu.preparer(); // l'arène est chargée : le décor du jeu (personnages, étiquettes…), avant l'arrivée des joueurs
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : erreur en préparant l'arène", t);
+        }
         Location salon = cadre.salon();
         World salonWorld = salon == null ? null : salon.getWorld();
         for (Participant part : participants.values()) {
@@ -161,8 +166,11 @@ public final class Partie implements Presence.Inscrite {
         cycle.pret(now);
     }
 
-    /** Vie, faim et inventaire remis à zéro pour une partie (ou une réapparition). */
-    static void remettreAZero(Player p, GameMode mode) {
+    /**
+     * Vie, faim et inventaire remis à zéro pour une partie (ou une réapparition). Seulement pour un joueur dont la
+     * partie a vérifié qu'il est dans son arène ({@link #dansLArene}).
+     */
+    public static void remettreAZero(Player p, GameMode mode) {
         p.getInventory().clear();
         p.setItemOnCursor(null);
         p.clearActivePotionEffects();
@@ -244,7 +252,7 @@ public final class Partie implements Presence.Inscrite {
             for (Participant part : entracte ? List.<Participant>of() : List.copyOf(participants.values())) {
                 Player p = Bukkit.getPlayer(part.id());
                 if (part.enVie() && p != null && dansLArene(p) && p.getLocation().getY() < plan.yElimination()) {
-                    eliminer(p, chute(), null);
+                    mortelle(p, chute(), null);
                 }
             }
             try {
@@ -396,8 +404,11 @@ public final class Partie implements Presence.Inscrite {
             case TEMPS -> jeu.finAuTemps();
             default -> Classement.Resultat.aucun();
         };
+        String equipe = resultat.gagnants().isEmpty() ? null : resultat.equipe();
         String title = switch (issue) {
-            case GAGNANT, TEMPS -> resultat.gagnants().isEmpty() ? (resultat.texte() != null
+            case GAGNANT, TEMPS -> equipe != null ? (resultat.egalite() ? "<gold>Égalité !"
+                    : "<gold>" + Msg.mini().escapeTags(equipe))
+                    : resultat.gagnants().isEmpty() ? (resultat.texte() != null
                     ? "<gold>" + Msg.mini().escapeTags(resultat.texte()) : "<gray>Fin de la partie")
                     : resultat.egalite() ? "<gold>Égalité !" : "<gold>" + Msg.mini().escapeTags(resultat.gagnants().getFirst())
                     + " gagne !";
@@ -406,7 +417,9 @@ public final class Partie implements Presence.Inscrite {
             case DESERTEE, AUCUNE -> "<gray>Fin de la partie";
         };
         String sub = switch (issue) {
-            case GAGNANT -> resultat.egalite() ? "<white>" + Msg.mini().escapeTags(Classement.liste(resultat.gagnants())) : "";
+            case GAGNANT -> equipe != null ? "<white>" + Msg.mini().escapeTags(resultat.egalite() ? equipe
+                    : Classement.liste(resultat.gagnants()))
+                    : resultat.egalite() ? "<white>" + Msg.mini().escapeTags(Classement.liste(resultat.gagnants())) : "";
             case TEMPS -> "<gray>Temps écoulé" + (resultat.gagnants().isEmpty() ? ""
                     : " — " + Msg.mini().escapeTags(resultat.phrase()));
             case ANNULEE -> "<gray>pas assez de joueurs";
@@ -453,6 +466,11 @@ public final class Partie implements Presence.Inscrite {
             return;
         }
         nettoyee = true;
+        try {
+            jeu.finir();
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : fin de partie", t);
+        }
         for (Player p : joueursDansLArene()) {
             try {
                 cadre.auSalon(p);
@@ -498,11 +516,33 @@ public final class Partie implements Presence.Inscrite {
     // ════════════════════════════════════════════════════════════
 
     /**
-     * Élimine un joueur en vie (jamais de vraie mort : il devient spectateur de la fin de la partie).
+     * Un joueur en vie prend un coup mortel ou tombe sous la carte (jamais de vraie mort) : le jeu peut s'en occuper
+     * (réapparition, au BedWars, tant que le lit de son équipe tient) ; sinon il est éliminé.
      *
      * @param cause « est tombé dans le vide », « a été éliminé »…
      */
-    public void eliminer(Player p, String cause, @Nullable Player killer) {
+    public void mortelle(Player p, String cause, @Nullable Player killer) {
+        Participant part = participants.get(p.getUniqueId());
+        if (part == null || !part.enVie() || cycle.etat() != Cycle.Etat.EN_COURS || entracte || !dansLArene(p)) {
+            return;
+        }
+        boolean prise = false;
+        try {
+            prise = jeu.mort(p, cause, killer);
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : mort d'un joueur", t);
+        }
+        if (!prise) {
+            eliminer(p, cause, killer);
+        }
+    }
+
+    /**
+     * Élimine un joueur en vie (jamais de vraie mort : il devient spectateur de la fin de la partie).
+     *
+     * @param cause « est tombé dans le vide », « a été éliminé »… ; null : le jeu l'a déjà annoncé
+     */
+    public void eliminer(Player p, @Nullable String cause, @Nullable Player killer) {
         Participant part = participants.get(p.getUniqueId());
         if (part == null || !part.enVie() || cycle.etat() != Cycle.Etat.EN_COURS || entracte || !dansLArene(p)) {
             return;
@@ -517,11 +557,13 @@ public final class Partie implements Presence.Inscrite {
         remettreAZero(p, GameMode.SPECTATOR);
         p.teleport(pointSpectateurs());
         cadre.msg().title(p, "<red>Éliminé !", "<gray>Tu regardes la fin de la partie", 0, 40, 10);
-        String text = "<gray><white>" + Msg.mini().escapeTags(p.getName()) + "</white> " + cause
-                + (killer != null ? " (par <white>" + Msg.mini().escapeTags(killer.getName()) + "</white>)" : "") + "."
-                + (participants.size() > 1 ? " " + Classement.enVie(vivants()) + "." : ""); // seul : rien à compter
-        for (Player x : joueursDansLArene()) {
-            cadre.msg().send(x, text);
+        if (cause != null) {
+            String text = "<gray><white>" + Msg.mini().escapeTags(p.getName()) + "</white> " + cause
+                    + (killer != null ? " (par <white>" + Msg.mini().escapeTags(killer.getName()) + "</white>)" : "") + "."
+                    + (participants.size() > 1 ? " " + Classement.enVie(vivants()) + "." : ""); // seul : rien à compter
+            for (Player x : joueursDansLArene()) {
+                cadre.msg().send(x, text);
+            }
         }
         try {
             jeu.elimine(part, killer);

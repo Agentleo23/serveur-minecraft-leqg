@@ -8,6 +8,7 @@ import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -82,6 +83,15 @@ public final class Tableau {
 
     public void oublier(UUID id) {
         boards.remove(id);
+    }
+
+    /**
+     * Le tableau de scores à part de ce joueur (déjà affiché au moins une fois), ou null : un jeu y range ses équipes
+     * (couleur des pseudos) et les retire à la fin de la partie. Jamais le tableau principal du serveur.
+     */
+    public @Nullable Scoreboard scoreboard(UUID id) {
+        Board b = boards.get(id);
+        return b == null ? null : b.scoreboard;
     }
 
     public void retirerTous() {

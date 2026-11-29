@@ -32,6 +32,17 @@ public final class Generateur extends ChunkGenerator {
                                 @NotNull ChunkData data) {
         int x0 = chunkX << 4;
         int z0 = chunkZ << 4;
+        if (dessin instanceof Toile toile) {
+            // une carte détaillée : chaque bloc avec son état (escaliers orientés, lanternes suspendues…)
+            int lo = data.getMinHeight();
+            int hi = data.getMaxHeight();
+            toile.parcourirChunk(chunkX, chunkZ, (x, y, z, etat) -> {
+                if (y >= lo && y < hi) {
+                    data.setBlock(x & 15, y, z & 15, donnee(etat));
+                }
+            });
+            return;
+        }
         if (x0 + 15 < dessin.minX() || x0 > dessin.maxX() || z0 + 15 < dessin.minZ() || z0 > dessin.maxZ()) {
             return; // rien dans ce chunk
         }
@@ -53,6 +64,31 @@ public final class Generateur extends ChunkGenerator {
                         data.setBlock(dx, y, dz, m);
                     }
                 }
+            }
+        }
+    }
+
+    /** Les états de blocs déjà lus (les chunks peuvent être générés sur plusieurs fils). */
+    private final java.util.concurrent.ConcurrentHashMap<String, org.bukkit.block.data.BlockData> donnees =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** L'état d'un bloc d'une carte détaillée ; un état illisible donne le bloc dans son état par défaut. */
+    private org.bukkit.block.data.BlockData donnee(String etat) {
+        return donnees.computeIfAbsent(etat, s -> {
+            try {
+                return org.bukkit.Bukkit.createBlockData("minecraft:" + s);
+            } catch (IllegalArgumentException e) {
+                Material m = Material.matchMaterial(Toile.id(s));
+                return (m != null && m.isBlock() ? m : Material.STONE).createBlockData();
+            }
+        });
+    }
+
+    /** Lit d'avance tous les états d'une carte détaillée (thread principal, avant la génération). */
+    public void prechauffer() {
+        if (dessin instanceof Toile toile) {
+            for (String s : toile.etats()) {
+                donnee(s);
             }
         }
     }

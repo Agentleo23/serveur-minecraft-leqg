@@ -66,6 +66,9 @@ public final class Arenes {
                        boolean tempsDuMonde) {
         long t0 = System.nanoTime();
         NamespacedKey key = nouvelleCle(jeu, dossierLeqg);
+        if (plan.generateur() instanceof Generateur g) {
+            g.prechauffer(); // les états des blocs d'une carte détaillée, lus ici plutôt que pendant la génération
+        }
         PlanArene.Point s = plan.spectateurs();
         World w = WorldCreator.ofKey(key)
                 .environment(World.Environment.NORMAL)
