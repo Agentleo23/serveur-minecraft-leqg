@@ -169,8 +169,8 @@ groupe. Si tu ne veux pas apparaître sur la carte, demande à l'admin : il peut
 
 ## 7. La nuit, les phantoms et le PvP
 
-- **Dormir** : il suffit qu'un tiers des joueurs de la Surface dorment pour passer la nuit : un seul dormeur
-  jusqu'à 3 joueurs, deux de 4 à 6. Ceux qui sont dans le Nether ou dans l'End ne comptent pas.
+- **Dormir** : pour passer la nuit, tous les joueurs de la Surface doivent dormir, comme dans Minecraft de base.
+  Ceux qui sont dans le Nether ou dans l'End ne comptent pas.
 - **Les phantoms** : comme dans Minecraft, ils viennent t'attaquer la nuit, en plein air, si tu n'as pas dormi
   depuis trois jours ou plus. Dormir remet le compteur à zéro.
 - **Le PvP est activé** : comme dans Minecraft, tu peux blesser un autre joueur, et lui aussi. Entre potes, on

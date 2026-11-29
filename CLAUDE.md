@@ -61,7 +61,8 @@ Hall des héros). Nether et End ouverts dès le début, comme en vanilla.
   **carte web : oui**. Après le premier soir (28/11) : **vocal à 25 blocs, chuchotement à 4 blocs** (Simple Voice
   Chat : `max_voice_distance=25.0`, `whisper_distance=4.0` ; d'abord demandé 16, puis 25 ; le chat écrit reste à
   48 blocs) et **talkie-walkie très simple, utilisable dès le début** : 1 bâton posé sur 1 planche de n'importe quel
-  bois (grille 2×2) → version 2.0.1. Ensuite (2.1.0) : **un vrai talkie-walkie en 3D** (pack de ressources LEQG
+  bois (grille 2×2) → version 2.0.1, avec aussi **la nuit seulement si tout le monde dort** (`survie.yml`
+  `sommeil.pourcentage: 100`, comme dans Minecraft de base ; 33 % ne leur plaisait pas). Ensuite (2.1.0) : **un vrai talkie-walkie en 3D** (pack de ressources LEQG
   proposé à la connexion, repli sur le cristal d'écho si refusé) et **des sons de vraie radio** (plus de « ding ding »
   de note_block : clic à l'appui, grésillement « kshhh » au début et à la fin des messages, joué dans le vocal).
   Les progrès (advancements) : le propriétaire dit ne pas les voir chez lui (gamerule `show_advancement_messages`
@@ -120,7 +121,7 @@ serveur** avec plein de **petits mini-jeux connus** (Build Battle, BedWars, et d
 | `server/pack/` | Ce que le pack serveur ajoute au serveur : réglages GravesX (`aa-leqg.yml`, français), Simple Voice Chat, icône, scripts de sauvegarde Docker. |
 | `server/leqg.env`, `server/docker-compose.yml` | Hébergement Docker/Jelastic (image `itzg/minecraft-server:2026.11.1-java25`). |
 | `scripts/` | `build-pack.sh` (construit `dist/leqg-server-pack.zip`, avec la ligne « Pack construit le … depuis le commit … »), `build-mrpack.py` (pack joueur), `compare-packs.py`, `check-config.py`, tests Python (`scripts/tests`). |
-| `dist/` | Ce que l'on télécharge : `leqg-server-pack.zip` (serveur) et `LEQG-client.mrpack` (joueurs). |
+| `dist/` | Ce que l'on télécharge : `leqg-server-pack.zip` (serveur), `LEQG-client.mrpack` (joueurs) et `leqg-ressources.zip` (pack de ressources LEQG : talkie-walkie en 3D ; source dans `client/ressources/`, dessiné par `tools/ressources/dessiner_talkie.py`, construit par `scripts/build-ressources.py` ; branché dans le plugin à partir de la 2.1.0). |
 | `tools/dev/` | Banc de test : `start-test-server.sh`, `stop-test-server.sh`, `rcon.py`, bots mineflayer `tools/dev/bot/*.js`. |
 | `docs/` | `DEPLOIEMENT-MINESTRATOR.md` (guide d'installation choisi), `DEPLOIEMENT-JELASTIC.md`, `ADMIN.md` (guide de l'admin), `GUIDE-JOUEUR.md`, `CONCEPT.md`, `REGLEMENT.md`, `dev/SPEC.md`, `dev/TESTING.md` (tout le banc de test, en détail). |
 
@@ -158,7 +159,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 4. vérifier que GitHub le sert (cache ≈ 5 min) :
    `curl -sL https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip | sha1sum` ;
 5. dire au propriétaire quoi faire sur Minestrator (en général : arrêter le serveur, remplacer `plugins/LEQG.jar`
-   et `leqg-pack.txt`, redémarrer : guide § 12). Sur Minestrator, rien ne se met à jour tout seul.
+   et `leqg-pack.txt`, redémarrer : guide Minestrator § 14). Sur Minestrator, rien ne se met à jour tout seul.
 
 ## 6. Pièges connus (appris à la dure)
 
@@ -193,6 +194,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (nuit) — **2.0.1 publiée** : talkie-walkie = 1 bâton sur 1 planche (grille 2×2, tag
+  `#minecraft:planks`, aucun conflit avec les 1282 recettes vanilla et des datapacks : `tools/dev/recettes-conflits.py`),
+  vocal 25 / chuchotement 4 dans le pack, nuit seulement si tout le monde dort ; mise à jour depuis la 2.0.0 rejouée
+  (voix.yml et survie.yml remplacés tout seuls, gamerule 33 → 100, « Tout est en ordre ✔ »). Le modèle 3D du talkie
+  (pack de ressources) est fait et relu ; l'intégration dans le plugin et les sons de radio réalistes = 2.1.0.
 - **28/11/2026** (nuit, plus tard) — Le propriétaire et ses amis jouent sur Minestrator (« tout fonctionne bien »).
   Demandes : vocal 16 / chuchotement 4 (il l'a modifié à la main dans `plugins/voicechat/voicechat-server.properties`)
   et recette du talkie-walkie simple → 2.0.1 en cours sur la branche locale `leqg14/radio-simple` (workflow :

@@ -81,6 +81,7 @@ accueil:
 sommeil:
   # Pourcentage des joueurs d'un monde qui doivent dormir pour passer la nuit (gamerule
   # players_sleeping_percentage), posé sur les mondes de survie au démarrage et à chaque /leqg reload.
-  # 33 : un seul dormeur suffit jusqu'à 3 joueurs, deux de 4 à 6. 100 = tout le monde (Minecraft de base).
+  # 100 = tout le monde doit dormir, comme dans Minecraft de base (choix des joueurs de LEQG).
+  # 50 = la moitié des joueurs ; 33 = un tiers (un seul dormeur suffit jusqu'à 3 joueurs).
   # -1 = ne pas y toucher (la valeur du monde reste, par exemple celle d'un /gamerule).
-  pourcentage: 33
+  pourcentage: 100

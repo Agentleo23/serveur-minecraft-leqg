@@ -43,7 +43,7 @@ class SurvieSettingsTest {
         assertEquals(List.of(), warnings);
         assertEquals(SurvieSettings.defaults(), s, "les valeurs de secours du code doivent être celles de survie.yml");
         assertTrue(s.automaticWorlds());
-        assertEquals(33, s.sleepPercentage());
+        assertEquals(100, s.sleepPercentage());
         assertEquals(5, s.sidebar().periodTicks());
         assertTrue(s.sidebar().enabled() && s.tabList().enabled() && s.welcome().enabled());
         assertEquals(70, s.welcome().delayTicks());

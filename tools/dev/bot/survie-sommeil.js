@@ -1,7 +1,8 @@
-// Sommeil (module survie) : survie.yml règle players_sleeping_percentage à 33 sur les mondes de survie ; avec
-// 3 joueurs dans le monde principal, 1 seul dormeur fait lever le jour. Témoin : à 34 %, il en faudrait 2.
+// Sommeil (module survie) : survie.yml règle players_sleeping_percentage à 100 sur les mondes de survie (tout le
+// monde doit dormir, comme dans Minecraft de base) ; avec 3 joueurs dans le monde principal, 1 seul dormeur ne fait
+// pas lever le jour. Témoin : à 33 %, ce seul dormeur suffit (le lit et le sommeil du bot marchent bien).
 // Le scénario pose un lit près du point d'apparition (« Spawn : » de leqg info), passe en paisible le temps du test,
-// puis remet tout en place (et la gamerule à 33, comme le ferait leqg reload).
+// puis remet tout en place (et la gamerule à 100, comme le ferait leqg reload).
 // Usage : PORT=25681 RCON=25781 node survie-sommeil.js
 const L = require('./bot-lib');
 const { rcon, createBot, waitSpawn, sleep, check, summary, Vec3 } = L;
@@ -38,7 +39,7 @@ async function sleepOnce (bot, bed) {
   if (!m) throw new Error('leqg info : pas de ligne « Spawn : »');
   const [sx, sy, sz] = [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
   const pct = rcon('gamerule players_sleeping_percentage').trim();
-  check('gamerule réglée par survie.yml à 33', /set to:? 33\b/.test(pct), pct);
+  check('gamerule réglée par survie.yml à 100', /set to:? 100\b/.test(pct), pct);
   const [d] = bots;
   // une petite dalle de pierre en l'air au-dessus du spawn : le lit et les joueurs ne dépendent pas du relief
   const fy = sy + 20;
@@ -52,32 +53,33 @@ async function sleepOnce (bot, bed) {
   const bed = d.blockAt(new Vec3(sx + 3, fy + 1, sz + 3));
   check('lit posé', bed && /bed/.test(bed.name), bed ? bed.name : 'null');
 
-  // 1) 33 % : 1 dormeur sur 3 joueurs suffit
+  // 1) 100 % : 1 dormeur sur 3 joueurs ne suffit pas (il faudrait les 3)
   let woke = false;
   d.once('wake', () => { woke = true; });
   const r1 = await sleepOnce(d, bed);
-  await L.waitFor(() => woke, 15000, 250);
+  await sleep(9000);
   const t1 = daytime();
-  check('33 % : 1 dormeur sur 3 fait lever le jour', r1 === 'couché' && woke && t1 < 2000, `${r1}, réveillé : ${woke}, heure ${t1}`);
+  check('100 % : 1 dormeur sur 3 ne fait pas lever le jour', r1 === 'couché' && !woke && t1 >= 14000, `${r1}, réveillé : ${woke}, heure ${t1}`);
+  try { await d.wake(); } catch (e) { /* déjà debout */ }
+  await sleep(1500);
 
-  // 2) témoin : à 34 %, il faut 2 dormeurs sur 3
-  rcon('gamerule players_sleeping_percentage 34', 'time set 14000');
+  // 2) témoin : à 33 %, ce même dormeur suffit
+  rcon('gamerule players_sleeping_percentage 33', 'time set 14000');
   await sleep(1500);
   woke = false;
   d.once('wake', () => { woke = true; });
   const r2 = await sleepOnce(d, bed);
-  await sleep(9000);
+  await L.waitFor(() => woke, 15000, 250);
   const t2 = daytime();
-  check('témoin 34 % : 1 dormeur sur 3 ne suffit pas', r2 === 'couché' && !woke && t2 >= 14000, `${r2}, réveillé : ${woke}, heure ${t2}`);
-  try { await d.wake(); } catch (e) { /* déjà debout */ }
+  check('témoin 33 % : 1 dormeur sur 3 fait lever le jour', r2 === 'couché' && woke && t2 < 2000, `${r2}, réveillé : ${woke}, heure ${t2}`);
 
   // 3) leqg reload remet le réglage de survie.yml (et le dit dans leqg diag survie)
   const diagBefore = rcon('leqg diag survie');
-  check('leqg diag survie signale la valeur changée', /players_sleeping_percentage vaut world : 34 au lieu de 33/.test(diagBefore),
+  check('leqg diag survie signale la valeur changée', /players_sleeping_percentage vaut world : 33 au lieu de 100/.test(diagBefore),
     (diagBefore.match(/Sommeil[^\n]*/) || [''])[0]);
   rcon('leqg reload');
   const after = rcon('gamerule players_sleeping_percentage').trim();
-  check('leqg reload : de nouveau 33', /set to:? 33\b/.test(after), after);
+  check('leqg reload : de nouveau 100', /set to:? 100\b/.test(after), after);
 
   rcon('difficulty normal', `fill ${sx - 4} ${fy} ${sz - 4} ${sx + 4} ${fy + 3} ${sz + 4} minecraft:air`, 'time set day');
   for (const b of bots) b.quit();

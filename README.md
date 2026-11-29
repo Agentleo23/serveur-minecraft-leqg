@@ -6,8 +6,8 @@ PvP activé, phantoms, Nether et End ouverts dès le début.
 
 Le plugin **LEQG 2.0.1** (ce dépôt) ajoute :
 - le **tableau à droite** de l'écran (coordonnées, direction, biome, jour, joueurs en ligne ; `/hud` pour le
-  masquer), la liste des joueurs aux couleurs de LEQG, l'accueil à la connexion et le sommeil à 33 % (un tiers des
-  joueurs couchés suffit pour passer la nuit) ;
+  masquer), la liste des joueurs aux couleurs de LEQG, l'accueil à la connexion et le sommeil comme dans Minecraft
+  de base (tout le monde doit dormir pour passer la nuit) ;
 - le **chat écrit de proximité** (`!` ou `/g` pour écrire à tout le monde, filtre d'insultes, mute) ;
 - le **talkie-walkie** (un bâton posé au-dessus d'une planche, dès les premières minutes), par-dessus le vocal de
   proximité de Simple Voice Chat (25 blocs) ;

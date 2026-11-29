@@ -22,7 +22,7 @@ public record SurvieSettings(List<String> worlds, Sidebar sidebar, TabList tabLi
     /** Lignes au plus dans le tableau latéral (limite de Minecraft). */
     static final int MAX_LINES = 15;
     static final int DEFAULT_PERIOD = 5;
-    static final int DEFAULT_SLEEP = 33;
+    static final int DEFAULT_SLEEP = 100;
     static final int DEFAULT_WELCOME_DELAY = 70;
 
     static final String DEF_TITLE = "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <white>Survie";

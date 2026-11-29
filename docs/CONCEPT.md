@@ -12,8 +12,8 @@ comme dans Minecraft. Chacun joue à son rythme : le serveur reste allumé, et o
 
 ## 2. Les principes
 
-- **Minecraft d'abord** : les règles du jeu ne changent pas. LEQG ne touche qu'à une chose, le sommeil : il suffit
-  qu'un tiers des joueurs dorment pour passer la nuit, au lieu de tout le monde en même temps.
+- **Minecraft d'abord** : les règles du jeu ne changent pas, le sommeil compris : tout le monde doit dormir pour
+  passer la nuit.
 - **Rien de plus à installer** : les joueurs n'ajoutent qu'un mod, Simple Voice Chat, pour le vocal. Tout le reste
   vient du serveur : le plugin LEQG, les autres plugins et les datapacks qui fabriquent le monde.
 - **Jouer ensemble** : le vocal et le chat de proximité donnent envie de se retrouver, et le talkie-walkie permet de
@@ -29,7 +29,7 @@ comme dans Minecraft. Chacun joue à son rythme : le serveur reste allumé, et o
 | Le tableau à droite | Coordonnées, direction en français, biome, numéro du jour et joueurs en ligne. Chacun le masque ou le réaffiche avec `/hud`, et ce choix est gardé. |
 | La liste des joueurs | En-tête et pied aux couleurs de LEQG (touche Tab). |
 | L'accueil | Deux lignes de transparence sur le vocal et le chat, puis un message de bienvenue la première fois et « Bon retour au QG » ensuite. |
-| Le sommeil | Un tiers des joueurs couchés suffit : un dormeur jusqu'à 3 joueurs, deux de 4 à 6. |
+| Le sommeil | Comme dans Minecraft de base : tout le monde doit dormir pour passer la nuit. |
 | Le chat écrit de proximité | Lu par les joueurs à moins de 48 blocs ; `!` ou `/g` pour écrire à tout le monde ; filtre d'insultes. |
 | Le vocal de proximité | Simple Voice Chat : on entend les joueurs proches, de plus en plus faiblement jusqu'à environ 25 blocs (4 blocs en chuchotant). |
 | Le talkie-walkie | Se fabrique dès les premières minutes : un bâton posé au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi. Fréquences de 1 à 99 (le canal 7 s'appelle « Le QG »). On parle en le tenant en main ; tous ceux qui ont un talkie-walkie allumé sur la même fréquence entendent, avec un effet radio, même à l'autre bout du monde (mais pas d'une dimension à l'autre). |

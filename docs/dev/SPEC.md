@@ -173,7 +173,7 @@ Fichiers : `survie/**`, `src/main/resources/survie.yml`, tests `src/test/java/fr
 5. **Accueil** : `accueil.delai-ticks` (70) après la connexion, donc après la transparence du chat (40) : la toute
    première fois (`!hasPlayedBefore()`) les lignes `premiere-venue` (proximité, `<prefixe>`, talkie-walkie, `/hud`),
    sinon `retour` (« Bon retour au QG »). Balises `<joueur>`, `<prefixe>` (chat.yml, « ! », ou « /g »), `<rayon>` (48).
-6. **Sommeil** : `sommeil.pourcentage` (défaut 33 : 1 dormeur jusqu'à 3 joueurs, 2 de 4 à 6 ; -1 = ne pas y toucher)
+6. **Sommeil** : `sommeil.pourcentage` (défaut 100 : tout le monde, comme dans Minecraft de base, à la demande des joueurs ; -1 = ne pas y toucher)
    posé sur chaque monde de survie (gamerule `players_sleeping_percentage`) au démarrage, à chaque `leqg reload` et au
    chargement d'un monde de survie, s'il a changé (une ligne dans la console par monde) ; `leqg diag survie` le
    vérifie (⚠ si un `/gamerule` l'a changé : `leqg reload` le remet).

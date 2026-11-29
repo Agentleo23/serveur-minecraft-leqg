@@ -8,7 +8,7 @@ Ce guide sert pendant la partie. La mise en ligne est expliquée dans
 
 LEQG — Survie, c'est une survie Minecraft normale, entre potes : les règles sont celles du jeu (PvP activé,
 phantoms, Nether et End ouverts dès le début). Le plugin LEQG 2.0.1 ajoute le tableau à droite de l'écran, la liste
-des joueurs aux couleurs du QG, l'accueil, le sommeil à 33 %, le chat et le vocal de proximité, le talkie-walkie et
+des joueurs aux couleurs du QG, l'accueil, le réglage du sommeil, le chat et le vocal de proximité, le talkie-walkie et
 les outils de l'admin. Les tombes viennent du plugin GravesX, la carte web du plugin squaremap et la pré-génération
 du monde du plugin Chunky.
 
@@ -54,8 +54,8 @@ Minecraft sauvegarde le monde. Sur Minestrator, le serveur reste allumé ; sur J
 session et éteins-le après.
 
 Les règles sont celles de Minecraft 26.3 : PvP activé (pour le couper : `/gamerule pvp false`), phantoms comme
-d'habitude, Nether et End ouverts dès le début. LEQG ne change qu'une chose : il suffit qu'un tiers des joueurs
-dorment pour passer la nuit (§ 5, `survie.yml`).
+d'habitude, Nether et End ouverts dès le début. Le sommeil aussi : tout le monde doit dormir pour passer la nuit
+(LEQG le repose à chaque démarrage ; c'est réglable dans `survie.yml`, § 5).
 
 ---
 
@@ -180,7 +180,7 @@ Les commandes `squaremap …` (carte web) et `chunky …` (pré-génération) so
 | Problème | Que faire |
 |---|---|
 | Un joueur ne voit pas le tableau à droite | Il l'a peut-être masqué : `/hud` le réaffiche (`leqg info` compte ceux qui l'ont masqué). Le tableau n'apparaît que dans les mondes de survie (la Surface, le Nether et l'End). `leqg diag survie` dit s'il est désactivé pour tout le monde (`tableau.actif` dans `survie.yml`, § 5). |
-| La nuit ne passe pas alors que quelqu'un dort | Il faut qu'un tiers des joueurs de la Surface dorment : un seul jusqu'à 3 joueurs, deux de 4 à 6 (ceux qui sont dans le Nether ou l'End ne comptent pas). `leqg diag survie` donne la valeur de chaque monde ; si un `/gamerule` l'a changée, `leqg reload` la remet. |
+| La nuit ne passe pas alors que quelqu'un dort | Il faut que **tous** les joueurs de la Surface dorment, comme dans Minecraft de base (ceux qui sont dans le Nether ou l'End ne comptent pas). `leqg diag survie` donne la valeur de chaque monde ; si un `/gamerule` l'a changée, `leqg reload` la remet. |
 | Le vocal ne marche pas pour un joueur | Il lui faut le mod (touche **V** en jeu), et avoir fini le petit guide de configuration que la touche **V** ouvre la première fois : tant qu'il n'est pas fini, le mod coupe le vocal et le joueur n'entend personne. Sans le mod, il reçoit un rappel 15 s après sa connexion. `leqg voix info` montre qui l'a. Si personne n'entend rien, vérifier le port **UDP** du vocal : 24454 ouvert sur Jelastic, ou, sur Minestrator, le port dédié de l'onglet **Accès** dans `plugins/voicechat/voicechat-server.properties` (guide de déploiement). |
 | Le talkie-walkie ne transmet pas | Il doit être **allumé** (clic droit) et **tenu en main** pour parler. Ceux qui écoutent doivent avoir un talkie allumé sur la **même fréquence** sur eux (inventaire, barre, main secondaire ; pas dans un coffre ou un sac). `leqg debug voice on` pour voir les transmissions. |
 | Un joueur ne retrouve pas sa tombe | Ses coordonnées et sa dimension sont dans son chat (« ☠ Ton équipement t'attend dans ta tombe : X …, Y …, Z … (Surface). », ou Nether, ou End) et dans `/graves`. Si une tombe occupait déjà l'endroit, la nouvelle est juste au-dessus de la première, ou sur un bloc voisin s'il n'y avait pas la place. Un noyé la trouve à la surface de l'eau. S'il a été tué en l'air, elle reste là où il est mort. Les tombes ne disparaissent jamais (« Ne disparaît jamais » sur la tombe). La boussole de la tombe disparaît à moins de 15 blocs de la tombe : c'est normal. Pour aller voir : `tp <toi> <x> <y> <z>` (dans le monde où tu es) ; pour une tombe du Nether, `execute in minecraft:the_nether run tp <toi> <x> <y> <z>` (End : `minecraft:the_end`). |
@@ -254,13 +254,13 @@ dans `leqg diag config`). Tu peux les effacer.
 - `accueil.actif` (`true`), `accueil.delai-ticks` (`70`, de 0 à 1200), `accueil.premiere-venue` et `accueil.retour` :
   le message de bienvenue, envoyé quelques secondes après la connexion (après le message de transparence du chat) :
   « Bienvenue au QG… » la toute première fois, puis « Bon retour au QG… ».
-- `sommeil.pourcentage` (`33`) : la part des joueurs d'un monde qui doivent dormir pour passer la nuit (règle de jeu
-  `players_sleeping_percentage`) : un seul dormeur jusqu'à 3 joueurs, deux de 4 à 6. LEQG la pose sur les mondes de
+- `sommeil.pourcentage` (`100`) : la part des joueurs d'un monde qui doivent dormir pour passer la nuit (règle de jeu
+  `players_sleeping_percentage`) : `100`, tout le monde, comme dans Minecraft de base (`50` : la moitié des joueurs ;
+  `33` : un tiers, un seul dormeur suffit alors jusqu'à 3 joueurs). LEQG la pose sur les mondes de
   survie à chaque démarrage et à chaque `leqg reload` ; quand elle change, la console l'écrit, par exemple
-  « Sommeil : 33 % des joueurs de world doivent dormir pour passer la nuit (gamerule players_sleeping_percentage
-  100 → 33, réglage sommeil.pourcentage de survie.yml). ». Un `/gamerule players_sleeping_percentage` tapé à la main
-  est donc remplacé au prochain `leqg reload` ou redémarrage : pour changer la valeur, modifie `survie.yml`. `100` :
-  tout le monde doit dormir, comme dans Minecraft de base. `-1` : LEQG n'y touche pas (la valeur du monde reste,
+  « Sommeil : 100 % des joueurs de world doivent dormir pour passer la nuit (gamerule players_sleeping_percentage
+  33 → 100, réglage sommeil.pourcentage de survie.yml). ». Un `/gamerule players_sleeping_percentage` tapé à la main
+  est donc remplacé au prochain `leqg reload` ou redémarrage : pour changer la valeur, modifie `survie.yml`. `-1` : LEQG n'y touche pas (la valeur du monde reste,
   celle d'un `/gamerule` comprise).
 - Le tableau à droite est un tableau des scores à part pour chaque joueur : les équipes de `/team` (couleurs,
   préfixes) y sont recopiées, mais pas ce que `/scoreboard objectives setdisplay` affiche dans la liste des joueurs

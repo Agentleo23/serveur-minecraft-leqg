@@ -336,8 +336,6 @@ recommencer le monde.
      `Found new data pack paper, loading it automatically`, est normale aussi). Ces lignes n'apparaissent qu'à ce
      démarrage-là, celui qui crée le monde. **Si elles manquent**, les datapacks n'étaient pas au bon endroit : ne
      laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
-   - `[LEQG] Sommeil : 33 % des joueurs de world doivent dormir pour passer la nuit (…)`, puis la même chose pour
-     `world_nether` et `world_the_end`
    - `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.`
    - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
      revois le § 6)
@@ -478,8 +476,8 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
   joueurs en ligne. `/hud` le masque ou le réaffiche, et chacun garde son choix. La liste des joueurs (touche
   **Tab**) est aux couleurs de LEQG.
 - C'est une survie normale : le Nether et l'End sont ouverts dès le début, le PvP est activé et les phantoms sont
-  là, comme dans Minecraft. Pour passer la nuit, il suffit qu'un tiers des joueurs de la surface dorment (un seul
-  dormeur jusqu'à 3 joueurs, deux de 4 à 6).
+  là, comme dans Minecraft. Pour passer la nuit, tout le monde doit dormir, comme dans
+  Minecraft de base.
 - À la mort, les affaires attendent dans une **tombe** : le chat donne sa position et sa dimension (« Ton équipement
   t'attend dans ta tombe : X …, Y …, Z … (Surface). ») et une boussole y mène.
 - Le vocal de proximité porte à 25 blocs (4 en chuchotant). Pour se parler de plus loin, le **talkie-walkie** se
@@ -536,7 +534,7 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
-### Passer de la 2.0.0 à la 2.0.1 (vocal à 25 blocs, talkie-walkie tout simple)
+### Passer de la 2.0.0 à la 2.0.1 (vocal à 25 blocs, talkie-walkie tout simple, nuit pour tout le monde)
 
 Fais les étapes 1 à 4 ci-dessus, avec en plus, **pendant que le serveur est arrêté** (après l'étape 2) :
 
@@ -552,7 +550,12 @@ Fais les étapes 1 à 4 ci-dessus, avec en plus, **pendant que le serveur est ar
 Au démarrage (étape 4), la console doit écrire, entre autres :
 - `[LEQG] voix.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
   est gardée dans plugins/LEQG/anciens/voix-….yml.` : c'est la nouvelle recette du talkie-walkie. La même ligne
-  pour `survie.yml` : le message d'accueil des nouveaux joueurs donne la recette ;
+  pour `survie.yml` : le message d'accueil des nouveaux joueurs donne la recette, et la nuit ne passe plus que si
+  tout le monde dort ;
+- `[LEQG] Sommeil : 100 % des joueurs de world doivent dormir pour passer la nuit (gamerule
+  players_sleeping_percentage 33 → 100, …)`, et la même chose pour `world_nether` et `world_the_end` (pas de ligne
+  pour un monde où tu avais déjà tapé `gamerule players_sleeping_percentage 100`) ; tu n'as plus à retaper cette
+  commande après un redémarrage ;
 - `[LEQG] LEQG 2.0.1 prêt (édition Survie) — modules actifs : survie, chat, voice.` ;
 - `[LEQG] Serveur vocal prêt : talkie-walkie, écoute admin et mute vocal opérationnels (voix 25 blocs, chuchotement
   4 blocs).` (si tu lis autre chose que `voix 25 blocs`, par exemple 48 comme avec la 2.0.0, le fichier du vocal

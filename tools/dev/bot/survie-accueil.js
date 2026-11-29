@@ -5,7 +5,7 @@
 //     puis « 2 joueurs en ligne » quand un second arrive (chez les deux), et de nouveau « 1 joueur » après son départ ;
 //  3. /hud : « Tableau masqué. », leqg info le compte (« 1 l'a masqué »), data.yml le garde (modules.survie
 //     .tableau-masque) ; reconnexion : « Bon retour au QG », toujours masqué ; /hud → « Tableau affiché. » ;
-//  4. players_sleeping_percentage = 33 dans les mondes de survie (gamerule), « Tout est en ordre » dans leqg diag survie.
+//  4. players_sleeping_percentage = 100 dans les mondes de survie (gamerule), « Tout est en ordre » dans leqg diag survie.
 // Usage : node survie-accueil.js <port-jeu> <port-rcon> <dossier-serveur>
 const fs = require('fs');
 const path = require('path');
@@ -98,10 +98,10 @@ async function main () {
   // ═════ 4. Sommeil et diagnostic ═════
   for (const w of ['minecraft:overworld', 'minecraft:the_nether', 'minecraft:the_end']) {
     const g = await r.cmd(`execute in ${w} run gamerule players_sleeping_percentage`);
-    check(/\b33\b/.test(g), `gamerule players_sleeping_percentage = 33 (${w})`, g.trim());
+    check(/\b100\b/.test(g), `gamerule players_sleeping_percentage = 100 (${w})`, g.trim());
   }
   const diag = await r.cmd('leqg diag survie');
-  check(/Tout est en ordre/.test(diag) && /Sommeil : 33 %/.test(diag), 'leqg diag survie : tout est en ordre', diag.trim().split('\n').slice(-3).join(' | '));
+  check(/Tout est en ordre/.test(diag) && /Sommeil : 100 %/.test(diag), 'leqg diag survie : tout est en ordre', diag.trim().split('\n').slice(-3).join(' | '));
 
   a2.quit();
   await sleep(500);

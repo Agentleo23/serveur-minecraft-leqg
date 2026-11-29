@@ -25,10 +25,11 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     fois ; la liste des joueurs (`bot.tablist`) : en-tête « LEQG — le QG des potes », pied « 1 joueur en ligne », puis
     « 2 joueurs » chez les deux quand un second arrive et de nouveau « 1 joueur » après son départ ; `/hud` masque le
     tableau (`leqg info` le compte), data.yml le garde (`modules.survie.tableau-masque`), après reconnexion
-    « Bon retour au QG » et toujours masqué, `/hud` le réaffiche ; `players_sleeping_percentage` = 33 dans les trois
+    « Bon retour au QG » et toujours masqué, `/hud` le réaffiche ; `players_sleeping_percentage` = 100 dans les trois
     dimensions ; `leqg diag survie` sans avertissement.
-  - `survie-sommeil.js` (`PORT`, `RCON`) : 3 bots sur une dalle au-dessus du point d'apparition ; à 33 %, 1 dormeur
-    fait lever le jour ; témoin à 34 % : non ; `leqg diag survie` signale la valeur changée et `leqg reload` remet 33.
+  - `survie-sommeil.js` (`PORT`, `RCON`) : 3 bots sur une dalle au-dessus du point d'apparition ; à 100 %, 1 dormeur
+    sur 3 ne fait pas lever le jour ; témoin à 33 % : si ; `leqg diag survie` signale la valeur changée et `leqg reload`
+    remet 100.
   - `survie-affichages.js <port> <rcon>` (le banc doit avoir le plugin de sonde `/sonde tableau` du vérificateur, sinon
     seule cette ligne échoue) : `/scoreboard … setdisplay list` (compteur de morts) et `below_name` (cœurs) restent
     visibles avec le tableau LEQG : objectifs recopiés `leqg_liste` et `leqg_sous_pseudo` (titre, rendu, scores des
