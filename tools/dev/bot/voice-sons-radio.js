@@ -216,7 +216,9 @@ async function main() {
   const clicks = eSounds.filter((s) => s.pitch === 2 || s.pitch === 1.6);
   record(clicks.length === 2 && clicks.every((s) => s.volume <= 0.07), 'deux clics seulement, tous les deux très discrets',
     JSON.stringify(clicks));
-  record(!rSounds.some((s) => s.volume >= 0.3 && [1.6, 1.25, 0.95].includes(s.pitch)),
+  // (les anciens bips : note_block.bit au volume 0,35 exactement, hauteurs 1,6 / 1,25 / 0,95 ; un son du décor peut
+  // tomber sur une de ces hauteurs, au volume 1 ou très bas : on regarde donc aussi le volume)
+  record(!rSounds.some((s) => Math.abs(s.volume - 0.35) < 0.011 && [1.6, 1.25, 0.95].includes(s.pitch)),
     'aucun bip « ding » chez l\'Ecoutant (bips.actif: false)', JSON.stringify(rSounds));
 
   // ── 2. une phrase finie par un silence (fin-transmission-ms : 350 ms) ──

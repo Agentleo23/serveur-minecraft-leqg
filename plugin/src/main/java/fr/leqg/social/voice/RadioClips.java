@@ -42,7 +42,8 @@ public final class RadioClips {
     public static final double STATIC_PER_CLIP_VOLUME = 0.68;
     /**
      * Volume par défaut (voix.yml) : 0,18, soit 15 dB plus bas qu'une voix normale reçue par la radio
-     * (20 × log10 0,18 ≈ −14,9 dB) — discret mais net, et 9 dB plus bas que le grésillement de la 2.1.0.
+     * (20 × log10 0,18 ≈ −14,9 dB) — discret mais net, et 6 dB (début) à 9 dB (fin) plus bas que le grésillement de
+     * la 2.1.0.
      */
     public static final double DEFAULT_VOLUME = 0.18;
 

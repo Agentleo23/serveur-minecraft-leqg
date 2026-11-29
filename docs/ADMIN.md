@@ -461,9 +461,11 @@ dans `leqg diag config`). Tu peux les effacer.
   ```
   Le volume est mesuré comme une oreille (sonie, norme UIT-R BS.1770) : au volume 1, la tranche de 100 ms la plus
   forte du son est aussi forte qu'une voix normale reçue par la radio ; 0.18 le met 15 dB plus bas (≈ 3 fois moins
-  fort à l'oreille), 9 dB plus bas que le grésillement de la 2.1.0 et de la 2.2.0, que les joueurs trouvaient bien
-  trop fort. Pour plus discret encore : 0.1 (20 dB plus bas) ; pour plus net : 0.25 (12 dB plus bas). Un mot
-  inconnu pour `debut` ou `fin`, ou un volume hors de 0 à 1, donne un ⚠ dans `leqg diag` et la valeur par défaut.
+  fort à l'oreille), soit 6 dB (début) à 9 dB (fin) plus bas que le grésillement de la 2.1.0 et de la 2.2.0, que
+  les joueurs trouvaient bien trop fort. Pour plus discret encore : 0.1 (20 dB plus bas) ; pour plus net : 0.25
+  (12 dB plus bas). Un mot inconnu pour `debut` ou `fin` donne un ⚠ dans `leqg diag` et la valeur par défaut
+  (`clic`). Un volume hors de 0 à 1 donne aussi un ⚠, et il est ramené à 0 ou à 1 : écris bien `0.18` (ou `0,18`),
+  jamais `18` (ce n'est pas un pourcentage : `18` devient 1, aussi fort qu'une voix).
 
   `radio.gresillement` : l'ancien grésillement calculé (« kshh » au début, « kshhhh » à la fin), le son de la
   radio jusqu'à la 2.2.0. Coupé depuis la 2.2.1 (`actif: false`) ; il ne revient que si on coupe les sons

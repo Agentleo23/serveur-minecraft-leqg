@@ -198,7 +198,8 @@ async function main() {
   const rSounds = bots.R.soundsHeard.slice(soundMark.R).map((s) => s.pitch);
   const eSounds = bots.E.soundsHeard.slice(soundMark.E).map((s) => s.pitch);
   console.log(`  sons Ecoutant : ${JSON.stringify(rSounds)} / sons Emetteur : ${JSON.stringify(eSounds)}`);
-  record(!bots.R.soundsHeard.slice(soundMark.R).some((s) => s.volume >= 0.3 && [1.6, 1.25, 0.95].includes(s.pitch)),
+  // (anciens bips : volume 0,35 exactement ; un son du décor peut avoir la même hauteur, à un autre volume)
+  record(!bots.R.soundsHeard.slice(soundMark.R).some((s) => Math.abs(s.volume - 0.35) < 0.011 && [1.6, 1.25, 0.95].includes(s.pitch)),
     'plus de bips « ding » chez Ecoutant (les sons de la radio les remplacent)');
   record(eSounds.includes(2), 'clic côté émetteur au début de la transmission (hauteur 2)');
   record(eSounds.includes(1.6), 'clic côté émetteur à la fin de la transmission (hauteur 1,6, 2.2.1)');
