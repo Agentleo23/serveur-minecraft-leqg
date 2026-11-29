@@ -121,7 +121,7 @@ serveur** avec plein de **petits mini-jeux connus** (Build Battle, BedWars, et d
 | `server/pack/` | Ce que le pack serveur ajoute au serveur : réglages GravesX (`aa-leqg.yml`, français), Simple Voice Chat, icône, scripts de sauvegarde Docker. |
 | `server/leqg.env`, `server/docker-compose.yml` | Hébergement Docker/Jelastic (image `itzg/minecraft-server:2026.11.1-java25`). |
 | `scripts/` | `build-pack.sh` (construit `dist/leqg-server-pack.zip`, avec la ligne « Pack construit le … depuis le commit … »), `build-mrpack.py` (pack joueur), `compare-packs.py`, `check-config.py`, tests Python (`scripts/tests`). |
-| `dist/` | Ce que l'on télécharge : `leqg-server-pack.zip` (serveur), `LEQG-client.mrpack` (joueurs) et `leqg-ressources.zip` (pack de ressources LEQG : talkie-walkie en 3D ; source dans `client/ressources/`, dessiné par `tools/ressources/dessiner_talkie.py`, construit par `scripts/build-ressources.py` ; branché dans le plugin à partir de la 2.1.0). |
+| `dist/` | Ce que l'on télécharge : `leqg-server-pack.zip` (serveur), `LEQG-client.mrpack` (joueurs) et `ressources/leqg-ressources-<12 premiers caractères du SHA-1>.zip` (pack de ressources LEQG : talkie-walkie en 3D ; nom tiré du contenu pour que le lien raw ne soit jamais périmé ; source dans `client/ressources/`, dessiné par `tools/ressources/dessiner_talkie.py`, construit par `scripts/build-ressources.py` ; l'URL et le SHA-1 par défaut sont dans le plugin et `config.yml`, un test vérifie qu'ils correspondent). |
 | `tools/dev/` | Banc de test : `start-test-server.sh`, `stop-test-server.sh`, `rcon.py`, bots mineflayer `tools/dev/bot/*.js`. |
 | `docs/` | `DEPLOIEMENT-MINESTRATOR.md` (guide d'installation choisi), `DEPLOIEMENT-JELASTIC.md`, `ADMIN.md` (guide de l'admin), `GUIDE-JOUEUR.md`, `CONCEPT.md`, `REGLEMENT.md`, `dev/SPEC.md`, `dev/TESTING.md` (tout le banc de test, en détail). |
 
@@ -179,6 +179,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 - Message de Paper pour un joueur non inscrit : « You are not whitelisted on this server! ». Un op entre même sans
   être dans la liste blanche.
 - Bots mineflayer : ils ne lisent pas le tableau latéral (scoreboard) ; pour un affichage, utiliser le vrai client.
+- Ne jamais remplacer `LEQG.jar` avant que le serveur soit **complètement** arrêté (sinon NoClassDefFoundError à
+  l'arrêt de l'ancien plugin, par exemple dans Simple Voice Chat).
+- Minestrator ne relance pas un serveur arrêté : `leqg redemarrer` finit donc par un **arrêt** (`redemarrage.fin:
+  arret` dans config.yml) ; le propriétaire clique « Démarrer ».
+- Si `server.properties` propose déjà un pack (Dungeons and Taverns), Minecraft ne pose qu'une question pour tous
+  les packs du serveur ; celui qui a dit « Non » doit réactiver les packs du serveur (Multijoueur → Modifier).
 - Paper 26.3 refuse `WorldCreator.ofNameAndKey("world_minijeux", leqg:minijeux)` (« Cannot create world with
   mismatched name and key identities ») : pour les mondes des mini-jeux, le nom et la clé doivent correspondre.
 - Le tableau de droite donne à chaque joueur son propre scoreboard : les affichages vanilla `/scoreboard … setdisplay
@@ -194,6 +200,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (matin) — **2.1.0 publiée** : talkie-walkie en 3D (pack de ressources LEQG proposé à la connexion,
+  custom_model_data `leqg:talkie` / `leqg:talkie_allume`, cristal d'écho pour qui refuse), grésillement réaliste
+  (« kshh » 80 ms / « kshhhh » 200 ms dans l'audio de Simple Voice Chat, clic doux pour l'émetteur, plus de
+  note_block), `leqg redemarrer <durée>` (compte à rebours, barre de boss, titres ; finit par un arrêt sur
+  Minestrator), menu admin `/admin` (joueurs, serveur, monde, liste blanche). Mise à jour 2.0.1 → 2.1.0 rejouée avec
+  le pack final (config.yml, survie.yml, voix.yml remplacés, « Tout est en ordre ✔ »). Vérifié aussi avec un vrai
+  client (menus, pack, compte à rebours). Pas de micro sur le banc : la radio est testée avec de faux clients vocaux.
 - **29/11/2026** (nuit) — **2.0.1 publiée** : talkie-walkie = 1 bâton sur 1 planche (grille 2×2, tag
   `#minecraft:planks`, aucun conflit avec les 1282 recettes vanilla et des datapacks : `tools/dev/recettes-conflits.py`),
   vocal 25 / chuchotement 4 dans le pack, nuit seulement si tout le monde dort ; mise à jour depuis la 2.0.0 rejouée
