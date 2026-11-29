@@ -9,6 +9,9 @@ import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
 import fr.leqg.core.SpyService;
 import fr.leqg.core.TextUtil;
+import fr.leqg.core.admin.AdminMenus;
+import fr.leqg.core.admin.AdminTools;
+import fr.leqg.core.admin.RestartCountdown;
 import fr.leqg.core.command.AdminCommand;
 import fr.leqg.core.command.CoreSubcommands;
 import fr.leqg.core.command.DiagSubcommands;
@@ -52,6 +55,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private ConfigFiles configFiles;
     private YamlConfiguration coreConfig;
     private AdminCommand adminCommand;
+    private RestartCountdown countdown;
+    private AdminMenus adminMenus;
     /** Sauvegarde automatique de data.yml et sa période (s), replanifiée par /leqg reload. */
     private BukkitTask autosaveTask;
     private long autosaveSeconds;
@@ -85,8 +90,13 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         this.adminCommand = new AdminCommand(this);
         CoreSubcommands.registerAll(this, adminCommand);
         DiagSubcommands.registerAll(this, adminCommand);
+        this.countdown = new RestartCountdown(this);
+        this.adminMenus = new AdminMenus(this, countdown);
+        AdminTools.registerAll(this, adminCommand, countdown, adminMenus);
 
         getServer().getPluginManager().registerEvents(this, this);
+        getServer().getPluginManager().registerEvents(countdown, this);
+        getServer().getPluginManager().registerEvents(adminMenus, this);
 
         this.survieModule = new SurvieModule(this);
         this.chatModule = new ChatModule(this);
@@ -120,6 +130,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         }
 
         registerCommand("leqg", "Administration du serveur LEQG", List.of("lq"), adminCommand);
+        registerCommand("admin", "Menu administrateur LEQG", List.of(), AdminTools.adminCommand(this, adminMenus));
 
         scheduleAutosave();
 
@@ -129,6 +140,12 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (adminMenus != null) {
+            adminMenus.closeAll();
+        }
+        if (countdown != null) {
+            countdown.shutdown();
+        }
         if (Bukkit.isStopping()) {
             sayGoodbye(); // seulement à l'arrêt du serveur (jamais au rechargement ni quand un module rate son démarrage)
         }
@@ -321,6 +338,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public MuteService mutes() { return mutes; }
     public Debug debug() { return debug; }
     public AdminCommand adminCommand() { return adminCommand; }
+    public RestartCountdown countdown() { return countdown; }
 
     // ── Accès aux modules ─────────────────────────────────────────
 

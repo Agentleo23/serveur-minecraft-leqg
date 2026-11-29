@@ -57,6 +57,10 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
   ni ce qu'il affiche dans la liste des joueurs et sous les pseudos (on recopie tout cela, §4). `Criteria.DUMMY` et
   les autres constantes de `Criteria` demandent un serveur lancé : les tests JUnit passent un faux critère.
 - `ClickEvent.callback(...)` (Adventure) disponible : texte cliquable sans commande.
+- `World#setTime(t)` avance l'horloge jusqu'au prochain moment `t` de la journée (de 2427 à 13000 ticks pour la nuit) ; météo : avant
+  `setStorm(true)`, remettre `setClearWeatherDuration(0)` (un ancien `weather clear` arrêterait aussitôt la pluie).
+  `World#setDifficulty` est gardé au redémarrage (le `difficulty` de server.properties ne le remplace pas).
+- Chunky 1.5.66 enregistre son API comme service Bukkit (`org.popcraft.chunky.api.ChunkyAPI`, `isRunning(monde)`).
 - Le premier démarrage d'un monde prend ~30 s.
 
 ## 2. Règles communes (OBLIGATOIRES)
@@ -115,7 +119,7 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
   erreur) : `plugins/LEQG/suivi-des-modeles.txt` note, par fichier, le SHA-256 de la version du jar dont il est issu
   (à la création, ou quand le fichier est identique à la version du jar). Fichier identique à sa version notée (ou,
   sans suivi, à une version des packs publiés avant ce mécanisme : `PublishedConfigs`, liste figée qui ne garde que
-  les fichiers encore livrés : chat.yml, config.yml, voix.yml) alors que le jar en apporte une autre : copie dans
+  les fichiers encore livrés : chat.yml, config.yml, survie.yml, voix.yml) alors que le jar en apporte une autre : copie dans
   `anciens/<nom>-<date>.yml`, remplacé de façon atomique, une ligne INFO. Fichier modifié : jamais touché, version du
   jar dans `modeles/<nom>`, ⚠ dans `leqg diag config` (et un WARNING au démarrage) si le jar a changé depuis la
   version notée. Fichiers suivis aujourd'hui : config.yml, survie.yml, chat.yml, voix.yml. Jamais data.yml.
@@ -125,14 +129,35 @@ l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **mon
 - `PackInfo` : `leqg diag` et `leqg info` lisent la ligne « Pack construit le … » de `leqg-pack.txt` (dossier du
   serveur), écrite par `scripts/build-pack.sh`.
 - Sous-commandes du noyau : `info` (édition et version, mondes de survie et point d'apparition, sommeil, tableaux,
-  joueurs en ligne / déjà venus / muets, modules, pack), `save`, `reload`, `diag [module|serveur|partie|config|
-  fichier|perf [secondes|dernier]]`, `debug [module|all] [on|off]`, et `aide` (`/leqg`, `/lq`).
+  joueurs en ligne / déjà venus / muets, modules, pack, compte à rebours en cours), `save`, `reload`, `diag [module|serveur|partie|config|
+  fichier|perf [secondes|dernier]]`, `debug [module|all] [on|off]`, `redemarrer`, `menu`, et `aide` (`/leqg`, `/lq`).
   `AdminCommand.MODULE_SUBCOMMANDS` : chaque sous-commande `/leqg` enregistrée par un module doit y figurer, avec son
   module (`chat` → chat, `voix` → voice ; `SousCommandesDesModulesTest` le vérifie sur le code). Si ce module n'a pas
   démarré, `/leqg` le dit au lieu de « Sous-commande inconnue ». Un joueur sans permission qui tape `/leqg` reçoit ses
   commandes : `/hud`, `/g`, `/radio` (celles des modules démarrés).
 - À l'arrêt du serveur, chaque joueur connecté part avec l'au revoir de config.yml (`message-arret`) au lieu de
   « Server closed ».
+- **Redémarrage programmé** (`fr.leqg.core.admin`, `RestartCountdown`, `RestartTime` pour la logique pure) :
+  `leqg redemarrer <durée> [raison]` (aussi `redémarrer`), `leqg redemarrer` (état), `leqg redemarrer annuler`.
+  Durées : `30s`, `10m`, `1h`, `1h30`, `2m30`, un nombre seul = minutes, de 1 s à 24 h. Annonces (config.yml,
+  `redemarrage.annonces`, défaut 15m 10m 5m 2m 1m 30s 10s 5 4 3 2 1) : celle du départ, puis les étapes plus courtes
+  que la durée ; chat de tous + console, son, barre de boss (chronomètre « 4:32 », rouge à 1 minute), titre chaque
+  seconde des 10 dernières. Minuteur toutes les 5 ticks sur l'horloge réelle : une étape sautée par un ralentissement
+  est annoncée avec le vrai temps restant. Un second lancement remplace le premier (« Changement : … »). À zéro :
+  `state().save(true)`, départ de tous les joueurs (texte `depart-arret` ou `depart-redemarrage`), connexions
+  refusées, puis une seconde plus tard `World#save()` de chaque monde et `Bukkit.shutdown()`. `redemarrage.fin` :
+  `arret` (défaut : Minestrator ne relance pas un serveur arrêté, ses tâches planifiées ne tournent que serveur
+  allumé ; les textes disent « Arrêt ») ou `redemarrage` (hébergeur qui relance, Docker `restart: unless-stopped` ;
+  les textes disent « Redémarrage »). La commande `restart` de Spigot n'est pas utilisée.
+- **Menu admin** (`AdminMenus`, `Menu`, `MenuTexts`) : `/leqg menu [joueurs|serveur|monde|liste|pseudo]` et
+  `/admin` (permission `leqg.admin`). Menus coffre reconnus par leur `InventoryHolder` (`Menu`) ; tout clic et tout
+  glissé y est annulé (priorité LOWEST), l'action part au tick suivant (jamais d'ouverture d'inventaire pendant
+  l'événement), double-clic ignoré et 250 ms entre deux clics ; permission revérifiée à chaque clic ; menus fermés à la
+  déconnexion et à l'arrêt du plugin. Vues d'inventaire et de coffre de l'Ender : copies (`clone()`). Ce qui existe
+  en commande passe par elle (`performCommand` : `mute`, `unmute`, `ecoute`, `leqg diag`, `leqg reload`, `chunky
+  pause|continue` ; console : `save-all`, `whitelist on|off|add|remove`). Chaque action : `[LEQG] Admin Pseudo : …`
+  dans la console et « ✔ … » dans le chat de l'admin. Confirmation (Oui / Non) avant expulser, bannir, retirer de la
+  liste blanche, l'activer ou la désactiver. Pas d'op/deop dans le menu.
 - Commandes : `LeqgCommand` (base de commande joueur), `Subcommand` (sous-commande /leqg).
 
 ## 4. Module SURVIE (`fr.leqg.survie`) — tableau, liste des joueurs, accueil, sommeil

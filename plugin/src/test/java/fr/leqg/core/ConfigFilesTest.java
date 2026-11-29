@@ -183,6 +183,33 @@ class ConfigFilesTest {
     }
 
     @Test
+    void redemarrageProgrammeMauvaisesValeurs() throws Exception {
+        YamlConfiguration cfg = new YamlConfiguration();
+        cfg.loadFromString("""
+                redemarrage:
+                  fin: bientot
+                  annonces: [10m, plus tard, 30s]
+                  son: oui
+                  textes:
+                    annonce: 12
+                    barre: "ok"
+                """);
+        List<String> warns = ConfigFiles.validateCore(cfg, w -> { });
+        assertEquals(4, warns.size(), warns.toString());
+        assertTrue(warns.get(0).contains("« redemarrage.fin » = « bientot »") && warns.get(0).contains("« arret » utilisé"),
+                warns.get(0));
+        assertTrue(warns.get(1).contains("« plus tard » n'est pas une durée"), warns.get(1));
+        assertTrue(warns.get(2).contains("« redemarrage.son » doit être true ou false"), warns.get(2));
+        assertTrue(warns.get(3).contains("« redemarrage.textes.annonce » doit être un texte"), warns.get(3));
+        cfg.loadFromString("redemarrage: 3\n");
+        assertEquals(1, ConfigFiles.validateCore(cfg, w -> { }).size());
+        cfg.loadFromString("redemarrage:\n  annonces: 10m\n");
+        assertTrue(ConfigFiles.validateCore(cfg, w -> { }).getFirst().contains("doit être une liste"));
+        cfg.loadFromString("redemarrage:\n  fin: redemarrage\n");
+        assertTrue(ConfigFiles.validateCore(cfg, w -> { }).isEmpty());
+    }
+
+    @Test
     void encodageDetecte() {
         assertEquals("titre: « Été »", ConfigFiles.decode("titre: « Été »".getBytes(StandardCharsets.UTF_8)));
         byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'a', ':', ' ', '1'};

@@ -494,6 +494,16 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
 
 - **Rien à allumer ni à éteindre** : le serveur reste en ligne. Si un jour il est arrêté (maintenance, plantage),
   redémarre-le depuis le panneau (bouton **Démarrer**).
+- **Redémarrer en prévenant tout le monde** (mise à jour, souci) : dans la console, tape par exemple
+  `leqg redemarrer 10m mise à jour` (`30s`, `5m`, `1h`… ; la raison est facultative). Les joueurs voient un compte à
+  rebours (chat, barre en haut de l'écran, dernières secondes en grand). À zéro, tout est sauvegardé, les joueurs
+  sont déconnectés et le serveur **s'arrête** : Minestrator ne le relance pas tout seul, alors clique sur
+  **Démarrer** dans le panneau. Pour annuler avant la fin : `leqg redemarrer annuler`. Le menu admin a les mêmes
+  boutons (ci-dessous).
+- **Le menu admin** : en jeu, une fois op, tape **`/admin`** (ou `/leqg menu`) : des menus pour gérer les joueurs
+  (téléporter, soigner, mode de jeu, voir l'inventaire, muter, expulser, bannir), le serveur (compte à rebours,
+  sauvegarde, diagnostic), le monde (jour, nuit, météo, difficulté) et la liste blanche. Tout est expliqué dans le
+  [guide de l'admin](ADMIN.md) (§ 3).
 - **La console du panneau** : tu y tapes les commandes du jeu sans « / » (`leqg diag`, `leqg info`,
   `whitelist add …`). Si le guide de l'admin parle de `rcon-cli`, de « Web SSH » ou de commandes de terminal (`diff`,
   `bash …`, `rm`), c'est pour l'hébergement Docker : ici, tape la commande du jeu dans la console, sans `rcon-cli`,

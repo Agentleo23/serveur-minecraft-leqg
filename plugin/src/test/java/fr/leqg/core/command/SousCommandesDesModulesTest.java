@@ -91,7 +91,7 @@ class SousCommandesDesModulesTest {
     @Test
     void lesSousCommandesDuNoyauNeSontJamaisArretees() throws IOException {
         Set<String> core = declared(true).keySet();
-        assertEquals(Set.of("info", "save", "reload", "diag", "debug"), core);
+        assertEquals(Set.of("info", "save", "reload", "diag", "debug", "redemarrer", "menu"), core);
         for (String c : core) {
             assertFalse(AdminCommand.MODULE_SUBCOMMANDS.containsKey(c), c);
         }

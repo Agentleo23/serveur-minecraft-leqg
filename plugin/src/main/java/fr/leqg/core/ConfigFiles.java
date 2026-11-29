@@ -381,7 +381,49 @@ public final class ConfigFiles {
         if (cfg.isSet("message-arret") && cfg.get("message-arret") instanceof String s && s.isBlank()) {
             add.accept("config.yml : « message-arret » est vide — l'au revoir par défaut est utilisé à l'arrêt du serveur");
         }
+        validateRestart(cfg, add);
         return out;
+    }
+
+    /** La section « redemarrage » (redémarrage programmé, {@link fr.leqg.core.admin.RestartCountdown}). */
+    private static void validateRestart(ConfigurationSection cfg, Consumer<String> warn) {
+        if (!cfg.isSet("redemarrage")) {
+            return;
+        }
+        ConfigurationSection r = cfg.getConfigurationSection("redemarrage");
+        if (r == null) {
+            warn.accept("config.yml : « redemarrage » doit être une section (fin, annonces, son, textes) — valeurs par"
+                    + " défaut utilisées");
+            return;
+        }
+        if (r.isSet("fin")) {
+            Object v = r.get("fin");
+            String t = v instanceof String s ? s.strip().toLowerCase(java.util.Locale.ROOT).replace("é", "e") : "";
+            if (!t.equals("arret") && !t.equals("redemarrage") && !t.equals("redemarrer") && !t.equals("relance")) {
+                warn.accept("config.yml : « redemarrage.fin » = « " + v + " » : choisis « arret » ou « redemarrage » —"
+                        + " « arret » utilisé");
+            }
+        }
+        if (r.isSet("annonces")) {
+            if (!r.isList("annonces")) {
+                warn.accept("config.yml : « redemarrage.annonces » doit être une liste, par exemple [10m, 5m, 1m, 10s] —"
+                        + " annonces par défaut utilisées");
+            } else {
+                fr.leqg.core.admin.RestartTime.parseSteps(r.getList("annonces"), warn);
+            }
+        }
+        if (r.isSet("son") && !(r.get("son") instanceof Boolean)) {
+            warn.accept("config.yml : « redemarrage.son » doit être true ou false — true utilisé");
+        }
+        ConfigurationSection textes = r.getConfigurationSection("textes");
+        if (textes != null) {
+            for (String key : textes.getKeys(false)) {
+                if (!(textes.get(key) instanceof String)) {
+                    warn.accept("config.yml : « redemarrage.textes." + key + " » doit être un texte (entre guillemets) —"
+                            + " texte par défaut utilisé");
+                }
+            }
+        }
     }
 
     private static void checkString(ConfigurationSection cfg, String key, Consumer<String> warn) {

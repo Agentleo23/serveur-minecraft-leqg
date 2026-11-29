@@ -31,7 +31,9 @@ final class PublishedConfigs {
             Map.entry("config.yml", Set.of(
                     "82b90db7f015e488c1f5955523df11245d5dd08b48df38921d7cc6dc6f692cea", // 9902e76
                     "850a5c18343e4f2c9fcdd6724a63d40c6a65e6edd28f7ed7df2a295e0a4618eb", // b27d84b
-                    "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed" // 30462ac
+                    "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed", // 30462ac
+                    // la 2.1.0 ajoute la section « redemarrage » (redémarrage programmé)
+                    "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d" // aef9b1f (2.0.0), 4112350 (2.0.1)
             )),
             // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
             Map.entry("survie.yml", Set.of(
