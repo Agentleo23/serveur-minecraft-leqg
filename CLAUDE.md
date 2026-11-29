@@ -202,6 +202,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (nuit) — **2.2.1 publiée** : vrais sons de talkie-walkie CC0 (Freesound : LukaCafuka 760245,
+  SEF7 701314 et 701326 ; provenance dans `plugin/src/main/resources/sons/PROVENANCE.txt`, refaits par
+  `tools/ressources/sons_radio.py --verifier`), style « clic » par défaut (ou « bip »), volume 0.18 = 15 dB sous une
+  voix ; grésillement coupé ; clics de l'émetteur à 0.06. Contre-vérifiée (`leqg20/son-radio-r`), mise à jour
+  2.2.0 → 2.2.1 rejouée (voix.yml remplacé, « Tout est en ordre ✔ »). Pas d'écoute possible sur le banc : demander
+  l'avis du propriétaire (début et fin du style « clic » se ressemblent ; `fin: bip` possible).
 - **29/11/2026** (nuit) — Le propriétaire veut **BedWars et Build Battle en priorité**, écrits par nous, avec
   de **belles cartes sur le thème du QG** (« prends du temps »). Numérotation : **2.3.0 = BedWars + Build Battle**,
   2.4.0 = TNT Run, Block Party, Parkour (début mis de côté, non testé : branche locale `leqg19/jeux`, commit
