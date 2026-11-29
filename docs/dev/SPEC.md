@@ -341,6 +341,19 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
     (chute, dégâts, blocs) entre deux manches ; `Partie.nouvelleManche(gelMs)` remet en jeu chaque joueur encore là
     (`Participant.ranimer`, jamais un joueur parti), le pose à son point de départ, inventaire vidé, immobile pendant
     `gelMs` (même garde que l'attente du départ).
+  - **Qui une partie peut toucher** (`Presence`, pur et testé ; réparation du 29/11/2026) : une partie et son jeu ne
+    vident un inventaire, ne changent un mode de jeu, n'éliminent, ne donnent un objet ou ne téléportent **que** les
+    joueurs pour qui `Partie.dansLArene(p)` est vrai : connecté, dans le monde de cette arène, aux mini-jeux, marqué
+    (coffre de survie en cours), pas en quarantaine, pas en plein passage. `entrer` exige le salon, téléporte
+    **d'abord** puis remet à zéro dans l'arène ; la boucle (attente et jeu) compte comme un abandon tout participant
+    qui n'est plus là, sans le toucher ; `eliminer`, `nouvelleManche`, `regarder`, les spectateurs gardés dans
+    l'arène, `joueursDansLArene` (titres, messages, tableau, retour au salon) et les objets du Spleef suivent la même
+    règle ; `MiniJeuxModule.auSalon` refuse un joueur qui n'est pas aux mini-jeux avec son coffre ; une arène encore
+    occupée à la fin (joueur en plein retour) est supprimée un peu plus tard (essais tous les 10 ticks). Un joueur
+    appartient à une partie tant qu'il y est en jeu, éliminé ou spectateur (`Presence.actif`), **jamais** une fois
+    parti : `partieDe` ne rend plus une partie quittée, et `/survie`, `/qg quitter`, la déconnexion et la quarantaine
+    le font quitter **toutes** les parties où il est encore (`quitterLesParties`). Un éliminé ou un spectateur vole
+    (`remettreAZero` laisse le vol en spectateur).
 - `jeux/spleef/` : le **Spleef** (2.2.0). `DessinSpleef` (pur : tour ronde de verre, 1 à 4 étages de neige tous les 8
   blocs, filet de verre 8 blocs sous l'étage du bas, élimination 4 blocs sous lui, blocs `LIGHT` invisibles à
   mi-hauteur sous chaque étage, rayon 9/11/13/15 selon les joueurs, couleur du verre tirée de la graine), `Spleef`

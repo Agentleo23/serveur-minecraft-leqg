@@ -120,8 +120,8 @@ final class GardeEspaces implements Listener {
         }
         event.setCancelled(true);
         compter("téléportation");
-        plugin.getLogger().warning("Téléportation de " + p.getName() + " refusée (" + event.getCause() + ", de "
-                + from.texte() + " vers " + dest.texte() + ") : elle passerait d'un espace à l'autre sans le coffre de survie.");
+        plugin.getLogger().warning("Téléportation de " + p.getName() + " refusée (" + event.getCause() + ", "
+                + from.texteDe() + " vers " + dest.texte() + ") : elle passerait d'un espace à l'autre sans le coffre de survie.");
         plugin.msg().send(p, "<red>Téléportation refusée</red> <gray>: elle te ferait passer " + (dest == Espace.MINIJEUX
                 ? "aux mini-jeux" : "en survie") + " sans tes affaires. Utilise <white>" + (dest == Espace.MINIJEUX
                 ? "/minijeux" : "/survie") + "</white>.</gray>");

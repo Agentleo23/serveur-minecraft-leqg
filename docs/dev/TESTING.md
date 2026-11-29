@@ -724,6 +724,24 @@ on fait un relevé (`mjtest etat`) **puis** une copie NBT ; au retour, les deux 
 - **S6** réglages changés à chaud (`leqg reload` : une manche de 30 s) et un joueur du salon qui regarde (`/qg
   regarder`) : au temps, « temps écoulé : Temps2 et Temps1 gagnent la manche 1 sur 1. », « Égalité entre … ! », une
   victoire chacun ; le spectateur voit la fin (sans bilan) et revient au salon ; survie identique.
+- **S7** deux parties en même temps (réparation du 29/11/2026) : Deux1 joue la partie 1, la quitte (`/qg quitter`,
+  « Te revoilà au salon. »), entre dans la partie 2 avec Deux4 et Deux5, puis tape `/survie` pendant son compte à
+  rebours ; la partie 2 démarre à deux (« 2 joueurs en vie sur 3 ») : la survie de Deux1 est identique (relevé et
+  copie NBT) juste après son retour, après le départ de la partie 2, sous y 60 en survie (une « mine » creusée sous la
+  dalle du banc : il reste en survie, ni pelle ni vol) et pendant la manche 2 de la partie 2 (Deux4 creuse jusqu'en
+  bas, Deux5 gagne la manche 1, nouvelles pelles) ; la partie 2 ne l'annonce jamais ; les deux parties arrêtées, les
+  autres retrouvent leur survie, arènes supprimées, aucun « n'est pas aux mini-jeux avec son coffre » dans la console.
+- **S8** la même chose par une **déconnexion** pendant le compte à rebours de la partie 2, puis la reconnexion (« Te
+  revoilà en survie »).
+- **S9** vol des spectateurs : en jeu, personne ne vole ; Vol3 creuse jusqu'en bas : `abilities.mayfly` et
+  `abilities.flying` à `1b`, il reste au-dessus du filet ; Vol5 vient regarder (`/qg regarder`) : il vole aussi ; Vol3
+  envoie le paquet du menu des spectateurs vers Vol4, resté en survie : il reste dans l'arène, et la console dit
+  « Téléportation de Vol3 refusée (SPECTATE, des mini-jeux vers la survie) » ; `/qg quitter` : au salon, aventure,
+  sans vol ; survie identique.
+
+S7, S8 et S9 ont été lancés aussi sur le plugin **d'avant** la réparation (`ce24a6f`) : 12 échecs (l'inventaire de
+survie de Deux1 remplacé par la pelle de Spleef au départ de la partie 2, Deux1 spectateur en survie sous y 60, « Deux1
+est tombé tout en bas » annoncé, le spectateur sans vol, « de les mini-jeux ») ; tout passe sur le plugin réparé.
 
 Pièges vus en construisant le Spleef :
 - une boule de neige dont le bloc touché est cassé **pendant** `ProjectileHitEvent` continue sa course et casse les
@@ -737,12 +755,24 @@ Pièges vus en construisant le Spleef :
 - `leqg save` écrit `data.yml` en arrière-plan : attendre un peu avant de le relire ;
 - B12 compte « 50 créées, 50 supprimées » depuis le démarrage : à lancer sur un serveur qui vient de démarrer (dans
   `tout`, B7 à B11 le redémarrent juste avant).
+- un joueur peut être **inscrit dans deux parties** (il a quitté la première, il est dans la deuxième) : chercher « sa »
+  partie en prenant la première qui le contient rendait celle qu'il avait quittée (S7, S8). Une partie ne touche un
+  joueur que s'il est vraiment dans son arène (`Partie.dansLArene`) et le quitter les quitte toutes ;
+- `remettreAZero(SPECTATOR)` coupait le vol que Minecraft donne aux spectateurs : ils tombaient à travers l'arène (S9) ;
+- `data get entity <joueur> abilities` est abrégé par RCON (« mayfly:... ») : lire `abilities.mayfly` et
+  `abilities.flying` à part ;
+- S7 et S8 comparent la survie une minute après le retour (et les autres joueurs après deux minutes aux mini-jeux) :
+  les effets s'écoulent en survie et `warden_spawn_tracker.ticks_since_last_warning` avance aussi aux mini-jeux,
+  d'où une marge de 2400 ticks pour ces durées (le reste est comparé exactement).
 
 Tests JUnit : `SpleefTest` (étages pleins et seuls cassables, tour fermée sans rebord, filet sous la hauteur
 d'élimination, rien qui fasse mal, lumières sous chaque étage seulement, taille et couleur, points de départ sur la
 neige face au centre, manches finies, gagnants de manche et égalités, partie jouée, règles, registre, textes),
 `MancheEtRangsTest` (rang partagé, retour en jeu, minimum d'une partie lancée par l'admin, phrase de fin),
-`MondesEtReglagesTest` (`jeux.spleef` du fichier livré et valeurs abîmées).
+`MondesEtReglagesTest` (`jeux.spleef` du fichier livré et valeurs abîmées), `PresenceTest` (qui une partie peut
+toucher : les 64 combinaisons ; deux parties, il quitte la première, rejoint la deuxième puis rentre en survie : plus
+aucune partie ne le compte ; une partie nettoyée ne compte jamais), `EspacesTest` (« de la survie », « des
+mini-jeux »).
 
 Vérifié le 29/11/2026 avec le plugin 2.2.0 et le Spleef (Paper 26.3 build 264, Simple Voice Chat 2.6.27, GravesX
 2026.4.9.3), sur un serveur **neuf** et en une seule série : les scénarios de la fondation `minijeux-banc.js tout`
@@ -774,6 +804,18 @@ Vérifié le 29/11/2026 avec le plugin 2.2.0 et le Spleef (Paper 26.3 build 264,
   0 → tirée au sort, la graine d'enchantement d'un joueur qui n'a jamais enchanté, retirée par Minecraft à sa
   reconnexion après le redémarrage (avant tout départ aux mini-jeux).
 Captures `s00-*.png` à `s22-*.png` dans le dossier de travail du banc.
+
+Revérifié le 29/11/2026 après la réparation des deux parties en même temps (branche `leqg18/minijeux-r`), sur un
+serveur **neuf** et en une seule série : `minijeux-banc.js tout` (B1 à B12, avec `kill -9` et les 9 arrêts brutaux
+injectés de B8 : 119/119 ; B12 : LEQG à 1,8 % du thread principal, TPS 19,9, 50 arènes créées et supprimées,
+mémoire 657 → 802 Mo), puis `spleef-banc.js tout` (S1 à S9 : 217/217). Console sans « n'est plus dans l'arène » ni
+« n'est pas aux mini-jeux avec son coffre ».
+- **Vrai client** (`lang:fr_fr`, Xvfb, quatre bots) : il joue la partie 1, la quitte, entre dans la partie 2 et tape
+  `/survie` pendant son compte à rebours : la partie 2 démarre sans lui, son inventaire de survie (épée de Léo,
+  boîte de Shulker, diamants, pommes dorées…), ses effets et ses 37 niveaux sont là (copie NBT identique, 0
+  différence), puis à la « mine » (y 30) il reste en survie, affaires intactes ; éliminé dans une partie 3, il
+  plane au-dessus de la tour (y 94,0 pendant 10 s, `mayfly` et `flying` à `1b`) avec « LEQGTest est tombé tout en
+  bas. 2 joueurs en vie. » ; au salon : aventure, sans vol ; retour en survie. Captures `m01-*.png` à `m10-*.png`.
 
 ## Ce qu'on ne peut pas tester ici
 

@@ -15,6 +15,7 @@ import fr.leqg.minijeux.jeu.Cadre;
 import fr.leqg.minijeux.jeu.Classement;
 import fr.leqg.minijeux.jeu.FileAttente;
 import fr.leqg.minijeux.jeu.Partie;
+import fr.leqg.minijeux.jeu.Presence;
 import fr.leqg.minijeux.jeu.RegistreJeux;
 import fr.leqg.minijeux.jeu.Tableau;
 import fr.leqg.minijeux.jeu.TypeDeJeu;
@@ -406,11 +407,19 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         }
     }
 
-    /** Remet un joueur au salon (après une partie, /qg quitter…). */
+    /**
+     * Remet un joueur au salon (après une partie, /qg quitter…). Seulement un joueur aux mini-jeux avec son coffre de
+     * survie : un joueur en survie (ou sans coffre) n'est jamais touché.
+     */
     @Override
     public void auSalon(Player p) {
         Location at = salon.arrivee();
         if (at == null) {
+            return;
+        }
+        if (Espaces.of(p) != Espace.MINIJEUX || !EspaceService.marque(p) || EspaceService.enQuarantaine(p)) {
+            plugin.getLogger().warning("[minijeux] " + p.getName() + " n'est pas aux mini-jeux avec son coffre de survie :"
+                    + " il n'est pas remis au salon (rien n'est touché).");
             return;
         }
         p.closeInventory();
@@ -473,9 +482,20 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.msg().send(p, "<gray>Tu n'es dans aucune partie. Pour rentrer en survie : <white>/survie</white>.</gray>");
             return;
         }
-        partie.quitter(p);
+        quitterLesParties(p);
         auSalon(p);
         plugin.msg().send(p, "<gray>Te revoilà au salon.</gray>");
+    }
+
+    /**
+     * Le joueur quitte toutes les parties dont il fait encore partie (abandon, ou fin de spectateur) : après, aucune
+     * partie ne le touche plus. Toutes, et pas seulement la première : il a pu en quitter une puis en rejoindre une
+     * autre.
+     */
+    void quitterLesParties(Player p) {
+        for (Partie x : Presence.partiesDe(parties, p.getUniqueId())) {
+            x.quitter(p);
+        }
     }
 
     /** Rejoindre ou quitter la file d'un jeu. */
@@ -486,6 +506,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         }
         if (!t.visible() && !p.hasPermission("leqg.admin")) {
             plugin.msg().send(p, "<red>Ce jeu n'est pas ouvert.</red>");
+            return;
+        }
+        if (partieDe(p.getUniqueId()) != null) {
+            plugin.msg().send(p, "<yellow>Ta partie se prépare</yellow> <gray>: patiente un instant.</gray>");
             return;
         }
         FileAttente f = files.get(t.id());
@@ -509,6 +533,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.msg().send(p, "<yellow>Reviens d'abord au salon.</yellow>");
             return;
         }
+        if (partieDe(p.getUniqueId()) != null) {
+            plugin.msg().send(p, "<yellow>Ta partie se prépare</yellow> <gray>: patiente un instant.</gray>");
+            return;
+        }
         files.values().forEach(x -> x.retirer(p.getUniqueId()));
         if (!partie.regarder(p)) {
             plugin.msg().send(p, "<gray>Cette partie ne se regarde pas.</gray>");
@@ -524,10 +552,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     void oublier(Player p) {
         UUID id = p.getUniqueId();
         files.values().forEach(f -> f.retirer(id));
-        Partie partie = partieDe(id);
-        if (partie != null) {
-            partie.quitter(p);
-        }
+        quitterLesParties(p);
         tableau.oublier(id);
     }
 
@@ -581,10 +606,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     public void quitte(Player player) {
         UUID id = player.getUniqueId();
         files.values().forEach(f -> f.retirer(id));
-        Partie partie = partieDe(id);
-        if (partie != null) {
-            partie.quitter(player);
-        }
+        quitterLesParties(player);
         player.closeInventory();
         tableau.retirer(player);
         player.resetPlayerTime();
@@ -779,13 +801,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         return List.copyOf(registreContenu.values());
     }
 
+    /** La partie dont ce joueur fait encore partie (en jeu, éliminé ou spectateur) ; jamais une partie qu'il a quittée. */
     @Nullable Partie partieDe(UUID id) {
-        for (Partie p : parties) {
-            if (p.contient(id) && !p.nettoyee()) {
-                return p;
-            }
-        }
-        return null;
+        return Presence.partieDe(parties, id);
     }
 
     @Nullable Partie partieDuMonde(World w) {

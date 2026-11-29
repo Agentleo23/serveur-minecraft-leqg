@@ -14,6 +14,12 @@
 //      supprimée et chacun retrouve sa survie à la connexion
 //   S6 réglages changés à chaud (une manche de 30 s) : au temps, les deux encore debout gagnent ensemble (égalité,
 //      une victoire chacun) ; un joueur du salon regarde (/qg regarder), voit la fin et revient au salon
+//   S7 deux parties en même temps : un joueur quitte la partie 1 (/qg quitter), entre dans la partie 2 et rentre en
+//      survie (/survie) pendant son compte à rebours ; la partie 2 démarre sans lui : survie identique au départ de
+//      la partie 2, sous y 60 en survie (pas spectateur), et à la manche 2 ; jamais annoncé ; arènes supprimées
+//   S8 la même chose par une déconnexion pendant le compte à rebours, puis la reconnexion
+//   S9 un éliminé et un joueur venu regarder volent (spectateurs), restent au-dessus du filet ; le menu des
+//      spectateurs vers un joueur en survie est refusé (« des mini-jeux vers la survie ») ; plus de vol au salon
 // Usage : node spleef-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <S1 S2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -191,10 +197,14 @@ async function preparer (names, riche = []) {
   for (const n of names) avant[n] = { etat: etat(n, `${n}-avant`), nbt: nbt(n, `${n}-avant`) };
   return { bots, avant };
 }
-function comparerSurvie (n, avant, label, marge = 1200) {
+/**
+ * @param margeNbt écart permis (ticks) des durées qui avancent toutes seules dans la copie NBT (effets, avertissement
+ *                 du Warden…) : plus grand quand le joueur a passé du temps en survie depuis son retour (S7, S8)
+ */
+function comparerSurvie (n, avant, label, marge = 1200, margeNbt = 600) {
   const d1 = etatDiff(avant.etat, etat(n, `${n}-${label}`), { margin: marge });
   check(d1.length === 0, `${label} ${n} : relevé de survie identique`, d1.join(' | '));
-  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`));
+  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`), [], margeNbt);
   check(d2.length === 0, `${label} ${n} : copie NBT de survie identique`, d2.join(' | '));
   check(!hasItem(n, 'minecraft:diamond_shovel') && !hasItem(n, 'minecraft:snowball'),
     `${label} ${n} : ni pelle ni boule de neige en survie`);
@@ -467,6 +477,147 @@ S.S6 = async () => {
     fs.writeFileSync(cfg, orig);
     rcon('leqg reload');
   }
+};
+
+/** Le joueur descend en survie sous la hauteur d'élimination du Spleef (y 60) : il doit rester en survie. */
+async function descendreALaMine (n, x, z) {
+  rcon(`execute in minecraft:overworld run fill ${x - 2} 39 ${z - 2} ${x + 2} 39 ${z + 2} minecraft:stone`,
+    `execute in minecraft:overworld run fill ${x - 2} 40 ${z - 2} ${x + 2} 42 ${z + 2} minecraft:air`,
+    `execute in minecraft:overworld run tp ${n} ${x + 0.5} 40 ${z + 0.5}`);
+  await sleep(3000);
+}
+/** Remet le joueur exactement où il était dans son relevé « avant » (pour comparer toute sa survie ensuite). */
+async function remettreEnPlace (n, avant) {
+  const e = avant.etat;
+  rcon(`execute in ${e.monde} run tp ${n} ${e.x} ${e.y} ${e.z} ${e.yaw} ${e.pitch}`);
+  await sleep(1500);
+}
+/** « peut voler 1b, vole 1b » (RCON abrège la réponse entière : chaque champ à part). */
+const abilities = (n) => ['mayfly', 'flying'].map((k) => `${k} ${(rcon(`data get entity ${n} abilities.${k}`).match(/: (\d+b)\s*$/m) || [])[1]}`).join(', ');
+const vole = (n) => abilities(n) === 'mayfly 1b, flying 1b';
+
+/**
+ * Deux parties en même temps (réparation P1) : le joueur quitte la partie 1 (/qg quitter), entre dans une partie 2,
+ * puis la quitte pendant son compte à rebours (/survie, ou déconnexion). La partie 2 démarre sans lui et ne le touche
+ * plus jamais : ni pelle, ni inventaire vidé, ni élimination quand il descend sous y 60 en survie, ni manche suivante.
+ */
+async function deuxParties (tag, names, partir) {
+  const { bots, avant } = await preparer(names, [names[0]]);
+  let [a, b, c, d, e] = bots;
+  const [A, B, C, D, E] = names;
+  for (const x of bots) await depart(x);
+  const g1 = await lancer([a, b, c]);
+  check(/^leqg:partie_spleef_\d+$/.test(g1 || '') && [A, B, C].every((n) => dim(n) === g1), `${tag} partie 1 : ${A}, ${B} et ${C} dans l'arène`, g1);
+  await sleep(1500);
+  const tq = a.inbox.length;
+  a.chat('/qg quitter');
+  check(await waitFor(() => dim(A) === 'leqg:minijeux', 6000, 250), `${tag} ${A} quitte la partie 1 pour le salon (elle continue)`);
+  check(await saidSoon(a, /Te revoilà au salon/, tq), `${tag} « Te revoilà au salon. »`, a.inbox.slice(tq).join(' | '));
+  await sleep(800);
+  const g2 = await lancer([a, d, e]);
+  check(g2 && g2 !== g1 && [A, D, E].every((n) => dim(n) === g2), `${tag} partie 2 : ${A}, ${D} et ${E} dans une autre arène`, `${g1} ${g2}`);
+  console.log(rcon('leqg minijeux info').trim());
+  await sleep(1500);
+  check(!hasItem(D, 'minecraft:diamond_shovel'), `${tag} partie 2 : encore le compte à rebours`);
+  // il quitte la partie 2 pendant son compte à rebours
+  a = await partir(a);
+  check(dim(A) === 'minecraft:overworld' && mode(A) === 0, `${tag} ${A} en survie`, `${dim(A)} ${mode(A)}`);
+  comparerSurvie(A, avant[A], `${tag}-retour`);
+  // la partie 2 démarre sans lui : sa survie n'est pas touchée
+  const t2 = d.inbox.length;
+  check(await attendrePelle([D, E]), `${tag} la partie 2 démarre (une pelle pour ${D} et ${E})`);
+  check(await saidSoon(d, /Spleef : manche 1 sur 3/, t2), `${tag} partie 2 à deux (${A} n'y est plus)`, d.inbox.slice(t2).join(' | '));
+  await sleep(1500);
+  comparerSurvie(A, avant[A], `${tag}-depart-p2`);
+  const info = rcon('leqg minijeux info');
+  check(new RegExp(`${g2.split('_').slice(-2).join('_')} \\(Spleef\\) : en cours, 2 joueurs en vie sur 3`).test(info), `${tag} partie 2 : 2 joueurs en vie sur 3`, info.trim());
+  // sous y 60 en survie (la hauteur d'élimination du Spleef) : toujours en survie, rien de changé
+  await descendreALaMine(A, 311, 317); // sous la dalle du banc (zone déjà chargée)
+  check(mode(A) === 0 && dim(A) === 'minecraft:overworld', `${tag} ${A} sous y 60 en survie : toujours en survie (pas spectateur)`, `mode ${mode(A)}`);
+  check(!hasItem(A, 'minecraft:diamond_shovel') && !vole(A), `${tag} ${A} à la mine : ni pelle ni vol`);
+  // la manche 1 de la partie 2 se finit, la manche 2 commence (nouvelles pelles) : toujours rien pour lui
+  const t3 = d.inbox.length;
+  await creuserJusquEnBas(bots[3]);
+  check(await waitFor(() => said(d, new RegExp(`${E} gagne la manche 1 sur 3`), t3), 8000, 300), `${tag} partie 2 : ${E} gagne la manche 1`, d.inbox.slice(t3).join(' | '));
+  check(await attendrePelle([D, E], 15000), `${tag} partie 2 : manche 2 (nouvelles pelles)`);
+  await sleep(1000);
+  check(mode(A) === 0 && dim(A) === 'minecraft:overworld', `${tag} manche 2 de la partie 2 : ${A} toujours en survie`, `${dim(A)} ${mode(A)}`);
+  await remettreEnPlace(A, avant[A]);
+  comparerSurvie(A, avant[A], `${tag}-manche2`, 2400, 2400); // revenu en survie depuis une minute : ses effets s'écoulent
+  check(![d, e].some((x) => said(x, new RegExp(`${A} (est tombé|abandonne)`), t2)), `${tag} la partie 2 n'annonce jamais ${A}`);
+  // fin : les deux parties arrêtées, tout le monde en survie, états identiques
+  rcon('leqg minijeux arreter tout');
+  await waitFor(() => [B, C, D, E].every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+  check([B, C, D, E].every((n) => dim(n) === 'leqg:minijeux'), `${tag} parties arrêtées : les autres au salon`);
+  for (const x of [b, c, d, e]) await retour(x);
+  for (const n of [B, C, D, E]) comparerSurvie(n, avant[n], tag, 2400, 2400); // deux minutes aux mini-jeux
+  await sleep(3000);
+  check(arenaDirs().length === 0, `${tag} les deux arènes supprimées`, arenaDirs().join(', '));
+  check(!/n'est pas aux mini-jeux avec son coffre/.test(logText()), `${tag} aucune tentative de remettre au salon un joueur de la survie`);
+  check(pending().length === 0, `${tag} plus aucun coffre en cours`);
+  for (const x of [a, b, c, d, e]) await quit(x);
+}
+
+S.S7 = async () => {
+  await deuxParties('S7', ['Deux1', 'Deux2', 'Deux3', 'Deux4', 'Deux5'], async (a) => {
+    check(await retour(a), 'S7 /survie pendant le compte à rebours de la partie 2');
+    return a;
+  });
+};
+
+S.S8 = async () => {
+  await deuxParties('S8', ['Coupe1', 'Coupe2', 'Coupe3', 'Coupe4', 'Coupe5'], async (a) => {
+    await quit(a);
+    await sleep(1500);
+    const again = await join('Coupe1');
+    await sleep(1500);
+    check(await saidSoon(again, /Te revoilà en survie/), 'S8 déconnexion pendant le compte à rebours, reconnexion : « Te revoilà en survie »',
+      again.inbox.join(' | '));
+    return again;
+  });
+};
+
+S.S9 = async () => {
+  // réparations P2 et P3 : un éliminé et un joueur venu regarder volent (ils ne tombent pas à travers l'arène) ; un
+  // spectateur qui essaie de se téléporter vers un joueur en survie (menu des spectateurs) est refusé, en bon français
+  const names = ['Vol1', 'Vol2', 'Vol3'];
+  const { bots, avant } = await preparer(names);
+  const s = await join('Vol4');
+  await settle('Vol4', 300);
+  const v = await join('Vol5');
+  await settle('Vol5', 300);
+  for (const x of [...bots, v]) await depart(x);
+  const arena = await lancer(bots);
+  check(await attendrePelle(names), 'S9 partie lancée');
+  check(!vole('Vol1') && !vole('Vol3'), 'S9 en jeu : personne ne vole', abilities('Vol3').trim());
+  check(await creuserJusquEnBas(bots[2]), 'S9 Vol3 tombé tout en bas : spectateur');
+  await sleep(800);
+  check(vole('Vol3'), 'S9 l\'éliminé vole (spectateur)', abilities('Vol3').trim());
+  const ys = [];
+  for (let i = 0; i < 6; i++) { const p = pos('Vol3'); ys.push(p ? p.y : NaN); await sleep(500); }
+  check(ys.every((y) => y > 56), 'S9 l\'éliminé reste dans l\'arène, au-dessus du filet', ys.map((y) => y.toFixed(1)).join(' '));
+  v.chat('/qg regarder');
+  await waitFor(() => dim('Vol5') === arena && mode('Vol5') === 3, 6000, 250);
+  check(dim('Vol5') === arena && vole('Vol5'), 'S9 /qg regarder : le spectateur du salon vole', abilities('Vol5').trim());
+  // le menu des spectateurs vers un joueur en survie : refusé (« des mini-jeux vers la survie »)
+  const t0 = logText().length;
+  const target = s.player && s.player.uuid ? s.player.uuid : s._client.uuid;
+  bots[2]._client.write('spectate', { target });
+  await sleep(2500);
+  const lg = logText().slice(t0);
+  check(dim('Vol3') === arena, 'S9 spectateur → joueur en survie : il reste dans l\'arène', dim('Vol3'));
+  check(/Téléportation de Vol3 refusée \(SPECTATE, des mini-jeux vers la survie\)/.test(lg) && !/de les mini-jeux/.test(lg),
+    'S9 console : « … refusée (SPECTATE, des mini-jeux vers la survie) »', (lg.match(/.*Vol3.*/g) || []).join(' || ').slice(0, 300));
+  // retour au salon : plus de vol
+  bots[2].chat('/qg quitter');
+  await waitFor(() => dim('Vol3') === 'leqg:minijeux', 6000, 250);
+  check(dim('Vol3') === 'leqg:minijeux' && mode('Vol3') === 2 && !vole('Vol3'), 'S9 /qg quitter : au salon, en aventure, sans vol', abilities('Vol3').trim());
+  rcon('leqg minijeux arreter tout');
+  await waitFor(() => [...names, 'Vol5'].every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+  for (const x of [...bots, v]) await retour(x);
+  for (const n of names) comparerSurvie(n, avant[n], 'S9');
+  check(mode('Vol5') === 0 && !vole('Vol5'), 'S9 le spectateur rentré en survie : en survie, sans vol', `${mode('Vol5')} ${abilities('Vol5').trim()}`);
+  for (const x of [...bots, s, v]) await quit(x);
 };
 
 (async () => {

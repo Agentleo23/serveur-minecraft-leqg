@@ -19,9 +19,19 @@ spécification suivie).
   entre deux manches, arène jetable supprimée à la fin. Le cadre a gagné les **manches** (`entracte`,
   `nouvelleManche`), le **rang partagé** des joueurs tombés ensemble, le **minimum d'une partie lancée par l'admin**,
   les **projectiles** transmis aux jeux, le **bilan** de fin et la ligne du temps propres au jeu. Banc : `TESTING.md`,
-  « Le Spleef » (S1 à S6) ; vrai client vérifié.
-- **À faire pour publier la 2.2.0** : reconstruire et publier le pack (`scripts/build-pack.sh`). Le propriétaire
-  installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt` (guide Minestrator § 14), rien d'autre.
+  « Le Spleef » (S1 à S9) ; vrai client vérifié.
+- **Réparé ensuite** (branche `leqg18/minijeux-r`, contre-vérification du Spleef) : avec **deux parties en même
+  temps**, un joueur qui quittait la partie 1 puis rentrait en survie (ou se déconnectait) pendant le compte à rebours
+  de la partie 2 restait compté dans la partie 2 : au départ, elle **vidait son inventaire de survie** pour lui donner
+  la pelle, puis le rendait spectateur (et le faisait mourir dans le vide) quand il descendait sous y 60 en survie.
+  Désormais un joueur quitte **toutes** les parties où il est encore, et une partie ne touche **jamais** un joueur qui
+  n'est pas vraiment dans son arène (`Presence`, `Partie.dansLArene` : `SPEC.md` § 7). Aussi : les éliminés et les
+  spectateurs volent (ils tombaient à travers l'arène et se faisaient remonter toutes les 3 s), et la console dit
+  « des mini-jeux vers la survie » (et non « de les mini-jeux »). Banc S7 (deux parties, `/survie`), S8 (deux parties,
+  déconnexion), S9 (vol des spectateurs, téléportation refusée).
+- **À faire pour publier la 2.2.0** : reconstruire et publier le pack (`scripts/build-pack.sh`) depuis la branche
+  réparée `leqg18/minijeux-r`. Le propriétaire installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt`
+  (guide Minestrator § 14), rien d'autre.
 - Écarts avec `architecture.md` (choix faits en construisant) : le départ se téléporte au salon de façon
   **synchrone** (le salon est toujours chargé : tout le départ tient en un tick) ; le retour charge le chunk d'arrivée
   en arrière-plan puis fait tout le reste en un tick ; une recherche du point de retour sûr **à côté** (4 blocs autour,
@@ -84,8 +94,8 @@ Livraisons successives, chacune une simple mise à jour de `LEQG.jar`, la survie
 1. **2.2.0** : la fondation (coffre, passages, gardes, salon, cadre de jeu) **+ Spleef**, livrée seulement quand tous
    les scénarios de banc B1 à B12 passent (aller-retour complet comparé champ par champ, tentatives de fuite, morts,
    déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre abîmé, 6 joueurs en même
-   temps…) et ceux du Spleef S1 à S6. **Fait : fondation et Spleef construits et vérifiés ; reste à publier le
-   pack.**
+   temps…) et ceux du Spleef S1 à S9 (dont deux parties en même temps). **Fait : fondation et Spleef construits,
+   réparés et vérifiés (B1 à B12 : 119/119, S1 à S9 : 217/217, vrai client) ; reste à publier le pack.**
 2. **2.3.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
 3. **2.4.0** : Build Battle ;
 4. **2.5.0** : BedWars ;
@@ -104,13 +114,17 @@ seulement sur SpigotMC). Le rapport `recherche-plugins.md` détaille les deux vo
    manches (`Partie.entracte`, `Partie.nouvelleManche`), objets donnés par le jeu (marqués, retirés à chaque fin de
    manche), arène remise à neuf depuis son `Dessin` (`Generateur.dessin()`), projectiles (`evenement` reçoit les
    `ProjectileHitEvent` des joueurs en jeu ; retirer soi-même le projectile si on casse le bloc touché), bilan de
-   fin (`Jeu.bilan`), partie seule (`Resultat.sansGagnant`).
+   fin (`Jeu.bilan`), partie seule (`Resultat.sansGagnant`). **Règle d'or** : avant de toucher un joueur (inventaire,
+   mode de jeu, effets, téléportation, objet donné), le jeu vérifie `partie.dansLArene(p)` ; pour parler à tous,
+   `partie.joueursDansLArene()` (déjà filtré). Un participant d'une autre partie, rentré en survie ou en plein
+   passage n'est jamais touché.
 2. Ses réglages dans `minijeux.yml` (`jeux.<id>.…`) lus par `MiniJeuxSettings` (avec un test du fichier livré), et
    enregistrer l'empreinte de l'ancien `minijeux.yml` publié dans `PublishedConfigs` (copie dans
    `src/test/resources/publies/<version>/`).
 3. Tests JUnit de la carte (sol plein, points d'apparition dessus) et de la logique (gagnant, égalité), puis une partie
    scriptée avec des bots sur le banc (`tools/dev/bot/spleef-banc.js` : bots qui creusent par ViaVersion, copies NBT
-   avant et après, arrêt et plantage en pleine partie), puis un vrai client.
+   avant et après, arrêt et plantage en pleine partie, **deux parties en même temps** avec un joueur qui passe de
+   l'une à l'autre puis rentre en survie : S7, S8), puis un vrai client.
 
 ## Règles pour la suite
 - Ne copier **aucun code GPL** (Plugily, Despical, BattleArena…) dans LEQG : nos jeux sont écrits de zéro ; les plugins

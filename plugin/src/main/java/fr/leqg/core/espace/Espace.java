@@ -6,17 +6,24 @@ package fr.leqg.core.espace;
  * de survie ({@link Passage}).
  */
 public enum Espace {
-    SURVIE("la survie"),
-    MINIJEUX("les mini-jeux");
+    SURVIE("la survie", "de la survie"),
+    MINIJEUX("les mini-jeux", "des mini-jeux");
 
     private final String texte;
+    private final String texteDe;
 
-    Espace(String texte) {
+    Espace(String texte, String texteDe) {
         this.texte = texte;
+        this.texteDe = texteDe;
     }
 
     /** « la survie », « les mini-jeux » (pour les messages). */
     public String texte() {
         return texte;
+    }
+
+    /** Après « de » : « de la survie », « des mini-jeux » (jamais « de les mini-jeux »). */
+    public String texteDe() {
+        return texteDe;
     }
 }

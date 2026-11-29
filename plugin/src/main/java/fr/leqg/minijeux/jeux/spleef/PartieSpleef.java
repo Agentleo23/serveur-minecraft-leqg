@@ -260,7 +260,7 @@ final class PartieSpleef extends Jeu {
     @Override
     public void elimine(Participant p, @Nullable Player killer) {
         Player pl = Bukkit.getPlayer(p.id());
-        if (pl == null || p.statut() != Participant.Statut.ELIMINE || solo()) {
+        if (pl == null || p.statut() != Participant.Statut.ELIMINE || solo() || !partie.dansLArene(pl)) {
             return; // seul : le titre de fin suit tout de suite
         }
         partie.cadre().msg().title(pl, "<red>Éliminé !", "<gray>Regarde la fin de la manche", 0, 40, 10);
@@ -345,10 +345,11 @@ final class PartieSpleef extends Jeu {
         return n;
     }
 
+    /** Une pelle à chaque joueur en jeu, seulement s'il est bien dans l'arène (jamais un joueur rentré en survie). */
     private void donnerLesPelles() {
         for (Participant part : partie.participants()) {
             Player p = part.enVie() ? Bukkit.getPlayer(part.id()) : null;
-            if (p != null) {
+            if (p != null && partie.dansLArene(p)) {
                 p.getInventory().clear();
                 p.getInventory().setItem(0, pelle());
                 p.getInventory().setHeldItemSlot(0);
@@ -361,7 +362,7 @@ final class PartieSpleef extends Jeu {
     private void retirerLesObjets() {
         for (Participant part : partie.participants()) {
             Player p = part.statut() != Participant.Statut.PARTI ? Bukkit.getPlayer(part.id()) : null;
-            if (p != null && p.getWorld().getUID().equals(partie.world().getUID())) {
+            if (p != null && partie.dansLArene(p)) {
                 p.getInventory().clear();
                 p.setItemOnCursor(null);
             }

@@ -48,5 +48,12 @@ class EspacesTest {
     void textes() {
         assertEquals("la survie", Espace.SURVIE.texte());
         assertEquals("les mini-jeux", Espace.MINIJEUX.texte());
+        // après « de » : la forme contractée (« de les mini-jeux » n'est pas du français)
+        assertEquals("de la survie", Espace.SURVIE.texteDe());
+        assertEquals("des mini-jeux", Espace.MINIJEUX.texteDe());
+        for (Espace e : Espace.values()) {
+            assertTrue(e.texteDe().startsWith("de la ") || e.texteDe().startsWith("des ") || e.texteDe().startsWith("du "),
+                    e.texteDe());
+        }
     }
 }

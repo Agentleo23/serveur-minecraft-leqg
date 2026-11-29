@@ -175,7 +175,7 @@ final class EcouteurJeux implements Listener {
         Partie partie = m.partieDuMonde(p.getWorld());
         Participant part = partie == null ? null : partie.participant(p.getUniqueId());
         if (partie == null || part == null || !part.enVie() || partie.etat() != Cycle.Etat.EN_COURS
-                || partie.enEntracte() || !partie.type().regles().casser()) {
+                || partie.enEntracte() || !partie.type().regles().casser() || !partie.dansLArene(p)) {
             event.setCancelled(true);
             return;
         }
@@ -198,7 +198,7 @@ final class EcouteurJeux implements Listener {
         Partie partie = m.partieDuMonde(p.getWorld());
         Participant part = partie == null ? null : partie.participant(p.getUniqueId());
         if (partie == null || part == null || !part.enVie() || partie.etat() != Cycle.Etat.EN_COURS
-                || partie.enEntracte() || !partie.type().regles().poser()) {
+                || partie.enEntracte() || !partie.type().regles().poser() || !partie.dansLArene(p)) {
             event.setCancelled(true);
             return;
         }
@@ -216,7 +216,7 @@ final class EcouteurJeux implements Listener {
         Partie partie = m.partieDuMonde(pr.getWorld());
         Participant part = partie == null ? null : partie.participant(p.getUniqueId());
         if (partie == null || part == null || !part.enVie() || partie.etat() != Cycle.Etat.EN_COURS
-                || partie.enEntracte()) {
+                || partie.enEntracte() || !partie.dansLArene(p)) {
             return;
         }
         partie.jeu().evenement(p, event);
