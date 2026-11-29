@@ -1,0 +1,6 @@
+name: MiniJeuxTest
+version: '1.0'
+main: mjtest.MiniJeuxTest
+api-version: '26.3'
+depend: [ LEQG ]
+description: 'Plugin de TEST du banc des mini-jeux de LEQG (jamais en production)'

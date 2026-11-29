@@ -524,7 +524,9 @@ public final class VoiceModule implements Module {
             if (loc.getWorld() == null) {
                 continue;
             }
-            boolean spectator = p.getGameMode() == GameMode.SPECTATOR;
+            // aux mini-jeux, la radio ne marche pas (ni pour parler, ni pour écouter) : la survie et les mini-jeux ne
+            // se mélangent pas, même avec radio.inter-dimension
+            boolean spectator = p.getGameMode() == GameMode.SPECTATOR || fr.leqg.core.espace.Espaces.isMiniJeux(loc.getWorld());
             int transmit = 0;
             FrequencySet listening = FrequencySet.EMPTY;
             if (!spectator) {

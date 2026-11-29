@@ -91,7 +91,7 @@ class SousCommandesDesModulesTest {
     @Test
     void lesSousCommandesDuNoyauNeSontJamaisArretees() throws IOException {
         Set<String> core = declared(true).keySet();
-        assertEquals(Set.of("info", "save", "reload", "diag", "debug", "redemarrer", "menu"), core);
+        assertEquals(Set.of("info", "save", "reload", "diag", "debug", "redemarrer", "menu", "coffre"), core);
         for (String c : core) {
             assertFalse(AdminCommand.MODULE_SUBCOMMANDS.containsKey(c), c);
         }
@@ -113,7 +113,7 @@ class SousCommandesDesModulesTest {
         // mode sécurité : aucun module démarré, aucune de leurs sous-commandes enregistrée
         List<String> all = AdminCommand.stoppedSubcommands(id -> false, Set.of("info", "diag"));
         assertEquals(new TreeSet<>(AdminCommand.MODULE_SUBCOMMANDS.keySet()).stream().toList(), all);
-        assertEquals(List.of("chat", "voix"), all);
+        assertEquals(List.of("chat", "minijeux", "voix"), all);
         // tout a démarré : rien d'indisponible
         assertEquals(List.of(), AdminCommand.stoppedSubcommands(id -> true, AdminCommand.MODULE_SUBCOMMANDS.keySet()));
         // seul le module vocal a échoué
@@ -126,9 +126,13 @@ class SousCommandesDesModulesTest {
         Set<String> all = new TreeSet<>(declared(true).keySet());
         all.addAll(declared(false).keySet());
         for (String gone : List.of("reset", "lueurs", "cout", "victoire", "chapitre", "requete", "sanctuaire", "pnj",
-                "quete", "brume", "bypass", "coffre", "marchand", "evenement")) {
+                "quete", "brume", "bypass", "marchand", "evenement")) {
             assertFalse(all.contains(gone), gone);
             assertFalse(AdminCommand.MODULE_SUBCOMMANDS.containsKey(gone), gone);
         }
+        // « coffre » (les Coffres de Brume) est revenu pour autre chose : les coffres de survie des mini-jeux, dans le
+        // noyau (jamais arrêté, même en mode sécurité)
+        assertTrue(declared(true).containsKey("coffre"));
+        assertFalse(AdminCommand.MODULE_SUBCOMMANDS.containsKey("coffre"));
     }
 }

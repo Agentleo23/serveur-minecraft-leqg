@@ -1,0 +1,581 @@
+// Banc des mini-jeux (fondation 2.2.0) : scénarios B1 à B12 de docs/dev/minijeux/architecture.md § 18.
+//   B1 aller-retour complet (copie NBT et relevé indépendant identiques, coffre de l'Ender compris)
+//   B2 chaque refus de départ (chute, élytres, monture, bateau, laisse, perle en l'air, feu, dégâts récents, lit,
+//      bouger pendant la préparation) : message, rien de changé, aucun fichier
+//   B3 tentatives de fuite aux mini-jeux (coffre de l'Ender par RCON et par le bloc, ramassage, /radio donner,
+//      perle puis /survie, /tp et execute in d'un espace à l'autre, chat de proximité) : au retour, l'état est A
+//   B4 mort « pour de faux » dans le vide d'une arène, et vraie mort par /kill au salon : aucune tombe, inventaire
+//      gardé, réapparition aux mini-jeux, point de réapparition et morts de survie inchangés
+//   B5 progrès et statistiques : actions aux mini-jeux, fichiers advancements/stats identiques après le retour
+//   B6 déconnexion aux mini-jeux puis reconnexion : en survie au point de départ, état A
+//   B7 kill -9 aux mini-jeux avant toute sauvegarde (orphelin, état de la dernière sauvegarde, pas de doublon) et
+//      après une sauvegarde (rendu)
+//   B8 arrêt brutal (Runtime.halt) à CHAQUE étape du départ et du retour (MiniJeuxTest « halte »)
+//   B9 /stop avec des joueurs aux mini-jeux : tous rentrés, plus aucun coffre en cours
+//   B10 mode sécurité : un op avec un coffre en cours (rendu), un joueur (expulsé, coffre gardé, rendu après)
+//   B11 coffre abîmé : seconde copie utilisée ; les deux abîmées : quarantaine, puis /leqg coffre … liberer|rendre
+//   B12 6 joueurs partent et reviennent dans la même seconde pendant qu'un autre marche en survie ; 50 arènes
+//      créées et supprimées : aucun monde ni dossier ne reste
+// Usage : node minijeux-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <B1 B2 … | tout>
+// Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
+// (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
+const fs = require('fs');
+const path = require('path');
+const { execFileSync, spawnSync } = require('child_process');
+
+const PORT = process.argv[2] || '25681';
+const RCONP = process.argv[3] || '25781';
+const DIR = process.argv[4];
+const JAR = process.argv[5];
+const WANT = process.argv.slice(6);
+process.env.PORT = PORT;
+process.env.RCON = RCONP;
+const L = require('./bot-lib');
+const { sleep, waitFor } = L;
+/** check(condition, nom, détail) (l'ordre de social-lib ; bot-lib prend le nom d'abord). */
+const check = (cond, name, detail = '') => L.check(name, !!cond, detail);
+const TOOLS = path.join(__dirname, '..');
+const OUT = path.join(DIR, 'banc-minijeux');
+fs.mkdirSync(OUT, { recursive: true });
+
+const rcon = (...c) => { try { return L.rcon(...c); } catch (e) { return String(e.stdout || e.message); } };
+const COFFRES = path.join(DIR, 'plugins/LEQG/minijeux/coffres');
+const uuidOf = (name) => { const m = rcon(`data get entity ${name} UUID`).match(/\[I; (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/); if (!m) return null; const h = (n) => (Number(n) >>> 0).toString(16).padStart(8, '0'); const s = h(m[1]) + h(m[2]) + h(m[3]) + h(m[4]); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; };
+const pending = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
+const ls = (rel) => { const d = path.join(COFFRES, rel); return fs.existsSync(d) ? fs.readdirSync(d) : []; };
+const dim = (n) => { const m = rcon(`data get entity ${n} Dimension`).match(/"([a-z_:]+)"/); return m ? m[1] : null; };
+const nbt = (n, tag) => { const f = path.join(OUT, `${tag}.json`); execFileSync('python3', [path.join(TOOLS, 'minijeux-nbt.py'), 'dump', '--port', RCONP, '--dir', DIR, n, f]); return f; };
+const nbtDiff = (a, b, ignore = [], marge = 600) => {
+  const r = spawnSync('python3', [path.join(TOOLS, 'minijeux-nbt.py'), 'diff', a, b, '--ignore-defaut', '--tolerance', '1e-6', '--marge', String(marge), '--ignore', ...ignore], { encoding: 'utf8' });
+  return r.stdout.trim().split('\n').filter((l) => !/différence/.test(l));
+};
+const etat = (n, tag) => {
+  rcon(`mjtest etat ${n} ${tag}`);
+  const o = JSON.parse(fs.readFileSync(path.join(DIR, 'plugins/MiniJeuxTest', `${tag}.json`), 'utf8'));
+  o.__tag = tag; o.__joueur = n;
+  return o;
+};
+// les statistiques qui avancent à chaque tick : comparées avec une marge (le reste à l'identique)
+const TICKING = ['PLAY_ONE_MINUTE', 'TOTAL_WORLD_TIME', 'TIME_SINCE_REST', 'TIME_SINCE_DEATH'];
+function etatDiff (a, b, { margin = 400, pos = 0.001 } = {}) {
+  const out = [];
+  // les objets : comparés par le plugin de test (ItemStack.equals : l'ordre des composants ne compte pas)
+  if (a.__tag && b.__tag) {
+    const r = rcon(`mjtest comparer ${b.__joueur} ${a.__tag} ${b.__tag}`);
+    if (!/objets identiques/.test(r)) out.push(r.trim().split('\n').pop());
+  }
+  for (const k of Object.keys(a)) {
+    if (k === 'inventaire' || k === 'ender' || k.startsWith('__')) continue;
+    if (k === 'statistiques') {
+      for (const s of Object.keys(a.statistiques)) {
+        const x = a.statistiques[s]; const y = b.statistiques[s];
+        if (TICKING.includes(s)) { if (!(y >= x && y - x <= margin)) out.push(`${s} ${x} → ${y}`); } else if (x !== y) out.push(`${s} ${x} → ${y}`);
+      }
+    } else if (['x', 'y', 'z'].includes(k)) {
+      if (Math.abs(a[k] - b[k]) > pos) out.push(`${k} ${a[k]} → ${b[k]}`);
+    } else if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push(`${k} ${JSON.stringify(a[k]).slice(0, 120)} → ${JSON.stringify(b[k]).slice(0, 120)}`);
+  }
+  return out;
+}
+/** Le joueur a-t-il cet objet (n'importe quelle case) ? (« data get » abrège les longues réponses : on teste.) */
+const hasItem = (n, id) => /Test passed/.test(rcon(`execute if data entity ${n} Inventory[{id:"${id}"}]`));
+const said = (bot, re, since) => bot.inbox.slice(since).some((m) => re.test(m));
+const logText = () => fs.readFileSync(path.join(DIR, 'server.log'), 'utf8');
+
+async function join (name) {
+  const bot = L.createBot(name);
+  await L.waitSpawn(bot, 60000);
+  await sleep(1500);
+  return bot;
+}
+async function quit (bot) { try { bot.quit(); } catch (e) { /* déjà parti */ } await sleep(1200); }
+/** Le bot attend d'être posé sur un sol (et sans dégâts récents). */
+async function settle (name, ms = 1500) {
+  rcon(`effect clear ${name}`, `gamemode survival ${name}`);
+  await sleep(ms);
+}
+async function depart (bot, wait = 7000) {
+  const t = bot.inbox.length;
+  bot.chat('/minijeux');
+  await waitFor(() => dim(bot.username) === 'leqg:minijeux', wait, 250);
+  return t;
+}
+async function retour (bot) {
+  const t = bot.inbox.length;
+  bot.chat('/survie');
+  await waitFor(() => dim(bot.username) !== 'leqg:minijeux', 5000, 200);
+  await sleep(800);
+  return t;
+}
+function stopServer () { spawnSync(path.join(TOOLS, 'stop-test-server.sh'), [DIR, RCONP], { stdio: 'inherit' }); }
+function kill9 () {
+  const pid = fs.readFileSync(path.join(DIR, 'server.pid'), 'utf8').trim();
+  spawnSync('kill', ['-9', pid]);
+  for (let i = 0; i < 50; i++) { if (spawnSync('kill', ['-0', pid]).status !== 0) return; spawnSync('sleep', ['0.2']); }
+}
+async function waitDead () {
+  const pid = fs.readFileSync(path.join(DIR, 'server.pid'), 'utf8').trim();
+  for (let i = 0; i < 150; i++) { if (spawnSync('kill', ['-0', pid]).status !== 0) return true; await sleep(200); }
+  return false;
+}
+function start () {
+  const r = spawnSync(path.join(TOOLS, 'start-test-server.sh'), [DIR, PORT, RCONP, JAR, '--prod'], { encoding: 'utf8', env: process.env });
+  if (!/READY/.test(r.stdout)) { console.log(r.stdout, r.stderr); throw new Error('serveur non redémarré'); }
+}
+async function restart () { stopServer(); await waitDead(); start(); await sleep(1500); }
+
+// ═══════════════════════════════════════════════════════════════════════
+const S = {};
+
+S.B1 = async () => {
+  const a = await join('Aller');
+  await settle('Aller');
+  rcon('mjtest remplir Aller');
+  await sleep(1500);
+  const n0 = nbt('Aller', 'b1-avant'); const e0 = etat('Aller', 'b1-avant');
+  const id = uuidOf('Aller');
+  await depart(a);
+  check(dim('Aller') === 'leqg:minijeux', 'B1 départ : au salon (leqg:minijeux)');
+  check(hasItem('Aller', 'minecraft:compass') && hasItem('Aller', 'minecraft:red_bed') && !hasItem('Aller', 'minecraft:netherite_sword')
+    && /: 2$/m.test(rcon('execute store result storage mjtest:n v int 1 run data get entity Aller Inventory', 'data get storage mjtest:n v')),
+  'B1 au salon : la boussole et le lit, rien d\'autre');
+  check(/: \[\]/.test(rcon('data get entity Aller EnderItems')), 'B1 au salon : coffre de l\'Ender vide');
+  check(/: 0$/m.test(rcon('data get entity Aller XpLevel')), 'B1 au salon : expérience à zéro');
+  check(/: 2$/m.test(rcon('data get entity Aller playerGameType')), 'B1 au salon : mode aventure');
+  check(fs.existsSync(path.join(COFFRES, `${id}.json`)) && fs.existsSync(path.join(COFFRES, 'secours', `${id}.json`)),
+    'B1 coffre en cours et sa seconde copie sur le disque');
+  check(/minijeux_session/.test(rcon('data get entity Aller BukkitValues')), 'B1 marqueur de session dans les données du joueur');
+  await sleep(30000); // assez longtemps pour que des statistiques non remises se voient (600 ticks)
+  await retour(a);
+  check(dim('Aller') === 'minecraft:overworld', 'B1 retour : en survie');
+  const n1 = nbt('Aller', 'b1-apres'); const e1 = etat('Aller', 'b1-apres');
+  const d = nbtDiff(n0, n1);
+  check(d.length === 0, 'B1 copie NBT complète identique (toutes les clés, sauf les volatiles)', d.join(' | '));
+  const de = etatDiff(e0, e1);
+  check(de.length === 0, 'B1 relevé indépendant identique (inventaire, Ender, XP, vie, faim, effets, attributs, statistiques, point de réapparition…)', de.join(' | '));
+  check(!fs.existsSync(path.join(COFFRES, `${id}.json`)) && ls(`archives/${id}`).length >= 1, 'B1 coffre archivé, plus rien en cours');
+  check(!/minijeux_session/.test(rcon('data get entity Aller BukkitValues')), 'B1 marqueur retiré');
+  check(!/différences après la remise/.test(logText()), 'B1 aucune différence signalée par le contrôle de LEQG');
+  await quit(a);
+};
+
+S.B2 = async () => {
+  const b = await join('Refus');
+  await settle('Refus');
+  const cases = [
+    ['chute', null, /terre ferme/],
+    ['planer', null, /Atterris d'abord|terre ferme/],
+    ['monture', 'descendre', /Descends d'abord/],
+    ['bateau', 'descendre', /Descends d'abord/],
+    ['laisse', null, /en laisse/],
+    ['perle', null, /perle de l'Ender/],
+    ['feu', null, /en feu/],
+    ['degats', null, /prendre des dégâts/],
+    ['lit', 'reveil', /lit/]
+  ];
+  for (const [what, undo, re] of cases) {
+    await settle('Refus', 300);
+    rcon(`mjtest ${what} Refus`);
+    await sleep(150);
+    const t = b.inbox.length;
+    b.chat('/minijeux');
+    await sleep(900);
+    const ok = said(b, re, t) && dim('Refus') === 'minecraft:overworld' && pending().length === 0;
+    check(ok, `B2 refus « ${what} » : message en français, rien de changé, aucun coffre`, b.inbox.slice(t).join(' | '));
+    if (undo) rcon(`mjtest ${undo} Refus`);
+    rcon('kill @e[type=minecraft:pig]', 'kill @e[type=minecraft:ender_pearl]', 'kill @e[type=minecraft:horse]', 'kill @e[type=minecraft:oak_boat]');
+    rcon('execute as Refus at @s run fill ~ ~ ~ ~ ~1 ~ air replace minecraft:red_bed');
+    rcon('tp Refus @s'); rcon('effect give Refus minecraft:slow_falling 3 0 true');
+    await sleep(what === 'degats' ? 11000 : 2500);
+    rcon('effect clear Refus', 'extinguish Refus');
+  }
+  // bouger pendant la préparation : départ annulé
+  await settle('Refus');
+  const t = b.inbox.length;
+  b.chat('/minijeux');
+  await sleep(1200);
+  b.setControlState('forward', true); await sleep(1200); b.clearControlStates();
+  await sleep(5000);
+  check(said(b, /Départ annulé : tu as bougé/, t) && dim('Refus') === 'minecraft:overworld' && pending().length === 0,
+    'B2 bouger pendant la préparation annule le départ', b.inbox.slice(t).join(' | '));
+  await quit(b);
+};
+
+S.B3 = async () => {
+  const a = await join('Fuite');
+  const w = await join('Temoin');
+  await settle('Fuite'); await settle('Temoin');
+  rcon('tp Temoin Fuite');
+  rcon('mjtest remplir Fuite');
+  await sleep(1000);
+  const e0 = etat('Fuite', 'b3-avant');
+  await depart(a);
+  // coffre de l'Ender rempli par RCON aux mini-jeux
+  rcon('item replace entity Fuite enderchest.3 with minecraft:diamond 64');
+  // ramassage d'un objet posé au salon
+  rcon('execute in leqg:minijeux run summon minecraft:item 0.5 65 0.5 {Item:{id:"minecraft:netherite_ingot",count:9}}');
+  rcon('execute in leqg:minijeux run tp Fuite 0.5 65 0.5');
+  await sleep(1500);
+  // un coffre de l'Ender posé au salon : ne s'ouvre pas
+  rcon('execute in leqg:minijeux run setblock 2 65 2 minecraft:ender_chest');
+  await sleep(300);
+  try { const blk = a.blockAt(new L.Vec3(2, 65, 2)); if (blk) await a.activateBlock(blk); } catch (e) { /* le bot ne voit pas le bloc */ }
+  await sleep(800);
+  check(!a.currentWindow, 'B3 coffre de l\'Ender du salon : ne s\'ouvre pas');
+  // /radio donner refusé aux mini-jeux
+  const give = rcon('radio donner Fuite');
+  check(/est aux mini-jeux/.test(give), 'B3 /radio donner refusé aux mini-jeux', give.trim());
+  // chat : la proximité ne traverse pas, « ! » si
+  const tw = w.inbox.length;
+  a.chat('coucou de proximité');
+  await sleep(800);
+  a.chat('!coucou pour tous');
+  await sleep(1200);
+  check(!said(w, /coucou de proximité/, tw), 'B3 chat de proximité du salon : pas reçu en survie');
+  check(said(w, /coucou pour tous/, tw), 'B3 « ! » (chat global) : reçu en survie');
+  // téléportations d'un espace à l'autre : refusées
+  rcon('execute in minecraft:overworld run tp Fuite 0 100 0');
+  await sleep(500);
+  check(dim('Fuite') === 'leqg:minijeux', 'B3 tp vers la survie sans le coffre : refusé');
+  rcon('execute in leqg:minijeux run tp Temoin 0.5 66 0.5');
+  await sleep(500);
+  check(dim('Temoin') === 'minecraft:overworld', 'B3 tp d\'un joueur de survie vers les mini-jeux : refusé');
+  check(/Téléportation refusée/.test(logText()), 'B3 refus noté dans la console');
+  // une perle en l'air, puis /survie
+  rcon('mjtest perle Fuite');
+  await sleep(200);
+  await retour(a);
+  await sleep(2500);
+  check(dim('Fuite') === 'minecraft:overworld', 'B3 retour');
+  const e1 = etat('Fuite', 'b3-apres');
+  const de = etatDiff(e0, e1, { margin: 800 });
+  check(de.length === 0, 'B3 au retour : exactement l\'état d\'avant le départ (rien des mini-jeux n\'a passé)', de.join(' | '));
+  check(!/ender_pearl/.test(rcon('execute in leqg:minijeux run data get entity @e[type=minecraft:ender_pearl,limit=1] Pos')), 'B3 la perle a disparu');
+  await quit(a); await quit(w);
+};
+
+S.B4 = async () => {
+  // la plateforme d'essai est proposée aux joueurs sur le banc (minijeux.yml jeux.essai.visible)
+  const a = await join('Mort1');
+  const b = await join('Mort2');
+  await settle('Mort1'); await settle('Mort2');
+  rcon('mjtest remplir Mort1');
+  rcon('give Mort2 minecraft:oak_log 7');
+  await sleep(800);
+  const e0 = etat('Mort1', 'b4-avant');
+  const deaths0 = e0.statistiques.DEATHS;
+  await depart(a); await depart(b);
+  // vraie mort au salon (/kill) : inventaire gardé, réapparition aux mini-jeux, aucune tombe
+  const t = a.inbox.length;
+  rcon('kill Mort1');
+  await sleep(1500);
+  try { a.respawn(); } catch (e) { /* déjà réapparu */ }
+  await sleep(2000);
+  check(dim('Mort1') === 'leqg:minijeux', 'B4 /kill au salon : réapparition aux mini-jeux');
+  check(!said(a, /tombe/i, t), 'B4 /kill au salon : aucune tombe', a.inbox.slice(t).join(' | '));
+  check(hasItem('Mort1', 'minecraft:compass'), 'B4 /kill au salon : objets du salon gardés');
+  // fausse mort dans le vide d'une arène
+  a.chat('/qg rejoindre essai'); b.chat('/qg rejoindre essai');
+  await sleep(1000);
+  rcon('leqg minijeux lancer essai');
+  await sleep(14000); // compte à rebours de l'arène
+  const arena = dim('Mort1');
+  check(/^leqg:partie_essai_/.test(arena || ''), 'B4 partie d\'essai lancée (arène)', arena);
+  const tv = b.inbox.length;
+  rcon('execute as Mort1 at @s run tp @s ~ 30 ~');
+  await sleep(2500);
+  check(/: 3$/m.test(rcon('data get entity Mort1 playerGameType')), 'B4 chute dans le vide : éliminé (spectateur), pas de mort');
+  check(said(b, /Mort1 est tombé dans le vide/, tv), 'B4 élimination annoncée aux autres joueurs');
+  await sleep(10000); // fin de partie puis retour au salon
+  check(dim('Mort1') === 'leqg:minijeux' && dim('Mort2') === 'leqg:minijeux', 'B4 fin de partie : retour au salon');
+  await retour(a); await retour(b);
+  const e1 = etat('Mort1', 'b4-apres');
+  check(e1.statistiques.DEATHS === deaths0, 'B4 statistique DEATHS de survie inchangée', `${deaths0} → ${e1.statistiques.DEATHS}`);
+  check(e1.reapparition === e0.reapparition, 'B4 point de réapparition de survie inchangé', `${e0.reapparition} → ${e1.reapparition}`);
+  const de = etatDiff(e0, e1, { margin: 1200 });
+  check(de.length === 0, 'B4 état de survie identique', de.join(' | '));
+  check(!/Graves.*Mort1|tombe de Mort1/i.test(logText()), 'B4 GravesX : aucune tombe');
+  await quit(a); await quit(b);
+};
+
+S.B5 = async () => {
+  const a = await join('Progres');
+  await settle('Progres');
+  const id = uuidOf('Progres');
+  rcon('save-all flush');
+  await sleep(2500);
+  const adv = path.join(DIR, 'world/players/advancements', `${id}.json`);
+  const st = path.join(DIR, 'world/players/stats', `${id}.json`);
+  const adv0 = fs.existsSync(adv) ? fs.readFileSync(adv, 'utf8') : '{}';
+  const st0 = JSON.parse(fs.existsSync(st) ? fs.readFileSync(st, 'utf8') : '{"stats":{}}');
+  await depart(a);
+  rcon('give Progres minecraft:diamond 3', 'give Progres minecraft:iron_ingot 5', 'give Progres minecraft:crafting_table');
+  rcon('execute in leqg:minijeux run summon minecraft:zombie 3 65 3');
+  rcon('execute in leqg:minijeux run kill @e[type=minecraft:zombie]');
+  for (let i = 0; i < 6; i++) { a.setControlState('jump', true); await sleep(400); a.setControlState('jump', false); await sleep(200); }
+  a.setControlState('forward', true); await sleep(4000); a.clearControlStates();
+  await retour(a);
+  rcon('save-all flush');
+  await sleep(2500);
+  const adv1 = fs.existsSync(adv) ? fs.readFileSync(adv, 'utf8') : '{}';
+  const strip = (s) => { try { const o = JSON.parse(s); delete o.DataVersion; return JSON.stringify(o); } catch (e) { return s; } };
+  check(strip(adv0) === strip(adv1), 'B5 progrès (advancements) identiques après les mini-jeux');
+  const st1 = JSON.parse(fs.readFileSync(st, 'utf8'));
+  const diffs = [];
+  for (const cat of new Set([...Object.keys(st0.stats), ...Object.keys(st1.stats)])) {
+    const x = st0.stats[cat] || {}; const y = st1.stats[cat] || {};
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) {
+      const ticking = ['minecraft:play_time', 'minecraft:total_world_time', 'minecraft:time_since_rest', 'minecraft:time_since_death'].includes(k);
+      if (ticking ? Math.abs((y[k] || 0) - (x[k] || 0)) > 400 : (x[k] || 0) !== (y[k] || 0)) diffs.push(`${cat} ${k} ${x[k]} → ${y[k]}`);
+    }
+  }
+  check(diffs.length === 0, 'B5 statistiques identiques (sauts, distances, objets, monstres tués, temps)', diffs.join(' | '));
+  await quit(a);
+};
+
+S.B6 = async () => {
+  let a = await join('Parti');
+  await settle('Parti');
+  rcon('mjtest remplir Parti');
+  await sleep(800);
+  const e0 = etat('Parti', 'b6-avant');
+  await depart(a);
+  await quit(a);
+  await sleep(2000);
+  a = await join('Parti');
+  await sleep(2000);
+  check(dim('Parti') === 'minecraft:overworld', 'B6 reconnexion après une déconnexion aux mini-jeux : en survie');
+  const de = etatDiff(e0, etat('Parti', 'b6-apres'), { margin: 800 });
+  check(de.length === 0, 'B6 état de survie identique, au point de départ', de.join(' | '));
+  check(said(a, /Te revoilà en survie/, 0), 'B6 message de retour à la connexion');
+  check(pending().length === 0, 'B6 plus aucun coffre en cours');
+  await quit(a);
+};
+
+S.B7 = async () => {
+  // (a) arrêt brutal juste après un départ, avant toute sauvegarde : le joueur garde l'état de la dernière sauvegarde
+  let a = await join('Crash');
+  await settle('Crash');
+  rcon('mjtest remplir Crash');
+  await sleep(800);
+  rcon('save-all flush');
+  await sleep(2500);
+  const saved = etat('Crash', 'b7-sauve');
+  rcon('give Crash minecraft:emerald 1'); // après la sauvegarde : perdu avec le monde, comme pour tout le monde
+  await sleep(300);
+  await depart(a);
+  kill9();
+  start(); await sleep(1500);
+  a = await join('Crash');
+  await sleep(2000);
+  const id = uuidOf('Crash');
+  const e1 = etat('Crash', 'b7-a-apres');
+  check(dim('Crash') === 'minecraft:overworld', 'B7a après kill -9 : en survie');
+  const de = etatDiff(saved, e1, { margin: 1200, pos: 50 });
+  check(de.length === 0, 'B7a état = celui de la dernière sauvegarde (cohérent avec le monde, pas de doublon)', de.join(' | '));
+  check(ls(`orphelins/${id}`).length === 1, 'B7a le coffre du départ est rangé aux orphelins (gardé)', ls(`orphelins/${id}`).join(','));
+  check(pending().length === 0, 'B7a plus de coffre en cours');
+  // (b) départ, sauvegarde, kill -9 : rendu à la connexion
+  const before = etat('Crash', 'b7-b-avant');
+  await depart(a);
+  rcon('save-all flush');
+  await sleep(2500);
+  kill9();
+  start(); await sleep(1500);
+  a = await join('Crash');
+  await sleep(2500);
+  check(dim('Crash') === 'minecraft:overworld', 'B7b après sauvegarde puis kill -9 : en survie');
+  const de2 = etatDiff(before, etat('Crash', 'b7-b-apres'), { margin: 1500 });
+  check(de2.length === 0, 'B7b coffre rendu à la connexion, état identique', de2.join(' | '));
+  check(pending().length === 0 && ls(`archives/${id}`).length >= 1, 'B7b coffre archivé');
+  await quit(a);
+};
+
+S.B8 = async () => {
+  const steps = ['DEPART_COFFRE_ECRIT', 'DEPART_MARQUEUR', 'DEPART_VIDE', 'DEPART_TELEPORTE',
+    'RETOUR_VIDE', 'RETOUR_TELEPORTE', 'RETOUR_REMIS', 'RETOUR_SAUVE', 'RETOUR_ARCHIVE'];
+  const rounds = parseInt(process.env.B8_TOURS || '1');
+  for (let round = 1; round <= rounds; round++) {
+    for (const step of steps) {
+      let a = await join('Halte');
+      await settle('Halte');
+      if (Marked('Halte')) { await retour(a); }
+      rcon('mjtest remplir Halte');
+      await sleep(800);
+      rcon('save-all flush');
+      await sleep(2500);
+      const s0 = etat('Halte', `b8-${step}-avant`);
+      const id = uuidOf('Halte');
+      if (step.startsWith('RETOUR')) {
+        await depart(a);
+        rcon('save-all flush');
+        await sleep(2500);
+      }
+      rcon(`mjtest halte ${step}`);
+      if (step.startsWith('DEPART')) a.chat('/minijeux'); else a.chat('/survie');
+      const died = await waitDead();
+      check(died && new RegExp(`HALTE ${step}`).test(logText()), `B8 [${round}] halte à ${step} (JVM arrêtée net)`);
+      start(); await sleep(1500);
+      a = await join('Halte');
+      await sleep(2500);
+      const e1 = etat('Halte', `b8-${step}-apres`);
+      const de = etatDiff(s0, e1, { margin: 2000 });
+      check(dim('Halte') === 'minecraft:overworld' && de.length === 0, `B8 [${round}] ${step} : en survie avec exactement son état (rien perdu, rien en double)`, de.join(' | '));
+      check(pending().length === 0, `B8 [${round}] ${step} : plus aucun coffre en cours`, pending().join(','));
+      const where = step.startsWith('DEPART') ? 'orphelins' : 'archives';
+      check(ls(`${where}/${id}`).length >= 1, `B8 [${round}] ${step} : coffre rangé dans ${where}`);
+      await quit(a);
+    }
+  }
+};
+function Marked (n) { return /minijeux_session/.test(rcon(`data get entity ${n} BukkitValues`)); }
+
+S.B9 = async () => {
+  let a = await join('Stop1'); let b = await join('Stop2');
+  await settle('Stop1'); await settle('Stop2');
+  rcon('mjtest remplir Stop1'); rcon('give Stop2 minecraft:golden_carrot 9');
+  await sleep(800);
+  const e1 = etat('Stop1', 'b9-1'); const e2 = etat('Stop2', 'b9-2');
+  await depart(a); await depart(b);
+  stopServer(); await waitDead();
+  check(/Arrêt : 2 joueurs ramenés des mini-jeux en survie avec leurs affaires/.test(logText()), 'B9 /stop : les 2 joueurs ramenés avant l\'arrêt');
+  check(pending().length === 0, 'B9 plus aucun coffre en cours après l\'arrêt');
+  start(); await sleep(1500);
+  a = await join('Stop1'); b = await join('Stop2');
+  await sleep(1500);
+  check(dim('Stop1') === 'minecraft:overworld' && dim('Stop2') === 'minecraft:overworld', 'B9 reconnexion : en survie');
+  const d1 = etatDiff(e1, etat('Stop1', 'b9-1b'), { margin: 1500 }); const d2 = etatDiff(e2, etat('Stop2', 'b9-2b'), { margin: 1500 });
+  check(d1.length === 0 && d2.length === 0, 'B9 états identiques', [...d1, ...d2].join(' | '));
+  await quit(a); await quit(b);
+};
+
+S.B10 = async () => {
+  let a = await join('Admin1'); let b = await join('Joueur1');
+  await settle('Admin1'); await settle('Joueur1');
+  rcon('op Admin1');
+  rcon('mjtest remplir Admin1'); rcon('give Joueur1 minecraft:emerald 17');
+  await sleep(800);
+  const ea = etat('Admin1', 'b10-a'); const eb = etat('Joueur1', 'b10-b');
+  await depart(a); await depart(b);
+  rcon('save-all flush'); await sleep(2500);
+  kill9();
+  const data = path.join(DIR, 'plugins/LEQG/data.yml');
+  const good = fs.readFileSync(data);
+  fs.writeFileSync(data, 'ceci: [n\'est pas du yaml');
+  fs.writeFileSync(data + '.bak', 'non plus: [');
+  start(); await sleep(1500);
+  check(/MODE SÉCURITÉ/.test(logText()), 'B10 mode sécurité au démarrage');
+  a = await join('Admin1');
+  await sleep(2500);
+  check(dim('Admin1') === 'minecraft:overworld' && etatDiff(ea, etat('Admin1', 'b10-a2'), { margin: 2000 }).length === 0,
+    'B10 mode sécurité : l\'op retrouve sa survie (le noyau des coffres tourne)');
+  const kicked = L.createBot('Joueur1');
+  let reason = '';
+  kicked.on('kicked', (r) => { reason = String(r); });
+  await sleep(6000);
+  check(/maintenance/.test(reason), 'B10 mode sécurité : le joueur est expulsé', reason.slice(0, 120));
+  check(pending().length === 1, 'B10 son coffre attend, intact', pending().join(','));
+  const t = a.inbox.length;
+  a.chat('/minijeux');
+  await sleep(1500);
+  check(said(a, /fermés pour maintenance/, t), 'B10 mode sécurité : départs refusés (« fermés pour maintenance »)', a.inbox.slice(t).join(' | '));
+  await quit(a);
+  stopServer(); await waitDead();
+  fs.writeFileSync(data, good); try { fs.unlinkSync(data + '.bak'); } catch (e) { /* rien */ }
+  start(); await sleep(1500);
+  b = await join('Joueur1');
+  await sleep(2500);
+  const d = etatDiff(eb, etat('Joueur1', 'b10-b2'), { margin: 4000 });
+  check(dim('Joueur1') === 'minecraft:overworld' && d.length === 0, 'B10 après réparation : le joueur retrouve sa survie', d.join(' | '));
+  rcon('deop Admin1');
+  await quit(b);
+};
+
+S.B11 = async () => {
+  let a = await join('Abime');
+  await settle('Abime');
+  rcon('mjtest remplir Abime');
+  await sleep(800);
+  const e0 = etat('Abime', 'b11-avant');
+  const id = uuidOf('Abime');
+  await depart(a);
+  rcon('save-all flush'); await sleep(2500);
+  kill9();
+  const flip = (f) => { const b = fs.readFileSync(f); const s = b.toString('utf8'); const i = s.indexOf('"contenu": "') + 200; b[i] = b[i] === 65 ? 66 : 65; fs.writeFileSync(f, b); };
+  flip(path.join(COFFRES, `${id}.json`));
+  start(); await sleep(1500);
+  a = await join('Abime');
+  await sleep(2500);
+  check(dim('Abime') === 'minecraft:overworld' && etatDiff(e0, etat('Abime', 'b11-apres'), { margin: 2000 }).length === 0,
+    'B11 copie principale abîmée : la seconde copie rend tout');
+  check(/seconde copie utilisée/.test(logText()), 'B11 réparation notée dans la console');
+  // les deux copies abîmées : quarantaine
+  await depart(a);
+  rcon('save-all flush'); await sleep(2500);
+  kill9();
+  flip(path.join(COFFRES, `${id}.json`)); flip(path.join(COFFRES, 'secours', `${id}.json`));
+  start(); await sleep(1500);
+  a = await join('Abime');
+  await sleep(2500);
+  check(/: 3$/m.test(rcon('data get entity Abime playerGameType')) && dim('Abime') === 'minecraft:overworld', 'B11 les deux copies abîmées : quarantaine (spectateur, en survie)');
+  check(fs.existsSync(path.join(COFFRES, `${id}.json`)) && fs.existsSync(path.join(COFFRES, 'secours', `${id}.json`)), 'B11 fichiers abîmés gardés');
+  const list = rcon('leqg coffre Abime');
+  check(/QUARANTAINE/.test(list) && /ILLISIBLE/.test(list), 'B11 /leqg coffre montre la quarantaine et les fichiers illisibles', list.slice(0, 300));
+  const arch = ls(`archives/${id}`).map((f) => f.replace('.json', '')).sort().pop();
+  const r = rcon(`leqg coffre Abime rendre ${arch}`);
+  check(/rendu à Abime/.test(r) && /: 0$/m.test(rcon('data get entity Abime playerGameType')), 'B11 /leqg coffre … rendre <session> : rendu (état d\'avant mis de côté)', r.trim());
+  check(etatDiff(e0, etat('Abime', 'b11-rendu'), { margin: 6000 }).length === 0, 'B11 le coffre rendu est bien l\'état de survie d\'avant');
+  await quit(a);
+};
+
+S.B12 = async () => {
+  const names = ['Six1', 'Six2', 'Six3', 'Six4', 'Six5', 'Six6'];
+  const bots = [];
+  for (const n of names) bots.push(await join(n));
+  const walker = await join('Marcheur');
+  const states = {};
+  for (const n of names) { await settle(n, 200); rcon(`give ${n} minecraft:diamond ${3 + names.indexOf(n)}`); }
+  await sleep(1500);
+  for (const n of names) states[n] = etat(n, `b12-${n}`);
+  walker.setControlState('forward', true);
+  rcon('leqg diag perf 10');
+  for (const b of bots) b.chat('/minijeux');
+  await sleep(7500);
+  check(names.every((n) => dim(n) === 'leqg:minijeux'), 'B12 6 départs dans la même seconde : tous au salon');
+  for (const b of bots) b.chat('/survie');
+  await sleep(4000);
+  walker.clearControlStates();
+  check(names.every((n) => dim(n) === 'minecraft:overworld'), 'B12 6 retours dans la même seconde : tous en survie');
+  const diffs = names.flatMap((n) => etatDiff(states[n], etat(n, `b12-${n}-b`), { margin: 800 }).map((d) => `${n} ${d}`));
+  check(diffs.length === 0, 'B12 6 états identiques', diffs.join(' | '));
+  check(pending().length === 0, 'B12 plus aucun coffre en cours');
+  await sleep(4000);
+  const perf = rcon('leqg diag perf dernier');
+  console.log(perf.split('\n').slice(0, 6).join('\n'));
+  for (const b of bots) await quit(b);
+  await quit(walker);
+  // 50 arènes créées puis supprimées (parties lancées sans joueur : annulées aussitôt)
+  const mem0 = rcon('leqg diag serveur').match(/Mémoire (\d+)/);
+  for (let k = 0; k < 5; k++) {
+    for (let i = 0; i < 10; i++) rcon('leqg minijeux lancer essai');
+    await sleep(11000);
+  }
+  await sleep(4000);
+  const worlds = rcon('leqg diag serveur');
+  const left = (worlds.match(/Monde leqg_partie/g) || []).length;
+  const dirs = fs.readdirSync(path.join(DIR, 'world/dimensions/leqg')).filter((d) => d.startsWith('partie_'));
+  check(left === 0 && dirs.length === 0, 'B12 50 arènes créées et supprimées : aucun monde chargé ni dossier restant', `${left} mondes, ${dirs.length} dossiers`);
+  const mem1 = rcon('leqg diag serveur').match(/Mémoire (\d+)/);
+  console.log(`   mémoire avant ${mem0 && mem0[1]} Mo, après ${mem1 && mem1[1]} Mo`);
+  check(/50 créées, 50 supprimées/.test(rcon('leqg diag minijeux')), 'B12 diag : 50 arènes créées, 50 supprimées');
+};
+
+(async () => {
+  const list = WANT.includes('tout') ? Object.keys(S) : WANT;
+  for (const k of list) {
+    console.log(`\n═════ ${k} ═════`);
+    try { await S[k](); } catch (e) { check(false, `${k} : exception`, e.stack); }
+  }
+  const failed = L.summary();
+  process.exit(failed ? 1 : 0);
+})();

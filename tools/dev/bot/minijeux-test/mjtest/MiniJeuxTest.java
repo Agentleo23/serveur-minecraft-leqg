@@ -1,0 +1,341 @@
+package mjtest;
+
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import fr.leqg.core.espace.PassageHooks;
+import io.papermc.paper.command.brigadier.BasicCommand;
+import io.papermc.paper.command.brigadier.CommandSourceStack;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Registry;
+import org.bukkit.Statistic;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Boat;
+import org.bukkit.entity.EnderPearl;
+import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Horse;
+import org.bukkit.entity.Pig;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.ServicePriority;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.util.Vector;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * Plugin de TEST du banc des mini-jeux (jamais en production). Écrit à part du code de LEQG, exprès : ses relevés
+ * servent d'oracle indépendant.
+ * <ul>
+ *   <li>{@code mjtest remplir <joueur>} : un état de survie riche (armure enchantée et ornée, boîte de Shulker et
+ *       sac remplis, livre écrit, potions, bannière, carte, feux d'artifice, objet renommé avec modificateurs,
+ *       élytres abîmées, coffre de l'Ender, effets dont un infini, expérience, vie, faim, statistiques, étiquettes,
+ *       attribut de base, dernier lieu de mort, point de réapparition) ;</li>
+ *   <li>{@code mjtest etat <joueur> <fichier>} : relevé JSON de l'état du joueur (API Bukkit), écrit dans
+ *       plugins/MiniJeuxTest/&lt;fichier&gt;.json ;</li>
+ *   <li>{@code mjtest halte <ETAPE|off> [n]} : arrêt brutal de la JVM (Runtime.halt, comme kill -9) quand un passage
+ *       atteint cette étape pour la n-ième fois ;</li>
+ *   <li>{@code mjtest perle|monture|bateau|laisse|feu|degats|planer|chute|lit <joueur>} : les situations qui doivent
+ *       empêcher un départ.</li>
+ * </ul>
+ */
+public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
+
+    private volatile PassageHooks.Etape halte;
+    private final AtomicInteger restant = new AtomicInteger();
+
+    @Override
+    public void onEnable() {
+        getDataFolder().mkdirs();
+        registerCommand("mjtest", (BasicCommand) this::cmd);
+        Bukkit.getServicesManager().register(PassageHooks.class, this, this, ServicePriority.Normal);
+    }
+
+    @Override
+    public void etape(Player player, Etape etape) {
+        getLogger().info("ETAPE " + etape + " " + player.getName());
+        if (etape == halte && restant.decrementAndGet() <= 0) {
+            getLogger().warning("HALTE " + etape + " : arrêt brutal de la JVM (comme kill -9)");
+            System.out.flush();
+            Runtime.getRuntime().halt(137);
+        }
+    }
+
+    private void cmd(CommandSourceStack src, String[] args) {
+        CommandSender s = src.getSender();
+        if (args.length == 0) {
+            s.sendMessage("mjtest remplir|etat|halte|perle|monture|bateau|laisse|feu|degats|planer|chute|lit");
+            return;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("halte")) {
+            if (args.length < 2 || args[1].equalsIgnoreCase("off")) {
+                halte = null;
+                s.sendMessage("halte off");
+                return;
+            }
+            halte = PassageHooks.Etape.valueOf(args[1].toUpperCase(Locale.ROOT));
+            restant.set(args.length >= 3 ? Integer.parseInt(args[2]) : 1);
+            s.sendMessage("halte " + halte + " x" + restant.get());
+            return;
+        }
+        Player p = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
+        if (p == null) {
+            s.sendMessage("joueur introuvable");
+            return;
+        }
+        try {
+            switch (sub) {
+                case "remplir" -> remplir(p, s);
+                case "etat" -> {
+                    String name = args.length >= 3 ? args[2] : "etat";
+                    File f = new File(getDataFolder(), name + ".json");
+                    Files.writeString(f.toPath(), new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create()
+                            .toJson(etat(p)), StandardCharsets.UTF_8);
+                    s.sendMessage("etat ecrit " + f.getAbsolutePath());
+                }
+                case "comparer" -> {
+                    // mjtest comparer <joueur> <relevéA> <relevéB> : objets comparés pour ce qu'ils sont (ItemStack.equals)
+                    s.sendMessage(comparer(args[2], args[3]));
+                }
+                case "perle" -> {
+                    p.launchProjectile(EnderPearl.class, new Vector(0, 1.5, 0));
+                    s.sendMessage("perle lancee");
+                }
+                case "monture" -> {
+                    Horse h = p.getWorld().spawn(p.getLocation(), Horse.class, x -> {
+                        x.setTamed(true);
+                        x.setAdult();
+                    });
+                    h.addPassenger(p);
+                    s.sendMessage("monture " + p.isInsideVehicle());
+                }
+                case "bateau" -> {
+                    Boat b = (Boat) p.getWorld().spawnEntity(p.getLocation(), EntityType.OAK_BOAT);
+                    b.addPassenger(p);
+                    s.sendMessage("bateau " + p.isInsideVehicle());
+                }
+                case "descendre" -> {
+                    var v = p.getVehicle();
+                    p.leaveVehicle();
+                    if (v != null) {
+                        v.remove();
+                    }
+                    s.sendMessage("descendu");
+                }
+                case "laisse" -> {
+                    Pig pig = p.getWorld().spawn(p.getLocation().add(1.5, 0, 0), Pig.class);
+                    s.sendMessage("laisse " + pig.setLeashHolder(p));
+                }
+                case "feu" -> {
+                    p.setFireTicks(200);
+                    s.sendMessage("feu " + p.getFireTicks());
+                }
+                case "degats" -> {
+                    p.damage(1.0);
+                    s.sendMessage("degats " + p.getHealth());
+                }
+                case "planer" -> {
+                    p.getInventory().setChestplate(ItemStack.of(Material.ELYTRA));
+                    p.teleport(p.getLocation().add(0, 30, 0));
+                    p.setGliding(true);
+                    s.sendMessage("planer " + p.isGliding());
+                }
+                case "chute" -> {
+                    p.teleport(p.getLocation().add(0, 25, 0));
+                    s.sendMessage("chute");
+                }
+                case "lit" -> {
+                    Location l = p.getLocation();
+                    Block foot = l.getBlock();
+                    foot.setType(Material.RED_BED);
+                    p.getWorld().setTime(18000);
+                    s.sendMessage("lit " + p.sleep(foot.getLocation(), true) + " " + p.isSleeping());
+                }
+                case "reveil" -> {
+                    p.wakeup(false);
+                    s.sendMessage("reveil");
+                }
+                default -> s.sendMessage("inconnu : " + sub);
+            }
+        } catch (Exception e) {
+            s.sendMessage("erreur : " + e);
+            getLogger().log(java.util.logging.Level.WARNING, "mjtest", e);
+        }
+    }
+
+    /** Un état de survie riche, posé par des commandes vanilla (composants d'objets de 26.3) et l'API. */
+    private void remplir(Player p, CommandSender s) {
+        String n = p.getName();
+        p.getInventory().clear();
+        p.getEnderChest().clear();
+        List<String> cmds = List.of(
+                "item replace entity " + n + " armor.head with minecraft:turtle_helmet[enchantments={respiration:3},damage=12]",
+                "item replace entity " + n + " armor.chest with minecraft:diamond_chestplate[enchantments={protection:4,unbreaking:3},trim={material:\"minecraft:gold\",pattern:\"minecraft:coast\"}]",
+                "item replace entity " + n + " armor.legs with minecraft:iron_leggings[custom_name='\"Jambières de test\"']",
+                "item replace entity " + n + " armor.feet with minecraft:netherite_boots[enchantments={feather_falling:4}]",
+                "item replace entity " + n + " weapon.offhand with minecraft:shield[banner_patterns=[{pattern:\"minecraft:stripe_top\",color:\"red\"}],base_color=\"white\"]",
+                "item replace entity " + n + " hotbar.0 with minecraft:netherite_sword[enchantments={sharpness:5,looting:3},custom_name='\"Épée de Léo\"',damage=50]",
+                "item replace entity " + n + " hotbar.1 with minecraft:shulker_box[container=[{slot:0,item:{id:\"minecraft:diamond\",count:64}},{slot:26,item:{id:\"minecraft:golden_apple\",count:3}}]]",
+                "item replace entity " + n + " hotbar.2 with minecraft:bundle[bundle_contents=[{id:\"minecraft:apple\",count:3},{id:\"minecraft:arrow\",count:10}]]",
+                "item replace entity " + n + " hotbar.3 with minecraft:written_book[written_book_content={title:\"Carnet\",author:\"Léo\",pages:[\"Page une, accentuée : é à ç\",\"Page deux\"]}]",
+                "item replace entity " + n + " hotbar.4 with minecraft:potion[potion_contents={potion:\"minecraft:strong_healing\"}] 2",
+                "item replace entity " + n + " hotbar.5 with minecraft:white_banner[banner_patterns=[{pattern:\"minecraft:creeper\",color:\"green\"}]]",
+                "item replace entity " + n + " hotbar.6 with minecraft:firework_rocket[fireworks={flight_duration:2,explosions:[{shape:\"star\",colors:[I;16711680]}]}] 16",
+                "item replace entity " + n + " hotbar.7 with minecraft:stick[custom_name='\"Bâton magique\"',attribute_modifiers=[{type:\"minecraft:attack_damage\",amount:5,operation:\"add_value\",id:\"mjtest:baton\",slot:\"mainhand\"}]]",
+                "item replace entity " + n + " hotbar.8 with minecraft:cooked_beef 37",
+                "item replace entity " + n + " inventory.0 with minecraft:elytra[damage=300]",
+                "item replace entity " + n + " inventory.1 with minecraft:filled_map[map_id=0]",
+                "item replace entity " + n + " inventory.2 with minecraft:player_head",
+                "item replace entity " + n + " inventory.3 with minecraft:enchanted_book[stored_enchantments={mending:1}]",
+                "item replace entity " + n + " inventory.4 with minecraft:oak_log 64",
+                "item replace entity " + n + " inventory.26 with minecraft:torch 63",
+                "item replace entity " + n + " enderchest.0 with minecraft:diamond_block 64",
+                "item replace entity " + n + " enderchest.13 with minecraft:totem_of_undying",
+                "item replace entity " + n + " enderchest.26 with minecraft:emerald 12",
+                "effect give " + n + " minecraft:night_vision infinite 0 true",
+                "effect give " + n + " minecraft:speed 900 1",
+                "effect give " + n + " minecraft:speed 300 2",
+                "xp set " + n + " 37 levels",
+                "xp add " + n + " 55 points",
+                "tag " + n + " add mjtest_tag",
+                "attribute " + n + " minecraft:max_health base set 24",
+                "spawnpoint " + n + " " + p.getLocation().getBlockX() + " " + p.getLocation().getBlockY() + " "
+                        + p.getLocation().getBlockZ());
+        for (String c : cmds) {
+            boolean ok = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c);
+            if (!ok) {
+                s.sendMessage("commande refusée : " + c);
+            }
+        }
+        p.getInventory().setHeldItemSlot(3);
+        p.setHealth(13.5);
+        p.setFoodLevel(15);
+        p.setSaturation(2.5f);
+        p.setExhaustion(1.25f);
+        p.setStatistic(Statistic.TIME_SINCE_REST, 70_000);
+        p.setStatistic(Statistic.PLAY_ONE_MINUTE, 123_456);
+        p.setStatistic(Statistic.JUMP, 4242);
+        p.setLastDeathLocation(p.getLocation().clone().add(-30, 0, 12));
+        p.setWardenWarningLevel(2);
+        p.setEnchantmentSeed(-424242);
+        s.sendMessage("rempli " + n);
+    }
+
+    /** Les cases d'inventaire et de coffre de l'Ender qui diffèrent entre deux relevés (vide : identiques). */
+    private String comparer(String a, String b) throws java.io.IOException {
+        com.google.gson.JsonObject x = com.google.gson.JsonParser.parseString(Files.readString(new File(getDataFolder(),
+                a + ".json").toPath())).getAsJsonObject();
+        com.google.gson.JsonObject y = com.google.gson.JsonParser.parseString(Files.readString(new File(getDataFolder(),
+                b + ".json").toPath())).getAsJsonObject();
+        List<String> diffs = new ArrayList<>();
+        for (String part : List.of("inventaire", "ender")) {
+            JsonArray ax = x.getAsJsonArray(part);
+            JsonArray ay = y.getAsJsonArray(part);
+            for (int i = 0; i < Math.max(ax.size(), ay.size()); i++) {
+                ItemStack ix = i < ax.size() ? item(ax.get(i).getAsString()) : ItemStack.empty();
+                ItemStack iy = i < ay.size() ? item(ay.get(i).getAsString()) : ItemStack.empty();
+                if (!ix.equals(iy)) {
+                    diffs.add(part + "[" + i + "] " + ix.getType() + "x" + ix.getAmount() + " -> " + iy.getType() + "x"
+                            + iy.getAmount());
+                }
+            }
+        }
+        return diffs.isEmpty() ? "objets identiques" : "objets differents : " + String.join(" ; ", diffs);
+    }
+
+    private static ItemStack item(String b64) {
+        return b64.isEmpty() ? ItemStack.empty() : ItemStack.deserializeBytes(Base64.getDecoder().decode(b64));
+    }
+
+    /** Relevé JSON indépendant de LEQG. */
+    private JsonObject etat(Player p) {
+        JsonObject o = new JsonObject();
+        Location l = p.getLocation();
+        o.addProperty("monde", l.getWorld().getKey().asString());
+        o.addProperty("x", l.getX());
+        o.addProperty("y", l.getY());
+        o.addProperty("z", l.getZ());
+        o.addProperty("yaw", l.getYaw());
+        o.addProperty("pitch", l.getPitch());
+        JsonArray inv = new JsonArray();
+        ItemStack[] contents = p.getInventory().getContents();
+        for (ItemStack it : contents) {
+            inv.add(it == null || it.isEmpty() ? "" : Base64.getEncoder().encodeToString(it.serializeAsBytes()));
+        }
+        o.add("inventaire", inv);
+        JsonArray ender = new JsonArray();
+        for (ItemStack it : p.getEnderChest().getContents()) {
+            ender.add(it == null || it.isEmpty() ? "" : Base64.getEncoder().encodeToString(it.serializeAsBytes()));
+        }
+        o.add("ender", ender);
+        o.addProperty("curseur", p.getItemOnCursor().isEmpty() ? "" : p.getItemOnCursor().getType().name());
+        o.addProperty("tenu", p.getInventory().getHeldItemSlot());
+        o.addProperty("niveau", p.getLevel());
+        o.addProperty("progression", p.getExp());
+        o.addProperty("xpTotal", p.getTotalExperience());
+        o.addProperty("vie", p.getHealth());
+        o.addProperty("absorption", p.getAbsorptionAmount());
+        o.addProperty("faim", p.getFoodLevel());
+        o.addProperty("saturation", p.getSaturation());
+        o.addProperty("mode", p.getGameMode().name());
+        o.addProperty("vol", p.getAllowFlight());
+        o.addProperty("vitesseMarche", p.getWalkSpeed());
+        o.addProperty("feu", p.getFireTicks());
+        o.addProperty("enchantSeed", p.getEnchantmentSeed());
+        o.addProperty("warden", p.getWardenWarningLevel());
+        Location d = p.getLastDeathLocation();
+        o.addProperty("derniereMort", d == null ? "" : d.getWorld().getKey() + " " + d.getBlockX() + " " + d.getBlockY() + " " + d.getBlockZ());
+        Location r = p.getRespawnLocation(false);
+        o.addProperty("reapparition", r == null ? "" : r.getWorld().getKey() + " " + r.getBlockX() + " " + r.getBlockY() + " " + r.getBlockZ());
+        JsonArray effects = new JsonArray();
+        List<String> ef = new ArrayList<>();
+        for (PotionEffect e : p.getActivePotionEffects()) {
+            PotionEffect h = e.getHiddenPotionEffect();
+            ef.add(e.getType().getKey() + " amp=" + e.getAmplifier() + " inf=" + e.isInfinite() + " ambient=" + e.isAmbient()
+                    + (h == null ? "" : " cache=" + h.getType().getKey() + "/" + h.getAmplifier()));
+        }
+        ef.sort(null);
+        ef.forEach(effects::add);
+        o.add("effets", effects);
+        Map<String, Double> attrs = new TreeMap<>();
+        for (Attribute a : Registry.ATTRIBUTE) {
+            AttributeInstance ai = p.getAttribute(a);
+            if (ai != null) {
+                attrs.put(a.getKey().asString(), ai.getBaseValue());
+            }
+        }
+        JsonObject at = new JsonObject();
+        attrs.forEach(at::addProperty);
+        o.add("attributs", at);
+        JsonObject st = new JsonObject();
+        for (Statistic s : Statistic.values()) {
+            if (s.getType() == Statistic.Type.UNTYPED) {
+                st.addProperty(s.name(), p.getStatistic(s));
+            }
+        }
+        st.addProperty("MINE_BLOCK:STONE", p.getStatistic(Statistic.MINE_BLOCK, Material.STONE));
+        st.addProperty("USE_ITEM:COOKED_BEEF", p.getStatistic(Statistic.USE_ITEM, Material.COOKED_BEEF));
+        st.addProperty("KILL_ENTITY:ZOMBIE", p.getStatistic(Statistic.KILL_ENTITY, EntityType.ZOMBIE));
+        o.add("statistiques", st);
+        JsonArray tags = new JsonArray();
+        new java.util.TreeSet<>(p.getScoreboardTags()).forEach(tags::add);
+        o.add("etiquettes", tags);
+        return o;
+    }
+}

@@ -1,0 +1,40 @@
+package fr.leqg.core.espace;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** La règle des espaces : la clé leqg:… est aux mini-jeux, tout le reste (inconnu compris) est la survie. */
+class EspacesTest {
+
+    @Test
+    void regleDesCles() {
+        assertEquals(Espace.MINIJEUX, Espaces.ofKey("leqg:minijeux"));
+        assertEquals(Espace.MINIJEUX, Espaces.ofKey("leqg:partie_essai_3"));
+        for (String k : new String[]{"minecraft:overworld", "minecraft:the_nether", "minecraft:the_end", "world",
+                "terra:monde", "leqgx:minijeux", "minijeux", "", null}) {
+            assertEquals(Espace.SURVIE, Espaces.ofKey(k), String.valueOf(k));
+        }
+        assertEquals(Espace.SURVIE, Espaces.of((org.bukkit.World) null), "un monde inconnu compte comme la survie");
+    }
+
+    @Test
+    void drapeauDePassage() {
+        UUID id = UUID.randomUUID();
+        assertFalse(Espaces.isInTransfer(id));
+        Espaces.marquerTransfert(id);
+        assertTrue(Espaces.isInTransfer(id));
+        Espaces.finTransfert(id);
+        assertFalse(Espaces.isInTransfer(id));
+    }
+
+    @Test
+    void textes() {
+        assertEquals("la survie", Espace.SURVIE.texte());
+        assertEquals("les mini-jeux", Espace.MINIJEUX.texte());
+    }
+}

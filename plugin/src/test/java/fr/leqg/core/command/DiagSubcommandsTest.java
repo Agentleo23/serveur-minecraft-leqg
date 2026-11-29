@@ -24,7 +24,7 @@ class DiagSubcommandsTest {
     @Test
     void sectionsEtModulesReconnus() {
         assertTrue(DiagSubcommands.isKnownSection(null, MODULES)); // « leqg diag » tout court
-        for (String s : List.of("serveur", "partie", "config", "fichier", "file", "perf")) {
+        for (String s : List.of("serveur", "partie", "coffres", "config", "fichier", "file", "perf")) {
             assertTrue(DiagSubcommands.isKnownSection(s, MODULES), s);
         }
         for (String m : MODULES) {
@@ -41,7 +41,7 @@ class DiagSubcommandsTest {
         assertFalse(DiagSubcommands.isKnownSection("brume", MODULES));
         assertFalse(DiagSubcommands.isKnownSection("progression", MODULES));
         String text = Msg.plain(Msg.mm(DiagSubcommands.unknownSection(MODULES), Msg.p("s", "Survi")));
-        assertEquals("Section inconnue : Survi. Au choix : serveur, partie, config, fichier, perf, ou un module :"
+        assertEquals("Section inconnue : Survi. Au choix : serveur, partie, coffres, config, fichier, perf, ou un module :"
                 + " survie, chat, voice.", text);
     }
 

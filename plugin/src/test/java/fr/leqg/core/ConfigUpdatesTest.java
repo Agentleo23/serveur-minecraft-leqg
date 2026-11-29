@@ -399,8 +399,9 @@ class ConfigUpdatesTest {
 
     @Test
     void lesFichiersDuPluginSontSuivisEtLesVersionsPublieesBienFormees() throws Exception {
-        // les fichiers que le plugin livre (survie.yml est né avec le suivi : il n'a pas de version publiée avant lui)
-        List<String> shipped = List.of("chat.yml", "config.yml", "survie.yml", "voix.yml");
+        // les fichiers que le plugin livre (survie.yml et minijeux.yml sont nés avec le suivi : ils n'ont pas de version
+        // publiée avant lui ; minijeux.yml arrive avec la 2.2.0)
+        List<String> shipped = List.of("chat.yml", "config.yml", "minijeux.yml", "survie.yml", "voix.yml");
         for (String f : shipped) {
             assertTrue(ConfigUpdates.isConfigName(f), f);
             try (InputStream in = getClass().getClassLoader().getResourceAsStream(f)) {

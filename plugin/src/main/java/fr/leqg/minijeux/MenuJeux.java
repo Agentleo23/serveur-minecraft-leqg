@@ -1,0 +1,148 @@
+package fr.leqg.minijeux;
+
+import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
+import fr.leqg.minijeux.jeu.FileAttente;
+import fr.leqg.minijeux.jeu.Partie;
+import fr.leqg.minijeux.jeu.TypeDeJeu;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.TooltipDisplay;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Le menu des mini-jeux (la boussole du salon, /qg jeux) : un jeu par case, avec sa file d'attente ; un clic pour
+ * rejoindre la file (ou en sortir), les parties en cours à regarder, et le retour en survie. Rien ne peut sortir du
+ * menu (tous les clics sont annulés). Thread principal.
+ */
+final class MenuJeux implements InventoryHolder {
+
+    private final Inventory inventory;
+    private final Map<Integer, Consumer<Player>> actions = new HashMap<>();
+
+    MenuJeux() {
+        this.inventory = Bukkit.createInventory(this, 27, Msg.mm("<dark_purple>Mini-jeux LEQG"));
+    }
+
+    @Override
+    public @NotNull Inventory getInventory() {
+        return inventory;
+    }
+
+    void clic(Player p, int slot) {
+        Consumer<Player> a = actions.get(slot);
+        if (a != null) {
+            a.accept(p);
+        }
+    }
+
+    /** Dessine le menu pour ce joueur. */
+    void dessiner(MiniJeuxModule m, Player viewer) {
+        actions.clear();
+        inventory.clear();
+        ItemStack filler = bouton(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        filler.editMeta(meta -> meta.setHideTooltip(true));
+        for (int i = 0; i < inventory.getSize(); i++) {
+            inventory.setItem(i, filler);
+        }
+        boolean admin = viewer.hasPermission("leqg.admin");
+        List<TypeDeJeu> types = new ArrayList<>();
+        for (TypeDeJeu t : m.registre().tous()) {
+            if (t.visible() || admin) {
+                types.add(t);
+            }
+        }
+        if (types.isEmpty()) {
+            inventory.setItem(13, bouton(Material.CLOCK, "<yellow>Aucun jeu pour le moment", List.of(
+                    "<gray>Les premiers mini-jeux arrivent avec", "<gray>la prochaine mise à jour du serveur.",
+                    "", "<gray>En attendant, le salon est à toi !")));
+        }
+        int slot = 10;
+        for (TypeDeJeu t : types) {
+            if (slot > 16) {
+                break;
+            }
+            FileAttente f = m.file(t.id());
+            boolean in = f != null && f.contient(viewer.getUniqueId());
+            List<String> lore = new ArrayList<>();
+            lore.add("<gray>" + Msg.mini().escapeTags(t.description()));
+            lore.add("");
+            lore.add("<gray>Joueurs : <white>" + (t.minJoueurs() == t.maxJoueurs() ? String.valueOf(t.minJoueurs())
+                    : t.minJoueurs() + " à " + t.maxJoueurs()));
+            int queued = f == null ? 0 : f.taille();
+            long secs = f == null ? -1 : f.secondes(System.currentTimeMillis());
+            lore.add("<gray>Dans la file : <white>" + queued + "</white>" + (secs >= 0 ? " <yellow>(départ dans " + secs
+                    + " s)" : queued < t.minJoueurs() ? " <dark_gray>(encore " + TextUtil.count(t.minJoueurs() - queued,
+                    "joueur", "joueurs") + ")" : ""));
+            int running = (int) m.parties().stream().filter(p -> p.type() == t).count();
+            if (running > 0) {
+                lore.add("<gray>En cours : <white>" + TextUtil.count(running, "partie", "parties"));
+            }
+            if (!t.visible()) {
+                lore.add("<dark_gray>(jeu d'essai : seuls les admins le voient)");
+            }
+            lore.add("");
+            lore.add(in ? "<yellow>Tu es dans la file</yellow> <gray>: clic pour en sortir" : "<green>Clic : rejoindre la file");
+            ItemStack icon = bouton(t.icone(), "<gold><b>" + Msg.mini().escapeTags(t.nom()), lore);
+            if (in) {
+                icon.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+            }
+            inventory.setItem(slot, icon);
+            actions.put(slot, p -> {
+                m.basculerFile(p, t);
+                dessiner(m, p);
+            });
+            slot++;
+        }
+        List<Partie> watchable = m.parties().stream().filter(p -> p.type().regles().spectateurs()).toList();
+        if (!watchable.isEmpty()) {
+            List<String> lore = new ArrayList<>();
+            for (Partie p : watchable) {
+                lore.add("<gray>" + Msg.mini().escapeTags(p.resume()));
+            }
+            lore.add("");
+            lore.add("<green>Clic : regarder en spectateur");
+            inventory.setItem(22, bouton(Material.ENDER_EYE, "<aqua>Regarder une partie", lore));
+            Partie first = watchable.getFirst();
+            actions.put(22, p -> {
+                p.closeInventory();
+                m.regarder(p, first);
+            });
+        }
+        inventory.setItem(26, bouton(Material.RED_BED, "<green>Retour en survie", List.of(
+                "<gray>Tu retrouves toutes tes affaires", "<gray>de survie, là où tu étais.")));
+        actions.put(26, p -> {
+            p.closeInventory();
+            m.retourEnSurvie(p);
+        });
+        inventory.setItem(18, bouton(Material.BARRIER, "<gray>Fermer", List.of()));
+        actions.put(18, Player::closeInventory);
+    }
+
+    private static ItemStack bouton(Material m, String name, List<String> lore) {
+        ItemStack it = ItemStack.of(m);
+        it.editMeta(meta -> {
+            meta.itemName(Msg.mm("<!i>" + name));
+            List<Component> l = new ArrayList<>();
+            for (String s : lore) {
+                l.add(s.isEmpty() ? Component.empty() : Msg.mm("<!i>" + s));
+            }
+            meta.lore(l);
+        });
+        it.setData(DataComponentTypes.TOOLTIP_DISPLAY,
+                TooltipDisplay.tooltipDisplay().addHiddenComponents(DataComponentTypes.ATTRIBUTE_MODIFIERS).build());
+        return it;
+    }
+}

@@ -15,6 +15,9 @@ import fr.leqg.core.admin.RestartCountdown;
 import fr.leqg.core.command.AdminCommand;
 import fr.leqg.core.command.CoreSubcommands;
 import fr.leqg.core.command.DiagSubcommands;
+import fr.leqg.core.espace.EspaceCommandes;
+import fr.leqg.core.espace.EspaceService;
+import fr.leqg.minijeux.MiniJeuxModule;
 import fr.leqg.social.ChatModule;
 import fr.leqg.social.voice.VoiceModule;
 import fr.leqg.survie.SurvieModule;
@@ -41,7 +44,9 @@ import java.util.logging.Level;
 /**
  * Point d'entrée du plugin LEQG (édition « LEQG — Survie »).
  *
- * <p>Ordre d'activation des modules : survie → chat → voice. Un module en erreur n'empêche pas les autres.</p>
+ * <p>Ordre d'activation des modules : survie → chat → voice → minijeux. Un module en erreur n'empêche pas les
+ * autres. Le service des espaces (coffres de survie des mini-jeux, {@link EspaceService}) démarre avant eux, même en
+ * mode sécurité : les affaires de survie reviennent toujours.</p>
  */
 public final class LeqgPlugin extends JavaPlugin implements Listener {
 
@@ -57,6 +62,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private AdminCommand adminCommand;
     private RestartCountdown countdown;
     private AdminMenus adminMenus;
+    private EspaceService espaces;
     /** Sauvegarde automatique de data.yml et sa période (s), replanifiée par /leqg reload. */
     private BukkitTask autosaveTask;
     private long autosaveSeconds;
@@ -64,6 +70,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private SurvieModule survieModule;
     private ChatModule chatModule;
     private VoiceModule voiceModule;
+    private MiniJeuxModule miniJeuxModule;
 
     private final List<Module> modules = new ArrayList<>();
     /** id du module -> true si activé sans erreur. */
@@ -98,12 +105,19 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(countdown, this);
         getServer().getPluginManager().registerEvents(adminMenus, this);
 
+        // les coffres de survie des mini-jeux : avant les modules et même en mode sécurité
+        this.espaces = new EspaceService(this);
+        espaces.enable();
+        EspaceCommandes.registerAll(this, espaces, adminCommand);
+
         this.survieModule = new SurvieModule(this);
         this.chatModule = new ChatModule(this);
         this.voiceModule = new VoiceModule(this);
+        this.miniJeuxModule = new MiniJeuxModule(this);
         modules.add(survieModule);
         modules.add(chatModule);
         modules.add(voiceModule);
+        modules.add(miniJeuxModule); // en dernier : il prend la main sur le tableau des joueurs aux mini-jeux
 
         for (Module module : modules) {
             if (state.isLoadFailed()) {
@@ -140,6 +154,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (espaces != null) {
+            espaces.disable(); // d'abord : tout le monde rentre en survie avec ses affaires (avant l'au revoir)
+        }
         if (adminMenus != null) {
             adminMenus.closeAll();
         }
@@ -339,12 +356,14 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public Debug debug() { return debug; }
     public AdminCommand adminCommand() { return adminCommand; }
     public RestartCountdown countdown() { return countdown; }
+    public EspaceService espaces() { return espaces; }
 
     // ── Accès aux modules ─────────────────────────────────────────
 
     public SurvieModule survie() { return survieModule; }
     public ChatModule chat() { return chatModule; }
     public VoiceModule voice() { return voiceModule; }
+    public MiniJeuxModule miniJeux() { return miniJeuxModule; }
 
     public boolean isModuleActive(String id) {
         return Boolean.TRUE.equals(moduleStatus.get(id));

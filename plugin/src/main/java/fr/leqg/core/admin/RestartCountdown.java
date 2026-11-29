@@ -272,6 +272,15 @@ public final class RestartCountdown implements Listener {
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Sauvegarde de LEQG avant l'arrêt", t);
         }
+        try {
+            // les joueurs des mini-jeux rentrent d'abord en survie, avec toutes leurs affaires
+            if (plugin.espaces() != null) {
+                plugin.espaces().passage().toutRamener("fin du compte à rebours");
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Retour des joueurs des mini-jeux avant l'arrêt (ils le retrouveront à"
+                    + " leur prochaine connexion)", t);
+        }
         Component bye = departMessage(end);
         for (Player p : new ArrayList<>(Bukkit.getOnlinePlayers())) {
             try {
