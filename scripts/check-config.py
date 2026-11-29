@@ -111,6 +111,9 @@ def fmt(value: float | None) -> str:
 # paragraphe ou un élément de liste, un retour à la ligne compte comme un espace ; le gras (**) et les `…` sont
 # ignorés. Une ligne de tableau, une ligne de code et un titre sont lus seuls.
 VOICE_DOCS_SKIPPED = ("docs/dev/minijeux/",)
+# Les documents du développeur (banc de test, spécification) citent aussi d'autres distances, celles des bots du
+# banc par exemple : seules les citations précises (VOICE_EXACT) y sont vérifiées, pas la règle générale.
+VOICE_DOCS_EXACT_ONLY = ("docs/dev/",)
 _NUM = r"(\d+(?:[.,]\d+)?)"
 _SPACE = "[ \u00a0\u202f]"     # espace, espace insécable, espace fine insécable
 # Citations précises : pour chaque nombre capturé, ce qu'il doit valoir : la voix du pack (« voix »), son
@@ -124,6 +127,7 @@ VOICE_EXACT = (
     (re.compile(r"\bchuchotement " + _NUM), ("chuchotement",)),
     (re.compile(r"(?<![\d.,])" + _NUM + r" (?:blocs? )?en chuchotant\b"), ("chuchotement",)),
     (re.compile(r"\bjusqu[’']à environ " + _NUM + r" blocs?\b"), ("portée",)),
+    (re.compile(r"(?i:\bportée du vocal\b)[^:;]{0,80}: " + _NUM + r" blocs?\b"), ("voix",)),
 )
 # Toute autre distance « N blocs » dont le mot repère le plus proche dans la même phrase (celui d'avant, sinon celui
 # d'après) parle du vocal doit valoir la voix ou le chuchotement du pack : « le vocal porte à 25 blocs », « vocal à
@@ -188,8 +192,9 @@ def flatten(piece: list[tuple[int, str]]) -> tuple[str, list[int]]:
     return "".join(chars), lines
 
 
-def wrong_voice_citations(text: str, voice: float, whisper: float) -> list[tuple[int, str]]:
-    """Citations de la portée du vocal qui ne correspondent pas au pack (voix, chuchotement) : (ligne, extrait)."""
+def wrong_voice_citations(text: str, voice: float, whisper: float, general: bool = True) -> list[tuple[int, str]]:
+    """Citations de la portée du vocal qui ne correspondent pas au pack (voix, chuchotement) : (ligne, extrait).
+    general=False : seulement les citations précises (VOICE_EXACT), pas la règle générale des « N blocs »."""
     allowed = {"voix": {voice}, "chuchotement": {whisper}, "portée": {voice, whisper}}
     wrong: dict[tuple[int, int], tuple[int, str]] = {}   # (morceau, position du nombre) → (ligne, extrait)
 
@@ -210,7 +215,7 @@ def wrong_voice_citations(text: str, voice: float, whisper: float) -> list[tuple
                             wrong.setdefault((index, at), (lines[at], m.group(0)))
             words = [(m.start(), m.end(), True) for m in VOICE_WORDS.finditer(sentence)]
             words += [(m.start(), m.end(), False) for m in OTHER_WORDS.finditer(sentence)]
-            for m in VOICE_BLOCKS.finditer(sentence):
+            for m in VOICE_BLOCKS.finditer(sentence) if general else ():
                 before = [w for w in words if w[1] <= m.start()]
                 after = [w for w in words if w[0] >= m.end()]
                 if not before and not after:
@@ -231,7 +236,8 @@ def voice_distances_in_docs(root: Path, voice: float, whisper: float) -> list[st
         rel = md.relative_to(root).as_posix()
         if not md.exists() or rel.startswith(VOICE_DOCS_SKIPPED):
             continue
-        for n, snippet in wrong_voice_citations(md.read_text(encoding="utf-8"), voice, whisper):
+        general = not rel.startswith(VOICE_DOCS_EXACT_ONLY)
+        for n, snippet in wrong_voice_citations(md.read_text(encoding="utf-8"), voice, whisper, general):
             wrong.append(f"{rel}:{n} « {snippet} »")
     return wrong
 

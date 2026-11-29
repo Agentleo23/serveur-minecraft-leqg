@@ -91,6 +91,16 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
   - `voice-e2e.js <port> <rcon> <dossier-de-travail> <classpath-OpusTool>` + `svc-client.js` : vrai vocal (voir
     l'astuce 5).
   - `voice-persist.js <port>` : après un redémarrage, le talkie-walkie garde son état (`/radio info`).
+  - `voice-portee.js <port> <rcon> <tone.opus> [voix=25] [chuchotement=4]` + `svc-client.js` : la portée du vocal
+    du pack (serveur lancé avec `--prod`). Six faux clients vocaux sur une plate-forme de verre (même hauteur,
+    distances exactes) : le Parleur, talkie-walkie allumé en main (canal 7), et cinq auditeurs à C − 1, C + 1, V − 1,
+    V + 0,5 et V + 2 blocs de lui (V la voix, C le chuchotement), chacun avec un talkie-walkie allumé sur le canal 7,
+    rangé, sauf le plus proche. Vérifié : la portée annoncée à la connexion (V) et dans chaque paquet (V, ou C en
+    chuchotant) ;
+    la voix reçue jusqu'à V + 1 blocs et plus au-delà (Simple Voice Chat 2.6.27 envoie la voix, chuchotement
+    compris, jusqu'à « max_voice_distance + 1 » blocs, et c'est le mod du joueur qui baisse le son jusqu'à zéro à la
+    portée écrite dans le paquet) ; la radio seulement pour ceux qui sont au-delà de V (ou de C en chuchotant).
+    20 vérifications. Le son vraiment joué se vérifie avec le vrai client (« Avec un vrai client », plus bas).
 - **Robustesse, parcours, déploiement**
   - `robustesse-jeu.js <port> <rcon> jouer | charge <minutes> | rester <s>` : `jouer` : 3 bots modifient l'état (chat,
     un muet, un tableau masqué, des radios) ; `charge` : 6 bots qui marchent et sautent sans arrêt autour du point
@@ -140,7 +150,8 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     pour vérifier une construction ou un terrain à l'œil, sans client.
 - **Bibliothèques** (pas des scénarios) : `bot-lib.js` (bots et RCON, variables `PORT`, `RCON`, `BOT`),
   `social-lib.js`, `rcon-client.js` (une réponse de plus de 4096 octets n'est lue qu'en partie), `svc-client.js` (faux
-  client Simple Voice Chat).
+  client Simple Voice Chat ; chaque son reçu garde la portée annoncée par le serveur, `distance`, et
+  `whispering`).
 
 Les scénarios de l'ancienne édition « La Brume » (brume-*, monde-*, progression-*, coeur.js, parcours-protection.js,
 parcours-yeux.js) ont été retirés avec elle ; ils restent dans l'historique git (commit 7af751c).
@@ -246,7 +257,15 @@ de `timeout` : la JVM est son enfant (`pgrep -P "$(cat <dossier>/server.pid)" ja
   mise à jour : `voice-persist.js` lit « Canal 42 (La Grande Question) — ● allumé ». (`voice-radio.js` finit lui aussi
   par rendre à BotRadio un poste allumé sur le canal 42, pour enchaîner redémarrage et `voice-persist.js`.) Juste
   après un démarrage, sur une machine chargée, `leqg diag` peut dire « ⚠ TPS … le serveur rame un peu (manque de
-  CPU ?) » : relancer la commande une minute plus tard.
+  CPU ?) » : relancer la commande une minute plus tard. Les lignes `[LEQG] Serveur vocal prêt : …` et `[voicechat]
+  Voice chat server started at port …` s'écrivent juste après `Done (…)`, dans un ordre ou dans l'autre selon le
+  démarrage (la première vient d'un événement de Simple Voice Chat, en même temps que son serveur vocal démarre).
+  Rejoué le 29/11/2026 avec la portée de la 2.0.1 telle que décidée par le propriétaire (voix 25 blocs,
+  chuchotement 4), sur un serveur installé comme le dit le guide Minestrator (§ 3 à § 7, pack 2.0.0 publié, ports
+  dédiés du vocal et de la carte) puis mis à jour à la lettre (§ 14) : les deux lignes du fichier du vocal
+  valaient `48.0` et `16.0` (fichier réécrit par Simple Voice Chat), seules elles ont changé ; console, `leqg
+  diag`, `leqg voix info` comme au § 14 ; `voice-persist.js` PASS ; `voice-portee.js` 20/20 ; vrai client : voir
+  plus bas.
 - **Recettes** : le talkie-walkie ne doit prendre la place d'aucune recette de Minecraft ni des datapacks du monde.
   Après un premier démarrage du banc (Paper a écrit son jar dans `versions/`) :
   `python3 -I tools/dev/recettes-conflits.py <dossier>/versions/26.3/paper-26.3.jar <dossier>/world/datapacks`
@@ -344,6 +363,28 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
   second porteur (bot, `radio donner Ami1 7` puis `/radio on`), `leqg voix info` : « LEQGTest écoute [7] — en main :
   canal 7 » et « Ami1 écoute [7] — en main : canal 7 » ; `/radio info` et l'aide de `/radio` (ligne « Fabrication :
   un bâton au-dessus d'une planche de n'importe quel bois, dans ton inventaire ou à l'établi »).
+- **Entendre ce que joue le vrai client** (la portée du vocal) : pas de carte son, mais OpenAL Soft (le son de
+  Minecraft et de Simple Voice Chat) sait écrire ce qu'il joue dans un fichier WAV. Un fichier `alsoft.conf` :
+  ```
+  [general]
+  drivers = wave
+
+  [wave]
+  file = <dossier>/voix.wav
+  ```
+  et `ALSOFT_CONF=<dossier>/alsoft.conf` dans l'environnement du lanceur, à la place de `ALSOFT_DRIVERS=null`
+  (`drivers = null,wave` ne marche pas : OpenAL Soft ne joue que sur le premier pilote de la liste). Le jeu et le
+  vocal ouvrent chacun ce même fichier ; le vocal l'ouvre en second, à la connexion, et ce qu'il écrit recouvre
+  ce que le jeu y a mis (seules les dernières secondes du fichier viennent du jeu). Dans
+  `mc/config/voicechat/voicechat-client.properties`, mettre `onboarding_finished=true` : tant que la
+  présentation du mod (touche V) n'est pas finie, Simple Voice Chat jette tout le son qui arrive. Puis
+  `node voice-portee-client.js <port> <rcon> <tone.opus> <essais.json>` (le bot Parleur parle à 10, V − 1 et
+  V + 0,5 blocs du joueur, puis chuchote à C − 1 et C + 1 blocs ; avant chaque essai, un repère d'1 s à 2 blocs),
+  arrêt du client, et `python3 -I tools/dev/vocal-wav.py <dossier>/voix.wav <essais.json>` (code 0 si chaque
+  essai est entendu dans la portée et muet au-delà). Vérifié le 29/11/2026 sur le serveur mis à jour comme au § 14
+  (2.0.1, portée 25 / 4), deux fois, mêmes chiffres : repère −19,2 dBFS ; voix normale à 10 blocs −22,9 dBFS, à
+  24 blocs (V − 1) −46,5 dBFS (faible, mais là), à 25,5 blocs (V + 0,5) silence complet ; chuchotement à 3 blocs
+  (C − 1) −30,5 dBFS, à 5 blocs (C + 1) silence complet.
 - Clics dans les menus (1280 × 720, `guiScale:2`) : inventaire sans le livre de recettes : grille 2 × 2 aux points
   (676, 246), (712, 246), (676, 282), (712, 282), résultat (788, 266), barre d'objets (496 + 36 × n, 494), bouton du
   livre (692, 334) ; livre ouvert, tout l'inventaire se décale de +154 px en x. Établi avec le livre ouvert (il garde
@@ -356,6 +397,7 @@ DISPLAY=:78 ALSOFT_DRIVERS=null ./venv/bin/portablemc --main-dir mc start fabric
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
   couvre le reste).
-- Le son réel et le micro (pas de carte son : le client dit « Microphone non disponible ») : la transmission radio
-  est vérifiée avec de faux clients vocaux (`social-e2e.js`, `voice-e2e.js`).
+- Le micro (pas de carte son : le client dit « Microphone non disponible ») : la transmission radio est vérifiée
+  avec de faux clients vocaux (`social-e2e.js`, `voice-e2e.js`). Le son que joue le vrai client, lui, s'écoute
+  dans un fichier WAV (« Avec un vrai client »).
 - Les écrans du panneau de Minestrator et son vrai réseau.

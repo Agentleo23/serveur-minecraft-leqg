@@ -280,12 +280,24 @@ class CheckConfigTests(unittest.TestCase):
         rc, out = self.run_on_copy(old_doc)
         self.assertEqual(rc, 1, out)
         self.assertIn("« voix 48 blocs, chuchotement 16 blocs »", out)
-        # les rapports de recherche bruts des mini-jeux (en anglais, datés) ne sont pas relus
+        # les rapports de recherche bruts des mini-jeux (en anglais, datés) ne sont pas relus, et le banc de test peut
+        # citer d'autres distances (positions des bots) ; ses citations précises, elles, sont vérifiées
         def research(copy):
             doc = copy / "docs" / "dev" / "minijeux" / "architecture.md"
             doc.write_text(doc.read_text(encoding="utf-8") + "\nPack: max_voice_distance=48\n", encoding="utf-8")
+            doc = copy / "docs" / "dev" / "TESTING.md"
+            doc.write_text(doc.read_text(encoding="utf-8") + "\nLe vocal du Parleur à 10 blocs reste fort.\n",
+                           encoding="utf-8")
         rc, out = self.run_on_copy(research)
         self.assertEqual(rc, 0, out)
+        def bench_value(copy):
+            doc = copy / "docs" / "dev" / "TESTING.md"
+            doc.write_text(doc.read_text(encoding="utf-8") + "\n`max_voice_distance=16.0` dans le fichier du vocal.\n",
+                           encoding="utf-8")
+        rc, out = self.run_on_copy(bench_value)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("docs/dev/TESTING.md:", out)
+        self.assertIn("« max_voice_distance=16.0 »", out)
 
     def test_voice_citations_in_every_phrasing(self):
         """Toutes les façons de citer la portée du vocal sont vues, même coupées sur deux lignes, en gras, dans un
@@ -321,7 +333,7 @@ class CheckConfigTests(unittest.TestCase):
         voice_moved = wrong(text, voice=16.0)
         self.assertEqual(len(voice_moved), 7, voice_moved)
         for snippet in ("vocal de proximité porte à 25 blocs", "voix 25 blocs, chuchotement 4 blocs",
-                        "Voice Chat) : 25 blocs", "max_voice_distance=25.0",
+                        "portée du vocal (Simple Voice Chat) : 25 blocs", "max_voice_distance=25.0",
                         "Distance vocale 25 blocs, chuchotement 4 blocs", "jusqu'à environ 25 blocs",
                         "vocal à 25 blocs"):
             self.assertIn(snippet, voice_moved)
@@ -336,6 +348,13 @@ class CheckConfigTests(unittest.TestCase):
         self.assertEqual(lines["max_voice_distance=25.0"], 9)
         # une autre valeur, sans « chuchotement », est vue aussi : « voix 48 blocs »
         self.assertEqual(wrong("Le vocal : voix 48 blocs."), ["voix 48 blocs"])
+        # documents du développeur (docs/dev/) : seulement les citations précises, car les bots du banc se tiennent à
+        # d'autres distances
+        bench = ("Six faux clients vocaux, à 3, 5, 24 et 27 blocs du Parleur ; la voix à 10 blocs reste forte.\n"
+                 "Portée du vocal (Simple Voice Chat, `voicechat-server.properties` du pack) : 16 blocs, chuchotement 4.\n")
+        self.assertEqual([s for _, s in checkcfg.wrong_voice_citations(bench, 25.0, 4.0, general=False)],
+                         ["Portée du vocal (Simple Voice Chat, voicechat-server.properties du pack) : 16 blocs"])
+        self.assertGreater(len(checkcfg.wrong_voice_citations(bench, 25.0, 4.0)), 1)
 
 class IconTests(unittest.TestCase):
     def test_render_is_deterministic_and_sized(self):

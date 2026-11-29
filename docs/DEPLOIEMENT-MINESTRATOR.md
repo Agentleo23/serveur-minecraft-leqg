@@ -620,4 +620,6 @@ La mise à jour 2.0.1 (§ 14 : talkie-walkie avec un bâton et une planche, voca
 serveur de test parti du pack 2.0.0 avec les trois datapacks : `voix.yml` et `survie.yml` remplacés tout seuls,
 `leqg diag` « Tout est en ordre ✔ », le talkie-walkie fabriqué dans l'inventaire et à l'établi avec un vrai client,
 un talkie-walkie de la 2.0.0 toujours allumé sur son canal, et les recettes de Minecraft (épée et pelle en bois,
-bâtons, torches, pancartes) toujours les mêmes.
+bâtons, torches, pancartes) toujours les mêmes. Le vocal a été écouté avec un vrai client après la mise à jour : un
+joueur qui parle juste en deçà des 25 blocs s'entend encore (faiblement), plus du tout juste au-delà ; un joueur qui
+chuchote s'entend en deçà des 4 blocs, plus du tout au-delà.

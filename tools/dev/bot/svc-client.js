@@ -133,10 +133,11 @@ class SvcClient {
       const data = Buffer.from(p.subarray(o, o + n)); o += n;
       const seq = Number(p.readBigInt64BE(o)); o += 8;
       let category = null;
-      if (type === 2) o += 4; // distance (float)
+      let distance = null; // son de joueur : la portée annoncée par le serveur (voix ou chuchotement), en blocs
+      if (type === 2) { distance = p.readFloatBE(o); o += 4; }
       const flags = p[o]; o += 1;
       if (flags & 2) { const [cl, o3] = readVarint(p, o); category = p.subarray(o3, o3 + cl).toString('utf8'); }
-      const s = { type, channelId, sender, data, seq, category, at: Date.now() };
+      const s = { type, channelId, sender, data, seq, category, distance, whispering: (flags & 1) === 1, at: Date.now() };
       this.sounds.push(s);
       this.listeners.forEach((l) => l(s));
     }
