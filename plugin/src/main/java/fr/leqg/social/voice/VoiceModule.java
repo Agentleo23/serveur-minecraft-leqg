@@ -77,6 +77,8 @@ public final class VoiceModule implements Module {
     private final LeqgPlugin plugin;
     private final VoiceContext ctx;
     private RadioItems items;
+    /** Le pack de ressources LEQG (talkie-walkie en 3D) proposé à la connexion : config.yml, pack-de-ressources. */
+    private ResourcePackOffer packOffer;
     private volatile VoiceBackend backend = VoiceBackend.NONE;
     private RadioListener listener;
     private BukkitTask pump;
@@ -126,6 +128,8 @@ public final class VoiceModule implements Module {
     @Override
     public void enable() {
         items = new RadioItems();
+        packOffer = new ResourcePackOffer(this);
+        packOffer.reload();
         recipeKey = Keys.of("talkie_walkie");
         loadConfig();
         ctx.setActive(true);
@@ -208,21 +212,58 @@ public final class VoiceModule implements Module {
 
     @Override
     public void reload() {
+        packOffer.reload(); // config.yml (pack-de-ressources) : pour les prochaines connexions
         loadConfig();
         applyRecipe(); // seulement si la recette a changé dans voix.yml
         backend.configChanged();
         // les radios déjà distribuées adoptent la nouvelle apparence (préréglages, lueur...)
         for (Player p : Bukkit.getOnlinePlayers()) {
+            boolean pack = packShown(p);
             PlayerInventory inv = p.getInventory();
             ItemStack[] contents = inv.getContents();
             for (int i = 0; i < contents.length; i++) {
                 RadioState st = items.read(contents[i]);
                 if (st != null) {
-                    items.render(contents[i], st, config());
+                    items.render(contents[i], st, config(), pack);
                     inv.setItem(i, contents[i]);
                 }
             }
         }
+    }
+
+    /**
+     * Met à jour l'apparence des talkie-walkies d'un joueur s'il le faut : modèle 3D d'un poste d'avant la 2.1.0,
+     * lueur d'après son pack de ressources. Appelé à la connexion, à la réponse au pack, après un ramassage et à la
+     * fermeture d'un coffre (un poste qui en sort). Ne renvoie que les cases qui changent.
+     */
+    void refreshRadios(Player p) {
+        if (items == null || !p.isOnline()) {
+            return;
+        }
+        boolean pack = packShown(p);
+        VoiceConfig cfg = config();
+        PlayerInventory inv = p.getInventory();
+        ItemStack[] contents = inv.getContents();
+        for (int i = 0; i < contents.length; i++) {
+            RadioState st = items.read(contents[i]);
+            if (st != null && items.needsRender(contents[i], st, cfg, pack)) {
+                items.render(contents[i], st, cfg, pack);
+                inv.setItem(i, contents[i]);
+            }
+        }
+    }
+
+    /** true si ce joueur a chargé le pack de ressources LEQG (talkie-walkie en 3D, sans lueur). */
+    boolean packShown(Player p) {
+        return packShown(p.getUniqueId());
+    }
+
+    boolean packShown(UUID player) {
+        return packOffer != null && packOffer.isLoaded(player);
+    }
+
+    ResourcePackOffer packOffer() {
+        return packOffer;
     }
 
     private void loadConfig() {
@@ -328,7 +369,7 @@ public final class VoiceModule implements Module {
     }
 
     private @Nullable ShapedRecipe buildRecipe(VoiceConfig cfg, List<String> shape, Map<Character, String> ingredients) {
-        ItemStack result = items.create(cfg, RadioState.off(cfg.defaultFrequency()), w -> {
+        ItemStack result = items.create(cfg, RadioState.off(cfg.defaultFrequency()), false, w -> {
         });
         ShapedRecipe recipe = new ShapedRecipe(recipeKey, result);
         recipe.shape(shape.toArray(String[]::new));
@@ -532,9 +573,9 @@ public final class VoiceModule implements Module {
                         for (UUID r : open.receivers()) {
                             play(r, openCues);
                         }
-                        if (open.senderClick()) {
-                            play(open.sender(), senderCues);
-                        }
+                    }
+                    if (open.senderClick()) {
+                        play(open.sender(), senderCues); // le clic du bouton « parler » (radio.clic-emetteur)
                     }
                 }
                 case VoiceContext.CloseBeep close -> {
@@ -615,11 +656,14 @@ public final class VoiceModule implements Module {
         if (recipeRegistered) {
             player.discoverRecipe(recipeKey);
         }
+        packOffer.offer(player);
+        refreshRadios(player); // un poste d'avant la 2.1.0 reçoit son modèle 3D
     }
 
     void onQuit(Player player) {
         UUID id = player.getUniqueId();
         joinedAt.remove(id);
+        packOffer.forget(id);
         modCheckDue.remove(id);
         lastClick.remove(id);
         fr.leqg.core.ActionBars.shared().forget(id);
@@ -712,7 +756,7 @@ public final class VoiceModule implements Module {
     }
 
     private void store(Player p, RadioRef ref, RadioState state) {
-        items.write(ref.item(), state, config());
+        items.write(ref.item(), state, config(), packShown(p));
         if (ref.hand() != null) {
             p.getInventory().setItem(ref.hand(), ref.item());
         } else {
@@ -918,6 +962,7 @@ public final class VoiceModule implements Module {
     /** Donne un talkie-walkie (éteint) au joueur ; ce qui ne rentre pas tombe à ses pieds. */
     void giveRadio(Player target, int frequency) {
         ItemStack radio = createRadio(frequency);
+        items.render(radio, RadioState.off(frequency), config(), packShown(target));
         for (ItemStack left : target.getInventory().addItem(radio).values()) {
             target.getWorld().dropItemNaturally(target.getLocation(), left);
         }
@@ -925,11 +970,26 @@ public final class VoiceModule implements Module {
                 + " Clic droit pour l'allumer !", Msg.p("f", frequency));
     }
 
-    /** /leqg voix test : les bips, pour vérifier les sons sans second joueur. */
-    void testBeeps(Player p) {
-        play(p.getUniqueId(), openCues);
-        play(p.getUniqueId(), senderCues);
-        Bukkit.getScheduler().runTaskLater(plugin, () -> play(p.getUniqueId(), closeCues), 20L);
+    /**
+     * /leqg voix test : les sons de la radio, pour les vérifier sans second joueur : le clic de l'émetteur, le
+     * « kshh » d'ouverture puis, une seconde plus tard, le « kshhhh » de fin (par Simple Voice Chat), et les anciens
+     * bips s'ils sont remis. @return true si le grésillement part par le vocal
+     */
+    boolean testBeeps(Player p) {
+        UUID id = p.getUniqueId();
+        play(id, senderCues);
+        boolean beeps = config().beepsEnabled();
+        if (beeps) {
+            play(id, openCues);
+        }
+        boolean noise = backend.testStatic(id, true);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (beeps) {
+                play(id, closeCues);
+            }
+            backend.testStatic(id, false);
+        }, 20L);
+        return noise;
     }
 
     // ════════════════════════════════════════════════════════════
@@ -1026,7 +1086,7 @@ public final class VoiceModule implements Module {
         if (items == null) {
             throw new IllegalStateException("module vocal pas encore démarré");
         }
-        return items.create(config(), RadioState.off(frequency), w -> plugin.getLogger().warning("[voix.yml] " + w));
+        return items.create(config(), RadioState.off(frequency), false, w -> plugin.getLogger().warning("[voix.yml] " + w));
     }
 
     /** true si l'objet est un talkie-walkie LEQG. */
@@ -1074,6 +1134,13 @@ public final class VoiceModule implements Module {
                         : "Recette du talkie-walkie désactivée (voix.yml)",
                 "Recette du talkie-walkie absente (voir la console au démarrage)");
         d.check(pump != null, "Tâche vocale active (instantané tous les 4 ticks)", "Tâche vocale arrêtée");
+        packOffer.diagnose(d);
+        RadioStatic.Settings noise = cfg.radioStatic();
+        d.info(noise.opens() || noise.closes()
+                ? "Grésillement de la radio : « kshh » " + noise.openMs() + " ms à l'ouverture, « kshhhh » "
+                + noise.closeMs() + " ms à la fin, volume " + VoiceConfig.fmt(noise.volume())
+                + (cfg.beepsEnabled() ? " (et les anciens bips)" : "")
+                : "Grésillement de la radio désactivé (voix.yml)" + (cfg.beepsEnabled() ? " — anciens bips actifs" : ""));
         int radios = 0;
         for (PlayerVoiceState s : ctx.snapshot().all()) {
             if (!s.listening().isEmpty()) {

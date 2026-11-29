@@ -85,7 +85,7 @@ public final class RadioMenu implements InventoryHolder {
         // simple image de la radio (SANS le marqueur PDC : ce n'est pas une vraie radio, rien à voler)
         ItemStack preview = ItemStack.of(module.items().material(cfg, w -> {
         }));
-        module.items().render(preview, state, cfg);
+        module.items().render(preview, state, cfg, module.packShown(viewer));
         inventory.setItem(SLOT_PREVIEW, preview);
 
         inventory.setItem(SLOT_MINUS_10, button(Material.RED_STAINED_GLASS_PANE, "<red><b>− 10",

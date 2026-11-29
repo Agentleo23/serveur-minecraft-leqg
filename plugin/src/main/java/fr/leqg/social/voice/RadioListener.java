@@ -22,6 +22,9 @@ import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -211,5 +214,30 @@ final class RadioListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         module.onQuit(event.getPlayer());
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Pack de ressources et apparence (modèle 3D, lueur)
+    // ════════════════════════════════════════════════════════════
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPackStatus(PlayerResourcePackStatusEvent event) {
+        module.packOffer().onStatus(event);
+    }
+
+    /** Un talkie-walkie ramassé par terre prend l'apparence voulue chez son nouveau porteur. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent event) {
+        if (event.getEntity() instanceof Player player && module.items().isRadio(event.getItem().getItemStack())) {
+            org.bukkit.Bukkit.getScheduler().runTask(module.plugin(), () -> module.refreshRadios(player));
+        }
+    }
+
+    /** Un talkie-walkie sorti d'un coffre (ou d'un autre inventaire) : apparence mise à jour à la fermeture. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onClose(InventoryCloseEvent event) {
+        if (event.getPlayer() instanceof Player player && !(event.getInventory().getHolder(false) instanceof RadioMenu)) {
+            module.refreshRadios(player);
+        }
     }
 }

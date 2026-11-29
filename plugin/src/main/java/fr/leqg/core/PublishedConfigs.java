@@ -6,13 +6,14 @@ import java.util.Set;
 /**
  * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur déjà publiés : d'abord ceux d'AVANT
  * le suivi des mises à jour ({@link ConfigUpdates}), le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76,
- * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f) pour les fichiers
- * qu'une version suivante a changés (indiqué en commentaire : le premier pack où apparaît chaque version).
+ * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f) et de la 2.0.1
+ * (pack du commit 4112350) pour les fichiers qu'une version suivante a changés (indiqué en commentaire : le premier
+ * pack où apparaît chaque version).
  *
  * <p>Un fichier sans suivi identique, octet pour octet, à l'une de ces versions n'a jamais été modifié par l'admin :
  * il peut être remplacé sans rien perdre (une copie est gardée dans anciens/). Les fichiers créés depuis le suivi
  * l'ont normalement ({@value ConfigUpdates#RECORD_FILE}) : les versions 2.0.0 sont là en secours, pour un serveur
- * qui aurait perdu son fichier de suivi (sans elles, un voix.yml de la 2.0.0 jamais touché resterait tel quel, avec
+ * qui aurait perdu son fichier de suivi (sans elles, un voix.yml de la 2.0.1 jamais touché resterait tel quel, avec
  * un avertissement). Seuls restent les fichiers que le plugin livre encore : ceux de « La Brume » (brume.yml,
  * chapitres.yml, pnj.yml…) ne sont plus lus, donc plus jamais comparés ni remplacés (ils restent tels quels dans
  * plugins/LEQG).</p>
@@ -31,16 +32,22 @@ final class PublishedConfigs {
             Map.entry("config.yml", Set.of(
                     "82b90db7f015e488c1f5955523df11245d5dd08b48df38921d7cc6dc6f692cea", // 9902e76
                     "850a5c18343e4f2c9fcdd6724a63d40c6a65e6edd28f7ed7df2a295e0a4618eb", // b27d84b
-                    "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed" // 30462ac
+                    "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed", // 30462ac
+                    // 2.0.0 et 2.0.1 (la 2.1.0 ajoute le pack de ressources du talkie-walkie en 3D)
+                    "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d" // aef9b1f (2.0.0), 4112350 (2.0.1)
             )),
             // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
             Map.entry("survie.yml", Set.of(
-                    "f97f54993dcd247ea36d8c2b2eafbb0ba230a6771d4c5c638dd4e2d2e31b9962" // aef9b1f (2.0.0)
+                    "f97f54993dcd247ea36d8c2b2eafbb0ba230a6771d4c5c638dd4e2d2e31b9962", // aef9b1f (2.0.0)
+                    // 2.0.1 : recette du talkie-walkie (la 2.1.0 parle du pack de ressources dans l'accueil)
+                    "afe127a55ba124aba6dbd2eb69b6276a4e2cb4582aa012db4c5c7f286ca76d71" // 4112350 (2.0.1)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b
                     "8c758d5339177bae5efe831d35d2574a24462ce930f502783f63c1506aa5f62a", // 30462ac
-                    "9209d777d0cab7a4e006de31668746722ffae922e56a8a07a111192d8da3a8e8" // aef9b1f (2.0.0, recette au paratonnerre)
+                    "9209d777d0cab7a4e006de31668746722ffae922e56a8a07a111192d8da3a8e8", // aef9b1f (2.0.0, recette au paratonnerre)
+                    // 2.0.1 : bips « ding » (la 2.1.0 les remplace par le grésillement de la radio)
+                    "d0a45ff4824fe5aa32cc5fadbb63ff9e4c5928597e8ece238bd5986cca5dbdce" // 4112350 (2.0.1)
             ))
     );
 }

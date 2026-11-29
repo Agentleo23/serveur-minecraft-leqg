@@ -428,7 +428,7 @@ class ConfigUpdatesTest {
         }
     }
 
-    // ── la vraie mise à jour 2.0.0 → 2.0.1 (nouvelle recette du talkie-walkie) ──
+    // ── les vraies mises à jour 2.0.0 → 2.1.0 et 2.0.1 → 2.1.0 (fichiers des packs publiés) ──
 
     /** Fichier livré par un pack déjà publié, gardé tel quel dans les ressources de test (publies/<version>/). */
     private static byte[] published(String version, String name) throws Exception {
@@ -448,15 +448,28 @@ class ConfigUpdatesTest {
 
     @Test
     void miseAJourDepuisLa200_voixEtSurvieJamaisModifiesSontRemplaces() throws Exception {
-        for (String f : List.of("voix.yml", "survie.yml")) {
-            byte[] old = published("2.0.0", f);
+        assertUpdatedFrom("2.0.0", List.of("voix.yml", "survie.yml"));
+    }
+
+    @Test
+    void miseAJourDepuisLa201_voixSurvieEtConfigJamaisModifiesSontRemplaces() throws Exception {
+        // la 2.1.0 : grésillement de la radio (voix.yml), pack de ressources (config.yml), accueil (survie.yml)
+        assertUpdatedFrom("2.0.1", List.of("voix.yml", "survie.yml", "config.yml"));
+        assertTrue(new String(shipped("voix.yml"), StandardCharsets.UTF_8).contains("gresillement:"));
+        assertTrue(new String(shipped("config.yml"), StandardCharsets.UTF_8).contains("pack-de-ressources:"));
+    }
+
+    /** Chaque fichier de {@code files} livré par la version publiée {@code version}, jamais modifié, est remplacé. */
+    private void assertUpdatedFrom(String version, List<String> files) throws Exception {
+        for (String f : files) {
+            byte[] old = published(version, f);
             byte[] jar = shipped(f);
             assertFalse(java.util.Arrays.equals(old, jar), f + " : ce plugin en apporte une nouvelle version");
             assertTrue(PublishedConfigs.HASHES.get(f).contains(ConfigUpdates.sha256(old)),
-                    f + " : la version 2.0.0 (pack aef9b1f) est dans la liste des versions publiées");
-            // avec le suivi de la 2.0.0 (cas normal), puis sans (fichier de suivi perdu) : remplacé dans les deux cas
+                    f + " : la version " + version + " est dans la liste des versions publiées");
+            // avec le suivi de cette version (cas normal), puis sans (fichier de suivi perdu) : remplacé dans les deux cas
             for (boolean withRecord : new boolean[]{true, false}) {
-                Path sub = Files.createDirectories(dir.resolve(f + (withRecord ? "-suivi" : "-sans-suivi")));
+                Path sub = Files.createDirectories(dir.resolve(version + "-" + f + (withRecord ? "-suivi" : "-sans-suivi")));
                 Files.write(sub.resolve(f), old);
                 if (withRecord) {
                     Files.writeString(sub.resolve(ConfigUpdates.RECORD_FILE),

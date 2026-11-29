@@ -58,6 +58,14 @@ public interface VoiceBackend {
     /** Arrêt du module : plus rien ne doit passer, tout est libéré. */
     void shutdown();
 
+    /**
+     * /leqg voix test : envoie au joueur, par le vocal, le « kshh » d'ouverture ({@code opening}) ou le « kshhhh » de
+     * fin de voix.yml (thread principal). @return true si c'est parti (vocal actif, grésillement réglé, joueur connecté)
+     */
+    default boolean testStatic(UUID player, boolean opening) {
+        return false;
+    }
+
     /** Repli quand Simple Voice Chat est absent : rien ne transmet. */
     VoiceBackend NONE = new VoiceBackend() {
         @Override

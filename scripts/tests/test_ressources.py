@@ -5,8 +5,9 @@ Lancer :  python3 -m unittest discover -s scripts/tests -v
 
 Vérifie : zip reproductible (deux constructions → même SHA-1, entrées triées, date et droits fixes), tous les JSON
 valides, tous les modèles et textures référencés présents, format du pack accepté par Minecraft 26.3, repli de
-l'éclat d'écho sur le modèle vanilla, zip publié (dist/leqg-ressources.zip) à jour, textures et modèles à jour par
-rapport à tools/ressources/dessiner_talkie.py (si Pillow est installé).
+l'éclat d'écho sur le modèle vanilla, zip publié (dist/ressources/leqg-ressources-<SHA-1>.zip) à jour et annoncé par le
+plugin (config.yml et ResourcePackSettings.java : même adresse, même SHA-1), chaque zip publié nommé d'après son
+propre SHA-1, textures et modèles à jour par rapport à tools/ressources/dessiner_talkie.py (si Pillow est installé).
 
 Avec la variable LEQG_CLIENT_JAR (chemin du jar du client 26.3, par exemple
 <client>/mc/versions/fabric-26.3-0.20.1/fabric-26.3-0.20.1.jar), compare aussi au jeu lui-même : format des packs
@@ -20,6 +21,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -28,7 +30,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SOURCE = ROOT / "client" / "ressources"
-PUBLIE = ROOT / "dist" / "leqg-ressources.zip"
+PUBLIES = ROOT / "dist" / "ressources"
+CONFIG_PLUGIN = ROOT / "plugin" / "src" / "main" / "resources" / "config.yml"
+REGLAGES_JAVA = ROOT / "plugin" / "src" / "main" / "java" / "fr" / "leqg" / "core" / "ResourcePackSettings.java"
 
 
 def load(name: str, file: Path):
@@ -170,11 +174,38 @@ class ConstructionDuZip(unittest.TestCase):
                 self.assertIn("pack.mcmeta", z.namelist())   # à la racine du zip, pas dans un sous-dossier
 
     def test_zip_publie_a_jour(self):
-        if not PUBLIE.is_file():
-            self.skipTest("dist/leqg-ressources.zip absent")
-        self.assertEqual(lancer("--comparer", str(PUBLIE)), 0,
-                         "dist/leqg-ressources.zip ne correspond pas à client/ressources : "
-                         "relancer python3 scripts/build-ressources.py")
+        attendu = build.chemin_publie(build.contenu_zip(SOURCE))
+        self.assertTrue(attendu.is_file(), f"{attendu.relative_to(ROOT)} absent : relancer python3 "
+                        "scripts/build-ressources.py et commiter le zip")
+        self.assertEqual(lancer("--comparer", str(attendu)), 0)
+
+    def test_chaque_zip_publie_porte_son_empreinte(self):
+        """Une adresse vers dist/ressources/ ne désigne qu'un seul contenu (les anciens zips restent valables)."""
+        zips = sorted(PUBLIES.glob("*.zip"))
+        self.assertGreaterEqual(len(zips), 1)
+        for z in zips:
+            with self.subTest(zip=z.name):
+                self.assertEqual(z.name, build.nom_publie(hashlib.sha1(z.read_bytes()).hexdigest()))
+        self.assertEqual(sorted(p.name for p in PUBLIES.iterdir()), [z.name for z in zips], "seulement des zips")
+
+    def test_le_plugin_annonce_le_zip_publie(self):
+        """config.yml (pack-de-ressources) et les valeurs de secours du code : l'adresse et le SHA-1 du zip publié."""
+        donnees = build.contenu_zip(SOURCE)
+        sha1 = hashlib.sha1(donnees).hexdigest()
+        adresse = build.ADRESSE_PUBLIE + build.nom_publie(sha1)
+        self.assertEqual(adresse, "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/"
+                         f"leqg-ressources-{sha1[:12]}.zip")
+        config = CONFIG_PLUGIN.read_text(encoding="utf-8")
+        section = config[config.index("\npack-de-ressources:\n"):]
+        section = section[:re.search(r"\n\S", section[1:]).start() + 1]   # jusqu'à la clé suivante de premier niveau
+        self.assertIn(f'\n  url: "{adresse}"\n', section)
+        self.assertIn(f'\n  sha1: "{sha1}"\n', section)
+        self.assertIn("\n  actif: true\n", section)
+        self.assertIn("\n  obligatoire: false\n", section)
+        java = REGLAGES_JAVA.read_text(encoding="utf-8")
+        self.assertIn(f'DEFAULT_SHA1 = "{sha1}";', java)
+        self.assertIn('"https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/"', java)
+        self.assertEqual((PUBLIES / build.nom_publie(sha1)).read_bytes(), donnees)
 
     def test_sources_invalides_refusees(self):
         """Le script refuse un pack cassé et n'écrit rien."""

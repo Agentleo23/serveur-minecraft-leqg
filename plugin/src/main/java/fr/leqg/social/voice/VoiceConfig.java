@@ -35,6 +35,7 @@ public record VoiceConfig(
         List<Preset> presets,
         boolean effectEnabled,
         RadioEffect.Settings effect,
+        RadioStatic.Settings radioStatic,
         boolean beepsEnabled,
         List<SoundCue> openBeep,
         List<SoundCue> closeBeep,
@@ -66,6 +67,9 @@ public record VoiceConfig(
             + " sans lui, tu n'entends pas les autres joueurs et ton talkie-walkie reste muet.</yellow> <lien>";
     public static final String DEFAULT_MOD_DISCONNECTED = "<gold>🎙</gold> <yellow>Ton mod vocal est bien là, mais il n'arrive pas"
             + " à se connecter au serveur vocal. Appuie sur <white>V</white> pour vérifier, ou préviens un admin.</yellow> <lien>";
+
+    /** Clic de l'émetteur par défaut (comme voix.yml) : un clic de bouton, discret et aigu. */
+    public static final List<SoundCue> DEFAULT_SENDER_CLICK = List.of(new SoundCue("minecraft:ui.button.click", 0.15f, 2.0f, 0));
 
     /** Lueur (reflet enchanté) de l'objet radio. */
     public enum Glint { ALWAYS, WHEN_ON, NEVER }
@@ -133,13 +137,20 @@ public record VoiceConfig(
                 r.number("radio.effet.souffle", d.noise(), 0, 0.1),
                 r.number("radio.effet.gain", d.outputGain(), 0, 4)).sanitized();
 
-        boolean beeps = r.bool("radio.bips.actif", true);
+        RadioStatic.Settings noise = new RadioStatic.Settings(r.bool("radio.gresillement.actif", true),
+                r.integer("radio.gresillement.ouverture-ms", RadioStatic.Settings.DEFAULT.openMs(), 0, RadioStatic.MAX_OPEN_MS),
+                r.integer("radio.gresillement.fermeture-ms", RadioStatic.Settings.DEFAULT.closeMs(), 0, RadioStatic.MAX_CLOSE_MS),
+                r.number("radio.gresillement.volume", RadioStatic.Settings.DEFAULT.volume(), 0, 1));
+
+        // les anciens bips (sons du jeu) : désactivés par défaut depuis la 2.1.0, le grésillement les remplace
+        boolean beeps = r.bool("radio.bips.actif", false);
         List<SoundCue> open = SoundCue.parseList(cfg == null ? null : cfg.getList("radio.bips.ouverture"),
                 "radio.bips.ouverture", warn);
         List<SoundCue> close = SoundCue.parseList(cfg == null ? null : cfg.getList("radio.bips.fermeture"),
                 "radio.bips.fermeture", warn);
-        List<SoundCue> sender = SoundCue.parseList(cfg == null ? null : cfg.getList("radio.bips.emetteur"),
-                "radio.bips.emetteur", warn);
+        // le petit clic de celui qui émet (avant la 2.1.0 : radio.bips.emetteur, qui n'est plus lu)
+        List<SoundCue> sender = cfg == null || !cfg.contains("radio.clic-emetteur") ? DEFAULT_SENDER_CLICK
+                : SoundCue.parseList(cfg.getList("radio.clic-emetteur"), "radio.clic-emetteur", warn);
 
         String material = r.string("radio.objet.materiau", "ECHO_SHARD").trim().toUpperCase(Locale.ROOT);
         if (material.isEmpty()) {
@@ -165,7 +176,7 @@ public record VoiceConfig(
         String missing = r.string("detection-mod.message-absent", DEFAULT_MOD_MISSING);
         String disconnected = r.string("detection-mod.message-deconnecte", DEFAULT_MOD_DISCONNECTED);
 
-        return new VoiceConfig(radio, defFreq, cross, range, ignore, offHand, endMs, presets, fx, effect, beeps, open,
+        return new VoiceConfig(radio, defFreq, cross, range, ignore, offHand, endMs, presets, fx, effect, noise, beeps, open,
                 close, sender, material, glint, recipe, List.copyOf(shape), Map.copyOf(ingredients), spy, reminder,
                 modCheck, delay, link, missing, disconnected);
     }

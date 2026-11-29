@@ -381,6 +381,7 @@ public final class ConfigFiles {
         if (cfg.isSet("message-arret") && cfg.get("message-arret") instanceof String s && s.isBlank()) {
             add.accept("config.yml : « message-arret » est vide — l'au revoir par défaut est utilisé à l'arrêt du serveur");
         }
+        ResourcePackSettings.load(cfg, add); // pack de ressources (talkie-walkie en 3D) : adresse, empreinte...
         return out;
     }
 

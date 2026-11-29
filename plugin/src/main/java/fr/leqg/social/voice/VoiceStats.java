@@ -17,6 +17,8 @@ public final class VoiceStats {
     public final LongAdder errors = new LongAdder();
     /** Trames radio jetées parce que le fil radio avait trop de retard. */
     public final LongAdder radioDropped = new LongAdder();
+    /** Trames de grésillement (« kshh » d'ouverture, « kshhhh » de fin) envoyées, tous auditeurs confondus. */
+    public final LongAdder staticPacketsSent = new LongAdder();
 
     private final LongAdder dspNanos = new LongAdder();
     private final AtomicLong dspMaxNanos = new AtomicLong();

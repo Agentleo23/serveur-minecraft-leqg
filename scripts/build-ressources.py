@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""Construit le pack de ressources LEQG (dist/leqg-ressources.zip) depuis client/ressources/.
+"""Construit le pack de ressources LEQG (dist/ressources/leqg-ressources-<SHA-1>.zip) depuis client/ressources/.
 
 Le zip est reproductible : mêmes sources → même zip, octet pour octet, donc même SHA-1 (entrées triées, date fixe
 1980-01-01, droits fixes, aucun champ supplémentaire, fichiers stockés sans compression pour ne dépendre d'aucune
 version de zlib). Avant d'écrire quoi que ce soit, les sources sont vérifiées : JSON valides, modèles et textures
 référencés présents, format du pack accepté par Minecraft 26.3, repli de l'éclat d'écho sur le modèle vanilla.
 
+Le nom du zip publié contient les 12 premiers caractères de son SHA-1 (dist/ressources/leqg-ressources-746bfa95780a.zip) :
+une adresse GitHub vers ce fichier désigne toujours le même contenu, donc l'empreinte annoncée par le serveur reste
+juste, même quand un pack plus récent est publié à côté. Les anciens zips restent dans dist/ressources/ pour les
+serveurs qui les annoncent encore (config.yml modifié par l'admin).
+
 Usage :
-  python3 scripts/build-ressources.py                          # construit dist/leqg-ressources.zip
+  python3 scripts/build-ressources.py                          # construit dist/ressources/leqg-ressources-<SHA-1>.zip
   python3 scripts/build-ressources.py --sortie AUTRE.zip       # ailleurs
   python3 scripts/build-ressources.py --verifier               # vérifie seulement les sources (code 1 si erreur)
-  python3 scripts/build-ressources.py --comparer dist/leqg-ressources.zip   # le zip publié est-il à jour ?
+  python3 scripts/build-ressources.py --comparer ZIP           # ce zip est-il celui des sources ?
 
-À la fin, affiche la taille et le SHA-1 du zip : c'est le SHA-1 que le serveur annonce aux joueurs
-(resource-pack-sha1) ; s'il ne correspond pas au fichier téléchargé, le jeu refuse le pack.
+À la fin, affiche le fichier, sa taille, son SHA-1 et l'adresse à mettre dans config.yml (pack-de-ressources :
+url et sha1, avec les valeurs par défaut du plugin dans ResourcePackSettings.java) ; si l'empreinte annoncée ne
+correspond pas au fichier téléchargé, le jeu refuse le pack.
 Aucune dépendance hors de Python 3.
 """
 from __future__ import annotations
@@ -30,7 +36,8 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 SOURCE = RACINE / "client" / "ressources"
-SORTIE = RACINE / "dist" / "leqg-ressources.zip"
+DOSSIER_PUBLIE = RACINE / "dist" / "ressources"
+ADRESSE_PUBLIE = "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/"
 
 # Format des packs de ressources de Minecraft 26.3, lu dans le jeu lui-même (version.json du client :
 # "pack_version": {"resource_major": 97, "resource_minor": 1}). Depuis 1.21.9, pack.mcmeta donne "min_format" et
@@ -335,6 +342,15 @@ def contenu_zip(source: Path = SOURCE) -> bytes:
     return tampon.getvalue()
 
 
+def nom_publie(sha1: str) -> str:
+    """Nom du zip publié : les 12 premiers caractères du SHA-1 suffisent à le distinguer de tous les autres."""
+    return f"leqg-ressources-{sha1[:12]}.zip"
+
+
+def chemin_publie(donnees: bytes) -> Path:
+    return DOSSIER_PUBLIE / nom_publie(hashlib.sha1(donnees).hexdigest())
+
+
 def ecrire(donnees: bytes, sortie: Path) -> None:
     sortie.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=sortie.parent, delete=False, suffix=".tmp") as f:
@@ -350,7 +366,7 @@ def octets(n: int) -> str:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Construit le pack de ressources LEQG (zip reproductible).")
     p.add_argument("--source", type=Path, default=SOURCE, help="dossier des sources (défaut : client/ressources)")
-    p.add_argument("--sortie", type=Path, default=SORTIE, help="zip à écrire (défaut : dist/leqg-ressources.zip)")
+    p.add_argument("--sortie", type=Path, help="zip à écrire (défaut : dist/ressources/leqg-ressources-<SHA-1>.zip)")
     p.add_argument("--verifier", action="store_true", help="vérifie les sources sans rien écrire")
     p.add_argument("--comparer", type=Path, metavar="ZIP", help="compare ce zip à celui des sources (code 1 si différent)")
     a = p.parse_args(argv)
@@ -379,10 +395,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"✘ {a.comparer} n'est pas à jour : SHA-1 {hashlib.sha1(publie).hexdigest()}, attendu {sha1}. "
               f"Relancer : python3 scripts/build-ressources.py", file=sys.stderr)
         return 1
-    ecrire(donnees, a.sortie)
-    print(f"Pack de ressources : {a.sortie}")
+    sortie = a.sortie or chemin_publie(donnees)
+    ecrire(donnees, sortie)
+    print(f"Pack de ressources : {sortie}")
     print(f"  {len(fichiers_du_pack(a.source))} fichiers, {octets(len(donnees))}")
     print(f"  SHA-1 : {sha1}")
+    if a.sortie is None:
+        print(f"  config.yml (pack-de-ressources) : url \"{ADRESSE_PUBLIE}{nom_publie(sha1)}\", sha1 \"{sha1}\"")
     return 0
 
 

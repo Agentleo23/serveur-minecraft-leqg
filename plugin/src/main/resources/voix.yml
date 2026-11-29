@@ -31,7 +31,7 @@ radio:
   main-secondaire: true
 
   # Silence (en millisecondes) après lequel la transmission est considérée finie
-  # → bip de fermeture chez ceux qui écoutent
+  # → « kshhhh » de fin chez ceux qui écoutent
   fin-transmission-ms: 350
 
   # Préréglages proposés dans le menu de fréquence (7 au maximum)
@@ -61,28 +61,44 @@ radio:
     # Gain de sortie (1 = neutre ; la sortie est toujours protégée contre l'écrêtage)
     gain: 1.0
 
-  # Bips (sons du jeu) au début et à la fin d'une transmission
+  # Bruits du talkie-walkie, comme une vraie radio, chez ceux qui écoutent : un « kshh » bref quand
+  # une transmission commence, et le « kshhhh » de fin (le souffle qui coupe) quand l'émetteur lâche
+  # le bouton. Ils arrivent par Simple Voice Chat, avec la voix (curseur « Talkie-walkie » du mod).
+  gresillement:
+    actif: true
+    # Durée du « kshh » d'ouverture, en millisecondes (0 = aucun ; 200 au plus)
+    ouverture-ms: 80
+    # Durée du « kshhhh » de fin, en millisecondes (0 = aucun ; 500 au plus)
+    fermeture-ms: 200
+    # Volume : 0 (muet) à 1 (aussi fort qu'une voix qui parle fort)
+    volume: 0.35
+
+  # Petit clic pour celui qui émet, quand il commence à parler dans le poste (son du jeu, discret)
   #   son : identifiant de son Minecraft (liste : commande /playsound)
   #   volume : 0 à 1 — hauteur : 0.5 (grave) à 2 (aigu) — delai : en ticks (20 ticks = 1 s)
+  # Liste vide ([]) = aucun clic.
+  clic-emetteur:
+    - { son: "minecraft:ui.button.click", volume: 0.15, hauteur: 2.0 }
+
+  # Anciens bips (sons du jeu : « bip » puis « bip-bop ») chez ceux qui reçoivent, au début et à la
+  # fin d'une transmission. Remplacés par le grésillement depuis la 2.1.0 : true pour les remettre.
   bips:
-    actif: true
-    # Chez ceux qui reçoivent, quand une transmission commence
+    actif: false
     ouverture:
       - { son: "minecraft:block.note_block.bit", volume: 0.35, hauteur: 1.6 }
-    # Chez ceux qui reçoivent, quand elle se termine (le fameux « bip-bop »)
     fermeture:
       - { son: "minecraft:block.note_block.bit", volume: 0.35, hauteur: 1.25 }
       - { son: "minecraft:block.note_block.bit", volume: 0.35, hauteur: 0.95, delai: 2 }
-    # Petit clic pour celui qui émet, quand il commence à parler dans le poste
-    emetteur:
-      - { son: "minecraft:ui.button.click", volume: 0.25, hauteur: 1.9 }
 
   # L'objet « Talkie-walkie »
   objet:
     # Matériau de base. Il faut un objet SANS action au clic droit : l'éclat d'écho ne fait rien,
     # ne se pose pas, et sa seule recette vanilla (boussole de récupération) est bloquée pour les radios.
     materiau: ECHO_SHARD
-    # Reflet enchanté : toujours, allumee (seulement quand la radio est allumée) ou jamais
+    # Reflet enchanté (violet) : toujours, allumee (seulement quand la radio est allumée) ou jamais.
+    # Seulement chez les joueurs SANS le pack de ressources LEQG (config.yml, pack-de-ressources) :
+    # avec le pack, le talkie-walkie est en 3D et son écran allumé montre déjà l'état. Pour tout le
+    # monde, le nom de l'objet dit « (allumé) » ou « (éteint) ».
     lueur: allumee
 
   # Recette du talkie-walkie : un bâton (l'antenne) au-dessus d'une planche de n'importe quel

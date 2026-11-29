@@ -51,7 +51,8 @@ public record SurvieSettings(List<String> worlds, Sidebar sidebar, TabList tabLi
                     + " construis et entraidez-vous.",
             "<gray>💬 Pour parler : le chat est de proximité (les joueurs à moins de <white><rayon> blocs</white> te lisent) ;"
                     + " commence par <white><prefixe></white> pour que tout le monde te lise. Le <white>talkie-walkie</white>"
-                    + " (un bâton au-dessus d’une planche, <white>/radio</white>) porte ta voix au loin.",
+                    + " (un bâton au-dessus d’une planche, <white>/radio</white>) porte ta voix au loin ; accepte le pack"
+                    + " LEQG pour le voir en 3D.",
             "<gray>Le tableau à droite (coordonnées, direction, biome) se masque avec <white>/hud</white>. Bonne aventure !");
     static final List<String> DEF_RETURN = List.of(
             "<gold>Bon retour au QG, <white><joueur></white> !</gold> <dark_gray>(/hud : tableau à droite)");

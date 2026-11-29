@@ -13,7 +13,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Chaîne radio d'UN émetteur : décodeur Opus → {@link RadioEffect} → encodeur Opus, plus son canal
- * statique (identifiant stable) et son numéro de séquence.
+ * statique (identifiant stable) et son numéro de séquence. Le grésillement ({@link fr.leqg.social.voice.RadioStatic})
+ * passe par le même encodeur et le même canal, juste avant la première trame de voix et juste après la dernière.
  *
  * <p>THREAD-SAFE : les codecs ont un état interne, toutes les opérations sont synchronisées sur
  * l'instance (le fil « LEQG-radio » transcode, le thread principal ferme les codecs inactifs).</p>
@@ -42,8 +43,13 @@ final class RadioCodec {
     private boolean closed;
 
     RadioCodec(UUID sender) {
+        this(sender, "leqg-radio:");
+    }
+
+    /** @param prefix préfixe du canal (« leqg-radio: » pour la radio, « leqg-radio-test: » pour /leqg voix test) */
+    RadioCodec(UUID sender, String prefix) {
         this.sender = sender;
-        this.channelId = channelFor("leqg-radio:", sender);
+        this.channelId = channelFor(prefix, sender);
     }
 
     /** Identifiant de canal statique, stable pour un joueur (distinct de son canal de proximité). */
@@ -57,6 +63,11 @@ final class RadioCodec {
 
     long nextSequence() {
         return sequence.getAndIncrement();
+    }
+
+    /** Réserve {@code count} numéros de séquence consécutifs (0 : aucun) et renvoie le premier. */
+    long reserveSequences(int count) {
+        return sequence.getAndAdd(Math.max(0, count));
     }
 
     long idleMillis(long now) {
@@ -108,6 +119,42 @@ final class RadioCodec {
             return out == null || out.length == 0 ? null : out;
         } catch (RuntimeException e) {
             closeCodecs(); // repartira de zéro au prochain paquet
+            throw e;
+        }
+    }
+
+    /**
+     * Encode une trame PCM de grésillement avec l'encodeur de ce canal (le même flux que la voix qui suit ou qui
+     * précède). Après un silence, les états repartent de zéro, comme pour une nouvelle phrase.
+     *
+     * @return le paquet Opus, ou null (codec fermé, trame vide)
+     * @throws RuntimeException si l'encodage échoue (les codecs sont alors réinitialisés)
+     */
+    synchronized byte[] encodeStatic(VoicechatServerApi api, short[] pcm) {
+        if (closed || pcm == null || pcm.length == 0) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        lastUsedAt = now;
+        try {
+            if (decoder == null || decoder.isClosed()) {
+                decoder = api.createDecoder();
+            }
+            if (encoder == null || encoder.isClosed()) {
+                encoder = api.createEncoder(OpusEncoderMode.VOIP);
+            }
+            if (now - lastTranscodeAt > GAP_RESET_MS) {
+                decoder.resetState();
+                encoder.resetState();
+                if (effect != null) {
+                    effect.reset();
+                }
+            }
+            byte[] out = encoder.encode(pcm.length == FRAME ? pcm : Arrays.copyOf(pcm, FRAME));
+            lastTranscodeAt = now;
+            return out == null || out.length == 0 ? null : out;
+        } catch (RuntimeException e) {
+            closeCodecs();
             throw e;
         }
     }

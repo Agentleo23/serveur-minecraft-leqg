@@ -16,6 +16,7 @@ import de.maxhenkel.voicechat.api.opus.OpusEncoderMode;
 import de.maxhenkel.voicechat.api.packets.MicrophonePacket;
 import de.maxhenkel.voicechat.api.packets.StaticSoundPacket;
 import fr.leqg.social.voice.RadioEffect;
+import fr.leqg.social.voice.RadioStatic;
 import fr.leqg.social.voice.TransmissionTracker;
 import fr.leqg.social.voice.VoiceBackend;
 import fr.leqg.social.voice.VoiceConfig;
@@ -32,6 +33,7 @@ import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -59,6 +61,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  *       d'où ce fil séparé et un préchauffage au démarrage du serveur vocal) ;</li>
  *   <li>{@link #tick}, {@link #playerQuit}, {@link #linkInfo} sont appelés par le thread principal.</li>
  * </ul>
+ *
+ * <h2>Grésillement</h2>
+ * <p>Chez ceux qui écoutent, sur le canal radio de l'émetteur, avec les numéros de séquence qui suivent : le
+ * « kshh » d'ouverture ({@link RadioStatic#opening}) juste AVANT la première trame de voix d'une transmission, et le
+ * « kshhhh » de fin ({@link RadioStatic#closing}) juste APRÈS la dernière, avant le paquet vide de fin de flux. Le
+ * bruit est calculé et encodé sur le fil « LEQG-radio », dans l'ordre des trames. La fin va aux auditeurs de la
+ * dernière trame de voix (donc jamais à qui entend déjà l'émetteur de vive voix : « ignorer-si-proche ») qui
+ * écoutent encore ce canal.</p>
  */
 final class SvcVoiceBackend implements VoiceBackend {
 
@@ -92,6 +102,10 @@ final class SvcVoiceBackend implements VoiceBackend {
     private volatile double whisperDistance = -1;
     private final Map<UUID, RadioCodec> codecs = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> spyChannels = new ConcurrentHashMap<>();
+    /** Auditeurs de la dernière trame radio de chaque émetteur (ceux qui reçoivent le « kshhhh » de fin). */
+    private final Map<UUID, List<UUID>> lastReceivers = new ConcurrentHashMap<>();
+    /** Canaux de /leqg voix test (un par admin qui teste), distincts de sa radio. */
+    private final Map<UUID, RadioCodec> testCodecs = new ConcurrentHashMap<>();
     private final AtomicInteger effectVersion = new AtomicInteger();
     private long lastCleanup;
 
@@ -249,13 +263,13 @@ final class SvcVoiceBackend implements VoiceBackend {
         if (update.started() || !update.newReceivers().isEmpty()) {
             ctx.post(new VoiceContext.OpenBeep(sender, frequency, update.newReceivers(), update.started()));
         }
+        lastReceivers.put(sender, receivers);
         if (receivers.isEmpty()) {
             return; // personne à l'écoute : aucun calcul
         }
         RadioCodec codec = codecs.computeIfAbsent(sender, RadioCodec::new);
         codec.touch();
-        // Tout ce qui dépend de l'ordre est fixé ICI, sur le thread de SVC : numéro de séquence et destinataires.
-        long sequence = codec.nextSequence();
+        // Tout ce qui dépend de l'ordre est fixé ICI, sur le thread de SVC : numéros de séquence et destinataires.
         List<VoicechatConnection> targets = new ArrayList<>(receivers.size());
         for (UUID r : receivers) {
             VoicechatConnection c = links.connection(r);
@@ -263,6 +277,17 @@ final class SvcVoiceBackend implements VoiceBackend {
                 targets.add(c);
             }
         }
+        RadioStatic.Settings noise = cfg.radioStatic();
+        if (update.started() && noise.opens() && !targets.isEmpty()) {
+            // le « kshh » d'ouverture : ses numéros de séquence passent avant ceux de la première trame de voix
+            int frames = RadioStatic.frames(noise.openMs());
+            long first = codec.reserveSequences(frames);
+            RadioEffect.Settings band = cfg.effect();
+            long seed = ThreadLocalRandom.current().nextLong();
+            List<VoicechatConnection> to = List.copyOf(targets);
+            submit(() -> sendStatic(a, sender, codec, RadioStatic.opening(noise, band, seed), first, to));
+        }
+        long sequence = codec.nextSequence();
         byte[] opus = data.clone();
         boolean effect = cfg.effectEnabled();
         RadioEffect.Settings settings = cfg.effect();
@@ -358,14 +383,35 @@ final class SvcVoiceBackend implements VoiceBackend {
         }
     }
 
-    /** Fin de transmission : paquet vide de fin de flux (le client vide sa mémoire tampon) + bip de fermeture. */
+    /**
+     * Fin de transmission : « kshhhh » de fin chez les auditeurs de la dernière trame, puis paquet vide de fin de
+     * flux (le client vide sa mémoire tampon) chez tous ceux qui l'ont entendue, et bips de fermeture s'ils sont remis.
+     */
     private void finish(VoicechatServerApi a, TransmissionTracker.Ended ended) {
         RadioCodec codec = codecs.get(ended.sender());
+        List<UUID> last = lastReceivers.remove(ended.sender());
         if (a != null && codec != null && !ended.receivers().isEmpty()) {
+            VoiceConfig cfg = ctx.config();
+            RadioStatic.Settings noise = cfg.radioStatic();
+            List<UUID> tail = noise.closes() ? stillListening(last, ended.frequency()) : List.of();
+            int frames = tail.isEmpty() ? 0 : RadioStatic.frames(noise.closeMs());
+            long firstNoise = codec.reserveSequences(frames);
             long sequence = codec.nextSequence();
             List<UUID> receivers = List.copyOf(ended.receivers());
-            // par le fil radio : la fin de flux part forcément APRÈS les dernières trames de la phrase
+            RadioEffect.Settings band = cfg.effect();
+            long seed = ThreadLocalRandom.current().nextLong();
+            // par le fil radio : le grésillement et la fin de flux partent forcément APRÈS les dernières trames
             submit(() -> {
+                if (frames > 0) {
+                    List<VoicechatConnection> to = new ArrayList<>(tail.size());
+                    for (UUID r : tail) {
+                        VoicechatConnection c = a.getConnectionOf(r);
+                        if (c != null) {
+                            to.add(c);
+                        }
+                    }
+                    sendStatic(a, ended.sender(), codec, RadioStatic.closing(noise, band, seed), firstNoise, to);
+                }
                 StaticSoundPacket end = a.createPacket().staticSoundPacketBuilder()
                         .channelId(codec.channelId())
                         .sender(ended.sender())
@@ -380,6 +426,58 @@ final class SvcVoiceBackend implements VoiceBackend {
         }
         if (!ended.receivers().isEmpty()) {
             ctx.post(new VoiceContext.CloseBeep(ended.sender(), ended.frequency(), ended.receivers()));
+        }
+    }
+
+    /** Ceux de {@code receivers} qui écoutent encore {@code frequency} (instantané courant). */
+    private List<UUID> stillListening(List<UUID> receivers, int frequency) {
+        if (receivers == null || receivers.isEmpty()) {
+            return List.of();
+        }
+        var snapshot = ctx.snapshot();
+        List<UUID> out = new ArrayList<>(receivers.size());
+        for (UUID r : receivers) {
+            var s = snapshot.get(r);
+            if (s != null && s.listening().contains(frequency)) {
+                out.add(r);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Fil « LEQG-radio » : encode et envoie des trames de grésillement sur le canal de {@code codec}, numéros de
+     * séquence {@code firstSequence}, {@code firstSequence + 1}… (réservés dans l'ordre par l'appelant).
+     */
+    private void sendStatic(VoicechatServerApi a, UUID sender, RadioCodec codec, short[][] frames, long firstSequence,
+                            List<VoicechatConnection> targets) {
+        if (targets.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < frames.length; i++) {
+            byte[] opus;
+            try {
+                opus = codec.encodeStatic(a, frames[i]);
+            } catch (RuntimeException e) {
+                ctx.stats().error("grésillement : " + e, System.currentTimeMillis());
+                ctx.problem("gresillement", "Grésillement de la radio en erreur : " + e);
+                return;
+            }
+            if (opus == null) {
+                return;
+            }
+            StaticSoundPacket packet = a.createPacket().staticSoundPacketBuilder()
+                    .channelId(codec.channelId())
+                    .sender(sender)
+                    .opusEncodedData(opus)
+                    .sequenceNumber(firstSequence + i)
+                    .category(CATEGORY_RADIO)
+                    .build();
+            for (VoicechatConnection c : targets) {
+                if (send(a, c, packet)) {
+                    ctx.stats().staticPacketsSent.increment();
+                }
+            }
         }
     }
 
@@ -481,6 +579,37 @@ final class SvcVoiceBackend implements VoiceBackend {
         endTransmission(player);
         closeCodec(player);
         spyChannels.remove(player);
+        lastReceivers.remove(player);
+        RadioCodec test = testCodecs.remove(player);
+        if (test != null) {
+            test.close();
+        }
+    }
+
+    @Override
+    public boolean testStatic(UUID player, boolean opening) {
+        VoicechatServerApi a = api;
+        RadioStatic.Settings noise = ctx.config().radioStatic();
+        if (a == null || !running || !(opening ? noise.opens() : noise.closes())) {
+            return false;
+        }
+        VoicechatConnection c = a.getConnectionOf(player);
+        if (c == null || !c.isConnected()) {
+            return false;
+        }
+        RadioCodec codec = testCodecs.computeIfAbsent(player, id -> new RadioCodec(id, "leqg-radio-test:"));
+        RadioEffect.Settings band = ctx.config().effect();
+        long seed = ThreadLocalRandom.current().nextLong();
+        int frames = RadioStatic.frames(opening ? noise.openMs() : noise.closeMs());
+        long first = codec.reserveSequences(frames);
+        long endSequence = codec.nextSequence();
+        submit(() -> {
+            sendStatic(a, player, codec, opening ? RadioStatic.opening(noise, band, seed)
+                    : RadioStatic.closing(noise, band, seed), first, List.of(c));
+            send(a, c, a.createPacket().staticSoundPacketBuilder().channelId(codec.channelId()).sender(player)
+                    .opusEncodedData(new byte[0]).sequenceNumber(endSequence).category(CATEGORY_RADIO).build());
+        });
+        return true;
     }
 
     @Override
@@ -508,6 +637,9 @@ final class SvcVoiceBackend implements VoiceBackend {
         }
         closeAllCodecs();
         spyChannels.clear();
+        lastReceivers.clear();
+        testCodecs.values().forEach(RadioCodec::close);
+        testCodecs.clear();
     }
 
 

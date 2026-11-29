@@ -48,6 +48,8 @@ class VoiceConfigTest {
         assertEquals(2, c.closeBeep().size());
         assertEquals(2, c.closeBeep().get(1).delayTicks());
         assertEquals("minecraft:block.note_block.bit", c.openBeep().get(0).namespacedKey());
+        assertFalse(c.beepsEnabled());
+        assertEquals(RadioStatic.Settings.DEFAULT, c.radioStatic());
         assertEquals("ECHO_SHARD", c.itemMaterial());
         assertEquals(VoiceConfig.Glint.WHEN_ON, c.glint());
         assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
@@ -112,6 +114,53 @@ class VoiceConfigTest {
         assertEquals(VoiceConfig.DEFAULT_SHAPE, c.recipeShape());
         assertEquals(RadioEffect.Settings.DEFAULT, c.effect());
         assertTrue(c.presets().isEmpty());
+        assertEquals(RadioStatic.Settings.DEFAULT, c.radioStatic());
+        assertFalse(c.beepsEnabled());
+        assertEquals(VoiceConfig.DEFAULT_SENDER_CLICK, c.senderBeep());
+    }
+
+    @Test
+    void sonsDeLaRadio_gresillementAuLieuDesBips() throws Exception {
+        VoiceConfig c = VoiceConfig.load(embedded(), w -> {
+        });
+        assertEquals(RadioStatic.Settings.DEFAULT, c.radioStatic(), "fichier livré = réglages par défaut du code");
+        assertTrue(c.radioStatic().opens() && c.radioStatic().closes());
+        assertEquals(80, c.radioStatic().openMs());
+        assertEquals(200, c.radioStatic().closeMs());
+        assertFalse(c.beepsEnabled(), "les anciens bips « ding » sont coupés par défaut");
+        assertEquals(VoiceConfig.DEFAULT_SENDER_CLICK, c.senderBeep(), "le clic de l'émetteur reste (discret)");
+        assertTrue(c.senderBeep().get(0).volume() <= 0.2f);
+
+        // réglages abîmés : ramenés dans les limites, avec un avertissement chacun
+        List<String> warnings = new ArrayList<>();
+        c = fromYaml("""
+                radio:
+                  gresillement:
+                    actif: peut-etre
+                    ouverture-ms: 900
+                    fermeture-ms: -3
+                    volume: fort
+                  clic-emetteur: []
+                  bips:
+                    actif: true
+                """, warnings);
+        assertEquals(new RadioStatic.Settings(true, 200, 0, 0.35), c.radioStatic());
+        assertFalse(c.radioStatic().closes());
+        assertTrue(c.senderBeep().isEmpty(), "liste vide = aucun clic");
+        assertTrue(c.beepsEnabled(), "les bips se remettent");
+        assertEquals(4, warnings.stream().filter(w -> w.startsWith("radio.gresillement.")).count(), warnings.toString());
+
+        // un voix.yml d'avant la 2.1.0 modifié par l'admin : son « bips.emetteur » n'est plus lu (pas de double clic)
+        warnings.clear();
+        c = fromYaml("""
+                radio:
+                  bips:
+                    actif: true
+                    emetteur:
+                      - { son: "minecraft:block.note_block.pling", volume: 0.5 }
+                """, warnings);
+        assertEquals(VoiceConfig.DEFAULT_SENDER_CLICK, c.senderBeep());
+        assertTrue(warnings.stream().noneMatch(w -> w.contains("bips") || w.contains("clic")), warnings.toString());
     }
 
     @Test

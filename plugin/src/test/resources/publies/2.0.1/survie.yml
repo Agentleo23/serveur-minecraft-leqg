@@ -1,0 +1,87 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — Survie (module « survie »)
+#  Le tableau à droite de l'écran, la liste des joueurs (touche Tab),
+#  l'accueil à la connexion et le sommeil. Les règles de Minecraft ne
+#  changent pas (PvP, phantoms, difficulté… : ceux du serveur).
+#
+#  Après modification :  /leqg reload
+#  État du module      :  /leqg diag survie
+#
+#  Les textes sont au format MiniMessage (https://docs.advntr.dev/minimessage/format).
+#  Les balises comme <joueur> sont remplacées par le plugin. Une ligne vide ("") fait un espace.
+# ═══════════════════════════════════════════════════════════════
+
+# Mondes de survie : le tableau et le sommeil ne concernent qu'eux (un autre monde, par exemple un
+# futur monde de mini-jeux, n'est jamais pris pour la survie).
+# Liste vide (par défaut) = automatique : le monde principal du serveur, son Nether et son End,
+# quel que soit leur nom (« world », « world_nether », « world_the_end » d'habitude).
+# Sinon, les noms des mondes (voir /leqg diag serveur), par exemple :
+#   mondes: [world, world_nether, world_the_end]
+mondes: []
+
+# Tableau à droite de l'écran. Chaque joueur peut le masquer (ou le réafficher) avec /hud.
+# Il passe devant un objectif que /scoreboard afficherait à droite ; ce que /scoreboard affiche dans la
+# liste des joueurs (touche Tab) et sous les pseudos reste visible (recopié dans le tableau de chacun).
+tableau:
+  actif: true
+  # Mise à jour, en ticks (20 ticks = 1 seconde ; de 5 à 100). Seules les lignes qui changent
+  # sont renvoyées au joueur, et rien du tout quand il ne bouge pas.
+  periode-ticks: 5
+  titre: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <white>Survie"
+  # Lignes (15 au plus). Balises :
+  #   <x> <y> <z>   position du joueur (en blocs)
+  #   <direction>   direction du regard (« Nord », « Nord-est »…), <dir> en abrégé (« N », « NE »…)
+  #   <biome>       nom du biome, traduit par le jeu de chaque joueur (un biome ajouté par un pack
+  #                 de données : son nom anglais, tiré de son identifiant)
+  #   <jour>        numéro du jour dans le monde (1 = le premier jour)
+  #   <en-ligne>    nombre de joueurs connectés, <joueurs> la même chose accordée (« 3 joueurs »)
+  lignes:
+    - ""
+    - "<#8ec5fc>X</#8ec5fc> <white><x></white>  <#8ec5fc>Y</#8ec5fc> <white><y></white>  <#8ec5fc>Z</#8ec5fc> <white><z></white>"
+    - "<#8ec5fc>Direction :</#8ec5fc> <white><direction></white> <gray>(<dir>)</gray>"
+    - "<#8ec5fc>Biome :</#8ec5fc> <white><biome></white>"
+    - ""
+    - "<yellow>☀</yellow> <white>Jour <jour></white>"
+    - "<green>●</green> <white><joueurs> en ligne</white>"
+    - ""
+    - "<gray>/hud pour masquer"
+
+# En-tête et pied de la liste des joueurs (touche Tab), mis à jour à chaque arrivée et départ.
+# Balises : <en-ligne> (nombre de joueurs connectés), <joueurs> (« 1 joueur », « 3 joueurs »),
+# <max> (nombre de places du serveur), <prefixe> (préfixe du chat global de chat.yml, « ! » ;
+# « /g » si chat.yml n'en a pas).
+liste-des-joueurs:
+  actif: true
+  entete:
+    - ""
+    - "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— le QG des potes</gray>"
+    - ""
+  pied:
+    - ""
+    - "<gray><joueurs> en ligne</gray> <dark_gray>·</dark_gray> <gray>survie entre potes</gray>"
+    - "<gray>/hud : tableau à droite · <prefixe> devant un message : tout le monde te lit</gray>"
+    - ""
+
+# Accueil, quelques secondes après la connexion (après le message de transparence du chat,
+# envoyé au bout de 40 ticks par chat.yml). Balises : <joueur> (pseudo), <prefixe> (préfixe du chat
+# global de chat.yml, « ! »), <rayon> (portée du chat de proximité, en blocs).
+accueil:
+  actif: true
+  # Délai après la connexion, en ticks (20 ticks = 1 seconde ; de 0 à 1200).
+  delai-ticks: 70
+  # La toute première fois qu'un joueur vient sur le serveur.
+  premiere-venue:
+    - "<gold>Bienvenue au QG, <white><joueur></white> !</gold> <gray>Ici, c’est une survie entre potes : explore, construis et entraidez-vous."
+    - "<gray>💬 Pour parler : le chat est de proximité (les joueurs à moins de <white><rayon> blocs</white> te lisent) ; commence par <white><prefixe></white> pour que tout le monde te lise. Le <white>talkie-walkie</white> (un bâton au-dessus d’une planche, <white>/radio</white>) porte ta voix au loin."
+    - "<gray>Le tableau à droite (coordonnées, direction, biome) se masque avec <white>/hud</white>. Bonne aventure !"
+  # Les fois suivantes.
+  retour:
+    - "<gold>Bon retour au QG, <white><joueur></white> !</gold> <dark_gray>(/hud : tableau à droite)"
+
+sommeil:
+  # Pourcentage des joueurs d'un monde qui doivent dormir pour passer la nuit (gamerule
+  # players_sleeping_percentage), posé sur les mondes de survie au démarrage et à chaque /leqg reload.
+  # 100 = tout le monde doit dormir, comme dans Minecraft de base (choix des joueurs de LEQG).
+  # 50 = la moitié des joueurs ; 33 = un tiers (un seul dormeur suffit jusqu'à 3 joueurs).
+  # -1 = ne pas y toucher (la valeur du monde reste, par exemple celle d'un /gamerule).
+  pourcentage: 100
