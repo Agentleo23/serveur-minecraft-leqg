@@ -392,7 +392,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 }
             }
             lines.add(Component.empty());
-            lines.add(queued == null ? Msg.mm("<gray>🧭 Boussole : choisir un jeu")
+            lines.add(queued == null ? Msg.mm("<gray>Boussole : choisir un jeu")
                     : Msg.mm("<yellow>File :</yellow> <white><q>", Msg.p("q", queued)));
             Integer wins = victoires.get(p.getUniqueId());
             if (wins != null && wins > 0) {

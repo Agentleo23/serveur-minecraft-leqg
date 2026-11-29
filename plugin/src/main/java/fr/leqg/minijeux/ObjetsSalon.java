@@ -31,12 +31,12 @@ final class ObjetsSalon {
     }
 
     static ItemStack menu() {
-        return objet(Material.COMPASS, "<aqua>🧭 Choisir un jeu</aqua> <gray>(clic droit)", MENU,
+        return objet(Material.COMPASS, "<aqua>Choisir un jeu</aqua> <gray>(clic droit)", MENU,
                 "<gray>Ouvre la liste des mini-jeux.", "<dark_gray>/qg jeux");
     }
 
     static ItemStack retour() {
-        return objet(Material.RED_BED, "<green>🛏 Retour en survie</green> <gray>(clic droit)", RETOUR,
+        return objet(Material.RED_BED, "<green>Retour en survie</green> <gray>(clic droit)", RETOUR,
                 "<gray>Tu retrouves toutes tes affaires", "<gray>de survie, là où tu étais.", "<dark_gray>/survie");
     }
 

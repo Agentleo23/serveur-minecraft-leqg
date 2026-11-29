@@ -667,6 +667,27 @@ nettoyage 30 jours et 5 dernières, orphelins jamais supprimés), `DecisionTest`
 `RetourSurTest`, `ConditionsDepartTest`, `EspacesTest`, `CadreDesJeuxTest` (files, étapes d'une partie, équipes,
 gagnants et égalités), `RegistreEtTextesTest`, `MondesEtReglagesTest` (minijeux.yml livré, salon), `MenuEspacesTest`.
 
+Vérifié le 29/11/2026 avec le plugin 2.2.0 (Paper 26.3 build 264, Simple Voice Chat 2.6.27, GravesX 2026.4.9.3) :
+- **Banc** : B1 à B6, B9, B10 et B12 en une série (B12 : LEQG à 2,4-3,3 % du thread principal, TPS 19,9 ; 50
+  arènes créées puis supprimées, aucune restante ; mémoire 650 → 721 Mo) ; B8 (les 9 étapes, une fois chacune, 36
+  vérifications) et B11 en une autre ; B7 seul (7/7). Le banc compte les orphelins **en plus** de ceux d'avant
+  (une série précédente en laisse). La graine d'enchantement (`XpSeed`) d'un **tout nouveau** joueur change à sa
+  reconnexion même sans mini-jeux (vérifié à part : c'est Minecraft qui la tire au sort tant qu'elle vaut 0) : le
+  banc la compare donc sur des joueurs déjà enregistrés.
+- **Mise à jour 2.1.0 → 2.2.0** rejouée comme dans le guide Minestrator (§ 14) : pack 2.1.0 avec un joueur qui a des
+  diamants, une émeraude dans son coffre de l'Ender et 9 niveaux ; serveur arrêté, `LEQG.jar` et `leqg-pack.txt`
+  remplacés, démarrage : les lignes de console du guide, `minijeux.yml` recréé, `leqg diag` « Tout est en ordre ✔ » ;
+  le joueur retrouve tout, part au salon et revient avec tout.
+- **Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`) sur ce serveur mis à jour : question du pack
+  (Oui) et talkie-walkie en 3D ; tableau de survie ; `/minijeux` : préparation dans la barre d'action, salon
+  (plateforme, étiquettes, tableau « LEQG Mini-jeux », en-tête Tab « LEQG — mini-jeux ») ; boussole : « Aucun jeu
+  pour le moment » pour un joueur, plateforme d'essai et file d'attente pour un op ; aucun objet ne sort par
+  Maj+clic ; partie d'essai avec un bot ami (compte à rebours dans la file, arène, tableau « Départ dans 7 s » puis
+  « Temps : 1:57 », victoire quand l'ami quitte, retour au salon avec « Victoires : 1 », arène supprimée) ; `/survie` :
+  tableau de survie, Tab, talkie-walkie en 3D, objets, coffre de l'Ender et position revenus. Les symboles 🧭 et 🛏
+  s'affichaient en tout petit et peu lisibles (la boussole ressemblait à « ⊘ ») : retirés des noms et des étiquettes.
+Captures dans le dossier de travail du banc (`c01-*.png` à `c20-*.png`).
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

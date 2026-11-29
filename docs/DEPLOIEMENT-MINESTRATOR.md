@@ -732,3 +732,13 @@ en ordre ✔ », et un talkie-walkie de la 2.0.1 a pris son apparence 3D. Avec u
 (Oui puis, une autre fois, Non), le talkie-walkie éteint puis allumé, chaque partie du menu `/admin` et ses
 boutons, et un compte à rebours de 2 minutes suivi jusqu'au bout (chat, barre en haut de l'écran, chiffres en
 grand, puis l'écran « Le serveur s'arrête pour un moment » et l'arrêt du serveur).
+
+La mise à jour 2.2.0 (§ 14 : le salon des mini-jeux) a été rejouée de la même façon, en partant du pack 2.1.0 avec
+un joueur qui avait des diamants, une émeraude dans son coffre de l'Ender et 9 niveaux d'expérience : serveur arrêté,
+`plugins/LEQG.jar` et `leqg-pack.txt` remplacés, démarrage. La console a écrit les lignes du § 14, `minijeux.yml` a
+été créé, `leqg diag` a fini par « Tout est en ordre ✔ », et le joueur a tout retrouvé, avant comme après un aller-retour
+au salon. Avec un vrai client : le salon, la boussole, le lit, une partie d'essai avec un ami, et `/survie` qui rend
+le tableau de droite, le talkie-walkie en 3D, les objets, le coffre de l'Ender et la position. Les départs et retours
+ont aussi été testés avec des joueurs simulés dans les pires cas : six joueurs en même temps, déconnexion au salon,
+arrêt du serveur, plantage à chaque étape d'un passage, fichier abîmé ; les mini-jeux n'ont jamais fait perdre ni
+dupliquer un objet (un plantage ramène, comme toujours, à la dernière sauvegarde du monde).

@@ -108,7 +108,7 @@ public final class Salon {
                 "<gradient:#8ec5fc:#e0c3fc><bold>Mini-jeux LEQG</bold></gradient>\n<gray>entre potes, sans toucher à la survie",
                 role));
         etiquettes.add(etiquette(w, new Location(w, 0.5, DessinSalon.SOL + 2.2, -4.5),
-                "<white>🧭 Boussole</white> <gray>: choisir un jeu</gray>\n<white>🛏 Lit</white> <gray>: retour en survie"
+                "<white>Boussole</white> <gray>: choisir un jeu</gray>\n<white>Lit</white> <gray>: retour en survie"
                         + " (<white>/survie</white>)", role));
     }
 
