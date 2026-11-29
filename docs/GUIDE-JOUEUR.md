@@ -48,7 +48,9 @@ Les mods visuels ou de performance (Sodium, Iris…) sont autorisés en plus. Le
 
 ### Régler le vocal
 - Touche **V** (par défaut) : ouvre le menu du vocal (micro, volume, test). La première fois, c'est un petit
-  guide de configuration en français : clique sur « Suivant » pour choisir ton micro et le tester.
+  guide de configuration en français : clique sur « Suivant » pour choisir ton micro et le tester. **Va jusqu'au
+  bout de ce guide dès ta première connexion** : tant qu'il n'est pas fini, le mod coupe le vocal et tu n'entends
+  personne.
 - Par défaut, le micro est en **push-to-talk** : maintiens **Verr. Maj** pour parler. Tu peux passer en
   « activation vocale » dans le menu.
 - Dans le jeu, tu entends les joueurs **proches**, jusqu'à environ 25 blocs (4 blocs quand ils chuchotent) : plus

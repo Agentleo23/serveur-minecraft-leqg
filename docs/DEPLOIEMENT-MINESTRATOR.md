@@ -454,7 +454,8 @@ Le [guide du joueur](GUIDE-JOUEUR.md) explique tout. En bref :
    et Simple Voice Chat 2.6.27.
 3. Lancer l'instance **LEQG** → **Multijoueur** → **Nouveau serveur** → coller l'adresse que tu as donnée.
 4. Laisser désactivée l'option **« Tchat sécurisé »** (Options… → Tchat… ; elle l'est par défaut).
-5. Au premier lancement, Simple Voice Chat demande de choisir son micro (touche **V** pour ses réglages).
+5. Au premier lancement, Simple Voice Chat demande de choisir son micro (touche **V** pour ses réglages) : aller
+   jusqu'au bout de ce petit guide, sinon le mod coupe le vocal et on n'entend personne.
 
 La page de présentation pour tes amis : <https://claude.ai/artifact/MytyYWJGUxznMU47JW6BDa>.
 
