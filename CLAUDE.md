@@ -202,6 +202,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **29/11/2026** (soir) — **2.2.0 publiée** : fondation des mini-jeux (coffre de survie, espaces, gardes, salon
+  `leqg:minijeux`, arènes jetables, `/minijeux`, `/survie`, `/qg`, `leqg minijeux …`, `leqg coffre …`) + **Spleef**.
+  Deux contre-vérifications : bug critique (deux parties) réparé, puis recettes gagnées à la reconnexion et trident
+  à Loyauté perdu au départ réparés (`leqg18/minijeux-r2`, 7d87a72). Bancs B1-B12 137/137, S1-S10 227/227 ; mise à
+  jour 2.1.0 → 2.2.0 rejouée avec le pack final (« Tout est en ordre ✔ », B1+B6 24/24). Suivant : 2.3.0 (TNT Run,
+  Block Party, Parkour).
 - **29/11/2026** (plus tard) — 2.2.0 construite : fondation (`leqg18/fondation`, B1-B12 OK) + Spleef
   (`leqg18/spleef`). Le sceptique a trouvé un bug **critique** (deux parties en même temps : un joueur qui quittait la
   1re puis rentrait en survie pendant le compte à rebours de la 2e perdait son inventaire de survie et pouvait mourir
