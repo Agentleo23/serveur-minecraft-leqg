@@ -4,7 +4,8 @@ Bienvenue au QG ! **LEQG — Survie**, c'est une survie Minecraft entre potes, d
 et plein de choses à explorer. Les règles sont celles de Minecraft : le **PvP** (le combat entre joueurs) est
 activé, les **phantoms** (les monstres volants de la nuit) sont là, et le **Nether** et l'**End** sont ouverts dès
 le début. Le serveur ajoute ce qu'il faut pour jouer ensemble : un tableau avec tes coordonnées, le vocal et le chat
-de proximité, un talkie-walkie, une carte du monde dans le navigateur et des tombes pour ne rien perdre à ta mort.
+de proximité, un talkie-walkie, une carte du monde dans le navigateur, des tombes pour ne rien perdre à ta mort, et un
+salon de mini-jeux à part, pour faire une pause sans toucher à ta survie (§ 9).
 
 ## 1. Installer le jeu (une seule fois, environ 5 minutes)
 
@@ -213,17 +214,78 @@ disparaît jamais : prends ton temps pour aller la chercher.
 - Les messages des tombes suivent la langue de ton jeu. La tombe ne dit pas ce qui t'a tué : c'est le message de
   mort, dans le chat, qui le dit.
 
-## 9. Commandes utiles
+## 9. Les mini-jeux (une pause, sans toucher à ta survie)
+
+Envie d'une petite partie entre potes ? Tape **`/minijeux`** (ou `/qg minijeux`) : tu pars au **salon des
+mini-jeux**, une grande plateforme flottante dans un autre monde du serveur. **Ta survie n'y est jamais mélangée.**
+
+- **Partir** : tape `/minijeux` et **ne bouge plus pendant 5 secondes** (le compte à rebours s'affiche en bas de
+  l'écran). Pour pouvoir partir, il faut être debout sur la terre ferme, ni en feu, ni sur une monture, ni en vol en
+  élytres, ni dans un lit, sans perle de l'Ender ni trident en l'air (attends que ton trident soit revenu ou
+  retombé) ni animal en laisse, et ne pas avoir pris de dégâts depuis 10 secondes (pas de fuite en plein combat !).
+  Sinon, une phrase te dit quoi faire.
+- **Tes affaires restent au chaud** : à ton départ, LEQG range **tout** dans un coffre de survie sur le disque du
+  serveur : inventaire, armure, main secondaire, **coffre de l'Ender**, expérience, vie, faim, effets de potion,
+  position, mode de jeu… Tu arrives au salon les mains vides, en pleine forme.
+- **Au salon** : la **boussole** (clic droit) ouvre le menu des jeux : un clic pour entrer dans la file d'attente
+  d'un jeu (ou en sortir). Dès qu'il y a assez de joueurs, la partie démarre après un compte à rebours. Le **lit**
+  (clic droit) te ramène en survie.
+- **Rentrer** : tape **`/survie`** (ou `/qg survie`), à tout moment, même en pleine partie (ça compte comme un
+  abandon). Tu reviens **exactement là où tu étais**, avec **exactement tes affaires** (si quelqu'un a construit à
+  cet endroit entre-temps, ou s'il y a de la lave, tu es posé juste à côté, en sécurité).
+- **Déconnexion ou panne du serveur** pendant les mini-jeux : pas de panique. À ta prochaine connexion, tu
+  réapparais directement en survie, avec tes affaires.
+- **Rien ne passe d'un monde à l'autre** : ce que tu gagnes ou ramasses aux mini-jeux y reste (les objets des parties
+  disparaissent au retour), et aux mini-jeux tu ne peux pas utiliser ton coffre de l'Ender, ni changer ton point de
+  réapparition, ni gagner de progrès ou de statistiques de survie. On n'y meurt jamais pour de vrai : un joueur
+  « tué » ou tombé dans le vide est éliminé et regarde la fin de la partie, sans tombe ni perte.
+- **Le chat et le vocal** : au salon et dans les parties, le chat et le vocal de proximité ne parlent qu'aux joueurs
+  du même endroit ; un message qui commence par `!` (ou `/g`) arrive toujours à tout le monde, survie comprise. Le
+  talkie-walkie ne marche pas aux mini-jeux (il reste rangé dans ton coffre de survie).
+- **Les commandes du salon** : `/qg jeux` (le menu), `/qg rejoindre <jeu>`, `/qg quitter` (quitter sa partie ou de
+  regarder, pour revenir au salon), `/qg regarder` (regarder une partie en cours, en spectateur).
+
+### ❄ Le Spleef (2 à 6 joueurs)
+
+Le premier jeu. L'arène est une tour aux murs de verre avec **trois étages de neige**, l'un au-dessus de l'autre, et
+tout en bas un filet (pas de vide, pas de lave : on ne se fait jamais mal).
+- **Rejoindre** : au salon, boussole → Spleef (ou `/qg rejoindre spleef`). Dès que vous êtes deux, la partie démarre
+  après 30 secondes (10 secondes si la file est pleine). Dans l'arène, tout le monde attend immobile sur l'étage du
+  haut pendant le compte à rebours.
+- **Le but** : casser la neige **sous les pieds des autres** pour les faire tomber. Au signal, chacun reçoit une
+  **pelle de Spleef** : elle casse la neige **d'un seul coup** (même en sautant), et rien d'autre. On ne peut pas se
+  taper dessus.
+- **Les boules de neige** : tous les 2 blocs de neige cassés, tu gagnes une boule de neige (16 au plus). Lance-la
+  (clic droit) sur la neige : le bloc touché disparaît. Pratique pour creuser sous quelqu'un de loin !
+- **Tomber** : un trou te fait descendre à l'étage du dessous ; tu peux continuer à jouer. Tu n'es **éliminé de la
+  manche** que si tu passes sous l'étage du bas : tu deviens spectateur et tu regardes la fin de la manche.
+- **Les manches** : le **dernier debout gagne la manche** (un point, au tableau à droite : « Manches gagnées »). Entre
+  deux manches, les étages sont remis à neuf et tout le monde revient en haut. Il y a **3 manches** ; celui qui en
+  gagne le plus gagne la partie (elle s'arrête plus tôt si le premier ne peut plus être rattrapé). Une manche dure
+  au plus 2 min 30 s : au bout, ceux encore debout la gagnent ensemble. À égalité de points, la victoire est
+  partagée.
+- **À la fin** : le gagnant s'affiche en grand, le chat te donne ton bilan (« Tu as cassé 37 blocs de neige et gagné
+  2 manches. ») et tout le monde revient au salon, où tes victoires s'affichent. La pelle et les boules de neige
+  disparaissent : elles ne vont jamais en survie.
+- **Partir** : `/qg quitter` (retour au salon) ou `/survie` en pleine partie, c'est un abandon. S'il ne reste qu'un
+  joueur, il gagne.
+
+D'autres jeux (TNT Run, Block Party, Parkour, Build Battle, BedWars…) arriveront avec les prochaines mises à jour du
+serveur. L'admin peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
+
+## 10. Commandes utiles
 
 | Commande | Effet |
 |---|---|
+| `/minijeux` (ou `/qg minijeux`) | Partir au salon des mini-jeux (tes affaires de survie restent au chaud, § 9) |
+| `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes tes affaires |
 | `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
 | `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
-| `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 10) |
+| `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 11) |
 | `/graves` | Tes tombes |
 
-## 10. Le règlement et la transparence
+## 11. Le règlement et la transparence
 
 Lis le [règlement](REGLEMENT.md) avant de jouer. Ce qui est écouté ou gardé, en bref :
 - **Le vocal n'est jamais enregistré.**

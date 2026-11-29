@@ -253,6 +253,9 @@ public final class ChatModule implements Module {
 
     /** Nom lisible d'un monde (pour « 👂 [Écoute] (Nether) »). */
     static String worldLabel(World w) {
+        if (fr.leqg.core.espace.Espaces.isMiniJeux(w)) {
+            return "Mini-jeux";
+        }
         return switch (w.getEnvironment()) {
             case NETHER -> "Nether";
             case THE_END -> "End";

@@ -5,6 +5,9 @@ import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.TextUtil;
+import fr.leqg.core.espace.Espace;
+import fr.leqg.core.espace.Espaces;
+import fr.leqg.core.event.EspaceChangeEvent;
 import fr.leqg.social.ChatSettings;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -263,7 +266,16 @@ public final class SurvieModule implements Module {
     }
 
     private boolean wantsBoard(Player p) {
-        return enabled && settings.sidebar().enabled() && !hidden.contains(p.getUniqueId()) && worlds.contains(p.getWorld());
+        return enabled && settings.sidebar().enabled() && !hidden.contains(p.getUniqueId()) && enSurvie(p)
+                && worlds.contains(p.getWorld());
+    }
+
+    /**
+     * Contrat « Espaces » : le tableau et la liste des joueurs de la survie ne sont que pour les joueurs en survie
+     * (pas aux mini-jeux, pas en plein passage de l'un à l'autre).
+     */
+    private static boolean enSurvie(Player p) {
+        return Espaces.of(p) == Espace.SURVIE && !Espaces.isInTransfer(p.getUniqueId());
     }
 
     /** Clé du biome (« minecraft:plains », « terralith:moonlight_grove »). */
@@ -287,7 +299,9 @@ public final class SurvieModule implements Module {
             Component header = t.enabled() ? tabText(t.header(), online, Bukkit.getMaxPlayers(), prefix) : Component.empty();
             Component footer = t.enabled() ? tabText(t.footer(), online, Bukkit.getMaxPlayers(), prefix) : Component.empty();
             for (Player p : Bukkit.getOnlinePlayers()) {
-                p.sendPlayerListHeaderAndFooter(header, footer);
+                if (Espaces.of(p) == Espace.SURVIE) {
+                    p.sendPlayerListHeaderAndFooter(header, footer); // aux mini-jeux, leur module écrit la sienne
+                }
             }
         } catch (RuntimeException e) {
             problem("liste", "Liste des joueurs non mise à jour", e);
@@ -645,6 +659,27 @@ public final class SurvieModule implements Module {
                     updateBoard(now, currentDay(), Bukkit.getOnlinePlayers().size());
                 }
             });
+        }
+
+        /** Retour des mini-jeux : le tableau et la liste reviennent tout de suite ; départ : le tableau s'en va. */
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onEspace(EspaceChangeEvent event) {
+            Player p = event.getPlayer();
+            if (event.to() == Espace.MINIJEUX) {
+                if (sidebars.has(p.getUniqueId())) {
+                    sidebars.hide(p);
+                }
+                return;
+            }
+            UUID id = p.getUniqueId();
+            // au tick suivant : le passage est fini (drapeau « en passage » retiré quelques ticks plus tard)
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Player now = Bukkit.getPlayer(id);
+                if (now != null && enabled) {
+                    refreshTabList();
+                    updateBoard(now, currentDay(), Bukkit.getOnlinePlayers().size());
+                }
+            }, 6L);
         }
 
         @EventHandler(priority = EventPriority.MONITOR)

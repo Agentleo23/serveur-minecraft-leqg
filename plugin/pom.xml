@@ -6,10 +6,10 @@
 
     <groupId>fr.leqg</groupId>
     <artifactId>leqg</artifactId>
-    <version>2.1.0</version>
+    <version>2.2.0</version>
     <packaging>jar</packaging>
     <name>LEQG</name>
-    <description>Plugin du serveur LEQG : survie entre potes (tableau des coordonnées, chat et vocal de proximité, talkie-walkie)</description>
+    <description>Plugin du serveur LEQG : survie entre potes (tableau des coordonnées, chat et vocal de proximité, talkie-walkie) et mini-jeux à part</description>
 
     <properties>
         <java.version>25</java.version>

@@ -47,7 +47,7 @@ public final class DiagSubcommands {
     /** « leqg diag perf dernier » : relire le dernier profil (depuis RCON, qui ne voit pas la console). */
     private static final java.util.Set<String> LAST_PERF_WORDS = java.util.Set.of("dernier", "resultat", "résultat", "last");
     /** Sections de « leqg diag » en plus des modules (« file » = ancien nom de « fichier »). */
-    static final List<String> SECTIONS = List.of("serveur", "partie", "config", "fichier", "perf");
+    static final List<String> SECTIONS = List.of("serveur", "partie", "coffres", "config", "fichier", "perf");
     /**
      * Fichiers de configuration de l'ancienne édition « La Brume » : s'ils traînent encore dans plugins/LEQG (mise à
      * jour d'un serveur existant), ils ne sont plus lus ; {@code leqg diag config} le dit, sans les toucher.
@@ -62,7 +62,7 @@ public final class DiagSubcommands {
     }
 
     public static void registerAll(LeqgPlugin plugin, AdminCommand admin) {
-        admin.register(new Subcommand("diag", "[module|serveur|partie|config|fichier|perf [secondes|dernier]]",
+        admin.register(new Subcommand("diag", "[module|serveur|partie|coffres|config|fichier|perf [secondes|dernier]]",
                 "Bilan de santé complet du serveur et des modules (perf : qui occupe le serveur ?)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
@@ -259,6 +259,14 @@ public final class DiagSubcommands {
         }
         if (only == null || only.equals("partie")) {
             game(plugin, d);
+        }
+        if ((only == null || only.equals("coffres")) && plugin.espaces() != null) {
+            try {
+                plugin.espaces().diagnose(d); // même en mode sécurité : les coffres de survie des mini-jeux
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "Diagnostic des coffres de survie", t);
+                d.error("Le diagnostic des coffres a planté : " + t.getClass().getSimpleName() + ": " + t.getMessage());
+            }
         }
         if (only == null || only.equals("config")) {
             config(plugin, d);

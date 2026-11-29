@@ -1,0 +1,937 @@
+package fr.leqg.minijeux;
+
+import fr.leqg.LeqgPlugin;
+import fr.leqg.core.Diagnostics;
+import fr.leqg.core.Module;
+import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
+import fr.leqg.core.command.LeqgCommand;
+import fr.leqg.core.espace.Espace;
+import fr.leqg.core.espace.EspaceService;
+import fr.leqg.core.espace.Espaces;
+import fr.leqg.core.espace.MiniJeuxPorte;
+import fr.leqg.core.event.EspaceChangeEvent;
+import fr.leqg.minijeux.jeu.Cadre;
+import fr.leqg.minijeux.jeu.Classement;
+import fr.leqg.minijeux.jeu.FileAttente;
+import fr.leqg.minijeux.jeu.Partie;
+import fr.leqg.minijeux.jeu.Presence;
+import fr.leqg.minijeux.jeu.RegistreJeux;
+import fr.leqg.minijeux.jeu.Tableau;
+import fr.leqg.minijeux.jeu.TypeDeJeu;
+import fr.leqg.minijeux.jeux.essai.JeuEssai;
+import fr.leqg.minijeux.jeux.spleef.Spleef;
+import fr.leqg.minijeux.monde.Arenes;
+import fr.leqg.minijeux.monde.Salon;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.WeatherType;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.HandlerList;
+import org.bukkit.scheduler.BukkitTask;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.File;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.logging.Level;
+
+/**
+ * Module « minijeux » : le salon des mini-jeux (un monde vide, {@code leqg:minijeux}), les files d'attente, les
+ * parties dans des arènes jetables générées par le code, et le cadre commun des jeux. Le coffre de survie et les
+ * passages appartiennent au noyau ({@code fr.leqg.core.espace}) : ce module ne fait que s'y brancher
+ * ({@link MiniJeuxPorte}). Il démarre en dernier ; en mode sécurité, il ne démarre pas (les départs sont alors
+ * refusés, les retours marchent toujours). Thread principal.
+ */
+public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
+
+    private final LeqgPlugin plugin;
+    private MiniJeuxSettings settings = MiniJeuxSettings.defaults();
+    private List<String> configWarnings = List.of();
+    private final Salon salon;
+    private final Arenes arenes;
+    private final Map<String, FileAttente> files = new LinkedHashMap<>();
+    private final List<Partie> parties = new ArrayList<>();
+    private final Tableau tableau = new Tableau();
+    private final Map<UUID, Integer> victoires = new HashMap<>();
+    private int partiesJouees;
+    /** Fermé par /leqg minijeux fermer (gardé dans data.yml), en plus de « ouvert » de minijeux.yml. */
+    private boolean fermeParAdmin;
+    private boolean tempsDuMonde = true;
+    private @Nullable World salonWorld;
+    private EcouteurJeux listener;
+    private BukkitTask task;
+    private long dernierTableauSalon;
+    private boolean enabled;
+
+    public MiniJeuxModule(LeqgPlugin plugin) {
+        this.plugin = plugin;
+        this.salon = new Salon(plugin);
+        this.arenes = new Arenes(plugin);
+    }
+
+    @Override
+    public String id() {
+        return "minijeux";
+    }
+
+    @Override
+    public void load(ConfigurationSection data) {
+        fermeParAdmin = data.getBoolean("ferme-par-admin", false);
+        partiesJouees = data.getInt("parties-jouees", 0);
+        victoires.clear();
+        ConfigurationSection v = data.getConfigurationSection("victoires");
+        if (v != null) {
+            for (String k : v.getKeys(false)) {
+                try {
+                    victoires.put(UUID.fromString(k), v.getInt(k));
+                } catch (IllegalArgumentException ignored) {
+                    // identifiant abîmé
+                }
+            }
+        }
+    }
+
+    @Override
+    public void save(ConfigurationSection data) {
+        data.set("ferme-par-admin", fermeParAdmin);
+        data.set("parties-jouees", partiesJouees);
+        ConfigurationSection v = data.createSection("victoires");
+        victoires.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .forEach(e -> v.set(e.getKey().toString(), e.getValue()));
+    }
+
+    @Override
+    public void enable() {
+        try {
+            loadSettings();
+            tempsDuMonde = !tempsPartage();
+            if (!tempsDuMonde) {
+                plugin.getLogger().warning("[minijeux] paper-global.yml : time.affects-all-worlds est vrai : le temps des"
+                        + " mondes des mini-jeux ne sera jamais changé (temps propre à chaque joueur à la place).");
+            }
+            salonWorld = salon.ouvrir(tempsDuMonde);
+            Location arrival = salon.arrivee();
+            int left = arenes.nettoyerRestes(dossierLeqg(), arrival == null ? salonWorld.getSpawnLocation() : arrival);
+            if (left > 0) {
+                plugin.getLogger().info("[minijeux] " + TextUtil.count(left, "ancienne arène supprimée", "anciennes arènes"
+                        + " supprimées") + " (arrêt du serveur pendant une partie).");
+            }
+            registrerJeux();
+            listener = new EcouteurJeux(this);
+            plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+            plugin.adminCommand().register(new MiniJeuxAdmin(plugin, this));
+            task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
+            enabled = true;
+            plugin.espaces().setPorte(this);
+            plugin.getLogger().info("[minijeux] Salon prêt : monde " + salonWorld.getName() + " (" + salonWorld.getWorldPath()
+                    + "), " + TextUtil.count(registreContenu.size(), "jeu", "jeux") + " (" + String.join(", ",
+                    registreContenu.keySet()) + ").");
+        } catch (RuntimeException | Error e) {
+            disable();
+            throw e;
+        }
+    }
+
+    @Override
+    public void disable() {
+        enabled = false;
+        if (plugin.espaces() != null) {
+            plugin.espaces().setPorte(null);
+        }
+        if (task != null) {
+            task.cancel();
+            task = null;
+        }
+        // les joueurs sont déjà rentrés en survie (noyau, au début de l'arrêt) ; les parties restantes sont nettoyées
+        for (Partie p : new ArrayList<>(parties)) {
+            try {
+                p.arreter(true);
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "[minijeux] Arrêt de la partie " + p.id(), t);
+            }
+        }
+        parties.clear();
+        files.values().forEach(FileAttente::vider);
+        if (listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+        tableau.retirerTous();
+        salon.fermer();
+    }
+
+    @Override
+    public void reload() {
+        loadSettings();
+        registrerJeux();
+    }
+
+    private void loadSettings() {
+        List<String> warnings = new ArrayList<>();
+        MiniJeuxSettings s;
+        try {
+            s = MiniJeuxSettings.from(plugin.loadModuleConfig("minijeux.yml"), warnings::add);
+        } catch (RuntimeException e) {
+            warnings.add("minijeux.yml illisible (" + e.getMessage() + ") : réglages par défaut");
+            s = MiniJeuxSettings.from(new MemoryConfiguration(), w -> { });
+        }
+        for (String w : warnings) {
+            plugin.getLogger().warning("[minijeux] " + w);
+        }
+        configWarnings = List.copyOf(warnings);
+        settings = s;
+    }
+
+    /** Les jeux connus (relu à /leqg reload : visibilité, durées). Les files existantes sont gardées. */
+    private void registrerJeux() {
+        RegistreJeux fresh = new RegistreJeux();
+        fresh.enregistrer(new Spleef(settings.spleef()));
+        fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
+        registreRemplacer(fresh);
+    }
+
+    private void registreRemplacer(RegistreJeux fresh) {
+        registreContenu.clear();
+        for (TypeDeJeu t : fresh.tous()) {
+            registreContenu.put(t.id(), t);
+            FileAttente old = files.get(t.id());
+            FileAttente f = new FileAttente(t.minJoueurs(), t.maxJoueurs(), settings.fileDelaiSecondes() * 1000L,
+                    settings.fileCompletSecondes() * 1000L);
+            if (old != null) {
+                old.joueurs().forEach(f::ajouter);
+            }
+            files.put(t.id(), f);
+        }
+    }
+
+    /** Contenu courant des jeux (id → type), dans l'ordre du menu. */
+    private final Map<String, TypeDeJeu> registreContenu = new LinkedHashMap<>();
+
+    /** Le registre courant. */
+    RegistreJeux registre() {
+        RegistreJeux r = new RegistreJeux();
+        registreContenu.values().forEach(r::enregistrer);
+        return r;
+    }
+
+    private @Nullable TypeDeJeu type(String id) {
+        return id == null ? null : registreContenu.get(id.toLowerCase(Locale.ROOT));
+    }
+
+    /** true si paper-global.yml fait avancer le temps de tous les mondes ensemble. */
+    private boolean tempsPartage() {
+        for (File f : List.of(new File("config", "paper-global.yml"),
+                new File(Bukkit.getWorldContainer(), "config/paper-global.yml"))) {
+            if (f.isFile()) {
+                try {
+                    YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+                    return y.getBoolean("time.affects-all-worlds", false);
+                } catch (RuntimeException e) {
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Le dossier des mondes leqg (à côté du salon). */
+    @Nullable Path dossierLeqg() {
+        World w = salonWorld;
+        return w == null ? null : w.getWorldPath().getParent();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  La boucle (tous les 5 ticks)
+    // ════════════════════════════════════════════════════════════
+
+    private void tick() {
+        long now = System.currentTimeMillis();
+        for (Partie p : new ArrayList<>(parties)) {
+            try {
+                p.tick(now);
+            } catch (Throwable t) {
+                plugin.debug().problem(id(), "Partie " + p.id() + " en erreur", t);
+                try {
+                    p.arreter(true);
+                } catch (Throwable ignored) {
+                    parties.remove(p);
+                }
+            }
+        }
+        for (Map.Entry<String, FileAttente> e : files.entrySet()) {
+            TypeDeJeu t = type(e.getKey());
+            if (t == null) {
+                continue;
+            }
+            FileAttente f = e.getValue();
+            f.joueurs().forEach(id -> {
+                Player p = Bukkit.getPlayer(id);
+                if (p == null || !salonWorldContains(p)) {
+                    f.retirer(id);
+                }
+            });
+            FileAttente.Evenement ev = f.tick(now);
+            if (ev != null) {
+                fileEvenement(t, f, ev);
+            }
+        }
+        if (now - dernierTableauSalon >= 1000) {
+            dernierTableauSalon = now;
+            afficherSalon(now);
+        }
+    }
+
+    private boolean salonWorldContains(Player p) {
+        World w = salonWorld;
+        return w != null && p.getWorld().getUID().equals(w.getUID());
+    }
+
+    private void fileEvenement(TypeDeJeu t, FileAttente f, FileAttente.Evenement ev) {
+        switch (ev) {
+            case FileAttente.Debut d -> annoncerFile(f, "<aqua>" + t.nom() + "</aqua> <gray>: la partie commence dans <white>"
+                    + d.secondes() + " s</white> (" + TextUtil.count(f.taille(), "joueur", "joueurs") + ").");
+            case FileAttente.Raccourci r -> annoncerFile(f, "<aqua>" + t.nom() + "</aqua> <gray>: c'est complet, départ dans"
+                    + " <white>" + r.secondes() + " s</white> !");
+            case FileAttente.Annule a -> annoncerFile(f, "<aqua>" + t.nom() + "</aqua> <gray>: départ annulé, il manque <white>"
+                    + TextUtil.count(a.manque(), "joueur", "joueurs") + "</white>.");
+            case FileAttente.Lancement l -> {
+                List<Player> players = new ArrayList<>();
+                for (UUID id : l.joueurs()) {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p != null && salonWorldContains(p)) {
+                        players.add(p);
+                    }
+                }
+                if (players.size() < t.minJoueurs()) {
+                    players.forEach(p -> f.ajouter(p.getUniqueId()));
+                    return;
+                }
+                lancer(t, players, ThreadLocalRandom.current().nextLong());
+            }
+        }
+    }
+
+    private void annoncerFile(FileAttente f, String text) {
+        for (UUID id : f.joueurs()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                plugin.msg().send(p, text);
+            }
+        }
+    }
+
+    /** Lance une partie avec ces joueurs (déjà au salon). */
+    @Nullable Partie lancer(TypeDeJeu t, List<Player> players, long graine) {
+        for (Player p : players) {
+            files.values().forEach(f -> f.retirer(p.getUniqueId()));
+            p.closeInventory();
+        }
+        try {
+            Partie partie = Partie.lancer(this, t, players, graine, dossierLeqg());
+            parties.add(partie);
+            plugin.getLogger().info("[minijeux] Partie " + partie.id() + " lancée (" + TextUtil.count(players.size(),
+                    "joueur", "joueurs") + (players.isEmpty() ? "" : " : " + String.join(", ", players.stream()
+                    .map(Player::getName).toList())) + ", arène créée en " + arenes.dernierCreationMs() + " ms).");
+            if (settings.annoncesSurvie() && !players.isEmpty()) {
+                for (Player x : Bukkit.getOnlinePlayers()) {
+                    if (Espaces.of(x) == Espace.SURVIE) {
+                        plugin.msg().send(x, "<dark_gray>🎮 Une partie de <white>" + t.nom() + "</white> commence aux mini-jeux"
+                                + " (<white>/minijeux</white>).");
+                    }
+                }
+            }
+            return partie;
+        } catch (Throwable e) {
+            plugin.getLogger().log(Level.SEVERE, "[minijeux] Partie de " + t.id() + " impossible à lancer", e);
+            for (Player p : players) {
+                plugin.msg().send(p, "<red>La partie n'a pas pu démarrer (erreur).</red> <gray>Préviens un admin.</gray>");
+            }
+            return null;
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Salon : affichage, objets, retour
+    // ════════════════════════════════════════════════════════════
+
+    private void afficherSalon(long now) {
+        World w = salonWorld;
+        if (w == null) {
+            return;
+        }
+        int ici = w.getPlayers().size();
+        int enJeu = 0;
+        for (Partie p : parties) {
+            enJeu += p.world().getPlayers().size();
+        }
+        Component title = Msg.mm("<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <white>Mini-jeux");
+        for (Player p : w.getPlayers()) {
+            List<Component> lines = new ArrayList<>();
+            lines.add(Component.empty());
+            lines.add(Msg.mm("<#8ec5fc>Au salon :</#8ec5fc> <white><n>", Msg.p("n", TextUtil.count(ici, "joueur", "joueurs"))));
+            lines.add(Msg.mm("<#8ec5fc>En partie :</#8ec5fc> <white><n>", Msg.p("n", TextUtil.count(enJeu, "joueur", "joueurs"))));
+            String queued = null;
+            for (Map.Entry<String, FileAttente> e : files.entrySet()) {
+                if (e.getValue().contient(p.getUniqueId())) {
+                    TypeDeJeu t = type(e.getKey());
+                    long s = e.getValue().secondes(now);
+                    queued = (t == null ? e.getKey() : t.nom()) + (s >= 0 ? " — " + s + " s" : " — " + e.getValue().taille()
+                            + "/" + e.getValue().min());
+                }
+            }
+            lines.add(Component.empty());
+            lines.add(queued == null ? Msg.mm("<gray>Boussole : choisir un jeu")
+                    : Msg.mm("<yellow>File :</yellow> <white><q>", Msg.p("q", queued)));
+            Integer wins = victoires.get(p.getUniqueId());
+            if (wins != null && wins > 0) {
+                lines.add(Msg.mm("<gold>Victoires :</gold> <white><v>", Msg.p("v", wins)));
+            }
+            lines.add(Component.empty());
+            lines.add(Msg.mm("<gray>/survie : retour en survie"));
+            tableau.afficher(p, title, lines);
+        }
+    }
+
+    /**
+     * Remet un joueur au salon (après une partie, /qg quitter…). Seulement un joueur aux mini-jeux avec son coffre de
+     * survie : un joueur en survie (ou sans coffre) n'est jamais touché.
+     */
+    @Override
+    public void auSalon(Player p) {
+        Location at = salon.arrivee();
+        if (at == null) {
+            return;
+        }
+        if (Espaces.of(p) != Espace.MINIJEUX || !EspaceService.marque(p) || EspaceService.enQuarantaine(p)) {
+            plugin.getLogger().warning("[minijeux] " + p.getName() + " n'est pas aux mini-jeux avec son coffre de survie :"
+                    + " il n'est pas remis au salon (rien n'est touché).");
+            return;
+        }
+        p.closeInventory();
+        p.getInventory().clear();
+        p.setItemOnCursor(null);
+        p.clearActivePotionEffects();
+        p.setFireTicks(0);
+        p.setFallDistance(0);
+        var max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        p.setHealth(max == null ? 20 : max.getValue());
+        p.setFoodLevel(20);
+        p.setSaturation(5);
+        p.setExp(0);
+        p.setLevel(0);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.setAllowFlight(false);
+        if (!salonWorldContains(p)) {
+            p.teleport(at);
+        }
+        ObjetsSalon.donner(p);
+        tempsEtMeteo(p);
+        afficherSalon(System.currentTimeMillis());
+        p.sendPlayerListHeaderAndFooter(Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— mini-jeux</gray>\n"),
+                Msg.mm("\n<gray>/minijeux : choisir un jeu · /survie : retour en survie</gray>\n"));
+    }
+
+    private void tempsEtMeteo(Player p) {
+        if (!tempsDuMonde) {
+            p.setPlayerTime(6000, false);
+            p.setPlayerWeather(WeatherType.CLEAR);
+        }
+    }
+
+    void versArrivee(Player p) {
+        Location at = salon.arrivee();
+        if (at != null) {
+            p.setFallDistance(0);
+            p.teleport(at);
+        }
+    }
+
+    void ouvrirMenu(Player p) {
+        MenuJeux menu = new MenuJeux();
+        menu.dessiner(this, p);
+        p.openInventory(menu.getInventory());
+    }
+
+    void retourEnSurvie(Player p) {
+        plugin.espaces().passage().revenir(p, EspaceChangeEvent.Cause.RETOUR, false);
+    }
+
+    /** /qg quitter : quitter sa partie (ou de regarder) pour le salon. */
+    void quitterPartie(Player p) {
+        Partie partie = partieDe(p.getUniqueId());
+        if (partie == null) {
+            if (!salonWorldContains(p) && Espaces.isMiniJeux(p)) {
+                auSalon(p);
+                return;
+            }
+            plugin.msg().send(p, "<gray>Tu n'es dans aucune partie. Pour rentrer en survie : <white>/survie</white>.</gray>");
+            return;
+        }
+        quitterLesParties(p);
+        auSalon(p);
+        plugin.msg().send(p, "<gray>Te revoilà au salon.</gray>");
+    }
+
+    /**
+     * Le joueur quitte toutes les parties dont il fait encore partie (abandon, ou fin de spectateur) : après, aucune
+     * partie ne le touche plus. Toutes, et pas seulement la première : il a pu en quitter une puis en rejoindre une
+     * autre.
+     */
+    void quitterLesParties(Player p) {
+        for (Partie x : Presence.partiesDe(parties, p.getUniqueId())) {
+            x.quitter(p);
+        }
+    }
+
+    /** Rejoindre ou quitter la file d'un jeu. */
+    void basculerFile(Player p, TypeDeJeu t) {
+        if (!salonWorldContains(p)) {
+            plugin.msg().send(p, "<yellow>Reviens d'abord au salon</yellow> <gray>(<white>/qg quitter</white>).</gray>");
+            return;
+        }
+        if (!t.visible() && !p.hasPermission("leqg.admin")) {
+            plugin.msg().send(p, "<red>Ce jeu n'est pas ouvert.</red>");
+            return;
+        }
+        if (partieDe(p.getUniqueId()) != null) {
+            plugin.msg().send(p, "<yellow>Ta partie se prépare</yellow> <gray>: patiente un instant.</gray>");
+            return;
+        }
+        FileAttente f = files.get(t.id());
+        if (f == null) {
+            return;
+        }
+        if (f.retirer(p.getUniqueId())) {
+            plugin.msg().send(p, "<gray>Tu as quitté la file de <white>" + t.nom() + "</white>.</gray>");
+            return;
+        }
+        files.values().forEach(x -> x.retirer(p.getUniqueId())); // une seule file à la fois
+        f.ajouter(p.getUniqueId());
+        int missing = t.minJoueurs() - f.taille();
+        plugin.msg().send(p, "<green>Tu es dans la file de <white>" + t.nom() + "</white>.</green> <gray>" + (missing > 0
+                ? "Il manque encore " + TextUtil.count(missing, "joueur", "joueurs") + "."
+                : "La partie va bientôt commencer.") + "</gray>");
+    }
+
+    void regarder(Player p, Partie partie) {
+        if (!salonWorldContains(p)) {
+            plugin.msg().send(p, "<yellow>Reviens d'abord au salon.</yellow>");
+            return;
+        }
+        if (partieDe(p.getUniqueId()) != null) {
+            plugin.msg().send(p, "<yellow>Ta partie se prépare</yellow> <gray>: patiente un instant.</gray>");
+            return;
+        }
+        files.values().forEach(x -> x.retirer(p.getUniqueId()));
+        if (!partie.regarder(p)) {
+            plugin.msg().send(p, "<gray>Cette partie ne se regarde pas.</gray>");
+            auSalon(p);
+            return;
+        }
+        p.getInventory().setItem(8, ObjetsSalon.quitter());
+        plugin.msg().send(p, "<gray>Tu regardes la partie de <white>" + partie.type().nom() + "</white>. Pour revenir au"
+                + " salon : <white>/qg quitter</white>.</gray>");
+    }
+
+    /** Déconnexion : il quitte sa file et sa partie (abandon) ; sa survie l'attend (noyau). */
+    void oublier(Player p) {
+        UUID id = p.getUniqueId();
+        files.values().forEach(f -> f.retirer(id));
+        quitterLesParties(p);
+        tableau.oublier(id);
+    }
+
+    void annonceConnexion(Player p) {
+        if (!enabled || !settings.annonceConnexion() || settings.annonceTexte().isBlank()) {
+            return;
+        }
+        UUID id = p.getUniqueId();
+        long delay = 140L; // après l'accueil du module survie
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Player now = Bukkit.getPlayer(id);
+            if (now != null && enabled && Espaces.of(now) == Espace.SURVIE && !EspaceService.marque(now)) {
+                try {
+                    plugin.msg().raw(now, settings.annonceTexte());
+                } catch (RuntimeException e) {
+                    plugin.msg().raw(now, MiniJeuxSettings.DEF_ANNONCE);
+                }
+            }
+        }, delay);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  MiniJeuxPorte (pour le noyau)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public @Nullable String fermeture(Player player) {
+        if (!enabled) {
+            return "<red>Les mini-jeux sont fermés pour le moment.</red>";
+        }
+        if (!settings.ouvert()) {
+            return "<red>Les mini-jeux sont fermés pour le moment</red> <gray>(l'admin les a fermés).</gray>";
+        }
+        if (fermeParAdmin) {
+            return "<red>Les mini-jeux sont fermés pour un moment</red> <gray>(l'admin les rouvrira bientôt).</gray>";
+        }
+        return null;
+    }
+
+    @Override
+    public @Nullable Location arrivee() {
+        return enabled ? salon.arrivee() : null;
+    }
+
+    @Override
+    public void arrive(Player player) {
+        auSalon(player);
+    }
+
+    @Override
+    public void quitte(Player player) {
+        UUID id = player.getUniqueId();
+        files.values().forEach(f -> f.retirer(id));
+        quitterLesParties(player);
+        player.closeInventory();
+        tableau.retirer(player);
+        player.resetPlayerTime();
+        player.resetPlayerWeather();
+    }
+
+    @Override
+    public @Nullable Location reapparition(Player player) {
+        Partie partie = partieDe(player.getUniqueId());
+        if (partie != null && !partie.nettoyee()) {
+            return partie.reapparition();
+        }
+        return salon.arrivee();
+    }
+
+    @Override
+    public int preparationSecondes() {
+        return settings.preparationSecondes();
+    }
+
+    @Override
+    public int combatSecondes() {
+        return settings.combatSecondes();
+    }
+
+    @Override
+    public void commande(Player p, String label, String[] args) {
+        String sub = args.length == 0 ? "jeux" : args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "jeux", "menu" -> {
+                if (salonWorldContains(p)) {
+                    ouvrirMenu(p);
+                } else {
+                    plugin.msg().send(p, "<gray>Le menu des jeux s'ouvre au salon (<white>/qg quitter</white> pour y"
+                            + " revenir).</gray>");
+                }
+            }
+            case "rejoindre" -> {
+                if (args.length < 2) {
+                    plugin.msg().send(p, "<gray>Usage : <white>/qg rejoindre \\<jeu></white> (les jeux : <white>/qg jeux</white>).");
+                    return;
+                }
+                TypeDeJeu t = type(args[1]);
+                if (t == null || (!t.visible() && !p.hasPermission("leqg.admin"))) {
+                    plugin.msg().send(p, "<red>Jeu inconnu : <white><j></white>.</red>", Msg.p("j", args[1]));
+                    return;
+                }
+                FileAttente f = files.get(t.id());
+                if (f != null && f.contient(p.getUniqueId())) {
+                    plugin.msg().send(p, "<gray>Tu es déjà dans la file de <white>" + t.nom() + "</white>.</gray>");
+                    return;
+                }
+                basculerFile(p, t);
+            }
+            case "quitter" -> {
+                FileAttente queued = files.values().stream().filter(f -> f.contient(p.getUniqueId())).findFirst().orElse(null);
+                if (queued != null && partieDe(p.getUniqueId()) == null) {
+                    queued.retirer(p.getUniqueId());
+                    plugin.msg().send(p, "<gray>Tu as quitté la file d'attente.</gray>");
+                    return;
+                }
+                quitterPartie(p);
+            }
+            case "regarder" -> {
+                List<Partie> watchable = parties.stream().filter(x -> x.type().regles().spectateurs() && !x.nettoyee()).toList();
+                if (watchable.isEmpty()) {
+                    plugin.msg().send(p, "<gray>Aucune partie à regarder pour le moment.</gray>");
+                    return;
+                }
+                Partie target = watchable.getFirst();
+                if (args.length >= 2) {
+                    for (Partie x : watchable) {
+                        if (x.id().equalsIgnoreCase(args[1]) || x.type().id().equalsIgnoreCase(args[1])) {
+                            target = x;
+                        }
+                    }
+                }
+                regarder(p, target);
+            }
+            default -> plugin.msg().send(p, "<gray>Aux mini-jeux : <white>/qg jeux</white> (menu), <white>/qg rejoindre"
+                    + " \\<jeu></white>, <white>/qg quitter</white>, <white>/qg regarder</white>, <white>/survie</white>.</gray>");
+        }
+    }
+
+    @Override
+    public List<String> completer(CommandSender sender, String[] args) {
+        if (args.length <= 1) {
+            return LeqgCommand.filter(List.of("jeux", "rejoindre", "quitter", "regarder"), args);
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("rejoindre")) {
+            boolean admin = sender.hasPermission("leqg.admin");
+            return LeqgCommand.filter(registreContenu.values().stream().filter(t -> t.visible() || admin)
+                    .map(TypeDeJeu::id).toList(), args);
+        }
+        return List.of();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Cadre (pour les parties)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public org.bukkit.plugin.Plugin plugin() {
+        return plugin;
+    }
+
+    @Override
+    public Msg msg() {
+        return plugin.msg();
+    }
+
+    @Override
+    public @Nullable Location salon() {
+        return salon.arrivee();
+    }
+
+    @Override
+    public Arenes arenes() {
+        return arenes;
+    }
+
+    @Override
+    public Tableau tableau() {
+        return tableau;
+    }
+
+    @Override
+    public long attenteMs() {
+        return settings.attenteSecondes() * 1000L;
+    }
+
+    @Override
+    public long finMs() {
+        return settings.finSecondes() * 1000L;
+    }
+
+    @Override
+    public boolean tempsDuMonde() {
+        return tempsDuMonde;
+    }
+
+    @Override
+    public void partieFinie(Partie p, Classement.Resultat r) {
+        if (p.participants().isEmpty()) {
+            return;
+        }
+        partiesJouees++;
+        for (String name : r.gagnants()) {
+            Player w = Bukkit.getPlayerExact(name);
+            if (w != null) {
+                victoires.merge(w.getUniqueId(), 1, Integer::sum);
+            }
+        }
+        plugin.state().markDirty();
+        plugin.getLogger().info("[minijeux] Partie " + p.id() + " terminée : " + r.phrase());
+    }
+
+    @Override
+    public void partieNettoyee(Partie p) {
+        parties.remove(p);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Accès
+    // ════════════════════════════════════════════════════════════
+
+    public @Nullable World salonWorld() {
+        return salonWorld;
+    }
+
+    Salon salonObj() {
+        return salon;
+    }
+
+    MiniJeuxSettings settings() {
+        return settings;
+    }
+
+    List<Partie> parties() {
+        return List.copyOf(parties);
+    }
+
+    @Nullable FileAttente file(String id) {
+        return files.get(id);
+    }
+
+    @Nullable TypeDeJeu typeDeJeu(String id) {
+        return type(id);
+    }
+
+    List<TypeDeJeu> types() {
+        return List.copyOf(registreContenu.values());
+    }
+
+    /** La partie dont ce joueur fait encore partie (en jeu, éliminé ou spectateur) ; jamais une partie qu'il a quittée. */
+    @Nullable Partie partieDe(UUID id) {
+        return Presence.partieDe(parties, id);
+    }
+
+    @Nullable Partie partieDuMonde(World w) {
+        for (Partie p : parties) {
+            if (p.world().getUID().equals(w.getUID())) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    boolean fermeParAdmin() {
+        return fermeParAdmin;
+    }
+
+    void setFermeParAdmin(boolean ferme) {
+        this.fermeParAdmin = ferme;
+        plugin.state().markDirty();
+    }
+
+    boolean isEnabled() {
+        return enabled;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Diagnostic
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void diagnose(Diagnostics d) {
+        World w = salonWorld;
+        if (w == null || Bukkit.getWorld(w.getUID()) == null) {
+            d.error("Salon des mini-jeux non chargé");
+        } else {
+            d.ok("Salon : monde " + w.getName() + " chargé (" + plugin.getServer().getWorldContainer().toPath().toAbsolutePath()
+                    .normalize().relativize(w.getWorldPath().toAbsolutePath().normalize()) + "), "
+                    + TextUtil.count(w.getPlayers().size(), "joueur", "joueurs") + " au salon");
+        }
+        String closed = !settings.ouvert() ? "fermés (minijeux.yml : ouvert: false)"
+                : fermeParAdmin ? "fermés par /leqg minijeux fermer" : null;
+        if (closed != null) {
+            d.warn("Départs " + closed);
+        } else {
+            d.ok("Départs ouverts (préparation " + settings.preparationSecondes() + " s, " + settings.combatSecondes()
+                    + " s sans dégâts)");
+        }
+        d.info("Jeux : " + String.join(", ", registreContenu.values().stream().map(t -> t.id() + (t.visible() ? ""
+                : " (caché)") + " " + t.minJoueurs() + "-" + t.maxJoueurs()).toList()));
+        int queued = files.values().stream().mapToInt(FileAttente::taille).sum();
+        d.info("Parties en cours : " + parties.size() + (parties.isEmpty() ? "" : " — " + String.join(" ; ",
+                parties.stream().map(Partie::resume).toList())) + " — " + TextUtil.count(queued, "joueur", "joueurs")
+                + " en file d'attente");
+        List<String> loadedArenas = new ArrayList<>();
+        for (World x : Bukkit.getWorlds()) {
+            if (Espaces.isMiniJeux(x) && x.getKey().getKey().startsWith("partie_")) {
+                loadedArenas.add(x.getName());
+            }
+        }
+        long orphanArenas = loadedArenas.stream().filter(n -> parties.stream().noneMatch(p -> p.world().getName().equals(n)))
+                .count();
+        if (orphanArenas > 0) {
+            d.warn(TextUtil.count(orphanArenas, "arène chargée sans partie", "arènes chargées sans partie")
+                    + " : supprimées au prochain démarrage");
+        }
+        d.info("Arènes : " + TextUtil.count(arenes.creees(), "créée", "créées") + ", " + TextUtil.count(arenes.supprimees(),
+                "supprimée", "supprimées") + " depuis le démarrage" + (arenes.creees() > 0 ? " (dernière créée en "
+                + arenes.dernierCreationMs() + " ms)" : ""));
+        for (String e : arenes.erreurs()) {
+            d.warn(e);
+        }
+        if (tempsDuMonde) {
+            d.ok("Temps : propre à chaque monde (paper-global.yml time.affects-all-worlds faux) : la survie n'est pas touchée");
+        } else {
+            d.warn("paper-global.yml : time.affects-all-worlds vrai : temps propre à chaque joueur aux mini-jeux");
+        }
+        squaremapDiag(d);
+        voiceDiag(d);
+        d.info("Statistiques des mini-jeux : " + TextUtil.count(partiesJouees, "partie jouée", "parties jouées") + ", "
+                + TextUtil.count(victoires.values().stream().mapToInt(Integer::intValue).sum(), "victoire", "victoires")
+                + " (gardées dans data.yml, jamais en survie)");
+        for (String warn : configWarnings) {
+            d.warn(warn);
+        }
+    }
+
+    /** squaremap ne doit pas dessiner les mondes des mini-jeux (world-settings.default.map.enabled: false). */
+    private void squaremapDiag(Diagnostics d) {
+        if (Bukkit.getPluginManager().getPlugin("squaremap") == null) {
+            return;
+        }
+        File f = new File(plugin.getDataFolder().getParentFile(), "squaremap/config.yml");
+        if (!f.isFile()) {
+            d.info("squaremap : config.yml introuvable");
+            return;
+        }
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        boolean byDefault = y.getBoolean("world-settings.default.map.enabled", true);
+        boolean lobby = y.getBoolean("world-settings.\"leqg:minijeux\".map.enabled", byDefault)
+                && y.getBoolean("world-settings.leqg:minijeux.map.enabled", byDefault);
+        if (byDefault || lobby) {
+            d.warn("squaremap dessinerait les mondes des mini-jeux : mettre world-settings.default.map.enabled à false"
+                    + " (le pack serveur LEQG le fait)");
+        } else {
+            d.ok("squaremap : seuls les mondes de survie sont sur la carte web");
+        }
+    }
+
+    /** Simple Voice Chat : un spectateur (éliminé) ne doit pas être entendu des joueurs encore en jeu. */
+    private void voiceDiag(Diagnostics d) {
+        File f = new File(plugin.getDataFolder().getParentFile(), "voicechat/voicechat-server.properties");
+        if (!f.isFile()) {
+            return;
+        }
+        try {
+            java.util.Properties props = new java.util.Properties();
+            try (var in = java.nio.file.Files.newBufferedReader(f.toPath())) {
+                props.load(in);
+            }
+            String v = props.getProperty("spectator_interaction", "false").strip();
+            if (v.equalsIgnoreCase("true")) {
+                d.warn("Simple Voice Chat : spectator_interaction=true : les éliminés (spectateurs) seraient entendus des"
+                        + " joueurs encore en jeu");
+            } else {
+                d.ok("Simple Voice Chat : vocal de proximité par monde (salon et arènes à part de la survie),"
+                        + " spectateurs non entendus des joueurs en jeu");
+            }
+        } catch (Exception e) {
+            d.info("Simple Voice Chat : réglages illisibles (" + e.getMessage() + ")");
+        }
+    }
+}

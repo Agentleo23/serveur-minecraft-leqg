@@ -31,7 +31,7 @@ nécessaire : tout se fait dans le navigateur, avec le panneau de Minestrator.
 >    vocal. Au § 7, remplace la ligne `motd` et vérifie les autres. La liste blanche et les ops sont gardés : au
 >    § 10, vérifie seulement avec `whitelist list`.
 >
-> Au premier démarrage (§ 9), LEQG 2.1.0 s'occupe du reste :
+> Au premier démarrage (§ 9), LEQG 2.2.0 s'occupe du reste :
 > - il garde ton ancien `data.yml` dans `plugins/LEQG/data.yml.la-brume-<date>` et n'en reprend que les joueurs déjà
 >   venus et les mutes (la progression de La Brume ne sert plus). La console l'écrit :
 >   `Ancien data.yml de « La Brume » gardé dans data.yml.la-brume-…` ;
@@ -68,7 +68,7 @@ Ce que tu vas mettre sur le serveur :
 | Tectonic (datapack : grandes montagnes, falaises, vallées) | **3.0.29** | [`tectonic-datapack-3.0.29.zip`](https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip) (§ 3) |
 | Dungeons and Taverns (datapack : donjons, tavernes et autres constructions) | **6.2.0** | [`Dungeons and Taverns v6.2.0.zip`](https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip) (§ 3) |
 | Towns and Towers (datapack : villages et avant-postes) | **26.3** | [`t_and_t-datapack-26.3.zip`](https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip) (§ 3) |
-| Le pack LEQG : plugin LEQG 2.1.0 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
+| Le pack LEQG : plugin LEQG 2.2.0 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
 | Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [`voicechat-bukkit-2.6.27.jar`](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) (§ 5) |
 | GravesX (tombes) | **2026.4.9.3** | [`GravesX-2026.4.9.3.jar`](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) (§ 5) |
 | Chunky (pré-génération du monde) | **1.5.66** | [`Chunky-Paper-1.5.66.jar`](https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar) (§ 5) |
@@ -341,7 +341,9 @@ recommencer le monde.
      `Found new data pack paper, loading it automatically`, est normale aussi). Ces lignes n'apparaissent qu'à ce
      démarrage-là, celui qui crée le monde. **Si elles manquent**, les datapacks n'étaient pas au bon endroit : ne
      laisse personne jouer et va au § 15 (« Pas de ligne `Found new data pack file/…` »).
-   - `[LEQG] LEQG 2.1.0 prêt (édition Survie) — modules actifs : survie, chat, voice.`
+   - `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 2 jeux (spleef, essai).` (le
+     salon des mini-jeux, un monde à part que LEQG crée tout seul)
+   - `[LEQG] LEQG 2.2.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.`
    - `[squaremap] Le serveur Web interne fonctionne sur l'adresse 0.0.0.0:25844` (**ton** port de carte : sinon,
      revois le § 6)
    - `[Chunky] Aucune tâche à continuer.`
@@ -354,7 +356,8 @@ recommencer le monde.
    Si la console affiche des `?` à la place des lettres accentuées et des symboles (`✔`, `✘`, `⚠`, `—`, `…`), ce
    n'est qu'un souci d'affichage de la console : dans le jeu, tout est correct, et le fichier `logs/latest.log`
    (onglet **Fichiers**) montre les vrais caractères. Quelques lignes `WARN` / `WARNING` sont normales : celles de
-   GravesX au démarrage (bibliothèques téléchargées, `armor-stands-tick`, `sun.misc.Unsafe`), et pendant la création
+   GravesX au démarrage (bibliothèques téléchargées, `armor-stands-tick`, `sun.misc.Unsafe`, `World "leqg_minijeux" has
+   keep_inventory set to true` : pas de tombe aux mini-jeux, c'est voulu), et pendant la création
    du monde des lignes `Empty or non-existent pool: …` (une petite pièce qui manque dans une construction d'un
    datapack, sans conséquence).
 2. Dans la console, tape (sans « / ») :
@@ -369,7 +372,7 @@ recommencer le monde.
    console affiche les couleurs ; en rouge, le plugin n'a pas démarré).
 4. Tape `datapack list` : la réponse doit citer les trois fichiers (`file/Dungeons and Taverns v6.2.0.zip`,
    `file/t_and_t-datapack-26.3.zip` et `file/tectonic-datapack-3.0.29.zip`), en plus de `vanilla` et `paper`.
-5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.1.0) », et la dernière ligne donne la date du
+5. Tape `leqg info` : tu dois lire « Édition : LEQG — Survie (plugin 2.2.0) », et la dernière ligne donne la date du
    pack (« Pack serveur : construit le … »).
 6. Si tu as choisi la graine au § 3, tape `seed` : la réponse doit être `Seed: [3318095]`. Sans graine choisie,
    n'importe quel nombre est normal.
@@ -552,6 +555,46 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.1.0 à la 2.2.0 (le salon des mini-jeux et le Spleef, sans toucher à la survie)
+
+Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas de
+nouveau plugin, pas de carte à envoyer, pas de port en plus, pas de réglage à changer : le salon des mini-jeux est un
+autre monde du même serveur, que LEQG crée tout seul au premier démarrage (dans `world/dimensions/leqg/minijeux/`). Ta
+survie (le monde, les inventaires, les coffres) n'est pas touchée.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] minijeux.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.` (le nouveau fichier de
+  réglages des mini-jeux, § 9 du [guide de l'admin](ADMIN.md)) ;
+- `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 2 jeux (spleef, essai).` ;
+- `[LEQG] LEQG 2.2.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.` ;
+- et, de GravesX, `Compatibility: World "leqg_minijeux" has keep_inventory set to true, Graves will not be created
+  here…` : c'est voulu (pas de tombe aux mini-jeux).
+
+Les autres fichiers de réglages (`config.yml`, `survie.yml`, `chat.yml`, `voix.yml`) ne changent pas avec cette
+version. Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**, avec une partie « Coffres de survie (mini-jeux) »
+(« ✔ Coffres : dossier plugins/LEQG/minijeux/coffres accessible… ») et une partie « Module minijeux »
+(« ✔ Salon : monde leqg_minijeux chargé… »).
+
+Ce que tes amis voient :
+- quelques secondes après l'accueil, une ligne grise : « 🎮 Envie d'une pause ? /minijeux : des mini-jeux entre potes
+  (tes affaires de survie restent au chaud). » ;
+- `/minijeux` (après 5 secondes sans bouger) les emmène au salon, une grande plateforme flottante, avec une boussole
+  (le menu des jeux) et un lit (le retour) ; `/survie` les ramène exactement où ils étaient, avec exactement leurs
+  affaires. Le [guide du joueur](GUIDE-JOUEUR.md) (§ 9) explique tout ;
+- dans le menu, le premier jeu : le **Spleef** (2 à 6 joueurs) : des étages de neige, une pelle qui casse la neige
+  d'un coup, des boules de neige ; on fait tomber les autres, le dernier debout gagne la manche, et celui qui gagne le
+  plus de manches gagne la partie (règles : guide du joueur, § 9). Toi, tu y vois aussi une plateforme d'essai
+  (réservée aux admins).
+
+Pour toi (guide de l'admin, § 9) : pour essayer le Spleef **seul**, prends-le dans la boussole puis tape
+`leqg minijeux lancer spleef` (une partie d'entraînement) ; `leqg minijeux fermer` (et `ouvrir`) pour fermer les
+départs un moment,
+`leqg minijeux renvoyer tous` pour ramener tout le monde en survie, et `leqg coffre <joueur>` pour voir les coffres de
+survie d'un joueur. Au redémarrage (`leqg redemarrer`, bouton **Arrêter**), ceux qui sont aux mini-jeux rentrent
+d'abord en survie avec leurs affaires. **Les sauvegardes SmartBackup™ restent à restaurer en entier** (le monde et
+`plugins/LEQG` ensemble, comme elles le font) : un joueur aux mini-jeux a son coffre dans `plugins/LEQG` et son
+marqueur dans `world`.
+
 ### Passer de la 2.0.1 à la 2.1.0 (talkie-walkie en 3D, vrais bruits de radio, compte à rebours, menu admin)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre à
@@ -693,3 +736,23 @@ en ordre ✔ », et un talkie-walkie de la 2.0.1 a pris son apparence 3D. Avec u
 (Oui puis, une autre fois, Non), le talkie-walkie éteint puis allumé, chaque partie du menu `/admin` et ses
 boutons, et un compte à rebours de 2 minutes suivi jusqu'au bout (chat, barre en haut de l'écran, chiffres en
 grand, puis l'écran « Le serveur s'arrête pour un moment » et l'arrêt du serveur).
+
+La mise à jour 2.2.0 (§ 14 : le salon des mini-jeux) a été rejouée de la même façon, en partant du pack 2.1.0 avec
+un joueur qui avait des diamants, une émeraude dans son coffre de l'Ender et 9 niveaux d'expérience : serveur arrêté,
+`plugins/LEQG.jar` et `leqg-pack.txt` remplacés, démarrage. La console a écrit les lignes du § 14, `minijeux.yml` a
+été créé, `leqg diag` a fini par « Tout est en ordre ✔ », et le joueur a tout retrouvé, avant comme après un aller-retour
+au salon. Avec un vrai client : le salon, la boussole, le lit, une partie d'essai avec un ami, et `/survie` qui rend
+le tableau de droite, le talkie-walkie en 3D, les objets, le coffre de l'Ender et la position. Les départs et retours
+ont aussi été testés avec des joueurs simulés dans les pires cas : six joueurs en même temps, déconnexion au salon,
+arrêt du serveur, plantage à chaque étape d'un passage, fichier abîmé ; les mini-jeux n'ont jamais fait perdre ni
+dupliquer un objet (un plantage ramène, comme toujours, à la dernière sauvegarde du monde).
+
+Avec le **Spleef**, la mise à jour a été rejouée encore une fois avec le pack 2.2.0 final : pack 2.1.0, un joueur
+avec des diamants, du pain, une émeraude dans son coffre de l'Ender et 9 niveaux ; serveur arrêté, `plugins/LEQG.jar`
+et `leqg-pack.txt` remplacés, démarrage : la console a écrit les lignes du § 14 (dont « 2 jeux (spleef, essai) »),
+`leqg diag` « Tout est en ordre ✔ ». Ce joueur et un vrai Minecraft en français ont fait une file d'attente
+(« la partie commence dans 30 s (2 joueurs) »), puis deux parties de Spleef en deux manches (titres des manches,
+compte à rebours, « LEQGTest gagne ! », bilan, « Victoires : 1 » au salon) ; au retour en survie, chacun avait
+exactement ses affaires. Le Spleef a aussi été joué par des joueurs simulés dans les pires cas : abandon en pleine
+manche, déconnexion, `leqg redemarrer` et plantage du serveur en pleine partie : chacun a retrouvé sa survie intacte,
+et l'arène a été supprimée.

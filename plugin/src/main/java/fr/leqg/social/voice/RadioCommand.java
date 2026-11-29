@@ -111,6 +111,12 @@ final class RadioCommand extends LeqgCommand {
             module.msg().send(sender, "<gray>Usage (console) : <white>radio donner \\<joueur> [fréquence]");
             return;
         }
+        if (fr.leqg.core.espace.Espaces.isMiniJeux(target)) {
+            // rien de la survie n'entre aux mini-jeux (ni n'en sort) : le talkie-walkie se donne en survie
+            module.msg().send(sender, "<yellow><n> est aux mini-jeux</yellow> <gray>: le talkie-walkie se donne en survie"
+                    + " (il ne marche pas là-bas).</gray>", Msg.p("n", target.getName()));
+            return;
+        }
         int frequency = module.config().defaultFrequency();
         if (args.length >= 3) {
             OptionalInt f = Frequencies.parse(args[2]);

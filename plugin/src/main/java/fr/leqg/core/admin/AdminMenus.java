@@ -5,6 +5,8 @@ import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
 import fr.leqg.core.SpyService;
 import fr.leqg.core.TextUtil;
+import fr.leqg.core.espace.Espace;
+import fr.leqg.core.espace.Espaces;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.Difficulty;
@@ -345,12 +347,22 @@ public final class AdminMenus implements Listener {
 
             m.set(10, Menu.button(Material.ENDER_PEARL, "<aqua>Aller vers " + n, "<gray>Tu es téléporté à côté de lui."),
                     (a, c) -> onTarget(a, id, true, x -> {
+                        String refus = autreEspace(a, x, true);
+                        if (refus != null) {
+                            plugin.msg().send(a, refus, Msg.p("n", x.getName()));
+                            return;
+                        }
                         a.teleport(x.getLocation());
                         done(a, "s'est téléporté vers " + x.getName(), "Te voilà à côté de <white><n></white>.",
                                 Msg.p("n", x.getName()));
                     }));
             m.set(11, Menu.button(Material.LEAD, "<aqua>Faire venir " + n, "<gray>Il est téléporté près de toi",
                     "<gray>(il en est prévenu)."), (a, c) -> onTarget(a, id, true, x -> {
+                String refus = autreEspace(a, x, false);
+                if (refus != null) {
+                    plugin.msg().send(a, refus, Msg.p("n", x.getName()));
+                    return;
+                }
                 x.teleport(a.getLocation());
                 plugin.msg().send(x, "<gray>Un admin (<white><a></white>) t'a fait venir près de lui.", Msg.p("a", a.getName()));
                 done(a, "a fait venir " + x.getName(), "<white><n></white> est près de toi.", Msg.p("n", x.getName()));
@@ -672,10 +684,13 @@ public final class AdminMenus implements Listener {
     //  Monde
     // ════════════════════════════════════════════════════════════
 
-    /** Le monde du jour, de la nuit et de la météo : celui de l'admin s'il est à la surface, sinon le monde principal. */
+    /**
+     * Le monde du jour, de la nuit et de la météo : celui de l'admin s'il est à la surface de la survie, sinon le monde
+     * principal (jamais un monde des mini-jeux : leur temps et leur météo sont réglés par le module).
+     */
     private static World surface(Player admin) {
         World w = admin.getWorld();
-        return w.getEnvironment() == World.Environment.NORMAL ? w : Bukkit.getWorlds().getFirst();
+        return w.getEnvironment() == World.Environment.NORMAL && !Espaces.isMiniJeux(w) ? w : Bukkit.getWorlds().getFirst();
     }
 
     private Menu world() {
@@ -763,7 +778,9 @@ public final class AdminMenus implements Listener {
                 "<dark_gray>Surface, Nether et End ; gardée", "<dark_gray>quand le serveur redémarre.");
         m.set(slot, current ? Menu.glow(item) : item, current ? null : (a, c) -> {
             for (World x : Bukkit.getWorlds()) {
-                x.setDifficulty(d);
+                if (!Espaces.isMiniJeux(x)) {
+                    x.setDifficulty(d); // la survie ; les mondes des mini-jeux gardent la leur
+                }
             }
             done(a, "met la difficulté " + name, "Difficulté : <white><d></white>.", Msg.p("d", name));
             m.render();
@@ -954,6 +971,36 @@ public final class AdminMenus implements Listener {
             return;
         }
         action.accept(t);
+    }
+
+    /**
+     * Une téléportation d'un espace à l'autre (survie ↔ mini-jeux) ne passe jamais par ce menu : elle ferait passer
+     * des affaires sans le coffre de survie. null si les deux joueurs sont dans le même espace, sinon le refus
+     * ({@code <n>} = le joueur visé).
+     *
+     * @param aller true pour « Aller vers », false pour « Faire venir »
+     */
+    static @Nullable String autreEspace(Player admin, Player target, boolean aller) {
+        Espace a = Espaces.of(admin);
+        Espace t = Espaces.of(target);
+        if (a == t) {
+            return null;
+        }
+        return aideAutreEspace(t == Espace.MINIJEUX, aller);
+    }
+
+    /** Texte du refus (logique pure, testée). */
+    static String aideAutreEspace(boolean targetInGames, boolean aller) {
+        if (targetInGames) {
+            return aller ? "<yellow><n> est aux mini-jeux</yellow> <gray>: pour l'y rejoindre, tape <white>/minijeux</white>"
+                    + " (tes affaires de survie sont mises de côté, comme pour tout le monde).</gray>"
+                    : "<yellow><n> est aux mini-jeux</yellow> <gray>: renvoie-le d'abord en survie avec <white>/leqg minijeux"
+                    + " renvoyer <n></white> (il retrouve ses affaires), puis fais-le venir.</gray>";
+        }
+        return aller ? "<yellow><n> est en survie et toi aux mini-jeux</yellow> <gray>: rentre d'abord avec"
+                + " <white>/survie</white>.</gray>"
+                : "<yellow><n> est en survie et toi aux mini-jeux</yellow> <gray>: rentre d'abord avec <white>/survie</white>"
+                + " pour le faire venir.</gray>";
     }
 
     private void gone(Player admin, @Nullable String name) {

@@ -4,7 +4,7 @@ Serveur Minecraft de la communauté **LEQG** (« le QG ») : une survie Minecraf
 5 à 6 joueurs, dans un monde plus beau et plein de choses à explorer. Les règles restent celles de Minecraft :
 PvP activé, phantoms, Nether et End ouverts dès le début.
 
-Le plugin **LEQG 2.1.0** (ce dépôt) ajoute :
+Le plugin **LEQG 2.2.0** (ce dépôt) ajoute :
 - le **tableau à droite** de l'écran (coordonnées, direction, biome, jour, joueurs en ligne ; `/hud` pour le
   masquer), la liste des joueurs aux couleurs de LEQG, l'accueil à la connexion et le sommeil comme dans Minecraft
   de base (tout le monde doit dormir pour passer la nuit) ;
@@ -15,7 +15,12 @@ Le plugin **LEQG 2.1.0** (ce dépôt) ajoute :
   radio (« kshh » avant la voix, « kshhhh » à la fin) ;
 - tous les **outils d'administration** : `/leqg info`, `/leqg diag`, mode écoute `/ecoute` (annoncé aux joueurs ;
   le vocal n'est jamais enregistré), `/mute`, sauvegarde automatique, mode sécurité, arrêt annoncé par un compte à
-  rebours (`leqg redemarrer 10m`) et un menu admin en jeu (`/admin`).
+  rebours (`leqg redemarrer 10m`) et un menu admin en jeu (`/admin`) ;
+- un **salon de mini-jeux** à part (`/minijeux`, `/survie`) : un autre monde du même serveur, où chaque joueur arrive
+  les mains vides pendant que toute sa survie (inventaire, coffre de l'Ender, expérience, position…) l'attend dans un
+  coffre sur le disque, rendu à l'identique au retour, même après une déconnexion ou un plantage. Premier jeu : le
+  **Spleef** (2 à 6 joueurs, des étages de neige, une pelle qui casse la neige d'un coup, des manches) ; d'autres
+  arriveront avec les prochaines versions.
 
 À côté de LEQG, le serveur utilise d'autres plugins : **Simple Voice Chat** (le vocal de proximité), **GravesX** (les
 tombes), **squaremap** (une carte du monde dans le navigateur, sur son propre port) et **Chunky** (pour créer le monde
@@ -29,11 +34,11 @@ git (commit `7af751c`).
 
 | Pour qui | Document |
 |---|---|
-| Les joueurs | [Guide du joueur](docs/GUIDE-JOUEUR.md) (installer le jeu, le tableau, le vocal, le talkie-walkie, la carte, les tombes) et [règlement](docs/REGLEMENT.md) |
+| Les joueurs | [Guide du joueur](docs/GUIDE-JOUEUR.md) (installer le jeu, le tableau, le vocal, le talkie-walkie, la carte, les tombes, les mini-jeux) et [règlement](docs/REGLEMENT.md) |
 | L'admin, pour mettre en ligne | **[Installation sur Minestrator](docs/DEPLOIEMENT-MINESTRATOR.md) : le guide à suivre** |
 | L'admin, pendant le jeu | [Guide de l'admin](docs/ADMIN.md) (commandes, modération, `/leqg diag`, carte, pré-génération, dépannage) |
 | Les curieux | [Le concept](docs/CONCEPT.md) |
-| Plus tard | [Les mini-jeux](docs/dev/MINIJEUX.md) : prévu, pas encore construit |
+| Les développeurs | [Les mini-jeux](docs/dev/MINIJEUX.md) : le plan, ce qui est fait (fondation et Spleef) et la suite |
 | Ancien | [Déploiement sur Infomaniak Jelastic](docs/DEPLOIEMENT-JELASTIC.md) : écrit pour « La Brume », **pas adapté** à LEQG — Survie (ni datapacks, ni Chunky, ni squaremap) |
 
 ## Versions
@@ -42,7 +47,7 @@ git (commit `7af751c`).
 |---|---|
 | Minecraft Java | 26.3 |
 | Serveur | Paper 26.3 (dernier build ; testé avec les builds 263 et 264), Java 25 |
-| Plugins | LEQG 2.1.0 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
+| Plugins | LEQG 2.2.0 (ce dépôt), Simple Voice Chat 2.6.27, GravesX 2026.4.9.3, Chunky 1.5.66, squaremap 1.4.4 |
 | Datapacks du monde | Tectonic 3.0.29, Dungeons and Taverns 6.2.0, Towns and Towers 26.3 |
 | Joueurs | Minecraft Java 26.3 + Fabric + Simple Voice Chat (pack `dist/LEQG-client.mrpack`) |
 
@@ -50,7 +55,7 @@ git (commit `7af751c`).
 
 | Dossier | Rôle |
 |---|---|
-| `plugin/` | Le plugin LEQG (Java 25, Maven) : noyau + modules `survie`, `chat` et `voice`. |
+| `plugin/` | Le plugin LEQG (Java 25, Maven) : noyau (dont le coffre de survie des mini-jeux) + modules `survie`, `chat`, `voice` et `minijeux` (salon, cadre des parties, Spleef). |
 | `server/` | Le contenu du pack serveur (`pack/` : réglages du vocal, des tombes, de la carte et de Chunky, icône) et l'ancienne configuration Docker (`leqg.env`, `docker-compose.yml`, pas à jour pour la Survie). |
 | `client/` | Description du pack joueur. |
 | `dist/` | Ce qui est téléchargé : `leqg-server-pack.zip` (le pack serveur) et `LEQG-client.mrpack` (le pack des joueurs). |

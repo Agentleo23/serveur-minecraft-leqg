@@ -1,0 +1,127 @@
+package fr.leqg.minijeux;
+
+import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
+import fr.leqg.minijeux.monde.DessinSalon;
+import org.bukkit.Material;
+import org.bukkit.configuration.MemoryConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Le minijeux.yml livré, sa lecture tolérante, et le dessin du salon. */
+class MondesEtReglagesTest {
+
+    private static YamlConfiguration shipped() throws Exception {
+        try (InputStream in = MondesEtReglagesTest.class.getClassLoader().getResourceAsStream("minijeux.yml")) {
+            assertNotNull(in, "minijeux.yml doit être dans les ressources");
+            return YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+    }
+
+    @Test
+    void leFichierLivreSeLitSansAvertissementEtEgaleLesValeursDuCode() throws Exception {
+        List<String> warnings = new ArrayList<>();
+        MiniJeuxSettings s = MiniJeuxSettings.from(shipped(), warnings::add);
+        assertEquals(List.of(), warnings);
+        assertEquals(MiniJeuxSettings.defaults(), s, "les valeurs de secours du code sont celles de minijeux.yml");
+        assertTrue(s.ouvert());
+        assertEquals(5, s.preparationSecondes());
+        assertEquals(10, s.combatSecondes());
+        ReglagesSpleef sp = s.spleef();
+        assertTrue(sp.visible(), "Spleef est proposé aux joueurs");
+        assertEquals(2, sp.joueursMin());
+        assertEquals(6, sp.joueursMax());
+        assertEquals(3, sp.manches());
+        assertEquals(150, sp.dureeMancheSec());
+        assertEquals(3, sp.etages());
+        assertTrue(sp.boulesDeNeige());
+        assertEquals(2, sp.blocsParBoule());
+        assertFalse(s.essaiVisible(), "la plateforme d'essai reste cachée");
+    }
+
+    @Test
+    void reglagesDuSpleefAbimes() {
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.spleef.joueurs-min", 7);
+        c.set("jeux.spleef.joueurs-max", 4);
+        c.set("jeux.spleef.manches", 0);
+        c.set("jeux.spleef.etages", 9);
+        c.set("jeux.spleef.duree-manche-secondes", "longtemps");
+        c.set("jeux.spleef.boules-de-neige", "non");
+        c.set("jeux.spleef.blocs-par-boule", 50);
+        List<String> w = new ArrayList<>();
+        ReglagesSpleef sp = MiniJeuxSettings.from(c, w::add).spleef();
+        assertEquals(4, sp.joueursMin(), "jamais plus que le maximum");
+        assertEquals(4, sp.joueursMax());
+        assertEquals(1, sp.manches());
+        assertEquals(4, sp.etages());
+        assertEquals(150, sp.dureeMancheSec());
+        assertTrue(sp.boulesDeNeige());
+        assertEquals(10, sp.blocsParBoule());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.joueurs-min (7) est plus grand que joueurs-max (4) : 4 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.manches = 0 hors limites (1 à 9) : 1 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.etages = 9 hors limites (1 à 4) : 4 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.duree-manche-secondes doit être un nombre entier"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.spleef.boules-de-neige doit valoir true ou false (« non ») : true utilisé"), all);
+        assertEquals(6, w.size(), all);
+        c.set("jeux.spleef.joueurs-min", 1);
+        assertEquals(1, MiniJeuxSettings.from(c, x -> { }).spleef().joueursMin(), "1 : on peut s'entraîner seul");
+    }
+
+    @Test
+    void valeursAbimees() {
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("ouvert", "oui");
+        c.set("preparation-secondes", 120);
+        c.set("combat-secondes", 2.5);
+        c.set("annonce-connexion.texte", 42);
+        List<String> w = new ArrayList<>();
+        MiniJeuxSettings s = MiniJeuxSettings.from(c, w::add);
+        assertTrue(s.ouvert());
+        assertEquals(30, s.preparationSecondes());
+        assertEquals(10, s.combatSecondes());
+        assertEquals(MiniJeuxSettings.DEF_ANNONCE, s.annonceTexte());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("minijeux.yml : ouvert doit valoir true ou false (« oui ») : true utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : preparation-secondes = 120 hors limites (0 à 30) : 30 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : combat-secondes doit être un nombre entier (« 2.5 ») : 10 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : annonce-connexion.texte doit être un texte"), all);
+        assertEquals(4, w.size());
+    }
+
+    @Test
+    void dessinDuSalon() {
+        DessinSalon d = new DessinSalon();
+        assertEquals(Material.SEA_LANTERN, d.bloc(0, DessinSalon.SOL, 0), "l'arrivée");
+        assertEquals(Material.LIGHT_BLUE_CONCRETE, d.bloc(DessinSalon.RAYON, DessinSalon.SOL, 3), "le bord");
+        assertEquals(Material.BARRIER, d.bloc(-DessinSalon.RAYON, DessinSalon.SOL + 1, 0), "le mur invisible");
+        assertNull(d.bloc(0, DessinSalon.SOL + 1, 0), "on tient debout à l'arrivée");
+        assertNull(d.bloc(0, DessinSalon.SOL + 2, 0));
+        assertNull(d.bloc(DessinSalon.RAYON + 1, DessinSalon.SOL, 0), "du vide autour");
+        // un sol plein partout sur la plateforme, rien au-dessus à l'intérieur
+        for (int x = -DessinSalon.RAYON; x <= DessinSalon.RAYON; x++) {
+            for (int z = -DessinSalon.RAYON; z <= DessinSalon.RAYON; z++) {
+                assertNotNull(d.bloc(x, DessinSalon.SOL, z), x + "," + z);
+                assertEquals(Material.SMOOTH_STONE, d.bloc(x, DessinSalon.SOL - 1, z));
+                boolean edge = Math.abs(x) == DessinSalon.RAYON || Math.abs(z) == DessinSalon.RAYON;
+                if (!edge) {
+                    for (int y = DessinSalon.SOL + 1; y <= DessinSalon.SOL + 3; y++) {
+                        assertNull(d.bloc(x, y, z));
+                    }
+                }
+            }
+        }
+    }
+}

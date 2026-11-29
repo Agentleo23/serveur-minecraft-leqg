@@ -12,6 +12,7 @@
 | `robustesse-jfr.py <fichier.jfr> [thread]` | Résume un enregistrement JFR du serveur de test : part du thread principal (« Server thread » par défaut) passée dans LEQG, par point d'entrée (voir « Charge » plus bas). |
 | `gresillement-wav.py <voix.wav> [phrases=1]` | Le grésillement de la radio dans le son écrit par le vrai client (WAV d'OpenAL Soft, voir « Avec un vrai client ») : pour chaque phrase reçue par le talkie-walkie, durée, niveau et décroissance du « kshh » juste avant et du « kshhhh » juste après (numpy). |
 | `recettes-conflits.py [--voix <voix.yml>] <source>...` | Vérifie qu'**aucune autre recette de l'établi** ne se fabrique avec la grille du talkie-walkie (celle de `voix.yml`, par défaut celle du plugin) : recettes et tags d'objets lus dans le jar du serveur et dans les datapacks (voir « Recettes » plus bas). Code 0 : aucun conflit ; 1 : conflit ou recette à vérifier à la main ; 2 : rien lu. Il faut PyYAML. |
+| `minijeux-nbt.py dump --port <rcon> --dir <dossier-serveur> <joueur> <sortie.json>` | Copie NBT **complète** d'un joueur : enregistre les joueurs (`save-all flush`) puis lit son fichier `world/players/data/<uuid>.dat` (NBT binaire). « `data get entity` » ne convient pas : sa réponse est abrégée (`[{...`) dès qu'elle est longue. `diff <a.json> <b.json> --ignore-defaut [--marge 400]` compare **toutes** les clés (une nouvelle clé de Minecraft 26.x apparaît comme une différence), listes d'objets indexées par case ou par id (l'ordre des attributs ne compte pas), sauf les clés volatiles (mouvement, temps internes, `previousPlayerGameType`, le marqueur « rendu ») ; durées des effets et compteurs du Warden comparés avec une marge en ticks ; le livre de recettes comparé comme un ensemble (Minecraft l'écrit dans un ordre qui change à chaque démarrage du serveur) ; un attribut présent d'un seul côté à sa valeur d'origine et sans modificateur n'est pas une différence (un attribut jamais lu n'est pas écrit dans le `.dat`, et il y apparaît dès qu'un plugin le lit par l'API : relevé `mjtest etat`, photo du coffre). Code 0 : identiques. Testé par `scripts/tests/test_minijeux_nbt.py`. |
 | `bot/` (mineflayer) | Bots joueurs scriptables (scénarios ci-dessous). `node_modules` n'est pas versionné : `npm install` dans `tools/dev/bot`, ou dans un worktree d'agent `ln -s <dépôt principal>/tools/dev/bot/node_modules tools/dev/bot/node_modules` (ne pas committer ce lien). Aussi : `bot/rebuild-restart.sh [--skip-tests]` (recompile le plugin et redémarre le serveur de test sur le même monde ; `TS_DIR` = dossier du serveur, `PORT`, `RCON`), `bot/voice-e2e/build.sh <dossier>` (OpusTool et `LeqgTestHooks.jar`, voir l'astuce 5). |
 
 Scénarios de bots (dans `tools/dev/bot/`, lancés avec `node`). Ceux qui s'appuient sur `bot-lib.js` lisent `PORT`
@@ -577,6 +578,285 @@ dans `<mc>/resourcepacks/<nom>/`, activé dans `options.txt` (`resourcePacks:["v
 en jeu avec F3+T. Le pack du serveur passe par-dessus les packs locaux : mettre les variantes à comparer sur un autre
 objet (par exemple l'éclat d'améthyste, avec `custom_model_data` "v1", "v2"…) pour les voir côte à côte dans la
 barre d'objets, puis reporter les valeurs choisies dans `AFFICHAGE` (`tools/ressources/dessiner_talkie.py`).
+
+## Mini-jeux : le coffre de survie et les passages (2.2.0)
+
+Les scénarios B1 à B12 de `docs/dev/minijeux/architecture.md` § 18, dans `tools/dev/bot/minijeux-banc.js`, avec un
+plugin de TEST écrit à part de LEQG (oracle indépendant), `tools/dev/bot/minijeux-test/` :
+- `build.sh <dossier>` → `MiniJeuxTest.jar` (après `mvn package`) ; à poser dans `plugins/` du serveur de test (il
+  dépend de LEQG). **Jamais en production** (il installe des crochets d'arrêt brutal ; `leqg diag coffres` le signale
+  par un ⚠ « Crochets de test des passages installés »).
+- `mjtest remplir <joueur>` : un état de survie riche (armure enchantée et ornée, boîte de Shulker et sac remplis, livre
+  écrit accentué, potions, bannière, carte, feux d'artifice, objet renommé avec modificateur d'attribut, élytres
+  abîmées, coffre de l'Ender, vision nocturne infinie, deux vitesses dont une cachée sous l'autre, 37 niveaux, vie
+  13,5 sur 24 (attribut de base), faim, statistiques, étiquette, dernier lieu de mort, point de réapparition) ;
+- `mjtest etat <joueur> <nom>` : relevé JSON par l'API Bukkit (`plugins/MiniJeuxTest/<nom>.json`), et
+  `mjtest comparer <joueur> <a> <b>` : objets comparés pour ce qu'ils sont (`ItemStack.equals` ; l'ordre des
+  composants dans les octets peut changer d'une sérialisation à l'autre) ;
+- `mjtest halte <ETAPE> [n]` : `Runtime.halt(137)` (comme `kill -9`) quand un passage atteint cette étape
+  (`PassageHooks.Etape` : `DEPART_COFFRE_ECRIT`, `DEPART_MARQUEUR`, `DEPART_VIDE`, `DEPART_TELEPORTE`, `RETOUR_VIDE`,
+  `RETOUR_TELEPORTE`, `RETOUR_REMIS`, `RETOUR_SAUVE`, `RETOUR_ARCHIVE`) ;
+- `mjtest perle|monture|bateau|descendre|laisse|feu|eteindre|degats|planer|chute|lit|reveil <joueur>` : les situations
+  qui doivent empêcher un départ.
+
+```bash
+export LEQG_TEST_CACHE=<cache> LEQG_TEST_XMX=3G
+bash tools/dev/bot/minijeux-test/build.sh /tmp/mjtest
+tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.0.jar --fresh --prod
+cp /tmp/mjtest/MiniJeuxTest.jar <dossier>/plugins/
+sed -i 's/^    visible: false/    visible: true/' <dossier>/plugins/LEQG/minijeux.yml   # plateforme d'essai (B4)
+tools/dev/stop-test-server.sh <dossier> 25781
+tools/dev/start-test-server.sh <dossier> 25681 25781 plugin/target/LEQG-2.2.0.jar --prod
+cd tools/dev/bot && node minijeux-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.0.jar tout   # ou B1 B3 …
+```
+
+Le script prépare un banc calme (jour figé, pas de monstres : un zombie ferait refuser un départ, « tu viens de
+prendre des dégâts ») et une dalle de pierre au sec (x 298 à 322, y 120, z 298 à 322) où chaque bot est posé : le
+point d'apparition du monde du banc est dans l'eau (« pose-toi sur la terre ferme »). Il redémarre lui-même le serveur
+(B7 à B11) : `kill -9` tue la JVM (enfant du `timeout` de `server.pid`, sinon le verrou `session.lock` reste pris).
+Un bot qui garde un mauvais état d'une série précédente (noyé, en l'air) fausse le scénario suivant : chaque
+scénario a ses propres pseudos. `B8_TOURS=n` refait n fois chaque arrêt brutal.
+
+- **B1** aller-retour : au salon, rien que la boussole et le lit, coffre de l'Ender vide, expérience à zéro, aventure,
+  coffre en cours et seconde copie sur le disque, marqueur dans les données du joueur ; 30 s aux mini-jeux ; au
+  retour, copie NBT complète **identique** (`minijeux-nbt.py diff`) et relevé indépendant identique (objets, Ender,
+  XP, vie, faim, effets **avec l'effet caché**, attributs, statistiques à 400 ticks près pour celles qui avancent
+  seules, point de réapparition), coffre archivé, marqueur retiré, aucune « différence après la remise » dans la
+  console (LEQG refait une photo et compare).
+- **B2** refus (une phrase chacun, rien de changé, aucun fichier) : en chute, en élytres, à cheval, en bateau, un
+  cochon en laisse, une perle en l'air, dans un lit, après des dégâts (« attends encore 10 s »), en feu, et bouger
+  pendant les 5 secondes de préparation (« Départ annulé : tu as bougé »). Puis les **tridents** (réparation du
+  29/11/2026 : un trident lancé n'est plus dans l'inventaire, donc pas dans le coffre ; avec Loyauté, il filait à
+  travers la survie vers les coordonnées du salon et se perdait) : « Fourche de Léo » (Loyauté III) lancée tout droit
+  vers le haut (le bot a Résistance V : le trident qui retombe sur lui ne le blesse pas), puis `/minijeux` (« Attends
+  que ton trident soit revenu. ») ; lancée puis `leqg minijeux envoyer` (« n'a pas pu partir », même phrase pour le
+  joueur) ; lancée vers 4,5 s de la préparation, encore en l'air à 5 s : départ refusé à la fin ; chaque fois rien de
+  changé, aucun coffre, et le trident revient dans l'inventaire ; un trident sans Loyauté : « Attends que ton trident
+  soit retombé et ramasse-le avant de partir. » tant qu'il vole, départ de nouveau possible une fois retombé.
+- **B3** fuites : coffre de l'Ender rempli par RCON aux mini-jeux, objet ramassé au salon, coffre de l'Ender posé au
+  salon (ouverture refusée : compteur de la garde dans `leqg diag coffres`), `/radio donner` refusé, chat de
+  proximité du salon pas reçu en survie mais `!` oui, `execute in … run tp` dans les deux sens refusé (« Téléportation
+  de … refusée » dans la console), perle lancée puis `/survie` (perle retirée) : au retour, l'état est **exactement**
+  celui d'avant le départ.
+- **B4** morts : `/kill` au salon (réapparition aux mini-jeux, objets du salon gardés, aucune tombe) ; plateforme
+  d'essai à deux, l'un téléporté sous la plateforme : éliminé (spectateur), annoncé à l'autre, fin de partie et retour
+  au salon ; en survie : `DEATHS` et point de réapparition inchangés, état identique, aucune tombe GravesX.
+- **B5** progrès et statistiques : diamants, fer et établi donnés, zombie tué, sauts, marche au salon ; après le retour
+  et `save-all`, `world/players/advancements/<uuid>.json` identique et `stats/<uuid>.json` identique (à 400 ticks
+  près pour les temps).
+- **B6** déconnexion au salon puis reconnexion : en survie, au point de départ, état identique, « Te revoilà en
+  survie… », plus de coffre en cours. Puis un joueur **sans état riche** (du pain, jamais de boussole ; déjà venu une
+  fois : voir la graine d'enchantement plus bas) se déconnecte au salon et revient : `advancements/<uuid>.json`
+  identique, pas de recette de la carte dans `recipeBook`, copie NBT identique (réparation du 29/11/2026 : Minecraft
+  passe les critères « inventaire changé » sur l'inventaire chargé, celui du salon, dès l'entrée dans le monde, avant
+  que LEQG rende le coffre ; la boussole débloquait `recipes/misc/map` et le message « Nouvelles recettes ! »).
+- **B7** `kill -9` juste après un départ, avant toute sauvegarde : le joueur retrouve l'état de la **dernière
+  sauvegarde** (une émeraude donnée après elle est perdue, comme le reste du monde : pas de doublon), son coffre va
+  aux orphelins ; puis départ, `save-all`, `kill -9` : coffre rendu à la connexion, archivé.
+- **B8** arrêt brutal à chacune des 9 étapes : après redémarrage et reconnexion, le joueur est en survie avec
+  **exactement** son état (sans perte ni doublon), plus aucun coffre en cours, le coffre rangé aux orphelins (étapes du
+  départ) ou aux archives (étapes du retour).
+- **B9** `stop` avec deux joueurs au salon : « Arrêt : 2 joueurs ramenés des mini-jeux en survie avec leurs
+  affaires. », plus aucun coffre en cours, états identiques à la reconnexion.
+- **B10** mode sécurité (`data.yml` et `.bak` abîmés) avec un op et un joueur aux mini-jeux (sauvegardés, `kill -9`) :
+  l'op retrouve sa survie, le joueur est expulsé (« maintenance ») et son coffre attend, `/minijeux` répond « fermés
+  pour maintenance » ; après réparation, le joueur retrouve sa survie.
+- **B11** copie principale abîmée (un octet du contenu) : la seconde copie rend tout (« seconde copie utilisée ») ;
+  les deux abîmées : quarantaine (spectateur, en survie), fichiers gardés, `leqg coffre` montre « QUARANTAINE » et
+  « ILLISIBLE », `leqg coffre … rendre <archive>` rend le bon état (l'état d'avant mis de côté).
+- **B12** six bots partent puis reviennent dans la même seconde pendant qu'un septième marche en survie (`leqg diag
+  perf`) : tous au salon puis tous en survie, six états identiques ; 50 parties d'essai lancées sans joueur (arènes
+  créées puis annulées et supprimées) : aucun monde `leqg_partie_*` chargé ni dossier `world/dimensions/leqg/partie_*`
+  restant, « 50 créées, 50 supprimées » dans `leqg diag minijeux`, mémoire relevée avant et après.
+
+Tests JUnit (hors jeu) : `CoffreCodecTest` (aller-retour de chaque champ, octets identiques, chaque octet abîmé un à
+un → échec ou coffre identique, jamais d'exception ; fichiers vides, tronqués, zéros, JSON invalide ; format 99 refusé ;
+champ facultatif absent → valeur par défaut et avertissement ; fixture `src/test/resources/coffres/format-1.json`, à
+garder telle quelle : un nouveau format = une nouvelle fixture), `CoffreStoreTest` (faux disque en panne à chaque
+étape : première écriture, seconde copie, relecture différente, rangement interrompu, deux fois, copies abîmées,
+nettoyage 30 jours et 5 dernières, orphelins jamais supprimés), `DecisionTest` (la table complète, 432 cas),
+`RetourSurTest`, `ConditionsDepartTest` (dont les tridents lancés), `GardeEspacesTest` (progrès figés tant que
+le joueur porte l'état des mini-jeux : les 16 cas), `EspacesTest`, `CadreDesJeuxTest` (files, étapes d'une partie,
+équipes, gagnants et égalités), `RegistreEtTextesTest`, `MondesEtReglagesTest` (minijeux.yml livré, salon),
+`MenuEspacesTest`.
+
+Vérifié le 29/11/2026 avec le plugin 2.2.0 (Paper 26.3 build 264, Simple Voice Chat 2.6.27, GravesX 2026.4.9.3) :
+- **Banc** : B1 à B6, B9, B10 et B12 en une série (B12 : LEQG à 2,4-3,3 % du thread principal, TPS 19,9 ; 50
+  arènes créées puis supprimées, aucune restante ; mémoire 650 → 721 Mo) ; B8 (les 9 étapes, une fois chacune, 36
+  vérifications) et B11 en une autre ; B7 seul (7/7). Le banc compte les orphelins **en plus** de ceux d'avant
+  (une série précédente en laisse). La graine d'enchantement (`XpSeed`) d'un **tout nouveau** joueur change à sa
+  reconnexion même sans mini-jeux (vérifié à part : c'est Minecraft qui la tire au sort tant qu'elle vaut 0) : le
+  banc la compare donc sur des joueurs déjà enregistrés.
+- **Mise à jour 2.1.0 → 2.2.0** rejouée comme dans le guide Minestrator (§ 14) : pack 2.1.0 avec un joueur qui a des
+  diamants, une émeraude dans son coffre de l'Ender et 9 niveaux ; serveur arrêté, `LEQG.jar` et `leqg-pack.txt`
+  remplacés, démarrage : les lignes de console du guide, `minijeux.yml` recréé, `leqg diag` « Tout est en ordre ✔ » ;
+  le joueur retrouve tout, part au salon et revient avec tout.
+- **Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`) sur ce serveur mis à jour : question du pack
+  (Oui) et talkie-walkie en 3D ; tableau de survie ; `/minijeux` : préparation dans la barre d'action, salon
+  (plateforme, étiquettes, tableau « LEQG Mini-jeux », en-tête Tab « LEQG — mini-jeux ») ; boussole (avant le
+  Spleef) : « Aucun jeu pour le moment » pour un joueur, plateforme d'essai et file d'attente pour un op ; aucun objet ne sort par
+  Maj+clic ; partie d'essai avec un bot ami (compte à rebours dans la file, arène, tableau « Départ dans 7 s » puis
+  « Temps : 1:57 », victoire quand l'ami quitte, retour au salon avec « Victoires : 1 », arène supprimée) ; `/survie` :
+  tableau de survie, Tab, talkie-walkie en 3D, objets, coffre de l'Ender et position revenus. Les symboles 🧭 et 🛏
+  s'affichaient en tout petit et peu lisibles (la boussole ressemblait à « ⊘ ») : retirés des noms et des étiquettes.
+Captures dans le dossier de travail du banc (`c01-*.png` à `c20-*.png`).
+
+## Le Spleef (2.2.0)
+
+`tools/dev/bot/spleef-banc.js`, sur le même serveur de test que les scénarios B (avec `MiniJeuxTest.jar` dans
+`plugins/`, voir plus haut) ; il redémarre lui-même le serveur (S4, S5) :
+
+```bash
+cd tools/dev/bot && node spleef-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-2.2.0.jar tout   # ou S1 S3 …
+```
+
+Les bots (protocole 1.20.4 par ViaVersion) creusent pour de vrai : `bot.dig` sur le bloc sous leurs pieds (la pelle
+du jeu casse la neige d'un coup : trois coups, trois étages, puis la fosse), `bot.activateItem` pour une boule de
+neige. Avant chaque scénario, les joueurs reçoivent un état de survie (`mjtest remplir`, ou des bûches et du pain) dont
+on fait un relevé (`mjtest etat`) **puis** une copie NBT ; au retour, les deux sont comparés (`comparerSurvie`).
+- **S1** partie à trois bots : file, `leqg minijeux lancer spleef`, arène `leqg:partie_spleef_<n>` ; en aventure,
+  sans pelle et immobile pendant le compte à rebours ; au départ, une pelle chacun (`can_break` neige, Efficacité V,
+  incassable) et la règle dans le chat ; le mur de verre ne se casse pas ; quatre blocs cassés d'un coup, deux boules
+  de neige ; une boule lancée casse **un seul** bloc (ni derrière, ni à l'étage du dessous) ; deux bots creusent
+  jusqu'en bas : spectateurs, « Neige2 est tombé tout en bas. 2 joueurs en vie. », « Neige1 gagne la manche 1 sur 3.
+  Points : … » ; plus de pelle en fin de manche ; manche 2 : éliminés revenus en jeu, tous sur l'étage du haut,
+  étages remis à neuf, immobiles pendant le compte à rebours, nouvelles pelles ; 2 à 0 : « Spleef : Neige1 gagne ! »
+  sans troisième manche ; bilans exacts (« Tu as cassé 5 blocs de neige et gagné 2 manches. », « … 6 blocs de neige
+  et gagné 0 manche. ») ; retour au salon (boussole, ni pelle ni boule), arène supprimée du disque, victoire comptée
+  dans `data.yml` ; `/survie` : relevé et copie NBT identiques, ni pelle ni boule de neige, aucune tombe, plus aucun
+  coffre en cours.
+- **S2** entraînement : un seul joueur dans la file (« Il manque encore 1 joueur. »), `leqg minijeux lancer spleef`
+  : la partie n'est pas annulée ; deux blocs (une boule), la boule lancée, trois étages : « Spleef : Entraînement
+  terminé. », « Entraînement : tu as tenu 0:08 et cassé 6 blocs de neige. », salon, survie identique.
+- **S3** abandons : `/survie` en pleine manche (survie identique, « Fuite3 abandonne. 2 joueurs en vie. »), puis une
+  déconnexion : le dernier gagne par forfait ; à la reconnexion, survie identique ; arène supprimée.
+- **S4** `leqg redemarrer 10s` en pleine partie : « 2 joueurs ramenés des mini-jeux en survie avec leurs affaires
+  avant l'arrêt. », plus aucun coffre en cours, arène supprimée à l'arrêt ; au redémarrage, survie identique.
+- **S5** `save-all flush` puis `kill -9` en pleine partie : au redémarrage, l'arène restée sur le disque est supprimée
+  (« 1 ancienne arène supprimée »), chacun retrouve sa survie à la connexion (coffre rendu), plus aucun coffre en cours.
+- **S6** réglages changés à chaud (`leqg reload` : une manche de 30 s) et un joueur du salon qui regarde (`/qg
+  regarder`) : au temps, « temps écoulé : Temps2 et Temps1 gagnent la manche 1 sur 1. », « Égalité entre … ! », une
+  victoire chacun ; le spectateur voit la fin (sans bilan) et revient au salon ; survie identique.
+- **S7** deux parties en même temps (réparation du 29/11/2026) : Deux1 joue la partie 1, la quitte (`/qg quitter`,
+  « Te revoilà au salon. »), entre dans la partie 2 avec Deux4 et Deux5, puis tape `/survie` pendant son compte à
+  rebours ; la partie 2 démarre à deux (« 2 joueurs en vie sur 3 ») : la survie de Deux1 est identique (relevé et
+  copie NBT) juste après son retour, après le départ de la partie 2, sous y 60 en survie (une « mine » creusée sous la
+  dalle du banc : il reste en survie, ni pelle ni vol) et pendant la manche 2 de la partie 2 (Deux4 creuse jusqu'en
+  bas, Deux5 gagne la manche 1, nouvelles pelles) ; la partie 2 ne l'annonce jamais ; les deux parties arrêtées, les
+  autres retrouvent leur survie, arènes supprimées, aucun « n'est pas aux mini-jeux avec son coffre » dans la console.
+- **S8** la même chose par une **déconnexion** pendant le compte à rebours de la partie 2, puis la reconnexion (« Te
+  revoilà en survie »).
+- **S9** vol des spectateurs : en jeu, personne ne vole ; Vol3 creuse jusqu'en bas : `abilities.mayfly` et
+  `abilities.flying` à `1b`, il reste au-dessus du filet ; Vol5 vient regarder (`/qg regarder`) : il vole aussi ; Vol3
+  envoie le paquet du menu des spectateurs vers Vol4, resté en survie : il reste dans l'arène, et la console dit
+  « Téléportation de Vol3 refusée (SPECTATE, des mini-jeux vers la survie) » ; `/qg quitter` : au salon, aventure,
+  sans vol ; survie identique.
+- **S10** déconnexion en pleine manche (entraînement) avec une boule de neige dans l'inventaire, puis reconnexion :
+  en survie, `advancements/<uuid>.json` identique (ni `recipes/building_blocks/snow_block` ni
+  `recipes/decorations/snow`, « has_snowball »), aucune recette de neige dans `recipeBook`, survie identique, arène
+  supprimée.
+
+S7, S8 et S9 ont été lancés aussi sur le plugin **d'avant** la réparation (`ce24a6f`) : 12 échecs (l'inventaire de
+survie de Deux1 remplacé par la pelle de Spleef au départ de la partie 2, Deux1 spectateur en survie sous y 60, « Deux1
+est tombé tout en bas » annoncé, le spectateur sans vol, « de les mini-jeux ») ; tout passe sur le plugin réparé.
+
+Pièges vus en construisant le Spleef :
+- une boule de neige dont le bloc touché est cassé **pendant** `ProjectileHitEvent` continue sa course et casse les
+  blocs derrière : le jeu la retire tout de suite (S1 le vérifie) ;
+- le relevé `mjtest etat` lit tous les attributs du joueur par l'API, ce qui les fait apparaître dans son `.dat` (à
+  leur valeur d'origine) : sur un joueur tout neuf, une copie NBT faite **avant** le relevé en avait moins (B1 l'a
+  montré sur un serveur neuf). `minijeux-nbt.py` ne compte plus un attribut à sa valeur d'origine ;
+- le livre de recettes du `.dat` change d'ordre à chaque démarrage du serveur : comparé comme un ensemble (S4, S5) ;
+- une graine d'enchantement à 0 (joueur tout neuf) est retirée au sort à la reconnexion **après un redémarrage** : S4
+  et S5 « remplissent » tous leurs joueurs ;
+- `leqg save` écrit `data.yml` en arrière-plan : attendre un peu avant de le relire ;
+- B12 compte « 50 créées, 50 supprimées » depuis le démarrage : à lancer sur un serveur qui vient de démarrer (dans
+  `tout`, B7 à B11 le redémarrent juste avant).
+- un joueur peut être **inscrit dans deux parties** (il a quitté la première, il est dans la deuxième) : chercher « sa »
+  partie en prenant la première qui le contient rendait celle qu'il avait quittée (S7, S8). Une partie ne touche un
+  joueur que s'il est vraiment dans son arène (`Partie.dansLArene`) et le quitter les quitte toutes ;
+- `remettreAZero(SPECTATOR)` coupait le vol que Minecraft donne aux spectateurs : ils tombaient à travers l'arène (S9) ;
+- `data get entity <joueur> abilities` est abrégé par RCON (« mayfly:... ») : lire `abilities.mayfly` et
+  `abilities.flying` à part ;
+- S7 et S8 comparent la survie une minute après le retour (et les autres joueurs après deux minutes aux mini-jeux) :
+  les effets s'écoulent en survie et `warden_spawn_tracker.ticks_since_last_warning` avance aussi aux mini-jeux,
+  d'où une marge de 2400 ticks pour ces durées (le reste est comparé exactement) ;
+- à la connexion, Minecraft passe les critères « inventaire changé » sur l'inventaire **chargé**, dès l'entrée dans
+  le monde et avant `PlayerJoinEvent` : un joueur qui revient des mini-jeux a encore l'inventaire du salon ou du
+  Spleef à ce moment-là (B6, S10 : il faut un joueur qui n'a jamais eu de boussole ni de boule de neige, sinon rien
+  ne se voit) ;
+- un trident Loyauté suit son lanceur **dans un autre monde** : il vole à travers les blocs vers ses coordonnées,
+  puis se fige dans les chunks endormis (B2). Pour le lancer, un bot regarde en l'air (`bot.look(0, Math.PI / 2)`),
+  `activateItem`, une seconde, `deactivateItem`.
+
+Tests JUnit : `SpleefTest` (étages pleins et seuls cassables, tour fermée sans rebord, filet sous la hauteur
+d'élimination, rien qui fasse mal, lumières sous chaque étage seulement, taille et couleur, points de départ sur la
+neige face au centre, manches finies, gagnants de manche et égalités, partie jouée, règles, registre, textes),
+`MancheEtRangsTest` (rang partagé, retour en jeu, minimum d'une partie lancée par l'admin, phrase de fin),
+`MondesEtReglagesTest` (`jeux.spleef` du fichier livré et valeurs abîmées), `PresenceTest` (qui une partie peut
+toucher : les 64 combinaisons ; deux parties, il quitte la première, rejoint la deuxième puis rentre en survie : plus
+aucune partie ne le compte ; une partie nettoyée ne compte jamais), `EspacesTest` (« de la survie », « des
+mini-jeux »).
+
+Vérifié le 29/11/2026 avec le plugin 2.2.0 et le Spleef (Paper 26.3 build 264, Simple Voice Chat 2.6.27, GravesX
+2026.4.9.3), sur un serveur **neuf** et en une seule série : les scénarios de la fondation `minijeux-banc.js tout`
+(B1 à B12 : 119/119 ; B12 : LEQG à 2,5 % du thread principal, TPS 19,9, 50 arènes créées et supprimées, mémoire 632 →
+762 Mo), puis `spleef-banc.js tout` (S1 à S6 : 116/116).
+- **Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`, op) : boussole → « Spleef » (infobulle :
+  description, « Joueurs : 2 à 6 », « Dans la file : 0 (encore 2 joueurs) », « Clic : rejoindre la file ») ; un clic :
+  « Tu es dans la file de Spleef. Il manque encore 1 joueur. », pelle qui brille dans le menu, tableau du salon
+  « File : Spleef — 1/2 » ; `leqg minijeux lancer spleef` : tour de verre, étage de neige, tableau « Spleef » /
+  « Départ dans 8 s », titre « 4 » / « Spleef » ; au départ, pelle en main, tableau « Entraînement : 2:16 » /
+  « Blocs cassés : 0 » ; deux blocs cassés d'un clic, une boule de neige lancée : une tranchée de trois blocs, « Blocs
+  cassés : 3 » ; l'étage du dessous bien éclairé (lumières invisibles) ; trois étages creusés : titre « Entraînement
+  terminé », « Entraînement : tu as tenu 1:11 et cassé 6 blocs de neige. », vue de spectateur au-dessus de la tour ;
+  retour au salon. Puis une partie à deux avec un bot ami (qui creuse jusqu'en bas à chaque manche) : titre
+  « Manche 1 : LEQGTest ! » / « Manche suivante dans un instant », tableau « Manche 1/3 : terminée » et « Manches
+  gagnées : LEQGTest 1, Ami1 0 » ; compte à rebours « 1 » / « Manche 2 sur 3 », l'ami revenu en face sur l'étage du
+  haut ; « Spleef : LEQGTest gagne ! », « Tu as cassé 0 bloc de neige et gagné 2 manches. », retour au salon avec
+  « Victoires : 1 » ; `/survie` : pioche, pain, bûches, 7 niveaux, position et tableau de survie revenus.
+- **Mise à jour 2.1.0 → 2.2.0 rejouée** comme au § 14 du guide Minestrator, avec le pack 2.2.0 final
+  (`scripts/build-pack.sh --output …`) : pack 2.1.0 publié, joueur « Ancien » (diamants, pain, émeraude dans le
+  coffre de l'Ender, 9 niveaux) ; arrêt, `LEQG.jar` et `leqg-pack.txt` remplacés, démarrage : « minijeux.yml absent :
+  fichier par défaut (commenté) recréé », « Salon prêt : … 2 jeux (spleef, essai). », « LEQG 2.2.0 prêt … minijeux. »,
+  la ligne `keep_inventory` de GravesX ; `leqg diag` « Tout est en ordre ✔ » (une fois passée la première minute : le
+  TPS du démarrage fait un ⚠). Ancien et le vrai client dans la file sans admin (« la partie commence dans 30 s (2
+  joueurs) », tableau « File : Spleef — 27 s »), deux manches, puis une autre partie avec un bot ami : « LEQGTest
+  gagne ! » en grand avec « Partie terminée » et « Manches gagnées : LEQGTest 2, Ami1 0 » au tableau ; retour en survie
+  du vrai client avec son épée ; Ancien en survie : copie NBT **identique** à celle prise à
+  sa connexion en 2.2.0, ni pelle ni boule de neige. Seule différence avec la copie prise en 2.1.0 : `XpSeed`
+  0 → tirée au sort, la graine d'enchantement d'un joueur qui n'a jamais enchanté, retirée par Minecraft à sa
+  reconnexion après le redémarrage (avant tout départ aux mini-jeux).
+Captures `s00-*.png` à `s22-*.png` dans le dossier de travail du banc.
+
+Revérifié le 29/11/2026 après la réparation des deux parties en même temps (branche `leqg18/minijeux-r`), sur un
+serveur **neuf** et en une seule série : `minijeux-banc.js tout` (B1 à B12, avec `kill -9` et les 9 arrêts brutaux
+injectés de B8 : 119/119 ; B12 : LEQG à 1,8 % du thread principal, TPS 19,9, 50 arènes créées et supprimées,
+mémoire 657 → 802 Mo), puis `spleef-banc.js tout` (S1 à S9 : 217/217). Console sans « n'est plus dans l'arène » ni
+« n'est pas aux mini-jeux avec son coffre ».
+- **Vrai client** (`lang:fr_fr`, Xvfb, quatre bots) : il joue la partie 1, la quitte, entre dans la partie 2 et tape
+  `/survie` pendant son compte à rebours : la partie 2 démarre sans lui, son inventaire de survie (épée de Léo,
+  boîte de Shulker, diamants, pommes dorées…), ses effets et ses 37 niveaux sont là (copie NBT identique, 0
+  différence), puis à la « mine » (y 30) il reste en survie, affaires intactes ; éliminé dans une partie 3, il
+  plane au-dessus de la tour (y 94,0 pendant 10 s, `mayfly` et `flying` à `1b`) avec « LEQGTest est tombé tout en
+  bas. 2 joueurs en vie. » ; au salon : aventure, sans vol ; retour en survie. Captures `m01-*.png` à `m10-*.png`.
+
+Revérifié le 29/11/2026 après la réparation de la reconnexion (progrès et recettes) et des tridents (branche
+`leqg18/minijeux-r2`), sur un serveur **neuf** et en une seule série : `minijeux-banc.js tout` (B1 à B12, tridents de
+B2 et joueur sans boussole de B6 compris : 137/137 ; B12 : LEQG à 2,2 % du thread principal, TPS 20,0, 50 arènes
+créées et supprimées, mémoire relevée sans ramasse-miettes 553 → 1044 Mo), puis `spleef-banc.js tout` (S1 à S10 :
+227/227). Console sans « n'est plus dans l'arène », « n'est pas aux mini-jeux avec son coffre » ni « différences
+après la remise ». Les nouveaux contrôles lancés sur le plugin **d'avant** (`c155097`) : B2 et B6 23/32, S10 7/10
+(le joueur part avec le trident en l'air, qui n'est plus jamais rendu ; `recipes/misc/map` « has_compass » et
+`recipes/building_blocks/snow_block`, `recipes/decorations/snow` « has_snowball » gagnés à la reconnexion, avec
+`recipeBook.recipes` et `toBeDisplayed` en plus dans la copie NBT).
+- **Vrai client** (`lang:fr_fr`, Xvfb) : un joueur qui n'a jamais eu de boussole part au salon (boussole et lit en
+  main), le client est tué, puis relancé : « Te revoilà en survie avec toutes tes affaires… », et pendant les 10
+  secondes qui suivent, aucun « Nouvelle(s) recette(s) ! » (seulement « Impossible de vérifier les messages ») ;
+  `advancements/<uuid>.json` identique, pas de recette de la carte, copie NBT identique (sauf le compteur du Warden
+  qui avance tout seul). Trident Loyauté lancé tout droit en l'air vers 4,5 s de la préparation : « Attends que ton
+  trident soit revenu. », la barre d'action « ne bouge pas » s'efface, toujours en survie, aucun coffre en cours, le
+  trident revient dans la main (et « Une blague tombée à l'eau », le progrès de survie mérité, s'affiche normalement).
 
 ## Ce qu'on ne peut pas tester ici
 

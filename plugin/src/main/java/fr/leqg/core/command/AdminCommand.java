@@ -29,6 +29,7 @@ public final class AdminCommand extends LeqgCommand {
      */
     static final Map<String, String> MODULE_SUBCOMMANDS = Map.ofEntries(
             Map.entry("chat", "chat"),
+            Map.entry("minijeux", "minijeux"),
             Map.entry("voix", "voice"));
 
     /** Autres façons de taper une sous-commande (avec l'accent, comme on l'écrit). */
@@ -144,7 +145,7 @@ public final class AdminCommand extends LeqgCommand {
 
     /**
      * Commandes des joueurs qui existent en ce moment (celles des modules démarrés), pour orienter un joueur qui tape
-     * /leqg : /hud, /g, /radio.
+     * /leqg : /hud, /g, /radio, /minijeux.
      */
     static List<String> playerCommands(Predicate<String> moduleActive) {
         List<String> out = new ArrayList<>();
@@ -156,6 +157,9 @@ public final class AdminCommand extends LeqgCommand {
         }
         if (moduleActive.test("voice")) {
             out.add("/radio");
+        }
+        if (moduleActive.test("minijeux")) {
+            out.add("/minijeux");
         }
         return out;
     }
