@@ -63,7 +63,7 @@
 6. Une partie dure **1 h à 1 h 30** : déjà le principe du § 0.3.
 
 
-## 0 ter. Réponses du propriétaire (30/11/2026, elles font foi)
+## 0 ter. Réponses du propriétaire (30/11/2026, elles font foi ; feu vert pour coder : 01/12/2026 à 7 h)
 
 1. **Maisons séparées** pour chacun. Deux commandes : `/maison` **dans** la maison (la zone de la maison) et
    `/entree` (alias `/lg entree`) **devant la porte** : c'est là que se dressent la tombe du mort et l'endroit où les
@@ -93,8 +93,8 @@
    donnée à tous les participants (un canal que seuls les vivants de la partie entendent) ; la **radio des loups**,
    donnée aux seuls loups (canal de la meute : seuls les loups l'entendent ; la tenir en main trahit, comme l'épée).
    Elles réutilisent le talkie-walkie de LEQG (mêmes sons, appuyer pour parler) sur des canaux verrouillés, ce sont des
-   objets du jeu (règles du point 2). Proposition à confirmer : la radio du village ne marche que **le jour** (la nuit,
-   le village dort), celle des loups **jour et nuit**. Comme toute radio, celui qui parle s'entend aussi autour de lui
+   objets du jeu (règles du point 2). **Validé par le propriétaire** : la radio du village ne marche que **le jour** (la
+   nuit, le village dort), celle des loups **jour et nuit**. Comme toute radio, celui qui parle s'entend aussi autour de lui
    (vocal de proximité) : un loup qui parle à sa radio près d'un villageois se fait entendre.
 
 ---
