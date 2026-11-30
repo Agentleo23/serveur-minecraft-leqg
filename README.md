@@ -19,9 +19,11 @@ Le plugin **LEQG 2.2.1** (ce dépôt) ajoute :
 - un **salon de mini-jeux** à part (`/minijeux`, `/survie`) : un autre monde du même serveur, où chaque joueur arrive
   les mains vides pendant que toute sa survie (inventaire, coffre de l'Ender, expérience, position…) l'attend dans un
   coffre sur le disque, rendu à l'identique au retour, même après une déconnexion ou un plantage. Les jeux : le
-  **Spleef** (2 à 6 joueurs, des étages de neige, une pelle qui casse la neige d'un coup, des manches) et le
+  **Spleef** (2 à 6 joueurs, des étages de neige, une pelle qui casse la neige d'un coup, des manches), le
   **BedWars** (2 à 6 joueurs, chacun pour soi ou par deux, sur la carte « QG » dessinée par le plugin : une base
-  à la couleur de chaque équipe autour du grand QG du centre) ; d'autres arriveront avec les prochaines versions.
+  à la couleur de chaque équipe autour du grand QG du centre) et le **Build Battle** (2 à 6 joueurs, un thème,
+  quelques minutes en créatif sur son île, puis tout le monde note ; sur la carte « le QG dans les nuages » : l'île
+  du QG, le mât de la radio, l'enseigne LEQG) ; d'autres arriveront avec les prochaines versions.
 
 À côté de LEQG, le serveur utilise d'autres plugins : **Simple Voice Chat** (le vocal de proximité), **GravesX** (les
 tombes), **squaremap** (une carte du monde dans le navigateur, sur son propre port) et **Chunky** (pour créer le monde
@@ -39,7 +41,7 @@ git (commit `7af751c`).
 | L'admin, pour mettre en ligne | **[Installation sur Minestrator](docs/DEPLOIEMENT-MINESTRATOR.md) : le guide à suivre** |
 | L'admin, pendant le jeu | [Guide de l'admin](docs/ADMIN.md) (commandes, modération, `/leqg diag`, carte, pré-génération, dépannage) |
 | Les curieux | [Le concept](docs/CONCEPT.md) |
-| Les développeurs | [Les mini-jeux](docs/dev/MINIJEUX.md) : le plan, ce qui est fait (fondation, Spleef, BedWars) et la suite |
+| Les développeurs | [Les mini-jeux](docs/dev/MINIJEUX.md) : le plan, ce qui est fait (fondation, Spleef, BedWars, Build Battle) et la suite |
 | Ancien | [Déploiement sur Infomaniak Jelastic](docs/DEPLOIEMENT-JELASTIC.md) : écrit pour « La Brume », **pas adapté** à LEQG — Survie (ni datapacks, ni Chunky, ni squaremap) |
 
 ## Versions
@@ -56,7 +58,7 @@ git (commit `7af751c`).
 
 | Dossier | Rôle |
 |---|---|
-| `plugin/` | Le plugin LEQG (Java 25, Maven) : noyau (dont le coffre de survie des mini-jeux) + modules `survie`, `chat`, `voice` et `minijeux` (salon, cadre des parties, Spleef, BedWars). |
+| `plugin/` | Le plugin LEQG (Java 25, Maven) : noyau (dont le coffre de survie des mini-jeux) + modules `survie`, `chat`, `voice` et `minijeux` (salon, cadre des parties, cartes dessinées par le code, Spleef, BedWars, Build Battle). |
 | `server/` | Le contenu du pack serveur (`pack/` : réglages du vocal, des tombes, de la carte et de Chunky, icône) et l'ancienne configuration Docker (`leqg.env`, `docker-compose.yml`, pas à jour pour la Survie). |
 | `client/` | Description du pack joueur. |
 | `dist/` | Ce qui est téléchargé : `leqg-server-pack.zip` (le pack serveur) et `LEQG-client.mrpack` (le pack des joueurs). |

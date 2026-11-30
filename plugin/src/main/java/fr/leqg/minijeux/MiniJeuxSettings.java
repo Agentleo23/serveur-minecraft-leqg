@@ -2,6 +2,8 @@ package fr.leqg.minijeux;
 
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
 import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
+import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
+import fr.leqg.minijeux.jeux.buildbattle.Themes;
 import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -25,18 +27,20 @@ import java.util.function.Consumer;
  * @param essaiDureeSecondes  durée maximale d'une partie d'essai (30 à 1800)
  * @param spleef              les réglages du Spleef
  * @param bedwars             les réglages du BedWars
+ * @param buildBattle         les réglages du Build Battle
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
                                int fileCompletSecondes, int attenteSecondes, int finSecondes, boolean essaiVisible,
-                               int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars) {
+                               int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
+                               ReglagesBuildBattle buildBattle) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
 
     static MiniJeuxSettings defaults() {
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
-                ReglagesSpleef.defaut(), ReglagesBedWars.defaut());
+                ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut());
     }
 
     /** Les réglages du BedWars ({@code jeux.bedwars}), avec des valeurs sûres et un avertissement si besoin. */
@@ -94,6 +98,24 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.integer("jeux.spleef.etages", ds.etages(), 1, 4),
                 r.bool("jeux.spleef.boules-de-neige", ds.boulesDeNeige()),
                 r.integer("jeux.spleef.blocs-par-boule", ds.blocsParBoule(), 1, 10));
+        ReglagesBuildBattle db = d.buildBattle();
+        int bbMin = r.integer("jeux.buildbattle.joueurs-min", db.joueursMin(), 1, 8);
+        int bbMax = r.integer("jeux.buildbattle.joueurs-max", db.joueursMax(), 2, 8);
+        if (bbMin > bbMax) {
+            warn.accept("minijeux.yml : jeux.buildbattle.joueurs-min (" + bbMin + ") est plus grand que joueurs-max ("
+                    + bbMax + ") : " + bbMax + " utilisé");
+            bbMin = bbMax;
+        }
+        ReglagesBuildBattle buildBattle = new ReglagesBuildBattle(
+                r.bool("jeux.buildbattle.visible", db.visible()),
+                bbMin,
+                bbMax,
+                r.integer("jeux.buildbattle.construction-secondes", db.constructionSec(), 60, 1800),
+                r.bool("jeux.buildbattle.vote-du-theme", db.voteTheme()),
+                r.integer("jeux.buildbattle.vote-du-theme-secondes", db.voteThemeSec(), 5, 60),
+                r.integer("jeux.buildbattle.vote-secondes", db.voteSec(), 8, 90),
+                r.integer("jeux.buildbattle.entites-max", db.entitesMax(), 0, 60),
+                Themes.lire(c.get("jeux.buildbattle.themes"), warn));
         return new MiniJeuxSettings(
                 r.bool("ouvert", d.ouvert()),
                 r.integer("preparation-secondes", d.preparationSecondes(), 0, 30),
@@ -108,7 +130,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.bool("jeux.essai.visible", d.essaiVisible()),
                 r.integer("jeux.essai.duree-secondes", d.essaiDureeSecondes(), 30, 1800),
                 spleef,
-                bedwars(r, warn));
+                bedwars(r, warn),
+                buildBattle);
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

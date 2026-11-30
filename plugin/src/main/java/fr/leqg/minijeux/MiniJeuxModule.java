@@ -20,6 +20,8 @@ import fr.leqg.minijeux.jeu.RegistreJeux;
 import fr.leqg.minijeux.jeu.Tableau;
 import fr.leqg.minijeux.jeu.TypeDeJeu;
 import fr.leqg.minijeux.jeux.bedwars.BedWars;
+import fr.leqg.minijeux.jeux.buildbattle.BuildBattle;
+import fr.leqg.minijeux.jeux.buildbattle.EcouteurBuildBattle;
 import fr.leqg.minijeux.jeux.essai.JeuEssai;
 import fr.leqg.minijeux.jeux.spleef.Spleef;
 import fr.leqg.minijeux.monde.Arenes;
@@ -75,9 +77,14 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private boolean tempsDuMonde = true;
     private @Nullable World salonWorld;
     private EcouteurJeux listener;
+    private EcouteurBuildBattle ecouteurBuildBattle;
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
+    /** Change à chaque démarrage du module : un dessin fini après un arrêt (ou un rechargement) est oublié. */
+    private int generation;
+    /** Les joueurs d'une partie dont la carte se dessine en arrière-plan (ni file, ni autre partie en attendant). */
+    private final java.util.Set<UUID> enPreparation = new java.util.HashSet<>();
 
     public MiniJeuxModule(LeqgPlugin plugin) {
         this.plugin = plugin;
@@ -135,8 +142,12 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             registrerJeux();
             listener = new EcouteurJeux(this);
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
+            ecouteurBuildBattle = new EcouteurBuildBattle(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurBuildBattle, plugin);
             plugin.adminCommand().register(new MiniJeuxAdmin(plugin, this));
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
+            generation++;
+            enPreparation.clear();
             enabled = true;
             plugin.espaces().setPorte(this);
             plugin.getLogger().info("[minijeux] Salon prêt : monde " + salonWorld.getName() + " (" + salonWorld.getWorldPath()
@@ -151,6 +162,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     @Override
     public void disable() {
         enabled = false;
+        generation++;
+        enPreparation.clear();
         if (plugin.espaces() != null) {
             plugin.espaces().setPorte(null);
         }
@@ -171,6 +184,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         if (listener != null) {
             HandlerList.unregisterAll(listener);
             listener = null;
+        }
+        if (ecouteurBuildBattle != null) {
+            HandlerList.unregisterAll(ecouteurBuildBattle);
+            ecouteurBuildBattle = null;
         }
         tableau.retirerTous();
         salon.fermer();
@@ -203,6 +220,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         RegistreJeux fresh = new RegistreJeux();
         fresh.enregistrer(new Spleef(settings.spleef()));
         fresh.enregistrer(new BedWars(settings.bedwars()));
+        fresh.enregistrer(new BuildBattle(settings.buildBattle()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }
@@ -338,17 +356,75 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     }
 
     /** Lance une partie avec ces joueurs (déjà au salon). */
-    @Nullable Partie lancer(TypeDeJeu t, List<Player> players, long graine) {
+    void lancer(TypeDeJeu t, List<Player> players, long graine) {
+        lancer(t, players, graine, p -> {
+        });
+    }
+
+    /**
+     * Lance une partie avec ces joueurs (déjà au salon). Si le jeu a un long dessin de carte
+     * ({@link TypeDeJeu#dessinLong()}), il est fait hors du thread principal, puis l'arène est créée ici, sur le thread
+     * principal ; en attendant (quelques dixièmes de seconde), ces joueurs ne peuvent ni rejoindre une file ni regarder
+     * une partie. Celui qui s'en va entre-temps (survie, déconnexion) n'entrera simplement pas dans l'arène.
+     *
+     * @param ensuite reçoit la partie lancée (null si elle n'a pas pu l'être), sur le thread principal
+     */
+    void lancer(TypeDeJeu t, List<Player> players, long graine, java.util.function.Consumer<@Nullable Partie> ensuite) {
         for (Player p : players) {
             files.values().forEach(f -> f.retirer(p.getUniqueId()));
             p.closeInventory();
         }
+        if (!t.dessinLong()) {
+            ensuite.accept(creerPartie(t, players, graine, null, -1));
+            return;
+        }
+        List<UUID> ids = players.stream().map(Player::getUniqueId).toList();
+        enPreparation.addAll(ids);
+        int gen = generation;
+        int n = players.size();
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            long t0 = System.nanoTime();
+            Object dessin = null;
+            Throwable erreur = null;
+            try {
+                dessin = t.dessin(graine, n);
+            } catch (Throwable e) {
+                erreur = e;
+            }
+            long ms = (System.nanoTime() - t0) / 1_000_000;
+            Object d = dessin;
+            Throwable err = erreur;
+            if (!plugin.isEnabled()) {
+                return;
+            }
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!enabled || gen != generation) {
+                        return; // module arrêté ou rechargé entre-temps : les joueurs sont restés au salon
+                    }
+                    ids.forEach(enPreparation::remove);
+                    if (err != null) {
+                        plugin.getLogger().log(Level.WARNING, "[minijeux] Carte de " + t.id() + " non dessinée en"
+                                + " arrière-plan : nouvel essai sur le thread principal.", err);
+                    }
+                    ensuite.accept(creerPartie(t, players, graine, d, err == null ? ms : -1));
+                });
+            } catch (RuntimeException e) {
+                // plugin arrêté pendant le dessin : rien à lancer
+            }
+        });
+    }
+
+    /** Crée l'arène et la partie (thread principal), d'après le dessin s'il y en a un. */
+    private @Nullable Partie creerPartie(TypeDeJeu t, List<Player> players, long graine, @Nullable Object dessin,
+                                         long dessinMs) {
         try {
-            Partie partie = Partie.lancer(this, t, players, graine, dossierLeqg());
+            Partie partie = Partie.lancer(this, t, players, graine, dossierLeqg(), dessin);
             parties.add(partie);
             plugin.getLogger().info("[minijeux] Partie " + partie.id() + " lancée (" + TextUtil.count(players.size(),
                     "joueur", "joueurs") + (players.isEmpty() ? "" : " : " + String.join(", ", players.stream()
-                    .map(Player::getName).toList())) + ", arène créée en " + arenes.dernierCreationMs() + " ms).");
+                    .map(Player::getName).toList())) + (dessinMs >= 0 ? ", carte dessinée en arrière-plan en " + dessinMs
+                    + " ms" : "") + ", arène créée en " + arenes.dernierCreationMs() + " ms).");
             if (settings.annoncesSurvie() && !players.isEmpty()) {
                 for (Player x : Bukkit.getOnlinePlayers()) {
                     if (Espaces.of(x) == Espace.SURVIE) {
@@ -397,8 +473,12 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 }
             }
             lines.add(Component.empty());
-            lines.add(queued == null ? Msg.mm("<gray>Boussole : choisir un jeu")
-                    : Msg.mm("<yellow>File :</yellow> <white><q>", Msg.p("q", queued)));
+            if (enPreparation.contains(p.getUniqueId())) {
+                lines.add(Msg.mm("<yellow>Ta partie se prépare…"));
+            } else {
+                lines.add(queued == null ? Msg.mm("<gray>Boussole : choisir un jeu")
+                        : Msg.mm("<yellow>File :</yellow> <white><q>", Msg.p("q", queued)));
+            }
             Integer wins = victoires.get(p.getUniqueId());
             if (wins != null && wins > 0) {
                 lines.add(Msg.mm("<gold>Victoires :</gold> <white><v>", Msg.p("v", wins)));
@@ -510,7 +590,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.msg().send(p, "<red>Ce jeu n'est pas ouvert.</red>");
             return;
         }
-        if (partieDe(p.getUniqueId()) != null) {
+        if (partieDe(p.getUniqueId()) != null || enPreparation.contains(p.getUniqueId())) {
             plugin.msg().send(p, "<yellow>Ta partie se prépare</yellow> <gray>: patiente un instant.</gray>");
             return;
         }
@@ -535,7 +615,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.msg().send(p, "<yellow>Reviens d'abord au salon.</yellow>");
             return;
         }
-        if (partieDe(p.getUniqueId()) != null) {
+        if (partieDe(p.getUniqueId()) != null || enPreparation.contains(p.getUniqueId())) {
             plugin.msg().send(p, "<yellow>Ta partie se prépare</yellow> <gray>: patiente un instant.</gray>");
             return;
         }

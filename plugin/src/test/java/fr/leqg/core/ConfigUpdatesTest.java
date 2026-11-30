@@ -477,6 +477,8 @@ class ConfigUpdatesTest {
         // la 2.2.1 livrait le même minijeux.yml que la 2.2.0
         assertUpdatedFrom("2.2.0", List.of("minijeux.yml"));
         assertTrue(new String(shipped("minijeux.yml"), StandardCharsets.UTF_8).contains("bedwars:"));
+        assertTrue(new String(shipped("minijeux.yml"), StandardCharsets.UTF_8).contains("buildbattle:"));
+        assertFalse(new String(published("2.2.0", "minijeux.yml"), StandardCharsets.UTF_8).contains("buildbattle:"));
     }
 
     /** Chaque fichier de {@code files} livré par la version publiée {@code version}, jamais modifié, est remplacé. */

@@ -106,6 +106,107 @@ jeux:
     # L'heure dans l'arène (le temps y est arrêté) : jour, crepuscule ou nuit.
     ambiance: crepuscule
 
+  # Build Battle : un thème (voté parmi trois), quelques minutes pour
+  # construire en créatif sur sa parcelle (une île flottante autour du QG),
+  # puis tout le monde note les constructions des autres, de « Bof » à
+  # « Légendaire » ; la plus appréciée gagne. Seul, c'est un entraînement
+  # (on note sa propre construction). Rien du mode créatif ne revient en
+  # survie : l'inventaire est vidé et l'arène est supprimée à la fin.
+  buildbattle:
+    # false : Build Battle n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (de 1 à 8 ; 1 = chacun peut s'entraîner
+    # seul) et joueurs au plus (de 2 à 8 ; une parcelle chacun).
+    joueurs-min: 2
+    joueurs-max: 6
+    # Temps de construction (de 60 à 1800 secondes).
+    construction-secondes: 300
+    # true : on vote pour le thème parmi trois tirés au sort ; false : il est
+    # tiré au sort directement. Durée du vote du thème (de 5 à 60 secondes).
+    vote-du-theme: true
+    vote-du-theme-secondes: 12
+    # Temps pour noter chaque construction (de 8 à 90 secondes ; plus court si
+    # tout le monde a voté). Sans vote, c'est « Bien ».
+    vote-secondes: 20
+    # Créatures (œufs d'animaux), supports d'armure, cadres, véhicules… au plus
+    # sur une parcelle (de 0 à 60). Les monstres ne sont jamais permis.
+    entites-max: 20
+    # Les thèmes possibles (au moins 3 ; 28 caractères au plus chacun). On évite
+    # de reproposer ceux des dernières parties.
+    themes:
+      - "Château"
+      - "Dragon"
+      - "Fusée"
+      - "Pizza"
+      - "Phare"
+      - "Bateau pirate"
+      - "Cabane dans les arbres"
+      - "Volcan"
+      - "Robot"
+      - "Licorne"
+      - "Montgolfière"
+      - "Train à vapeur"
+      - "Igloo"
+      - "Pyramide"
+      - "Moulin à vent"
+      - "Fontaine"
+      - "Arbre géant"
+      - "Gâteau d'anniversaire"
+      - "Hamburger"
+      - "Glace à l'italienne"
+      - "Champignon géant"
+      - "Sous-marin"
+      - "Avion"
+      - "Voiture de course"
+      - "Sorcière"
+      - "Maison hantée"
+      - "Citrouille"
+      - "Bonhomme de neige"
+      - "Sapin de Noël"
+      - "Fête foraine"
+      - "Ferme"
+      - "Aquarium"
+      - "Jardin japonais"
+      - "Temple"
+      - "Tour Eiffel"
+      - "Radio"
+      - "Talkie-walkie"
+      - "Le QG"
+      - "Boulangerie"
+      - "Bibliothèque"
+      - "Manette de jeu"
+      - "Guitare"
+      - "Piano"
+      - "Île déserte"
+      - "Cascade"
+      - "Arc-en-ciel"
+      - "Planète"
+      - "Soucoupe volante"
+      - "Astronaute"
+      - "Dinosaure"
+      - "Chat"
+      - "Panda"
+      - "Pieuvre"
+      - "Tortue"
+      - "Abeille"
+      - "Papillon"
+      - "Escargot"
+      - "Cactus"
+      - "Feu de camp"
+      - "Horloge"
+      - "Trône"
+      - "Coffre au trésor"
+      - "Portail magique"
+      - "Château de sable"
+      - "Sushi"
+      - "Croissant"
+      - "Donut"
+      - "Montagnes russes"
+      - "Stade"
+      - "Labyrinthe"
+      - "Hélicoptère"
+      - "Phénix"
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

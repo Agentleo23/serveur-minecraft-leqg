@@ -3,6 +3,7 @@ package fr.leqg.minijeux.jeu;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
@@ -48,6 +49,29 @@ public abstract class Jeu {
      * tâches, retirer ce que le jeu a mis sur les joueurs (équipes du tableau…). Appelé une seule fois.
      */
     public void finir() {
+    }
+
+    /**
+     * La partie est nettoyée, juste avant le retour de chacun au salon : ce que le jeu a montré aux joueurs et que le
+     * salon ne remet pas (barre de boss, heure propre au joueur…). Thread principal, une seule fois.
+     */
+    public void nettoyer() {
+    }
+
+    /**
+     * La ligne des joueurs au tableau (MiniMessage), sous le temps ; null pour ne pas l'afficher. Par défaut
+     * « ● 3 joueurs en vie ».
+     */
+    public @Nullable String ligneVivants(int vivants) {
+        return "<green>●</green> <white>" + Classement.enVie(vivants);
+    }
+
+    /**
+     * Une créature apparaît dans l'arène pendant le jeu (œuf d'apparition, support d'armure…) : true pour la laisser
+     * apparaître. Par défaut, aucune : seules celles que le code fait apparaître (raison CUSTOM ou COMMAND) passent.
+     */
+    public boolean accepteCreature(CreatureSpawnEvent event) {
+        return false;
     }
 
     /** Tous les 5 ticks pendant le jeu. */

@@ -320,6 +320,43 @@ part du centre vers chaque base (et une plus fine vers chaque île aux diamants)
 - **Le tableau à droite** : chaque équipe avec ✔ (son lit tient), le nombre de joueurs qui lui restent (lit
   cassé) ou ✘ (éliminée), la prochaine étape de la partie, et tes tués, éliminations finales et lits cassés.
 
+### 🧱 Le Build Battle (2 à 6 joueurs)
+
+Un concours de construction entre potes, dans **« le QG dans les nuages »** : des îles flottantes autour de l'île du
+QG (la maison au toit lilas avec son balcon fleuri, le mât de la radio et sa parabole, notre talkie-walkie en géant
+qui affiche « QG » en vert, et la grande enseigne **LEQG** sur un ciel de nuit, comme l'icône du serveur), au-dessus
+d'une mer de nuages. Chacun a **son île** et, dessus, **sa parcelle** : un carré de 23 × 23 blocs, bordé de blanc et
+de lilas, avec une lanterne à chaque coin.
+- **Rejoindre** : au salon, boussole → Build Battle (ou `/qg rejoindre buildbattle`). Dès que vous êtes deux, la partie
+  démarre après 30 secondes. Tu arrives au milieu de ta parcelle.
+- **Le thème** : trois thèmes sont tirés au sort (« Château », « Fusée », « Le QG »…) ; tu as trois papiers dans ta
+  barre : **clic droit sur ton préféré**. Le plus voté l'emporte (à égalité : au hasard entre eux).
+- **Construire** : tu passes en **créatif** pendant **5 minutes** (le temps qui reste est en haut de l'écran et au
+  tableau ; rappels à 1 minute, 30 secondes, puis les 10 dernières secondes). Tu ne peux poser et casser que **sur ta
+  parcelle** (son sol compris), jusqu'à 30 blocs de haut, et tu ne peux pas t'en éloigner. Ce qui est interdit : TNT
+  et cristaux de l'End, perles et yeux de l'Ender, fruits de chorus, œuf de dragon, blocs de commande et outils des
+  admins, **œufs de monstres** (les œufs d'**animaux** marchent : l'animal devient une statue immobile et silencieuse ;
+  20 créatures, supports d'armure, cadres… au plus par parcelle). Rien ne tombe ni ne sort de ta parcelle : l'eau et
+  la lave y restent, le sable ne tombe pas (pratique !), le feu ne se propage pas, rien n'explose, et les objets jetés
+  disparaissent.
+- **« Ma parcelle »** : l'**étoile** de ta barre (case 9, clic droit) ouvre un menu pour changer **le sol** de toute ta
+  parcelle (herbe, sable, neige, planches, quartz, eau, lave…), **son biome** (la couleur de l'herbe, des feuilles et de
+  l'eau : jungle, cerisaie, désert…) et **son heure** (matin, midi, coucher du soleil, nuit étoilée) : les autres la
+  verront aussi pendant le vote. Si tu perds l'étoile, elle revient toute seule dans ta barre.
+- **Le vote** : tout le monde est emmené devant chaque parcelle, l'une après l'autre (« Parcelle 2 sur 4 »), **sans
+  savoir à qui elle est**. Tu voles autour pour bien voir, et tu notes avec les **six blocs de ta barre** (clic
+  droit) : **Bof** (1 point), **Pas mal** (2), **Bien** (3), **Très bien** (4), **Superbe** (5), **Légendaire** (6).
+  Tu peux changer d'avis tant que la parcelle est notée ; sans vote, c'est « Bien ». Devant ta propre construction,
+  tu n'as rien à faire : « C'est ta construction ! ». Quand tout le monde a voté, on passe plus vite à la suivante.
+- **Les résultats** : au **podium devant le QG**, au coucher du soleil, avec des feux d'artifice. Les trois premiers
+  montent sur les marches (or, blanc, cuivre), le classement s'affiche dans le chat avec les points de chacun, et les
+  noms apparaissent enfin au-dessus des parcelles. À points égaux, même place (égalité). Ton bilan : « Ta
+  construction : 21 points, 2e place sur 4. Tes notes : 2 « Superbe », 1 « Bien ». »
+- **Seul** (une partie lancée par l'admin pour s'entraîner) : tout pareil, et tu notes ta propre construction.
+- **Rien du créatif ne va en survie** : à la fin (ou si tu pars avant), ton inventaire du créatif est vidé, et l'île
+  est effacée avec tout ce qu'il y avait dessus (coffres, cadres, animaux…). Ta survie revient telle qu'elle était.
+- **Partir** : `/qg quitter` ou `/survie`, c'est un abandon ; s'il ne reste qu'un joueur, il gagne.
+
 D'autres jeux (TNT Run, Block Party, Parkour…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
 fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
