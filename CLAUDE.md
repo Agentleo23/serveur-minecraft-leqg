@@ -207,6 +207,33 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **30/11/2026** (nuit) — **2.3.0 publiée** : BedWars (carte « QG ») + Build Battle (« le QG dans les nuages », retouches
+  du directeur artistique vérifiées au vrai client) + couleurs de la barre de repérage (`/couleur`, « ● Pseudo » dans
+  Tab). Contre-vérification (le sceptique s'est arrêté sans rapport, reprise à la main) : deux réparations (point
+  d'entrée au Nether rendu après un mini-jeu, `EntreeNether` ; pas de victoire par forfait pendant les résultats du
+  Build Battle). Bancs sur la version finale : sceptique N1-N6/W4-W5 331/331, B1-B12 137/137 (avec `jeux.essai.visible:
+  true`, nécessaire à B4), couleurs 15/15, mise à jour 2.2.1 → 2.3.0 rejouée 24/24 (MAJ), BB1-BB5 112/112, unitaires 496.
+  Suite : 2.3.1 (branche `leqg25/skins` : version dans le MOTD et Tab faite ; SkinsRestorer à tester et documenter).
+- **30/11/2026** (soir) — Nouvelle session. 2.3.0 fusionnée (`leqg23/integration` : BedWars + Build Battle, carte du
+  Build Battle retouchée et vérifiée au vrai client, BB1-BB5 112/112), sceptique en cours. Demandes du propriétaire,
+  **dans cet ordre** : (1) **2.3.0** + correction « couleurs » (chaque joueur a une couleur fixe sur la barre de
+  repérage, « ● Pseudo » de cette couleur dans Tab, `/couleur` ; branche `leqg24/couleurs`, banc
+  `couleurs-repere.js` 15/15) → publier ; (2) **2.3.1** : changer de skin en jeu avec **SkinsRestorer 15.12.6**
+  (GPL-3.0, Modrinth `ziIzW16f`, SHA-1 `a995f863…`, existe en français) + **version du serveur dans le MOTD et dans
+  Tab** (`VersionServeur`, branche `leqg25/skins`) → publier ; (3) **demander son accord** avant de commencer le
+  loup-garou ; (4) **2.4.0 = Loup-garou « en temps réel » dans la survie (PRIORITÉ)** : sur la vraie carte de survie,
+  le jour de Minecraft = le jour du jeu, la nuit les loups vont vraiment attaquer ; pseudos (name tags) cachés pendant
+  la partie ; chacun déclare sa maison (`/lg maison`), un lieu de rendez-vous (mairie) ; les rôles agissent en se
+  déplaçant dans le monde ; vocal réaliste (la nuit, les loups ont leur groupe) ; tous les rôles des vraies règles,
+  composition choisie au lancement avec des modes tout prêts (simple, normal, max) ; les morts parlent entre eux et
+  peuvent quitter la partie. Proposer les règles détaillées au propriétaire avant de coder ; Précisions du propriétaire :
+  c'est **toujours la survie** pendant la partie (on casse du bois, on joue normalement) ; **une zone limite** (grande,
+  autour de la mairie) pour ne pas aller trop loin ; **la nuit, il faut aller dormir** (chez soi) ; un mort du jeu a
+  **une tombe devant sa maison** (« ici repose… », décor retiré à la fin) et **continue sa survie, invisible et
+  inaudible pour les vivants de la partie** (les morts se voient entre eux) ; une partie dure **1 h à 1 h 30**
+  (conception en cours : `docs/dev/LOUP-GAROU.md`) ; (5) **2.5.0 = Loup-garou
+  « tranquille » aux mini-jeux** (en rond, meneur automatique). TNT Run, Block Party, Parkour, Sky Wars, Cache-cache
+  passent après.
 - **30/11/2026** — Limite hebdomadaire atteinte en pleine 2.3.0. BedWars fini et carte retouchée
   (`leqg22/bedwars-carte` 02513f3), Build Battle fini mais carte pas retouchée (`leqg21/buildbattle` 82c675d), fusion
   et sceptique pas faits. Branches sauvées dans `wip/leqg-2.3.0-en-cours.bundle`, rapports dans

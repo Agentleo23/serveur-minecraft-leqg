@@ -371,4 +371,19 @@ class BuildBattleTest {
         assertEquals(4, MenuParcelle.HEURES.size());
         assertTrue(MenuParcelle.HEURES.stream().anyMatch(h -> h.ticks() == PartieBuildBattle.MIDI));
     }
+
+    // ── forfait ──
+
+    @Test
+    void forfaitSeulementAvantLesResultats() {
+        // sceptique 2.3.0 : le gagnant qui rentrait en survie pendant l'écran des résultats faisait gagner l'autre
+        for (PartieBuildBattle.Phase ph : PartieBuildBattle.Phase.values()) {
+            boolean avant = ph == PartieBuildBattle.Phase.THEME || ph == PartieBuildBattle.Phase.CONSTRUCTION
+                    || ph == PartieBuildBattle.Phase.VOTE;
+            assertEquals(avant, PartieBuildBattle.gagneParForfait(ph, false, 1), ph + " : un seul restant");
+            assertFalse(PartieBuildBattle.gagneParForfait(ph, true, 1), ph + " : entraînement, jamais de forfait");
+            assertFalse(PartieBuildBattle.gagneParForfait(ph, false, 2), ph + " : deux restants");
+            assertFalse(PartieBuildBattle.gagneParForfait(ph, false, 0), ph + " : plus personne (partie désertée)");
+        }
+    }
 }

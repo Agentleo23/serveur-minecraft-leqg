@@ -1089,6 +1089,19 @@ Pièges vus en construisant le Build Battle :
 - RCON ne reçoit les messages que pendant la commande : avec la carte dessinée en arrière-plan, « Partie … lancée »
   arrive plus tard et ne se lit que dans le journal du serveur (les bancs attendent l'arène, pas ce message).
 
+## Contre-vérification de la 2.3.0 et couleurs de la barre de repérage
+
+- `tools/dev/bot/sceptique-230.js` (en-tête : scénarios N1-N6 pour le Build Battle, W4-W5 pour le BedWars, MAJ pour la
+  mise à jour 2.2.1 → 2.3.0) : chaque victime part avec une survie riche, souvent **depuis le Nether** ; copie NBT,
+  progrès et relevé identiques au retour. Trouvé et réparé : le point d'entrée au Nether (`entered_nether_pos`,
+  progrès « Bulle subspatiale ») revenait avec des coordonnées de l'arène (`EntreeNether`, gardé au départ et rendu) ;
+  au Build Battle, le gagnant qui partait pendant les résultats faisait gagner l'autre « par forfait »
+  (`PartieBuildBattle.gagneParForfait`). Série finale : **331/331** ; B1-B12, S1-S10, W1-W3, BB1-BB5 aussi rejoués.
+- `tools/dev/bot/couleurs-repere.js` (serveur neuf, Coul2 op) : couleurs différentes, « ● Pseudo » dans Tab, `/couleur`
+  (légende, couleur prise refusée, changement), nom normal aux mini-jeux puis de retour, couleur gardée à la
+  reconnexion (`data.yml` `couleurs-repere`), point de la barre (`locator_bar_icon`), aucun « Waypoint color… » chez
+  l'admin : **15/15**.
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

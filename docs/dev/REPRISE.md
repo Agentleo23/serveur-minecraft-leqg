@@ -1,4 +1,10 @@
-# REPRISE — à lire en premier dans une nouvelle session (30/11/2026)
+# REPRISE — à lire en premier dans une nouvelle session
+
+> **Mise à jour du 30/11/2026 (nuit)** : la 2.3.0 est **publiée** (journal de `CLAUDE.md`). La suite est dans le
+> journal de `CLAUDE.md` : 2.3.1 (skins + version, branche `leqg25/skins` dans `wip/leqg-2.3.0-en-cours.bundle`), puis
+> demander l'accord du propriétaire pour le loup-garou en temps réel (`docs/dev/LOUP-GAROU.md`, 2.4.0). Le reste de ce
+> fichier décrit l'état d'avant la publication.
+
 
 La session précédente s'est arrêtée parce que la limite hebdomadaire du compte a été atteinte (réinitialisation
 annoncée : 2 décembre, 3 h UTC). Ce fichier donne **tout le contexte** pour continuer exactement où elle s'est arrêtée.
