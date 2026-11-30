@@ -493,7 +493,10 @@ public final class SurvieModule implements Module {
             } else {
                 p.playerListName(null);
             }
-            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), CouleursRepere.commande(p.getUniqueId(), c));
+            // sans réponse dans la console à chaque connexion (« Waypoint color is now … ») ; false si refusée
+            if (!Bukkit.dispatchCommand(Bukkit.createCommandSender(r -> { }), CouleursRepere.commande(p.getUniqueId(), c))) {
+                problem("couleur", "Couleur de " + p.getName() + " sur la barre de repérage refusée par /waypoint", null);
+            }
         } catch (RuntimeException e) {
             problem("couleur", "Couleur de " + p.getName() + " sur la barre de repérage non appliquée", e);
         }
@@ -705,14 +708,18 @@ public final class SurvieModule implements Module {
     }
 
     /** Signale un problème au plus une fois par minute pour une même cause (console + /leqg diag survie). */
-    private void problem(String key, String text, RuntimeException e) {
+    private void problem(String key, String text, @Nullable RuntimeException e) {
         long now = System.currentTimeMillis();
         Long last = lastProblem.get(key);
         if (last != null && now - last < PROBLEM_EVERY_MS) {
             return;
         }
         lastProblem.put(key, now);
-        plugin.debug().problem(id(), text, e);
+        if (e == null) {
+            plugin.debug().problem(id(), text);
+        } else {
+            plugin.debug().problem(id(), text, e);
+        }
     }
 
     // ════════════════════════════════════════════════════════════
