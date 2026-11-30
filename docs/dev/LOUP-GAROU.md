@@ -62,6 +62,24 @@
    : déjà le principe du § 1.
 6. Une partie dure **1 h à 1 h 30** : déjà le principe du § 0.3.
 
+
+## 0 ter. Réponses du propriétaire (30/11/2026, elles font foi)
+
+1. **Maisons séparées** pour chacun. Deux commandes : `/maison` **dans** la maison (la zone de la maison) et
+   `/entree` (alias `/lg entree`) **devant la porte** : c'est là que se dressent la tombe du mort et l'endroit où les
+   visiteurs « frappent ». `/lg lancer` refuse tant qu'un participant n'a pas déclaré les deux.
+2. **Pas d'objet de rôle visible** : tenir une longue-vue ou un chaudron trahirait le rôle. Les pouvoirs se font
+   **sans objet** : s'accroupir près de la cible (ou de sa maison) puis `/lg agir` (ou un menu discret), sans rien
+   en main ni effet visible pour les autres ; les retours n'arrivent qu'au joueur concerné (titre, chat privé).
+   L'option « objets consommés » (§ 5.0) est retirée.
+3. **Talkie-walkie, `!`, `/g`, `/msg`, groupes du vocal : coupés pendant toute la partie.**
+4. **N'importe qui** crée et lance une partie (`/lg creer`, `/lg lancer`), et pose la mairie s'il n'y en a pas
+   encore ; la changer pendant une partie reste réservé à l'organisateur ou à l'admin.
+5. Sans réponse (valeurs par défaut retenues) : les loups tuent dès la première nuit (règle officielle) ; pas de skin
+   commun la nuit pour la 2.4.0.
+6. **Nombre de joueurs** : ils seront 6 ou 7. Compositions par défaut du mode « normal » : à 6, 1 loup + Voyante,
+   Salvateur, Sorcière, Chasseur, Villageois ; à 7, **2 loups** + Voyante, Sorcière, Chasseur, 2 Villageois.
+
 ---
 
 ## 1. Les règles telles que les joueurs les liront (`/lg regles`)
