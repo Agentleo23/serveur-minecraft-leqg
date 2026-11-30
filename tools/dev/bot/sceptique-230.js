@@ -203,11 +203,12 @@ async function preparer (names, riches = []) {
   return { bots, avant };
 }
 /** Tout ce qu'on vérifie sur un joueur revenu en survie. */
-async function comparerSurvie (n, avant, label, marge = 1200, margeNbt = 600) {
+async function comparerSurvie (n, avant, label, marge = 1200, margeNbt = 600, attendu = { etat: [], nbt: [] }) {
   check(dim(n) === avant.dim, `${label} ${n} : dans son monde de survie (${avant.dim})`, String(dim(n)));
-  const d1 = etatDiff(avant.etat, etat(n, `${n}-${label}`), { margin: marge });
+  const d1 = etatDiff(avant.etat, etat(n, `${n}-${label}`), { margin: marge })
+    .filter((l) => !attendu.etat.some((k) => l.startsWith(k + ' ')));
   check(d1.length === 0, `${label} ${n} : relevé de survie identique`, d1.join(' | '));
-  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`), [], margeNbt);
+  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`), attendu.nbt, margeNbt);
   check(d2.length === 0, `${label} ${n} : copie NBT de survie identique`, d2.join(' | '));
   const f = fuites(n);
   check(f.length === 0, `${label} ${n} : aucun objet des jeux en survie`, f.join(', '));
@@ -780,19 +781,26 @@ S.MAJ = async () => {
   check(/LEQG 2\.3\.0 prêt/.test(log), 'MAJ console : « LEQG 2.3.0 prêt »');
   await sleep(60000); // le TPS du démarrage
   const diag = rcon('leqg diag');
-  check(/Tout est en ordre/.test(diag), 'MAJ leqg diag : « Tout est en ordre ✔ »', diag.split('\n').filter((l) => /⚠|✘/.test(l)).join(' | '));
+  // seul avertissement permis : le plugin de test du banc (MiniJeuxTest), absent chez le propriétaire
+  const alertes = diag.split('\n').filter((l) => /⚠|✘/.test(l) && !/Crochets de test des passages/.test(l));
+  check(alertes.length === 0, 'MAJ leqg diag : aucune alerte (hors plugin de test du banc)', alertes.join(' | '));
   const a = await join('Ancien');
   await sleep(1500);
-  await comparerSurvie('Ancien', avant.Ancien, 'MAJ-connexion', 200000, 200000);
+  // attendus : la déconnexion pour la mise à jour (LEAVE_GAME + 1) et la couleur de la barre de repérage (2.3.0)
+  await comparerSurvie('Ancien', avant.Ancien, 'MAJ-connexion', 200000, 200000,
+    { etat: ['LEAVE_GAME'], nbt: ['locator_bar_icon'] });
+  const apres = { ...avant.Ancien, etat: etat('Ancien', 'MAJ-base'), nbt: nbt('Ancien', 'MAJ-base'), infos: infos('Ancien'),
+    adv: await progres(UUIDS.Ancien) };
   // une partie de chaque jeu (entraînement seul)
-  reglagesBB({ construction: 20 });
+  reglagesBB({ construction: 60 }); // 60 s : le minimum de construction-secondes
+  rcon('leqg reload');
   await depart(a);
   a.chat('/qg rejoindre buildbattle');
   await sleep(1000);
   rcon('leqg minijeux lancer buildbattle');
   check(await attendreMode(['Ancien'], 1, 40000), 'MAJ Build Battle : construction');
   rcon('give Ancien minecraft:stone 8');
-  check(await attendreMode(['Ancien'], 2, 40000), 'MAJ Build Battle : vote');
+  check(await attendreMode(['Ancien'], 2, 100000), 'MAJ Build Battle : vote');
   await sleep(1500);
   await clicDroit(a, 5);
   await waitFor(() => dim('Ancien') === 'leqg:minijeux', 40000, 500);
@@ -806,7 +814,8 @@ S.MAJ = async () => {
   a.chat('/qg quitter');
   await waitFor(() => dim('Ancien') === 'leqg:minijeux', 10000, 300);
   await retour(a);
-  await comparerSurvie('Ancien', avant.Ancien, 'MAJ-jeux', 200000, 200000);
+  // après une partie de chaque jeu : identique à la survie de la 2.3.0 au retour de la mise à jour
+  await comparerSurvie('Ancien', apres, 'MAJ-jeux', 200000, 200000);
   void avantLog;
   await quit(a);
 };
