@@ -145,12 +145,13 @@ public final class AdminCommand extends LeqgCommand {
 
     /**
      * Commandes des joueurs qui existent en ce moment (celles des modules démarrés), pour orienter un joueur qui tape
-     * /leqg : /hud, /g, /radio, /minijeux.
+     * /leqg : /hud, /couleur, /g, /radio, /minijeux.
      */
     static List<String> playerCommands(Predicate<String> moduleActive) {
         List<String> out = new ArrayList<>();
         if (moduleActive.test("survie")) {
             out.add("/hud");
+            out.add("/couleur");
         }
         if (moduleActive.test("chat")) {
             out.add("/g");
