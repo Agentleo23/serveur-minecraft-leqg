@@ -308,7 +308,7 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.
 
-## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef)
+## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef ; 2.3.0 : le BedWars)
 
 Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `docs/dev/minijeux/architecture.md`.
 
@@ -389,6 +389,53 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   (sinon la boule continue sa course après le bloc cassé) ; étages remis à neuf sans physique entre deux manches ;
   seul = entraînement d'une manche, « Entraînement terminé », temps tenu), `ReglagesSpleef` (`minijeux.yml`
   `jeux.spleef`).
+- **Ajouts au cadre pour le BedWars (2.3.0)** : `Jeu.preparer()` (l'arène est chargée, juste avant l'entrée des
+  joueurs : personnages, étiquettes, blocs à contenu), `Jeu.mort(p, cause, tueur)` (un coup mortel ou une chute sous
+  la carte passe par `Partie.mortelle` : le jeu peut faire réapparaître au lieu d'éliminer), `Jeu.finir()` (une fois,
+  au nettoyage), `Jeu.explosion(blocs)` (les blocs qu'une explosion a le droit de casser ; aucun par défaut),
+  `Jeu.evenementArene(e)` (une entité qui n'est pas un joueur touchée dans l'arène ; personnages et objets au sol ne
+  prennent jamais de dégâts). `Jeu.evenement` reçoit aussi le clic droit, le clic sur une entité, les coups entre
+  joueurs (quand le combat est permis), les projectiles lancés, les objets consommés ou jetés et les clics dans son
+  inventaire, toujours d'un joueur **en jeu dans l'arène** (`EcouteurJeux.enJeu`). `MenuDeJeu` : un menu de jeu dont
+  le cadre annule tous les clics et passe les clics gauche/droit au jeu au tick suivant. `Regles.explosions` (TNT et
+  `mobGriefing` dans l'arène seulement), `Partie.eliminer(p, null, tueur)` (élimination déjà annoncée par le jeu),
+  `Partie.remettreAZero` public, `Tableau.scoreboard(uuid)` (le tableau à part du joueur, pour les équipes),
+  `Classement.Resultat.equipe(joueurs, égalité, phrase)` (« L'équipe Bleue gagne ! » en titre et dans le chat).
+  `monde/Toile` : une carte détaillée (l'état complet de chaque bloc, rangé par chunk : escaliers orientés,
+  lanternes suspendues, lits…), remplie chunk par chunk par `Generateur` (états lus d'avance au thread principal,
+  `Generateur.prechauffer`), avec `relier()` pour les liaisons des clôtures, vitres, barreaux et murets, comme
+  Minecraft (`plein` : jamais aux herbes, fleurs, feuilles ou lanternes ; un muret a un poteau aux bouts, aux coins
+  et sous un bloc) ; `monde/Repere` :
+  dessiner une pièce une fois dans un repère (droite, avant, haut) et la poser dans les quatre orientations
+  (`{avant}`, `{droite}`, `{axeU}`, `{banniere}`… dans les états). `GardeEspaces` : un clic droit sur un lit, une
+  ancre ou un coffre de l'Ender aux mini-jeux ne s'en sert pas, mais l'objet en main sert encore (poser un bloc
+  contre son lit).
+- `jeux/bedwars/` : le **BedWars** (2.3.0). Logique pure et testée : `Boutique` (rayons, articles, prix,
+  `verdict` d'un achat, ce qu'on garde en réapparaissant), `Generateurs` (rythme de la forge selon l'amélioration,
+  diamants et émeraudes de niveau I à III, calendrier, lits détruits, `Minuterie`), `Ameliorations` (Tranchant,
+  Protection, Hâte, Forge, Source de soins, prix en diamants), `Vies` (en jeu, en attente de réapparition, éliminé ;
+  lits ; équipe gagnante ; tués, éliminations finales, lits cassés), `Repartition` (nombre d'équipes, équipe du
+  n-ième joueur de la file), `Terrain` (blocs posés par les joueurs, hauteurs, zones protégées, bord), `Equipe`,
+  `Ressource`, `ReglagesBedWars`. La carte « QG » : `CarteQG` (bases en cercle, distance 44 ou 48, îles aux diamants
+  à 33 blocs, décalées de 36° au plus, centre ; points d'apparition, d'attente, lits, forges, marchands, générateurs,
+  zones, bordure ; pièces communes : cerisier, lampadaire, police 6 × 8 des enseignes `lettre`, `degagerPoteaux`),
+  `BaseQG` (l'île, la cour, la maison à colombages à la couleur de l'équipe — pignons à entrait et jambes de force,
+  volets, faîte coiffé, bas des pans à la couleur de l'équipe, cheminée sur le faîte au feu enfoncé — avec l'alcôve du
+  lit, la forge, les étals (boutique à la couleur de l'équipe, améliorations en rayures neutres), les mâts, le mât
+  radio et sa balise), `Relais` (île aux diamants), `Centre` (une allée par base et une plus fine par île aux diamants,
+  la place, la tour à contreforts : salle aux quatre arches, bandeau, écrans « ciel de nuit » tramés avec « QG »
+  `lettreQG` sous du verre en dégradé `degrade`, projecteurs, corniche, salle radio aux fenêtres éclairées, l'antenne
+  et sa balise bleu ciel puis lilas ; les cerisiers loin des allées), `Ile` (contour irrégulier, dessous en couches de
+  bruit lisse `Bruit` : terre, roche veinée de calcite, pointe de tuf ; calcite, tuf, basalte et poches d'améthyste
+  pour les îles aux diamants ; racines, stalactites, lianes lumineuses). Le jeu : `BedWars` (`TypeDeJeu` ; survie,
+  combat, chute, explosions ; la carte
+  retrouvée par sa `Toile` ; bordure du monde 128 blocs au-delà de la limite de construction, pour que ses rayures ne
+  se voient jamais), `PartieBedWars` (`Jeu` : décor et villageois immobiles et invulnérables, leurs étiquettes et
+  leurs enseignes (émeraude, livre enchanté) au-dessus des auvents, équipes,
+  équipement, générateurs avec plafond au sol, étiquettes et blocs qui tournent, morts et réapparitions, butin, lits,
+  éliminations finales, TNT qui s'allume, boules de feu, œufs-ponts, améliorations, source de soins, couleurs des
+  pseudos dans le tableau à part de chaque joueur, barre de repérage coupée, distance de vue 8 et chunks retenus),
+  `MenuBoutique`, `MenuAmeliorations` (`MenuDeJeu`), `Objets` (objets marqués `bedwars_objet`, incassables).
 - `jeux/essai/JeuEssai` : la plateforme d'essai (cachée par défaut), qui sert au banc du cadre (B4, B12).
 - `MiniJeuxModule` (implémente `MiniJeuxPorte` et `Cadre`), `EcouteurJeux` (dégâts : jamais de vraie mort, salon
   sans dégâts ni faim, vide du salon, attente immobile, blocs, objets, menu), `MenuJeux`, `ObjetsSalon`

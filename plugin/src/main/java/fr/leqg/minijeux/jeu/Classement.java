@@ -13,16 +13,22 @@ public final class Classement {
     /**
      * Le ou les gagnants (plusieurs en cas d'égalité ; aucun si personne n'a joué).
      *
-     * @param texte une phrase propre au jeu quand il n'y a pas de gagnant (« Entraînement terminé »), sinon null
+     * @param texte  une phrase propre au jeu quand il n'y a pas de gagnant (« Entraînement terminé »), sinon null
+     * @param equipe la phrase d'une victoire d'équipe (« L'équipe Bleue gagne ! », « Égalité entre les équipes Rouge
+     *               et Bleue ! ») ; les gagnants sont alors les joueurs de l'équipe (ou des équipes) ; sinon null
      */
-    public record Resultat(List<String> gagnants, boolean egalite, @Nullable String texte) {
+    public record Resultat(List<String> gagnants, boolean egalite, @Nullable String texte, @Nullable String equipe) {
 
         public Resultat {
             gagnants = List.copyOf(gagnants);
         }
 
+        public Resultat(List<String> gagnants, boolean egalite, @Nullable String texte) {
+            this(gagnants, egalite, texte, null);
+        }
+
         public Resultat(List<String> gagnants, boolean egalite) {
-            this(gagnants, egalite, null);
+            this(gagnants, egalite, null, null);
         }
 
         public static Resultat aucun() {
@@ -34,8 +40,22 @@ public final class Classement {
             return new Resultat(List.of(), false, texte);
         }
 
-        /** « Alice gagne ! », « Égalité entre Alice et Bob ! », « Personne ne gagne. » (ou la phrase du jeu). */
+        /**
+         * Une victoire d'équipe (ou une égalité entre équipes) : ses joueurs, et la phrase qui la dit (« L'équipe Bleue
+         * gagne ! »). Sans aucun joueur : personne ne gagne.
+         */
+        public static Resultat equipe(List<String> joueurs, boolean egalite, String phrase) {
+            return joueurs.isEmpty() ? aucun() : new Resultat(joueurs, egalite, null, phrase);
+        }
+
+        /**
+         * « Alice gagne ! », « Égalité entre Alice et Bob ! », « Personne ne gagne. » (ou la phrase du jeu, ou celle de
+         * l'équipe gagnante).
+         */
         public String phrase() {
+            if (!gagnants.isEmpty() && equipe != null) {
+                return equipe;
+            }
             if (gagnants.isEmpty() && texte != null) {
                 return texte;
             }

@@ -76,6 +76,36 @@ jeux:
     boules-de-neige: true
     blocs-par-boule: 2
 
+  # BedWars : chaque équipe a son île, son lit et sa forge (fer et or) ; les
+  # diamants sont sur les îles d'à côté, les émeraudes au QG du centre. On
+  # achète blocs, armes et armures à la boutique de sa base, et des
+  # améliorations pour toute l'équipe avec des diamants. Tant que son lit tient,
+  # on réapparaît ; sans lit, la prochaine mort est la dernière. La dernière
+  # équipe en vie gagne. Seul (lancé par l'admin), c'est un entraînement.
+  bedwars:
+    # false : BedWars n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (de 1 à 12) et joueurs au plus (de 2 à 24,
+    # mais six équipes au plus : 6 joueurs chacun pour soi, 12 par deux…).
+    joueurs-min: 2
+    joueurs-max: 6
+    # 1 : chacun pour soi ; 2 : par équipes de deux (de 1 à 4). Les équipes se
+    # forment dans l'ordre de la file : le 1er Rouge, le 2e Bleue…
+    joueurs-par-equipe: 1
+    # Nombre de bases sur la carte : 0 = autant que d'équipes (automatique) ;
+    # de 2 à 6 = toujours ce nombre (les bases sans joueur n'ont pas de lit).
+    equipes: 0
+    # Durée maximale d'une partie (de 5 à 120 minutes) : ensuite, les équipes
+    # encore en vie finissent à égalité.
+    duree-max-minutes: 30
+    # Tous les lits sont détruits au bout de ces minutes, pour que la partie
+    # finisse (de 0 à 120 ; 0 = jamais).
+    lits-detruits-apres-minutes: 20
+    # Secondes avant de réapparaître, tant que son lit tient (de 1 à 30).
+    reapparition-secondes: 5
+    # L'heure dans l'arène (le temps y est arrêté) : jour, crepuscule ou nuit.
+    ambiance: crepuscule
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

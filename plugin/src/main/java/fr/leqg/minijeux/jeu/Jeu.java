@@ -1,5 +1,6 @@
 package fr.leqg.minijeux.jeu;
 
+import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.jetbrains.annotations.Nullable;
@@ -19,8 +20,34 @@ public abstract class Jeu {
         this.partie = partie;
     }
 
+    /**
+     * L'arène est chargée, juste avant que les joueurs y entrent (compte à rebours) : le décor qui demande le monde
+     * (personnages, étiquettes, blocs à contenu…). Aucun joueur n'y est encore.
+     */
+    public void preparer() {
+    }
+
     /** Le départ est donné : objets, effets… (les joueurs sont à leur point d'apparition). */
     public void demarrer() {
+    }
+
+    /**
+     * Un joueur en vie de cette partie, dans l'arène, prend un coup mortel ou tombe sous la carte (jamais de vraie
+     * mort). Le jeu peut s'en occuper lui-même (réapparition…) en rendant true ; sinon (false, par défaut) le cadre
+     * l'élimine.
+     *
+     * @param cause  « est tombé dans le vide », « a été éliminé »…
+     * @param killer qui l'a frappé (ou lancé le projectile), s'il est connu
+     */
+    public boolean mort(Player p, String cause, @Nullable Player killer) {
+        return false;
+    }
+
+    /**
+     * La partie est finie, juste avant que tout le monde revienne au salon et que l'arène soit supprimée : arrêter ses
+     * tâches, retirer ce que le jeu a mis sur les joueurs (équipes du tableau…). Appelé une seule fois.
+     */
+    public void finir() {
     }
 
     /** Tous les 5 ticks pendant le jeu. */
@@ -66,10 +93,29 @@ public abstract class Jeu {
     }
 
     /**
-     * Un événement de jeu d'un joueur en vie de cette partie, pendant le jeu : bloc cassé ou posé
-     * ({@code BlockBreakEvent}, {@code BlockPlaceEvent}), projectile qui touche ({@code ProjectileHitEvent}). Le jeu
-     * peut l'annuler ou agir.
+     * Un événement de jeu d'un joueur en vie de cette partie, dans l'arène, pendant le jeu : bloc cassé ou posé
+     * ({@code BlockBreakEvent}, {@code BlockPlaceEvent}), projectile lancé ou qui touche ({@code ProjectileLaunchEvent},
+     * {@code ProjectileHitEvent}), clic droit ({@code PlayerInteractEvent}, hors objets du salon), clic sur une
+     * entité ({@code PlayerInteractEntityEvent}, annulé avant s'il n'est pas en jeu), coup porté à un autre joueur
+     * ({@code EntityDamageByEntityEvent}, quand le combat est permis : {@code p} est celui qui frappe), objet consommé
+     * ({@code PlayerItemConsumeEvent}) ou jeté ({@code PlayerDropItemEvent}, quand c'est permis), clic dans son
+     * inventaire ({@code InventoryClickEvent}, hors menus). Le jeu peut l'annuler ou agir.
      */
     public void evenement(Player p, Event e) {
+    }
+
+    /**
+     * Un événement de l'arène sans joueur en jeu derrière lui, pendant le jeu : coup porté à une entité qui n'est pas
+     * un joueur ({@code EntityDamageEvent} ; déjà annulé pour les personnages et les objets au sol). Le jeu peut agir.
+     */
+    public void evenementArene(Event e) {
+    }
+
+    /**
+     * Une explosion dans l'arène pendant le jeu (TNT, boule de feu) : les blocs qu'elle a le droit de casser parmi
+     * ceux qu'elle toucherait. Par défaut, aucun.
+     */
+    public List<Block> explosion(List<Block> blocs) {
+        return List.of();
     }
 }

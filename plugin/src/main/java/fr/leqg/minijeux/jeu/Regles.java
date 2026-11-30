@@ -15,9 +15,17 @@ import org.bukkit.GameMode;
  * @param mode          mode de jeu pendant la partie
  * @param dureeMaxSec   durée maximale d'une partie (0 = sans limite)
  * @param spectateurs   les joueurs du salon peuvent regarder (/qg regarder)
+ * @param explosions    la TNT et les boules de feu explosent (le jeu choisit les blocs qu'elles cassent :
+ *                      {@link Jeu#explosion})
  */
 public record Regles(boolean pvp, boolean casser, boolean poser, boolean faim, boolean chute, boolean artisanat,
-                     boolean jeter, GameMode mode, int dureeMaxSec, boolean spectateurs) {
+                     boolean jeter, GameMode mode, int dureeMaxSec, boolean spectateurs, boolean explosions) {
+
+    /** Sans explosions. */
+    public Regles(boolean pvp, boolean casser, boolean poser, boolean faim, boolean chute, boolean artisanat,
+                  boolean jeter, GameMode mode, int dureeMaxSec, boolean spectateurs) {
+        this(pvp, casser, poser, faim, chute, artisanat, jeter, mode, dureeMaxSec, spectateurs, false);
+    }
 
     /** Rien n'est permis (base sûre). */
     public static Regles prudentes() {

@@ -1,4 +1,4 @@
-# Phase 2 — les mini-jeux (conception du 28/11/2026, fondation et Spleef construits le 29/11/2026)
+# Phase 2 — les mini-jeux (conception du 28/11/2026, fondation et Spleef construits le 29/11/2026, BedWars ensuite)
 
 Résumé en français des deux recherches faites avant d'écrire le moindre code. Les rapports complets (en anglais, avec
 les noms exacts des API Paper vérifiées par `javap`, les sources et les détails) sont dans
@@ -38,6 +38,17 @@ spécification suivie).
   moment du départ) n'était pas dans le coffre ; avec Loyauté, il filait à travers la survie vers les coordonnées
   du salon et se perdait. Désormais le départ (et `leqg minijeux envoyer`) est refusé tant qu'un trident du joueur
   vole ou revient (« Attends que ton trident soit revenu. »). Banc : B2 (tridents), B6 (joueur sans boussole), S10.
+- **BedWars construit** (branche `leqg21/bedwars`, pour la **2.3.0** avec le Build Battle) : écrit de zéro, carte
+  « QG » dessinée par le code (`SPEC.md` § 7 ; banc : `TESTING.md`, « Le BedWars »). 2 à 6 joueurs, chacun pour soi
+  ou par deux (`joueurs-par-equipe`), une base par équipe en cercle autour du grand QG du centre (la carte s'adapte au
+  nombre d'équipes). Lit dans une alcôve, forge (fer, or), boutique et améliorations sur chaque base, diamants sur les
+  îles d'à côté, émeraudes au centre ; réapparition en 5 s tant que le lit tient, élimination finale ensuite ;
+  seuls les blocs posés par les joueurs se cassent ; TNT, boules de feu, œufs-ponts ; lits détruits à 20 min, fin à
+  30 min. Le cadre a gagné de quoi faire réapparaître (`Jeu.mort`), préparer l'arène (`Jeu.preparer`), filtrer les
+  explosions, des menus de jeu, une victoire d'équipe et des cartes détaillées (`Toile`, `Repere`). Une découverte du
+  banc : une explosion pose sur le joueur un champ de Minecraft (`last_explosion_impact_pos`) que Paper ne laisse pas
+  lire ni effacer ; il reste au retour en survie (comme les champs « impulse » déjà connus), et Minecraft l'efface à
+  la chute suivante : `minijeux-nbt.py` le compte parmi les champs qui bougent seuls.
 - **À faire pour publier la 2.2.0** : reconstruire et publier le pack (`scripts/build-pack.sh`) depuis la branche
   réparée `leqg18/minijeux-r2`. Le propriétaire installe la mise à jour en remplaçant `LEQG.jar` et `leqg-pack.txt`
   (guide Minestrator § 14), rien d'autre.
@@ -108,16 +119,14 @@ Livraisons successives, chacune une simple mise à jour de `LEQG.jar`, la survie
    déconnexion, `kill -9` et arrêt brutal injecté à chaque étape du passage, coffre abîmé, 6 joueurs en même
    temps…) et ceux du Spleef S1 à S10 (dont deux parties en même temps). **Fait : fondation et Spleef construits,
    réparés deux fois et vérifiés (B1 à B12 : 137/137, S1 à S10 : 227/227, vrai client) ; reste à publier le pack.**
-2. **2.3.0** : TNT Run, Block Party (danse des couleurs), Parkour ;
-3. **2.4.0** : Build Battle ;
-4. **2.5.0** : BedWars ;
-5. **2.6.0** : Sky Wars et Cache-cache ; plus tard Murder Mystery, Capture du drapeau.
+2. **2.3.0** (priorité du propriétaire, 29/11/2026) : **BedWars et Build Battle**, écrits par nous, sur des cartes
+   au thème du QG. **BedWars construit** (`leqg21/bedwars`) ;
+3. **2.4.0** : TNT Run, Block Party (danse des couleurs), Parkour (début mis de côté : `leqg19/jeux`) ;
+4. **2.5.0** : Sky Wars et Cache-cache ; plus tard Murder Mystery, Capture du drapeau.
 
-**Question ouverte pour Build Battle et BedWars** : les écrire nous-mêmes (contrôle total, français natif, cartes
-générées, plus long), ou installer Plugily BuildBattle et ScreamingBedWars en plus du coffre LEQG (plus rapide, mais
-règles d'intégration strictes : leur gestion d'inventaire coupée, leurs commandes bloquées hors du salon, leur chat
-séparé coupé, joueurs cachés de la liste Tab pendant leurs parties, traductions en « vous » et partielles, téléchargement
-seulement sur SpigotMC). Le rapport `recherche-plugins.md` détaille les deux voies.
+**Question tranchée pour Build Battle et BedWars** (29/11/2026) : le propriétaire veut **nos** versions (« à toi de
+faire la map dans le thème du QG »), écrites de zéro dans LEQG. Aucun code, aucune carte de Plugily, ScreamingBedWars,
+BedWars1058 ou Hypixel. Le rapport `recherche-plugins.md` garde l'étude des deux voies.
 
 ## Ajouter un jeu (sur la fondation)
 1. Un paquet `fr.leqg.minijeux.jeux.<id>` : une classe qui implémente `TypeDeJeu` (id en minuscules, nom et

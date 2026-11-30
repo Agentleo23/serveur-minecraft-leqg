@@ -76,7 +76,10 @@ en sont prévenus dans le règlement et à chaque connexion. C'est obligatoire :
 partent des petits jeux connus à faire entre amis ; `/survie` le ramène en survie. Le premier jeu est le **Spleef**
 (2 à 6 joueurs) : des étages de neige au-dessus d'un filet, une pelle qui casse la neige d'un coup, des boules de neige
 pour creuser de loin ; on fait tomber les autres, le dernier debout gagne la manche, et celui qui gagne le plus de
-manches gagne la partie.
+manches gagne la partie. Puis le **BedWars** (2 à 6 joueurs, chacun pour soi ou par deux), sur la carte « QG » : chaque
+équipe a son île et son petit QG à sa couleur, avec son lit, sa forge et sa boutique, autour du grand QG du centre
+(une tour au ciel de nuit avec « QG » en lettres lumineuses, une grande antenne de radio) ; on protège son lit, on
+casse celui des autres, et la dernière équipe debout gagne.
 
 La règle absolue : **ne jamais toucher à la survie en cours**. Avant le départ, tout l'état de survie du joueur
 (inventaire, coffre de l'Ender, expérience, vie, position…) est mis de côté sur le disque, puis rendu à l'identique
