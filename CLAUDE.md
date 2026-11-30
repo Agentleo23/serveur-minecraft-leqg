@@ -207,6 +207,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **30/11/2026** (nuit, notes du propriétaire pour le 01/12, il a testé les mini-jeux : « c'est parfait ») — **Ordre de
+  travail à partir du 01/12 à 7 h** : (1) **loup-garou en temps réel (2.4.0)** ; (2) **BedWars, corrections** : le lit
+  au **centre de la base, à découvert** (plus dans une alcôve protégée), rien autour : c'est aux joueurs de poser des
+  blocs autour pour le protéger, comme un BedWars normal ; puis **plusieurs cartes BedWars**, dont **une plus grande
+  pour 10 à 15 joueurs** (plusieurs générateurs d'émeraudes et de diamants) ; (3) **Build Battle** : rien à corriger
+  pour l'instant (pas encore testé par le propriétaire) ; (4) seulement quand **tout le reste est fini** : chercher
+  d'autres mini-jeux connus sur internet, les **proposer** au propriétaire, et ne commencer que ceux qu'il accepte.
 - **30/11/2026** (nuit, plus tard) — **2.3.1 publiée** : version du serveur dans le MOTD (ajoutée à la volée au ping,
   `{version}` possible) et en bas de Tab (`VersionServeur`) ; **SkinsRestorer 15.12.6** ajouté par le propriétaire
   (guide § 5 et § 14) : vérifié au vrai client (`/skin set Notch` instantané, menu `/skins` en français avec les skins
