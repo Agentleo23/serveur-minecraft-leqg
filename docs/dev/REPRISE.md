@@ -44,12 +44,13 @@ git branch --list 'leqg*'
 |---|---|---|
 | `leqg22/bedwars-carte` | `02513f3` | **BedWars fini + carte retouchée** (remarques 1 à 11 du directeur artistique appliquées). Contient `leqg21/bedwars` (562a1f2). Version encore 2.2.0, basé sur 72a9eeb (avant la 2.2.1). |
 | `leqg21/buildbattle` | `82c675d` | **Build Battle fini mais carte PAS retouchée** (la retouche a échoué : limite atteinte). Version 2.2.0, basé sur 72a9eeb. |
+| `leqg21/buildbattle-art` | voir `git log` | Build Battle + **retouches de carte 1-12 écrites mais NON vérifiées** (tests, banc, vrai client à refaire). Partir de là pour l'étape 1 ci-dessous. |
 | `leqg19/jeux` | `fd860bd` | Début de TNT Run / Block Party (non testé) : pour la 2.4.0, plus tard. |
 
 Rapports complets des agents (résumés, limites, risques, notes) : `docs/dev/reprise/rapports-2.3.0.txt`.
 
 ### Ce qu'il reste à faire, dans l'ordre
-1. **Retoucher la carte Build Battle** avec les remarques du directeur artistique (section BUILDBATTLE du fichier de
+1. **Finir la retouche de la carte Build Battle** (déjà écrite sur `leqg21/buildbattle-art` : compiler, tester, vérifier au vrai client, corriger) selon les remarques du directeur artistique (section BUILDBATTLE du fichier de
    rapports, 9 points) : enlever la fumée de cheminée devant le Q de l'enseigne LEQG ; vraie queue au Q (Police) ;
    ciel de l'enseigne sans « pixels morts » ; vrais pieds en treillis pour le panneau ; îles de parcelles moins
    carrées ; nuages en boules ; talkie géant = le vrai talkie LEQG (couleurs de `tools/ressources/dessiner_talkie.py`) ;
