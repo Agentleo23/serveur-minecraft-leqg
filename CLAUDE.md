@@ -207,6 +207,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **30/11/2026** (nuit, plus tard) — **2.3.1 publiée** : version du serveur dans le MOTD (ajoutée à la volée au ping,
+  `{version}` possible) et en bas de Tab (`VersionServeur`) ; **SkinsRestorer 15.12.6** ajouté par le propriétaire
+  (guide § 5 et § 14) : vérifié au vrai client (`/skin set Notch` instantané, menu `/skins` en français avec les skins
+  conseillés, `sr createcustom`, « ● Pseudo » et tableau gardés après un changement de skin). Prochaine étape :
+  **loup-garou en temps réel (2.4.0), feu vert du propriétaire, à commencer le 01/12 à 7 h** (rappel programmé ;
+  conception `docs/dev/LOUP-GAROU.md`, sections 0 bis et 0 ter font foi ; radios validées).
 - **30/11/2026** (nuit) — **2.3.0 publiée** : BedWars (carte « QG ») + Build Battle (« le QG dans les nuages », retouches
   du directeur artistique vérifiées au vrai client) + couleurs de la barre de repérage (`/couleur`, « ● Pseudo » dans
   Tab). Contre-vérification (le sceptique s'est arrêté sans rapport, reprise à la main) : deux réparations (point
