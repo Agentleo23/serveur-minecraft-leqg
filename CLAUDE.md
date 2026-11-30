@@ -219,7 +219,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   la partie ; chacun déclare sa maison (`/lg maison`), un lieu de rendez-vous (mairie) ; les rôles agissent en se
   déplaçant dans le monde ; vocal réaliste (la nuit, les loups ont leur groupe) ; tous les rôles des vraies règles,
   composition choisie au lancement avec des modes tout prêts (simple, normal, max) ; les morts parlent entre eux et
-  peuvent quitter la partie. Proposer les règles détaillées au propriétaire avant de coder ; (5) **2.5.0 = Loup-garou
+  peuvent quitter la partie. Proposer les règles détaillées au propriétaire avant de coder ; Précisions du propriétaire :
+  c'est **toujours la survie** pendant la partie (on casse du bois, on joue normalement) ; **une zone limite** (grande,
+  autour de la mairie) pour ne pas aller trop loin ; **la nuit, il faut aller dormir** (chez soi) ; un mort du jeu a
+  **une tombe devant sa maison** (« ici repose… », décor retiré à la fin) et **continue sa survie, invisible et
+  inaudible pour les vivants de la partie** (les morts se voient entre eux) ; une partie dure **1 h à 1 h 30**
+  (conception en cours : `docs/dev/LOUP-GAROU.md`) ; (5) **2.5.0 = Loup-garou
   « tranquille » aux mini-jeux** (en rond, meneur automatique). TNT Run, Block Party, Parkour, Sky Wars, Cache-cache
   passent après.
 - **30/11/2026** — Limite hebdomadaire atteinte en pleine 2.3.0. BedWars fini et carte retouchée
