@@ -318,6 +318,9 @@ public final class SurvieModule implements Module {
             String prefix = globalPrefix();
             Component header = t.enabled() ? tabText(t.header(), online, Bukkit.getMaxPlayers(), prefix) : Component.empty();
             Component footer = t.enabled() ? tabText(t.footer(), online, Bukkit.getMaxPlayers(), prefix) : Component.empty();
+            if (t.enabled() && plugin.versionServeur() != null) {
+                footer = plugin.versionServeur().sousLePied(footer); // « LEQG 2.3.1 · Minecraft 26.3 »
+            }
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (Espaces.of(p) == Espace.SURVIE) {
                     p.sendPlayerListHeaderAndFooter(header, footer); // aux mini-jeux, leur module écrit la sienne

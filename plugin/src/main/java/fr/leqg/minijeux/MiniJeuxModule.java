@@ -1,6 +1,7 @@
 package fr.leqg.minijeux;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.VersionServeur;
 import fr.leqg.core.Diagnostics;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
@@ -525,7 +526,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         tempsEtMeteo(p);
         afficherSalon(System.currentTimeMillis());
         p.sendPlayerListHeaderAndFooter(Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— mini-jeux</gray>\n"),
-                Msg.mm("\n<gray>/minijeux : choisir un jeu · /survie : retour en survie</gray>\n"));
+                Msg.mm("\n<gray>/minijeux : choisir un jeu · /survie : retour en survie</gray>\n\n"
+                        + VersionServeur.ligneTab(plugin.getPluginMeta().getVersion(), Bukkit.getMinecraftVersion())));
     }
 
     private void tempsEtMeteo(Player p) {

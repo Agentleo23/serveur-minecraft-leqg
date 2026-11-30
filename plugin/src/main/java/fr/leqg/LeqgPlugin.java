@@ -1,5 +1,6 @@
 package fr.leqg;
 
+import fr.leqg.core.VersionServeur;
 import fr.leqg.core.ActionBars;
 import fr.leqg.core.ConfigFiles;
 import fr.leqg.core.Debug;
@@ -62,6 +63,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private AdminCommand adminCommand;
     private RestartCountdown countdown;
     private AdminMenus adminMenus;
+    private VersionServeur versionServeur;
     private EspaceService espaces;
     /** Sauvegarde automatique de data.yml et sa période (s), replanifiée par /leqg reload. */
     private BukkitTask autosaveTask;
@@ -104,6 +106,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(countdown, this);
         getServer().getPluginManager().registerEvents(adminMenus, this);
+        this.versionServeur = new VersionServeur(() -> getPluginMeta().getVersion(), Bukkit::getMinecraftVersion);
+        getServer().getPluginManager().registerEvents(versionServeur, this);
 
         // les coffres de survie des mini-jeux : avant les modules et même en mode sécurité
         this.espaces = new EspaceService(this);
@@ -381,4 +385,10 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public List<Module> modules() {
         return Collections.unmodifiableList(modules);
     }
+
+    /** La version du serveur (MOTD, bas de la liste des joueurs). */
+    public VersionServeur versionServeur() {
+        return versionServeur;
+    }
+
 }
