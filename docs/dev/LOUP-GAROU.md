@@ -68,10 +68,18 @@
 1. **Maisons séparées** pour chacun. Deux commandes : `/maison` **dans** la maison (la zone de la maison) et
    `/entree` (alias `/lg entree`) **devant la porte** : c'est là que se dressent la tombe du mort et l'endroit où les
    visiteurs « frappent ». `/lg lancer` refuse tant qu'un participant n'a pas déclaré les deux.
-2. **Pas d'objet de rôle visible** : tenir une longue-vue ou un chaudron trahirait le rôle. Les pouvoirs se font
-   **sans objet** : s'accroupir près de la cible (ou de sa maison) puis `/lg agir` (ou un menu discret), sans rien
-   en main ni effet visible pour les autres ; les retours n'arrivent qu'au joueur concerné (titre, chat privé).
-   L'option « objets consommés » (§ 5.0) est retirée.
+2. **Des objets de rôle, utilisés pour de vrai (remplace la réponse précédente « sans objet »)**. Le plugin donne à
+   chacun l'objet de son rôle au lancement ; c'est **à chacun de le cacher** (le garder dans son inventaire, le sortir
+   seulement pour agir) : se faire voir avec, c'est se trahir, comme dans la vraie vie. **Jamais de commande pour
+   agir** (`/lg agir` retiré) : on agit en se déplaçant et en utilisant l'objet. Exemples : Loup-Garou = **épée rouge
+   « Griffes du loup »** (taper la victime avec, la nuit : coup sans dégât, la victime est « griffée ») ; Voyante =
+   **longue-vue** (regarder un joueur dans la longue-vue quelques secondes, la nuit) ; Sorcière = potions ; Salvateur
+   = bouclier (s'en servir devant l'entrée d'une maison) ; Chasseur = arc/arbalète (tirer à sa mort)… — à détailler
+   rôle par rôle au § 5. Les objets de rôle sont **des objets du jeu** (marqués, incassables, sans enchantement réel) :
+   impossibles à jeter, à poser dans un coffre, un cadre, une trémie, un support d'armure ou à donner ; jamais perdus
+   à une vraie mort (retirés du butin, rendus à la réapparition) ; **retirés partout à la fin** de la partie, à
+   `/lg quitter`, et au démarrage si la partie a été abandonnée (journal des choses à défaire). Ils ne servent à rien
+   en dehors du jeu (l'épée ne fait pas plus de dégâts qu'une épée en bois sur un monstre ? à décider : aucun dégât).
 3. **Talkie-walkie, `!`, `/g`, `/msg`, groupes du vocal : coupés pendant toute la partie.**
 4. **N'importe qui** crée et lance une partie (`/lg creer`, `/lg lancer`), et pose la mairie s'il n'y en a pas
    encore ; la changer pendant une partie reste réservé à l'organisateur ou à l'admin.
@@ -79,6 +87,8 @@
    commun la nuit pour la 2.4.0.
 6. **Nombre de joueurs** : ils seront 6 ou 7. Compositions par défaut du mode « normal » : à 6, 1 loup + Voyante,
    Salvateur, Sorcière, Chasseur, Villageois ; à 7, **2 loups** + Voyante, Sorcière, Chasseur, 2 Villageois.
+   Le propriétaire accepte une partie **sans simple villageois** (que des rôles à pouvoir).
+7. **Le plus immersif possible** : chaque action se fait en allant sur place et avec l'objet, jamais par commande.
 
 ---
 
