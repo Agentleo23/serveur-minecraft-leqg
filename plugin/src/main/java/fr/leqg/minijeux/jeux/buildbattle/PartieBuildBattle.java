@@ -739,7 +739,7 @@ final class PartieBuildBattle extends Jeu {
             return resultat != null ? resultat : Classement.Resultat.aucun();
         }
         // à plusieurs au départ, il n'en reste qu'un (les autres sont partis) : il gagne
-        if (!seul() && partie.presents() == 1) {
+        if (gagneParForfait(phase, seul(), partie.presents())) {
             Participant reste = partie.participants().stream().filter(x -> x.statut() != Participant.Statut.PARTI)
                     .findFirst().orElse(null);
             if (reste != null) {
@@ -757,6 +757,15 @@ final class PartieBuildBattle extends Jeu {
             }
         }
         return null;
+    }
+
+    /**
+     * Le dernier joueur resté gagne-t-il par forfait ? Seulement avant les résultats : une fois le classement donné
+     * (écran des résultats), ceux qui partent n'y changent plus rien, le gagnant reste celui des votes (sinon, le
+     * premier qui rentrait en survie pendant les feux d'artifice faisait gagner l'autre). Logique pure, testée.
+     */
+    static boolean gagneParForfait(Phase phase, boolean seul, int presents) {
+        return !seul && presents == 1 && phase != Phase.RESULTATS && phase != Phase.FINIE;
     }
 
     @Override
