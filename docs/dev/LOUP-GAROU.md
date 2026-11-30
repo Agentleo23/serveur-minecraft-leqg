@@ -89,6 +89,13 @@
    Salvateur, Sorcière, Chasseur, Villageois ; à 7, **2 loups** + Voyante, Sorcière, Chasseur, 2 Villageois.
    Le propriétaire accepte une partie **sans simple villageois** (que des rôles à pouvoir).
 7. **Le plus immersif possible** : chaque action se fait en allant sur place et avec l'objet, jamais par commande.
+8. **Deux radios du jeu** (remplacent le talkie-walkie normal, coupé pendant la partie) : la **radio du village**,
+   donnée à tous les participants (un canal que seuls les vivants de la partie entendent) ; la **radio des loups**,
+   donnée aux seuls loups (canal de la meute : seuls les loups l'entendent ; la tenir en main trahit, comme l'épée).
+   Elles réutilisent le talkie-walkie de LEQG (mêmes sons, appuyer pour parler) sur des canaux verrouillés, ce sont des
+   objets du jeu (règles du point 2). Proposition à confirmer : la radio du village ne marche que **le jour** (la nuit,
+   le village dort), celle des loups **jour et nuit**. Comme toute radio, celui qui parle s'entend aussi autour de lui
+   (vocal de proximité) : un loup qui parle à sa radio près d'un villageois se fait entendre.
 
 ---
 
