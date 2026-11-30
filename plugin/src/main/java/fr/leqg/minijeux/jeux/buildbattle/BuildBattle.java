@@ -90,6 +90,26 @@ public final class BuildBattle implements TypeDeJeu {
         return plan(c, new GenerateurMaquette(c.maquette(), c));
     }
 
+    /** La carte (une maquette de 200 000 blocs et plus) se dessine hors du thread principal. */
+    @Override
+    public boolean dessinLong() {
+        return true;
+    }
+
+    @Override
+    public Object dessin(long graine, int joueurs) {
+        return CarteQG.pour(graine, joueurs);
+    }
+
+    /** Le plan d'après la carte déjà dessinée (les états de blocs sont lus ici, sur le thread principal). */
+    @Override
+    public PlanArene plan(long graine, int joueurs, Object dessin) {
+        if (dessin instanceof CarteQG.Carte c) {
+            return plan(c, new GenerateurMaquette(c.maquette(), c));
+        }
+        return plan(graine, joueurs);
+    }
+
     /** Le plan d'une carte : chaque joueur arrive au milieu de sa parcelle. */
     static PlanArene plan(CarteQG.Carte c, org.bukkit.generator.ChunkGenerator generateur) {
         List<PlanArene.Point> spawns = new ArrayList<>();

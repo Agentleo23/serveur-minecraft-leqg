@@ -273,9 +273,10 @@ tout en bas un filet (pas de vide, pas de lave : on ne se fait jamais mal).
 ### 🧱 Le Build Battle (2 à 6 joueurs)
 
 Un concours de construction entre potes, dans **« le QG dans les nuages »** : des îles flottantes autour de l'île du
-QG (la maison au toit lilas, le mât de la radio, le talkie-walkie géant et la grande enseigne **LEQG** qui s'allume au
-crépuscule), au-dessus d'une mer de nuages. Chacun a **son île** et, dessus, **sa parcelle** : un carré de 23 × 23
-blocs, bordé de blanc et de lilas, avec une lanterne à chaque coin.
+QG (la maison au toit lilas avec son balcon fleuri, le mât de la radio et sa parabole, notre talkie-walkie en géant
+qui affiche « QG » en vert, et la grande enseigne **LEQG** sur un ciel de nuit, comme l'icône du serveur), au-dessus
+d'une mer de nuages. Chacun a **son île** et, dessus, **sa parcelle** : un carré de 23 × 23 blocs, bordé de blanc et
+de lilas, avec une lanterne à chaque coin.
 - **Rejoindre** : au salon, boussole → Build Battle (ou `/qg rejoindre buildbattle`). Dès que vous êtes deux, la partie
   démarre après 30 secondes. Tu arrives au milieu de ta parcelle.
 - **Le thème** : trois thèmes sont tirés au sort (« Château », « Fusée », « Le QG »…) ; tu as trois papiers dans ta
@@ -298,7 +299,7 @@ blocs, bordé de blanc et de lilas, avec une lanterne à chaque coin.
   Tu peux changer d'avis tant que la parcelle est notée ; sans vote, c'est « Bien ». Devant ta propre construction,
   tu n'as rien à faire : « C'est ta construction ! ». Quand tout le monde a voté, on passe plus vite à la suivante.
 - **Les résultats** : au **podium devant le QG**, au coucher du soleil, avec des feux d'artifice. Les trois premiers
-  montent sur les marches (or, fer, cuivre), le classement s'affiche dans le chat avec les points de chacun, et les
+  montent sur les marches (or, blanc, cuivre), le classement s'affiche dans le chat avec les points de chacun, et les
   noms apparaissent enfin au-dessus des parcelles. À points égaux, même place (égalité). Ton bilan : « Ta
   construction : 21 points, 2e place sur 4. Tes notes : 2 « Superbe », 1 « Bien ». »
 - **Seul** (une partie lancée par l'admin pour s'entraîner) : tout pareil, et tu notes ta propre construction.

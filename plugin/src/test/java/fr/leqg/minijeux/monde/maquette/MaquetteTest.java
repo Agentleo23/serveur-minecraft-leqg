@@ -130,26 +130,38 @@ class MaquetteTest {
 
     @Test
     void policeLEQG() {
-        assertEquals(30, Police.largeur("LEQG"));
+        assertEquals(31, Police.largeur("LEQG"), "6 + 6 + 7 (le Q et sa queue) + 6, et trois espaces");
         assertEquals(6, Police.largeur("L"));
+        assertEquals(7, Police.largeur('Q'));
+        assertEquals(10, Police.lignes("LEQG"));
         assertTrue(Police.connait('q'));
         assertFalse(Police.connait('Z'));
+        int[] debut = {0, 8, 16, 25};
         int[] blocs = new int[4];
         int[] maxLigne = {0};
         Police.pourChaqueBloc("LEQG", (col, ligne, lettre) -> {
             blocs[lettre]++;
             maxLigne[0] = Math.max(maxLigne[0], ligne);
-            assertTrue(col >= lettre * 8 && col < lettre * 8 + 6, "colonne dans sa lettre");
+            int larg = lettre == 2 ? 7 : 6;
+            assertTrue(col >= debut[lettre] && col < debut[lettre] + larg, "colonne dans sa lettre");
         });
-        assertEquals(8, maxLigne[0], "la queue du Q descend sous la ligne de base");
+        assertEquals(9, maxLigne[0], "la queue du Q descend de deux lignes sous la ligne de base");
         for (int n : blocs) {
             assertTrue(n >= 20, "lettres grasses : " + n);
         }
         for (String[] g : Police.LETTRES.values()) {
             for (String l : g) {
-                assertEquals(Police.LARGEUR, l.length());
+                assertEquals(g[0].length(), l.length(), "toutes les lignes d'une lettre ont sa largeur");
+                assertTrue(l.length() <= Police.LARGEUR_MAX);
             }
         }
+        // la queue du Q : en biais, elle entame le bas à droite de la boucle et dépasse d'un bloc à droite
+        String[] q = Police.LETTRES.get('Q');
+        assertEquals(' ', q[3].charAt(6), "la boucle a 6 de large");
+        assertEquals('X', q[5].charAt(3), "la queue entre dans la boucle");
+        assertEquals('X', q[8].charAt(6), "elle dépasse à droite");
+        assertEquals('X', q[9].charAt(6));
+        assertEquals(' ', q[9].charAt(3), "en biais : pas sous la boucle à gauche");
     }
 
     @Test
@@ -188,5 +200,70 @@ class MaquetteTest {
             bord += m.vide(6, y, 0) ? 0 : 1;
         }
         assertTrue(centre > bord, centre + " > " + bord);
+    }
+
+    @Test
+    void ileAvecLevreEtSansFleursDeSpores() {
+        Maquette m = new Maquette();
+        Bruit b = new Bruit(7);
+        Ile.Forme f = Ile.ronde(b, 0.5, 0.5, 10, 1);
+        Ile.dessiner(m, b, f, -15, -15, 15, 15, 100, 20, 1.2, true);
+        int levre = 0;
+        int lianes = 0;
+        for (int x = -15; x <= 15; x++) {
+            for (int z = -15; z <= 15; z++) {
+                double d = f.dedans(x, z);
+                if (d >= 0 && d < 1) {
+                    levre++;
+                    assertEquals("minecraft:grass_block", m.id(x, 100, z));
+                    String dessous = m.id(x, 99, z);
+                    assertTrue(dessous == null || dessous.startsWith("minecraft:cave_vines"), "rien sous la lèvre : "
+                            + dessous);
+                    lianes += dessous == null ? 0 : 1;
+                }
+            }
+        }
+        assertTrue(levre > 30 && lianes > levre / 4, levre + " blocs de lèvre, " + lianes + " lianes");
+        assertEquals(0, m.compte().getOrDefault("minecraft:spore_blossom", 0));
+        // le carré arrondi : plein jusqu'à son demi-côté (même aux coins, arrondis), des lobes d'un seul côté
+        Ile.Forme a = Ile.arrondie(b, 0.5, 0.5, 17, 7, 1.5, 9, 1, 0);
+        for (int x = -16; x <= 16; x++) {
+            assertTrue(a.dedans(x, 0) >= 0 && a.dedans(0, x) >= 0);
+        }
+        assertTrue(a.dedans(-17, 0) >= 0 && a.dedans(-17, -8) >= 0, "le bord du carré");
+        assertTrue(a.dedans(-17, -17) < 0, "coin arrondi (côté sans lobe)");
+        double gauche = 0;
+        double droite = 0;
+        for (int z = -10; z <= 10; z++) {
+            for (int x = 16; x <= 30; x++) {
+                droite += a.dedans(x, z) >= 0 ? 1 : 0;
+                gauche += a.dedans(-x, z) >= 0 ? 1 : 0;
+            }
+        }
+        assertTrue(droite > gauche, "les lobes vont vers l'extérieur : " + droite + " > " + gauche);
+    }
+
+    @Test
+    void nuageEnBoules() {
+        Maquette m = new Maquette();
+        Nuage n = new Nuage().ajouter(new Nuage.Boule(0, 0, 60, 8, 6, 4.6))
+                .ajouter(new Nuage.Boule(7, 2, 60, 4, 4, 2.7));
+        int poses = n.poser(m, (x, z) -> x == 0 && z == 3);
+        assertTrue(poses > 150, poses + " blocs");
+        // fond plat, gris clair dessous (sauf au bord, mince), blanc au-dessus, de la neige pour arrondir le dessus
+        assertEquals("minecraft:light_gray_wool", m.id(0, 60, 0));
+        assertEquals("minecraft:white_wool", m.id(0, 63, 0));
+        assertTrue(m.vide(0, 59, 0), "fond plat");
+        assertTrue(m.vide(0, 60, 3) && m.vide(0, 61, 3), "colonne exclue");
+        int neige = m.compte().getOrDefault("minecraft:snow", 0);
+        assertTrue(neige > 20, neige + " couches de neige");
+        // plus haut au milieu qu'au bord
+        int milieu = 0;
+        int bord = 0;
+        for (int y = 60; y < 70; y++) {
+            milieu += m.vide(0, y, 0) ? 0 : 1;
+            bord += m.vide(6, y, 0) ? 0 : 1;
+        }
+        assertTrue(milieu > bord, milieu + " > " + bord);
     }
 }

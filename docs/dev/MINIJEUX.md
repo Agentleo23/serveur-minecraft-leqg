@@ -45,11 +45,15 @@ spécification suivie).
   créatures interdits, 20 entités au plus), menu « Ma parcelle » (sol, biome, heure), vote anonyme de « Bof » à
   « Légendaire » (sans vote : « Bien » ; jamais sa propre parcelle), résultats au podium au coucher du soleil, seul =
   entraînement. **La carte « le QG dans les nuages »**, demandée par le propriétaire (« une belle map dans le thème du
-  QG ») : îles flottantes autour de l'île du QG (maison au toit lilas, mât de la radio, talkie-walkie géant, enseigne
-  LEQG lumineuse sur un ciel de nuit comme l'icône), jardins suspendus, mer de nuages. Elle est dessinée par le code
-  avec de **vrais états de blocs** (`monde/maquette/` : `Maquette`, `GenerateurMaquette`, pièces réutilisables pour les
-  cartes des jeux suivants). Banc : `TESTING.md`, « Le Build Battle » (BB1 à BB5) ; vrai client vérifié (captures de
-  jour, au crépuscule et de nuit).
+  QG ») : îles flottantes autour de l'île du QG (maison au toit lilas avec pignon et balcon, mât de la radio et sa
+  parabole, le talkie-walkie des joueurs en géant, enseigne LEQG lumineuse sur un ciel de nuit comme l'icône, portée
+  par deux pylônes et une passerelle à projecteurs), jardins suspendus, mer de nuages en boules. Elle est dessinée par
+  le code avec de **vrais états de blocs** (`monde/maquette/` : `Maquette`, `GenerateurMaquette`, `Ile`, `Nuage`,
+  `Police`, pièces réutilisables pour les cartes des jeux suivants), **hors du thread principal** (`TypeDeJeu.dessin`).
+  Retouchée après une revue de direction artistique (29/11/2026 : Q lisible, rien devant les lettres, ciel calme,
+  îles organiques, nuages en boules, talkie fidèle au pack de ressources, parabole, pignon et balcon, podium, plus de
+  pas japonais, 6 fleurs de spores au plus). Banc : `TESTING.md`, « Le Build Battle » (BB1 à BB5) ; vrai client
+  vérifié (captures de jour, au crépuscule et de nuit).
 - Écarts avec `architecture.md` (choix faits en construisant) : le départ se téléporte au salon de façon
   **synchrone** (le salon est toujours chargé : tout le départ tient en un tick) ; le retour charge le chunk d'arrivée
   en arrière-plan puis fait tout le reste en un tick ; une recherche du point de retour sûr **à côté** (4 blocs autour,

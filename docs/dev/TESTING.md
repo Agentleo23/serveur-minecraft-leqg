@@ -902,12 +902,23 @@ Tests JUnit : `CarteQGTest` (une parcelle par joueur sur l'anneau de 6 ou 8, ré
 du sol des parcelles** jusqu'au plafond et la marge ; sol plein, île dessous ; bordure et lanternes ; sol plein à 5
 pas autour de chaque parcelle, pour plusieurs graines (voir l'eau ci-dessous) ; parcelles
 éloignées les unes des autres et du QG ; votants devant la parcelle, tournés vers elle, devant tourné vers le QG ;
-podium et public sur des blocs pleins avec de la place ; QG, mât, enseigne lisible des deux côtés, cerisiers, nuages ;
-chaque bloc existe ; carte dessinée en moins de 3 s, la même graine donne la même carte ; vitres reliées),
+podium et public sur des blocs pleins avec de la place (marches d'or, de béton blanc et de cuivre, plus de bloc de
+fer, 1, 2 et 3 points lumineux, deux lampadaires) ; QG (pignon, œil-de-bœuf, balcon, cheminée sans feu de camp),
+talkie (« QG » en pixels allumés, voyant vert), parabole creuse, enseigne lisible des deux côtés, cerisiers, nuages ;
+**rien ne passe devant les lettres** : depuis la place et le point des spectateurs, un rayon vers le centre et les
+quatre coins de chaque bloc des lettres ne touche aucun bloc, pour 1, 6 et 8 joueurs (la cheminée et sa fumée, le mât
+à son ancienne place ou le pignon trop haut le font échouer) ; le ciel de l'enseigne (12 étoiles au plus, aucune ni
+aucun nuage à moins d'un bloc d'une lettre, nuages en bas, ombre portée, queue du Q sous la ligne de base et à droite
+de la boucle) ; pylônes de chêne noir sur l'île, cinq projecteurs, deux poutres sur le toit ; 6 fleurs de spores au
+plus, toutes sous l'île du QG ; coins des îles des parcelles arrondis du côté du QG, lianes et mousse de la lèvre,
+nuages en boules (gris clair dessous, neige dessus), plus de pas japonais entre les îles ; chaque bloc existe ; carte
+dessinée en moins de 3 s, la même graine donne la même carte ; vitres reliées),
 `BuildBattleTest` (bornes et zone, retour doux au bord, points, changement d'avis, pas de note pour soi, « Bien » par
 défaut, votes d'un parti retirés, égalités 1-1-3, seul, thèmes tirés sans les récents, vote du thème et égalités,
 lecture de la liste, objets et créatures interdits — chaque œuf d'apparition connu —, règles, textes, menu),
-`MaquetteTest` (poser, lire, sections, barrières, vitres et murets reliés, blocs pleins, états, police, bruit, île),
+`MaquetteTest` (poser, lire, sections, barrières, vitres et murets reliés, blocs pleins, états, police — le Q en 7 de
+large, sa queue en biais —, bruit, île, île avec lèvre et sans fleur de spores, forme `arrondie` pleine jusqu'à son
+demi-côté et lobée d'un seul côté, nuage en boules à fond plat),
 `MondesEtReglagesTest` (`jeux.buildbattle` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
 modifié → remplacé par celui de la 2.3.0).
 
@@ -927,6 +938,16 @@ avec toutes tes affaires », mode survie, arène supprimée. La carte, regardée
 RCON : le jeu ne retient pas les spectateurs) de jour, au crépuscule et de nuit (`mjtest heure <joueur> <ticks>`) : vue
 aérienne, place, parcelle depuis le point des votants, îles et dessous.
 
+**Retouches de la carte** (revue du directeur artistique, 29/11/2026), regardées dans le vrai client (« fancy »,
+distance d'affichage 10) : depuis le public des résultats au crépuscule, « LEQG » se lit avec un vrai Q, rien ne
+passe devant les lettres (plus de fumée), l'ombre portée et les nuages festonnés comme sur l'icône ; le pignon et le
+balcon au-dessus de la porte ; le talkie affiche « QG » en vert lisible de loin ; la parabole se lit comme une
+parabole ; vue aérienne de jour et au crépuscule (îles des parcelles arrondies et lobées, lianes, nuages en boules) ;
+l'enseigne de nuit (passerelle, projecteurs, pylônes, poutres sur le toit) ; le dessous de l'île du QG ; une partie
+entière jusqu'au podium (« Entraînement terminé »). Journal : « carte dessinée en arrière-plan en … ms, arène créée en
+… ms ». Pour itérer vite sans serveur, un aperçu hors jeu : vider la maquette (`CarteQG.pour` puis
+`Maquette.pourChaque`) et la dessiner en vue isométrique ou de face (couleurs moyennes des textures du jeu).
+
 Pièges vus en construisant le Build Battle :
 - en 26.3, `time set` (même avec `execute in <arène>`) règle **l'horloge `minecraft:overworld`**, pas l'heure de
   l'arène : pour une capture au crépuscule, `mjtest heure <joueur> 12900` (heure propre au joueur) ; le jeu, lui,
@@ -945,7 +966,17 @@ Pièges vus en construisant le Build Battle :
 - `Material` et `EntityType` se lisent dans les tests sans serveur, mais pas `Biome` ni les registres : le menu garde
   la clé du biome (« cherry_grove ») et la lit dans le registre au clic ;
 - un client réel resté aux mini-jeux quand on l'arrête garde son coffre de survie en cours jusqu'à sa reconnexion :
-  le banc ne compte que les coffres de ses propres bots.
+  le banc ne compte que les coffres de ses propres bots ;
+- vu d'en bas (le public des résultats, les yeux à 1,6 bloc du sol), tout ce qui est entre la place et l'enseigne
+  « monte » sur elle : la fumée d'un feu de camp sur la cheminée traversait le Q (« LEOG »), le mât à x −14 cachait
+  le L depuis le point des spectateurs, la dalle sur le faîtage du pignon dépassait sur le bas du panneau. Le test
+  `rienNePasseDevantLesLettres` lance des rayons vers chaque bloc des lettres ;
+- sur l'écran du talkie, des lettres sombres sur un fond allumé se lisent à l'envers de loin (« 9r » au lieu de
+  « QG ») : ce sont les pixels allumés qui dessinent la forme, il faut donc allumer les lettres ;
+- `polished_andesite_wall` et `polished_blackstone_trapdoor` n'existent pas (le serveur les remplacerait) : le test
+  `tousLesBlocsExistent` les attrape ;
+- RCON ne reçoit les messages que pendant la commande : avec la carte dessinée en arrière-plan, « Partie … lancée »
+  arrive plus tard et ne se lit que dans le journal du serveur (les bancs attendent l'arène, pas ce message).
 
 ## Ce qu'on ne peut pas tester ici
 

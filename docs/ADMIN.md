@@ -712,9 +712,11 @@ terminé » et ton temps). Pour que tout le monde puisse s'entraîner seul : `jo
 ### Le Build Battle
 De 2 à 6 joueurs (réglable : `jeux.buildbattle` dans `minijeux.yml`). La carte, **« le QG dans les nuages »**, est
 dessinée par le plugin à chaque partie : l'île du QG au centre (la maison du QG au toit lilas, le mât de la radio rayé
-rouge et blanc, un talkie-walkie géant, l'enseigne **LEQG** en lettres lumineuses sur un ciel de nuit comme l'icône du
-serveur, la place et le podium), et autour, sur un anneau, une île par joueur avec sa **parcelle** de 23 × 23 blocs
-(30 de haut) ; les places libres de l'anneau sont des jardins suspendus. Le déroulement :
+rouge et blanc et sa parabole, le talkie-walkie des joueurs en géant, l'enseigne **LEQG** en lettres lumineuses sur un
+ciel de nuit comme l'icône du serveur, la place et le podium), et autour, sur un anneau, une île par joueur avec sa
+**parcelle** de 23 × 23 blocs (30 de haut) ; les places libres de l'anneau sont des jardins suspendus. La carte se
+dessine en arrière-plan au lancement (le journal dit « carte dessinée en arrière-plan en … ms ») : le serveur ne
+saccade pas. Le déroulement :
 1. **le thème** : trois thèmes tirés au sort, chacun vote avec les papiers de sa barre (12 secondes) ;
 2. **la construction** : chacun passe en **créatif** sur sa parcelle (5 minutes) ; l'étoile « Ma parcelle » change le
    sol, le biome et l'heure de la parcelle ;

@@ -82,7 +82,17 @@ public final class Partie implements Presence.Inscrite {
      * @return la partie (en préparation)
      */
     public static Partie lancer(Cadre cadre, TypeDeJeu type, List<Player> joueurs, long graine, java.nio.file.Path dossierLeqg) {
-        PlanArene plan = type.plan(graine, joueurs.size());
+        return lancer(cadre, type, joueurs, graine, dossierLeqg, null);
+    }
+
+    /**
+     * Lance une partie d'après le long dessin de sa carte, déjà fait en arrière-plan ({@link TypeDeJeu#dessin}).
+     *
+     * @param dessin le dessin (null : la carte est faite ici, sur le thread principal)
+     */
+    public static Partie lancer(Cadre cadre, TypeDeJeu type, List<Player> joueurs, long graine, java.nio.file.Path dossierLeqg,
+                                @org.jetbrains.annotations.Nullable Object dessin) {
+        PlanArene plan = dessin == null ? type.plan(graine, joueurs.size()) : type.plan(graine, joueurs.size(), dessin);
         World w = cadre.arenes().creer(type.id(), plan, type.regles(), graine, dossierLeqg, cadre.tempsDuMonde());
         String id = w.getKey().getKey().substring("partie_".length());
         Partie p = new Partie(cadre, id, type, graine, plan, w, System.currentTimeMillis());

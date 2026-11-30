@@ -6,20 +6,23 @@ import fr.leqg.minijeux.monde.maquette.Decor;
 import fr.leqg.minijeux.monde.maquette.Etats;
 import fr.leqg.minijeux.monde.maquette.Ile;
 import fr.leqg.minijeux.monde.maquette.Maquette;
+import fr.leqg.minijeux.monde.maquette.Nuage;
 import fr.leqg.minijeux.monde.maquette.Pinceau;
-import fr.leqg.minijeux.monde.maquette.Police;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * La carte du Build Battle, « le QG dans les nuages » (logique pure, testée) : au centre, une grande île avec le QG des
- * potes (une maison chaleureuse à colombages et au toit lilas, ses lanternes et ses bannières aux couleurs du QG), le
- * mât de la radio rayé rouge et blanc, l'enseigne « LEQG » en lettres lumineuses sur un ciel de nuit étoilé (comme
- * l'icône du serveur), le podium et la place où l'on se retrouve pour les résultats. Autour, sur un anneau, une île
- * par bâtisseur avec sa parcelle (un sol plat, bordé de blanc et de lilas, des lanternes aux coins) ; les places
- * libres de l'anneau sont des jardins suspendus (cerisiers, lilas, étang). Des pas japonais flottants relient le tout,
- * et une mer de nuages s'étend dessous. Au-dessus des parcelles : rien, pour que les constructions ressortent.
+ * potes ({@link BatimentQG} : une maison chaleureuse à colombages et au toit lilas, son pignon et son balcon fleuri),
+ * le mât de la radio rayé rouge et blanc et le talkie-walkie géant des joueurs ({@link RadioQG}), l'enseigne « LEQG »
+ * sur un ciel de nuit, comme l'icône du serveur, portée par deux pylônes ({@link EnseigneQG}), le podium et la place où
+ * l'on se retrouve pour les résultats. Autour, sur un anneau, une île par bâtisseur avec sa parcelle (un sol plat,
+ * bordé de blanc et de lilas, des lanternes aux coins) ; les places libres de l'anneau sont des jardins suspendus
+ * (cerisiers, lilas, étang). Une mer de nuages en boules s'étend dessous. Au-dessus des parcelles : rien, pour que les
+ * constructions ressortent.
  */
 public final class CarteQG {
 
@@ -39,14 +42,23 @@ public final class CarteQG {
     /** L'enseigne LEQG : plan des lettres de devant, bas et haut du panneau. */
     static final int ENSEIGNE_Z = -20;
     static final int ENSEIGNE_BAS = SOL + 20;
-    static final int ENSEIGNE_HAUT = SOL + 32;
+    static final int ENSEIGNE_HAUT = SOL + 35;
     /** Le mât de la radio. */
-    static final int MAT_X = -14;
+    static final int MAT_X = -17;
     static final int MAT_Z = -12;
     static final int MAT_HAUT = SOL + 42;
-    /** Le talkie-walkie géant (la radio du QG), de l'autre côté de la place. */
-    static final int TALKIE_X = 15;
-    static final int TALKIE_Z = -9;
+    /**
+     * Le talkie-walkie géant (la radio du QG), de l'autre côté de la place, assez loin du QG pour ne pas le cacher et,
+     * vu de la place, à droite de l'enseigne.
+     */
+    static final int TALKIE_X = 16;
+    static final int TALKIE_Z = -6;
+    /** Les fleurs de spores (leurs particules coûtent cher aux petits PC) : quelques-unes, sous l'île du QG seulement. */
+    static final int SPORES = 6;
+    /** Le podium : les trois marches (x de début, hauteur), de 5 blocs de large, de z = -2 à 0. */
+    static final int[][] MARCHES = {{-2, 3}, {-7, 2}, {3, 1}};
+    static final int PODIUM_Z1 = -2;
+    static final int PODIUM_Z2 = 0;
 
     /** Demi-côté de la bordure du monde : plus loin que la distance d'affichage maximale (32 chunks). */
     static final int BORDURE_DEMI = 600;
@@ -141,16 +153,13 @@ public final class CarteQG {
                 Parcelle pc = new Parcelle(i, c[0] - TAILLE / 2, c[1] - TAILLE / 2, TAILLE, SOL, SOL + HAUTEUR,
                         devant(c[0], c[1]));
                 parcelles.add(pc);
-                ileParcelle(pc);
+                ileParcelle(pc, c);
             } else {
                 jardins.add(i);
                 jardin(i, c[0], c[1]);
             }
         }
         ileDuQG();
-        for (int i = 0; i < n; i++) {
-            pasJaponais(centre(i, n));
-        }
         nuages(r);
         m.relier();
         // la bordure du monde, bien au-delà de ce qu'on voit (sinon son mur bleuté se voit depuis les parcelles) ; les
@@ -158,12 +167,12 @@ public final class CarteQG {
         double demi = BORDURE_DEMI;
         double carteDemi = r + TAILLE / 2.0 + Parcelle.MARGE_VOTE + 4;
         PlanArene.Point publicPt = new PlanArene.Point(0.5, SOL + 1, 11.5, 180f, -18f);
-        List<PlanArene.Point> podium = List.of(
-                new PlanArene.Point(0.5, SOL + 4, -0.5, 0f, 0f),
-                new PlanArene.Point(-2.5, SOL + 3, -0.5, 0f, 0f),
-                new PlanArene.Point(3.5, SOL + 2, -0.5, 0f, 0f));
+        List<PlanArene.Point> podium = new ArrayList<>();
+        for (int[] mq : MARCHES) {
+            podium.add(new PlanArene.Point(mq[0] + 2.5, SOL + mq[1] + 1, -0.5, 0f, 0f));
+        }
         PlanArene.Point spectateurs = new PlanArene.Point(0.5, SOL + 9, 17.5, 180f, 18f);
-        return new Carte(m, parcelles, jardins, publicPt, podium, spectateurs, 2 * demi,
+        return new Carte(m, parcelles, jardins, publicPt, List.copyOf(podium), spectateurs, 2 * demi,
                 ((int) Math.ceil(carteDemi) >> 4) + 1, SOL - 40, List.copyOf(bannieres), n, r);
     }
 
@@ -177,8 +186,11 @@ public final class CarteQG {
     static final String SOL_PARCELLE = "grass_block[snowy=false]";
     /** Le rebord d'herbe plein autour de la bordure (en blocs, au moins). */
     static final int REBORD = 3;
+    /** Rayon des coins arrondis de l'île d'une parcelle, et ses grands lobes (vers l'extérieur de l'anneau). */
+    static final double COIN = 7;
+    static final double LOBES = 9;
 
-    private void ileParcelle(Parcelle pc) {
+    private void ileParcelle(Parcelle pc, int[] c) {
         int x1 = pc.minX() - 2;
         int z1 = pc.minZ() - 2;
         int x2 = pc.maxX() + 2;
@@ -198,12 +210,15 @@ public final class CarteQG {
             p.colonne(q[0], q[1], SOL + 1, SOL + 2, Etats.axe("purpur_pillar", 'y'));
             m.poser(q[0], SOL + 3, q[1], Etats.lanterne("lantern", false));
         }
-        // un rebord d'herbe d'au moins REBORD blocs autour de la bordure : l'eau posée au bord de la parcelle cherche
-        // une pente à 4 blocs au plus ; si le vide était si près, elle ne coulerait que vers lui (et le jeu l'arrête
-        // au bord), au lieu de s'étaler dans la parcelle
-        Ile.Forme forme = Ile.carree(b, x1, z1, x2, z2, REBORD, 3.2);
-        int e = REBORD + 5;
-        Ile.dessiner(m, b, forme, x1 - e, z1 - e, x2 + e, z2 + e, SOL, 21, 1.05);
+        // l'île : un carré aux coins bien arrondis, toujours plein jusqu'à REBORD blocs au-delà de la bordure (l'eau
+        // posée au bord de la parcelle cherche une pente à 4 blocs au plus ; si le vide était si près, elle ne
+        // coulerait que vers lui, et le jeu l'arrête au bord, au lieu de s'étaler dans la parcelle), et de grands
+        // lobes vers l'extérieur de l'anneau (jamais vers le QG ni vers les voisins)
+        double demi = TAILLE / 2.0 + 2 + REBORD + 0.5;
+        double d = Math.hypot(c[0], c[1]);
+        Ile.Forme forme = Ile.arrondie(b, pc.centreX(), pc.centreZ(), demi, COIN, 1.5, LOBES, c[0] / d, c[1] / d);
+        int e = (int) Math.ceil(demi + LOBES + 2 - TAILLE / 2.0 - 2);
+        Ile.dessiner(m, b, forme, x1 - e, z1 - e, x2 + e, z2 + e, SOL, 26, 1.3, true);
         // le rebord d'herbe : des fleurs basses (rien de haut près de la parcelle)
         for (int x = x1 - e; x <= x2 + e; x++) {
             for (int z = z1 - e; z <= z2 + e; z++) {
@@ -223,7 +238,7 @@ public final class CarteQG {
         double rayon = 11.5 + b.hasard(i, 5, 9) * 2;
         Ile.Forme forme = Ile.ronde(b, cx + 0.5, cz + 0.5, rayon, 2.2);
         int e = (int) rayon + 4;
-        Ile.dessiner(m, b, forme, cx - e, cz - e, cx + e, cz + e, SOL, 17, 1.0);
+        Ile.dessiner(m, b, forme, cx - e, cz - e, cx + e, cz + e, SOL, 22, 1.2, true);
         // un étang
         int ex = cx + (int) Math.round((b.hasard(i, 1, 2) - 0.5) * 6);
         int ez = cz + (int) Math.round((b.hasard(i, 3, 4) - 0.5) * 6);
@@ -238,6 +253,7 @@ public final class CarteQG {
                     }
                 } else if (d <= 3.3 && m.est(ex + dx, SOL, ez + dz, "grass_block")) {
                     m.poser(ex + dx, SOL, ez + dz, b.hasard(dx, i, dz) < 0.5 ? "moss_block" : "mossy_cobblestone");
+                    m.effacer(ex + dx, SOL + 1, ez + dz);
                 }
             }
         }
@@ -275,18 +291,23 @@ public final class CarteQG {
     private void ileDuQG() {
         // la place (dallée) avant l'île, que l'île garde
         place();
-        Ile.Forme forme = Ile.ronde(b, 0.5, QG_CENTRE_Z, RAYON_QG, 2.5);
+        EnseigneQG enseigne = new EnseigneQG(m, p, b, bannieres);
+        // l'île ronde, et deux avancées à l'arrière sous les pylônes de l'enseigne
+        int xg = enseigne.x0 + enseigne.uMin - 1;
+        int xd = enseigne.x0 + enseigne.uMax + 1;
+        Ile.Forme forme = Ile.union(Ile.ronde(b, 0.5, QG_CENTRE_Z, RAYON_QG, 2.5),
+                Ile.ronde(b, xg + 0.5, ENSEIGNE_Z - 1.5, 6.5, 1.0), Ile.ronde(b, xd + 0.5, ENSEIGNE_Z - 1.5, 6.5, 1.0));
         int e = RAYON_QG + 5;
         int cz = (int) Math.floor(QG_CENTRE_Z);
-        Ile.dessiner(m, b, forme, -e, cz - e, e, cz + e, SOL, 27, 0.95);
+        Ile.dessiner(m, b, forme, -e, cz - e, e, cz + e, SOL, 28, 1.0, true);
         chemins();
-        batiment();
-        mat();
-        talkie();
-        enseigne();
+        new BatimentQG(m, p, b, bannieres).dessiner();
+        new RadioQG(m, p).dessiner();
+        enseigne.dessiner();
         podium();
         decorsDuQG();
         lanternesSousLIle(0.5, QG_CENTRE_Z, RAYON_QG - 3, 14);
+        spores();
     }
 
     /** Des lanternes qui pendent sous le bord d'une île, au bout de chaînes. */
@@ -295,10 +316,7 @@ public final class CarteQG {
             double a = Math.PI * 2 * k / nombre + 0.2;
             int x = (int) Math.floor(cx + Math.cos(a) * rayon);
             int z = (int) Math.floor(cz + Math.sin(a) * rayon);
-            int y = SOL - 1;
-            while (y > SOL - 40 && !m.vide(x, y, z)) {
-                y--;
-            }
+            int y = dessousDeLIle(x, z);
             if (y <= SOL - 40 || y >= SOL - 1) {
                 continue;
             }
@@ -310,54 +328,29 @@ public final class CarteQG {
         }
     }
 
-    /** Un talkie-walkie géant, la radio des potes du QG : boîtier sombre, écran bleu ciel lumineux, antenne. */
-    private void talkie() {
-        int x0 = TALKIE_X;
-        int z0 = TALKIE_Z;
-        int y0 = SOL + 1;
-        p.boite(x0 - 3, y0, z0 - 2, x0 + 3, y0, z0 + 2, "polished_deepslate");
-        p.boite(x0 - 4, SOL, z0 - 3, x0 + 4, SOL, z0 + 3, "polished_andesite");
-        int yb = y0 + 1;
-        int yh = y0 + 10;
-        p.boite(x0 - 2, yb, z0 - 1, x0 + 2, yh, z0 + 1, "gray_concrete");
-        for (int[] c : new int[][]{{-2, -1}, {-2, 1}, {2, -1}, {2, 1}}) {
-            p.colonne(x0 + c[0], z0 + c[1], yb, yh, "polished_blackstone");
+    /** Le premier bloc vide sous la roche d'une île, dans cette colonne (SOL - 40 s'il n'y a pas d'île). */
+    private int dessousDeLIle(int x, int z) {
+        int y = SOL - 1;
+        while (y > SOL - 40 && !m.vide(x, y, z)) {
+            y--;
         }
-        // dessus arrondi
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                boolean coin = Math.abs(dx) == 2 && dz != 0;
-                if (!coin) {
-                    m.poser(x0 + dx, yh + 1, z0 + dz, Etats.dalle("polished_blackstone_slab", "bottom"));
-                }
+        return y;
+    }
+
+    /** Quelques fleurs de spores sous l'île du QG, près du milieu (pas plus de {@link #SPORES}). */
+    private void spores() {
+        int n = 0;
+        for (int k = 0; k < 12 && n < SPORES; k++) {
+            double a = Math.PI * 2 * k / 12 + 0.5;
+            double rr = 4 + (k % 3) * 3;
+            int x = (int) Math.floor(0.5 + Math.cos(a) * rr);
+            int z = (int) Math.floor(QG_CENTRE_Z + Math.sin(a) * rr);
+            int y = dessousDeLIle(x, z);
+            if (y > SOL - 40 && y < SOL - 1 && m.vide(x, y, z)) {
+                m.poser(x, y, z, "spore_blossom");
+                n++;
             }
         }
-        // l'écran, lumineux (verre bleu ciel devant une lanterne de mer), avec son cadre
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int y = yh - 3; y <= yh - 1; y++) {
-                m.poser(x0 + dx, y, z0 + 1, "light_blue_stained_glass");
-                m.poser(x0 + dx, y, z0, "sea_lantern");
-            }
-        }
-        // le haut-parleur : des fentes sombres
-        for (int y = yb + 1; y <= yb + 5; y += 2) {
-            for (int dx = -1; dx <= 1; dx++) {
-                m.poser(x0 + dx, y, z0 + 1, "black_concrete");
-            }
-        }
-        // les boutons : un rouge sur le côté (pour parler), deux petits sous l'écran, une diode
-        m.poser(x0 - 3, yh - 4, z0, "red_concrete");
-        m.poser(x0 - 3, yh - 5, z0, "red_concrete");
-        m.poser(x0 - 1, yh - 5, z0 + 2, "polished_blackstone_button[face=wall,facing=south,powered=false]");
-        m.poser(x0 + 1, yh - 5, z0 + 2, "polished_blackstone_button[face=wall,facing=south,powered=false]");
-        m.poser(x0, yh, z0 + 2, "redstone_wall_torch[facing=south,lit=true]");
-        // l'antenne et la molette
-        p.colonne(x0 - 1, z0, yh + 1, yh + 7, "polished_blackstone_wall");
-        m.poser(x0 - 1, yh + 8, z0, Etats.tige("end_rod", "up"));
-        m.poser(x0 + 1, yh + 1, z0, "polished_blackstone_wall");
-        m.poser(x0 + 1, yh + 2, z0, Etats.dalle("polished_blackstone_slab", "bottom"));
-        // une lumière douce devant l'écran la nuit
-        m.poserSiVide(x0, y0 + 4, z0 + 3, "light[level=10,waterlogged=false]");
     }
 
     /** La place devant le QG : un grand cercle dallé de pierre polie, une rose des vents aux couleurs du QG. */
@@ -404,384 +397,59 @@ public final class CarteQG {
         }
     }
 
-    /** Le QG : une maison à colombages de deux étages, toit lilas, fenêtres bleu ciel, lanternes et bannières. */
-    private void batiment() {
-        int xa = -QG_DEMI;
-        int xb = QG_DEMI;
-        int zf = QG_DEVANT;
-        int zb = QG_FOND;
-        String poteau = Etats.axe("stripped_dark_oak_log", 'y');
-        String mur = "calcite";
-        // sol et plafond
-        p.boite(xa, SOL, zb, xb, SOL, zf, "spruce_planks");
-        p.boite(xa, SOL + 5, zb, xb, SOL + 5, zf, "spruce_planks");
-        // socle en pierre
-        for (int x = xa; x <= xb; x++) {
-            for (int z = zb; z <= zf; z++) {
-                if (x == xa || x == xb || z == zb || z == zf) {
-                    m.poser(x, SOL + 1, z, b.hasard(x, 3, z) < 0.3 ? "mossy_stone_bricks" : "stone_bricks");
-                }
-            }
-        }
-        // murs des deux étages
-        p.murs(xa, SOL + 2, zb, xb, SOL + 4, zf, mur);
-        p.murs(xa, SOL + 6, zb, xb, SOL + 8, zf, mur);
-        // poutres : plancher de l'étage et haut des murs
-        for (int y : new int[]{SOL + 5, SOL + 9}) {
-            for (int x = xa; x <= xb; x++) {
-                m.poser(x, y, zf, Etats.axe("stripped_dark_oak_log", 'x'));
-                m.poser(x, y, zb, Etats.axe("stripped_dark_oak_log", 'x'));
-            }
-            for (int z = zb; z <= zf; z++) {
-                m.poser(xa, y, z, Etats.axe("stripped_dark_oak_log", 'z'));
-                m.poser(xb, y, z, Etats.axe("stripped_dark_oak_log", 'z'));
-            }
-        }
-        // poteaux
-        for (int x : new int[]{xa, -4, 4, xb}) {
-            p.colonne(x, zf, SOL + 1, SOL + 8, poteau);
-            p.colonne(x, zb, SOL + 1, SOL + 8, poteau);
-        }
-        for (int z : new int[]{zf, -12, zb}) {
-            p.colonne(xa, z, SOL + 1, SOL + 8, poteau);
-            p.colonne(xb, z, SOL + 1, SOL + 8, poteau);
-        }
-        // fenêtres (vitres bleu ciel reliées plus tard)
-        String vitre = "light_blue_stained_glass_pane";
-        for (int y : new int[]{SOL + 2, SOL + 6}) {
-            for (int x : new int[]{-6, -5, -2, -1, 1, 2, 5, 6}) {
-                if (y == SOL + 2 && Math.abs(x) <= 2) {
-                    continue; // l'entrée, en bas
-                }
-                p.colonne(x, zf, y, y + 1, vitre);
-            }
-            for (int x : new int[]{-6, -5, -2, -1, 0, 1, 2, 5, 6}) {
-                p.colonne(x, zb, y, y + 1, vitre);
-            }
-            for (int z : new int[]{-10, -9, -15, -14}) {
-                p.colonne(xa, z, y, y + 1, vitre);
-                p.colonne(xb, z, y, y + 1, vitre);
-            }
-        }
-        // entrée : porte double, vitres de part et d'autre
-        m.poser(-1, SOL + 1, zf, Etats.porte("dark_oak_door", "north", false, false, false));
-        m.poser(-1, SOL + 2, zf, Etats.porte("dark_oak_door", "north", true, false, false));
-        m.poser(0, SOL + 1, zf, Etats.porte("dark_oak_door", "north", false, true, false));
-        m.poser(0, SOL + 2, zf, Etats.porte("dark_oak_door", "north", true, true, false));
-        m.poser(1, SOL + 1, zf, poteau);
-        m.poser(1, SOL + 2, zf, poteau);
-        m.poser(-2, SOL + 1, zf, poteau);
-        m.poser(-2, SOL + 2, zf, poteau);
-        p.boite(-2, SOL + 3, zf, 1, SOL + 3, zf, Etats.axe("stripped_dark_oak_log", 'x'));
-        p.boite(-2, SOL + 4, zf, 1, SOL + 4, zf, vitre);
-        // auvent au-dessus de la porte, deux lanternes
-        p.boite(-3, SOL + 4, zf + 1, 2, SOL + 4, zf + 2, Etats.dalle("dark_oak_slab", "top"));
-        m.poser(-3, SOL + 1, zf + 2, "dark_oak_fence");
-        m.poser(-3, SOL + 2, zf + 2, "dark_oak_fence");
-        m.poser(-3, SOL + 3, zf + 2, "dark_oak_fence");
-        m.poser(2, SOL + 1, zf + 2, "dark_oak_fence");
-        m.poser(2, SOL + 2, zf + 2, "dark_oak_fence");
-        m.poser(2, SOL + 3, zf + 2, "dark_oak_fence");
-        m.poser(-2, SOL + 3, zf + 1, Etats.lanterne("lantern", true));
-        m.poser(1, SOL + 3, zf + 1, Etats.lanterne("lantern", true));
-        // jardinières sous les fenêtres de devant, aux deux étages
-        for (int x : new int[]{-6, -5, 5, 6}) {
-            m.poser(x, SOL + 1, zf + 1, Etats.trappe("spruce_trapdoor", "south", true, false));
-            m.poser(x, SOL + 2, zf + 1, (x % 2 == 0) ? "potted_blue_orchid" : "potted_allium");
-            m.poser(x, SOL + 5, zf + 1, Etats.trappe("spruce_trapdoor", "south", true, false));
-            m.poser(x, SOL + 6, zf + 1, (x % 2 == 0) ? "potted_allium" : "potted_azure_bluet");
-        }
-        // des lanternes sous les débords du toit, aux quatre coins
-        for (int x : new int[]{xa - 1, xb + 1}) {
-            m.poser(x, SOL + 8, zf + 1, Etats.lanterne("lantern", true));
-            m.poser(x, SOL + 8, zb - 1, Etats.lanterne("lantern", true));
-        }
-        // bannières de la façade (motifs posés une fois l'arène chargée)
-        for (int x : new int[]{-3, 3}) {
-            m.poser(x, SOL + 7, zf + 1, Etats.banniereMurale("light_blue", "south"));
-            bannieres.add(new Banniere(x, SOL + 7, zf + 1, motifsQG()));
-        }
-        toit(xa, xb, zf, zb);
-        cheminee(4, -14);
-        interieur(xa, xb, zf, zb);
-    }
-
     /** Les motifs des bannières du QG : un dégradé bleu ciel → lilas, comme le logo, et un rond blanc. */
     static List<String[]> motifsQG() {
         return List.of(new String[]{"magenta", "gradient"}, new String[]{"white", "circle"},
                 new String[]{"light_blue", "border"});
     }
 
-    /** Toit à deux pans, en purpur (lilas), pignons en bois sombre avec un œil-de-bœuf bleu ciel. */
-    private void toit(int xa, int xb, int zf, int zb) {
-        int y0 = SOL + 10;
-        int etages = (zf - zb) / 2 + 1; // 6
-        for (int i = 0; i < etages; i++) {
-            for (int x = xa - 1; x <= xb + 1; x++) {
-                m.poser(x, y0 + i, zf + 1 - i, Etats.escalier("purpur_stairs", "north", false));
-                m.poser(x, y0 + i, zb - 1 + i, Etats.escalier("purpur_stairs", "south", false));
-            }
-        }
-        int zr = (zf + zb) / 2;
-        for (int x = xa - 1; x <= xb + 1; x++) {
-            m.poser(x, y0 + etages - 1, zr, "purpur_block");
-            m.poser(x, y0 + etages, zr, Etats.dalle("purpur_slab", "bottom"));
-        }
-        // sous-faces des débords : des escaliers renversés en bois sombre
-        for (int x = xa - 1; x <= xb + 1; x++) {
-            m.poserSiVide(x, y0 - 1, zf + 1, Etats.escalier("dark_oak_stairs", "south", true));
-            m.poserSiVide(x, y0 - 1, zb - 1, Etats.escalier("dark_oak_stairs", "north", true));
-        }
-        // pignons
-        for (int i = 0; i < etages; i++) {
-            int y = y0 + i;
-            for (int z = zb + i; z <= zf - i; z++) {
-                for (int x : new int[]{xa, xb}) {
-                    m.poser(x, y, z, "dark_oak_planks");
-                }
-            }
-        }
-        for (int x : new int[]{xa, xb}) {
-            for (int[] q : new int[][]{{zr, y0 + 2}, {zr - 1, y0 + 2}, {zr + 1, y0 + 2}, {zr, y0 + 1}, {zr, y0 + 3}}) {
-                m.poser(x, q[1], q[0], "light_blue_stained_glass");
-            }
-        }
-        // l'intérieur du toit (combles) : vide, sauf une lumière
-        m.poser(0, y0 + 2, zr, "light[level=12,waterlogged=false]");
-    }
-
-    private void cheminee(int x, int z) {
-        p.colonne(x, z, SOL + 1, SOL + 18, "bricks");
-        m.poser(x, SOL + 19, z, Etats.feuDeCamp(true, "north"));
-    }
-
-    /** Un peu de vie derrière les fenêtres : lumières chaudes, bibliothèques, la table de la radio. */
-    private void interieur(int xa, int xb, int zf, int zb) {
-        for (int x = xa + 1; x <= xb - 1; x++) {
-            for (int z = zb + 1; z <= zf - 1; z++) {
-                if (b.hasard(x, 1, z) < 0.5 && Math.abs(x) < 5 && z > zb + 2 && z < zf - 2) {
-                    m.poser(x, SOL + 1, z, "light_blue_carpet");
-                }
-            }
-        }
-        for (int x = xa + 1; x <= xb - 1; x++) {
-            if (Math.abs(x) > 2) {
-                m.poser(x, SOL + 1, zb + 1, "bookshelf");
-                m.poser(x, SOL + 2, zb + 1, x % 2 == 0 ? "bookshelf" : "chiseled_bookshelf");
-            }
-        }
-        // la table de la radio : tonneaux et un pupitre
-        m.poser(-5, SOL + 1, -9, Etats.tourne("barrel", "up"));
-        m.poser(-5, SOL + 1, -10, "note_block");
-        m.poser(-5, SOL + 2, -9, "lantern[hanging=false,waterlogged=false]");
-        m.poser(5, SOL + 1, -9, "crafting_table");
-        m.poser(5, SOL + 1, -10, Etats.tourne("barrel", "up"));
-        for (int[] q : new int[][]{{-3, -10}, {3, -10}, {-3, -14}, {3, -14}, {0, -12}}) {
-            m.poser(q[0], SOL + 4, q[1], Etats.lanterne("lantern", true));
-            m.poser(q[0], SOL + 8, q[1], Etats.lanterne("lantern", true));
-        }
-        // une lumière franche dans chaque pièce : les fenêtres s'allument au crépuscule
-        for (int[] q : new int[][]{{-5, -9}, {5, -9}, {-5, -15}, {5, -15}, {0, -9}, {0, -15}}) {
-            m.poserSiVide(q[0], SOL + 3, q[1], "light[level=15,waterlogged=false]");
-            m.poserSiVide(q[0], SOL + 7, q[1], "light[level=15,waterlogged=false]");
-        }
-        // à l'étage : un lit, un bureau, des fleurs
-        m.poser(-5, SOL + 6, -14, "light_blue_bed[facing=north,occupied=false,part=head]");
-        m.poser(-5, SOL + 6, -13, "light_blue_bed[facing=north,occupied=false,part=foot]");
-        m.poser(5, SOL + 6, -15, "bookshelf");
-        m.poser(4, SOL + 6, -15, "bookshelf");
-        m.poser(5, SOL + 6, -9, "potted_cherry_sapling");
-    }
-
-    // ════════════════════════════════════════════════════════════
-    //  Le mât de la radio
-    // ════════════════════════════════════════════════════════════
-
-    /** Un mât en treillis rayé rouge et blanc (comme les antennes de radio), une parabole, un feu au sommet. */
-    private void mat() {
-        int x0 = MAT_X;
-        int z0 = MAT_Z;
-        // socle
-        p.boite(x0 - 2, SOL, z0 - 2, x0 + 2, SOL, z0 + 2, "polished_andesite");
-        p.boite(x0 - 1, SOL + 1, z0 - 1, x0 + 1, SOL + 1, z0 + 1, "polished_andesite");
-        int haut = MAT_HAUT - 8;
-        for (int y = SOL + 2; y <= haut; y++) {
-            boolean rouge = ((y - SOL - 2) / 4) % 2 == 0;
-            String coin = rouge ? "red_nether_brick_wall" : "diorite_wall";
-            for (int[] c : new int[][]{{-1, -1}, {-1, 1}, {1, -1}, {1, 1}}) {
-                m.poser(x0 + c[0], y, z0 + c[1], coin);
-            }
-            // entretoises tous les 4 blocs
-            if ((y - SOL - 2) % 4 == 3) {
-                for (int[] c : new int[][]{{0, -1}, {0, 1}, {-1, 0}, {1, 0}}) {
-                    m.poser(x0 + c[0], y, z0 + c[1], "iron_bars");
-                }
-            }
-        }
-        // plateforme, puis l'antenne (barres de l'End, lumineuses) et le feu
-        p.boite(x0 - 1, haut + 1, z0 - 1, x0 + 1, haut + 1, z0 + 1, Etats.dalle("polished_andesite_slab", "bottom"));
-        m.poser(x0, haut + 1, z0, "polished_andesite");
-        for (int y = haut + 2; y <= MAT_HAUT - 2; y++) {
-            m.poser(x0, y, z0, ((y - haut) % 3 == 0) ? "red_nether_brick_wall" : "diorite_wall");
-        }
-        m.poser(x0, MAT_HAUT - 1, z0, "redstone_lamp[lit=true]");
-        m.poser(x0, MAT_HAUT, z0, Etats.tige("waxed_lightning_rod", "up"));
-        for (String f : new String[]{"north", "south", "east", "west"}) {
-            m.poser(x0 + Etats.dx(f), haut + 2, z0 + Etats.dz(f), Etats.tige("end_rod", f));
-        }
-        // la parabole, tournée vers la place
-        int py = SOL + 22;
-        int pz = z0 + 3;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                if (Math.abs(dx) + Math.abs(dy) < 2) {
-                    m.poser(x0 + dx, py + dy, pz, "smooth_quartz");
-                } else {
-                    m.poser(x0 + dx, py + dy, pz, Etats.dalle("smooth_quartz_slab", "bottom"));
-                }
-            }
-        }
-        m.poser(x0, py, pz - 1, "iron_bars");
-        m.poser(x0, py, pz - 2, "iron_bars");
-        m.poser(x0, py, pz + 1, Etats.tige("end_rod", "south"));
-    }
-
-    // ════════════════════════════════════════════════════════════
-    //  L'enseigne LEQG
-    // ════════════════════════════════════════════════════════════
-
-    /**
-     * L'enseigne : « LEQG » en lettres lumineuses (lanternes de mer derrière du verre teinté, du bleu ciel au lilas,
-     * comme le dégradé du logo) sur un ciel de nuit étoilé qui s'éclaircit vers des nuages, comme l'icône du serveur.
-     * Lisible des deux côtés : derrière, les lettres sont tracées à l'envers pour se lire de l'autre côté.
-     */
-    private void enseigne() {
-        String mot = "LEQG";
-        int larg = Police.largeur(mot);
-        int x0 = -larg / 2; // première colonne (à gauche pour qui regarde vers le nord)
-        int xa = x0 - 2;
-        int xb = x0 + larg + 1;
-        int yHautLettres = ENSEIGNE_HAUT - 2;
-        int z = ENSEIGNE_Z;
-        // le panneau : trois épaisseurs (ciel devant, cœur sombre, ciel derrière)
-        for (int x = xa; x <= xb; x++) {
-            for (int y = ENSEIGNE_BAS; y <= ENSEIGNE_HAUT; y++) {
-                m.poser(x, y, z - 1, ciel(x, y));
-                m.poser(x, y, z - 2, "black_concrete");
-                m.poser(x, y, z - 3, ciel(-x, y));
-            }
-        }
-        // cadre en bois sombre et deux grands poteaux
-        for (int x = xa - 1; x <= xb + 1; x++) {
-            for (int dz = 1; dz <= 3; dz++) {
-                m.poser(x, ENSEIGNE_BAS - 1, z - dz, Etats.axe("stripped_dark_oak_log", 'x'));
-                m.poser(x, ENSEIGNE_HAUT + 1, z - dz, Etats.axe("stripped_dark_oak_log", 'x'));
-            }
-        }
-        for (int y = ENSEIGNE_BAS - 1; y <= ENSEIGNE_HAUT + 1; y++) {
-            for (int dz = 1; dz <= 3; dz++) {
-                m.poser(xa - 1, y, z - dz, Etats.axe("stripped_dark_oak_log", 'y'));
-                m.poser(xb + 1, y, z - dz, Etats.axe("stripped_dark_oak_log", 'y'));
-            }
-        }
-        for (int x : new int[]{xa - 1, xb + 1}) {
-            p.colonne(x, z - 2, SOL + 1, ENSEIGNE_BAS - 2, Etats.axe("stripped_dark_oak_log", 'y'));
-            m.poser(x, SOL + 1, z - 1, Etats.escalier("dark_oak_stairs", "north", false));
-            m.poser(x, SOL + 1, z - 3, Etats.escalier("dark_oak_stairs", "south", false));
-            m.poser(x, ENSEIGNE_HAUT + 2, z - 2, Etats.lanterne("lantern", false));
-        }
-        // les lettres : devant (lisibles du sud) et derrière (lisibles du nord)
-        Police.pourChaqueBloc(mot, (col, ligne, lettre) -> {
-            int y = yHautLettres - ligne;
-            String verre = degrade(col, larg, y);
-            m.poser(x0 + col, y, z - 1, "sea_lantern");
-            m.poser(x0 + col, y, z, verre);
-            int xd = x0 + larg - 1 - col; // derrière : à l'envers
-            m.poser(xd, y, z - 3, "sea_lantern");
-            m.poser(xd, y, z - 4, verre);
-        });
-    }
-
-    /** Le verre d'une colonne des lettres : du bleu ciel (L) au lilas (G). */
-    static String degrade(int col, int largeur, int y) {
-        double t = (double) col / Math.max(1, largeur - 1);
-        boolean pair = ((col + y) & 1) == 0;
-        String c;
-        if (t < 0.34) {
-            c = "light_blue";
-        } else if (t < 0.52) {
-            c = pair ? "light_blue" : "purple";
-        } else if (t < 0.8) {
-            c = "purple";
-        } else {
-            c = pair ? "purple" : "magenta";
-        }
-        return c + "_stained_glass";
-    }
-
-    /**
-     * Le ciel de nuit du panneau, comme l'icône du serveur : nuit profonde en haut (obsidienne), bleu-violet du
-     * crépuscule, lavande, des nuages en bas, quelques étoiles. Les passages d'une couleur à l'autre sont tramés
-     * régulièrement (pas de bruit au hasard).
-     */
-    private String ciel(int x, int y) {
-        int ligne = y - ENSEIGNE_BAS; // 0 en bas
-        int h = ENSEIGNE_HAUT - ENSEIGNE_BAS;
-        double t = (double) ligne / h; // 0 en bas, 1 en haut
-        double s = b.hasard(x, y, 41);
-        if (t > 0.42 && s < 0.05) {
-            return s < 0.012 ? "sea_lantern" : "white_concrete";
-        }
-        if (ligne <= 1) {
-            double n = b.lisse(x * 1.0, y * 3.0, 2.5);
-            if (ligne == 0 ? n > 0.25 : n > 0.55) {
-                return n > 0.6 ? "white_wool" : "light_gray_wool";
-            }
-        }
-        // trame de Bayer 2 × 2 pour passer d'une couleur à l'autre
-        int[] bayer = {0, 2, 3, 1};
-        double seuil = (bayer[(Math.floorMod(x, 2)) + 2 * (Math.floorMod(y, 2))] + 0.5) / 4.0;
-        String[] bandes = {"light_blue_terracotta", "blue_terracotta", "obsidian"};
-        double pos = t * (bandes.length - 1) * 1.15; // un peu plus de nuit que de crépuscule
-        int i = (int) Math.floor(pos);
-        if (i >= bandes.length - 1) {
-            return bandes[bandes.length - 1];
-        }
-        double f = pos - i;
-        // seulement la fin de chaque bande est tramée (des aplats francs, des passages doux)
-        double fond = Math.max(0, (f - 0.55) / 0.45);
-        return fond > seuil ? bandes[i + 1] : bandes[i];
-    }
-
     // ════════════════════════════════════════════════════════════
     //  Le podium
     // ════════════════════════════════════════════════════════════
 
-    /** Trois marches de quartz et de purpur, coiffées d'or, de fer et de cuivre. */
+    /** Le dessus de chaque marche : or, blanc, cuivre. */
+    static final String[] DESSUS = {"gold_block", "white_concrete", "waxed_copper_block"};
+
+    /**
+     * Trois marches de 5 blocs : montants de quartz, cœur lilas (purpur), dessus d'or, de béton blanc et de cuivre ; sur
+     * le bord avant de chaque dessus, son rang en points lumineux (1, 2, 3) ; devant, une marche d'escaliers de quartz
+     * pour monter ; de part et d'autre, deux lampadaires de chêne noir.
+     */
     private void podium() {
-        int z1 = -2;
-        int z2 = 0;
-        marche(-1, 1, z1, z2, 3, "gold_block");
-        marche(-4, -2, z1, z2, 2, "iron_block");
-        marche(2, 4, z1, z2, 1, "waxed_copper_block");
-        // des bannières de chaque côté
-        for (int x : new int[]{-6, 6}) {
-            m.poser(x, SOL + 1, z2, "polished_andesite");
-            m.poser(x, SOL + 2, z2, Etats.banniere("light_blue", 0));
-            bannieres.add(new Banniere(x, SOL + 2, z2, motifsQG()));
+        for (int i = 0; i < MARCHES.length; i++) {
+            marche(MARCHES[i][0], MARCHES[i][1], DESSUS[i], i + 1);
+        }
+        for (int x : new int[]{-9, 9}) {
+            Decor.lampadaire(m, x, SOL, PODIUM_Z2, 4, "dark_oak");
         }
     }
 
-    private void marche(int xa, int xb, int z1, int z2, int hauteur, String dessus) {
+    private void marche(int xa, int hauteur, String dessus, int rang) {
+        int xb = xa + 4;
         for (int y = SOL + 1; y < SOL + hauteur; y++) {
             for (int x = xa; x <= xb; x++) {
-                for (int z = z1; z <= z2; z++) {
+                for (int z = PODIUM_Z1; z <= PODIUM_Z2; z++) {
                     boolean bord = x == xa || x == xb;
                     m.poser(x, y, z, bord ? "quartz_pillar[axis=y]" : "purpur_block");
                 }
             }
         }
-        p.boite(xa, SOL + hauteur, z1, xb, SOL + hauteur, z2, dessus);
+        p.boite(xa, SOL + hauteur, PODIUM_Z1, xb, SOL + hauteur, PODIUM_Z2, dessus);
+        // le rang : 1, 2 ou 3 points lumineux sur le bord avant du dessus
+        int[] pts = switch (rang) {
+            case 1 -> new int[]{2};
+            case 2 -> new int[]{1, 3};
+            default -> new int[]{0, 2, 4};
+        };
+        for (int k : pts) {
+            m.poser(xa + k, SOL + hauteur, PODIUM_Z2, Etats.axe("pearlescent_froglight", 'y'));
+        }
+        // une marche d'escaliers devant (sauf pour la plus basse : elle est déjà une marche)
+        if (hauteur >= 2) {
+            for (int x = xa; x <= xb; x++) {
+                m.poser(x, SOL + 1, PODIUM_Z2 + 1, Etats.escalier("quartz_stairs", "north", false));
+            }
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -789,13 +457,16 @@ public final class CarteQG {
     // ════════════════════════════════════════════════════════════
 
     private void decorsDuQG() {
-        // lampadaires autour de la place
+        // lampadaires autour de la place (pas trop près de ceux du podium)
         for (int k = 0; k < 10; k++) {
             double a = Math.PI * 2 * k / 10 + Math.PI / 10;
             int x = (int) Math.round(Math.cos(a) * 11.5);
             int z = 2 + (int) Math.round(Math.sin(a) * 11.5);
             if ((z < -6 && Math.abs(x) <= QG_DEMI + 1) || (z > 8 && Math.abs(x) <= 3)) {
                 continue; // ni devant le QG, ni dans la vue du public sur le podium
+            }
+            if (Math.abs(Math.abs(x) - 9) + Math.abs(z - PODIUM_Z2) < 5) {
+                continue; // les lampadaires du podium sont là
             }
             if (m.vide(x, SOL + 1, z)) {
                 Decor.lampadaire(m, x, SOL, z, 3, "dark_oak");
@@ -815,15 +486,15 @@ public final class CarteQG {
                 }
             }
         }
-        // cerisiers et buissons sur les côtés de l'île
-        int[][] arbres = {{-19, 4}, {20, 3}, {-13, 16}, {14, 15}, {22, -18}, {-21, -4}};
+        // cerisiers et buissons sur les côtés de l'île (loin du talkie et des pylônes de l'enseigne)
+        int[][] arbres = {{-19, 4}, {20, 3}, {-13, 16}, {14, 15}, {24, -15}, {-21, -4}};
         for (int i = 0; i < arbres.length; i++) {
             int[] a = arbres[i];
             if (m.est(a[0], SOL, a[1], "grass_block")) {
                 Decor.cerisier(m, b, a[0], SOL, a[1], 1 + (i % 2));
             }
         }
-        int[][] buissons = {{-16, 11}, {17, 9}, {-9, 20}, {9, 21}, {22, -7}, {-24, 2}};
+        int[][] buissons = {{-16, 11}, {17, 9}, {-9, 20}, {9, 21}, {24, 1}, {-24, 2}};
         for (int[] q : buissons) {
             if (m.est(q[0], SOL, q[1], "grass_block")) {
                 Decor.buisson(m, b, q[0], SOL, q[1], 1.6);
@@ -845,90 +516,70 @@ public final class CarteQG {
     }
 
     // ════════════════════════════════════════════════════════════
-    //  Pas japonais et nuages
+    //  Les nuages
     // ════════════════════════════════════════════════════════════
 
-    /** Quelques îlots moussus flottants (pas japonais) entre l'île du QG et une île de l'anneau. */
-    private void pasJaponais(int[] c) {
-        double d = Math.sqrt((double) c[0] * c[0] + (double) c[1] * c[1]);
-        double ux = c[0] / d;
-        double uz = c[1] / d;
-        int k = 0;
-        for (double t = RAYON_QG + 5; t < d - 20; t += 6) {
-            int x = (int) Math.round(ux * t);
-            int z = (int) Math.round(uz * t) - 1;
-            int y = SOL - 1 + (k % 2 == 0 ? 0 : -1);
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    double dd = dx * dx + dz * dz;
-                    if (dd > 4.6 || !m.vide(x + dx, y, z + dz)) {
-                        continue;
-                    }
-                    m.poser(x + dx, y, z + dz, dd <= 1 || b.hasard(x + dx, y, z + dz) < 0.5 ? "moss_block" : "mossy_cobblestone");
-                    if (dd <= 2) {
-                        m.poser(x + dx, y - 1, z + dz, dd == 0 ? "tuff" : "cobblestone");
-                    }
-                    if (dd == 0) {
-                        m.poser(x + dx, y - 2, z + dz, "tuff");
-                        Ile.stalactite(m, x + dx, y - 3, z + dz, 2);
-                    }
-                    if (dd > 1 && b.hasard(x + dx, y - 1, z + dz) < 0.4) {
-                        m.poserSiVide(x + dx, y - 1, z + dz, "hanging_roots[waterlogged=false]");
-                    }
+    /** Hauteur du fond de la mer de nuages. */
+    static final int NUAGES_Y = SOL - 38;
+
+    /**
+     * Une mer de nuages en boules sous les îles (jamais juste dessous : sans le ciel au-dessus, ils seraient tout
+     * sombres), et quelques gros nuages plus haut, loin des parcelles. Moins de nuages, mais plus gros : chacun est un
+     * amas de boules (une grosse au milieu, des plus petites autour).
+     */
+    private void nuages(int r) {
+        Map<Long, Boolean> sousIle = new HashMap<>();
+        Nuage.Exclusion exclusion = (x, z) -> sousIle.computeIfAbsent(((long) x << 32) ^ (z & 0xffffffffL),
+                k -> sousUneIle(x, z, NUAGES_Y + 1));
+        int e = r + 70;
+        int pas = 30;
+        for (int gx = -e; gx <= e; gx += pas) {
+            for (int gz = -e; gz <= e; gz += pas) {
+                if (b.hasard(gx, 501, gz) < 0.4) {
+                    continue;
+                }
+                double cx = gx + (b.hasard(gx, 502, gz) - 0.5) * pas * 0.6;
+                double cz = gz + (b.hasard(gx, 503, gz) - 0.5) * pas * 0.6;
+                Nuage n = amas(cx, cz, NUAGES_Y, 1.0, gx * 31 + gz);
+                // un nuage passé en bonne partie sous une île n'est pas posé (il resterait des bouts coupés)
+                if (n.partExclue(exclusion) <= 0.1) {
+                    n.poser(m, exclusion);
                 }
             }
-            if (k++ % 2 == 1) {
-                Decor.lampadaire(m, x, y, z, 1, "dark_oak");
-            } else {
-                m.poserSiVide(x, y + 1, z, b.hasard(x, y, z) < 0.5 ? "moss_carpet" : "blue_orchid");
+        }
+        // nuages hauts, au-delà de l'anneau : deux ou trois boules empilées
+        for (int k = 0; k < 7; k++) {
+            double a = Math.PI * 2 * k / 7 + 0.4;
+            double cx = Math.cos(a) * (r + 42);
+            double cz = Math.sin(a) * (r + 42);
+            int yy = SOL + 38 + (int) (b.hasard(k, 2, 3) * 14);
+            Nuage n = new Nuage();
+            n.ajouter(new Nuage.Boule(cx, cz, yy, 10, 7, 3.2));
+            n.ajouter(new Nuage.Boule(cx + 4 + b.hasard(k, 4, 1) * 3, cz - 1, yy + 1, 6, 5, 3.4));
+            if (b.hasard(k, 6, 1) < 0.6) {
+                n.ajouter(new Nuage.Boule(cx - 5, cz + 1.5, yy, 5.5, 4.5, 2.4));
             }
+            n.poser(m, (x, z) -> false);
         }
     }
 
-    /**
-     * Une mer de nuages sous les îles (jamais juste dessous : sans le ciel au-dessus, ils seraient tout sombres), et
-     * quelques nuages plus haut, loin des parcelles.
-     */
-    private void nuages(int r) {
-        int e = r + 70;
-        int y = SOL - 32;
-        for (int x = -e; x <= e; x++) {
-            for (int z = -e; z <= e; z++) {
-                double n = b.fractal(x, z, 30, 3);
-                if (n <= 0.555 || sousUneIle(x, z, y + 3)) {
-                    continue;
-                }
-                m.poser(x, y, z, n > 0.62 ? "white_wool" : "white_concrete_powder");
-                if (n > 0.625) {
-                    m.poser(x, y + 1, z, "white_wool");
-                }
-                if (n > 0.68) {
-                    m.poser(x, y + 2, z, "white_wool");
-                }
-                if (n > 0.74) {
-                    m.poser(x, y + 3, z, "white_wool");
-                }
-            }
+    /** Un amas de boules : une grosse au milieu, trois à cinq plus petites autour, à fond plat. */
+    private Nuage amas(double cx, double cz, int base, double echelle, int sel) {
+        Nuage n = new Nuage();
+        double rx = (8 + b.hasard(sel, 1, 7) * 4) * echelle;
+        double rz = (6.5 + b.hasard(sel, 2, 7) * 3.5) * echelle;
+        n.ajouter(new Nuage.Boule(cx, cz, base, rx, rz, 4.5 + b.hasard(sel, 3, 7) * 2));
+        int autour = 3 + (int) (b.hasard(sel, 4, 7) * 3);
+        for (int k = 0; k < autour; k++) {
+            double a = Math.PI * 2 * (k + b.hasard(sel, 5, k)) / autour;
+            double d = 0.65 + b.hasard(sel, 6, k) * 0.3;
+            double sx = cx + Math.cos(a) * rx * d;
+            double sz = cz + Math.sin(a) * rz * d;
+            double r = (4 + b.hasard(sel, 8, k) * 3) * echelle;
+            n.ajouter(new Nuage.Boule(sx, sz, base, r, r * (0.8 + b.hasard(sel, 9, k) * 0.3),
+                    2.5 + b.hasard(sel, 10, k) * 2));
         }
-        // nuages hauts, au-delà de l'anneau
-        for (int k = 0; k < 7; k++) {
-            double a = Math.PI * 2 * k / 7 + 0.4;
-            int cx = (int) Math.round(Math.cos(a) * (r + 34));
-            int cz = (int) Math.round(Math.sin(a) * (r + 34));
-            int yy = SOL + 38 + (int) (b.hasard(k, 2, 3) * 14);
-            for (int dx = -9; dx <= 9; dx++) {
-                for (int dz = -6; dz <= 6; dz++) {
-                    double n = b.lisse(cx + dx, cz + dz, 4.0);
-                    double dd = (dx * dx) / 81.0 + (dz * dz) / 36.0;
-                    if (dd < 0.9 && n > 0.35) {
-                        m.poser(cx + dx, yy, cz + dz, "white_wool");
-                        if (dd < 0.4) {
-                            m.poser(cx + dx, yy + 1, cz + dz, "white_wool");
-                        }
-                    }
-                }
-            }
-        }
+        return n;
     }
 
     /** Y a-t-il une île au-dessus de cette colonne (entre {@code y} et le sol des îles) ? */

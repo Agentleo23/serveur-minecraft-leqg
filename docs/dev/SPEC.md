@@ -349,6 +349,14 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   quand il n'y a pas de gagnant), `Rangs` (pur : les éliminés d'un même passage de la boucle ont le même rang, donc
   tombés ensemble = égalité ; minimum d'une partie lancée par un admin avec moins de joueurs), `Equipes` (pure),
   `Tableau` (un tableau de scores par joueur), `RegistreJeux`, `Cadre`.
+  - **Carte dessinée en arrière-plan** (2.3.0, pour le Build Battle) : un jeu dont la carte est longue à dessiner
+    (`TypeDeJeu.dessinLong()`) la dessine dans `dessin(graine, joueurs)`, logique pure appelée **hors du thread
+    principal** ; `plan(graine, joueurs, dessin)` reçoit ensuite le dessin sur le thread principal (lecture des états
+    de blocs, création de l'arène). En attendant (quelques dixièmes de seconde), les joueurs de la partie sont « en
+    préparation » (`MiniJeuxModule.enPreparation` : ni file, ni « regarder », tableau « Ta partie se prépare… ») ;
+    celui qui part entre-temps (survie, déconnexion) n'entre simplement pas dans l'arène (`entrer` exige le salon) ;
+    un dessin fini après un arrêt ou un rechargement du module est oublié. Le journal dit « carte dessinée en
+    arrière-plan en … ms, arène créée en … ms ». Les autres jeux (Spleef, essai) restent synchrones.
   - **Manches** (ajoutées pour le Spleef, utiles aux jeux suivants) : `Partie.entracte(true)` coupe les éliminations
     (chute, dégâts, blocs) entre deux manches ; `Partie.nouvelleManche(gelMs)` remet en jeu chaque joueur encore là
     (`Participant.ranimer`, jamais un joueur parti), le pose à son point de départ, inventaire vidé, immobile pendant
@@ -388,26 +396,44 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   mises à jour d'un joueur, par `Connexions`), `Pinceau` (pavés, murs, disques, cylindres, boules, lignes), `Etats`
   (escaliers, dalles, bûches, lanternes, feuilles persistantes, portes, trappes, bougies, bannières…), `Bruit` (bruit
   lisse reproductible), `Ile` (île flottante : dessous rocheux en pointe, terre, mousse, racines, stalactites,
-  lianes à baies lumineuses), `Decor` (cerisier, buisson d'azalée, lampadaire, potence, banc, fleurs), `Police` (lettres
-  grasses 6 × 8 pour « LEQG »), `GenerateurMaquette` (le `ChunkGenerator` : les états sont lus une fois sur le thread
+  lianes à baies lumineuses ; en option une **lèvre** : le bord du dessus déborde d'un bloc, mousse au ras du bord,
+  rideaux de lianes le long des falaises ; formes ronde, carrée et `arrondie` — carré aux coins de rayon 7, toujours
+  plein jusqu'à son demi-côté, grands lobes d'un seul côté ; jamais de fleur de spores, leurs particules coûtent cher
+  aux petits PC), `Nuage` (nuage en boules : demi-ellipsoïdes à fond plat, laine gris clair dessous, blanche dessus,
+  dessus arrondi par des couches de neige), `Decor` (cerisier, buisson d'azalée, lampadaire, potence, banc, fleurs),
+  `Police` (lettres grasses 6 × 8 pour « LEQG », le Q en 7 de large avec une vraie queue en biais qui descend de deux
+  lignes sous la ligne de base), `GenerateurMaquette` (le `ChunkGenerator` : les états sont lus une fois sur le thread
   principal ; un état inconnu du serveur est remplacé par son bloc de base et signalé — le banc vérifie qu'il n'y en
   a aucun ; il porte aussi un objet du jeu, la carte, que le jeu retrouve par `plan().generateur()`).
 - `jeux/buildbattle/` : le **Build Battle** (2.3.0).
-  - `CarteQG` (pur, testé) : « le QG dans les nuages ». Sol à y 100. Une île centrale (rayon 28, centre (0,5 ; −4,5)) :
-    la place dallée (rose des vents purpur et lilas, centre lumineux), le QG (maison à colombages de 15 × 11, deux
-    étages, toit en purpur, fenêtres bleu ciel, jardinières, auvent et lanternes, bannières au dégradé du logo, cheminée
-    qui fume, intérieur éclairé), le mât de la radio (treillis rayé rouge et blanc, parabole, feu au sommet), un
-    talkie-walkie géant (écran bleu ciel lumineux, bouton rouge, antenne), l'enseigne LEQG (z −20 à −24, y 120 à 132 :
-    verre teinté du bleu ciel au lilas devant des lanternes de mer, ciel de nuit tramé obsidienne → bleu-violet →
-    lavande avec étoiles et nuages, lisible des deux côtés), le podium (or, fer, cuivre ciré), des cerisiers, buissons,
-    bancs, lampadaires, chemins et lanternes pendues sous l'île. Un anneau de 6 places (rayon 58 ; 8 places, rayon 64,
+  - `CarteQG` (pur, testé) : « le QG dans les nuages ». Sol à y 100. Une île centrale (rayon 28, centre (0,5 ; −4,5),
+    deux avancées à l'arrière sous les pylônes de l'enseigne, lèvre et rideaux de lianes, six fleurs de spores au plus,
+    dessous) : la place dallée (rose des vents purpur et lilas, centre lumineux), le QG (`BatimentQG` : maison à
+    colombages de 15 × 11, deux étages, toit en purpur, un pignon en avancée au-dessus de l'entrée avec son
+    œil-de-bœuf bleu ciel, un balcon fleuri qui abrite la porte, fenêtres bleu ciel, jardinières, bannières au dégradé
+    du logo, intérieur éclairé ; la cheminée, sans feu ni fumée, est sur le pan arrière, cachée derrière le faîtage
+    depuis la place), la radio (`RadioQG` : le mât en treillis rayé rouge et blanc à x −17, sa parabole — un bol rond
+    de 7 en trois gradins, la source tenue par deux barreaux — et son feu ; le talkie-walkie géant, celui du pack de
+    ressources : boîtier anthracite, flancs en caoutchouc, filet LEQG, grille en barreaux de fer, écran vert qui
+    affiche « QG » en pixels allumés, clavier, voyant vert, molette, antenne, batterie et clip), l'enseigne LEQG
+    (`EnseigneQG` : z −20 à −24, y 120 à 135 ; verre teinté du bleu ciel au lilas devant des lanternes de mer ; ciel de
+    nuit tramé obsidienne → bleu-violet → lavande ; ombre portée sous les lettres comme sur l'icône ; douze étoiles au
+    plus, jamais à moins d'un bloc d'une lettre ; nuages festonnés en bas ; lisible des deux côtés ; deux pylônes en
+    treillis de chêne noir avec une bannière chacun, une passerelle et cinq projecteurs dans les espaces entre les
+    lettres, deux poutres posées sur le toit du QG), le podium (marches de 5 : or, béton blanc, cuivre ciré, cœur lilas,
+    1, 2 et 3 points lumineux sur le bord avant, marche d'escaliers devant, deux lampadaires), des cerisiers, buissons,
+    bancs, lampadaires, chemins et lanternes pendues sous l'île. **Rien ne passe devant les lettres** vu de la place et
+    du point des spectateurs (testé par lancer de rayons). Un anneau de 6 places (rayon 58 ; 8 places, rayon 64,
     au-delà de 6 joueurs) : `places(n, 6|8)` répartit les parcelles régulièrement (2 joueurs face à face…), les autres
     places sont des jardins (cerisier, étang, banc, lilas). Chaque parcelle (23 × 23, 30 de haut, `Parcelle`) : sol
     d'herbe, bordure calcite puis terre cuite bleu clair, lumière nacrée au milieu de chaque côté, pilier de purpur et
-    lanterne aux coins, île en dessous, rebord de fleurs basses ; **rien au-dessus du sol** (testé). Des pas japonais
-    moussus, une mer de nuages (jamais juste sous une île : sans ciel au-dessus, elle serait noire) et quelques nuages
-    hauts. La bordure du monde est à ±600 (au-delà de toute distance d'affichage : son mur bleuté ne se voit jamais ;
-    les joueurs sont gardés par le jeu, pas par elle). Dessinée en ≈ 150 ms, la même graine donne la même carte.
+    lanterne aux coins, île `arrondie` en dessous (pleine jusqu'à 3 blocs au moins au-delà de la bordure, coins de rayon
+    7, lobes vers l'extérieur de l'anneau seulement, dessous profond), rebord de fleurs basses ; **rien au-dessus du
+    sol** (testé). Une mer de nuages en boules (des amas de `Nuage`, jamais sous une île : sans ciel au-dessus, ils
+    seraient noirs ; un amas passé en bonne partie sous une île n'est pas posé) et quelques gros nuages hauts. La
+    bordure du monde est à ±600 (au-delà de toute distance d'affichage : son mur bleuté ne se voit jamais ; les joueurs
+    sont gardés par le jeu, pas par elle). Environ 210 000 blocs, dessinés **hors du thread principal** (≈ 300 à
+    600 ms : `TypeDeJeu.dessinLong`/`dessin`, voir le lancement d'une partie) ; la même graine donne la même carte.
   - `Parcelle` (pur) : bornes (sol compris), zone du bâtisseur (`MARGE` 2) et des votants (`MARGE_VOTE` 12),
     `ramener` (le point le plus proche dans la zone : un mur invisible sans à-coup), arrivée au milieu (tourné vers le
     QG), vue des votants (devant, côté QG, 9 blocs en retrait, 9 de haut).
