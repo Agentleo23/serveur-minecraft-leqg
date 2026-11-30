@@ -5,6 +5,11 @@ le propriétaire a décidé, où on en est et comment travailler**. Mets-le à j
 « Journal » en bas) : le propriétaire peut changer de session à tout moment, et la session suivante ne sait que ce qui
 est écrit ici et dans le dépôt.
 
+> **NOUVELLE SESSION ? Lis d'abord [`docs/dev/REPRISE.md`](docs/dev/REPRISE.md)** : état exact au 30/11/2026
+> (2.2.1 publiée, 2.3.0 BedWars + Build Battle en cours, travail sauvé dans `wip/leqg-2.3.0-en-cours.bundle`) et
+> la suite à faire. Certaines lignes plus bas (§ 2 : « 33 % », « Conception faite, rien n'est codé ») sont dépassées :
+> le journal (§ 8) et REPRISE.md font foi.
+
 ---
 
 ## 1. Le projet en bref
@@ -202,6 +207,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **30/11/2026** — Limite hebdomadaire atteinte en pleine 2.3.0. BedWars fini et carte retouchée
+  (`leqg22/bedwars-carte` 02513f3), Build Battle fini mais carte pas retouchée (`leqg21/buildbattle` 82c675d), fusion
+  et sceptique pas faits. Branches sauvées dans `wip/leqg-2.3.0-en-cours.bundle`, rapports dans
+  `docs/dev/reprise/`, page des amis dans `docs/presentation/page-amis.html`. Suite : `docs/dev/REPRISE.md`.
 - **29/11/2026** (nuit) — **2.2.1 publiée** : vrais sons de talkie-walkie CC0 (Freesound : LukaCafuka 760245,
   SEF7 701314 et 701326 ; provenance dans `plugin/src/main/resources/sons/PROVENANCE.txt`, refaits par
   `tools/ressources/sons_radio.py --verifier`), style « clic » par défaut (ou « bip »), volume 0.18 = 15 dB sous une

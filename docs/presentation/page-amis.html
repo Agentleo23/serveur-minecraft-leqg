@@ -1,0 +1,612 @@
+<title>LEQG · Survie</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Grenze:wght@500;700;800&family=JetBrains+Mono:wght@500;600&family=Pixelify+Sans:wght@400;600&display=swap">
+<style>
+/* Mise en page : le tableau de droite du jeu (démo jouable) sur un paysage de montagnes en ouverture,
+   puis un carnet de bord en une colonne. Couleurs du dégradé LEQG du tableau (ciel → lilas). */
+:root {
+  --bg: #e7ecef; --hero-top: #d2dce3; --panel: #f4f7f8; --ink: #16212a; --ink-2: #4a5966;
+  --line: #c5ced4; --line-strong: #8f9ea9;
+  --sky: #2f6aa6; --sky-fill: #8ec5fc; --lilac: #e0c3fc; --on-sky: #0c1c2b;
+  --grad-a: #2f6aa6; --grad-b: #7d4fb5;
+  --air-top: #a9cdea; --air-low: #e3eef5; --m-far: #b3c4d0; --m-mid: #87a0b1; --m-near: #5d7a66; --snow: #f8fbfd;
+  --sun: #f3cf62; --night: #0b1830;
+  --mc-panel: rgba(8, 12, 16, .58); --mc-ink: #ffffff; --mc-gray: #aaaaaa; --mc-dgray: #6f6f6f;
+  --mc-yellow: #ffff55; --mc-green: #55ff55; --mc-key: #8ec5fc;
+  --range: #d6dfe5;
+  --f-display: "Grenze", "Iowan Old Style", Georgia, serif;
+  --f-body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --f-pixel: "Pixelify Sans", "JetBrains Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f151a; --hero-top: #0a0f13; --panel: #162028; --ink: #dfe6eb; --ink-2: #9dacb7;
+    --line: #26323a; --line-strong: #4a5965;
+    --sky: #8ec5fc; --sky-fill: #79b4ee; --lilac: #c9a9ec; --on-sky: #0c1c2b;
+    --grad-a: #8ec5fc; --grad-b: #e0c3fc;
+    --air-top: #24425f; --air-low: #4a6a84; --m-far: #2c3e4b; --m-mid: #34495a; --m-near: #2d4b3b; --snow: #c9d5de;
+    --sun: #e9c25a; --night: #050b16;
+    --range: #1b252c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f151a; --hero-top: #0a0f13; --panel: #162028; --ink: #dfe6eb; --ink-2: #9dacb7;
+  --line: #26323a; --line-strong: #4a5965;
+  --sky: #8ec5fc; --sky-fill: #79b4ee; --lilac: #c9a9ec; --on-sky: #0c1c2b;
+  --grad-a: #8ec5fc; --grad-b: #e0c3fc;
+  --air-top: #24425f; --air-low: #4a6a84; --m-far: #2c3e4b; --m-mid: #34495a; --m-near: #2d4b3b; --snow: #c9d5de;
+  --sun: #e9c25a; --night: #050b16;
+  --range: #1b252c;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--ink); font: 400 1.08rem/1.6 var(--f-body); }
+.wrap {
+  max-width: 1080px; margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.05; text-wrap: balance; margin: 0; }
+h2 { font-weight: 700; font-size: clamp(1.8rem, 1.25rem + 1.8vw, 2.45rem); margin-bottom: 1rem; }
+h3 { font-weight: 700; }
+p { margin: 0; }
+.prose { max-width: 66ch; display: grid; gap: .8rem; }
+.muted { color: var(--ink-2); }
+code {
+  font-family: var(--f-mono); font-size: .86em; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: .05em .35em; white-space: nowrap;
+}
+a { color: var(--sky); }
+
+/* ── Ouverture ── */
+.hero {
+  background: linear-gradient(180deg, var(--hero-top), var(--bg));
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + clamp(2rem, 5vw, 4rem));
+  padding-bottom: clamp(2rem, 5vw, 3.5rem);
+}
+.hero-grid {
+  display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: clamp(1.75rem, 4vw, 3.5rem); align-items: center;
+}
+.eyebrow {
+  font: 600 .76rem/1.3 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2);
+}
+h1 { font-weight: 800; font-size: clamp(3.4rem, 2.2rem + 6vw, 6rem); letter-spacing: .005em; margin: .35rem 0 1rem; }
+h1 small {
+  display: block; font: 700 .3em/1 var(--f-mono); letter-spacing: .18em; margin-bottom: .35em;
+  background: linear-gradient(90deg, var(--grad-a), var(--grad-b)); -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+.lead { font-size: clamp(1.15rem, 1.05rem + .4vw, 1.3rem); max-width: 36ch; }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; margin: 1.9rem 0 0; }
+.facts div { border-top: 1px solid var(--line-strong); padding-top: .55rem; min-width: 0; }
+.facts dt { font: 600 .7rem/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.facts dd { margin: .3rem 0 0; font-weight: 500; line-height: 1.35; }
+
+/* ── La scène : paysage + tableau du jeu ── */
+.scenebox {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: clamp(10px, 2vw, 16px); display: grid; gap: .8rem; min-width: 0;
+}
+.scenebar {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: .3rem 1rem;
+  font: 500 .76rem/1.3 var(--f-mono); color: var(--ink-2);
+}
+.scenebar b { color: var(--ink); font-weight: 600; }
+.scene { position: relative; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 10; max-width: 100%; }
+.scene svg { display: block; width: 100%; height: 100%; }
+.air-top { stop-color: var(--air-top); }
+.air-low { stop-color: var(--air-low); }
+.m-far { fill: var(--m-far); }
+.m-mid { fill: var(--m-mid); }
+.m-near { fill: var(--m-near); }
+.m-snow { fill: var(--snow); }
+.sun { fill: var(--sun); }
+.layers { transition: transform .5s ease; }
+.nightfall {
+  position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none;
+  transition: opacity .6s ease;
+}
+.scene.sleeping .nightfall { opacity: .82; }
+
+.sidebar {
+  position: absolute; right: 3%; top: 50%; transform: translateY(-50%);
+  background: var(--mc-panel); color: var(--mc-ink); font: 400 clamp(.62rem, .5rem + .55vw, .86rem)/1.42 var(--f-pixel);
+  padding: .35em .7em .45em; min-width: 0; max-width: 62%; white-space: nowrap;
+  transition: opacity .25s ease;
+}
+.sidebar.off { opacity: 0; }
+.sb-title { text-align: center; padding-bottom: .15em; }
+.sb-title b {
+  font-weight: 600; background: linear-gradient(90deg, #8ec5fc, #e0c3fc); -webkit-background-clip: text;
+  background-clip: text; color: transparent;
+}
+.sb-line { min-height: 1.42em; }
+.k { color: var(--mc-key); }
+.g { color: var(--mc-gray); }
+.y { color: var(--mc-yellow); }
+.gr { color: var(--mc-green); }
+.compass {
+  position: absolute; left: 3%; bottom: 5%; width: clamp(44px, 12%, 64px); aspect-ratio: 1; max-width: 100%;
+  border-radius: 50%; background: var(--mc-panel); display: grid; place-items: center;
+}
+.compass svg { width: 78%; height: 78%; }
+.needle { transition: transform .35s ease; transform-origin: 50px 50px; }
+.needle-n { fill: #ff6b6b; }
+.needle-s { fill: #ffffff; }
+.compass text { fill: #ffffff; font: 600 13px var(--f-mono); }
+
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; }
+.btn {
+  font: 700 1rem/1.1 var(--f-body); border-radius: 8px; padding: .72rem 1rem; cursor: pointer;
+  border: 1px solid transparent; transition: filter .15s ease, background-color .15s ease;
+}
+.btn-primary { background: var(--sky-fill); color: var(--on-sky); }
+.btn-primary:hover { filter: brightness(1.07); }
+.btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-strong); }
+.btn-ghost:hover { background: var(--bg); }
+.btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.btn code { background: transparent; border: 0; padding: 0; font-size: .9em; }
+.status { min-height: 3.1em; font-weight: 500; }
+.hint { font-size: .9rem; color: var(--ink-2); }
+
+/* ── Sections ── */
+.section { padding-block: clamp(2.25rem, 6vw, 4rem); }
+
+.finds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem 2.2rem; margin: 1.6rem 0 0; }
+.finds div { min-width: 0; display: grid; gap: .3rem; align-content: start; }
+.finds dt { font: 700 1.3rem/1.2 var(--f-display); }
+.finds dd { margin: 0; color: var(--ink-2); }
+.finds dd.what { font: 600 .72rem/1.2 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sky); }
+.note { margin-top: 1.5rem; max-width: 66ch; }
+
+.voice { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 2.25rem; align-items: center; }
+.talk { margin: 0; }
+.talk dt { font: 700 1.3rem/1.2 var(--f-display); margin-top: 1.1rem; }
+.talk dt:first-child { margin-top: 0; }
+.talk dd { margin: .3rem 0 0; color: var(--ink-2); max-width: 60ch; }
+.voice-fig { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+.voice-fig svg { display: block; width: 100%; height: auto; }
+.voice-fig figcaption { font-size: .9rem; color: var(--ink-2); margin-top: .4rem; }
+.range { fill: var(--range); stroke: var(--line-strong); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.radius { fill: none; stroke: var(--ink-2); stroke-width: 1.2; stroke-dasharray: 2 3; }
+.radio { fill: none; stroke: var(--sky); stroke-width: 2.4; stroke-dasharray: 7 5; animation: waves 1.6s linear infinite; }
+@keyframes waves { to { stroke-dashoffset: -24; } }
+.dot-me { fill: var(--ink); }
+.dot-ok { fill: var(--ink-2); }
+.dot-far { fill: var(--bg); stroke: var(--line-strong); stroke-width: 1.5; }
+.lbl { fill: var(--ink-2); font: 500 12.5px var(--f-body); }
+.lbl-strong { fill: var(--ink); font-weight: 700; }
+.lbl-sky { fill: var(--sky); font-weight: 700; }
+
+.recipe { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; margin-top: .6rem; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 2.1rem); gap: 3px; }
+.grid3 span {
+  width: 2.1rem; height: 2.1rem; border-radius: 4px; display: grid; place-items: center;
+  background: var(--bg); border: 1px solid var(--line); font: 600 .78rem/1 var(--f-mono); color: var(--ink);
+}
+.grid3 span.empty { color: transparent; }
+.grid3.grid1 { grid-template-columns: 2.1rem; }
+.recipe ul { margin: 0; padding: 0; list-style: none; display: grid; gap: .15rem; font-size: .95rem; color: var(--ink-2); }
+.recipe ul b { font-family: var(--f-mono); color: var(--ink); margin-right: .4rem; }
+
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 2.5rem; margin-top: 1.4rem; }
+.duo > div { min-width: 0; display: grid; gap: .5rem; align-content: start; }
+.duo h3 { font-size: 1.4rem; }
+.duo p { color: var(--ink-2); }
+.sleep { font-variant-numeric: tabular-nums; }
+.sleep td:first-child { white-space: nowrap; }
+
+.notice {
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px;
+  padding: clamp(1.25rem, 3vw, 2rem); max-width: 74ch; display: grid; gap: .75rem;
+}
+.notice h2 { margin-bottom: .1rem; }
+
+.steps { list-style: none; padding: 0; margin: 1.6rem 0 0; display: grid; gap: 1.2rem; max-width: 70ch; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); gap: 1rem; }
+.steps li::before {
+  content: counter(s); width: 2.5rem; height: 2.5rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--sky-fill); color: var(--on-sky); font: 800 1.2rem/1 var(--f-display);
+}
+.steps h3 { font-size: 1.25rem; padding-top: .4rem; }
+.steps p { margin-top: .25rem; color: var(--ink-2); }
+
+.table-wrap { overflow-x: auto; margin-top: 1.4rem; max-width: 74ch; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 .72rem/1.2 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+td:first-child { white-space: nowrap; }
+td:first-child code { font-size: .92em; }
+
+.later {
+  border: 1px dashed var(--line-strong); border-radius: 12px; padding: clamp(1.25rem, 3vw, 2rem);
+  max-width: 74ch; display: grid; gap: .7rem;
+}
+.later .tag {
+  justify-self: start; font: 600 .7rem/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase;
+  border: 1px solid var(--line-strong); border-radius: 999px; padding: .35rem .6rem; color: var(--ink-2);
+}
+
+.foot { padding-block: 1rem 3.5rem; color: var(--ink-2); font-size: .95rem; }
+.foot .prose { border-top: 1px solid var(--line); padding-top: 1.4rem; }
+
+@media (max-width: 860px) {
+  .hero-grid, .voice { grid-template-columns: minmax(0, 1fr); }
+  .lead { max-width: 46ch; }
+  .finds { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .duo { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { max-width: 70%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layers, .needle, .nightfall, .sidebar { transition: none; }
+  .radio { animation: none; }
+}
+</style>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Minecraft Java 26.3</p>
+      <h1><small>LEQG</small>Survie</h1>
+      <p class="lead">Une survie normale, entre potes, dans un monde plus grand et plus beau. Avec les outils du QG&nbsp;: le vocal de proximité, le talkie-walkie et le chat.</p>
+      <dl class="facts">
+        <div><dt>Mode</dt><dd>Survie classique, sans mods de contenu</dd></div>
+        <div><dt>Joueurs</dt><dd>5 ou 6 potes, sur liste blanche</dd></div>
+        <div><dt>Serveur</dt><dd>Allumé en permanence, tu joues quand tu veux</dd></div>
+        <div><dt>Fin</dt><dd>Aucune&nbsp;: on joue tant qu'on en a envie</dd></div>
+      </dl>
+    </div>
+
+    <section class="scenebox" aria-labelledby="scene-title">
+      <div class="scenebar">
+        <span><b id="scene-title">Ton écran en jeu (démo)</b></span>
+        <span>le tableau à droite</span>
+      </div>
+      <div class="scene" id="scene">
+        <svg viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="air" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" class="air-top"/>
+              <stop offset="1" class="air-low"/>
+            </linearGradient>
+          </defs>
+          <rect width="640" height="400" fill="url(#air)"/>
+          <circle class="sun" cx="120" cy="86" r="26"/>
+          <g class="layers" id="layers">
+            <polygon class="m-far" points="-80,300 10,170 70,215 150,110 230,205 300,150 380,230 460,120 545,200 620,140 720,260 720,400 -80,400"/>
+            <polygon class="m-snow" points="150,110 128,140 142,136 152,146 164,134 176,140"/>
+            <polygon class="m-snow" points="460,120 438,150 452,146 462,156 474,144 486,150"/>
+            <polygon class="m-mid" points="-80,330 40,240 120,280 210,190 300,270 390,215 470,285 560,225 720,300 720,400 -80,400"/>
+            <polygon class="m-snow" points="210,190 192,214 204,211 212,220 222,210 232,215"/>
+            <polygon class="m-near" points="-80,372 60,318 160,345 260,300 360,350 460,315 560,352 720,320 720,400 -80,400"/>
+          </g>
+        </svg>
+        <div class="nightfall"></div>
+        <div class="compass" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <text x="50" y="16" text-anchor="middle">N</text>
+            <g class="needle" id="needle">
+              <polygon class="needle-n" points="50,22 58,50 42,50"/>
+              <polygon class="needle-s" points="50,78 58,50 42,50"/>
+            </g>
+          </svg>
+        </div>
+        <div class="sidebar" id="sidebar" role="group" aria-label="Tableau à droite">
+          <div class="sb-title"><b>LEQG</b> Survie</div>
+          <div class="sb-line"></div>
+          <div class="sb-line"><span class="k">X</span> <span id="sx">128</span>&nbsp; <span class="k">Y</span> <span id="sy">72</span>&nbsp; <span class="k">Z</span> <span id="sz">-240</span></div>
+          <div class="sb-line"><span class="k">Direction :</span> <span id="sdir">Nord-est</span> <span class="g" id="sdirs">(NE)</span></div>
+          <div class="sb-line"><span class="k">Biome :</span> <span id="sbiome">Forêt de bouleaux</span></div>
+          <div class="sb-line"></div>
+          <div class="sb-line"><span class="y">☀</span> Jour <span id="sday">12</span></div>
+          <div class="sb-line"><span class="gr">●</span> 4 en ligne</div>
+          <div class="sb-line"></div>
+          <div class="sb-line g">/hud pour masquer</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button class="btn btn-ghost" type="button" id="left" aria-label="Tourner à gauche">↶ Tourner</button>
+        <button class="btn btn-primary" type="button" id="walk">Avancer</button>
+        <button class="btn btn-ghost" type="button" id="right" aria-label="Tourner à droite">Tourner ↷</button>
+        <button class="btn btn-ghost" type="button" id="sleep">Dormir</button>
+        <button class="btn btn-ghost" type="button" id="hud"><code>/hud</code></button>
+      </div>
+      <p class="status" id="status" aria-live="polite">Avance ou tourne : le tableau suit tes coordonnées, ta direction et le biome.</p>
+      <p class="hint">En jeu, ce tableau s'affiche tout seul à droite de l'écran. Le paysage et les biomes de la démo sont inventés.</p>
+    </section>
+  </div>
+</header>
+
+<main>
+  <section class="section">
+    <div class="wrap">
+      <h2>Un monde qui donne envie d'explorer</h2>
+      <p class="prose muted">Le serveur ajoute trois packs de génération au monde. Ils marchent sans rien installer de plus&nbsp;: ton jeu reste un Minecraft normal.</p>
+      <dl class="finds">
+        <div>
+          <dt>Tectonic</dt>
+          <dd class="what">Le relief</dd>
+          <dd>Des montagnes immenses, des falaises, des vallées profondes et des îles. Les paysages changent vraiment d'un coin à l'autre.</dd>
+        </div>
+        <div>
+          <dt>Dungeons and Taverns</dt>
+          <dd class="what">Les donjons</dd>
+          <dd>Des donjons, des tavernes, des manoirs et d'autres bâtiments dans le style de Minecraft, souvent avec du bon butin.</dd>
+        </div>
+        <div>
+          <dt>Towns and Towers</dt>
+          <dd class="what">Les villages</dd>
+          <dd>Des villages bien plus variés selon le biome, des tours et des avant-postes de pillards.</dd>
+        </div>
+      </dl>
+      <p class="note">Le Nether et l'End sont ouverts dès le début, comme en vanilla. Les alentours du point de départ sont générés à l'avance, pour explorer sans ralentissements.</p>
+      <p class="note muted">Si le serveur te propose un pack de ressources quand tu te connectes, tu peux accepter&nbsp;: il ajoute des textures et des noms pour les objets des donjons. Certains noms restent en anglais, même avec lui.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap voice">
+      <div>
+        <h2>Le vocal, la radio et le chat</h2>
+        <dl class="talk">
+          <dt>Vocal de proximité</dt>
+          <dd>Tu entends les joueurs proches de toi, jusqu'à 25 blocs environ (4 blocs quand ils chuchotent). Plus ils sont loin, plus leur voix est faible.</dd>
+          <dt>Talkie-walkie</dt>
+          <dd>Il se fabrique dès les premières minutes, même sans établi : un bâton posé au-dessus d'une planche, directement dans la grille de ton inventaire. Clic droit pour l'allumer, accroupi + clic droit pour choisir une fréquence de 1 à 99. Tiens-le en main pour parler. Tous ceux qui ont un talkie allumé sur la même fréquence t'entendent, même à l'autre bout du monde (dans la même dimension), avec un son de radio. La fréquence 7 s'appelle «&nbsp;Le QG&nbsp;». Accepte le pack LEQG proposé en arrivant&nbsp;: le talkie devient un vrai talkie-walkie en 3D, qui s'allume, avec le grésillement d'une vraie radio au début et à la fin de chaque message.
+            <div class="recipe">
+              <div class="grid3 grid1" role="img" aria-label="Recette : un bâton au-dessus d'une planche">
+                <span>B</span>
+                <span>P</span>
+              </div>
+              <ul>
+                <li><b>B</b>1 bâton (l'antenne)</li>
+                <li><b>P</b>1 planche, de n'importe quel bois (le boîtier)</li>
+              </ul>
+            </div>
+          </dd>
+          <dt>Chat écrit</dt>
+          <dd>Lui aussi est de proximité&nbsp;: seuls les joueurs à moins de 48 blocs te lisent. Pour écrire à tout le serveur, commence ton message par <code>!</code> ou utilise <code>/g</code>. Pas de micro&nbsp;? Tu peux jouer quand même avec le chat.</dd>
+        </dl>
+      </div>
+      <figure class="voice-fig">
+        <svg viewBox="0 0 360 210" role="img" aria-labelledby="vf-t vf-d">
+          <title id="vf-t">Portée du vocal et du talkie-walkie</title>
+          <desc id="vf-d">Autour de toi, un cercle d'environ 25 blocs : les joueurs dedans t'entendent. Un joueur loin avec un talkie sur la même fréquence t'entend aussi. Un joueur loin sans talkie n'entend rien.</desc>
+          <circle class="range" cx="120" cy="115" r="82"/>
+          <line class="radius" x1="120" y1="115" x2="202" y2="115"/>
+          <text class="lbl" x="163" y="108" text-anchor="middle">≈ 25 blocs</text>
+          <path class="radio" d="M120 115 Q 220 20 318 52"/>
+          <text class="lbl lbl-sky" x="226" y="30" text-anchor="middle">talkie · fréquence 7</text>
+          <circle class="dot-me" cx="120" cy="115" r="8"/>
+          <text class="lbl lbl-strong" x="120" y="140" text-anchor="middle">Toi</text>
+          <circle class="dot-ok" cx="78" cy="80" r="6"/>
+          <text class="lbl" x="78" y="68" text-anchor="middle">t'entend</text>
+          <circle class="dot-ok" cx="318" cy="52" r="6"/>
+          <text class="lbl" x="314" y="74" text-anchor="middle">t'entend aussi</text>
+          <circle class="dot-far" cx="300" cy="168" r="6"/>
+          <text class="lbl" x="300" y="191" text-anchor="middle">n'entend rien</text>
+        </svg>
+        <figcaption>Le joueur de droite est loin, mais son talkie est allumé sur la même fréquence que le tien.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Ce qui change un peu de la survie normale</h2>
+      <div class="duo">
+        <div>
+          <h3>Le tableau à droite</h3>
+          <p>Tes coordonnées, la direction où tu regardes, le biome, le numéro du jour et le nombre de joueurs connectés. Tape <code>/hud</code> pour le cacher ou le remettre&nbsp;: ton choix est gardé, même après une déconnexion.</p>
+        </div>
+        <div>
+          <h3>La carte du monde</h3>
+          <p>L'admin te donne une adresse web&nbsp;: la carte s'ouvre dans ton navigateur, même sur ton téléphone. On y voit la Surface, le Nether et l'End, ce qui a déjà été exploré et les joueurs connectés en direct. Comme le PvP est activé, ta position y est visible&nbsp;: demande à l'admin si tu préfères être caché.</p>
+        </div>
+        <div>
+          <h3>Les nuits</h3>
+          <p>Comme dans Minecraft de base&nbsp;: pour passer la nuit, tout le monde à la Surface doit dormir. Ceux qui sont dans le Nether ou l'End ne comptent pas. Les Phantoms sont gardés&nbsp;: si tu ne dors pas pendant trois nuits, ils viennent te chercher.</p>
+        </div>
+        <div>
+          <h3>Les tombes</h3>
+          <p>Quand tu meurs, tes affaires restent dans une tombe à l'endroit de ta mort, et une boussole t'aide à la retrouver. La tombe ne disparaît pas avec le temps&nbsp;: tu as le temps d'aller la chercher.</p>
+          <h3>Le PvP</h3>
+          <p>Il est activé, comme en vanilla. Entre potes, on reste fair-play&nbsp;: pas de vol ni de destruction chez les autres. Le règlement complet est sur le Discord.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="notice">
+        <h2>La modération du vocal</h2>
+        <p>Pour éviter les insultes et le harcèlement, les admins peuvent écouter le vocal et lire le chat de tout le serveur, même quand ils sont loin de vous (commande <code>/ecoute</code>).</p>
+        <p><strong>Le vocal n'est jamais enregistré.</strong> C'est de l'écoute en direct, uniquement pour repérer les abus. Le chat écrit, lui, reste dans le journal du serveur, comme sur tout serveur Minecraft. Un filtre masque aussi les insultes courantes dans le chat, et un admin peut couper le chat et le micro de quelqu'un (<code>/mute</code>).</p>
+        <p>En te connectant, tu acceptes ce fonctionnement. Il est rappelé à chaque connexion. Si ça te pose problème, parles-en avant de jouer.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Pour rejoindre</h2>
+      <ol class="steps">
+        <li>
+          <div>
+            <h3>Minecraft Java Edition</h3>
+            <p>Sur PC, Mac ou Linux. Les versions Bedrock (console, téléphone, Windows Bedrock) ne peuvent pas se connecter.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Ton pseudo</h3>
+            <p>Envoie ton pseudo Minecraft exact à l'admin. Le serveur n'accepte que les joueurs inscrits sur sa liste.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Modrinth App et le pack LEQG</h3>
+            <p>Installe Modrinth App (gratuit) et connecte ton compte Microsoft. Importe ensuite le pack LEQG, dont le lien sera sur le Discord. Il installe tout seul Minecraft 26.3, Fabric et Simple Voice Chat, le seul mod nécessaire. Si tu l'as déjà installé pour la première version du serveur, garde-le&nbsp;: il marche toujours.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>Un micro</h3>
+            <p>En jeu, la touche <code>V</code> ouvre les réglages du vocal. Par défaut, maintiens <code>Verr. Maj</code> pour parler.</p>
+          </div>
+        </li>
+        <li>
+          <div>
+            <h3>L'adresse du serveur</h3>
+            <p>Elle sera donnée sur le Discord. Dans Minecraft&nbsp;: Multijoueur, puis «&nbsp;Nouveau serveur&nbsp;». En arrivant, réponds <strong>Oui</strong> à la question sur le pack de ressources. Le serveur est allumé en permanence&nbsp;: tu peux jouer quand tu veux, même seul. Avant une mise à jour, l'admin lance un compte à rebours&nbsp;: tu vois le temps qui reste en haut de l'écran.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="note muted">Les mods visuels ou de performance (Sodium, Iris…) sont autorisés. Les mods de triche ne le sont pas.</p>
+      <p class="note muted">Laisse désactivée l'option «&nbsp;Tchat sécurisé&nbsp;» (Options… → Tchat…, elle l'est par défaut)&nbsp;: si tu l'actives, les messages des joueurs proches s'affichent sans le nom de celui qui parle.</p>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <h2>Commandes utiles</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Commande</th><th scope="col">Ça sert à</th></tr></thead>
+          <tbody>
+            <tr><td><code>/g message</code></td><td>Écrire à tout le serveur (ou commencer ton message par <code>!</code>)</td></tr>
+            <tr><td><code>/radio</code></td><td>Régler ton talkie-walkie (par exemple <code>/radio freq 7</code>)</td></tr>
+            <tr><td><code>/hud</code></td><td>Cacher ou remettre le tableau à droite</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="later">
+        <span class="tag">Nouveau</span>
+        <h2>Les mini-jeux</h2>
+        <p>Tape <code>/minijeux</code> (ou <code>/qg</code>) et ne bouge pas 5 secondes&nbsp;: tu arrives dans le salon, un autre monde du serveur. La boussole ouvre le menu des jeux, le lit (ou <code>/survie</code>) te ramène en survie. Premier jeu&nbsp;: le <strong>Spleef</strong>, de 2 à 6 joueurs&nbsp;: casse la neige sous les pieds des autres avec ta pelle, le dernier debout gagne la manche. Bientôt&nbsp;: TNT Run, la danse des couleurs, le parkour, puis Build Battle et BedWars.</p>
+        <p>Ta survie ne bouge pas pendant ce temps&nbsp;: inventaire, armure, coffre de l'Ender, XP, position… tout est mis de côté et rendu à l'identique au retour, même en cas de déconnexion ou de plantage. Aux mini-jeux, pas de tombe ni de vraie mort, et aucun objet ne passe d'un monde à l'autre.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div class="prose">
+      <p>Un souci en jeu&nbsp;? Préviens l'admin&nbsp;: il a des outils pour vérifier et réparer, le plus souvent sans arrêter le serveur.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var NAMES = ["Sud", "Sud-ouest", "Ouest", "Nord-ouest", "Nord", "Nord-est", "Est", "Sud-est"];
+  var SHORT = ["S", "SO", "O", "NO", "N", "NE", "E", "SE"];
+  var VEC = [[0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1]];
+  var STEP = 24;
+  var state = { x: 128, z: -240, dir: 5, day: 12, hud: true, busy: false };
+
+  function $(id) { return document.getElementById(id); }
+
+  function hash(ix, iz) {
+    var h = (ix * 374761393 + iz * 668265263) | 0;
+    h = (h ^ (h >>> 13)) * 1274126177 | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  function noise(x, z, size, seed) {
+    var gx = x / size, gz = z / size;
+    var ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+    var sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+    var a = hash(ix + seed, iz), b = hash(ix + 1 + seed, iz);
+    var c = hash(ix + seed, iz + 1), d = hash(ix + 1 + seed, iz + 1);
+    return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
+  }
+  function place(x, z) {
+    var h = noise(x, z, 160, 11) * 0.7 + noise(x, z, 48, 37) * 0.3;
+    var t = noise(x, z, 220, 91);
+    var pick = function (list) { return list[Math.min(list.length - 1, Math.floor(t * list.length))]; };
+    if (h > 0.78) return { y: 190 + Math.round((h - 0.78) * 400), biome: pick(["Pics dentelés", "Pics gelés", "Pics rocheux"]) };
+    if (h > 0.68) return { y: 140 + Math.round((h - 0.68) * 450), biome: pick(["Pentes enneigées", "Bosquet", "Collines venteuses"]) };
+    if (h > 0.56) return { y: 100 + Math.round((h - 0.56) * 300), biome: pick(["Prairie", "Bosquet de cerisiers", "Forêt venteuse"]) };
+    if (h > 0.36) return { y: 66 + Math.round((h - 0.36) * 110), biome: pick(["Forêt de bouleaux", "Plaines", "Forêt", "Taïga", "Forêt fleurie"]) };
+    if (h > 0.29) return { y: 63, biome: pick(["Plage", "Rivière", "Côte rocheuse"]) };
+    return { y: 62, biome: pick(["Océan", "Océan profond"]) };
+  }
+
+  function render(message) {
+    var p = place(state.x, state.z);
+    $("sx").textContent = state.x;
+    $("sy").textContent = p.y;
+    $("sz").textContent = state.z;
+    $("sdir").textContent = NAMES[state.dir];
+    $("sdirs").textContent = "(" + SHORT[state.dir] + ")";
+    $("sbiome").textContent = p.biome;
+    $("sday").textContent = state.day;
+    // Boussole : sud = 0°, l'aiguille rouge montre le nord par rapport au regard.
+    var facing = state.dir * 45;
+    $("needle").style.transform = "rotate(" + (facing - 180) + "deg)";
+    var shift = ((state.x * 0.6) % 120 + 120) % 120 - 60;
+    $("layers").style.transform = "translateX(" + (-shift) + "px)";
+    if (message) $("status").textContent = message;
+    return p;
+  }
+
+  $("walk").addEventListener("click", function () {
+    if (state.busy) return;
+    state.x += VEC[state.dir][0] * STEP;
+    state.z += VEC[state.dir][1] * STEP;
+    var p = place(state.x, state.z);
+    var where = p.biome === "Océan" || p.biome === "Océan profond" ? "Tu nages. " : "";
+    render(where + "Tu avances vers le " + NAMES[state.dir].toLowerCase() + ". Biome : " + p.biome + ", à Y " + p.y + ".");
+  });
+  $("left").addEventListener("click", function () {
+    if (state.busy) return;
+    state.dir = (state.dir + 7) % 8;
+    render("Tu regardes vers le " + NAMES[state.dir].toLowerCase() + ".");
+  });
+  $("right").addEventListener("click", function () {
+    if (state.busy) return;
+    state.dir = (state.dir + 1) % 8;
+    render("Tu regardes vers le " + NAMES[state.dir].toLowerCase() + ".");
+  });
+  $("sleep").addEventListener("click", function () {
+    if (state.busy) return;
+    state.busy = true;
+    var scene = $("scene");
+    scene.classList.add("sleeping");
+    $("status").textContent = "Tu te couches… Pour passer la nuit, les 4 joueurs connectés doivent dormir.";
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(function () {
+      state.day += 1;
+      scene.classList.remove("sleeping");
+      state.busy = false;
+      render("Les 3 autres se sont couchés aussi : la nuit est passée. Bonjour, jour " + state.day + " !");
+    }, reduce ? 50 : 1100);
+  });
+  $("hud").addEventListener("click", function () {
+    state.hud = !state.hud;
+    $("sidebar").classList.toggle("off", !state.hud);
+    $("hud").setAttribute("aria-pressed", state.hud ? "false" : "true");
+    $("status").textContent = state.hud ? "Le tableau est revenu." : "Tableau masqué. Retape /hud pour le revoir.";
+  });
+
+  render();
+})();
+</script>

@@ -1,0 +1,199 @@
+##### construire:buildbattle
+SUMMARY: I built the Build Battle on the local branch leqg21/buildbattle, starting from claude/peaceful-wright-kgx9pd. It is 2 commits: 205375a (game, map and bench) and 82c675d (water fix, last HQ touches, docs). Nothing was pushed and the version was not bumped.
+
+The game is written from scratch, with no code, maps or assets from any other project. Up to 3 French themes are offered (72 themes in minijeux.yml) and players vote on them with paper items. Each player then gets 5 minutes in creative on their own plot (23×23, 30 blocks high), and the game keeps them there.
+- **Plot guard:** no TNT, end crystals, pearls, ender eyes, chorus, dragon egg, command/structure/debug blocks or hostile spawn eggs. Animal eggs give still, silent statues, with at most 20 entities per plot. Water, lava, pistons, falling blocks, fire, explosions, dispensers, plant growth and dropped items all stay inside the plot.
+- **« Ma parcelle » menu:** changes the floor (27 choices), the biome (9) and the time of day (4); the time is applied per player.
+- **Vote:** anonymous, on each plot in turn, from « Bof » to « Légendaire » (1 to 6 points). « Bien » is the default and nobody rates their own plot, except in solo practice.
+- **Results:** shared places for ties, a podium in front of the HQ at dusk with fireworks, each player's summary, then back to the lobby.
+- **Survival stays safe:** creative items never reach survival. The inventory is cleared at every phase and the arena is deleted.
+
+The map, « le QG dans les nuages », is drawn by the code with real block states (new package `monde/maquette`: Maquette, GenerateurMaquette, Ile, Decor, Police…). It has:
+- the HQ island, with a house with a lilac roof and lit windows;
+- a red-and-white radio mast and a giant walkie-talkie;
+- a large LEQG sign on a dithered night sky that lights up at dusk;
+- the square and the podium;
+- floating islands on a ring of 6 or 8 places, and hanging gardens on the empty places;
+- stepping stones and a sea of clouds.
+
+Framework hooks added: `Jeu.preparer`, `Jeu.nettoyer`, `Jeu.ligneVivants` and `Jeu.accepteCreature`. The settings live under `jeux.buildbattle` in minijeux.yml, and the hash of the published 2.2.0 minijeux.yml is in PublishedConfigs, with a test copy.
+
+In this last stretch, the final regression series found one real bug (BB1 failed 1 check). Depending on the game's random seed, the empty air could be only 4 blocks past a plot's border. Water placed at the edge then flowed only toward that gap, the game stopped it at the border, and it stayed a single block instead of spreading into the plot. I fixed it with a solid grass rim of at least 3 blocks around every border (`CarteQG.REBORD`). A JUnit test over 5 seeds fails with the old rim and passes with the new one. The bench now checks 3 water blocks inside the plot. After the fix, BB1–BB5 passed 112/112, plus BB1 twice more at 51/51. I re-checked the map in the real client: aerial at dusk, top-down, and the HQ at eye level in the evening.
+
+Offli
+NOTDONE:
+ - Version not bumped: still 2.2.0 in the pom and plugin.yml, as asked. Changing it to 2.3.0 and merging the 2.2.1 changes are left for the merge.
+ - The Minestrator guide update section for the 2.3.0 is not written; it belongs to publication.
+ - Nothing pushed, no pull request, and the server pack dist/leqg-server-pack.zip was not rebuilt (all as asked). CLAUDE.md was not edited; the notes are in claudeMdNotes.
+ - The BedWars is being built by another agent and is not on this branch.
+ - Not tested on the bench: armor stands, item frames and paintings placed by real players (the guard covers them and only animal eggs were bot-tested); a real 6-player round (the bots ran with 3, the real client solo); and several real clients voting together.
+RISKS:
+ - Merge conflicts with the BedWars branch in the shared framework files (Jeu, Partie, EcouteurJeux, MiniJeuxModule, MiniJeuxSettings, PublishedConfigs, minijeux.yml, ConfigUpdatesTest) and in the docs (GUIDE-JOUEUR, ADMIN, SPEC, TESTING, MINIJEUX, README, CONCEPT).
+ - The map is drawn on the main thread when a game starts (about 150-200 ms for 6-8 players, under 3 s in the worst-case test). The server can stutter briefly when a game starts.
+ - Paintings or item frames on a plot's very edge may hang slightly over the border. They are counted in the entity limit and removed with the arena.
+ - The plot islands are now wider (rim of 3 to 6.2 blocks past the border). The gaps to the HQ island and between neighbouring plots on the 8-place ring are smaller, about 5 blocks at the closest; unit tests and screenshots show they stay separate.
+ - Water placed higher than the floor at a plot's very edge (on a wall along the border) still sees the drop outside and stops at the border instead of spreading inward. This is a rare case that is accepted.
+CLAUDEMD:
+ - Journal entry, 29/11/2026 (evening): Build Battle built on the local branch `leqg21/buildbattle` (commits 205375a and 82c675d, from claude/peaceful-wright-kgx9pd; version not bumped, still 2.2.0 in the pom). It is for the 2.3.0 together with the BedWars. Theme voted among 3 (72 French themes in `minijeux.yml`, `jeux.buildbattle.*`), 5 min in creative on your own plot, « Ma parcelle » menu (floor, biome, time of day), anonymous vote « Bof » → « Légendaire », podium at dusk. Map « le QG dans les n
+ - Section 4 (repo map): `fr.leqg.minijeux.monde.maquette` (Maquette = sparse model of block states, GenerateurMaquette = ChunkGenerator that logs unknown states, Pinceau/Etats/Ile/Decor/Police/Connexions) can be reused for the maps of later games. New `Jeu` hooks: preparer(), nettoyer(), ligneVivants(int), accepteCreature(CreatureSpawnEvent).
+ - Merging with the BedWars: both branches touch Jeu.java, Partie.java, EcouteurJeux.java, MiniJeuxModule.java, MiniJeuxSettings.java, PublishedConfigs.java, resources/minijeux.yml, ConfigUpdatesTest and the docs. Register the 2.2.0 minijeux.yml hash only once (3d45b9dc… with a copy in src/test/resources/publies/2.2.0/), then bump to 2.3.0 and register the 2.2.1 voix.yml hashes at the merge.
+ - Section 6 (known pitfalls): in 26.3, `time set` (even with `execute in`) sets the minecraft:overworld clock, not the arena's time. For screenshots use `mjtest heure <joueur> <ticks>`, and in games only the player's own time.
+ - Section 6: the world border shows (a bluish wall and a red veil) as soon as it is within render distance. Build Battle arenas put it at ±600 and the game keeps players in place.
+ - Section 6: water looks for a slope up to 4 blocks away and flows only toward it. Around a plot whose edges stop it, keep a solid floor at least 5 steps out, otherwise water placed at the edge stays a single block (`CarteQG.REBORD` = 3-block rim past the border, tested over several seeds).
+ - Section 6: `generateSurface` places blocks without updates. Fences, panes and walls must be connected by the model (`Maquette.relier`), leaves set persistent, hanging lanterns declared hanging. A block with no sky above it (clouds under an island) renders black.
+ - Section 5 (bench): RCON echoes the typed command first (« > mjtest bloc … »), so match the answer at the start of a line (`/^bloc (\S+)/m`). MiniJeuxTest has new commands: `mjtest heure`, `mjtest bloc`, `mjtest entites`.
+##### construire:bedwars
+SUMMARY: BedWars is built and committed on local branch leqg21/bedwars (one commit, 562a1f2, on top of 43b1fca). Not pushed, no PR, version left at 2.2.0. It was written from scratch with no code or map from any other project, and nothing from Stardust Labs.
+
+Game (plugin/src/main/java/fr/leqg/minijeux/jeux/bedwars/):
+- 2 to 6 players, each for themselves or in pairs. Teams are Rouge, Bleue, Verte, Jaune, Violette, Orange.
+- Beds sit in alcoves and can only be attacked from the front. You respawn after 5 s while your bed stands; after that a death is a final elimination.
+- Forge gives iron and gold (faster with the Forge upgrade; emeralds at level 3). Diamond relay islands go II/III at 6/12 min, central emeralds at 9/15 min.
+- Shop with 7 shelves: blocks, weapons, armour (kept on respawn), tools by tier, bows, potions, utilities (TNT that lights itself, fireballs, ender pearls, bridge eggs).
+- Team upgrades paid in diamonds: Sharpness, Protection I-IV, Haste, Forge, Heal pool.
+- Only player-placed blocks break; explosions never break the map or stained glass. No building on spawns, forges or traders, nor more than 24 blocks above the islands.
+- All beds are destroyed at 20 min; the game ends in a tie at 30 min. Solo practice mode exists. Settings live in jeux.bedwars in minijeux.yml (PublishedConfigs has the 2.2.0 hash).
+
+Map "QG": drawn by code on a block-state canvas (monde/Toile, monde/Repere).
+- Each team has its own island with a small timber HQ in the team colour: bed alcove, forge, trader and upgrader under awnings, and a radio mast whose beacon beam is the team colour.
+- Diamond relay islands sit between the bases.
+- The centre is a night-sky tower with "QG" in glowing letters on all four faces, an antenna beam going from light blue to lilac, cherry trees, and an emerald hall.
+- Islands have irregular outlines, hanging roots and glow berries. The layout is symmetric for 1 to 6 teams; dusk is the default.
+
+Framework additions: Jeu.preparer/finir/mort/evenementArene/explosion, Partie.mortelle and silent eliminer, team results (Classement.Resultat.equipe), a per-arena explosions rule, MenuDeJeu, and Tableau.scoreboard. Changes to the shared minigame core (fr.leqg.core.espace.GardeEspaces): beds, ender chests and anchors now deny only the block use, not the item use.
+
+Fixes in this last stretch:
+- Ender pearls still in flight are removed on elimination and at game end.
+- Fireballs only fire on right-click.
+- The arena sets locator bar off, view distance 8 and chunk tickets.
+- The BedWars world border now sits 128 blocks beyond the build limit (BedWars.MARGE_BORDURE). The client was drawing border stripes across the whole sky.
+- Shop shelf icons no longer show vanilla "attack damage" lines.
+
+Survival isolation was checked on the bench: survival snapshot and NBT identical, no advancements gained, no graves, no BedWars items brought back.
+NOTDONE:
+ - Not pushed, no PR, version not bumped (as instructed). dist/leqg-server-pack.zip and CLAUDE.md untouched. The Minestrator guide has no BedWars section yet; that belongs to the merge and publish step.
+ - Only unit tests cover these, with no bench or real client: the Sharpness, Protection, Haste and Heal-pool upgrades (only Forge I was bought on the bench); potions (invisibility, speed, jump); bow; knockback stick; ender pearls in a real fight; obsidian, end stone and stained-glass purchases.
+ - The 20-minute all-beds-destroyed step, the 30-minute tie, and the diamond/emerald tier timings are only tested through the pure Generateurs/Minuterie logic, not waited out in real time.
+ - No BedWars-specific crash or disconnect test mid-game (kill -9 during a BedWars game). Those paths are covered generically by B1-B12, and W3 covers quitting back to survival mid-game.
+ - No real game with 3 to 6 players: bots played 1v1, solo and 2v2. The 6-team map was only seen by a single real client (screenshots).
+ - The upgrade menu (intendant) was only used by a bot; the victim's title 'Ton lit est détruit !' was not seen in the real client.
+ - Screenshots c01-c05 were taken before the 'Ce que tu as' icon changed from a bundle to a gold nugget; c06 and c07 show the final shop.
+RISKS:
+ - Merge conflicts with the Build Battle branch, which also changed the minigame framework (Partie, Jeu, EcouteurJeux, Generateur, Dessin, Classement, Regles, Tableau, minijeux.yml, PublishedConfigs). Rerun B1-B12, S1-S10 and W1-W3 after merging.
+ - Game balance (prices, forge and relay speeds, fireball power, bridge egg, 5 s respawn, 20/30-minute limits) has not been tried by real players. All of it can be tuned in jeux.bedwars or in the Boutique and Generateurs code.
+ - The wider world border (400 blocks for 6 teams) lets spectators fly up to about 208 blocks from the centre before being pulled back (the leash is border/2 + 8). Harmless, but they can drift far over the void.
+ - Performance with 6 real players on Minestrator MyBox 8 has not been measured: the map stays loaded via chunk tickets, view distance is 8, and arena creation takes about 0.1 s on the bench.
+ - Dusk is the default lighting. Bases look a bit dark on some screens; the admin can set ambiance: jour.
+ - The GardeEspaces change applies to every minigame world: right-clicking a bed or ender chest with an item now uses the item (for example placing a block or throwing a pearl). The block itself still never opens or sets a spawn, and B1-B12 still pass.
+CLAUDEMD:
+ - Journal (29/11/2026, evening): BedWars built on local branch leqg21/bedwars (commit 562a1f2, from 43b1fca, not pushed, version still 2.2.0). It goes into 2.3.0 with Build Battle. The 'QG' map is drawn by code (Toile/Repere) for 1 to 6 teams. Bench: W1-W3 93/93, B1-B12 137/137, S1-S10 227/227; real client checked. Merge, version bump, PublishedConfigs entry for the 2.3.0 minijeux.yml, the Minestrator guide and the pack are all left for the merge step.
+ - Pitfall: mineflayer (1.20.4 through ViaVersion) must use bot.activateEntityAt to right-click an entity (villager). Plain activateEntity never reaches Paper 26.3.
+ - Pitfall: an explosion sets `last_explosion_impact_pos` on the player. Paper can neither read nor clear it, so it carries back to survival until the next fall clears it. tools/dev/minijeux-nbt.py now treats it as volatile.
+ - Pitfall: in a map drawn by a chunk generator, block entities (beds, banners, chests, campfires, beacons, chiseled bookshelves, barrels, enchanting tables) must be placed again once the arena is loaded (Jeu.preparer). Otherwise their contents are missing and beacons do not light.
+ - Pitfall: the client draws world-border stripes whenever the camera is closer to the border than the render distance (8 chunks in the BedWars arena), with alpha (1 - d/D)^4. A border tight around the islands striped the whole sky. The BedWars border is now 128 blocks beyond the build limit (BedWars.MARGE_BORDURE). Spleef and Build Battle arenas probably show the same stripes.
+ - Pitfall: menu icons that are tools, weapons or potions show vanilla 'attack damage' and effect lines unless TOOLTIP_DISPLAY hides ATTRIBUTE_MODIFIERS and POTION_CONTENTS.
+ - GardeEspaces (shared minigame core): beds, ender chests and respawn anchors in minigame worlds now use setUseInteractedBlock(DENY) instead of setCancelled(true). The block still never works, but the held item does, so players can place blocks against their own bed.
+ - Merge note: the Build Battle branch (worktree wf_a1f5ab99-3ae-2) also changed the minigame framework (Generateur, Jeu hooks, a 'maquette' with block states). Expect conflicts in Jeu/Partie/EcouteurJeux/Generateur/Dessin/Classement/Regles/Tableau, minijeux.yml, MiniJeuxSettings, MiniJeuxModule and PublishedConfigs (the 2.2.0 minijeux.yml hash test). Consider unifying Toile with Build Battle's block-state map type.
+ - Bench note: scripts/tests (test_sauvegarde_restauration timings with sleep 1.5) failed once when the CPU was saturated by two Paper servers starting; three later reruns passed.
+##### directeur-artistique
+SUMMARY: Both maps really are LEQG maps: night-sky panels, the sky-blue to lilac gradient, radio masts and beams, warm lanterns, cherry trees. Neither is ready to ship as-is.
+
+**Build Battle is the stronger map (about 8/10).**
+- **What works:** the timber HQ with its lilac purpur roof, lit windows, window boxes and LEQG gradient banners is genuinely cosy. The red and white lattice mast and the double-sided LEQG billboard are instantly recognisable. The hanging gardens are lovely, and at dusk the cloud sea turns lavender, right on palette.
+- **What's wrong:**
+  - A smoking chimney sits exactly in front of the Q's tail, so from the public spot the sign reads 'LEOG'/'LEDG'.
+  - The Q glyph itself is weak.
+  - The sign's stars and bottom 'cloud' row look like dead pixels.
+  - The billboard stands on two spindly 1x1 poles.
+  - The plot islands are the only square, cliff-sided shapes on the map.
+  - The clouds look like a contour map.
+  - The dish is a white lump.
+  - The giant talkie doesn't match the LEQG talkie item players actually hold.
+- **Fix order:** remove the chimney smoke, fix the Q's tail and the sign noise. All three are small changes in CarteQG.cheminee, Police and ciel(), and they make the landmark read cleanly.
+
+**BedWars is readable and correctly themed but less polished (about 6.5/10).**
+- **What works:** the team beacon beams going up through the radio masts, the bed alcoves, the forge and diamond pads, and the 'QG' tower are all clear.
+- **Visible bugs:**
+  - Lamp posts and banner masts grow stray fence arms toward ferns and flowers, because Toile.plein misses those block names.
+  - The tower's 'stars' are sideways end rods that look like arrows stuck in the wall.
+  - Each team house has a full-block team-colour fin along its roof ridge.
+- **Weak architecture:**
+  - The tower is a 13x13 box.
+  - The letters touch the frame and both look white.
+  - The gables are flat concrete.
+  - The cherry trees are blobs.
+  - The island undersides are salt-and-pepper noise.
+- **Gameplay readability:**
+  - The four N/E/S/W lanes only line up with bases for 2 or 4 teams; with 3, 5 or 6 teams most bases face no lane.
+  - The upgrade stall's light-blue awning reads as a Blue-team element on every base.
+  - The signal-fire smoke clutters the sky.
+- **Performance:** no problem seen in either map, apart from the two Build Battle items (main-thread map drawing and spore-blossom particles).
+
+**At the merge:** build BedWars on Build Battle's maquette package (fence connections, font, trees, islands, dithered night sky). That fixes the fence-arm bug for good and makes both games look like the same QG.
+
+**How I judged:** I read every listed screenshot plus a few older ones (BedWars g, f, d and c shots; Build Battle final, v and f shots), cropped and enlarged details, and read the map code at both commits to confirm each cause. I did not load the arenas in the client myself: the screenshots already cover day, dusk and night, aerial and eye level, and the code confirmed each cause. I started no server, client or worktree and left the repository untouched (git status clean). My crops are in /tmp/claude-0/-home-user-serveur-minecraft-leqg/f116f7ab-81c3-56c0-8b33-4f5190cce4bf/scratchpad/wf11/revue/: bw-lampadaire.png, bw-tour-face.png, bw-base-rouge-dessus.png and bb-enseigne.png.
+BEDWARS:
+ - 1. Stray fence arms on lamp posts and banner masts. Players see them at eye level at every spawn (g04, f02, c11): the posts grow one or two horizontal arms near the ground. Cause: Toile.relier() links dark_oak_fence to any neighbour that Toile.plein() calls full, and NON_PLEINS does not list fern, allium, azure_bluet, blue_orchid, lily_of_the_valley, poppy, dandelion or tulips. So the fences hook onto the ferns from Ile.herbes() and the flower beds in Centre.dessiner(). Fix: use Build Battle's Connexions.plein (its FINS list) in Toile, or add those names to NON_PLEINS. Also keep a 1-block ring with no plants around every post: CarteQG.lampadaire, the team banner masts at u=±7 v=8, and the 8 centre lamp posts at radius 12. Add a JUnit test checking that a fence next to a fern stays unconnected.
+ - 2. The tower's 'stars' look like arrows stuck in the wall. Centre.tour() puts end_rod[facing=<normal>] blocks sticking out in front of the panel above the letters (1 in 9 chance). In f04, f08, g03 and c14 they read as white sticks poking out of the façade. Replace them with flush pixels inside the panel: white_concrete for small stars and a rare sea_lantern for bright ones, as Build Battle's ciel() does. Keep them away from the letters.
+ - 3. Lanes don't match bases. Centre.place() always draws 4 deepslate paths N/E/S/W, and the emerald-hall arches face the same 4 directions. Bases sit at angle pi/2 + 2*pi*i/n (CarteQG.dessiner). With 3, 5 or 6 teams most bases have no path facing them: in g02 only Red and Yellow do, and the E/W paths point at diamond relays. Draw one polished_deepslate/deepslate_tiles lane per base at the base's angle, plus a thinner one toward each relay, so every team gets the same readable approach. Make the hall octagonal, or open it on those axes.
+ - 4. Team houses: ridge fin and flat gables (every base, f03, f07). In BaseQG.maison() the ridge is a full {team}_concrete block at u=0, y=11, sitting on top of the stairs. It reads as a coloured fin sticking out along the whole roof. Fix: put the ridge block at y=10 and cap it with dark_oak_slab[type=bottom] at y=11. The two gables (v=-9 and v=-4, y 5-10) are each one flat field of concrete. Frame them with stripped_dark_oak_log: a horizontal tie at y=7 and two diagonal braces. Add dark_oak_trapdoor shutters beside the gable windows, and mix {team}_terracotta into the lower gable rows so the colour stays strong but has texture. Optionally run one row of {team}_concrete along the eaves so bases can also be told apart from above (in g02 all roofs look the same brown).
+ - 5. The 'QG' letters fill all 11 columns between the corner pilasters (lettreQG with k=-5..5), so Q and G touch the frame. Both letters also read as plain white: sea_lantern and pearlescent_froglight look almost the same (crop: scratchpad/wf11/revue/bw-tour-face.png). Put stained glass one block in front of each letter block: light_blue_stained_glass on the Q, purple/magenta_stained_glass on the G, like Build Battle's degrade(). That makes the LEQG sky-blue-to-lilac gradient visible and gives the letters relief. Leave at least one block of night sky around them: widen the tower to TOUR=8, bump Centre.RAYON to about 20 to keep the ring around the tower, and draw the letters with the shared maquette Police (6x8, 2-block strokes, ESPACE=1). It reads far better from a base 44 blocks away.
+ - 6. The central tower is a 13x13 box with flat faces from FACADE_BAS to TOIT. Give it a silhouette: (a) 2x2 corner buttresses standing 1 block proud, full height, polished_deepslate with deepslate_brick_wall caps and a lantern bracket at the top; (b) a string course of upside-down deepslate_tile_stairs at FACADE_BAS-1, so the night-sky panel reads as a screen set into a frame; (c) a smaller second tier (9x9, about 4 high) above TOIT, the 'radio room', with lit windows (light_blue/purple stained-glass panes in front of froglights), and only then the antenna; (d) end_rod or froglight spotlights under the cornice to light the panel at night.
+ - 7. The upgrade stall (etal at INTENDANT_U) always has a light_blue_wool/white awning. On every base it reads as a Blue-team element, and on the Blue base both stalls look like team stalls. Use neutral stripes (white_wool + light_gray_wool, or a spruce_slab roof). Tell the two stalls apart by a sign placed again in Jeu.preparer() (a hanging sign reading Boutique / Améliorations), or by a small item display above each counter: an emerald for the shop, an enchanted book for upgrades.
+ - 8. The cherry trees are blobs. CarteQG.cerisier() is one ellipsoid about 7x5x7 and reads as a pink cube, especially the four at the tower corners, which hide the façades (f04, f08). Reuse Build Battle's Decor.cerisier (trunk with branches, layered drooping crown, petals) everywhere. Move the four centre trees from radius 13.5 to about 15.5, or give them a 2.2 crown, so they frame the tower instead of covering it.
+ - 9. Every chimney carries campfire[lit=true,signal_fire=true]. That makes six grey smoke columns about 24 blocks tall dotting the whole sky (g01, f01): they cross the team beacon beams and add particles. Use signal_fire=false for short, cosy smoke. Sink the campfire one block into the chimney (brick_wall on the sides), so a player bridging over a roof can't step on a lit campfire.
+ - 10. The island undersides look like salt-and-pepper noise. Ile.dessiner() picks every block at random: stone, andesite, tuff, cobble and deepslate for meadow islands; calcite 40 %, smooth_basalt 30 %, tuff and amethyst for the diamond relays. Under the relays this gives a harsh black-and-white checkerboard (d03, g03, d01). Use layers driven by smooth noise instead, as the maquette Ile.roche does: dirt, then stone with calcite veins, then a tuff tip. For the relays use a calcite to tuff to smooth_basalt gradient, with amethyst_block only as two or three small geode pockets carrying the hanging clusters.
+ - 11. The emerald hall is dark and bare (d02): deepslate everywhere, one hanging lantern and four froglights in the ceiling. Add warmth that stays clear of the pads: a ring of pearlescent_froglight or verdant_froglight inlays around each emerald pad, lanterns on wall brackets beside each arch, and the light_blue and magenta LEQG wall banners inside as well as outside. A light_blue/purple concrete trim line in the floor would carry the LEQG palette into the room.
+ - 12. At the merge, build the BedWars map on the Build Battle maquette package (Maquette, Connexions, Police, Decor, Ile) instead of the parallel Toile/Repere/Ile. Then both games share one font, one tree, one island style and one night sky. In particular, use the Bayer-dithered obsidian / blue_terracotta / light_blue_terracotta sky from Build Battle's ciel() instead of the heavy flat purple_concrete band at the bottom of the tower panel, so the two maps feel like the same QG. This also brings Build Battle's correct fence and wall connection rules, which fixes item 1 for good. Performance is fine as it is: 2 villagers per team, 7 beacons, a few text displays, about 0.1 s to create the arena.
+BUILDBATTLE:
+ - 1. The chimney spoils the landmark. CarteQG.cheminee(4, -14) puts a lit campfire at SOL+19, just under the sign (ENSEIGNE_BAS = SOL+20). Seen from the public spot (0.5, SOL+1, 11.5), the brick stack lines up with exactly the Q's tail, and the smoke climbs across the Q (final-place-qg-soir, v11, f10, f13, crop scratchpad/wf11/revue/bb-enseigne.png). The sign reads 'LEOG'/'LEDG'. The sign spans x=-18..17, wider than the house, so moving the chimney cannot clear it. Remove the smoke instead: campfire[lit=false], or cap the chimney with brick_wall plus a lantern, and lower it to SOL+17. Nothing should stand in front of the letters.
+ - 2. The Q is hard to read in Police. Its tail ('XX XXX' row plus '    XX' below the baseline) stays inside the bowl's outline, so from a plot 50 blocks away the Q looks like an O or D. Give it a real diagonal tail: a 2-block stroke that cuts the lower-right of the bowl and sticks out 1-2 blocks to the right and 2 rows below the baseline (allow width 7 for Q only). Check it from the public spot and from a plot.
+ - 3. The sky on the sign is noisy. In ciel(), the stars (5 % white_concrete/sea_lantern where t > 0.42) land right against the letters and look like dead pixels: one touches the L, one sits between E and Q. The two bottom rows of white/light_gray wool (ligne <= 1) read as broken white bars under the word. Keep a 1-block ring with no stars around every glyph, and cap stars at about 12 per face. For the bottom, either draw a real cloud strip (3-4 rows, rounded tops from b.lisse with a vertical falloff, white_wool on light_gray_wool) or drop it and end the gradient on light_blue_terracotta.
+ - 4. The billboard looks unsupported. A 30x14 panel stands about 20 blocks up on two 1x1 stripped_dark_oak_log poles (the p.colonne calls at xa-1/xb+1 in enseigne()). It looks spindly and reads as a roadside advert, not part of the HQ (final-crepuscule-parcelle-qg, v12, f03). Give it real legs: 2x2 lattice towers in the radio mast's style (red_nether_brick_wall/diorite_wall uprights, iron_bars braces). Add a catwalk under the panel (dark_oak_slab with an iron_bars rail) carrying 4-6 spotlights (end_rod or froglight on brackets) aimed up at the letters. Tie it to the HQ roof with two beams so the house and sign read as one building.
+ - 5. The plot islands are the only boxy shapes on an otherwise organic map. ileParcelle() uses Ile.carree(b, …, REBORD, 3.2), which gives an almost perfect square with straight vertical cliffs (final-crepuscule-parcelle-qg, final-aerien-crepuscule, v05, final-dessus-parcelle). Keep the guaranteed solid REBORD (and its 5-seed test), but beyond it add big lobes with a second noise octave (scale about 10, bosses 6-8) and round the corners (radius 6 or more). Let the grass overhang one block with moss_carpet and cave-vine curtains down the sides, and taper the underside deeper (profondeur 26, pente 1.3), like the hanging gardens.
+ - 6. The sea of clouds looks like a topographic map. nuages() slices one fractal into 1-4 flat layers of white_wool, which makes contour terraces (final-crepuscule-parcelle-qg, final-aerien-crepuscule), and the high clouds are 2-layer slabs (v05). Build puffs instead: overlapping ellipsoids with flat bottoms and rounded tops, light_gray_wool on the lowest layer for shading, white_wool on top, snow[layers=2..6] or white_carpet on step edges to soften them. Use fewer, bigger clouds, and make each high cloud 2-3 stacked ellipsoids. Keep the lavender tint they take at dusk: it is on palette and lovely.
+ - 7. The giant talkie-walkie should be THE LEQG talkie the players hold. talkie() is a gray_concrete box with a light-blue screen: it reads as 'a radio', not as their radio. Copy the resource-pack model and its colours from tools/ressources/dessiner_talkie.py: anthracite body (polished_deepslate/deepslate_tiles instead of gray_concrete), rubber sides (polished_blackstone), a metal speaker grille (iron_trapdoor or iron_bars instead of the black_concrete stripes), a green backlit LCD (lime_stained_glass in front of verdant_froglight; widen it to 5 columns to show 'QG' in green_concrete pixels), a green LED (verdant_froglight) instead of the redstone torch, a light_blue/purple label band for the LEQG gradient, and rounded top corners with polished_blackstone_stairs.
+ - 8. The radio dish is a white lump. In mat(), the dish at SOL+22 is a flat 3x3 of smooth_quartz plus slabs on two iron bars; from the plaza it looks like a white box stuck to the mast (v11, f10, f13, f14). Build it concave: a ring of smooth_quartz_stairs turned inward around a recessed smooth_quartz_slab, a lightning_rod feed on two iron_bars struts in front, all on a short polished_andesite arm. Or replace it with two flat panel antennas (white_concrete + iron_bars), which read better at that size.
+ - 9. The HQ roof is one long lilac plane seen from the plaza (final-place-qg-soir, v06). Add a central cross-gable or dormer over the entrance: a 5-wide purpur_stairs gable with a round light_blue_stained_glass window and a dark_oak_planks gable face. Put a small balcony under it on the first floor (dark_oak_slab floor, dark_oak_fence rail, two flower pots). The façade gains depth and the door gets a focal point without moving anything else.
+ - 10. The stepping stones (pasJaponais()) are small dark moss_block/mossy_cobblestone disks, radius about 2, every 6 blocks. At dusk they read as floating debris (final-crepuscule-parcelle-qg, and the dark clump under the HQ island in v12/v13). Either make them clearly intentional (fewer and bigger at radius 3, grass + dirt_path tops with blue_orchid/allium, a lantern on each, on a gentle arc rising toward each plot) or remove them: players never walk between plots.
+ - 11. The podium (podium()/marche()) is plain quartz_pillar/purpur boxes. The iron_block second step reads as a white quilted box, close to a bed (f10, f13). Give the steps proper fronts with quartz_stairs or smooth_quartz_slab edges. Mark 1/2/3 with small pearlescent_froglight digits or numbered banners. Use smooth_quartz under a white_concrete top for the second place instead of iron_block, and frame the podium with two lantern posts on dark_oak_fence rather than banners on single polished_andesite stubs.
+ - 12. Performance. (a) The pure Maquette is drawn on the main thread when a game starts: 150-200 ms normally, up to 3 s in the worst-case test. Build it in an async task and only create the world on the main thread once it is ready. (b) Ile.dessiner() puts a spore_blossom under about 1.5 % of island-bottom columns (h > 0.985), which means dozens across the HQ island, plots and gardens. Each one keeps spawning ambient particles in about a 10-block cube, which costs frames on weak PCs. Cap them at about 6 for the whole map, under the HQ island only. No entity or redstone problem was seen: the at most 20 animal statues per plot and the static ponds are fine.
+##### embellir:bedwars
+SUMMARY: I applied art-director items 1 to 11 to the BedWars "QG" map. It is one commit, 02513f3, directly on top of 562a1f2, so leqg21/bedwars can be fast-forwarded to it. The commit is on my worktree branch leqg22/bedwars-carte. leqg21/bedwars itself still points at 562a1f2: the worktree guard refused `git update-ref` because that branch is checked out in worktree wf_a1f5ab99-3ae-1. Not pushed, no PR, version still 2.2.0. dist/ and CLAUDE.md are untouched.
+
+What changed:
+1. **Fences** (Toile): `plein` was matching substrings like "light", "lantern", "shelf", "table" and "grass". Fences hooked onto ferns, but not onto sea lanterns, bookshelves or light_blue concrete. It now has exact full-block exceptions plus a list of thin blocks (plants, flowers, leaves and so on), so it matches vanilla. `relier()` also links walls the vanilla way (posts, low/tall). A new pass, `degagerPoteaux`, keeps a 1-block plant-free ring around every post. New JUnit tests cover this.
+2. **Stars**: the end rods stuck in the tower are gone. Stars are now flush pixels in the panel (white_concrete, a rare sea_lantern), never next to a letter.
+3. **Lanes**: the centre now has one lane per base, aimed at the end of that base's path, plus a thinner one per diamond island, for 1 to 6 teams. The emerald hall is open on all four sides by 9-wide arches.
+4. **Team houses**:
+   - Ridge concrete moved down to y=10 and capped with a dark oak slab; the eave row is team concrete so bases read from above.
+   - Gables get a timber tie beam, two braces, about 25% team terracotta, a window and dark oak shutters, and the attic is lit.
+5. **QG letters**:
+   - The tower is now 17×17 (TOUR=8) on a centre island of radius 20; diamond islands moved out to 33 blocks.
+   - The letters use the 6×8 font with ESPACE=1, with at least one block of sky around them.
+   - Light-blue glass sits in front of the Q and purple/magenta glass in front of the G, in the same gradient as Build Battle's `degrade`.
+   - The night sky is Bayer-dithered (light_blue_terracotta, then blue_terracotta, then obsidian) with sparse clouds, so the letters stand on a dark background.
+6. **Tower silhouette**: 2×2 corner buttresses with wall and lantern caps, a string course and a cornice, end-rod spotlights, and a 9×9 radio room with lit panes on the roof under the antenna.
+7. **Upgrade stall**: its awning is now white/light grey. A billboard emerald and enchanted book now stand on top of the two awnings. While doing this I found the "Boutique / Améliorations" labels were inside the awning blocks and invisible; they now sit above the signs.
+8. **Cherry trees**: same shape as Build Battle's (branches, layered crown, hanging leaves, petals). The four centre trees sit at radius 16.8, at angles away from the lanes.
+9. **Chimneys**: a compact brick crown on the ridge. The campfire is not a signal fire and sits inside a ring of brick walls.
+10. **Island undersides**: layered smooth noise (new `bedwars/Bruit`, same algorithm as Build Battle's). 
+NOTDONE:
+ - leqg21/bedwars was not moved. The worktree guard refused `git update-ref` because that branch is checked out in worktree wf_a1f5ab99-3ae-1. The work is on leqg22/bedwars-carte at 02513f3, a pure fast-forward of 562a1f2; run `git branch -f leqg21/bedwars 02513f3` (or merge --ff-only) from a context that may do it.
+ - Art-director item 12 (build the BedWars map on Build Battle's maquette package) is left for the merge, as asked. BedWars mirrors the font, cherry tree, sky and noise in its own classes.
+ - Only the BedWars bench (W1-W3) was re-run. I did not re-run B1-B12 or S1-S10, because nothing outside fr.leqg.minijeux.jeux.bedwars and monde/Toile changed, and only BedWars uses Toile.
+ - The real client checked menus and visuals only. No real-client game against a bot was replayed (bed break, final elimination); W1-W3 cover those.
+RISKS:
+ - The relay lanes and some base lanes run diagonally, so they rasterise as stepped staircases (visible in r-c09). That is readable, but not as clean as the straight lanes with 2 or 4 teams.
+ - Merge conflicts with the Build Battle branch remain as reported before. This commit also adds bedwars/Bruit and the 6×8 glyphs, which duplicate maquette/Bruit and Police until item 12 is done at the merge.
+ - Bridging from a base to the centre is about 3 blocks shorter (centre radius 17.3 → 20). Balance is untested with real players.
+ - The dithered transition rows at the bottom of the tower screen read as a checker pattern up close. It is the same technique as the Build Battle sign; from a distance it reads as a gradient.
+ - Toile.relier now also computes wall connections. Any wall in a future Toile map without explicit north/east/south/west properties will be re-linked automatically.
+CLAUDEMD:
+ - Journal (29/11/2026, late evening): the BedWars 'QG' map was polished after the art review. Commit 02513f3 on local branch leqg22/bedwars-carte is a fast-forward of leqg21/bedwars (562a1f2). The changes: tower 17×17 with buttresses and a radio room; 6×8 letters under a sky-blue-to-lilac glass gradient; Bayer night sky; one lane per base and per diamond island; emerald hall open on 4 sides; timber gables and a ridge chimney; emerald and enchanted-book signs on the awnings; layered island undersid
+ - Pitfall: the old Toile.plein matched substrings ('light', 'lantern', 'shelf', 'table', 'grass'). Fences hooked onto ferns but not onto sea_lantern, bookshelves or light_blue_concrete. Use exact full-block exceptions before the thin-block fragments, as Toile.plein now does.
+ - Pitfall: a TextDisplay placed inside an opaque block is invisible. The BedWars 'Boutique/Améliorations' labels were inside the awning; they are now at marchand.y + 4.2.
+ - Pitfall: a RCON tp sets the feet position. For a player-eye screenshot use the ground y (eye = +1.62). Close the pause menu before an xdotool right-click: Escape toggles it.
+ - Tip: an invalid block state in a Toile map is silently replaced by the block's default state (Generateur.donnee). Validate the states against the vanilla report: `java -DbundlerMainClass=net.minecraft.data.Main -jar <cache>/mojang-cache/mojang_26.3.jar --reports --output <dir>` writes reports/blocks.json.
+ - Merge note (art-director item 12, not done): bedwars/Bruit duplicates monde/maquette/Bruit. CarteQG.cerisier, CarteQG.lettre (6×8 font), Centre.ciel and Centre.degrade mirror Build Battle's Decor.cerisier, Police, ciel() and degrade(). When merging, switch BedWars to the maquette package so both maps share one implementation.
+ - Map geometry change: the centre island radius is now 20 (was 17.3) and the diamond islands are at 33 (was 32). The void gap from a base to the centre is about 11 blocks (was about 14). The base positions (44/48), beds and spawns are unchanged, so the bench coordinates still hold.
