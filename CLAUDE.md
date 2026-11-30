@@ -207,6 +207,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **30/11/2026** (nuit) — **2.3.0 publiée** : BedWars (carte « QG ») + Build Battle (« le QG dans les nuages », retouches
+  du directeur artistique vérifiées au vrai client) + couleurs de la barre de repérage (`/couleur`, « ● Pseudo » dans
+  Tab). Contre-vérification (le sceptique s'est arrêté sans rapport, reprise à la main) : deux réparations (point
+  d'entrée au Nether rendu après un mini-jeu, `EntreeNether` ; pas de victoire par forfait pendant les résultats du
+  Build Battle). Bancs sur la version finale : sceptique N1-N6/W4-W5 331/331, B1-B12 137/137 (avec `jeux.essai.visible:
+  true`, nécessaire à B4), couleurs 15/15, mise à jour 2.2.1 → 2.3.0 rejouée 24/24 (MAJ), BB1-BB5 112/112, unitaires 496.
+  Suite : 2.3.1 (branche `leqg25/skins` : version dans le MOTD et Tab faite ; SkinsRestorer à tester et documenter).
 - **30/11/2026** (soir) — Nouvelle session. 2.3.0 fusionnée (`leqg23/integration` : BedWars + Build Battle, carte du
   Build Battle retouchée et vérifiée au vrai client, BB1-BB5 112/112), sceptique en cours. Demandes du propriétaire,
   **dans cet ordre** : (1) **2.3.0** + correction « couleurs » (chaque joueur a une couleur fixe sur la barre de
