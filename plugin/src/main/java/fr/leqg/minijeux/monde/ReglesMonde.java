@@ -63,6 +63,12 @@ public final class ReglesMonde {
         Map<GameRule<?>, Object> m = salon();
         m.put(GameRules.PVP, r.pvp());
         m.put(GameRules.FALL_DAMAGE, r.chute());
+        if (r.explosions()) {
+            // la TNT explose, et les boules de feu lancées aussi (elles suivent mobGriefing) ; le jeu choisit les blocs
+            // cassés (Jeu#explosion), et rien ne pousse ni n'apparaît de toute façon dans une arène
+            m.put(GameRules.TNT_EXPLODES, true);
+            m.put(GameRules.MOB_GRIEFING, true);
+        }
         return m;
     }
 

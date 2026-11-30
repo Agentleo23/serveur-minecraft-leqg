@@ -1,6 +1,7 @@
 package fr.leqg.minijeux.jeu;
 
 import org.bukkit.Material;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Un mini-jeu proposé au salon : son nom et sa description en français, combien de joueurs, ses règles, sa carte
@@ -28,6 +29,27 @@ public interface TypeDeJeu {
 
     /** La carte de cette partie (une nouvelle à chaque fois, d'après la graine). */
     PlanArene plan(long graine, int joueurs);
+
+    /**
+     * Ce jeu a-t-il un long dessin à faire avant de créer l'arène ({@link #dessin}) ? Il est alors fait hors du thread
+     * principal, pour que le serveur ne saccade pas au lancement d'une partie.
+     */
+    default boolean dessinLong() {
+        return false;
+    }
+
+    /**
+     * Le long dessin de la carte, fait HORS du thread principal : logique pure, aucun appel à Bukkit. Null si ce jeu
+     * n'en a pas. {@link #plan(long, int, Object)} le reçoit ensuite, sur le thread principal.
+     */
+    default @Nullable Object dessin(long graine, int joueurs) {
+        return null;
+    }
+
+    /** La carte d'après le dessin fait en arrière-plan ({@link #dessin}, ou null), sur le thread principal. */
+    default PlanArene plan(long graine, int joueurs, @Nullable Object dessin) {
+        return plan(graine, joueurs);
+    }
 
     /** La logique d'une partie de ce jeu. */
     Jeu nouveau(Partie partie);

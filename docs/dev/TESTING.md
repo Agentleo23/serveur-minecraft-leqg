@@ -886,6 +886,222 @@ après la remise ». Les nouveaux contrôles lancés sur le plugin **d'avant** (
   trident soit revenu. », la barre d'action « ne bouge pas » s'efface, toujours en survie, aucun coffre en cours, le
   trident revient dans la main (et « Une blague tombée à l'eau », le progrès de survie mérité, s'affiche normalement).
 
+## Le BedWars (2.3.0)
+
+`tools/dev/bot/bedwars-banc.js`, sur le même serveur de test que les scénarios B et S (avec `MiniJeuxTest.jar`) :
+
+```bash
+cd tools/dev/bot && node bedwars-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-*.jar tout   # ou W1 W2 W3
+```
+
+La carte à deux équipes est connue d'avance (graine 42) : Rouge au sud (base en (0, 44), lit en (0, 65, 49/50)),
+Bleue au nord (base en (0, -44), lit en (0, 65, -49/-50)), le dessus des îles à y 64. Les bots jouent pour de vrai
+quand ils le peuvent (ramasser le fer, ouvrir la boutique d'un clic droit sur le marchand et cliquer dans le menu,
+poser de la laine, construire un pont, casser un lit, frapper) ; RCON les place (`tp`), leur donne de quoi payer ou
+les jette dans le vide.
+- **W1** partie complète Rouge contre Bleue : file, arène, immobiles en survie pendant le compte à rebours, les lits à
+  leur place ; au départ l'épée en bois, le casque et le plastron en cuir **à la couleur de l'équipe**
+  (`dyed_color`), les règles et les équipes dans le chat ; du fer ramassé à la forge ; la boutique (laine × 16 pour
+  4 fer, épée en pierre qui remplace l'épée en bois, armure en mailles refusée tant qu'il manque du fer puis achetée) ;
+  laine posée puis cassée, un bloc de la carte qui ne se casse pas, pas de bloc sur le point d'apparition, un pont de
+  six blocs au-dessus du vide depuis le bord de l'île ; son propre lit ne se casse pas ; Bleue1 jeté dans le vide :
+  spectateur, « Bleue1 est tombé dans le vide. », réapparu 5 s plus tard sur sa base avec son épée en bois ; le lit bleu
+  cassé par Rouge1 (les deux moitiés) et « Le lit de l'équipe Bleue a été détruit par Rouge1 ! » ; un coup qui fait
+  mal, puis le vide : « Bleue1 a été poussé dans le vide par Rouge1. ÉLIMINATION FINALE ! », « L'équipe Bleue est
+  éliminée ! », « BedWars : L'équipe Rouge gagne ! », bilan « Tu as tué 1 joueur (dont 1 élimination finale) et
+  cassé 1 lit. » ; retour au salon (la boussole, rien du BedWars), arène supprimée, victoire comptée ; en survie :
+  relevé et copie NBT identiques, aucun objet du BedWars, **aucun progrès de survie** (fichier `advancements` identique
+  pour les deux, alors que Rouge1 a ramassé du fer et acheté une épée), aucune tombe, plus aucun coffre en cours.
+- **W2** entraînement seul : l'intendant (améliorations) ; Forge I payée 2 diamants et annoncée ; au moins 5 fer en
+  6 s à la forge ; trois blocs de laine posés, une TNT posée qui s'allume toute seule : la laine casse, **le pavé de
+  la carte reste** ; une boule de feu lancée ; l'œuf-pont acheté (1 émeraude) et lancé au-dessus du vide : un pont de
+  laine rouge derrière lui ; pas de bloc à plus de 24 blocs au-dessus des îles ; `/qg quitter` : au salon, arène
+  supprimée ; survie identique.
+- **W3** équipes de deux (`joueurs-par-equipe: 2`, rechargé à chaud) : quatre bots, « Équipe Rouge : Duo1 et Duo3. »,
+  « Équipe Bleue : Duo2 et Duo4. » ; un coup entre coéquipiers ne fait rien, entre adversaires si ; Duo2 puis Duo4
+  rentrent en survie : « Duo2 abandonne. », « L'équipe Bleue est éliminée ! », « L'équipe Rouge gagne ! » ; les
+  gagnants au salon ; les quatre survies identiques.
+
+Pièges vus en construisant le BedWars :
+- mineflayer (1.20.4, par ViaVersion) : un clic droit sur une entité doit passer par `activateEntityAt`
+  (« interact_at ») ; le simple `activateEntity` n'arrive pas jusqu'à Paper 26.3 (le vrai client envoie les deux) ;
+- les files d'attente gardent l'ordre d'arrivée et les équipes en dépendent : les bots rejoignent la file l'un après
+  l'autre ;
+- `execute if items entity … container.*` répond « Test passed. Count: N » (avec une majuscule) ;
+- en difficulté paisible, la vie et la faim remontent toutes seules entre le relevé et le départ : le banc remet la
+  difficulté normale ;
+- une explosion (TNT du BedWars) pose `last_explosion_impact_pos` sur le joueur ; Paper ne permet ni de le lire ni de
+  l'effacer, il revient donc en survie, et Minecraft l'efface tout seul à la chute suivante : `minijeux-nbt.py` le
+  range avec les champs « impulse » qui bougent seuls ;
+- dans une carte dessinée par le code, les blocs à contenu (lits, bannières, coffres, balises, feux de camp) sont
+  reposés par le monde une fois l'arène chargée (`Jeu.preparer`) : leur contenu est créé, la balise trouve sa
+  pyramide et allume son faisceau ;
+- Minecraft dessine les rayures de la bordure du monde dès qu'on en est à moins de la distance d'affichage (huit
+  chunks dans l'arène, 128 blocs) : avec une bordure juste autour des îles, le ciel était rayé de partout. La bordure
+  du BedWars est donc 128 blocs au-delà de la limite de construction (`BedWars.MARGE_BORDURE`) ;
+- l'icône d'un rayon de la boutique (pioche, épée, potion) montrait les « points d'attaque » de Minecraft dans son
+  infobulle : elle cache ces composants comme les articles.
+
+Tests JUnit : `BedWarsLogiqueTest` (boutique : prix, verdicts, outils niveau par niveau, ce qu'on garde ;
+générateurs : rythmes, niveaux, calendrier, minuterie ; répartition ; améliorations ; vies : réapparition,
+élimination finale, abandon, lits détruits, entraînement ; résultat d'équipe ; terrain : hauteurs, zones, bord, blocs
+posés), `CarteQGTest` (chaque état est un vrai bloc ; autant de bases que d'équipes, toutes à la même distance du
+centre et de leurs diamants ; on apparaît sur le sol, libre ; le lit dans son alcôve, ouvert devant, couvert dessus ;
+« QG » entier sur les quatre faces, le Q à gauche, du verre devant chaque lettre, un bloc de ciel autour, rien qui
+dépasse de l'écran ; une allée sans obstacle vers chaque base et chaque île aux diamants, de 1 à 6 équipes ; poteaux
+sans bras accroché aux plantes et sans plante collée ; faîte coiffé d'une dalle, feux de cheminée sans signal, au fond
+d'une couronne de murets ; pas d'auvent bleu ciel ; l'améthyste en poches ; balises avec leur pyramide et le ciel
+libre ; la carte dans la bordure ; les îles ne se touchent pas, de 1 à 6 équipes ; chaque joueur sur la base de son
+équipe ; même graine, même carte ; clôtures et vitres liées ; états tournés par le repère), `ToileTest` (une clôture
+ne s'accroche ni aux plantes ni aux blocs fins, mais aux blocs pleins même quand leur nom ressemble à celui d'un bloc
+fin ; les murets se lient comme dans Minecraft), `MondesEtReglagesTest` (`jeux.bedwars` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
+modifié : remplacé par celui de la 2.3.0).
+
+Avec un vrai client 26.3 en français (Xvfb, `portablemc`, comme plus haut), contre un bot : la boutique (rangée des
+rayons, prix en fer, or, diamants ou émeraudes dans les infobulles, achat de laine, d'armure et d'épée, « Acheté : … »
+sous le menu), le tableau de droite, le compte à rebours et le départ, le lit bleu cassé (« Le lit de l'équipe Bleue a
+été détruit par … ! » dans le chat, « Lits 1 » au tableau), « … est tombé dans le vide. ÉLIMINATION FINALE ! » et le
+titre « L'équipe Rouge gagne ! » ; la carte photographiée au crépuscule (l'heure par défaut), de jour et de nuit, vue
+du ciel et à hauteur de joueur (QG de chaque équipe, tour centrale « QG » avec son faisceau, relais de diamants,
+dessous des îles), et la carte à six équipes (vue du ciel, de dessus, depuis une base) : ciel sans rayures,
+infobulles des rayons sans « points d'attaque ».
+
+Résultats sur le banc (29/11/2026, Paper 26.3 build 264) : W1-W3 93/93, B1-B12 137/137, S1-S10 227/227 sur un serveur
+neuf, puis W1-W3 de nouveau avec le plugin final (93/93).
+
+## Le Build Battle (2.3.0)
+
+`tools/dev/bot/buildbattle-banc.js`, sur le même serveur de test que les scénarios B et S (avec `MiniJeuxTest.jar`) ;
+il raccourcit lui-même les temps dans `plugins/LEQG/minijeux.yml` (construction 60 s, vote du thème 6 s, vote 10 s,
+puis `leqg reload`) et redémarre le serveur pour BB5 :
+
+```bash
+cd tools/dev/bot && node buildbattle-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-<version>.jar tout   # ou BB1 BB3 …
+```
+
+Les bots (protocole 1.20.4 par ViaVersion) jouent en **créatif pour de vrai** : `bot.placeBlock` et `bot.dig` sur leur
+parcelle et sur sa bordure, `bot.creative.setInventorySlot` pour les objets interdits (le serveur annule
+`InventoryCreativeEvent`), `bot.activateBlock` avec un œuf, `bot.setQuickBarSlot` + `activateItem` pour les papiers du
+thème et les blocs de vote. La parcelle de chaque bot se lit à son arrivée (le milieu de sa parcelle). Avant chaque
+scénario, un relevé (`mjtest etat`) et une copie NBT ; au retour, les deux sont comparés, et on vérifie qu'aucun objet
+du créatif (pierre, œufs, étoile, papiers, blocs de vote…) n'est en survie et que le joueur n'est plus en créatif.
+- **BB1** partie à trois bots (51 contrôles) : arène `leqg:partie_buildbattle_<n>`, **aucun état de bloc inconnu** dans
+  la carte (le journal le dirait), aventure à l'arrivée, une parcelle chacun ; vote du thème (le thème choisi est celui
+  du papier du milieu, voté par tous) ; créatif et étoile ; un bloc posé puis cassé chez soi ; poser et casser sur la
+  bordure refusés (« Tu ne peux construire que sur ta parcelle ») ; en marchant vers le vide, retenu au bord de sa zone
+  ; TNT, œuf de zombie et perle refusés par l'inventaire créatif, planches acceptées ; œuf de vache → une vache **sans
+  IA**, œuf de zombie → rien ; eau posée au bord : elle s'étale dans la parcelle, jamais dehors ; un objet jeté
+  disparaît ; vote : chacun note les deux autres parcelles et jamais la sienne, la règle est annoncée, aucun nom de
+  bâtisseur pendant le vote ; notes 6, 1 et 4 → « 1re Bati2 — 10 points », « 2e Bati3 — 7 points », « 3e Bati1 — 5
+  points », Bati2 sur la plus haute marche (y 104), « Build Battle : Bati2 gagne ! », bilans exacts (« Ta construction :
+  10 points, 1re place sur 3. Tes notes : 1 « Très bien », 1 « Légendaire ». ») ; salon (boussole, aventure, rien du
+  créatif), arène supprimée, victoire comptée ; `/survie` : survie identique pour les trois.
+- **BB2** entraînement seul : « Il manque encore 1 joueur. », `leqg minijeux lancer buildbattle`, thème, un bloc posé,
+  on note sa propre construction (« Superbe ») : « 1re Seul1 — 5 points (parcelle 1) », « Build Battle : Entraînement
+  terminé. », « Entraînement sur « … » : tu l'as notée « Superbe » (5 points). », salon, survie identique.
+- **BB3** abandons en pleine construction, en créatif avec de la pierre et des œufs en main : `/survie` (survie
+  identique, « Fuite1 abandonne »), puis une déconnexion : « tous les autres sont partis », « Fuite3 gagne ! » ; à la
+  reconnexion, survie identique ; le gagnant revient au salon sans rien du créatif ; arène supprimée.
+- **BB4** `entites-max: 2` à chaud et égalité : quatre œufs de vache → 2 vaches (« Ta parcelle a déjà 2 créatures… ») ;
+  les deux se donnent « Superbe » : « 1re Egal1 — 5 points », « 1re Egal2 — 5 points », « Égalité entre … ! ».
+- **BB5** `save-all flush` puis `kill -9` en pleine construction, de la pierre, un établi, des œufs et des blocs de
+  diamant dans l'inventaire créatif : au redémarrage, l'arène restée est supprimée, la survie est rendue à la
+  connexion, identique, **aucun progrès ni recette** gagné grâce aux objets du créatif (`advancements/<uuid>.json`
+  identique), plus aucun coffre en cours.
+
+Tests JUnit : `CarteQGTest` (une parcelle par joueur sur l'anneau de 6 ou 8, réparties régulièrement ; **rien au-dessus
+du sol des parcelles** jusqu'au plafond et la marge ; sol plein, île dessous ; bordure et lanternes ; sol plein à 5
+pas autour de chaque parcelle, pour plusieurs graines (voir l'eau ci-dessous) ; parcelles
+éloignées les unes des autres et du QG ; votants devant la parcelle, tournés vers elle, devant tourné vers le QG ;
+podium et public sur des blocs pleins avec de la place (marches d'or, de béton blanc et de cuivre, plus de bloc de
+fer, 1, 2 et 3 points lumineux, deux lampadaires) ; QG (pignon, œil-de-bœuf, balcon, cheminée sans feu de camp),
+talkie (« QG » en pixels allumés, voyant vert), parabole creuse, enseigne lisible des deux côtés, cerisiers, nuages ;
+**rien ne passe devant les lettres** : depuis la place et le point des spectateurs, un rayon vers le centre et les
+quatre coins de chaque bloc des lettres ne touche aucun bloc, pour 1, 6 et 8 joueurs (la cheminée et sa fumée, le mât
+à son ancienne place ou le pignon trop haut le font échouer) ; le ciel de l'enseigne (12 étoiles au plus, aucune ni
+aucun nuage à moins d'un bloc d'une lettre, nuages en bas, ombre portée, queue du Q sous la ligne de base et à droite
+de la boucle) ; pylônes de chêne noir sur l'île, cinq projecteurs, deux poutres sur le toit ; 6 fleurs de spores au
+plus, toutes sous l'île du QG ; coins des îles des parcelles arrondis du côté du QG, lianes et mousse de la lèvre,
+nuages en boules (gris clair dessous, neige dessus), plus de pas japonais entre les îles ; chaque bloc existe ; carte
+dessinée en moins de 3 s, la même graine donne la même carte ; vitres reliées),
+`BuildBattleTest` (bornes et zone, retour doux au bord, points, changement d'avis, pas de note pour soi, « Bien » par
+défaut, votes d'un parti retirés, égalités 1-1-3, seul, thèmes tirés sans les récents, vote du thème et égalités,
+lecture de la liste, objets et créatures interdits — chaque œuf d'apparition connu —, règles, textes, menu),
+`MaquetteTest` (poser, lire, sections, barrières, vitres et murets reliés, blocs pleins, états, police — le Q en 7 de
+large, sa queue en biais —, bruit, île, île avec lèvre et sans fleur de spores, forme `arrondie` pleine jusqu'à son
+demi-côté et lobée d'un seul côté, nuage en boules à fond plat),
+`MondesEtReglagesTest` (`jeux.buildbattle` livré et abîmé), `ConfigUpdatesTest` (minijeux.yml de la 2.2.0 jamais
+modifié → remplacé par celui de la 2.3.0).
+
+**Vrai client** (26.3 + Fabric + Simple Voice Chat, `lang:fr_fr`, 1920 × 1080, Xvfb, op ; captures dans le dossier de
+travail du banc) : boussole → « Build Battle » (infobulle : « Un thème, 5 min en créatif sur ton île… », « Joueurs : 2
+à 6 ») → file → `leqg minijeux lancer buildbattle` ; arrivée au milieu de la parcelle, face à l'île du QG ; titre « Vote
+du thème », trois papiers, clic droit : « Tu votes pour « Champignon géant » », le papier brille, le tableau compte les
+voix ; titre du thème en dégradé, créatif, barre de boss « Thème : … — 2:29 » (rouge sous 30 s), tableau
+« Construction », « Ta parcelle : n° 1 » ; un bloc posé à la main ; l'étoile ouvre « Ma parcelle » : sol « Mousse »
+et « Planches de cerisier » posés sur toute la parcelle, biome « Cerisaie », heure « Coucher du soleil » puis « Nuit
+étoilée » (le ciel change pour le bâtisseur) ; au vote, la parcelle vue de devant, **à l'heure choisie par son
+bâtisseur**, six blocs de couleur dans la barre, « ✔ Légendaire », « Tout le monde a voté ! », tableau « Ton vote :
+Légendaire » ; résultats au coucher du soleil devant le podium, le QG et l'enseigne allumée, feux d'artifice lilas et
+bleu ciel, « Entraînement terminé », « Ta construction : 6 points », « Résultats du Build Battle (thème : « … ») »,
+« 1re LEQGTest — 6 points (parcelle 1) » ; retour au salon (heure normale), puis `/survie` : « Te revoilà en survie
+avec toutes tes affaires », mode survie, arène supprimée. La carte, regardée en spectateur (`gamemode spectator` par
+RCON : le jeu ne retient pas les spectateurs) de jour, au crépuscule et de nuit (`mjtest heure <joueur> <ticks>`) : vue
+aérienne, place, parcelle depuis le point des votants, îles et dessous.
+
+**Retouches de la carte** (revue du directeur artistique, 29/11/2026), regardées dans le vrai client (« fancy »,
+distance d'affichage 10) : depuis le public des résultats au crépuscule, « LEQG » se lit avec un vrai Q, rien ne
+passe devant les lettres (plus de fumée), l'ombre portée et les nuages festonnés comme sur l'icône ; le pignon et le
+balcon au-dessus de la porte ; le talkie affiche « QG » en vert lisible de loin ; la parabole se lit comme une
+parabole ; vue aérienne de jour et au crépuscule (îles des parcelles arrondies et lobées, lianes, nuages en boules) ;
+l'enseigne de nuit (passerelle, projecteurs, pylônes, poutres sur le toit) ; le dessous de l'île du QG ; une partie
+entière jusqu'au podium (« Entraînement terminé »). Journal : « carte dessinée en arrière-plan en … ms, arène créée en
+… ms ». Pour itérer vite sans serveur, un aperçu hors jeu : vider la maquette (`CarteQG.pour` puis
+`Maquette.pourChaque`) et la dessiner en vue isométrique ou de face (couleurs moyennes des textures du jeu).
+
+Pièges vus en construisant le Build Battle :
+- en 26.3, `time set` (même avec `execute in <arène>`) règle **l'horloge `minecraft:overworld`**, pas l'heure de
+  l'arène : pour une capture au crépuscule, `mjtest heure <joueur> 12900` (heure propre au joueur) ; le jeu, lui,
+  n'utilise que l'heure propre à chaque joueur ;
+- la bordure du monde se voit (un mur bleuté, et un voile rouge au-delà) dès qu'elle est à portée d'affichage : celle
+  des arènes du Build Battle est à ±600 blocs, les joueurs étant gardés par le jeu ;
+- un bloc sans ciel au-dessus (nuages sous une île) est tout noir : la mer de nuages évite le dessous des îles ;
+- `generateSurface` pose les blocs tels quels, sans mise à jour : les barrières, vitres et murets doivent être reliés
+  par la maquette (`Maquette.relier`), les feuilles posées persistantes, les lanternes suspendues dites suspendues ;
+- l'eau cherche une pente à 4 blocs au plus et ne coule que vers elle : avec un rebord d'herbe trop étroit autour de
+  la bordure, l'eau posée au bord d'une parcelle ne coulait que vers le vide (arrêtée au bord par le jeu) et restait
+  un bloc seul, selon la graine de la partie (vu par BB1 dans la série finale) ; le rebord fait maintenant au moins
+  3 blocs (`CarteQG.REBORD`), vérifié par un test sur plusieurs graines ;
+- RCON renvoie d'abord la commande tapée (« > mjtest bloc … ») : chercher la réponse en début de ligne
+  (`/^bloc (\S+)/m`) ;
+- `Material` et `EntityType` se lisent dans les tests sans serveur, mais pas `Biome` ni les registres : le menu garde
+  la clé du biome (« cherry_grove ») et la lit dans le registre au clic ;
+- un client réel resté aux mini-jeux quand on l'arrête garde son coffre de survie en cours jusqu'à sa reconnexion :
+  le banc ne compte que les coffres de ses propres bots ;
+- vu d'en bas (le public des résultats, les yeux à 1,6 bloc du sol), tout ce qui est entre la place et l'enseigne
+  « monte » sur elle : la fumée d'un feu de camp sur la cheminée traversait le Q (« LEOG »), le mât à x −14 cachait
+  le L depuis le point des spectateurs, la dalle sur le faîtage du pignon dépassait sur le bas du panneau. Le test
+  `rienNePasseDevantLesLettres` lance des rayons vers chaque bloc des lettres ;
+- sur l'écran du talkie, des lettres sombres sur un fond allumé se lisent à l'envers de loin (« 9r » au lieu de
+  « QG ») : ce sont les pixels allumés qui dessinent la forme, il faut donc allumer les lettres ;
+- `polished_andesite_wall` et `polished_blackstone_trapdoor` n'existent pas (le serveur les remplacerait) : le test
+  `tousLesBlocsExistent` les attrape ;
+- RCON ne reçoit les messages que pendant la commande : avec la carte dessinée en arrière-plan, « Partie … lancée »
+  arrive plus tard et ne se lit que dans le journal du serveur (les bancs attendent l'arène, pas ce message).
+
+## Contre-vérification de la 2.3.0 et couleurs de la barre de repérage
+
+- `tools/dev/bot/sceptique-230.js` (en-tête : scénarios N1-N6 pour le Build Battle, W4-W5 pour le BedWars, MAJ pour la
+  mise à jour 2.2.1 → 2.3.0) : chaque victime part avec une survie riche, souvent **depuis le Nether** ; copie NBT,
+  progrès et relevé identiques au retour. Trouvé et réparé : le point d'entrée au Nether (`entered_nether_pos`,
+  progrès « Bulle subspatiale ») revenait avec des coordonnées de l'arène (`EntreeNether`, gardé au départ et rendu) ;
+  au Build Battle, le gagnant qui partait pendant les résultats faisait gagner l'autre « par forfait »
+  (`PartieBuildBattle.gagneParForfait`). Série finale : **331/331** ; B1-B12, S1-S10, W1-W3, BB1-BB5 aussi rejoués.
+- `tools/dev/bot/couleurs-repere.js` (serveur neuf, Coul2 op) : couleurs différentes, « ● Pseudo » dans Tab, `/couleur`
+  (légende, couleur prise refusée, changement), nom normal aux mini-jeux puis de retour, couleur gardée à la
+  reconnexion (`data.yml` `couleurs-repere`), point de la barre (`locator_bar_icon`), aucun « Waypoint color… » chez
+  l'admin : **15/15**.
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

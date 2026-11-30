@@ -175,12 +175,77 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     p.wakeup(false);
                     s.sendMessage("reveil");
                 }
+                case "heure" -> {
+                    // mjtest heure <joueur> <ticks|reset> : l'heure vue par ce joueur seulement (captures du vrai client ;
+                    // en 26.3, « time set » règle l'horloge minecraft:overworld, pas celle d'une arène)
+                    if (args.length < 3 || args[2].equalsIgnoreCase("reset")) {
+                        p.resetPlayerTime();
+                    } else {
+                        p.setPlayerTime(Long.parseLong(args[2]), false);
+                    }
+                    s.sendMessage("heure " + p.getPlayerTime());
+                }
+                case "bloc" -> {
+                    // mjtest bloc <joueur> <x> <y> <z> : le bloc (avec son état) à cette position du monde du joueur
+                    Block b = p.getWorld().getBlockAt(Integer.parseInt(args[2]), Integer.parseInt(args[3]),
+                            Integer.parseInt(args[4]));
+                    s.sendMessage("bloc " + b.getBlockData().getAsString());
+                }
+                case "infos" -> {
+                    // mjtest infos <joueur> : ce que le relevé ne voit pas (sceptique 2.3.0) : heure propre au joueur,
+                    // barres de boss, vol, tableau, météo et bordure propres, objets au sol et perles près de lui
+                    int barres = 0;
+                    for (var ignored : p.activeBossBars()) {
+                        barres++;
+                    }
+                    int sol = 0;
+                    for (var e : p.getNearbyEntities(16, 16, 16)) {
+                        if (e instanceof org.bukkit.entity.Item) {
+                            sol++;
+                        }
+                    }
+                    s.sendMessage("infos temps=" + (p.isPlayerTimeRelative() ? "relatif" : "fige") + "/" + p.getPlayerTimeOffset()
+                            + " barres=" + barres + " vol=" + p.getAllowFlight() + "/" + p.isFlying()
+                            + " mode=" + p.getGameMode().name()
+                            + " tableau=" + (p.getScoreboard() == Bukkit.getScoreboardManager().getMainScoreboard() ? "principal" : "autre")
+                            + " meteo=" + (p.getPlayerWeather() == null ? "monde" : p.getPlayerWeather().name())
+                            + " bordure=" + (p.getWorldBorder() == null ? "monde" : "perso")
+                            + " sol=" + sol + " perles=" + p.getEnderPearls().size()
+                            + " grille=" + grille(p)
+                            + " curseur=" + (p.getItemOnCursor().isEmpty() ? "vide" : p.getItemOnCursor().getType().name()));
+                }
+                case "entites" -> {
+                    // mjtest entites <joueur> : les entités (hors joueurs) du monde du joueur, par type
+                    Map<String, Integer> n = new TreeMap<>();
+                    for (var e : p.getWorld().getEntities()) {
+                        if (!(e instanceof Player)) {
+                            n.merge(e.getType().name().toLowerCase(Locale.ROOT)
+                                    + (e instanceof org.bukkit.entity.Mob mob && !mob.hasAI() ? "(sans IA)" : ""), 1, Integer::sum);
+                        }
+                    }
+                    s.sendMessage("entites " + n);
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {
             s.sendMessage("erreur : " + e);
             getLogger().log(java.util.logging.Level.WARNING, "mjtest", e);
         }
+    }
+
+    /** Le nombre d'objets dans la grille d'artisanat 2×2 de l'inventaire du joueur (cases 1 à 4 de son menu). */
+    private static int grille(Player p) {
+        int n = 0;
+        var menu = p.getOpenInventory();
+        if (menu.getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
+            for (int i = 1; i <= 4; i++) {
+                ItemStack it = menu.getTopInventory().getItem(i);
+                if (it != null && !it.isEmpty()) {
+                    n += it.getAmount();
+                }
+            }
+        }
+        return n;
     }
 
     /** Un état de survie riche, posé par des commandes vanilla (composants d'objets de 26.3) et l'API. */

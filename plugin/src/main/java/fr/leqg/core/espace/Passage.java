@@ -377,6 +377,7 @@ public final class Passage {
             etape(p, PassageHooks.Etape.DEPART_COFFRE_ECRIT);
             // 5. le marqueur, dans les données du joueur
             Marqueurs.poserSession(p, session);
+            EntreeNether.garder(p, plugin.getLogger()); // (la téléportation vers le salon l'efface)
             marked = true;
             etape(p, PassageHooks.Etape.DEPART_MARQUEUR);
             // 6. vidage

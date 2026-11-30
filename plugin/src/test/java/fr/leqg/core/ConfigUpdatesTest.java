@@ -409,7 +409,8 @@ class ConfigUpdatesTest {
             }
         }
         // les versions des packs publiés : seulement les fichiers encore livrés (ceux de « La Brume » en sont retirés)
-        assertEquals(Set.of("chat.yml", "config.yml", "survie.yml", "voix.yml"), PublishedConfigs.HASHES.keySet());
+        assertEquals(Set.of("chat.yml", "config.yml", "minijeux.yml", "survie.yml", "voix.yml"),
+                PublishedConfigs.HASHES.keySet());
         for (String f : PublishedConfigs.HASHES.keySet()) {
             assertTrue(shipped.contains(f), "version publiée d'un fichier qui n'est plus livré : " + f);
             for (String h : PublishedConfigs.HASHES.get(f)) {
@@ -468,6 +469,16 @@ class ConfigUpdatesTest {
         String now = new String(shipped("voix.yml"), StandardCharsets.UTF_8);
         assertTrue(old.contains("volume: 0.35") && !old.contains("  sons:"), "la 2.2.0 : grésillement à 0.35");
         assertTrue(now.contains("  sons:") && now.contains("volume: 0.18") && now.contains("clic-emetteur-fin:"));
+    }
+
+    @Test
+    void miseAJourDepuisLa220_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.3.0 ajoute le BedWars et le Build Battle (jeux.bedwars, jeux.buildbattle) dans minijeux.yml ;
+        // la 2.2.1 livrait le même minijeux.yml que la 2.2.0
+        assertUpdatedFrom("2.2.0", List.of("minijeux.yml"));
+        assertTrue(new String(shipped("minijeux.yml"), StandardCharsets.UTF_8).contains("bedwars:"));
+        assertTrue(new String(shipped("minijeux.yml"), StandardCharsets.UTF_8).contains("buildbattle:"));
+        assertFalse(new String(published("2.2.0", "minijeux.yml"), StandardCharsets.UTF_8).contains("buildbattle:"));
     }
 
     /** Chaque fichier de {@code files} livré par la version publiée {@code version}, jamais modifié, est remplacé. */

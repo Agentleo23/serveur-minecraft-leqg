@@ -67,6 +67,8 @@ public final class SurvieModule implements Module {
     private final Sidebars sidebars = new Sidebars();
     /** Joueurs qui ont masqué leur tableau (/hud) : gardé dans data.yml. */
     private final Set<UUID> hidden = new HashSet<>();
+    /** La couleur de chacun sur la barre de repérage (et devant son nom dans Tab) : gardée dans data.yml. */
+    private final CouleursRepere couleurs = new CouleursRepere();
     private final Map<String, Long> lastProblem = new HashMap<>();
     private Listener listener;
     private BukkitTask task;
@@ -93,6 +95,8 @@ public final class SurvieModule implements Module {
                 // identifiant abîmé : ignoré
             }
         }
+        ConfigurationSection cs = data.getConfigurationSection("couleurs-repere");
+        couleurs.lire(cs == null ? Map.of() : cs.getValues(false));
     }
 
     @Override
@@ -103,6 +107,8 @@ public final class SurvieModule implements Module {
         }
         ids.sort(null);
         data.set("tableau-masque", ids);
+        data.set("couleurs-repere", null);
+        data.createSection("couleurs-repere", couleurs.ecrire());
     }
 
     @Override
@@ -114,9 +120,16 @@ public final class SurvieModule implements Module {
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
             plugin.registerCommand("hud", "Afficher ou masquer le tableau à droite de l'écran", List.of(),
                     new HudCommand(plugin, this));
+            plugin.registerCommand("couleur", "Qui est qui sur la barre de repérage (ou changer sa couleur)", List.of(),
+                    new CouleurCommand(plugin, this));
             applySleep();
             startTask();
             refreshTabListSoon();
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    appliquerCouleur(p);
+                }
+            });
         } catch (RuntimeException | Error e) {
             disable(); // pas d'écouteur ni de tâche orphelins si le démarrage échoue à mi-chemin
             throw e;
@@ -138,6 +151,13 @@ public final class SurvieModule implements Module {
             sidebars.hideAll();
         } catch (RuntimeException e) {
             plugin.getLogger().warning("[survie] Tableaux latéraux non retirés : " + e);
+        }
+        try {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                p.playerListName(null);
+            }
+        } catch (RuntimeException e) {
+            plugin.getLogger().warning("[survie] Noms de la liste des joueurs non remis : " + e);
         }
     }
 
@@ -449,6 +469,89 @@ public final class SurvieModule implements Module {
         updateBoard(p, currentDay(), Bukkit.getOnlinePlayers().size());
     }
 
+    // ════════════════════════════════════════════════════════════
+    //  Couleurs de la barre de repérage
+    // ════════════════════════════════════════════════════════════
+
+    /**
+     * Donne au joueur sa couleur : son point sur la barre de repérage des autres ({@code /waypoint}, gardé par
+     * Minecraft dans les données du joueur) et, en survie, « ● Pseudo » à cette couleur dans la liste (Tab). Aux
+     * mini-jeux, son nom redevient normal dans la liste (les couleurs des équipes des jeux s'y affichent).
+     */
+    void appliquerCouleur(Player p) {
+        if (!enabled || !p.isOnline()) {
+            return;
+        }
+        try {
+            boolean nouvelle = !couleurs.connait(p.getUniqueId());
+            CouleursRepere.Couleur c = couleurs.de(p.getUniqueId());
+            if (nouvelle) {
+                plugin.state().markDirty();
+            }
+            if (enSurvie(p)) {
+                p.playerListName(CouleursRepere.nomDansLaListe(p.getName(), c));
+            } else {
+                p.playerListName(null);
+            }
+            // sans réponse dans la console à chaque connexion (« Waypoint color is now … ») ; false si refusée
+            if (!Bukkit.dispatchCommand(Bukkit.createCommandSender(r -> { }), CouleursRepere.commande(p.getUniqueId(), c))) {
+                problem("couleur", "Couleur de " + p.getName() + " sur la barre de repérage refusée par /waypoint", null);
+            }
+        } catch (RuntimeException e) {
+            problem("couleur", "Couleur de " + p.getName() + " sur la barre de repérage non appliquée", e);
+        }
+    }
+
+    /** /couleur : qui a quelle couleur, parmi les joueurs connectés (texte MiniMessage). */
+    String legendeCouleurs(@Nullable Player moi) {
+        List<String> lignes = new ArrayList<>();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            CouleursRepere.Couleur c = couleurs.de(p.getUniqueId());
+            lignes.add(legendeLigne(p.getName(), c, moi != null && moi.getUniqueId().equals(p.getUniqueId())));
+        }
+        return legende(lignes);
+    }
+
+    /** « ● Pseudo — vert (toi) » (logique pure, testée). */
+    static String legendeLigne(String pseudo, CouleursRepere.Couleur c, boolean toi) {
+        String col = "#" + c.hex();
+        return "<" + col + ">● " + Msg.mini().escapeTags(pseudo) + "</" + col + "> <gray>— " + c.nom() + (toi ? " (toi)" : "") + "</gray>";
+    }
+
+    /** L'en-tête et les lignes de /couleur (logique pure, testée). */
+    static String legende(List<String> lignes) {
+        StringBuilder sb = new StringBuilder("<gray>Les couleurs sur la barre de repérage (au-dessus de la barre"
+                + " d'expérience) :</gray>");
+        for (String l : lignes) {
+            sb.append("\n ").append(l);
+        }
+        sb.append("\n<dark_gray>/couleur <couleur> pour changer la tienne : ").append(String.join(", ",
+                CouleursRepere.noms())).append(".</dark_gray>");
+        return sb.toString();
+    }
+
+    /** /couleur <couleur> : la réponse (texte MiniMessage). */
+    String changerCouleur(Player p, String nom) {
+        Integer i = CouleursRepere.index(nom);
+        if (i == null) {
+            return "<red>Couleur inconnue :</red> <white>" + Msg.mini().escapeTags(nom) + "</white><gray>. Au choix : "
+                    + String.join(", ", CouleursRepere.noms()) + ".";
+        }
+        CouleursRepere.Couleur voulue = CouleursRepere.PALETTE.get(i);
+        UUID autre = couleurs.proprietaire(voulue, p.getUniqueId());
+        if (autre != null) {
+            String qui = Bukkit.getOfflinePlayer(autre).getName();
+            return "<red>Le " + voulue.nom() + " est déjà pris" + (qui == null ? "" : " par " + Msg.mini().escapeTags(qui))
+                    + ".</red> <gray>/couleur pour voir les couleurs de chacun.";
+        }
+        couleurs.changer(p.getUniqueId(), voulue.nom());
+        plugin.state().markDirty();
+        appliquerCouleur(p);
+        String col = "#" + voulue.hex();
+        return "<green>✔ Ta couleur est maintenant le <" + col + ">● " + voulue.nom() + "</" + col + ">.</green>"
+                + " <gray>Les autres te voient de cette couleur sur leur barre de repérage et dans la liste (Tab).";
+    }
+
     /** Lignes de {@code leqg info} : mondes de survie, point d'apparition, sommeil, tableaux (texte MiniMessage). */
     public List<Component> infoLines() {
         List<Component> out = new ArrayList<>();
@@ -605,14 +708,18 @@ public final class SurvieModule implements Module {
     }
 
     /** Signale un problème au plus une fois par minute pour une même cause (console + /leqg diag survie). */
-    private void problem(String key, String text, RuntimeException e) {
+    private void problem(String key, String text, @Nullable RuntimeException e) {
         long now = System.currentTimeMillis();
         Long last = lastProblem.get(key);
         if (last != null && now - last < PROBLEM_EVERY_MS) {
             return;
         }
         lastProblem.put(key, now);
-        plugin.debug().problem(id(), text, e);
+        if (e == null) {
+            plugin.debug().problem(id(), text);
+        } else {
+            plugin.debug().problem(id(), text, e);
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -634,6 +741,7 @@ public final class SurvieModule implements Module {
                 refreshTabList();
                 Player now = Bukkit.getPlayer(id);
                 if (now != null) {
+                    appliquerCouleur(now);
                     updateBoard(now, currentDay(), Bukkit.getOnlinePlayers().size());
                 }
             });
@@ -669,6 +777,7 @@ public final class SurvieModule implements Module {
                 if (sidebars.has(p.getUniqueId())) {
                     sidebars.hide(p);
                 }
+                p.playerListName(null); // aux mini-jeux : le nom normal (les couleurs des équipes des jeux)
                 return;
             }
             UUID id = p.getUniqueId();
@@ -677,6 +786,7 @@ public final class SurvieModule implements Module {
                 Player now = Bukkit.getPlayer(id);
                 if (now != null && enabled) {
                     refreshTabList();
+                    appliquerCouleur(now);
                     updateBoard(now, currentDay(), Bukkit.getOnlinePlayers().size());
                 }
             }, 6L);

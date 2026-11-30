@@ -1,5 +1,8 @@
 package fr.leqg.minijeux;
 
+import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
+import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
+import fr.leqg.minijeux.jeux.buildbattle.Themes;
 import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import fr.leqg.minijeux.monde.DessinSalon;
 import org.bukkit.Material;
@@ -78,6 +81,84 @@ class MondesEtReglagesTest {
         assertEquals(6, w.size(), all);
         c.set("jeux.spleef.joueurs-min", 1);
         assertEquals(1, MiniJeuxSettings.from(c, x -> { }).spleef().joueursMin(), "1 : on peut s'entraîner seul");
+    }
+
+    @Test
+    void reglagesDuBedWarsLivresEtAbimes() throws Exception {
+        ReglagesBedWars b = MiniJeuxSettings.from(shipped(), x -> { }).bedwars();
+        assertEquals(ReglagesBedWars.defaut(), b, "le fichier livré égale les valeurs du code");
+        assertTrue(b.visible());
+        assertEquals(2, b.joueursMin());
+        assertEquals(6, b.joueursMax());
+        assertEquals(1, b.joueursParEquipe());
+        assertEquals(0, b.equipes());
+        assertEquals(30, b.dureeMaxMin());
+        assertEquals(20, b.litsDetruitsMin());
+        assertEquals(5, b.reapparitionSec());
+        assertEquals(ReglagesBedWars.Ambiance.CREPUSCULE, b.ambiance());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.bedwars.joueurs-par-equipe", 2);
+        c.set("jeux.bedwars.joueurs-max", 20);
+        c.set("jeux.bedwars.joueurs-min", 14);
+        c.set("jeux.bedwars.equipes", 1);
+        c.set("jeux.bedwars.ambiance", "matin");
+        c.set("jeux.bedwars.reapparition-secondes", 0);
+        List<String> w = new ArrayList<>();
+        ReglagesBedWars r = MiniJeuxSettings.from(c, w::add).bedwars();
+        String all = String.join("\n", w);
+        assertEquals(12, r.joueursMax(), "six bases de deux");
+        assertEquals(12, r.joueursMin());
+        assertEquals(0, r.equipes());
+        assertEquals(ReglagesBedWars.Ambiance.CREPUSCULE, r.ambiance());
+        assertEquals(1, r.reapparitionSec());
+        assertTrue(all.contains("minijeux.yml : jeux.bedwars.joueurs-max (20) : au plus 12 joueurs avec 2 par équipe"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.bedwars.joueurs-min = 14 hors limites (1 à 12) : 12 utilisé"), all);
+        assertTrue(all.contains("jeux.bedwars.equipes = 1 : au moins 2 (ou 0 pour automatique) : 0 utilisé"), all);
+        assertTrue(all.contains("jeux.bedwars.ambiance doit valoir jour, crepuscule ou nuit (« matin ») : crepuscule utilisé"), all);
+        c.set("jeux.bedwars.ambiance", "Crépuscule");
+        assertEquals(ReglagesBedWars.Ambiance.CREPUSCULE, MiniJeuxSettings.from(c, x -> { }).bedwars().ambiance());
+        c.set("jeux.bedwars.ambiance", "nuit");
+        assertEquals(18_000, MiniJeuxSettings.from(c, x -> { }).bedwars().ambiance().heure());
+    }
+
+    @Test
+    void reglagesDuBuildBattleLivresEtAbimes() throws Exception {
+        ReglagesBuildBattle bb = MiniJeuxSettings.from(shipped(), x -> { }).buildBattle();
+        assertEquals(ReglagesBuildBattle.defaut(), bb, "minijeux.yml livré = valeurs du code");
+        assertTrue(bb.visible(), "Build Battle est proposé aux joueurs");
+        assertEquals(2, bb.joueursMin());
+        assertEquals(6, bb.joueursMax());
+        assertEquals(300, bb.constructionSec(), "cinq minutes pour construire");
+        assertTrue(bb.voteTheme());
+        assertEquals(12, bb.voteThemeSec());
+        assertEquals(20, bb.voteSec());
+        assertEquals(20, bb.entitesMax());
+        assertEquals(Themes.DEFAUT, bb.themes(), "les thèmes de minijeux.yml sont ceux du code");
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.buildbattle.joueurs-min", 6);
+        c.set("jeux.buildbattle.joueurs-max", 3);
+        c.set("jeux.buildbattle.construction-secondes", 10);
+        c.set("jeux.buildbattle.vote-du-theme", "oui");
+        c.set("jeux.buildbattle.vote-secondes", 500);
+        c.set("jeux.buildbattle.entites-max", -4);
+        c.set("jeux.buildbattle.themes", List.of("Château", "Dragon"));
+        List<String> w = new ArrayList<>();
+        ReglagesBuildBattle a = MiniJeuxSettings.from(c, w::add).buildBattle();
+        assertEquals(3, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(60, a.constructionSec());
+        assertTrue(a.voteTheme());
+        assertEquals(90, a.voteSec());
+        assertEquals(0, a.entitesMax());
+        assertEquals(Themes.DEFAUT, a.themes(), "deux thèmes ne suffisent pas");
+        String all = String.join("\n", w);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.joueurs-min (6) est plus grand que joueurs-max (3) : 3 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.construction-secondes = 10 hors limites (60 à 1800) : 60 utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.vote-du-theme doit valoir true ou false (« oui ») : true utilisé"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.buildbattle.themes : il faut au moins 3 thèmes"), all);
+        assertEquals(6, w.size(), all);
+        c.set("jeux.buildbattle.joueurs-min", 1);
+        c.set("jeux.buildbattle.joueurs-max", 8);
+        assertEquals(1, MiniJeuxSettings.from(c, x -> { }).buildBattle().joueursMin(), "1 : on peut s'entraîner seul");
     }
 
     @Test

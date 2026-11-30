@@ -136,6 +136,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | Commande | Effet |
 |---|---|
 | `/hud` | Masque ou réaffiche le tableau à droite de l'écran (aussi `/hud on`, `/hud off`). Le choix est gardé d'une connexion à l'autre. |
+| `/couleur` | La couleur de chacun sur la barre de repérage (les points au-dessus de la barre d'expérience) ; la même couleur est devant chaque pseudo dans la liste (Tab). `/couleur <couleur>` change la sienne si elle est libre. Chaque joueur reçoit une couleur libre à sa première venue (gardée dans `data.yml`, `couleurs-repere`). |
 | `/g <message>` | Parler à tout le serveur, comme un message qui commence par `!`. Alias `/global`, `/crier`. |
 | `/radio` | Le talkie-walkie : `/radio on`, `off`, `freq <1–99>`, `menu`, `info` ; `/radio` seul donne l'aide, avec la recette (un bâton au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi). Alias `/talkie`. |
 | `/radio donner [joueur] [fréquence]` | (Admin) Donner un talkie-walkie. Depuis la console, le joueur est obligatoire. |
@@ -144,7 +145,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes ses affaires, là où on était. |
 | `/qg jeux\|rejoindre <jeu>\|quitter\|regarder` | Au salon : le menu, entrer dans la file d'un jeu, quitter sa partie, regarder une partie en spectateur. |
 
-Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/g`, `/radio`, `/minijeux`.
+Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/couleur`, `/g`, `/radio`, `/minijeux`.
 
 ### La carte et la pré-génération
 Les commandes `squaremap …` (carte web) et `chunky …` (pré-génération) sont au § 7.
@@ -354,6 +355,32 @@ dans `leqg diag config`). Tu peux les effacer.
   - `etages` (3) : étages de neige (1 à 4).
   - `boules-de-neige` (true) et `blocs-par-boule` (2) : une boule de neige tous les 2 blocs cassés (16 au plus) ;
     lancée sur la neige, elle la casse de loin.
+- `jeux.bedwars` : le BedWars (§ 9).
+  - `visible` (true) : `false` le retire du menu des jeux.
+  - `joueurs-min` (2) et `joueurs-max` (6) : joueurs pour lancer une partie (1 à 12) et joueurs au plus (2 à 24,
+    mais six équipes au plus : 6 chacun pour soi, 12 par deux).
+  - `joueurs-par-equipe` (1) : 1 = chacun pour soi, 2 = par équipes de deux (1 à 4). Les équipes se forment dans
+    l'ordre de la file d'attente (le 1er Rouge, le 2e Bleu, le 3e Vert…, puis on recommence).
+  - `equipes` (0) : nombre de bases sur la carte ; 0 = automatique (autant que d'équipes), 2 à 6 = toujours ce
+    nombre (les bases sans joueur n'ont pas de lit à défendre).
+  - `duree-max-minutes` (30) : durée maximale d'une partie (5 à 120) ; au bout, les équipes encore en vie finissent
+    à égalité.
+  - `lits-detruits-apres-minutes` (20) : tous les lits sont détruits à ce moment (0 à 120 ; 0 = jamais), pour que la
+    partie se termine.
+  - `reapparition-secondes` (5) : le temps avant de réapparaître tant que son lit tient (1 à 30).
+  - `ambiance` (crepuscule) : l'heure dans l'arène, où le temps est arrêté : `jour`, `crepuscule` ou `nuit`.
+- `jeux.buildbattle` : le Build Battle (§ 9).
+  - `visible` (true), `joueurs-min` (2) et `joueurs-max` (6) : comme pour le Spleef (8 joueurs au plus : une parcelle
+    chacun ; `joueurs-min: 1` pour que chacun puisse s'entraîner seul).
+  - `construction-secondes` (300) : le temps de construction (60 à 1800).
+  - `vote-du-theme` (true) et `vote-du-theme-secondes` (12) : on vote pour le thème parmi trois tirés au sort (5 à 60
+    secondes) ; `false` : il est tiré au sort directement.
+  - `vote-secondes` (20) : le temps pour noter chaque construction (8 à 90) ; on passe à la suivante 3 secondes après
+    que tout le monde a voté.
+  - `entites-max` (20) : animaux des œufs, supports d'armure, cadres, véhicules… au plus sur une parcelle (0 à 60).
+  - `themes` : la liste des thèmes (au moins 3, 28 caractères au plus chacun ; sans `<` ni `>`). Ajoute les tiens,
+    enlève ceux qui ne te plaisent pas, puis `leqg reload`. Les thèmes des 12 dernières parties ne sont pas reproposés
+    tant qu'il en reste d'autres.
 - `jeux.essai` : la plateforme d'essai (`visible: false` : seuls les admins la voient dans le menu ;
   `duree-secondes`). D'autres jeux arriveront avec les prochaines mises à jour, chacun avec ses réglages ici.
 
@@ -669,8 +696,8 @@ neuf ; ses mutes, eux, restent.
 `world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
-affaires. Le premier jeu est le **Spleef** (2 à 6 joueurs, détails plus bas) ; d'autres arriveront avec les
-prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
+affaires. Les jeux : le **Spleef**, le **BedWars** et le **Build Battle** (2 à 6 joueurs chacun, détails plus bas) ;
+d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
 **La règle d'or : rien ne passe d'un monde à l'autre.** Au départ, LEQG range **tout** l'état de survie du joueur
@@ -716,6 +743,63 @@ manche : rien de la survie n'entre dans l'arène, rien de l'arène n'en sort.
 **Essayer seul** : au salon, prends Spleef dans la boussole (tu es seul dans la file), puis `leqg minijeux lancer
 spleef` : c'est une partie d'**entraînement** (une manche, jusqu'à ce que tu tombes tout en bas, puis « Entraînement
 terminé » et ton temps). Pour que tout le monde puisse s'entraîner seul : `joueurs-min: 1`.
+
+### Le BedWars
+De 2 à 6 joueurs (réglable : `jeux.bedwars` dans `minijeux.yml`), chacun pour soi ou par équipes de deux, sur la
+carte **« QG »**, dessinée par le plugin à chaque partie (rien à télécharger) : une base par équipe en cercle autour
+du centre, toutes à la même distance (la carte s'adapte : 2 équipes, 2 bases ; 6 équipes, 6 bases). Chaque base est
+un petit QG à la couleur de l'équipe : le lit dans une alcôve de la façade (on ne l'attaque que par devant), la forge
+(fer et or), le marchand (la boutique, une émeraude sur son auvent) et l'intendant (les améliorations, en diamants ;
+un livre enchanté sur son auvent), un mât radio dont le faisceau de lumière (une balise) est à la couleur de
+l'équipe. Une île aux diamants à côté de chaque base ; au centre, le grand QG : une tour à contreforts avec **QG** en
+lettres lumineuses sous du verre (bleu ciel puis lilas, les couleurs du logo) sur ses quatre écrans « ciel de nuit »,
+la salle radio sur le toit et sa grande antenne dont le faisceau passe du bleu ciel au lilas, et les émeraudes dans la
+salle du bas, ouverte par une grande arche sur chaque côté. Une allée part du centre vers chaque base, une plus fine
+vers chaque île aux diamants, quel que soit le nombre d'équipes.
+
+Les règles : tant que le lit d'une équipe tient, ses joueurs réapparaissent 5 secondes après une mort (coup mortel,
+chute dans le vide : jamais de vraie mort, jamais de tombe) ; sans lit, la mort suivante est une **élimination
+finale**. La dernière équipe qui a encore un joueur gagne (sa victoire compte pour chacun de ses joueurs). Au bout de
+20 minutes, tous les lits sont détruits ; au bout de 30, les équipes restantes finissent à égalité. On ne casse que
+les blocs posés par les joueurs (la carte reste intacte, même à la TNT), on ne pose rien sur les points d'apparition,
+la forge et les marchands, ni plus de 24 blocs au-dessus des îles. Pas de coups entre coéquipiers. Tout ce qui
+s'achète vient du jeu et disparaît au retour au salon : rien ne va en survie.
+
+**Essayer seul** : au salon, prends BedWars dans la boussole, puis `leqg minijeux lancer bedwars` : c'est un
+**entraînement** (la boutique, la forge, les améliorations, les ponts ; ni victoire ni défaite), qui dure jusqu'à
+`duree-max-minutes` ou `/qg quitter`. Pour voir la grande carte seul : `equipes: 4` (ou 6), puis `leqg reload`.
+
+### Le Build Battle
+De 2 à 6 joueurs (réglable : `jeux.buildbattle` dans `minijeux.yml`). La carte, **« le QG dans les nuages »**, est
+dessinée par le plugin à chaque partie : l'île du QG au centre (la maison du QG au toit lilas, le mât de la radio rayé
+rouge et blanc et sa parabole, le talkie-walkie des joueurs en géant, l'enseigne **LEQG** en lettres lumineuses sur un
+ciel de nuit comme l'icône du serveur, la place et le podium), et autour, sur un anneau, une île par joueur avec sa
+**parcelle** de 23 × 23 blocs (30 de haut) ; les places libres de l'anneau sont des jardins suspendus. La carte se
+dessine en arrière-plan au lancement (le journal dit « carte dessinée en arrière-plan en … ms ») : le serveur ne
+saccade pas. Le déroulement :
+1. **le thème** : trois thèmes tirés au sort, chacun vote avec les papiers de sa barre (12 secondes) ;
+2. **la construction** : chacun passe en **créatif** sur sa parcelle (5 minutes) ; l'étoile « Ma parcelle » change le
+   sol, le biome et l'heure de la parcelle ;
+3. **le vote** : tout le monde vole devant chaque parcelle tour à tour, sans savoir à qui elle est, et la note avec six
+   blocs, de « Bof » (1 point) à « Légendaire » (6 points) ; sans vote, c'est « Bien » (3) ; on ne note jamais sa
+   propre construction ;
+4. **les résultats** : le podium devant le QG au coucher du soleil, le classement dans le chat (à points égaux, même
+   place ; si deux joueurs sont premiers, ils gagnent ensemble), puis le retour au salon.
+
+**Ce que le créatif ne permet pas**, pour qu'aucune parcelle ne déborde sur les autres ni ne fasse ramer le serveur :
+poser ou casser hors de sa parcelle, s'en éloigner (on est retenu au bord), TNT, cristaux de l'End, perles et yeux de
+l'Ender, chorus, œuf de dragon, blocs de commande et de structure, bâton de débogage, **œufs de monstres** (un œuf
+d'animal donne une statue sans IA, 20 entités au plus par parcelle) ; aucun projectile ne part (sauf les feux
+d'artifice des résultats), rien n'explose ni ne brûle, l'eau et la lave ne sortent pas de la parcelle, les pistons
+non plus, le sable ne tombe pas, les plantes ne poussent pas hors de la parcelle, les distributeurs ne marchent pas,
+les objets jetés disparaissent. **Rien du créatif ne revient en survie** : l'inventaire est vidé à chaque étape et au
+retour au salon, l'arène (coffres, cadres, animaux compris) est supprimée à la fin, et le coffre de survie rend
+l'inventaire de survie tel qu'il était, même après une déconnexion ou un plantage en pleine construction.
+
+**Essayer seul** : au salon, prends Build Battle dans la boussole, puis `leqg minijeux lancer buildbattle` : tu
+construis, puis tu notes ta propre construction (« Entraînement terminé »). Pour une partie de démonstration plus
+courte, baisse `construction-secondes` (60 au moins) et fais `leqg reload`. Le journal du serveur suit chaque étape
+(« thème « Château », construction (5 min) », « vote de la parcelle 2 sur 4 », « résultats : 1re Alice 23, … »).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

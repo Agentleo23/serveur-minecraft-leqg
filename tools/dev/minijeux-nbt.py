@@ -35,6 +35,10 @@ VOLATILE = {
     "foodTickTimer", "Paper", "bukkit", "Bukkit.updateLevel", "previousPlayerGameType",
     "current_impulse_context_reset_grace_time", "ignore_fall_damage_from_current_explosion",
     "spawn_extra_particles_on_fall", "current_explosion_impact_pos", "UUID", "Spigot.ticksLived",
+    # le point d'impact de la dernière explosion subie (ServerPlayer.currentExplosionImpactPos, comme les champs
+    # « impulse » ci-dessus) : une TNT du BedWars le pose, Minecraft l'efface tout seul à la chute suivante
+    # (trackStartFallingPosition) ; il ne sert qu'au déclencheur de progrès « chute après une explosion »
+    "last_explosion_impact_pos",
     # le marqueur « dernière session rendue » est posé exprès au retour (le reste de BukkitValues est comparé à part)
     "BukkitValues.leqg:minijeux_rendu",
 }

@@ -308,7 +308,7 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
 6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.
 
-## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef)
+## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef ; 2.3.0 : le BedWars et le Build Battle)
 
 Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `docs/dev/minijeux/architecture.md`.
 
@@ -361,6 +361,14 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   quand il n'y a pas de gagnant), `Rangs` (pur : les éliminés d'un même passage de la boucle ont le même rang, donc
   tombés ensemble = égalité ; minimum d'une partie lancée par un admin avec moins de joueurs), `Equipes` (pure),
   `Tableau` (un tableau de scores par joueur), `RegistreJeux`, `Cadre`.
+  - **Carte dessinée en arrière-plan** (2.3.0, pour le Build Battle) : un jeu dont la carte est longue à dessiner
+    (`TypeDeJeu.dessinLong()`) la dessine dans `dessin(graine, joueurs)`, logique pure appelée **hors du thread
+    principal** ; `plan(graine, joueurs, dessin)` reçoit ensuite le dessin sur le thread principal (lecture des états
+    de blocs, création de l'arène). En attendant (quelques dixièmes de seconde), les joueurs de la partie sont « en
+    préparation » (`MiniJeuxModule.enPreparation` : ni file, ni « regarder », tableau « Ta partie se prépare… ») ;
+    celui qui part entre-temps (survie, déconnexion) n'entre simplement pas dans l'arène (`entrer` exige le salon) ;
+    un dessin fini après un arrêt ou un rechargement du module est oublié. Le journal dit « carte dessinée en
+    arrière-plan en … ms, arène créée en … ms ». Les autres jeux (Spleef, essai) restent synchrones.
   - **Manches** (ajoutées pour le Spleef, utiles aux jeux suivants) : `Partie.entracte(true)` coupe les éliminations
     (chute, dégâts, blocs) entre deux manches ; `Partie.nouvelleManche(gelMs)` remet en jeu chaque joueur encore là
     (`Participant.ranimer`, jamais un joueur parti), le pose à son point de départ, inventaire vidé, immobile pendant
@@ -389,6 +397,134 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
   (sinon la boule continue sa course après le bloc cassé) ; étages remis à neuf sans physique entre deux manches ;
   seul = entraînement d'une manche, « Entraînement terminé », temps tenu), `ReglagesSpleef` (`minijeux.yml`
   `jeux.spleef`).
+- **Ajouts au cadre pour le BedWars (2.3.0)** : `Jeu.preparer()` (l'arène est chargée, juste avant l'entrée des
+  joueurs : personnages, étiquettes, blocs à contenu), `Jeu.mort(p, cause, tueur)` (un coup mortel ou une chute sous
+  la carte passe par `Partie.mortelle` : le jeu peut faire réapparaître au lieu d'éliminer), `Jeu.finir()` (une fois,
+  au nettoyage), `Jeu.explosion(blocs)` (les blocs qu'une explosion a le droit de casser ; aucun par défaut),
+  `Jeu.evenementArene(e)` (une entité qui n'est pas un joueur touchée dans l'arène ; personnages et objets au sol ne
+  prennent jamais de dégâts). `Jeu.evenement` reçoit aussi le clic droit, le clic sur une entité, les coups entre
+  joueurs (quand le combat est permis), les projectiles lancés, les objets consommés ou jetés et les clics dans son
+  inventaire, toujours d'un joueur **en jeu dans l'arène** (`EcouteurJeux.enJeu`). `MenuDeJeu` : un menu de jeu dont
+  le cadre annule tous les clics et passe les clics gauche/droit au jeu au tick suivant. `Regles.explosions` (TNT et
+  `mobGriefing` dans l'arène seulement), `Partie.eliminer(p, null, tueur)` (élimination déjà annoncée par le jeu),
+  `Partie.remettreAZero` public, `Tableau.scoreboard(uuid)` (le tableau à part du joueur, pour les équipes),
+  `Classement.Resultat.equipe(joueurs, égalité, phrase)` (« L'équipe Bleue gagne ! » en titre et dans le chat).
+  `monde/Toile` : une carte détaillée (l'état complet de chaque bloc, rangé par chunk : escaliers orientés,
+  lanternes suspendues, lits…), remplie chunk par chunk par `Generateur` (états lus d'avance au thread principal,
+  `Generateur.prechauffer`), avec `relier()` pour les liaisons des clôtures, vitres, barreaux et murets, comme
+  Minecraft (`plein` : jamais aux herbes, fleurs, feuilles ou lanternes ; un muret a un poteau aux bouts, aux coins
+  et sous un bloc) ; `monde/Repere` :
+  dessiner une pièce une fois dans un repère (droite, avant, haut) et la poser dans les quatre orientations
+  (`{avant}`, `{droite}`, `{axeU}`, `{banniere}`… dans les états). `GardeEspaces` : un clic droit sur un lit, une
+  ancre ou un coffre de l'Ender aux mini-jeux ne s'en sert pas, mais l'objet en main sert encore (poser un bloc
+  contre son lit).
+- `jeux/bedwars/` : le **BedWars** (2.3.0). Logique pure et testée : `Boutique` (rayons, articles, prix,
+  `verdict` d'un achat, ce qu'on garde en réapparaissant), `Generateurs` (rythme de la forge selon l'amélioration,
+  diamants et émeraudes de niveau I à III, calendrier, lits détruits, `Minuterie`), `Ameliorations` (Tranchant,
+  Protection, Hâte, Forge, Source de soins, prix en diamants), `Vies` (en jeu, en attente de réapparition, éliminé ;
+  lits ; équipe gagnante ; tués, éliminations finales, lits cassés), `Repartition` (nombre d'équipes, équipe du
+  n-ième joueur de la file), `Terrain` (blocs posés par les joueurs, hauteurs, zones protégées, bord), `Equipe`,
+  `Ressource`, `ReglagesBedWars`. La carte « QG » : `CarteQG` (bases en cercle, distance 44 ou 48, îles aux diamants
+  à 33 blocs, décalées de 36° au plus, centre ; points d'apparition, d'attente, lits, forges, marchands, générateurs,
+  zones, bordure ; pièces communes : cerisier, lampadaire, police 6 × 8 des enseignes `lettre`, `degagerPoteaux`),
+  `BaseQG` (l'île, la cour, la maison à colombages à la couleur de l'équipe — pignons à entrait et jambes de force,
+  volets, faîte coiffé, bas des pans à la couleur de l'équipe, cheminée sur le faîte au feu enfoncé — avec l'alcôve du
+  lit, la forge, les étals (boutique à la couleur de l'équipe, améliorations en rayures neutres), les mâts, le mât
+  radio et sa balise), `Relais` (île aux diamants), `Centre` (une allée par base et une plus fine par île aux diamants,
+  la place, la tour à contreforts : salle aux quatre arches, bandeau, écrans « ciel de nuit » tramés avec « QG »
+  `lettreQG` sous du verre en dégradé `degrade`, projecteurs, corniche, salle radio aux fenêtres éclairées, l'antenne
+  et sa balise bleu ciel puis lilas ; les cerisiers loin des allées), `Ile` (contour irrégulier, dessous en couches de
+  bruit lisse `Bruit` : terre, roche veinée de calcite, pointe de tuf ; calcite, tuf, basalte et poches d'améthyste
+  pour les îles aux diamants ; racines, stalactites, lianes lumineuses). Le jeu : `BedWars` (`TypeDeJeu` ; survie,
+  combat, chute, explosions ; la carte
+  retrouvée par sa `Toile` ; bordure du monde 128 blocs au-delà de la limite de construction, pour que ses rayures ne
+  se voient jamais), `PartieBedWars` (`Jeu` : décor et villageois immobiles et invulnérables, leurs étiquettes et
+  leurs enseignes (émeraude, livre enchanté) au-dessus des auvents, équipes,
+  équipement, générateurs avec plafond au sol, étiquettes et blocs qui tournent, morts et réapparitions, butin, lits,
+  éliminations finales, TNT qui s'allume, boules de feu, œufs-ponts, améliorations, source de soins, couleurs des
+  pseudos dans le tableau à part de chaque joueur, barre de repérage coupée, distance de vue 8 et chunks retenus),
+  `MenuBoutique`, `MenuAmeliorations` (`MenuDeJeu`), `Objets` (objets marqués `bedwars_objet`, incassables).
+- **Crochets du cadre ajoutés pour le Build Battle** (2.3.0, tous facultatifs) : `Jeu.preparer()` (l'arène est chargée,
+  juste avant l'entrée des joueurs : motifs de bannières, étiquettes `TextDisplay`), `Jeu.nettoyer()` (juste avant le
+  retour au salon : barre de boss, heure propre au joueur), `Jeu.ligneVivants(n)` (la ligne « ● 3 joueurs en vie » du
+  tableau, ou null), `Jeu.accepteCreature(CreatureSpawnEvent)` (`EcouteurJeux.onSpawn` demande au jeu, pendant le
+  jeu et hors entracte, s'il garde une créature posée par un joueur : par défaut, non).
+- `monde/maquette/` : **les cartes dessinées avec de vrais états de blocs** (réutilisable par les jeux suivants).
+  `Maquette` (pur : états complets « minecraft:spruce_stairs[facing=north,half=bottom,…] » rangés par sections de
+  16 × 16 × 16 et une palette ; `relier()` relie barrières, vitres, barreaux et murets à leurs voisins, comme les
+  mises à jour d'un joueur, par `Connexions`), `Pinceau` (pavés, murs, disques, cylindres, boules, lignes), `Etats`
+  (escaliers, dalles, bûches, lanternes, feuilles persistantes, portes, trappes, bougies, bannières…), `Bruit` (bruit
+  lisse reproductible), `Ile` (île flottante : dessous rocheux en pointe, terre, mousse, racines, stalactites,
+  lianes à baies lumineuses ; en option une **lèvre** : le bord du dessus déborde d'un bloc, mousse au ras du bord,
+  rideaux de lianes le long des falaises ; formes ronde, carrée et `arrondie` — carré aux coins de rayon 7, toujours
+  plein jusqu'à son demi-côté, grands lobes d'un seul côté ; jamais de fleur de spores, leurs particules coûtent cher
+  aux petits PC), `Nuage` (nuage en boules : demi-ellipsoïdes à fond plat, laine gris clair dessous, blanche dessus,
+  dessus arrondi par des couches de neige), `Decor` (cerisier, buisson d'azalée, lampadaire, potence, banc, fleurs),
+  `Police` (lettres grasses 6 × 8 pour « LEQG », le Q en 7 de large avec une vraie queue en biais qui descend de deux
+  lignes sous la ligne de base), `GenerateurMaquette` (le `ChunkGenerator` : les états sont lus une fois sur le thread
+  principal ; un état inconnu du serveur est remplacé par son bloc de base et signalé — le banc vérifie qu'il n'y en
+  a aucun ; il porte aussi un objet du jeu, la carte, que le jeu retrouve par `plan().generateur()`).
+- `jeux/buildbattle/` : le **Build Battle** (2.3.0).
+  - `CarteQG` (pur, testé) : « le QG dans les nuages ». Sol à y 100. Une île centrale (rayon 28, centre (0,5 ; −4,5),
+    deux avancées à l'arrière sous les pylônes de l'enseigne, lèvre et rideaux de lianes, six fleurs de spores au plus,
+    dessous) : la place dallée (rose des vents purpur et lilas, centre lumineux), le QG (`BatimentQG` : maison à
+    colombages de 15 × 11, deux étages, toit en purpur, un pignon en avancée au-dessus de l'entrée avec son
+    œil-de-bœuf bleu ciel, un balcon fleuri qui abrite la porte, fenêtres bleu ciel, jardinières, bannières au dégradé
+    du logo, intérieur éclairé ; la cheminée, sans feu ni fumée, est sur le pan arrière, cachée derrière le faîtage
+    depuis la place), la radio (`RadioQG` : le mât en treillis rayé rouge et blanc à x −17, sa parabole — un bol rond
+    de 7 en trois gradins, la source tenue par deux barreaux — et son feu ; le talkie-walkie géant, celui du pack de
+    ressources : boîtier anthracite, flancs en caoutchouc, filet LEQG, grille en barreaux de fer, écran vert qui
+    affiche « QG » en pixels allumés, clavier, voyant vert, molette, antenne, batterie et clip), l'enseigne LEQG
+    (`EnseigneQG` : z −20 à −24, y 120 à 135 ; verre teinté du bleu ciel au lilas devant des lanternes de mer ; ciel de
+    nuit tramé obsidienne → bleu-violet → lavande ; ombre portée sous les lettres comme sur l'icône ; douze étoiles au
+    plus, jamais à moins d'un bloc d'une lettre ; nuages festonnés en bas ; lisible des deux côtés ; deux pylônes en
+    treillis de chêne noir avec une bannière chacun, une passerelle et cinq projecteurs dans les espaces entre les
+    lettres, deux poutres posées sur le toit du QG), le podium (marches de 5 : or, béton blanc, cuivre ciré, cœur lilas,
+    1, 2 et 3 points lumineux sur le bord avant, marche d'escaliers devant, deux lampadaires), des cerisiers, buissons,
+    bancs, lampadaires, chemins et lanternes pendues sous l'île. **Rien ne passe devant les lettres** vu de la place et
+    du point des spectateurs (testé par lancer de rayons). Un anneau de 6 places (rayon 58 ; 8 places, rayon 64,
+    au-delà de 6 joueurs) : `places(n, 6|8)` répartit les parcelles régulièrement (2 joueurs face à face…), les autres
+    places sont des jardins (cerisier, étang, banc, lilas). Chaque parcelle (23 × 23, 30 de haut, `Parcelle`) : sol
+    d'herbe, bordure calcite puis terre cuite bleu clair, lumière nacrée au milieu de chaque côté, pilier de purpur et
+    lanterne aux coins, île `arrondie` en dessous (pleine jusqu'à 3 blocs au moins au-delà de la bordure, coins de rayon
+    7, lobes vers l'extérieur de l'anneau seulement, dessous profond), rebord de fleurs basses ; **rien au-dessus du
+    sol** (testé). Une mer de nuages en boules (des amas de `Nuage`, jamais sous une île : sans ciel au-dessus, ils
+    seraient noirs ; un amas passé en bonne partie sous une île n'est pas posé) et quelques gros nuages hauts. La
+    bordure du monde est à ±600 (au-delà de toute distance d'affichage : son mur bleuté ne se voit jamais ; les joueurs
+    sont gardés par le jeu, pas par elle). Environ 210 000 blocs, dessinés **hors du thread principal** (≈ 300 à
+    600 ms : `TypeDeJeu.dessinLong`/`dessin`, voir le lancement d'une partie) ; la même graine donne la même carte.
+  - `Parcelle` (pur) : bornes (sol compris), zone du bâtisseur (`MARGE` 2) et des votants (`MARGE_VOTE` 12),
+    `ramener` (le point le plus proche dans la zone : un mur invisible sans à-coup), arrivée au milieu (tourné vers le
+    QG), vue des votants (devant, côté QG, 9 blocs en retrait, 9 de haut).
+  - `Votes` (pur) : six notes (`Bof` 1 … `Légendaire` 6) ; seuls comptent les votants encore là à la fin (les votes
+    d'un parti disparaissent partout) ; un votant sans note donne « Bien » (3) : chaque parcelle reçoit autant de
+    notes ; jamais sa propre parcelle (sauf seul) ; places partagées à points égaux (1, 1, 3).
+  - `Themes` (pur) : lecture tolérante de la liste de `minijeux.yml` (texte, 28 caractères, sans `<>`, sans doublon,
+    au moins 3, sinon ceux du code), tirage de 3 en évitant les 12 derniers (`Recents`, en mémoire), choix du plus voté
+    (égalité ou aucune voix : au hasard parmi les premiers).
+  - `Interdits` (pur) : objets refusés par l'inventaire créatif (explosifs, téléportation, blocs de commande et outils
+    d'admin, œufs de monstres : `Enemy`, `Boss`, Warden, Wither, dragon) et créatures refusées.
+  - `PartieBuildBattle` (`Jeu`) : phases THEME (aventure, papiers, entracte) → CONSTRUCTION (créatif, étoile « Ma
+    parcelle » en case 9, rendue si perdue ; barre de boss du thème et du temps, rouge sous 30 s ; rappels à 60 et
+    30 s puis les 10 dernières) → VOTE (pour chaque parcelle dans un ordre tiré au sort, qui est aussi le numéro
+    affiché : téléportation devant, vol permis, heure de la parcelle, six blocs de vote sauf pour le bâtisseur, fin
+    3 s après le dernier vote ; parcelle d'un bâtisseur parti sautée) → RESULTATS (9 s : classement, podium, coucher
+    du soleil, feux d'artifice, noms révélés sur les étiquettes) → FINIE (le cadre affiche le gagnant). Seul : on note
+    sa propre parcelle, « Entraînement terminé ». À plusieurs, s'il n'en reste qu'un, il gagne. L'heure d'une parcelle
+    est **propre à chaque joueur** (`setPlayerTime`, jamais l'horloge du monde), remise à zéro au départ et au
+    nettoyage. Un joueur parti : on ne touche qu'à ce que le jeu lui montre (barre de boss, heure), jamais à son état.
+  - `EcouteurBuildBattle` (enregistré par le module, seulement pour les arènes du Build Battle) : zone (déplacements
+    ramenés au bord ; THEME et CONSTRUCTION : sa parcelle, VOTE : la parcelle notée, RESULTATS : la place `PLACE`),
+    téléportations par perle, chorus et menu des spectateurs annulées, inventaire créatif (objets interdits refusés ;
+    créatif seulement pour les bâtisseurs en construction), objets du jeu (papiers, notes, étoile), clics sur les blocs
+    hors de chez soi, œufs (monstre refusé, limite), coffres et fours ouverts seulement en construction, eau et lave
+    (`BlockFromToEvent` : même parcelle), pistons, seaux, poudre d'os, arbres, éponges, formation de blocs hors
+    parcelle, distributeurs, explosions, TNT, feu (seulement le briquet du bâtisseur chez lui), brûlure, fonte, pousse,
+    feuilles, blocs qui tombent, toute apparition (objets, orbes, projectiles sauf feux d'artifice des résultats ;
+    autres entités dans une parcelle, sous la limite), cadres, supports d'armure, véhicules (on n'y monte pas), dégâts
+    (jamais pour les joueurs ; décor : seulement le bâtisseur chez lui).
+  - `MenuParcelle` (54 cases) : 27 sols, 9 biomes (clé lue dans le registre au clic ; `refreshChunk` des chunks de la
+    parcelle), 4 heures. `ReglagesBuildBattle` (`minijeux.yml` `jeux.buildbattle`).
 - `jeux/essai/JeuEssai` : la plateforme d'essai (cachée par défaut), qui sert au banc du cadre (B4, B12).
 - `MiniJeuxModule` (implémente `MiniJeuxPorte` et `Cadre`), `EcouteurJeux` (dégâts : jamais de vraie mort, salon
   sans dégâts ni faim, vide du salon, attente immobile, blocs, objets, menu), `MenuJeux`, `ObjetsSalon`

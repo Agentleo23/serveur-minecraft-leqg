@@ -99,6 +99,12 @@ déconnexion.
 La **liste des joueurs** (touche **Tab**) a un en-tête et un pied aux couleurs du QG : ils rappellent `/hud` et
 comment parler à tout le monde.
 
+**Qui est qui sur la barre de repérage** (les petits points de couleur au-dessus de la barre d'expérience, qui
+montrent dans quelle direction sont les autres) : chacun a **sa couleur**, toujours la même, et la liste des joueurs
+(Tab) met un rond de cette couleur devant chaque pseudo (« ● Adou » en vert : le point vert, c'est Adou). `/couleur`
+donne la liste des couleurs de chacun ; `/couleur jaune` (ou rouge, rose, bleu-ciel…) change la tienne, si personne
+d'autre ne l'a déjà.
+
 ## 4. Parler : le chat écrit et le talkie-walkie
 
 ### 💬 Le chat écrit
@@ -240,7 +246,8 @@ mini-jeux**, une grande plateforme flottante dans un autre monde du serveur. **T
 - **Rien ne passe d'un monde à l'autre** : ce que tu gagnes ou ramasses aux mini-jeux y reste (les objets des parties
   disparaissent au retour), et aux mini-jeux tu ne peux pas utiliser ton coffre de l'Ender, ni changer ton point de
   réapparition, ni gagner de progrès ou de statistiques de survie. On n'y meurt jamais pour de vrai : un joueur
-  « tué » ou tombé dans le vide est éliminé et regarde la fin de la partie, sans tombe ni perte.
+  « tué » ou tombé dans le vide est éliminé et regarde la fin de la partie (au BedWars, il réapparaît tant que le lit
+  de son équipe tient), sans tombe ni perte.
 - **Le chat et le vocal** : au salon et dans les parties, le chat et le vocal de proximité ne parlent qu'aux joueurs
   du même endroit ; un message qui commence par `!` (ou `/g`) arrive toujours à tout le monde, survie comprise. Le
   talkie-walkie ne marche pas aux mini-jeux (il reste rangé dans ton coffre de survie).
@@ -272,8 +279,92 @@ tout en bas un filet (pas de vide, pas de lave : on ne se fait jamais mal).
 - **Partir** : `/qg quitter` (retour au salon) ou `/survie` en pleine partie, c'est un abandon. S'il ne reste qu'un
   joueur, il gagne.
 
-D'autres jeux (TNT Run, Block Party, Parkour, Build Battle, BedWars…) arriveront avec les prochaines mises à jour du
-serveur. L'admin peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
+### 🛏 Le BedWars (2 à 6 joueurs, sur la carte « QG »)
+
+Chaque équipe a son **île**, avec son petit QG à sa couleur : le **lit** dans une alcôve au milieu de la façade, la
+**forge** (fer et or), le **marchand** (la boutique, une émeraude sur son auvent) et l'**intendant** (les
+améliorations, un livre enchanté sur son auvent), et un **mât radio** qui envoie un faisceau de lumière à la couleur
+de l'équipe : on voit de loin où est chaque base. Entre les bases, des **îles aux diamants** (des relais radio), et au
+centre le **grand QG** : une tour au ciel de nuit avec « QG » en lettres lumineuses (bleu ciel puis lilas), la salle
+radio et sa grande antenne sur le toit, et les **émeraudes** dans la salle du bas, ouverte de tous les côtés. Une allée
+part du centre vers chaque base (et une plus fine vers chaque île aux diamants) : elle montre le chemin.
+- **Rejoindre** : au salon, boussole → BedWars (ou `/qg rejoindre bedwars`). Chacun joue pour son équipe : Rouge,
+  Bleue, Verte, Jaune, Violette, Orange (le 1er de la file est Rouge, le 2e Bleu…). L'admin peut choisir des
+  **équipes de deux**. Seul (lancé par l'admin), c'est un entraînement : la boutique, la forge et les ponts, sans
+  adversaire.
+- **Le but** : **protège ton lit et casse celui des autres**. Tant que le lit de ton équipe tient, quand tu meurs (un
+  coup de trop, une chute dans le vide), tu deviens spectateur **5 secondes** puis tu **réapparais** sur ton île.
+  Quand ton lit est cassé (« Le lit de l'équipe Bleue a été détruit par … ! »), la prochaine mort est la dernière :
+  **élimination finale**. La **dernière équipe** qui a encore un joueur **gagne**.
+- **Les ressources** : le **fer** et l'**or** tombent à la forge de ta base (marche dessus pour les ramasser), les
+  **diamants** sur les îles d'à côté, les **émeraudes** au QG du centre (une étiquette dit quand tombe le prochain).
+  Les diamants et les émeraudes vont plus vite au fil de la partie (niveau II à 6 et 9 minutes, III à 12 et 15
+  minutes ; le tableau à droite dit ce qui arrive ensuite). Celui qui tue un joueur récupère ses ressources.
+- **La boutique** (clic droit sur le marchand) : en haut, les rayons ; un clic sur un article l'achète (il dit son
+  prix, et ce qui te manque). On paie avec ce qu'on a dans l'inventaire.
+  - **Blocs** : laine de ton équipe (16 pour 4 fer), terre cuite, **verre trempé** (les explosions ne le cassent pas),
+    planches, pierre de l'End, échelles, obsidienne (4 émeraudes).
+  - **Armes** : épée en pierre, en fer, en diamant (elle remplace ton épée en bois), bâton de recul.
+  - **Armures** : mailles, fer, diamant (jambières et bottes ; le casque et le plastron sont en cuir de ton équipe).
+    **L'armure est gardée** quand tu réapparais.
+  - **Outils** : pioche et hache, niveau après niveau (tu perds un niveau en mourant), cisailles (gardées).
+  - **Arcs** : arc, arc puissant, flèches. **Potions** : vitesse, saut, invisibilité (ton armure se voit !).
+  - **Utilitaires** : pomme dorée, **TNT** (elle s'allume toute seule une fois posée), **boule de feu** (clic droit :
+    elle part tout droit, explose et repousse), perle de l'Ender, **œuf-pont** (lance-le : il pose un pont de laine
+    derrière lui).
+- **Les améliorations** (clic droit sur l'intendant), payées en **diamants**, pour **toute ton équipe** : épées
+  aiguisées (Tranchant), armure renforcée (Protection, 4 niveaux), mineur acharné (Hâte), **forge** (le fer et l'or
+  tombent plus vite ; au niveau 3, des émeraudes aussi), source de soins (tu te soignes sur ton île).
+- **Construire** : on pose des blocs partout (sauf sur les points d'apparition, la forge et les marchands), entre un
+  peu sous les îles et 24 blocs au-dessus. **On ne casse que les blocs posés par les joueurs** (et les lits des
+  autres) : la carte ne s'abîme jamais, ni à la pioche ni à la TNT. Pour protéger ton lit, bouche l'alcôve avec des
+  blocs (on ne peut l'attaquer que par devant).
+- **Pas de coups entre coéquipiers.** La faim ne descend pas, mais les chutes font mal.
+- **La fin** : au bout de 20 minutes, **tous les lits sont détruits** (plus personne ne réapparaît) ; au bout de 30
+  minutes, les équipes encore en vie finissent à égalité. Le chat donne ton bilan (« Tu as tué 3 joueurs (dont 1
+  élimination finale) et cassé 1 lit. »), puis tout le monde revient au salon. Rien du BedWars ne va en survie.
+- **Le tableau à droite** : chaque équipe avec ✔ (son lit tient), le nombre de joueurs qui lui restent (lit
+  cassé) ou ✘ (éliminée), la prochaine étape de la partie, et tes tués, éliminations finales et lits cassés.
+
+### 🧱 Le Build Battle (2 à 6 joueurs)
+
+Un concours de construction entre potes, dans **« le QG dans les nuages »** : des îles flottantes autour de l'île du
+QG (la maison au toit lilas avec son balcon fleuri, le mât de la radio et sa parabole, notre talkie-walkie en géant
+qui affiche « QG » en vert, et la grande enseigne **LEQG** sur un ciel de nuit, comme l'icône du serveur), au-dessus
+d'une mer de nuages. Chacun a **son île** et, dessus, **sa parcelle** : un carré de 23 × 23 blocs, bordé de blanc et
+de lilas, avec une lanterne à chaque coin.
+- **Rejoindre** : au salon, boussole → Build Battle (ou `/qg rejoindre buildbattle`). Dès que vous êtes deux, la partie
+  démarre après 30 secondes. Tu arrives au milieu de ta parcelle.
+- **Le thème** : trois thèmes sont tirés au sort (« Château », « Fusée », « Le QG »…) ; tu as trois papiers dans ta
+  barre : **clic droit sur ton préféré**. Le plus voté l'emporte (à égalité : au hasard entre eux).
+- **Construire** : tu passes en **créatif** pendant **5 minutes** (le temps qui reste est en haut de l'écran et au
+  tableau ; rappels à 1 minute, 30 secondes, puis les 10 dernières secondes). Tu ne peux poser et casser que **sur ta
+  parcelle** (son sol compris), jusqu'à 30 blocs de haut, et tu ne peux pas t'en éloigner. Ce qui est interdit : TNT
+  et cristaux de l'End, perles et yeux de l'Ender, fruits de chorus, œuf de dragon, blocs de commande et outils des
+  admins, **œufs de monstres** (les œufs d'**animaux** marchent : l'animal devient une statue immobile et silencieuse ;
+  20 créatures, supports d'armure, cadres… au plus par parcelle). Rien ne tombe ni ne sort de ta parcelle : l'eau et
+  la lave y restent, le sable ne tombe pas (pratique !), le feu ne se propage pas, rien n'explose, et les objets jetés
+  disparaissent.
+- **« Ma parcelle »** : l'**étoile** de ta barre (case 9, clic droit) ouvre un menu pour changer **le sol** de toute ta
+  parcelle (herbe, sable, neige, planches, quartz, eau, lave…), **son biome** (la couleur de l'herbe, des feuilles et de
+  l'eau : jungle, cerisaie, désert…) et **son heure** (matin, midi, coucher du soleil, nuit étoilée) : les autres la
+  verront aussi pendant le vote. Si tu perds l'étoile, elle revient toute seule dans ta barre.
+- **Le vote** : tout le monde est emmené devant chaque parcelle, l'une après l'autre (« Parcelle 2 sur 4 »), **sans
+  savoir à qui elle est**. Tu voles autour pour bien voir, et tu notes avec les **six blocs de ta barre** (clic
+  droit) : **Bof** (1 point), **Pas mal** (2), **Bien** (3), **Très bien** (4), **Superbe** (5), **Légendaire** (6).
+  Tu peux changer d'avis tant que la parcelle est notée ; sans vote, c'est « Bien ». Devant ta propre construction,
+  tu n'as rien à faire : « C'est ta construction ! ». Quand tout le monde a voté, on passe plus vite à la suivante.
+- **Les résultats** : au **podium devant le QG**, au coucher du soleil, avec des feux d'artifice. Les trois premiers
+  montent sur les marches (or, blanc, cuivre), le classement s'affiche dans le chat avec les points de chacun, et les
+  noms apparaissent enfin au-dessus des parcelles. À points égaux, même place (égalité). Ton bilan : « Ta
+  construction : 21 points, 2e place sur 4. Tes notes : 2 « Superbe », 1 « Bien ». »
+- **Seul** (une partie lancée par l'admin pour s'entraîner) : tout pareil, et tu notes ta propre construction.
+- **Rien du créatif ne va en survie** : à la fin (ou si tu pars avant), ton inventaire du créatif est vidé, et l'île
+  est effacée avec tout ce qu'il y avait dessus (coffres, cadres, animaux…). Ta survie revient telle qu'elle était.
+- **Partir** : `/qg quitter` ou `/survie`, c'est un abandon ; s'il ne reste qu'un joueur, il gagne.
+
+D'autres jeux (TNT Run, Block Party, Parkour…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
+fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Commandes utiles
 
@@ -282,6 +373,7 @@ serveur. L'admin peut fermer les mini-jeux pour un moment : `/minijeux` te le di
 | `/minijeux` (ou `/qg minijeux`) | Partir au salon des mini-jeux (tes affaires de survie restent au chaud, § 9) |
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes tes affaires |
 | `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
+| `/couleur` | Qui est qui sur la barre de repérage ; `/couleur <couleur>` change la tienne |
 | `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
 | `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 11) |

@@ -555,6 +555,34 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.2.1 à la 2.3.0 (deux nouveaux mini-jeux, le BedWars et le Build Battle, et la couleur de chacun dans Tab)
+
+Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas de
+nouveau plugin, pas de carte à envoyer : les deux cartes (« QG » pour le BedWars, « le QG dans les nuages » pour le
+Build Battle) sont dessinées par le plugin à chaque partie, dans un monde à part qui est effacé à la fin. Ta survie
+(le monde, les inventaires, les coffres) n'est pas touchée.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne
+  version est gardée dans plugins/LEQG/anciens/minijeux-….yml.` (les réglages des deux nouveaux jeux) ;
+- `[LEQG] [minijeux] Salon prêt : monde leqg_minijeux (./world/dimensions/leqg/minijeux), 4 jeux (spleef, bedwars,
+  buildbattle, essai).` ;
+- `[LEQG] LEQG 2.3.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux.`
+
+Les autres fichiers de réglages (`config.yml`, `survie.yml`, `chat.yml`, `voix.yml`) ne changent pas avec cette
+version. Puis `leqg diag` doit finir par **`Tout est en ordre ✔`**.
+
+Ce que tes amis voient : dans la boussole du salon, deux nouveaux jeux, **BedWars** et **Build Battle** (2 à 6
+joueurs chacun ; règles : [guide du joueur](GUIDE-JOUEUR.md), § 9). Pour les essayer **seul** : prends le jeu dans la
+boussole puis tape `leqg minijeux lancer bedwars` (ou `buildbattle`) : c'est un entraînement. Les réglages (équipes
+de deux au BedWars, temps de construction, liste des thèmes du Build Battle…) sont dans `plugins/LEQG/minijeux.yml`
+([guide de l'admin](ADMIN.md), § 9), puis `leqg reload`.
+
+Nouveau aussi en survie : chaque joueur a **sa couleur** sur la barre de repérage (les petits points au-dessus de la
+barre d'expérience qui montrent où sont les autres), et la liste des joueurs (Tab) affiche « ● Pseudo » de cette
+couleur : on sait qui est qui. `/couleur` donne la couleur de chacun, `/couleur rose` (par exemple) change la sienne si
+personne ne l'a. Les couleurs sont données toutes seules à la première connexion après la mise à jour.
+
 ### Passer de la 2.2.0 à la 2.2.1 (des sons de radio bien plus discrets : de vrais sons de talkie-walkie)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Ta

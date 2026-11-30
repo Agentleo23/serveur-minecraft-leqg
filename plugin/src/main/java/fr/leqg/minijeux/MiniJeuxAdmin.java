@@ -154,10 +154,14 @@ final class MiniJeuxAdmin extends Subcommand {
                 }
             }
         }
-        Partie p = m.lancer(t, players, seed);
-        plugin.msg().send(sender, p == null ? "<red>La partie n'a pas pu être lancée (voir la console).</red>"
+        if (t.dessinLong()) {
+            plugin.msg().send(sender, "<gray>Carte de <white><j></white> en cours de dessin (en arrière-plan)…</gray>",
+                    Msg.p("j", t.nom()));
+        }
+        m.lancer(t, players, seed, p -> plugin.msg().send(sender, p == null
+                        ? "<red>La partie n'a pas pu être lancée (voir la console).</red>"
                         : "<green>Partie <white><id></white> lancée</green> <gray>avec <n>.</gray>",
-                Msg.p("id", p == null ? "" : p.id()), Msg.p("n", TextUtil.count(players.size(), "joueur", "joueurs")));
+                Msg.p("id", p == null ? "" : p.id()), Msg.p("n", TextUtil.count(players.size(), "joueur", "joueurs"))));
     }
 
     private void arreter(CommandSender sender, String[] args) {

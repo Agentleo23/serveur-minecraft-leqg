@@ -43,6 +43,10 @@ final class PublishedConfigs {
                     // 2.0.1 : recette du talkie-walkie (la 2.1.0 parle du pack de ressources dans l'accueil)
                     "afe127a55ba124aba6dbd2eb69b6276a4e2cb4582aa012db4c5c7f286ca76d71" // 4112350 (2.0.1)
             )),
+            // 2.2.0 et 2.2.1 : le salon, le Spleef et le jeu d'essai (la 2.3.0 ajoute le BedWars et le Build Battle)
+            Map.entry("minijeux.yml", Set.of(
+                    "3d45b9dce93f7eb419996c4b1aad6fb198ad518a614436e3262ab552504abee3" // 57a5f75 (2.2.0), ee83abf (2.2.1)
+            )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b
                     "8c758d5339177bae5efe831d35d2574a24462ce930f502783f63c1506aa5f62a", // 30462ac

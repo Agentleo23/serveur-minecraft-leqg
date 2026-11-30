@@ -211,7 +211,9 @@ final class GardeEspaces implements Listener {
         }
         Material m = b.getType();
         if (m == Material.ENDER_CHEST || m == Material.RESPAWN_ANCHOR || org.bukkit.Tag.BEDS.isTagged(m)) {
-            event.setCancelled(true);
+            // le bloc ne sert pas (ni coffre, ni lit, ni ancre) ; l'objet en main, lui, sert encore : au BedWars, on
+            // pose des blocs contre son lit pour le protéger
+            event.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
             compter(m == Material.ENDER_CHEST ? "coffre de l'Ender" : "lit ou ancre");
         }
     }

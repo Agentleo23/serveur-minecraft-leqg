@@ -25,6 +25,14 @@ public interface Dessin {
     /** Le bloc à cette position (dans la boîte), null pour du vide. */
     @Nullable Material bloc(int x, int y, int z);
 
+    /**
+     * L'état complet du bloc à cette position (« oak_stairs[facing=north] »), si le dessin en a un ; sinon null (le
+     * bloc de {@link #bloc} dans son état par défaut).
+     */
+    default @Nullable String etat(int x, int y, int z) {
+        return null;
+    }
+
     default boolean contient(int x, int y, int z) {
         return x >= minX() && x <= maxX() && y >= minY() && y <= maxY() && z >= minZ() && z <= maxZ();
     }

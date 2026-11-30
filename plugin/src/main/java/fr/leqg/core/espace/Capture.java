@@ -361,6 +361,8 @@ final class Capture {
         if (p.getScoreboard() != main) {
             p.setScoreboard(main);
         }
+        // 15. le point d'entrée au Nether (la téléportation depuis l'arène l'a remplacé)
+        EntreeNether.rendre(p, log);
     }
 
     /** Vie et absorption du coffre, bornées au maximum actuel (l'armure ne compte qu'au tick suivant). */
