@@ -136,6 +136,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | Commande | Effet |
 |---|---|
 | `/hud` | Masque ou réaffiche le tableau à droite de l'écran (aussi `/hud on`, `/hud off`). Le choix est gardé d'une connexion à l'autre. |
+| `/couleur` | La couleur de chacun sur la barre de repérage (les points au-dessus de la barre d'expérience) ; la même couleur est devant chaque pseudo dans la liste (Tab). `/couleur <couleur>` change la sienne si elle est libre. Chaque joueur reçoit une couleur libre à sa première venue (gardée dans `data.yml`, `couleurs-repere`). |
 | `/g <message>` | Parler à tout le serveur, comme un message qui commence par `!`. Alias `/global`, `/crier`. |
 | `/radio` | Le talkie-walkie : `/radio on`, `off`, `freq <1–99>`, `menu`, `info` ; `/radio` seul donne l'aide, avec la recette (un bâton au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi). Alias `/talkie`. |
 | `/radio donner [joueur] [fréquence]` | (Admin) Donner un talkie-walkie. Depuis la console, le joueur est obligatoire. |
@@ -144,7 +145,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes ses affaires, là où on était. |
 | `/qg jeux\|rejoindre <jeu>\|quitter\|regarder` | Au salon : le menu, entrer dans la file d'un jeu, quitter sa partie, regarder une partie en spectateur. |
 
-Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/g`, `/radio`, `/minijeux`.
+Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/couleur`, `/g`, `/radio`, `/minijeux`.
 
 ### La carte et la pré-génération
 Les commandes `squaremap …` (carte web) et `chunky …` (pré-génération) sont au § 7.

@@ -99,6 +99,12 @@ déconnexion.
 La **liste des joueurs** (touche **Tab**) a un en-tête et un pied aux couleurs du QG : ils rappellent `/hud` et
 comment parler à tout le monde.
 
+**Qui est qui sur la barre de repérage** (les petits points de couleur au-dessus de la barre d'expérience, qui
+montrent dans quelle direction sont les autres) : chacun a **sa couleur**, toujours la même, et la liste des joueurs
+(Tab) met un rond de cette couleur devant chaque pseudo (« ● Adou » en vert : le point vert, c'est Adou). `/couleur`
+donne la liste des couleurs de chacun ; `/couleur jaune` (ou rouge, rose, bleu-ciel…) change la tienne, si personne
+d'autre ne l'a déjà.
+
 ## 4. Parler : le chat écrit et le talkie-walkie
 
 ### 💬 Le chat écrit
@@ -367,6 +373,7 @@ fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 | `/minijeux` (ou `/qg minijeux`) | Partir au salon des mini-jeux (tes affaires de survie restent au chaud, § 9) |
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes tes affaires |
 | `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
+| `/couleur` | Qui est qui sur la barre de repérage ; `/couleur <couleur>` change la tienne |
 | `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
 | `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 11) |
