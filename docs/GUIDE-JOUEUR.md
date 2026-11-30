@@ -374,6 +374,7 @@ fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes tes affaires |
 | `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
 | `/couleur` | Qui est qui sur la barre de repérage ; `/couleur <couleur>` change la tienne |
+| `/skins` | Le menu des skins : un clic, et ton skin change tout de suite (`/skin set <pseudo>` prend le skin d'un joueur Minecraft, `/skin clear` remet le tien) |
 | `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
 | `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 11) |

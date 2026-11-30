@@ -68,11 +68,12 @@ Ce que tu vas mettre sur le serveur :
 | Tectonic (datapack : grandes montagnes, falaises, vallées) | **3.0.29** | [`tectonic-datapack-3.0.29.zip`](https://cdn.modrinth.com/data/lWDHr9jE/versions/pxgiJaJp/tectonic-datapack-3.0.29.zip) (§ 3) |
 | Dungeons and Taverns (datapack : donjons, tavernes et autres constructions) | **6.2.0** | [`Dungeons and Taverns v6.2.0.zip`](https://cdn.modrinth.com/data/tpehi7ww/versions/oEMI4EMf/Dungeons%20and%20Taverns%20v6.2.0.zip) (§ 3) |
 | Towns and Towers (datapack : villages et avant-postes) | **26.3** | [`t_and_t-datapack-26.3.zip`](https://cdn.modrinth.com/data/DjLobEOy/versions/pQmAWlaS/t_and_t-datapack-26.3.zip) (§ 3) |
-| Le pack LEQG : plugin LEQG 2.2.1 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
+| Le pack LEQG : plugin LEQG 2.3.1 (édition Survie) + réglages du vocal, des tombes, de la carte et de la pré-génération + icône | dernier pack publié | [`leqg-server-pack.zip`](https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/leqg-server-pack.zip) (§ 4) |
 | Simple Voice Chat (vocal de proximité) | **bukkit-2.6.27** (la même que le pack des joueurs) | [`voicechat-bukkit-2.6.27.jar`](https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar) (§ 5) |
 | GravesX (tombes) | **2026.4.9.3** | [`GravesX-2026.4.9.3.jar`](https://cdn.modrinth.com/data/vCFaodCy/versions/4n77mgrV/GravesX-2026.4.9.3.jar) (§ 5) |
 | Chunky (pré-génération du monde) | **1.5.66** | [`Chunky-Paper-1.5.66.jar`](https://cdn.modrinth.com/data/fALzjamp/versions/RBuKjN4k/Chunky-Paper-1.5.66.jar) (§ 5) |
 | squaremap (carte du monde dans le navigateur), version pour Paper 26.3 | **1.4.4** | [`squaremap-paper-mc26.3-1.4.4.jar`](https://cdn.modrinth.com/data/PFb7ZqK6/versions/YqUtyFYN/squaremap-paper-mc26.3-1.4.4.jar) (§ 5) |
+| SkinsRestorer (changer de skin en jeu : `/skins`, `/skin`) | **15.12.6** | [`SkinsRestorer.jar`](https://cdn.modrinth.com/data/TsLS8Py5/versions/ziIzW16f/SkinsRestorer.jar) (§ 5) |
 
 ---
 
@@ -197,7 +198,7 @@ Le Nether et l'End restent ceux de Minecraft.
 
 ---
 
-## 5. Ajouter les quatre plugins (vocal, tombes, pré-génération, carte)
+## 5. Ajouter les plugins (vocal, tombes, pré-génération, carte, skins)
 
 1. Télécharge ces **quatre fichiers exacts** sur ton PC (liens directs de Modrinth, le site officiel des plugins) :
    - Simple Voice Chat **2.6.27** : <https://cdn.modrinth.com/data/9eGKb6K1/versions/3Br8wxJY/voicechat-bukkit-2.6.27.jar>
@@ -208,9 +209,13 @@ Le Nether et l'End restent ceux de Minecraft.
      (page : <https://modrinth.com/plugin/chunky/version/RBuKjN4k>)
    - squaremap **1.4.4** pour Paper 26.3 : <https://cdn.modrinth.com/data/PFb7ZqK6/versions/YqUtyFYN/squaremap-paper-mc26.3-1.4.4.jar>
      (page : <https://modrinth.com/plugin/squaremap/version/YqUtyFYN>)
-2. Dans l'onglet **Fichiers**, ouvre le dossier **`plugins`** et envoie les quatre fichiers `.jar` à côté de
+   - SkinsRestorer **15.12.6** (depuis la 2.3.1, pour changer de skin en jeu) :
+     <https://cdn.modrinth.com/data/TsLS8Py5/versions/ziIzW16f/SkinsRestorer.jar>
+     (page : <https://modrinth.com/plugin/skinsrestorer/version/ziIzW16f>)
+2. Dans l'onglet **Fichiers**, ouvre le dossier **`plugins`** et envoie les cinq fichiers `.jar` à côté de
    `LEQG.jar`. Le dossier `plugins` contient alors : `LEQG.jar`, `voicechat-bukkit-2.6.27.jar`,
-   `GravesX-2026.4.9.3.jar`, `Chunky-Paper-1.5.66.jar`, `squaremap-paper-mc26.3-1.4.4.jar`, les dossiers `GravesX`,
+   `GravesX-2026.4.9.3.jar`, `Chunky-Paper-1.5.66.jar`, `squaremap-paper-mc26.3-1.4.4.jar`, `SkinsRestorer.jar`
+   (il crée son dossier `SkinsRestorer` au démarrage), les dossiers `GravesX`,
    `voicechat`, `squaremap` et `Chunky` (venus du pack), et aussi `bStats` et `spark`, créés par Paper au premier
    démarrage (laisse-les).
 
@@ -554,6 +559,29 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
+
+### Passer de la 2.3.0 à la 2.3.1 (changer de skin en jeu, et la version du serveur dans la liste et dans Tab)
+
+1. Télécharge le nouveau pack (§ 4) et **SkinsRestorer 15.12.6** :
+   <https://cdn.modrinth.com/data/TsLS8Py5/versions/ziIzW16f/SkinsRestorer.jar> (gratuit, très connu ; rien à installer
+   chez tes amis : leur pack ne change pas).
+2. Arrête le serveur (ou `leqg redemarrer 5m mise à jour`) et **attends l'arrêt complet**.
+3. Onglet **Fichiers**, dossier `plugins` : remplace `LEQG.jar` (et `leqg-pack.txt` à la racine), **et ajoute
+   `SkinsRestorer.jar`**. Rien d'autre.
+4. Démarre. La console doit écrire, entre autres : `[SkinsRestorer] Enabling SkinsRestorer v15.12.6` et
+   `[LEQG] LEQG 2.3.1 prêt (édition Survie)…` ; puis `leqg diag` → **`Tout est en ordre ✔`**. (Un avertissement
+   de SkinsRestorer « Failed to get release info from api.github.com » n'est pas grave : il ne vérifie que les mises
+   à jour.)
+
+Ce que tes amis voient :
+- **`/skins`** : un menu de skins (une grande liste de skins conseillés, et ceux que tu ajoutes) ; un clic, et le
+  skin change **tout de suite**, sans se reconnecter. **`/skin set <pseudo>`** prend le skin de n'importe quel joueur
+  Minecraft (par exemple `/skin set Dream`), **`/skin clear`** remet le sien. Les messages sont en français.
+- Pour ajouter tes propres skins au menu (dans la console) : `sr createcustom <nom> <pseudo ou lien d'une image de
+  skin>`, par exemple `sr createcustom pirate Notch`.
+- Dans la liste des serveurs, au bout de la 1re ligne de la description : `· v2.3.1` ; en bas de Tab :
+  `LEQG 2.3.1 · Minecraft 26.3`. Rien à régler (ta ligne `motd` de server.properties n'est pas modifiée ; si tu
+  veux la version ailleurs dans la ligne, écris `{version}` à l'endroit voulu).
 
 ### Passer de la 2.2.1 à la 2.3.0 (deux nouveaux mini-jeux, le BedWars et le Build Battle, et la couleur de chacun dans Tab)
 

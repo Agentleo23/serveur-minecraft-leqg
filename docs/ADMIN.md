@@ -136,6 +136,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | Commande | Effet |
 |---|---|
 | `/hud` | Masque ou réaffiche le tableau à droite de l'écran (aussi `/hud on`, `/hud off`). Le choix est gardé d'une connexion à l'autre. |
+| `/skins`, `/skin` | (plugin SkinsRestorer, depuis la 2.3.1) Changer de skin en jeu : `/skins` ouvre le menu (skins conseillés, et ceux que tu ajoutes avec `sr createcustom <nom> <pseudo ou lien>` dans la console), `/skin set <pseudo>`, `/skin clear`. Réglages : `plugins/SkinsRestorer/config.yml` puis `sr reload`. |
 | `/couleur` | La couleur de chacun sur la barre de repérage (les points au-dessus de la barre d'expérience) ; la même couleur est devant chaque pseudo dans la liste (Tab). `/couleur <couleur>` change la sienne si elle est libre. Chaque joueur reçoit une couleur libre à sa première venue (gardée dans `data.yml`, `couleurs-repere`). |
 | `/g <message>` | Parler à tout le serveur, comme un message qui commence par `!`. Alias `/global`, `/crier`. |
 | `/radio` | Le talkie-walkie : `/radio on`, `off`, `freq <1–99>`, `menu`, `info` ; `/radio` seul donne l'aide, avec la recette (un bâton au-dessus d'une planche de n'importe quel bois, dans l'inventaire ou à l'établi). Alias `/talkie`. |
