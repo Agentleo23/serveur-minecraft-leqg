@@ -44,8 +44,14 @@ public record ChatSnapshot(Map<UUID, PlayerSnap> players, long takenAt) {
             this(id, name, world, worldLabel, x, y, z, canSpy, moderator, CalqueJeu.Statut.AUCUN, false);
         }
 
+        /** Mort ou parti du Loup-Garou : son chat ne va jamais aux vivants de la partie. */
         public boolean mortDuJeu() {
-            return jeu == CalqueJeu.Statut.MORT;
+            return jeu.fantome();
+        }
+
+        /** Parti du Loup-Garou : ceux qui ne jouent pas le lisent normalement. */
+        public boolean parti() {
+            return jeu == CalqueJeu.Statut.PARTI;
         }
 
         public boolean joue() {

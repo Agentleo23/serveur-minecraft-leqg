@@ -167,4 +167,62 @@ class ProximityRouterTest {
                 jeu(ADMIN, 9000, true, CalqueJeu.Statut.VIVANT)), 1L);
         assertFalse(ProximityRouter.route(s, A, 48, false, ADMIN_SPIES_ALL).receives(ADMIN));
     }
+
+    // ── Sceptique 2.4.0 (point 3) : un parti (/lg quitter) a retrouvé sa survie pour ceux qui ne jouent pas ──
+
+    @Test
+    void parti_procheLuParCeuxQuiNeJouentPas_jamaisParLesVivants() {
+        UUID mort = UUID.randomUUID();
+        UUID loin = UUID.randomUUID();
+        ChatSnapshot s = ChatSnapshot.of(List.of(
+                jeu(A, 0, false, CalqueJeu.Statut.PARTI),
+                jeu(B, 3, false, CalqueJeu.Statut.VIVANT),          // vivant tout près : rien
+                jeu(C, 2, false, CalqueJeu.Statut.AUCUN),           // ne joue pas, tout près : il lit, normalement
+                jeu(loin, 500, false, CalqueJeu.Statut.AUCUN),      // ne joue pas, trop loin : rien
+                jeu(mort, 5000, false, CalqueJeu.Statut.MORT)), 1L); // mort très loin : au-delà
+        ProximityRouter.Routing r = ProximityRouter.route(s, A, 48, false, NOBODY_SPIES);
+        assertFalse(r.receives(B));
+        assertEquals(ProximityRouter.Kind.PROCHE, r.get(C).kind());
+        assertFalse(r.receives(loin));
+        assertEquals(ProximityRouter.Kind.AU_DELA, r.get(mort).kind());
+        assertEquals(ProximityRouter.Kind.PROCHE, r.get(A).kind(), "il se lit lui-même en proximité");
+        assertEquals(2, r.hearers());
+    }
+
+    @Test
+    void parti_globalPourTousSaufLesVivants() {
+        ChatSnapshot s = ChatSnapshot.of(List.of(
+                jeu(A, 0, false, CalqueJeu.Statut.PARTI),
+                jeu(B, 3, false, CalqueJeu.Statut.VIVANT),
+                jeu(C, 9000, false, CalqueJeu.Statut.AUCUN)), 1L);
+        ProximityRouter.Routing r = ProximityRouter.route(s, A, 48, true, NOBODY_SPIES);
+        assertFalse(r.receives(B));
+        assertEquals(ProximityRouter.Kind.GLOBAL, r.get(C).kind());
+        assertTrue(r.global());
+    }
+
+    @Test
+    void mortQuiNaPasQuitte_resteMuetPourCeuxQuiNeJouentPas() {
+        ChatSnapshot s = ChatSnapshot.of(List.of(
+                jeu(A, 0, false, CalqueJeu.Statut.MORT),
+                jeu(C, 2, false, CalqueJeu.Statut.AUCUN)), 1L);
+        assertFalse(ProximityRouter.route(s, A, 48, false, NOBODY_SPIES).receives(C));
+        assertFalse(ProximityRouter.route(s, A, 48, true, NOBODY_SPIES).receives(C));
+    }
+
+    @Test
+    void messagesPrives_seulementEntreJoueursLibres() {
+        CalqueJeu.Statut aucun = CalqueJeu.Statut.AUCUN;
+        CalqueJeu.Statut parti = CalqueJeu.Statut.PARTI;
+        assertTrue(CalqueJeu.messagePrivePermis(aucun, aucun));
+        assertTrue(CalqueJeu.messagePrivePermis(parti, aucun));
+        assertTrue(CalqueJeu.messagePrivePermis(aucun, parti));
+        assertFalse(CalqueJeu.messagePrivePermis(parti, CalqueJeu.Statut.VIVANT));
+        assertFalse(CalqueJeu.messagePrivePermis(aucun, CalqueJeu.Statut.VIVANT));
+        assertFalse(CalqueJeu.messagePrivePermis(CalqueJeu.Statut.MORT, aucun));
+        assertFalse(CalqueJeu.messagePrivePermis(aucun, CalqueJeu.Statut.MORT));
+        assertTrue(parti.fantome());
+        assertTrue(CalqueJeu.Statut.MORT.fantome());
+        assertFalse(CalqueJeu.Statut.VIVANT.fantome());
+    }
 }

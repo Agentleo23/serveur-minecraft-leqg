@@ -71,8 +71,9 @@ final class ChatListener implements Listener {
             module.runSync(() -> plugin.calqueJeu().ecrireMeute(sender, texte));
             return;
         }
-        if (global && me != null && me.joue()) {
-            // Loup-Garou (§ 7.4) : pas de message à tout le serveur pendant la partie
+        if (global && me != null && me.joue() && !me.parti()) {
+            // Loup-Garou (§ 7.4) : pas de message à tout le serveur pendant la partie (un parti a retrouvé sa survie :
+            // son message global va à tous, sauf aux vivants de la partie)
             event.setCancelled(true);
             String prefix = s.proximity().globalPrefix();
             module.runSync(() -> module.refusJeu(sender, prefix.isEmpty() ? "message à tout le serveur" : "« " + prefix + " »"));
@@ -161,18 +162,20 @@ final class ChatListener implements Listener {
             return;
         }
         // Loup-Garou (§ 7.4) : pas de message à distance pour un participant, ni vers lui
+        // (un parti, qui a retrouvé sa survie, écrit à ceux qui ne jouent pas : CalqueJeu.messagePrivePermis)
         CalqueJeu calque = plugin.calqueJeu();
-        if (calque.joue(p.getUniqueId())) {
+        CalqueJeu.Statut moi = calque.statut(p.getUniqueId());
+        if (!moi.libre() || (moi != CalqueJeu.Statut.AUCUN && pc.type() != PrivateCommand.Type.DIRECT)) {
             event.setCancelled(true);
             module.refusJeu(p, "/" + pc.label());
             return;
         }
         if (pc.type() == PrivateCommand.Type.DIRECT && pc.target() != null) {
             Player cible = pc.target().startsWith("@") ? null : org.bukkit.Bukkit.getPlayerExact(pc.target());
-            boolean refus = cible != null && calque.joue(cible.getUniqueId());
+            boolean refus = cible != null && !CalqueJeu.messagePrivePermis(moi, calque.statut(cible.getUniqueId()));
             if (pc.target().startsWith("@")) {
                 for (Player o : org.bukkit.Bukkit.getOnlinePlayers()) {
-                    if (calque.joue(o.getUniqueId())) {
+                    if (!CalqueJeu.messagePrivePermis(moi, calque.statut(o.getUniqueId()))) {
                         refus = true;
                         break;
                     }

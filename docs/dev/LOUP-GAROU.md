@@ -122,7 +122,7 @@
 > **Mort dans le jeu, tu restes vivant dans Minecraft.**
 > - Tu gardes tout : pas de tombe, rien de perdu.
 > - Les vivants ne te voient plus et ne t'entendent plus. Toi, tu les entends et tu parles avec les autres morts.
-> - `/lg quitter` te rend ta survie normale. Les joueurs encore en jeu ne t'entendront pas jusqu'à la fin.
+> - `/lg quitter` te rend ta survie normale : ceux qui ne jouent pas te lisent et t'entendent de nouveau. Les joueurs encore en jeu ne t'entendront pas jusqu'à la fin.
 >
 > **Entre joueurs de la partie, les coups ne font rien.** Les monstres, la lave et les chutes restent réels : une vraie mort de survie ne compte pas dans le jeu.
 >
@@ -560,7 +560,8 @@ En mode Perso, le plugin refuse une composition impossible et marque les rôles 
 - **Vocal** : le paquet d'un mort est **annulé** pour la proximité, comme pour `mutes().isMuted`. Il est renvoyé en statique aux autres morts (`leqg-lg-morts`), et seulement à eux.
 - **Ce qu'entend un mort** : il entend les vivants en proximité, normalement.
 - **Chat écrit** : le chat d'un mort va seulement aux autres morts (« [Au-delà] »), à la console et à l'écoute. Il passe par un crochet dans `ProximityRouter`.
-- **Ce qui reste fermé jusqu'à la fin**, y compris pour un mort qui a fait `/lg quitter` : vocal et chat vers les vivants de la partie, et vers les joueurs qui ne participent pas.
+- **Ce qui reste fermé jusqu'à la fin**, y compris pour un mort qui a fait `/lg quitter` : vocal et chat vers les vivants de la partie. Un mort qui n'a pas quitté reste aussi muet pour les joueurs qui ne participent pas.
+- **Réparation du sceptique 2.4.0 (point 3)** : celui qui a fait `/lg quitter` (statut `PARTI` du calque) a retrouvé sa survie pour les joueurs hors partie : chat de proximité, `!`, `/g`, `/msg` vers eux, et vocal de proximité (le paquet reste annulé pour SVC ; LEQG le renvoie en son d'entité aux joueurs hors partie à portée, `nearReceivers`). Les morts l'entendent comme avant (« au-delà »), les vivants de la partie jamais.
 
 ### 7.4 Ce qui est fermé aux participants pendant toute la partie
 
@@ -577,7 +578,7 @@ En mode Perso, le plugin refuse une composition impossible et marque les rôles 
 
 - Pas de coupure par défaut : ils parlent normalement avec tout le monde, sur la base du fair-play.
 - Option `isoler-non-participants`.
-- Ils n'entendent jamais la meute ni les morts.
+- Ils n'entendent jamais la meute ni les morts (sauf un mort qui a fait `/lg quitter`, voir § 7.3).
 
 ### 7.6 Admin
 

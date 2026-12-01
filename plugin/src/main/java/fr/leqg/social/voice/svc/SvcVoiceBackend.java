@@ -14,6 +14,7 @@ import de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent;
 import de.maxhenkel.voicechat.api.opus.OpusDecoder;
 import de.maxhenkel.voicechat.api.opus.OpusEncoder;
 import de.maxhenkel.voicechat.api.opus.OpusEncoderMode;
+import de.maxhenkel.voicechat.api.packets.EntitySoundPacket;
 import de.maxhenkel.voicechat.api.packets.MicrophonePacket;
 import de.maxhenkel.voicechat.api.packets.StaticSoundPacket;
 import fr.leqg.social.voice.RadioClips;
@@ -266,6 +267,25 @@ final class SvcVoiceBackend implements VoiceBackend {
                 for (UUID r : route.ghostReceivers()) {
                     if (send(a, links.connection(r), ghost)) {
                         ctx.stats().ghostPacketsSent.increment();
+                    }
+                }
+            }
+            // un parti (/lg quitter) : ceux qui ne jouent pas l'entendent de près, comme d'habitude
+            if (!route.nearReceivers().isEmpty()) {
+                EntitySoundPacket pres = packet.entitySoundPacketBuilder()
+                        .channelId(sender)
+                        .entityUuid(sender)
+                        .whispering(packet.isWhispering())
+                        .distance((float) (packet.isWhispering() ? distanceOr(whisperDistance, 24) : distanceOr(voiceDistance, 48)))
+                        .build();
+                for (UUID r : route.nearReceivers()) {
+                    VoicechatConnection c = links.connection(r);
+                    if (c != null) {
+                        try {
+                            a.sendEntitySoundPacketTo(c, pres);
+                        } catch (RuntimeException e) {
+                            ctx.stats().error("envoi : " + e, System.currentTimeMillis());
+                        }
                     }
                 }
             }

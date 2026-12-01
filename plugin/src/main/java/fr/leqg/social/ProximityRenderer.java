@@ -30,6 +30,9 @@ final class ProximityRenderer implements ChatRenderer {
         Component name = ChatFormats.playerName(senderName, sourceDisplayName);
         if (viewer instanceof Player player) {
             ProximityRouter.Delivery d = routing.get(player.getUniqueId());
+            if (d != null && d.kind() == ProximityRouter.Kind.AU_DELA) {
+                return ChatFormats.auDela(name, message);
+            }
             if (routing.global()) {
                 return ChatFormats.global(settings, name, message);
             }
@@ -38,7 +41,7 @@ final class ProximityRenderer implements ChatRenderer {
                         ? ChatFormats.ecoute(settings, name, ChatFormats.auDelaMessage(message), ProximityRouter.describeDistance(d))
                         : ChatFormats.ecoute(settings, name, message, ProximityRouter.describeDistance(d));
             }
-            if (routing.auDela()) {
+            if (routing.auDela() && (d == null || d.kind() != ProximityRouter.Kind.PROCHE)) {
                 return ChatFormats.auDela(name, message);
             }
             return ChatFormats.proche(settings, name, message);

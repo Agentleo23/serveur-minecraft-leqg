@@ -5,7 +5,8 @@
 //  - talkie normal fermé aux participants (ni émission, ni réception), « ! », /g, /msg (dans les deux sens) refusés,
 //    groupe du vocal refusé (création refusée, groupe d'avant le lancement quitté), écoute refusée à un participant ;
 //  - un mort du jeu : muet pour les vivants (même tout près) et pour ceux qui ne jouent pas, entendu des autres morts
-//    où qu'ils soient et de l'écoute admin ; son chat « [Au-delà] » ne va qu'aux morts ; /lg meute entre loups ;
+//    où qu'ils soient et de l'écoute admin ; son chat « [Au-delà] » ne va qu'aux morts ; un parti (/lg quitter) est
+//    entendu et lu de près par ceux qui ne jouent pas, jamais par les vivants ; /lg meute entre loups ;
 //  - à la fin (/lg arreter), tout revient : talkie, « ! », groupes, écoute.
 // Usage (serveur neuf --prod, avec Simple Voice Chat) :
 //   PORT=25691 RCON=25791 node lg6-vocal-chat.js <dossier-serveur> <dossier-de-travail (tone.opus)>
@@ -271,6 +272,19 @@ async function frapper (b, cible) {
   check(!G.bots[V2].rendus.slice(nv).some((x) => /je suis mort ici/.test(x)) && !G.bots[HORS].rendus.slice(nh).some((x) => /je suis mort ici/.test(x) && !/Écoute/.test(x)),
     'LG6-38 … le vivant à 3 blocs ne le lit pas, ni celui qui ne joue pas (sauf en écoute)');
   check(/Au-delà.*je suis mort ici/.test(G.log(DIR)), 'LG6-39 … et il reste dans le journal du serveur (transparence)');
+  // V3 a fait /lg quitter (parti) : ceux qui ne jouent pas l'entendent de nouveau de près, les vivants jamais (sceptique 2.4.0, point 3)
+  await G.aller(G.bots[V3], Math.floor(p2.x) + 2.5, Math.floor(p2.z) - 1.5);
+  await sleep(1000);
+  m = marque();
+  await parler(V3);
+  check(recu(m, HORS, V3, proche()) >= 20 && recu(m, HORS, V3, ecoute(V3)) === 0, 'LG6-39b un parti (/lg quitter) : celui qui ne joue pas l\'entend de près, normalement (pas en double par l\'écoute)',
+    `proche=${recu(m, HORS, V3, proche())} écoute=${recu(m, HORS, V3, ecoute(V3))}`);
+  check(recu(m, V2, V3) === 0, 'LG6-39c … le vivant à côté ne l\'entend toujours pas', String(recu(m, V2, V3)));
+  check(recu(m, V1, V3, audela(V3)) >= 20, 'LG6-39d … le mort l\'entend (au-delà)', String(recu(m, V1, V3, audela(V3))));
+  const nh2 = G.bots[HORS].rendus.length; const nv2 = G.bots[V2].rendus.length;
+  G.bots[V3].chat('le parti parle'); await sleep(1200);
+  check(G.bots[HORS].rendus.slice(nh2).some((x) => /le parti parle/.test(x) && !/Écoute/.test(x)) && !G.bots[V2].rendus.slice(nv2).some((x) => /le parti parle/.test(x)),
+    'LG6-39e chat d\'un parti : lu par celui qui ne joue pas, pas par le vivant', G.bots[HORS].rendus.slice(nh2).join(' | ').slice(0, 200));
 
   // ── fin : tout revient ──
   G.bots[HORS].chat('/ecoute off'); await sleep(600);

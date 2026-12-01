@@ -60,17 +60,27 @@ public record VoiceSnapshot(long createdAtMillis, Map<UUID, PlayerVoiceState> pl
      * @param listening         fréquences qu'il ÉCOUTE (radios allumées n'importe où dans l'inventaire)
      * @param gameLocked        il joue au Loup-Garou : groupes du vocal et écoute admin fermés, talkie normal ignoré
      * @param ghost             mort dans le jeu : sa voix ne va qu'aux autres morts (§ 7.3)
+     * @param free              parti du jeu ({@code /lg quitter}) : comme un mort pour la partie, mais ceux qui ne
+     *                          jouent pas l'entendent en proximité, normalement
      */
     public record PlayerVoiceState(UUID id, String name, UUID world, double x, double y, double z,
                                    boolean radioCapable, int transmitFrequency, FrequencySet listening,
-                                   boolean gameLocked, boolean ghost) {
+                                   boolean gameLocked, boolean ghost, boolean free) {
 
         public PlayerVoiceState {
             listening = listening == null ? FrequencySet.EMPTY : listening;
             if (!Frequencies.isChannel(transmitFrequency)) {
                 transmitFrequency = 0;
             }
+            ghost = ghost || free;
             gameLocked = gameLocked || ghost;
+        }
+
+        /** Participant (vivant ou mort) du jeu, sans « parti ». */
+        public PlayerVoiceState(UUID id, String name, UUID world, double x, double y, double z,
+                                boolean radioCapable, int transmitFrequency, FrequencySet listening,
+                                boolean gameLocked, boolean ghost) {
+            this(id, name, world, x, y, z, radioCapable, transmitFrequency, listening, gameLocked, ghost, false);
         }
 
         /** Joueur hors de tout jeu. */

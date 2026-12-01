@@ -75,12 +75,19 @@ public final class VoiceRouter {
      * @param radioReceivers récepteurs de la radio (son traité « talkie-walkie »)
      * @param spyReceivers   admins en écoute qui reçoivent le son brut
      * @param ghostReceivers autres morts du jeu qui reçoivent le son brut d'un mort (canal « au-delà »)
+     * @param nearReceivers  joueurs hors du jeu, à portée de voix d'un parti du jeu : ils l'entendent comme d'habitude
+     *                       (son de proximité attaché à l'émetteur), alors que le paquet est annulé pour les autres
      */
     public record Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers,
-                        List<UUID> ghostReceivers) {
+                        List<UUID> ghostReceivers, List<UUID> nearReceivers) {
 
-        public static final Route NONE = new Route(false, 0, List.of(), List.of(), List.of());
-        public static final Route MUTED = new Route(true, 0, List.of(), List.of(), List.of());
+        public static final Route NONE = new Route(false, 0, List.of(), List.of(), List.of(), List.of());
+        public static final Route MUTED = new Route(true, 0, List.of(), List.of(), List.of(), List.of());
+
+        public Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers,
+                     List<UUID> ghostReceivers) {
+            this(cancel, radioFrequency, radioReceivers, spyReceivers, ghostReceivers, List.of());
+        }
 
         public Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers) {
             this(cancel, radioFrequency, radioReceivers, spyReceivers, List.of());
@@ -175,24 +182,37 @@ public final class VoiceRouter {
         return out == null ? List.of() : List.copyOf(out);
     }
 
-    /** Un mort du jeu parle : personne ne l'entend en proximité, les autres morts et l'écoute le reçoivent. */
+    /**
+     * Un mort du jeu parle : personne ne l'entend en proximité, les autres morts et l'écoute le reçoivent. Un parti
+     * ({@link PlayerVoiceState#free()}) est entendu en plus, normalement, de ceux qui ne jouent pas et sont à portée.
+     */
     private static Route ghostRoute(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
                                     SpyService spy, Settings settings) {
         List<UUID> ghosts = null;
+        List<UUID> near = null;
         for (PlayerVoiceState r : snapshot.all()) {
-            if (r.id().equals(s.id()) || !r.ghost() || !links.canReceive(r.id())) {
+            if (r.id().equals(s.id()) || !links.canReceive(r.id())) {
                 continue;
             }
-            if (ghosts == null) {
-                ghosts = new ArrayList<>(4);
+            if (r.ghost()) {
+                if (ghosts == null) {
+                    ghosts = new ArrayList<>(4);
+                }
+                ghosts.add(r.id());
+            } else if (s.free() && !r.gameLocked() && hearsNormally(s, r, whispering, links, settings)) {
+                if (near == null) {
+                    near = new ArrayList<>(4);
+                }
+                near.add(r.id());
             }
-            ghosts.add(r.id());
         }
+        List<UUID> nearList = near == null ? List.of() : List.copyOf(near);
         List<UUID> spies = List.of();
         if (settings.spyEnabled() && spy != null) {
-            spies = spyReceivers(s, whispering, snapshot, links, spy, settings, List.of(), true);
+            // un admin hors du jeu qui l'entend déjà de près (parti) n'est pas doublé par l'écoute
+            spies = spyReceivers(s, whispering, snapshot, links, spy, settings, nearList, true);
         }
-        return new Route(true, 0, List.of(), spies, ghosts == null ? List.of() : List.copyOf(ghosts));
+        return new Route(true, 0, List.of(), spies, ghosts == null ? List.of() : List.copyOf(ghosts), nearList);
     }
 
     private static List<UUID> spyReceivers(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,

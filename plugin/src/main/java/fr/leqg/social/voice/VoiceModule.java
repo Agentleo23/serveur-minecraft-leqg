@@ -575,7 +575,7 @@ public final class VoiceModule implements Module {
             }
             states.add(new PlayerVoiceState(p.getUniqueId(), p.getName(), loc.getWorld().getUID(), loc.getX(), loc.getY(),
                     loc.getZ(), !spectator, transmit, listening, jeu != fr.leqg.social.CalqueJeu.Statut.AUCUN,
-                    jeu == fr.leqg.social.CalqueJeu.Statut.MORT));
+                    jeu.fantome(), jeu == fr.leqg.social.CalqueJeu.Statut.PARTI));
         }
         ctx.setSnapshot(VoiceSnapshot.of(System.currentTimeMillis(), states));
     }

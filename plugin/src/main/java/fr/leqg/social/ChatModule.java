@@ -681,7 +681,9 @@ public final class ChatModule implements Module {
             tellMuted(sender.getUniqueId());
             return;
         }
-        if (plugin.calqueJeu().joue(sender.getUniqueId())) {
+        CalqueJeu calque = plugin.calqueJeu();
+        CalqueJeu.Statut moi = calque.statut(sender.getUniqueId());
+        if (!moi.libre()) {
             refusJeu(sender, "/g");
             return;
         }
@@ -693,7 +695,10 @@ public final class ChatModule implements Module {
         Component message = Component.text(filtered);
         Component line = ChatFormats.global(s, name, message);
         for (Player p : Bukkit.getOnlinePlayers()) {
-            p.sendMessage(line);
+            // un parti du Loup-Garou : jamais aux vivants de la partie
+            if (moi == CalqueJeu.Statut.AUCUN || calque.statut(p.getUniqueId()) != CalqueJeu.Statut.VIVANT) {
+                p.sendMessage(line);
+            }
         }
         Bukkit.getConsoleSender().sendMessage(ChatFormats.consoleGlobal(s, name, message));
     }

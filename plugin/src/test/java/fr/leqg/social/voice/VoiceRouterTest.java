@@ -356,4 +356,44 @@ class VoiceRouterTest {
         assertEquals(Frequencies.CANAL_MEUTE, jeu(alice, OVERWORLD, 0, Frequencies.CANAL_MEUTE, false).transmitFrequency());
         assertEquals(0, at(alice, OVERWORLD, 0, 102).transmitFrequency(), "102 n'est pas un canal");
     }
+
+    // ── Sceptique 2.4.0 (point 3) : un parti (/lg quitter) ──
+
+    private static PlayerVoiceState parti(UUID id, UUID world, double x) {
+        return new PlayerVoiceState(id, "p" + id.getLeastSignificantBits(), world, x, 64, 0, true, 0,
+                FrequencySet.EMPTY, true, false, true);
+    }
+
+    @Test
+    void parti_entenduDeCeuxQuiNeJouentPasAPortee_jamaisDesVivants() {
+        UUID dave = id(4);
+        players.add(parti(alice, OVERWORLD, 0));
+        players.add(jeu(bob, OVERWORLD, 900, 0, true));          // mort, très loin : au-delà
+        players.add(jeu(carol, OVERWORLD, 3, 0, false));         // vivant tout près : rien
+        players.add(at(admin, OVERWORLD, 2, 0));                 // ne joue pas, tout près : il l'entend
+        players.add(at(dave, OVERWORLD, 300, 0));                // ne joue pas, trop loin : rien
+        Route r = route();
+        assertTrue(r.cancel(), "le paquet reste annulé (les vivants de la partie ne l'entendent pas)");
+        assertEquals(List.of(bob), r.ghostReceivers());
+        assertEquals(List.of(admin), r.nearReceivers());
+        assertTrue(r.spyReceivers().isEmpty());
+        assertTrue(players.get(0).ghost() && players.get(0).gameLocked(), "un parti est un « fantôme » pour la partie");
+    }
+
+    @Test
+    void parti_adminEnEcouteDePres_pasDoubleParLEcoute() {
+        spy.listenAll(admin);
+        players.add(parti(alice, OVERWORLD, 0));
+        players.add(at(admin, OVERWORLD, 2, 0));
+        Route r = route();
+        assertEquals(List.of(admin), r.nearReceivers());
+        assertTrue(r.spyReceivers().isEmpty());
+    }
+
+    @Test
+    void mortSansQuitter_personneHorsJeuNeLEntend() {
+        players.add(jeu(alice, OVERWORLD, 0, 0, true));
+        players.add(at(admin, OVERWORLD, 2, 0));
+        assertTrue(route().nearReceivers().isEmpty());
+    }
 }

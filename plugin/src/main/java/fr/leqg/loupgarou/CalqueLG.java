@@ -19,8 +19,9 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>Dès le lancement et jusqu'à la fin, un participant est {@link Statut#VIVANT} (talkie normal, « ! », {@code /g},
- *       {@code /msg}, groupes du vocal et écoute fermés) ; mort dans le jeu ou parti en cours de partie, il est
- *       {@link Statut#MORT} : sa voix et son chat ne vont plus qu'aux autres morts.</li>
+ *       {@code /msg}, groupes du vocal et écoute fermés) ; mort dans le jeu, il est {@link Statut#MORT} : sa voix et
+ *       son chat ne vont plus qu'aux autres morts ; parti en cours de partie ({@code /lg quitter}), il est
+ *       {@link Statut#PARTI} : comme un mort pour la partie, mais ceux qui ne jouent pas l'entendent normalement.</li>
  *   <li><b>Radio du village</b> : tout vivant qui l'a sur lui écoute le canal du village <b>le jour seulement</b> (du
  *       réveil au coucher du soleil, avant 13 000) ; la tenir en main, c'est parler.</li>
  *   <li><b>Radio des loups</b> : les loups vivants, jour et nuit.</li>
@@ -44,7 +45,10 @@ final class CalqueLG implements CalqueJeu {
         if (h == null) {
             return Statut.AUCUN;
         }
-        if (p.etat() == PartieLG.Etat.EN_COURS && (!h.vivant() || h.parti())) {
+        if (p.etat() == PartieLG.Etat.EN_COURS && h.parti()) {
+            return Statut.PARTI;
+        }
+        if (p.etat() == PartieLG.Etat.EN_COURS && !h.vivant()) {
             return Statut.MORT;
         }
         return Statut.VIVANT;

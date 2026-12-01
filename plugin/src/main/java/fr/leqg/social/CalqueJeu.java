@@ -14,14 +14,29 @@ import java.util.UUID;
  * <ul>
  *   <li>{@link Statut#VIVANT} : il joue ; le talkie-walkie normal, « ! », {@code /g}, {@code /msg}, les groupes du
  *       vocal et l'écoute admin lui sont fermés ; il parle en proximité normalement ;</li>
- *   <li>{@link Statut#MORT} : mort dans le jeu (ou parti en cours de partie) : en plus, sa voix et son chat ne vont
- *       qu'aux autres morts (« au-delà ») ;</li>
+ *   <li>{@link Statut#MORT} : mort dans le jeu : en plus, sa voix et son chat ne vont qu'aux autres morts
+ *       (« au-delà ») ;</li>
+ *   <li>{@link Statut#PARTI} : il a quitté la partie en cours ({@code /lg quitter}) : sa survie redevient normale pour
+ *       ceux qui ne jouent pas (proximité, « ! », {@code /g}, {@code /msg}), les morts l'entendent comme un des leurs,
+ *       mais les vivants de la partie ne le lisent ni ne l'entendent jusqu'à la fin ;</li>
  *   <li>{@link Statut#AUCUN} : il ne joue pas, rien ne change pour lui.</li>
  * </ul>
  */
 public interface CalqueJeu {
 
-    enum Statut { AUCUN, VIVANT, MORT }
+    enum Statut {
+        AUCUN, VIVANT, MORT, PARTI;
+
+        /** Mort ou parti : muet pour les vivants de la partie, entendu des autres morts. */
+        public boolean fantome() {
+            return this == MORT || this == PARTI;
+        }
+
+        /** Peut écrire et parler à ceux qui ne jouent pas (hors partie, ou parti). */
+        public boolean libre() {
+            return this == AUCUN || this == PARTI;
+        }
+    }
 
     /**
      * Les radios du jeu d'un participant : le canal sur lequel il émet (0 = aucun) et ceux qu'il écoute
@@ -63,7 +78,15 @@ public interface CalqueJeu {
     default void ecrireMeute(Player p, String texte) {
     }
 
-    /** true s'il joue (vivant ou mort). */
+    /**
+     * Un message privé ({@code /msg}) entre ces deux joueurs est-il permis ? Seulement entre joueurs « libres » (hors
+     * partie, ou partis) : jamais depuis ni vers un vivant ou un mort de la partie (§ 7.4).
+     */
+    static boolean messagePrivePermis(Statut de, Statut vers) {
+        return de.libre() && vers.libre();
+    }
+
+    /** true s'il joue (vivant, mort ou parti). */
     default boolean joue(UUID joueur) {
         return statut(joueur) != Statut.AUCUN;
     }
