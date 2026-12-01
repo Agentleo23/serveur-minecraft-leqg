@@ -20,8 +20,9 @@ Le plugin **LEQG 2.2.1** (ce dépôt) ajoute :
   les mains vides pendant que toute sa survie (inventaire, coffre de l'Ender, expérience, position…) l'attend dans un
   coffre sur le disque, rendu à l'identique au retour, même après une déconnexion ou un plantage. Les jeux : le
   **Spleef** (2 à 6 joueurs, des étages de neige, une pelle qui casse la neige d'un coup, des manches), le
-  **BedWars** (2 à 6 joueurs, chacun pour soi ou par deux, sur la carte « QG » dessinée par le plugin : une base
-  à la couleur de chaque équipe autour du grand QG du centre) et le **Build Battle** (2 à 6 joueurs, un thème,
+  **BedWars** (2 à 16 joueurs, chacun pour soi ou par deux, sur trois cartes dessinées par le plugin, choisies au
+  vote ou selon le nombre de joueurs : le QG, le Camping et la grande carte du Festival ; le lit au milieu de chaque
+  base, à découvert) et le **Build Battle** (2 à 6 joueurs, un thème,
   quelques minutes en créatif sur son île, puis tout le monde note ; sur la carte « le QG dans les nuages » : l'île
   du QG, le mât de la radio, l'enseigne LEQG) ; d'autres arriveront avec les prochaines versions.
 

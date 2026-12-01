@@ -2,6 +2,7 @@ package fr.leqg.minijeux;
 
 import fr.leqg.core.Msg;
 import fr.leqg.core.TextUtil;
+import fr.leqg.minijeux.jeu.AvecCartes;
 import fr.leqg.minijeux.jeu.FileAttente;
 import fr.leqg.minijeux.jeu.Partie;
 import fr.leqg.minijeux.jeu.TypeDeJeu;
@@ -106,6 +107,7 @@ final class MenuJeux implements InventoryHolder {
             });
             slot++;
         }
+        voteDeCarte(m, viewer, types);
         List<Partie> watchable = m.parties().stream().filter(p -> p.type().regles().spectateurs()).toList();
         if (!watchable.isEmpty()) {
             List<String> lore = new ArrayList<>();
@@ -129,6 +131,55 @@ final class MenuJeux implements InventoryHolder {
         });
         inventory.setItem(18, bouton(Material.BARRIER, "<gray>Fermer", List.of()));
         actions.put(18, Player::closeInventory);
+    }
+
+    /**
+     * Le vote de la carte, sur la rangée du haut, pour le jeu dont le joueur est dans la file (s'il a plusieurs cartes et
+     * que le vote est ouvert) : une case par carte, et « Pas de préférence ».
+     */
+    private void voteDeCarte(MiniJeuxModule m, Player viewer, List<TypeDeJeu> types) {
+        for (TypeDeJeu t : types) {
+            FileAttente f = m.file(t.id());
+            if (!(t instanceof AvecCartes ac) || !ac.voteOuvert() || f == null || !f.contient(viewer.getUniqueId())) {
+                continue;
+            }
+            List<AvecCartes.Choix> cartes = new ArrayList<>(ac.cartes());
+            String monVote = m.voteCarte(t, viewer.getUniqueId());
+            int n = cartes.size() + 1;
+            int slot = Math.max(0, 4 - (n - 1) / 2);
+            for (AvecCartes.Choix c : cartes) {
+                if (slot > 8) {
+                    break;
+                }
+                int voix = m.voixCarte(t, c.id());
+                boolean moi = c.id().equals(monVote);
+                List<String> lore = new ArrayList<>();
+                lore.add("<gray>" + Msg.mini().escapeTags(c.description()));
+                lore.add("");
+                lore.add("<gray>Voix : <white>" + voix + "</white>");
+                lore.add(moi ? "<yellow>Tu as voté pour cette carte" : "<green>Clic : voter pour cette carte");
+                ItemStack it = bouton(c.icone(), "<aqua>Carte : " + Msg.mini().escapeTags(c.nom()), lore);
+                if (moi) {
+                    it.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+                }
+                inventory.setItem(slot, it);
+                actions.put(slot, p -> {
+                    m.voterCarte(p, t, c.id());
+                    dessiner(m, p);
+                });
+                slot++;
+            }
+            if (slot <= 8) {
+                inventory.setItem(slot, bouton(Material.STRUCTURE_VOID, "<gray>Pas de préférence", List.of(
+                        "<gray>La carte dépend du nombre de joueurs :", "<gray>la grande carte quand on est nombreux.",
+                        "", monVote == null ? "<yellow>C'est ton choix" : "<green>Clic : retirer ton vote")));
+                actions.put(slot, p -> {
+                    m.voterCarte(p, t, null);
+                    dessiner(m, p);
+                });
+            }
+            return;
+        }
     }
 
     private static ItemStack bouton(Material m, String name, List<String> lore) {

@@ -14,6 +14,12 @@
 //   W3 équipes de deux (joueurs-par-equipe: 2) : quatre bots, deux équipes (Rouge : 1er et 3e, Bleue : 2e et 4e), pas
 //      de coups entre coéquipiers, des coups entre adversaires ; un abandon (/survie) puis le dernier de son équipe
 //      qui part : l'autre équipe gagne ; survie identique
+//   W4 (2.4.1) les trois cartes (QG, Camping, Festival), imposées par l'admin : dessin en arrière-plan, lits au centre
+//      et à découvert, générateur d'émeraudes du centre, lit bleu cassé, élimination finale, victoire, arène supprimée,
+//      survie identique
+//   W5 (2.4.1) 16 bots dans la file (W5_BOTS=n pour moins ; sous 16, lancé par l'admin) : départ raccourci, grande
+//      carte choisie toute seule, 8 équipes de deux, temps de dessin et de création, TPS et ms par tick, huit lits au
+//      centre, victoire après l'abandon des sept autres équipes, tout le monde en survie
 // Usage : node bedwars-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <W1 W2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar dans plugins/.
 const fs = require('fs');
@@ -78,12 +84,15 @@ const logText = () => fs.readFileSync(path.join(DIR, 'server.log'), 'utf8');
 const block = (world, x, y, z, id) => /Test passed/.test(rcon(`execute in ${world} if block ${x} ${y} ${z} ${id}`));
 const arenaDirs = () => { const d = path.join(DIR, 'world/dimensions/leqg'); return fs.existsSync(d) ? fs.readdirSync(d).filter((x) => x.startsWith('partie_')) : []; };
 
-// La carte à deux équipes : Rouge au sud (0, 44), Bleue au nord (0, -44) ; le dessus des îles à y 64.
+// La carte à deux équipes (QG ou Camping) : Rouge au sud (0, 44), Bleue au nord (0, -44) ; le dessus des îles à y 64.
+// Le lit est au centre de la base, à découvert (2.4.1) : pied en (0, 65, ±44), tête en (0, 65, ±45) ; « devant » : où
+// se tenir pour le frapper (côté centre de la carte). Sur la grande carte (Festival), les bases sont à ±68.
 const SOL = 64;
-const BASE = {
-  Rouge: { sp: [0.5, 42.5], forge: [-3.5, 45.5], marchand: [6.5, 41.5], intendant: [-5.5, 41.5], tete: [0, 50], pied: [0, 49], devant: 46.5, dir: 1 },
-  Bleue: { sp: [0.5, -41.5], forge: [4.5, -44.5], marchand: [-5.5, -40.5], intendant: [6.5, -40.5], tete: [0, -50], pied: [0, -49], devant: -45.5, dir: -1 }
-};
+const base = (r) => ({
+  Rouge: { sp: [0.5, r - 4.5], forge: [-4.5, r + 1.5], marchand: [7.5, r - 3.5], intendant: [-6.5, r - 3.5], tete: [0, r + 1], pied: [0, r], devant: r - 1.5, dir: 1 },
+  Bleue: { sp: [0.5, -r + 5.5], forge: [5.5, -r - 0.5], marchand: [-6.5, -r + 4.5], intendant: [7.5, -r + 4.5], tete: [0, -r - 1], pied: [0, -r], devant: -r + 2.5, dir: -1 }
+});
+const BASE = base(44);
 
 async function join (name) {
   const bot = L.createBot(name);
@@ -114,11 +123,11 @@ async function retour (bot) {
   await sleep(800);
   return ok;
 }
-async function lancer (bots, graine = 42) {
+async function lancer (bots, graine = 42, carte = 'qg') {
   // l'un après l'autre : l'ordre de la file fait les équipes (le 1er Rouge, le 2e Bleue…)
   for (const b of bots) { b.chat('/qg rejoindre bedwars'); await sleep(600); }
   await sleep(800);
-  rcon(`leqg minijeux lancer bedwars ${graine}`);
+  rcon(`leqg minijeux lancer bedwars ${graine} ${carte}`);
   const names = bots.map((b) => b.username);
   await waitFor(() => names.every((n) => /^leqg:partie_bedwars_/.test(dim(n) || '')), 15000, 400);
   return dim(names[0]);
@@ -199,6 +208,28 @@ function bordAvant (arena, base) {
   return null;
 }
 
+/** Les blocs autour du lit (8 voisins de chaque moitié, au niveau du lit et au-dessus) qui ne sont pas de l'air. */
+function autourDuLit (arena, equipe, B = BASE) {
+  const [, zt] = B[equipe].tete; const [, zp] = B[equipe].pied;
+  const out = [];
+  for (const z0 of [zt, zp]) {
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (const y of [SOL + 1, SOL + 2, SOL + 3]) {
+          const z = z0 + dz;
+          if (dx === 0 && (z === zt || z === zp) && y === SOL + 1) continue;
+          if (!block(arena, dx, y, z, 'minecraft:air')) out.push(`${dx},${y},${z}`);
+        }
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+function litADecouvert (arena, equipe, teinte, B = BASE) {
+  return block(arena, 0, SOL + 1, B[equipe].pied[1], `minecraft:${teinte}_bed`) && block(arena, 0, SOL + 1, B[equipe].tete[1], `minecraft:${teinte}_bed`)
+    && autourDuLit(arena, equipe, B).length === 0;
+}
+
 const S = {};
 
 S.W1 = async () => {
@@ -219,10 +250,11 @@ S.W1 = async () => {
   check(names.every((n) => mode(n) === 0), 'W1 en survie dans l\'arène');
   const pr = pos('Rouge1');
   const pb = pos('Bleue1');
-  check(pr && Math.abs(pr.x - 0.5) < 0.6 && Math.abs(pr.z - 42.5) < 0.6 && Math.abs(pr.y - (SOL + 1)) < 0.6, 'W1 Rouge1 sur sa base (sud)', `${pr}`);
-  check(pb && Math.abs(pb.x - 0.5) < 0.6 && Math.abs(pb.z + 41.5) < 0.6, 'W1 Bleue1 sur sa base (nord)', `${pb}`);
-  check(block(arena, 0, SOL + 1, 50, 'minecraft:red_bed') && block(arena, 0, SOL + 1, -50, 'minecraft:blue_bed'), 'W1 les deux lits dans leur alcôve');
+  check(pr && Math.abs(pr.x - BASE.Rouge.sp[0]) < 0.6 && Math.abs(pr.z - BASE.Rouge.sp[1]) < 0.6 && Math.abs(pr.y - (SOL + 1)) < 0.6, 'W1 Rouge1 sur sa base (sud)', `${pr}`);
+  check(pb && Math.abs(pb.x - BASE.Bleue.sp[0]) < 0.6 && Math.abs(pb.z - BASE.Bleue.sp[1]) < 0.6, 'W1 Bleue1 sur sa base (nord)', `${pb}`);
   check(names.every((n) => !has(n, 'minecraft:wooden_sword')), 'W1 rien en main avant le départ');
+  check(['Rouge', 'Bleue'].every((e) => litADecouvert(arena, e, e === 'Rouge' ? 'red' : 'blue')), 'W1 les deux lits au centre de leur base, à découvert (rien autour, rien au-dessus)',
+    ['Rouge', 'Bleue'].map((e) => autourDuLit(arena, e).join(' ')).join(' | '));
   const t0 = r.inbox.length;
   check(await enJeu(names), 'W1 départ : l\'épée en bois');
   check(wears('Rouge1', 'head', 'minecraft:leather_helmet[minecraft:dyed_color=11546150]') && wears('Bleue1', 'chest', 'minecraft:leather_chestplate[minecraft:dyed_color=3949738]'),
@@ -275,12 +307,29 @@ S.W1 = async () => {
   try { await r.dig(sous, true); } catch (e) { /* refusé */ }
   await sleep(600);
   check(!block(arena, 3, SOL, 36, 'minecraft:air'), 'W1 un bloc de la carte ne se casse pas', sous ? sous.name : '');
-  rcon(`execute in ${arena} run tp Rouge1 0.5 ${SOL + 1} 40.5 0 60`);
+  const spz = Math.floor(BASE.Rouge.sp[1]);
+  rcon(`execute in ${arena} run tp Rouge1 0.5 ${SOL + 1} ${spz - 1.5} 0 60`);
   await sleep(1000);
   const ta = r.actionBars.length;
-  try { await r.placeBlock(r.blockAt(new Vec3(0, SOL, 42)), new Vec3(0, 1, 0)); } catch (e) { /* refusé */ }
+  try { await r.placeBlock(r.blockAt(new Vec3(0, SOL, spz)), new Vec3(0, 1, 0)); } catch (e) { /* refusé */ }
   await sleep(600);
-  check(block(arena, 0, SOL + 1, 42, 'minecraft:air'), 'W1 pas de bloc sur le point d\'apparition', r.actionBars.slice(ta).join(' | '));
+  check(block(arena, 0, SOL + 1, spz, 'minecraft:air'), 'W1 pas de bloc sur le point d\'apparition', r.actionBars.slice(ta).join(' | '));
+  // le lit se protège : un bloc de laine posé juste à côté, puis dessus
+  rcon(`execute in ${arena} run tp Rouge1 2.5 ${SOL + 1} ${BASE.Rouge.pied[1] - 1.5} 0 50`);
+  await sleep(1000);
+  const w3 = r.inventory.items().find((i) => i.name === 'red_wool');
+  if (w3) await r.equip(w3, 'hand');
+  try { await r.placeBlock(r.blockAt(new Vec3(1, SOL, BASE.Rouge.pied[1])), new Vec3(0, 1, 0)); } catch (e) { /* vérifié par RCON */ }
+  await sleep(600);
+  // puis dessus : un clic droit sur le lit lui-même, laine en main, sans s'accroupir (comme dans un BedWars normal)
+  const laineAvant = count('Rouge1', 'minecraft:red_wool');
+  try { await r.placeBlock(r.blockAt(new Vec3(0, SOL + 1, BASE.Rouge.pied[1])), new Vec3(0, 1, 0)); } catch (e) { /* vérifié par RCON */ }
+  await sleep(800);
+  check(block(arena, 0, SOL + 1, BASE.Rouge.pied[1], 'minecraft:red_bed') && count('Rouge1', 'minecraft:red_wool') === laineAvant - 1,
+    'W1 clic droit sur le lit avec de la laine : le bloc se pose dessus, une laine en moins', `${laineAvant} → ${count('Rouge1', 'minecraft:red_wool')}`);
+  check(block(arena, 1, SOL + 1, BASE.Rouge.pied[1], 'minecraft:red_wool') && block(arena, 0, SOL + 2, BASE.Rouge.pied[1], 'minecraft:red_wool'),
+    'W1 on protège son lit : laine posée à côté et dessus', `${count('Rouge1', 'minecraft:red_wool')} laine, ${r.actionBars.slice(-3).join(' | ')}, ${pos('Rouge1')}`);
+  rcon(`execute in ${arena} run fill 0 ${SOL + 2} ${BASE.Rouge.pied[1]} 1 ${SOL + 2} ${BASE.Rouge.pied[1]} minecraft:air`, `execute in ${arena} run fill 1 ${SOL + 1} ${BASE.Rouge.pied[1]} 1 ${SOL + 1} ${BASE.Rouge.pied[1]} minecraft:air`);
   // un pont de laine depuis le bord de l'île, vers le centre
   const bord = bordAvant(arena, 'Rouge');
   check(bord !== null, 'W1 le bord avant de l\'île trouvé', `${bord}`);
@@ -302,9 +351,9 @@ S.W1 = async () => {
   rcon(`execute in ${arena} run tp Rouge1 0.5 ${SOL + 1} ${BASE.Rouge.devant} 0 30`);
   await sleep(1200);
   const tl = r.actionBars.length;
-  try { await r.dig(r.blockAt(new Vec3(0, SOL + 1, 49)), true); } catch (e) { /* refusé */ }
+  try { await r.dig(r.blockAt(new Vec3(0, SOL + 1, BASE.Rouge.pied[1])), true); } catch (e) { /* refusé */ }
   await sleep(800);
-  check(block(arena, 0, SOL + 1, 49, 'minecraft:red_bed'), 'W1 son propre lit ne se casse pas', r.actionBars.slice(tl).join(' | '));
+  check(block(arena, 0, SOL + 1, BASE.Rouge.pied[1], 'minecraft:red_bed'), 'W1 son propre lit ne se casse pas', r.actionBars.slice(tl).join(' | '));
   // mort dans le vide avec son lit : réapparition
   const tm = r.inbox.length;
   rcon(`execute in ${arena} run tp Bleue1 0.5 30 0.5`);
@@ -313,16 +362,16 @@ S.W1 = async () => {
   check(await saidSoon(r, /Bleue1 est tombé dans le vide\./, tm), 'W1 la chute annoncée', r.inbox.slice(tm).join(' | '));
   await waitFor(() => mode('Bleue1') === 0, 9000, 300);
   const pb2 = pos('Bleue1');
-  check(mode('Bleue1') === 0 && pb2 && Math.abs(pb2.z + 41.5) < 1, 'W1 réapparition sur sa base après 5 s', `${pb2}`);
+  check(mode('Bleue1') === 0 && pb2 && Math.abs(pb2.z - BASE.Bleue.sp[1]) < 1, 'W1 réapparition sur sa base après 5 s', `${pb2}`);
   check(has('Bleue1', 'minecraft:wooden_sword'), 'W1 réapparu avec son épée en bois');
   // le lit bleu cassé par Rouge1
   rcon(`execute in ${arena} run tp Rouge1 0.5 ${SOL + 1} ${BASE.Bleue.devant} 180 30`);
   await sleep(1500);
   const tlit = b.inbox.length;
-  const lit = r.blockAt(new Vec3(0, SOL + 1, -49));
+  const lit = r.blockAt(new Vec3(0, SOL + 1, BASE.Bleue.pied[1]));
   try { await r.dig(lit, true); } catch (e) { console.log(`   (lit : ${e.message})`); }
   await sleep(1000);
-  check(block(arena, 0, SOL + 1, -49, 'minecraft:air') && block(arena, 0, SOL + 1, -50, 'minecraft:air'), 'W1 le lit bleu est cassé (les deux moitiés)');
+  check(block(arena, 0, SOL + 1, BASE.Bleue.pied[1], 'minecraft:air') && block(arena, 0, SOL + 1, BASE.Bleue.tete[1], 'minecraft:air'), 'W1 le lit bleu est cassé (les deux moitiés)');
   check(await saidSoon(b, /Le lit de l'équipe Bleue a été détruit par Rouge1 !/, tlit), 'W1 « Le lit de l\'équipe Bleue a été détruit par Rouge1 ! »', b.inbox.slice(tlit).join(' | '));
   // un coup, puis le vide : élimination finale
   rcon(`execute in ${arena} run tp Bleue1 0.5 ${SOL + 1} -38.5 0 0`, `execute in ${arena} run tp Rouge1 0.5 ${SOL + 1} -36.5 180 0`);
@@ -384,7 +433,7 @@ S.W2 = async () => {
   const fer = count('Seul2', 'minecraft:iron_ingot');
   check(fer >= 5, 'W2 Forge I : au moins 5 fer en 6 s (1 par seconde)', `${fer}`);
   // TNT : posée contre un mur de laine, elle s'allume seule ; seule la laine casse
-  rcon(`execute in ${arena} run tp Seul2 -2.5 ${SOL + 1} 33.5 0 40`, 'give Seul2 minecraft:red_wool 8', 'give Seul2 minecraft:tnt 1');
+  rcon(`execute in ${arena} run tp Seul2 -1.5 ${SOL + 1} 33.5 0 40`, 'give Seul2 minecraft:red_wool 8', 'give Seul2 minecraft:tnt 1');
   await sleep(1200);
   rcon(`execute in ${arena} run fill -1 ${SOL + 1} 36 1 ${SOL + 1} 36 minecraft:air`);
   const laine = a.inventory.items().find((i) => i.name === 'red_wool');
@@ -520,6 +569,121 @@ S.W3 = async () => {
     rcon('leqg reload');
     for (const x of bots) await quit(x);
   }
+};
+
+// W4 : les trois cartes, chacune construite et jouée jusqu'à la victoire (deux bots, carte imposée par l'admin)
+const CARTES = [
+  { id: 'qg', nom: 'Le QG', r: 44, emeraude: [0, SOL, 0] },
+  { id: 'camping', nom: 'Le Camping', r: 44, emeraude: [0, SOL, 0] },
+  { id: 'grande', nom: 'Le Festival', r: 68, emeraude: [0, SOL + 1, 0] }
+];
+S.W4 = async () => {
+  const names = ['Rouge4', 'Bleue4'];
+  const { bots, avant } = await preparer(names);
+  const [r, b] = bots;
+  for (const c of CARTES) {
+    const B = base(c.r);
+    for (const x of bots) await depart(x);
+    const t0 = r.inbox.length;
+    const avantLog = logText().length;
+    const arena = await lancer(bots, 4242, c.id);
+    check(/^leqg:partie_bedwars_\d+$/.test(arena || ''), `W4 ${c.nom} : arène créée`, arena);
+    const ligne = (logText().slice(avantLog).match(/Partie bedwars_\d+ lancée[^\n]*/) || [''])[0];
+    const ms = ligne.match(/dessinée en arrière-plan en (\d+) ms, arène créée en (\d+) ms/);
+    check(ms && Number(ms[1]) < 3000 && Number(ms[2]) < 3000, `W4 ${c.nom} : carte dessinée en arrière-plan, arène vite créée`, ligne.slice(-110));
+    check(await enJeu(names), `W4 ${c.nom} : en jeu`);
+    check(await saidSoon(r, new RegExp(`BedWars : carte ${c.nom} \\(2 bases\\)\\.`), t0), `W4 ${c.nom} : « carte ${c.nom} (2 bases) » annoncé`, r.inbox.slice(t0).join(' | '));
+    check(said(r, /Ton lit est à découvert au milieu de ta base : entoure-le de blocs\./, t0), `W4 ${c.nom} : règle du lit à découvert annoncée`);
+    const pr = pos('Rouge4');
+    check(pr && Math.abs(pr.x - B.Rouge.sp[0]) < 0.6 && Math.abs(pr.z - B.Rouge.sp[1]) < 0.6, `W4 ${c.nom} : Rouge4 sur son point d'apparition`, `${pr}`);
+    check(['Rouge', 'Bleue'].every((e) => litADecouvert(arena, e, e === 'Rouge' ? 'red' : 'blue', B)), `W4 ${c.nom} : les deux lits au centre, à découvert`,
+      ['Rouge', 'Bleue'].map((e) => autourDuLit(arena, e, B).join(' ')).join(' | '));
+    check(block(arena, ...c.emeraude, 'minecraft:emerald_block'), `W4 ${c.nom} : le générateur d'émeraudes du centre`);
+    // le lit bleu cassé, puis Bleue4 dans le vide : victoire de la Rouge
+    rcon(`execute in ${arena} run tp Rouge4 0.5 ${SOL + 1} ${B.Bleue.devant} 180 30`);
+    await sleep(1500);
+    const tlit = b.inbox.length;
+    try { await r.dig(r.blockAt(new Vec3(0, SOL + 1, B.Bleue.pied[1])), true); } catch (e) { console.log(`   (lit : ${e.message})`); }
+    await sleep(1000);
+    check(await saidSoon(b, /Le lit de l'équipe Bleue a été détruit par Rouge4 !/, tlit), `W4 ${c.nom} : lit bleu cassé`, b.inbox.slice(tlit).join(' | '));
+    const tf = r.inbox.length;
+    rcon(`execute in ${arena} run tp Bleue4 0.5 30 0.5`);
+    check(await saidSoon(r, /ÉLIMINATION FINALE/, tf, 6000), `W4 ${c.nom} : élimination finale`, r.inbox.slice(tf).join(' | '));
+    check(await saidSoon(r, /BedWars : L'équipe Rouge gagne !/, tf, 6000), `W4 ${c.nom} : « L'équipe Rouge gagne ! »`);
+    await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 15000, 500);
+    check(names.every((n) => dim(n) === 'leqg:minijeux'), `W4 ${c.nom} : retour au salon`);
+    await waitFor(() => arenaDirs().length === 0, 15000, 500);
+    check(arenaDirs().length === 0, `W4 ${c.nom} : arène supprimée`, arenaDirs().join(', '));
+  }
+  for (const x of bots) await retour(x);
+  for (const n of names) comparerSurvie(n, avant[n], 'W4', 2400, 2400);
+  for (const x of bots) await quit(x);
+};
+
+// W5 : la grande carte en automatique, 16 bots (8 équipes de deux) ; mesure du dessin, de la création et des TPS
+S.W5 = async () => {
+  const N = Number(process.env.W5_BOTS || 16);
+  const names = Array.from({ length: N }, (_, i) => `Fest${i + 1}`);
+  const bots = [];
+  for (const n of names) { bots.push(await join(n)); }
+  for (const n of names) await settle(n, 200);
+  await sleep(1500);
+  for (const x of bots) { x.chat('/minijeux'); await sleep(700); }
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+  check(names.every((n) => dim(n) === 'leqg:minijeux'), `W5 ${N} bots au salon`, names.filter((n) => dim(n) !== 'leqg:minijeux').join(', '));
+  const avantLog = logText().length;
+  const t0 = bots[0].inbox.length;
+  // l'un après l'autre (l'ordre de la file fait les équipes) ; personne ne vote : la carte se choisit toute seule
+  for (const x of bots) { x.chat('/qg rejoindre bedwars'); await sleep(500); }
+  const plein = N >= 16;
+  if (plein) check(await saidSoon(bots[0], /c'est complet, départ dans/, t0, 8000), 'W5 file pleine (16) : départ raccourci', bots[0].inbox.slice(t0).join(' | '));
+  else rcon('leqg minijeux lancer bedwars 1616');
+  await waitFor(() => names.every((n) => /^leqg:partie_bedwars_/.test(dim(n) || '')), 45000, 500);
+  const arena = dim(names[0]);
+  check(names.every((n) => dim(n) === arena), `W5 les ${N} bots dans l'arène`, names.filter((n) => dim(n) !== arena).join(', '));
+  const ligne = (logText().slice(avantLog).match(/Partie bedwars_\d+ lancée[^\n]*/) || [''])[0];
+  const ms = ligne.match(/dessinée en arrière-plan en (\d+) ms, arène créée en (\d+) ms/);
+  console.log(`   ${ligne.replace(/.*\(\d+ joueurs : [^,]*(, [^,]*)*, carte/, '(carte')}`);
+  check(ms && Number(ms[1]) < 3000 && Number(ms[2]) < 3000, 'W5 grande carte dessinée en arrière-plan, arène vite créée', ms ? `${ms[1]} ms + ${ms[2]} ms` : ligne);
+  check(await enJeu(names, 30000), `W5 les ${N} en jeu`);
+  check(await saidSoon(bots[0], /BedWars : carte Le Festival \(8 bases\)\./, t0, 5000), 'W5 la grande carte (Le Festival, 8 bases) choisie toute seule', bots[0].inbox.slice(t0).filter((m) => /carte/.test(m)).join(' | '));
+  const equipes = bots[0].inbox.slice(t0).filter((m) => /Équipe \S+ : \S+ et \S+\./.test(m));
+  check(equipes.length === 8, 'W5 huit équipes de deux annoncées', equipes.join(' | '));
+  check(said(bots[0], /Équipe Rouge : Fest1 et Fest9\./, t0) && said(bots[0], /Équipe Blanche : Fest8 et Fest16\./, t0), 'W5 équipes dans l\'ordre de la file (Rouge : 1 et 9, Blanche : 8 et 16)');
+  await sleep(3000);
+  const mspt = rcon('mspt');
+  const tps = rcon('tps');
+  console.log(`   ${tps.trim().split('\n').pop()}\n   ${mspt.trim().split('\n').pop()}`);
+  const m5 = mspt.match(/([\d.]+)\/([\d.]+)\/([\d.]+), ([\d.]+)\/([\d.]+)\/([\d.]+)/);
+  check(m5 && Number(m5[4]) < 25, 'W5 partie à 16 : le serveur tient (moyenne des 10 dernières secondes sous 25 ms par tick)', mspt.trim().split('\n').pop());
+  const tpsm = tps.match(/: ([\d.*]+)/);
+  check(tpsm && Number(tpsm[1].replace('*', '')) >= 18, 'W5 TPS de la dernière minute ≥ 18', tps.trim());
+  // tous les lits au centre de leur base : huit lits dans l'arène
+  // les huit lits, chacun au centre de sa base (comme CarteFestival : bases en cercle à 68 blocs du centre)
+  const couleurs = ['red', 'blue', 'lime', 'yellow', 'purple', 'orange', 'cyan', 'white'];
+  const lits = couleurs.filter((c, i) => {
+    const a = Math.PI / 2 + 2 * Math.PI * i / 8;
+    const bx = Math.round(Math.cos(a) * 68); const bz = Math.round(Math.sin(a) * 68);
+    return block(arena, bx, SOL + 1, bz, `minecraft:${c}_bed`) && block(arena, bx, SOL + 2, bz, 'minecraft:air');
+  });
+  check(lits.length === 8, 'W5 huit lits, au centre de leur base et à découvert', lits.join(', '));
+  // victoire : les sept autres équipes abandonnent l'une après l'autre (retour en survie)
+  const tv = bots[0].inbox.length;
+  for (let i = 1; i < N; i++) {
+    if (i === 8) continue; // Fest9 : coéquipier de Fest1
+    await retour(bots[i]);
+  }
+  check(await saidSoon(bots[0], /BedWars : L'équipe Rouge gagne !/, tv, 10000), 'W5 « L\'équipe Rouge gagne ! » quand les sept autres équipes sont parties', bots[0].inbox.slice(tv).filter((m) => /éliminée|gagne/.test(m)).join(' | '));
+  check(bots[0].inbox.slice(tv).filter((m) => /L'équipe \S+ est éliminée !/.test(m)).length === 7, 'W5 sept équipes éliminées');
+  await waitFor(() => ['Fest1', 'Fest9'].every((n) => dim(n) === 'leqg:minijeux'), 15000, 500);
+  check(['Fest1', 'Fest9'].every((n) => dim(n) === 'leqg:minijeux'), 'W5 les gagnants au salon');
+  await retour(bots[0]);
+  await retour(bots[8]);
+  await waitFor(() => arenaDirs().length === 0, 15000, 500);
+  check(arenaDirs().length === 0, 'W5 arène supprimée', arenaDirs().join(', '));
+  check(names.every((n) => dim(n) === 'minecraft:overworld'), `W5 les ${N} en survie`, names.filter((n) => dim(n) !== 'minecraft:overworld').join(', '));
+  check(pending().length === 0, 'W5 plus aucun coffre en cours');
+  for (const x of bots) await quit(x);
 };
 
 (async () => {

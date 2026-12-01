@@ -86,6 +86,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private int generation;
     /** Les joueurs d'une partie dont la carte se dessine en arrière-plan (ni file, ni autre partie en attendant). */
     private final java.util.Set<UUID> enPreparation = new java.util.HashSet<>();
+    /** Le vote de carte de chaque joueur d'une file (jeux à plusieurs cartes) : jeu → joueur → carte. */
+    private final Map<String, Map<UUID, String>> votesCartes = new HashMap<>();
 
     public MiniJeuxModule(LeqgPlugin plugin) {
         this.plugin = plugin;
@@ -325,7 +327,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private void fileEvenement(TypeDeJeu t, FileAttente f, FileAttente.Evenement ev) {
         switch (ev) {
             case FileAttente.Debut d -> annoncerFile(f, "<aqua>" + t.nom() + "</aqua> <gray>: la partie commence dans <white>"
-                    + d.secondes() + " s</white> (" + TextUtil.count(f.taille(), "joueur", "joueurs") + ").");
+                    + d.secondes() + " s</white> (" + TextUtil.count(f.taille(), "joueur", "joueurs") + ")."
+                    + (t instanceof fr.leqg.minijeux.jeu.AvecCartes ac && ac.voteOuvert()
+                    ? " Vote pour la carte dans le menu des jeux (la boussole)." : ""));
             case FileAttente.Raccourci r -> annoncerFile(f, "<aqua>" + t.nom() + "</aqua> <gray>: c'est complet, départ dans"
                     + " <white>" + r.secondes() + " s</white> !");
             case FileAttente.Annule a -> annoncerFile(f, "<aqua>" + t.nom() + "</aqua> <gray>: départ annulé, il manque <white>"
@@ -371,6 +375,39 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
      * @param ensuite reçoit la partie lancée (null si elle n'a pas pu l'être), sur le thread principal
      */
     void lancer(TypeDeJeu t, List<Player> players, long graine, java.util.function.Consumer<@Nullable Partie> ensuite) {
+        lancer(t, players, graine, null, ensuite);
+    }
+
+    /**
+     * Lance une partie ; pour un jeu à plusieurs cartes, la carte est celle imposée par l'admin ({@code carte}), sinon
+     * celle du vote des joueurs qui partent, sinon celle des réglages.
+     */
+    void lancer(TypeDeJeu t, List<Player> players, long graine, @Nullable String carte,
+                java.util.function.Consumer<@Nullable Partie> ensuite) {
+        String carteRetenue = null;
+        if (t instanceof fr.leqg.minijeux.jeu.AvecCartes ac) {
+            Map<UUID, String> tous = votesCartes.getOrDefault(t.id(), Map.of());
+            Map<UUID, String> votes = new HashMap<>();
+            for (Player p : players) {
+                String v = tous.get(p.getUniqueId());
+                if (v != null) {
+                    votes.put(p.getUniqueId(), v);
+                }
+            }
+            fr.leqg.minijeux.jeu.AvecCartes.Choix c = ac.preparerCarte(graine, votes, carte);
+            carteRetenue = c == null ? null : c.id();
+            if (c != null && carte == null && !votes.isEmpty()) {
+                long pour = votes.values().stream().filter(c.id()::equals).count();
+                for (Player p : players) {
+                    plugin.msg().send(p, "<gray>Carte choisie au vote : <aqua>" + c.nom() + "</aqua> ("
+                            + TextUtil.count((int) pour, "voix", "voix") + ").</gray>");
+                }
+            }
+            Map<UUID, String> v = votesCartes.get(t.id());
+            if (v != null) {
+                players.forEach(p -> v.remove(p.getUniqueId()));
+            }
+        }
         for (Player p : players) {
             files.values().forEach(f -> f.retirer(p.getUniqueId()));
             p.closeInventory();
@@ -383,12 +420,13 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         enPreparation.addAll(ids);
         int gen = generation;
         int n = players.size();
+        String voulue = carteRetenue;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             long t0 = System.nanoTime();
             Object dessin = null;
             Throwable erreur = null;
             try {
-                dessin = t.dessin(graine, n);
+                dessin = t.dessin(graine, n, voulue);
             } catch (Throwable e) {
                 erreur = e;
             }
@@ -404,11 +442,17 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                         return; // module arrêté ou rechargé entre-temps : les joueurs sont restés au salon
                     }
                     ids.forEach(enPreparation::remove);
+                    Object dd = d;
                     if (err != null) {
                         plugin.getLogger().log(Level.WARNING, "[minijeux] Carte de " + t.id() + " non dessinée en"
                                 + " arrière-plan : nouvel essai sur le thread principal.", err);
+                        try {
+                            dd = t.dessin(graine, n, voulue);
+                        } catch (Throwable e2) {
+                            dd = null; // l'arène le refera (et signalera l'erreur)
+                        }
                     }
-                    ensuite.accept(creerPartie(t, players, graine, d, err == null ? ms : -1));
+                    ensuite.accept(creerPartie(t, players, graine, dd, err == null ? ms : -1));
                 });
             } catch (RuntimeException e) {
                 // plugin arrêté pendant le dessin : rien à lancer
@@ -610,6 +654,54 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         plugin.msg().send(p, "<green>Tu es dans la file de <white>" + t.nom() + "</white>.</green> <gray>" + (missing > 0
                 ? "Il manque encore " + TextUtil.count(missing, "joueur", "joueurs") + "."
                 : "La partie va bientôt commencer.") + "</gray>");
+    }
+
+    /** La carte pour laquelle ce joueur a voté dans la file de ce jeu (null : aucun vote, « au hasard »). */
+    @Nullable String voteCarte(TypeDeJeu t, UUID id) {
+        Map<UUID, String> v = votesCartes.get(t.id());
+        return v == null ? null : v.get(id);
+    }
+
+    /** Voix d'une carte parmi les joueurs encore dans la file du jeu. */
+    int voixCarte(TypeDeJeu t, String carte) {
+        Map<UUID, String> v = votesCartes.get(t.id());
+        FileAttente f = files.get(t.id());
+        if (v == null || f == null) {
+            return 0;
+        }
+        int n = 0;
+        for (Map.Entry<UUID, String> e : v.entrySet()) {
+            if (carte.equals(e.getValue()) && f.contient(e.getKey())) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Voter pour une carte (ou retirer son vote : null), seulement dans la file du jeu et si le vote est ouvert. */
+    void voterCarte(Player p, TypeDeJeu t, @Nullable String carte) {
+        FileAttente f = files.get(t.id());
+        if (!(t instanceof fr.leqg.minijeux.jeu.AvecCartes ac) || !ac.voteOuvert() || f == null
+                || !f.contient(p.getUniqueId())) {
+            plugin.msg().send(p, "<gray>Rejoins d'abord la file de <white>" + t.nom() + "</white> pour voter.</gray>");
+            return;
+        }
+        Map<UUID, String> v = votesCartes.computeIfAbsent(t.id(), k -> new HashMap<>());
+        fr.leqg.minijeux.jeu.AvecCartes.Choix c = carte == null ? null : ac.carte(carte);
+        if (c == null) {
+            v.remove(p.getUniqueId());
+            plugin.msg().send(p, "<gray>Pas de préférence : la carte sera choisie selon le nombre de joueurs.</gray>");
+            return;
+        }
+        v.put(p.getUniqueId(), c.id());
+        for (UUID id : f.joueurs()) {
+            Player x = Bukkit.getPlayer(id);
+            if (x != null) {
+                plugin.msg().send(x, "<gray><white>" + Msg.mini().escapeTags(p.getName()) + "</white> vote pour la carte"
+                        + " <aqua>" + c.nom() + "</aqua> (" + TextUtil.count(voixCarte(t, c.id()), "voix", "voix")
+                        + ").</gray>");
+            }
+        }
     }
 
     void regarder(Player p, Partie partie) {

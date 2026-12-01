@@ -76,25 +76,41 @@ jeux:
     boules-de-neige: true
     blocs-par-boule: 2
 
-  # BedWars : chaque équipe a son île, son lit et sa forge (fer et or) ; les
-  # diamants sont sur les îles d'à côté, les émeraudes au QG du centre. On
-  # achète blocs, armes et armures à la boutique de sa base, et des
+  # BedWars : chaque équipe a son île, son lit et sa forge (fer et or) ; le
+  # lit est au milieu de la base, à découvert : à chacun de le protéger avec
+  # des blocs. Les diamants sont sur les îles d'à côté, les émeraudes au
+  # centre. On achète blocs, armes et armures à la boutique de sa base, et des
   # améliorations pour toute l'équipe avec des diamants. Tant que son lit tient,
   # on réapparaît ; sans lit, la prochaine mort est la dernière. La dernière
   # équipe en vie gagne. Seul (lancé par l'admin), c'est un entraînement.
+  # Trois cartes : « qg » (Le QG, jusqu'à 6 bases), « camping » (Le Camping,
+  # jusqu'à 4 bases) et « grande » (Le Festival, jusqu'à 8 bases, pour 10 à 16
+  # joueurs).
   bedwars:
     # false : BedWars n'est plus proposé dans le menu des jeux.
     visible: true
-    # Joueurs pour lancer une partie (de 1 à 12) et joueurs au plus (de 2 à 24,
-    # mais six équipes au plus : 6 joueurs chacun pour soi, 12 par deux…).
+    # Joueurs pour lancer une partie (de 1 à 12) et joueurs au plus (de 2 à 24).
     joueurs-min: 2
-    joueurs-max: 6
+    joueurs-max: 16
     # 1 : chacun pour soi ; 2 : par équipes de deux (de 1 à 4). Les équipes se
-    # forment dans l'ordre de la file : le 1er Rouge, le 2e Bleue…
+    # forment dans l'ordre de la file : le 1er Rouge, le 2e Bleue… S'il y a plus
+    # de joueurs que de bases, les équipes grossissent toutes seules (16 joueurs
+    # sur la grande carte : 8 équipes de deux).
     joueurs-par-equipe: 1
     # Nombre de bases sur la carte : 0 = autant que d'équipes (automatique) ;
-    # de 2 à 6 = toujours ce nombre (les bases sans joueur n'ont pas de lit).
+    # de 2 à 8 = toujours ce nombre, au plus ce que la carte en a (les bases
+    # sans joueur n'ont pas de lit).
     equipes: 0
+    # La carte : auto (la grande carte quand on est nombreux, sinon le QG ou le
+    # Camping au hasard, ou celle que la file a votée), qg, camping ou grande
+    # (toujours celle-là).
+    carte: auto
+    # En automatique : la grande carte à partir de ce nombre de joueurs (de 2 à
+    # 24).
+    grande-carte-a-partir-de: 7
+    # true : en automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (la carte la plus votée l'emporte).
+    vote-de-la-carte: true
     # Durée maximale d'une partie (de 5 à 120 minutes) : ensuite, les équipes
     # encore en vie finissent à égalité.
     duree-max-minutes: 30

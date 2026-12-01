@@ -94,6 +94,22 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
             s.sendMessage("halte " + halte + " x" + restant.get());
             return;
         }
+        if (sub.equals("mondes")) {
+            // mjtest mondes : les mondes chargés (sceptique 2.4.1 : l'arène est-elle bien déchargée après la partie ?)
+            List<String> noms = new java.util.ArrayList<>();
+            for (var w : Bukkit.getWorlds()) {
+                noms.add(w.getKey().asString() + "(" + w.getLoadedChunks().length + " chunks)");
+            }
+            s.sendMessage("mondes " + String.join(" ", noms));
+            return;
+        }
+        if (sub.equals("memoire")) {
+            // mjtest memoire : le tas Java utilisé après un ramasse-miettes (Mo), et le maximum (sceptique 2.4.1)
+            Runtime rt = Runtime.getRuntime();
+            System.gc();
+            s.sendMessage("memoire " + (rt.totalMemory() - rt.freeMemory()) / 1_048_576 + " " + rt.maxMemory() / 1_048_576);
+            return;
+        }
         Player p = args.length >= 2 ? Bukkit.getPlayerExact(args[1]) : null;
         if (p == null) {
             s.sendMessage("joueur introuvable");
@@ -224,6 +240,18 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                         }
                     }
                     s.sendMessage("entites " + n);
+                }
+                case "objets" -> {
+                    // mjtest objets <joueur> : chaque objet au sol du monde du joueur : type, nombre, position (arrondie
+                    // au dixième), sur une ligne « objets type*n@x,y,z ; … » (sceptique 2.4.1 : générateurs)
+                    List<String> out = new java.util.ArrayList<>();
+                    for (var e : p.getWorld().getEntitiesByClass(org.bukkit.entity.Item.class)) {
+                        var l = e.getLocation();
+                        out.add(e.getItemStack().getType().name().toLowerCase(Locale.ROOT) + "*" + e.getItemStack().getAmount()
+                                + "@" + Math.round(l.getX() * 10) / 10.0 + "," + Math.round(l.getY() * 10) / 10.0 + ","
+                                + Math.round(l.getZ() * 10) / 10.0);
+                    }
+                    s.sendMessage("objets " + String.join(" ; ", out));
                 }
                 default -> s.sendMessage("inconnu : " + sub);
             }

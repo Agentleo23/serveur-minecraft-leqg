@@ -560,6 +560,30 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.4.0 à la 2.4.1 (BedWars : le lit à découvert, trois cartes, jusqu'à 16 joueurs)
+
+Fais seulement les étapes 1 à 4 ci-dessus : arrêter le serveur (et attendre l'arrêt complet), remplacer
+`plugins/LEQG.jar` et `leqg-pack.txt` (à la racine), **rien d'autre**, puis **Démarrer**. Pas de nouveau plugin, rien
+à installer chez tes amis. Ta survie n'est pas touchée.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
+  est gardée dans plugins/LEQG/anciens/minijeux-<date>.yml.` (les nouveaux réglages du BedWars : `carte`,
+  `grande-carte-a-partir-de`, `vote-de-la-carte`, et `joueurs-max: 16`) ;
+- `[LEQG] LEQG 2.4.1 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux, loupgarou.`
+
+Si tu avais modifié `minijeux.yml`, il n'est pas touché : la console le dit par un avertissement, et la nouvelle
+version t'attend dans `plugins/LEQG/modeles/` ; recopie-y tes changements (ou garde le tien : sans les nouvelles
+lignes, le BedWars prend leurs valeurs par défaut, mais ton ancien `joueurs-max: 6` empêche la grande carte de se
+remplir : passe-le à 16). Les autres fichiers de réglages ne changent pas. Puis `leqg diag` doit finir par
+**`Tout est en ordre ✔`**.
+
+Ce que tes amis voient : au BedWars, le lit est maintenant **au milieu de la base, à découvert** (à eux de l'entourer
+de blocs ; un clic droit sur le lit avec un bloc en main pose le bloc dessus) ; **trois cartes** (le QG, le Camping,
+et la grande carte du Festival pour 7 à 16 joueurs, par équipes de deux) ; pendant le compte à rebours, ils peuvent
+**voter pour la carte** dans le menu de la boussole (la rangée du haut). Détails : [guide du joueur](GUIDE-JOUEUR.md)
+(le BedWars) et [guide de l'admin](ADMIN.md) (§ 9, et `jeux.bedwars` dans les réglages).
+
 ### Passer de la 2.3.1 à la 2.4.0 (le Loup-Garou en temps réel, joué dans votre survie)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas
@@ -858,6 +882,12 @@ le tableau de droite, le talkie-walkie en 3D, les objets, le coffre de l'Ender e
 ont aussi été testés avec des joueurs simulés dans les pires cas : six joueurs en même temps, déconnexion au salon,
 arrêt du serveur, plantage à chaque étape d'un passage, fichier abîmé ; les mini-jeux n'ont jamais fait perdre ni
 dupliquer un objet (un plantage ramène, comme toujours, à la dernière sauvegarde du monde).
+
+La mise à jour 2.4.1 (§ 14 : le BedWars à trois cartes) a été rejouée de la même façon, en partant du pack 2.4.0
+publié, avec un joueur qui avait 12 diamants, 9 niveaux et une vision de nuit infinie : serveur arrêté,
+`plugins/LEQG.jar` et `leqg-pack.txt` remplacés, démarrage. La console a écrit les lignes du § 14 (`minijeux.yml` mis
+à jour, l'ancien gardé dans `anciens/`), `leqg diag` a fini par « Tout est en ordre ✔ », le joueur a tout retrouvé,
+et des parties de BedWars ont été jouées jusqu'à la victoire sur ce serveur mis à jour, sur les trois cartes.
 
 La mise à jour 2.2.1 (§ 14 : les sons de la radio) a été rejouée à partir du pack 2.2.0 publié : serveur arrêté,
 `plugins/LEQG.jar` et `leqg-pack.txt` remplacés, démarrage. `voix.yml` a été remplacé tout seul (l'ancien, identique à

@@ -18,6 +18,8 @@ import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockSupport;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Egg;
@@ -165,7 +167,7 @@ final class PartieBedWars extends Jeu {
             String id = fr.leqg.minijeux.monde.Toile.id(etat);
             if (id.endsWith("_bed") || id.endsWith("banner") || id.equals("chest") || id.endsWith("campfire")
                     || id.equals("chiseled_bookshelf") || id.equals("barrel") || id.equals("enchanting_table")
-                    || id.equals("beacon")) {
+                    || id.equals("beacon") || id.equals("jukebox") || id.equals("brewing_stand")) {
                 try {
                     BlockData d = Bukkit.createBlockData("minecraft:" + etat);
                     w.getBlockAt(x, y, z).setBlockData(d, false);
@@ -290,15 +292,19 @@ final class PartieBedWars extends Jeu {
                 vies.detruireLit(e, null);
             }
         }
+        annoncer("<gold>BedWars</gold> <gray>: carte <aqua>" + carte.type().nom() + "</aqua> ("
+                + TextUtil.count(equipes.size(), "base", "bases") + ").");
         if (solo) {
             annoncer("<gold>BedWars</gold> <gray>: entraînement. Fer et or à ta forge, diamants sur l'île d'à côté,"
-                    + " émeraudes au QG du centre ; achète à la <gold>boutique</gold> (clic droit sur le marchand). La partie"
-                    + " dure " + reglages.dureeMaxMin() + " minutes au plus : <white>/qg quitter</white> pour arrêter.");
+                    + " émeraudes " + carte.emeraudes() + " ; achète à la <gold>boutique</gold> (clic droit sur le"
+                    + " marchand). La partie dure " + reglages.dureeMaxMin() + " minutes au plus : <white>/qg quitter</white>"
+                    + " pour arrêter.");
         } else {
-            annoncer("<gold>BedWars</gold> <gray>: protège ton lit, casse celui des autres ! Tant que ton lit tient, tu"
-                    + " réapparais ; sans lit, la prochaine mort est la dernière. Fer et or à ta forge, diamants sur les"
-                    + " îles, émeraudes au QG du centre ; <gold>boutique</gold> et <aqua>améliorations</aqua> sur ta base"
-                    + " (clic droit).");
+            annoncer("<gold>BedWars</gold> <gray>: protège ton lit, casse celui des autres ! Ton lit est à découvert au"
+                    + " milieu de ta base : entoure-le de blocs. Tant que ton lit tient, tu réapparais ; sans lit, la"
+                    + " prochaine mort est la dernière. Fer et or à ta forge, diamants sur les îles, émeraudes "
+                    + carte.emeraudes() + " ; <gold>boutique</gold> et <aqua>améliorations</aqua> sur ta base (clic"
+                    + " droit).");
             for (Equipe e : equipes) {
                 List<String> noms = new ArrayList<>();
                 for (UUID id : vies.membres(e)) {
@@ -770,6 +776,12 @@ final class PartieBedWars extends Jeu {
                 partie.cadre().msg().actionBar(p, "<red>Tu ne peux pas casser ton propre lit !");
                 return;
             }
+            if (litCouvert(proprio)) {
+                // on ne vise pas à travers les blocs : seul un client trafiqué casserait ce lit sans creuser d'abord
+                e.setCancelled(true);
+                partie.cadre().msg().actionBar(p, "<red>Ce lit est entièrement couvert : casse d'abord un bloc autour.");
+                return;
+            }
             if (!vies.detruireLit(proprio, p.getUniqueId())) {
                 return;
             }
@@ -780,6 +792,26 @@ final class PartieBedWars extends Jeu {
             e.setCancelled(true);
             partie.cadre().msg().actionBar(p, "<gray>Tu ne peux casser que les blocs posés par les joueurs.");
         }
+    }
+
+    /** Le lit de cette équipe est-il entièrement couvert de blocs pleins ({@link LitCouvert}) ? */
+    private boolean litCouvert(Equipe e) {
+        CarteQG.Base base = bases.get(e);
+        World w = partie.world();
+        return LitCouvert.couvert(base.tete(), base.pied(), (x, y, z, dx, dy, dz) -> {
+            BlockFace face = faceVers(dx, dy, dz);
+            return face != null && w.getBlockAt(x, y, z).getBlockData().isFaceSturdy(face, BlockSupport.FULL);
+        });
+    }
+
+    private static @Nullable BlockFace faceVers(int dx, int dy, int dz) {
+        for (BlockFace f : List.of(BlockFace.EAST, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN, BlockFace.SOUTH,
+                BlockFace.NORTH)) {
+            if (f.getModX() == dx && f.getModY() == dy && f.getModZ() == dz) {
+                return f;
+            }
+        }
+        return null;
     }
 
     /** L'équipe dont c'est le lit (tête ou pied), ou null. */
@@ -851,16 +883,25 @@ final class PartieBedWars extends Jeu {
 
     /** Les blocs du décor qu'on n'ouvre pas (seul le coffre de l'équipe s'ouvre). */
     static boolean decorFerme(Material m) {
+        if (Tag.DOORS.isTagged(m) || Tag.FLOWER_POTS.isTagged(m) || Tag.TRAPDOORS.isTagged(m)) {
+            return true; // les portes des maisons et des caravanes restent fermées (on ne s'y cache pas)
+        }
         return switch (m) {
             case BEACON, ENCHANTING_TABLE, ANVIL, SMITHING_TABLE, BLAST_FURNACE, BARREL, CRAFTING_TABLE, NOTE_BLOCK,
-                 CHISELED_BOOKSHELF, LECTERN, CAMPFIRE, FLOWER_POT, POTTED_AZURE_BLUET, SMOKER, FURNACE -> true;
+                 CHISELED_BOOKSHELF, LECTERN, CAMPFIRE, FLOWER_POT, POTTED_AZURE_BLUET, SMOKER, FURNACE, JUKEBOX,
+                 BREWING_STAND -> true;
             default -> false;
         };
     }
 
-    /** Clic droit : le décor ne s'ouvre pas ; une boule de feu se lance. */
+    /** Clic droit : le décor ne s'ouvre pas ; une boule de feu se lance ; un bloc se pose sur un lit. */
     private void utiliser(Player p, PlayerInteractEvent e) {
         Block cible = e.getClickedBlock();
+        if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && cible != null
+                && Tag.BEDS.isTagged(cible.getType()) && e.getItem() != null && e.getHand() != null) {
+            poserSurLeLit(p, e, cible);
+            return;
+        }
         if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && cible != null && decorFerme(cible.getType())) {
             e.setUseInteractedBlock(Event.Result.DENY); // on peut quand même poser un bloc contre
         }
@@ -883,6 +924,50 @@ final class PartieBedWars extends Jeu {
         f.setYield(2.2f);
         f.setIsIncendiary(false);
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GHAST_SHOOT, 0.7f, 1.2f);
+    }
+
+    /**
+     * Un clic droit sur un lit avec un bloc en main : le bloc se pose contre le lit, accroupi ou non (le lit ne sert pas
+     * aux mini-jeux, et Paper ne pose rien quand l'usage du bloc cliqué est refusé). Comme une vraie pose : l'événement
+     * de pose passe par les règles du terrain (et la TNT s'allume), le bloc est retiré de la main.
+     */
+    private void poserSurLeLit(Player p, PlayerInteractEvent e, Block lit) {
+        ItemStack it = e.getItem();
+        Material m = it.getType();
+        boolean verre = m == Material.GLASS || m.name().endsWith("_STAINED_GLASS");
+        if (!m.isBlock() || !m.isSolid() || (!m.isOccluding() && m != Material.TNT && !verre)) {
+            return; // une échelle, une torche… : rien (comme contre un lit en vanilla)
+        }
+        e.setCancelled(true);
+        if (!enJeu(p)) {
+            return;
+        }
+        Block cible = lit.getRelative(e.getBlockFace());
+        if (!cible.getType().isAir() && !cible.isReplaceable()) {
+            return;
+        }
+        org.bukkit.util.BoundingBox boite = org.bukkit.util.BoundingBox.of(cible);
+        if (!cible.getWorld().getNearbyEntities(boite, x -> x instanceof org.bukkit.entity.LivingEntity).isEmpty()) {
+            return; // quelqu'un se tient là
+        }
+        org.bukkit.block.BlockState avant = cible.getState();
+        cible.setType(m, false);
+        BlockPlaceEvent pose = new BlockPlaceEvent(cible, avant, lit, it, p, true, e.getHand());
+        Bukkit.getPluginManager().callEvent(pose);
+        if (pose.isCancelled() || !pose.canBuild()) {
+            avant.update(true, false);
+            return;
+        }
+        if (p.getGameMode() != GameMode.CREATIVE) {
+            ItemStack main = p.getInventory().getItem(e.getHand());
+            if (main.getType() == m) {
+                main.setAmount(main.getAmount() - 1);
+                p.getInventory().setItem(e.getHand(), main.getAmount() > 0 ? main : null);
+            }
+        }
+        p.swingHand(e.getHand());
+        org.bukkit.SoundGroup son = cible.getBlockData().getSoundGroup();
+        cible.getWorld().playSound(cible.getLocation().add(0.5, 0.5, 0.5), son.getPlaceSound(), 1f, 0.8f);
     }
 
     /** Un coup entre joueurs : pas entre coéquipiers ; on retient qui a frappé (pour le vide). */

@@ -171,7 +171,13 @@ class BedWarsLogiqueTest {
         assertEquals(1, Repartition.nombreEquipes(1, 1), "seul : entraînement");
         assertEquals(2, Repartition.nombreEquipes(2, 1));
         assertEquals(6, Repartition.nombreEquipes(6, 1));
-        assertEquals(6, Repartition.nombreEquipes(9, 1), "six au plus");
+        assertEquals(8, Repartition.nombreEquipes(8, 1), "huit sur la grande carte");
+        assertEquals(5, Repartition.nombreEquipes(9, 1), "plus de joueurs que de bases : des équipes de deux");
+        assertEquals(4, Repartition.nombreEquipes(7, 1, 6), "7 joueurs sur le QG (6 bases) : par deux");
+        assertEquals(8, Repartition.nombreEquipes(16, 1, 8), "16 joueurs : 8 équipes de deux");
+        assertEquals(5, Repartition.nombreEquipes(10, 1, 8), "10 joueurs : 5 équipes de deux");
+        assertEquals(4, Repartition.nombreEquipes(16, 1, 4), "16 joueurs au camping : 4 équipes de quatre");
+        assertEquals(6, Repartition.nombreEquipes(6, 1, 6));
         assertEquals(2, Repartition.nombreEquipes(2, 2), "deux joueurs par deux : quand même deux équipes");
         assertEquals(2, Repartition.nombreEquipes(4, 2));
         assertEquals(3, Repartition.nombreEquipes(5, 2));
@@ -179,6 +185,9 @@ class BedWarsLogiqueTest {
         assertEquals(Equipe.BLEUE, Repartition.equipe(1, 2));
         assertEquals(Equipe.ROUGE, Repartition.equipe(2, 2));
         assertEquals(Equipe.ORANGE, Repartition.equipe(5, 6));
+        assertEquals(Equipe.BLANCHE, Repartition.equipe(7, 8));
+        assertEquals("l'équipe Cyan", Equipe.CYAN.deLEquipe());
+        assertEquals("<white>Blanche</white>", Equipe.BLANCHE.nomEnCouleur());
         assertEquals("l'équipe Bleue", Equipe.BLEUE.deLEquipe());
         assertEquals("<blue>Bleue</blue>", Equipe.BLEUE.nomEnCouleur());
         assertEquals(org.bukkit.Material.LIME_WOOL, Equipe.VERTE.laine());

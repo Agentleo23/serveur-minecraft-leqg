@@ -481,6 +481,18 @@ class ConfigUpdatesTest {
         assertFalse(new String(published("2.2.0", "minijeux.yml"), StandardCharsets.UTF_8).contains("buildbattle:"));
     }
 
+    @Test
+    void miseAJourDepuisLa240_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.4.1 : plusieurs cartes de BedWars (carte, grande-carte-a-partir-de, vote-de-la-carte), 16 joueurs au plus ;
+        // les 2.3.0, 2.3.1 et 2.4.0 livraient le même minijeux.yml
+        assertUpdatedFrom("2.4.0", List.of("minijeux.yml"));
+        String old = new String(published("2.4.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertTrue(old.contains("joueurs-max: 6") && !old.contains("carte: auto"));
+        assertTrue(now.contains("carte: auto") && now.contains("grande-carte-a-partir-de: 7")
+                && now.contains("vote-de-la-carte: true") && now.contains("joueurs-max: 16"));
+    }
+
     /** Chaque fichier de {@code files} livré par la version publiée {@code version}, jamais modifié, est remplacé. */
     private void assertUpdatedFrom(String version, List<String> files) throws Exception {
         for (String f : files) {

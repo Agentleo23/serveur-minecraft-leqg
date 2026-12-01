@@ -9,7 +9,7 @@ import java.util.Locale;
 
 /**
  * Les équipes du BedWars, dans l'ordre où elles sont formées (deux équipes : Rouge contre Bleue). Leur nom s'accorde
- * avec « équipe » (« l'équipe Bleue »), leur couleur se retrouve partout : laine, lit, bannières, armure, tableau.
+ * avec « équipe » (« l'équipe Bleue », « l'équipe Blanche »), leur couleur se retrouve partout : laine, lit, bannières, armure, tableau.
  */
 public enum Equipe {
     ROUGE("Rouge", "red", NamedTextColor.RED, "red", Color.fromRGB(0xB02E26)),
@@ -17,9 +17,11 @@ public enum Equipe {
     VERTE("Verte", "green", NamedTextColor.GREEN, "lime", Color.fromRGB(0x5EA918)),
     JAUNE("Jaune", "yellow", NamedTextColor.YELLOW, "yellow", Color.fromRGB(0xFED83D)),
     VIOLETTE("Violette", "light_purple", NamedTextColor.LIGHT_PURPLE, "purple", Color.fromRGB(0x8932B8)),
-    ORANGE("Orange", "gold", NamedTextColor.GOLD, "orange", Color.fromRGB(0xF9801D));
+    ORANGE("Orange", "gold", NamedTextColor.GOLD, "orange", Color.fromRGB(0xF9801D)),
+    CYAN("Cyan", "dark_aqua", NamedTextColor.DARK_AQUA, "cyan", Color.fromRGB(0x169C9C)),
+    BLANCHE("Blanche", "white", NamedTextColor.WHITE, "white", Color.fromRGB(0xF9FFFE));
 
-    /** Six équipes au plus (une base chacune sur la carte). */
+    /** Huit équipes au plus (une base chacune sur la grande carte ; six sur le QG, quatre au camping). */
     public static final int MAX = values().length;
 
     private final String nom;

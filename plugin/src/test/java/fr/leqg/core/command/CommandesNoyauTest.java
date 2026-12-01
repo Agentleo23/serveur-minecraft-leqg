@@ -75,4 +75,24 @@ class CommandesNoyauTest {
         assertEquals(List.of("/hud", "/couleur", "/g"), AdminCommand.playerCommands(sansVocal::contains));
         assertEquals(List.of("/radio"), AdminCommand.playerCommands("voice"::equals));
     }
+
+    @Test
+    void reloadSignaleLesFichiersEnErreur() {
+        String t = "12:00:00";
+        assertTrue(CoreSubcommands.reloadProblemLines(List.of(
+                new fr.leqg.core.ConfigFiles.Status("config.yml", fr.leqg.core.ConfigFiles.Kind.OK, "", t),
+                new fr.leqg.core.ConfigFiles.Status("minijeux.yml", fr.leqg.core.ConfigFiles.Kind.RECREATED, "", t)))
+                .isEmpty(), "tout va bien : seulement « Configuration rechargée. »");
+        List<String> lignes = CoreSubcommands.reloadProblemLines(List.of(
+                new fr.leqg.core.ConfigFiles.Status("config.yml", fr.leqg.core.ConfigFiles.Kind.OK, "", t),
+                new fr.leqg.core.ConfigFiles.Status("minijeux.yml", fr.leqg.core.ConfigFiles.Kind.SYNTAX_ERROR,
+                        "ligne 4, colonne 3 : <tab> interdit", t),
+                new fr.leqg.core.ConfigFiles.Status("voix.yml", fr.leqg.core.ConfigFiles.Kind.NOT_UTF8, "", t)));
+        assertEquals(2, lignes.size());
+        String text = plain(lignes);
+        assertTrue(text.contains("minijeux.yml : erreur de syntaxe YAML (ligne 4, colonne 3 : <tab> interdit) : fichier"
+                + " ignoré, valeurs par défaut utilisées. Corrige-le puis refais /leqg reload."), text);
+        assertTrue(text.contains("voix.yml n'est pas en UTF-8"), text);
+        assertFalse(text.contains("config.yml"), text);
+    }
 }
