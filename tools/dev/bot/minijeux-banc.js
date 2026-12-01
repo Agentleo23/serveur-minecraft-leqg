@@ -882,12 +882,24 @@ S.R1 = async () => {
   check(r && /maintenance/i.test(r), 'R1 relancé : un joueur est refusé avec l\'écran', (r || 'entré !').slice(0, 160));
   rcon('maintenance off');
   await sleep(800);
-  for (const [n, s0, t] of [['Choix1a', a0, 'r1a'], ['Choix1b', b0, 'r1b'], ['Choix1c', c0, 'r1c']]) {
+  for (const [n, s0, t] of [['Choix1a', a0, 'r1a'], ['Choix1b', b0, 'r1b']]) {
     const x = await join(n);
     await sleep(1500);
     await apresMaintenance(x, t, s0, `R1 (${n})`);
     await quit(x);
   }
+  // Choix1c est resté en survie jusqu'au départ : le temps a passé pour lui (effets qui s'écoulent, statistique
+  // « parti du jeu ») ; tout le reste doit être identique
+  const x = await join('Choix1c');
+  await sleep(1500);
+  check(dim('Choix1c') === 'minecraft:overworld', 'R1 (Choix1c) : en survie', dim('Choix1c'));
+  const d = nbtDiff(c0.n, nbt('Choix1c', 'r1c-apres'), ['active_effects', 'warden_spawn_tracker']);
+  check(d.length === 0, 'R1 (Choix1c) : copie NBT identique (hors effets qui s\'écoulent)', d.join(' | '));
+  const de = etatDiff(c0.e, etat('Choix1c', 'r1c-apres'), { margin: 3000 }).filter((l) => !/^LEAVE_GAME /.test(l));
+  check(de.length === 0, 'R1 (Choix1c) : inventaire, coffre de l\'Ender, XP, vie… identiques', de.join(' | '));
+  const g = progresGagnes(c0.adv, await progres(c0.id));
+  check(g.length === 0, 'R1 (Choix1c) : progrès identiques', g.join(' | '));
+  await quit(x);
 };
 
 S.R2 = async () => {

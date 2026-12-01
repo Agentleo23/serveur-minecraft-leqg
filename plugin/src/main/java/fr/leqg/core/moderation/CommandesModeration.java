@@ -186,8 +186,12 @@ final class CommandesModeration {
             if (choixApresDuree(args)) {
                 // « /maintenance 1h redemarrer … » : c'est « leqg maintenance » (rester, redémarrer ou arrêter), pas
                 // une maintenance immédiate avec « redemarrer » pour raison
-                Bukkit.dispatchCommand(s, "leqg maintenance " + String.join(" ", args));
-                return;
+                // (appel direct : Bukkit.dispatchCommand avec l'expéditeur de la console de LEQG plante par RCON)
+                var sub = plugin.adminCommand() == null ? null : plugin.adminCommand().subcommands().get("maintenance");
+                if (sub != null) {
+                    sub.execute(s, args);
+                    return;
+                }
             }
             long secondes = Temps.SANS_FIN;
             int from = 0;
