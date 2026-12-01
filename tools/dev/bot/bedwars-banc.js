@@ -321,13 +321,14 @@ S.W1 = async () => {
   if (w3) await r.equip(w3, 'hand');
   try { await r.placeBlock(r.blockAt(new Vec3(1, SOL, BASE.Rouge.pied[1])), new Vec3(0, 1, 0)); } catch (e) { /* vérifié par RCON */ }
   await sleep(600);
-  // puis par-dessus : un bloc sur la laine, et un autre contre lui, au-dessus du lit
-  try { await r.placeBlock(r.blockAt(new Vec3(1, SOL + 1, BASE.Rouge.pied[1])), new Vec3(0, 1, 0)); } catch (e) { /* vérifié par RCON */ }
-  await sleep(600);
-  try { await r.placeBlock(r.blockAt(new Vec3(1, SOL + 2, BASE.Rouge.pied[1])), new Vec3(-1, 0, 0)); } catch (e) { /* vérifié par RCON */ }
-  await sleep(600);
+  // puis dessus : un clic droit sur le lit lui-même, laine en main, sans s'accroupir (comme dans un BedWars normal)
+  const laineAvant = count('Rouge1', 'minecraft:red_wool');
+  try { await r.placeBlock(r.blockAt(new Vec3(0, SOL + 1, BASE.Rouge.pied[1])), new Vec3(0, 1, 0)); } catch (e) { /* vérifié par RCON */ }
+  await sleep(800);
+  check(block(arena, 0, SOL + 1, BASE.Rouge.pied[1], 'minecraft:red_bed') && count('Rouge1', 'minecraft:red_wool') === laineAvant - 1,
+    'W1 clic droit sur le lit avec de la laine : le bloc se pose dessus, une laine en moins', `${laineAvant} → ${count('Rouge1', 'minecraft:red_wool')}`);
   check(block(arena, 1, SOL + 1, BASE.Rouge.pied[1], 'minecraft:red_wool') && block(arena, 0, SOL + 2, BASE.Rouge.pied[1], 'minecraft:red_wool'),
-    'W1 on protège son lit : laine posée à côté et au-dessus', `${count('Rouge1', 'minecraft:red_wool')} laine, ${r.actionBars.slice(-3).join(' | ')}, ${pos('Rouge1')}`);
+    'W1 on protège son lit : laine posée à côté et dessus', `${count('Rouge1', 'minecraft:red_wool')} laine, ${r.actionBars.slice(-3).join(' | ')}, ${pos('Rouge1')}`);
   rcon(`execute in ${arena} run fill 0 ${SOL + 2} ${BASE.Rouge.pied[1]} 1 ${SOL + 2} ${BASE.Rouge.pied[1]} minecraft:air`, `execute in ${arena} run fill 1 ${SOL + 1} ${BASE.Rouge.pied[1]} 1 ${SOL + 1} ${BASE.Rouge.pied[1]} minecraft:air`);
   // un pont de laine depuis le bord de l'île, vers le centre
   const bord = bordAvant(arena, 'Rouge');

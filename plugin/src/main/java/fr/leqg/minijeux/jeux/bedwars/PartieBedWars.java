@@ -866,9 +866,14 @@ final class PartieBedWars extends Jeu {
         };
     }
 
-    /** Clic droit : le décor ne s'ouvre pas ; une boule de feu se lance. */
+    /** Clic droit : le décor ne s'ouvre pas ; une boule de feu se lance ; un bloc se pose sur un lit. */
     private void utiliser(Player p, PlayerInteractEvent e) {
         Block cible = e.getClickedBlock();
+        if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && cible != null
+                && Tag.BEDS.isTagged(cible.getType()) && e.getItem() != null && e.getHand() != null) {
+            poserSurLeLit(p, e, cible);
+            return;
+        }
         if (e.getAction() == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && cible != null && decorFerme(cible.getType())) {
             e.setUseInteractedBlock(Event.Result.DENY); // on peut quand même poser un bloc contre
         }
@@ -891,6 +896,50 @@ final class PartieBedWars extends Jeu {
         f.setYield(2.2f);
         f.setIsIncendiary(false);
         p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GHAST_SHOOT, 0.7f, 1.2f);
+    }
+
+    /**
+     * Un clic droit sur un lit avec un bloc en main : le bloc se pose contre le lit, accroupi ou non (le lit ne sert pas
+     * aux mini-jeux, et Paper ne pose rien quand l'usage du bloc cliqué est refusé). Comme une vraie pose : l'événement
+     * de pose passe par les règles du terrain (et la TNT s'allume), le bloc est retiré de la main.
+     */
+    private void poserSurLeLit(Player p, PlayerInteractEvent e, Block lit) {
+        ItemStack it = e.getItem();
+        Material m = it.getType();
+        boolean verre = m == Material.GLASS || m.name().endsWith("_STAINED_GLASS");
+        if (!m.isBlock() || !m.isSolid() || (!m.isOccluding() && m != Material.TNT && !verre)) {
+            return; // une échelle, une torche… : rien (comme contre un lit en vanilla)
+        }
+        e.setCancelled(true);
+        if (!enJeu(p)) {
+            return;
+        }
+        Block cible = lit.getRelative(e.getBlockFace());
+        if (!cible.getType().isAir() && !cible.isReplaceable()) {
+            return;
+        }
+        org.bukkit.util.BoundingBox boite = org.bukkit.util.BoundingBox.of(cible);
+        if (!cible.getWorld().getNearbyEntities(boite, x -> x instanceof org.bukkit.entity.LivingEntity).isEmpty()) {
+            return; // quelqu'un se tient là
+        }
+        org.bukkit.block.BlockState avant = cible.getState();
+        cible.setType(m, false);
+        BlockPlaceEvent pose = new BlockPlaceEvent(cible, avant, lit, it, p, true, e.getHand());
+        Bukkit.getPluginManager().callEvent(pose);
+        if (pose.isCancelled() || !pose.canBuild()) {
+            avant.update(true, false);
+            return;
+        }
+        if (p.getGameMode() != GameMode.CREATIVE) {
+            ItemStack main = p.getInventory().getItem(e.getHand());
+            if (main.getType() == m) {
+                main.setAmount(main.getAmount() - 1);
+                p.getInventory().setItem(e.getHand(), main.getAmount() > 0 ? main : null);
+            }
+        }
+        p.swingHand(e.getHand());
+        org.bukkit.SoundGroup son = cible.getBlockData().getSoundGroup();
+        cible.getWorld().playSound(cible.getLocation().add(0.5, 0.5, 0.5), son.getPlaceSound(), 1f, 0.8f);
     }
 
     /** Un coup entre joueurs : pas entre coéquipiers ; on retient qui a frappé (pour le vide). */

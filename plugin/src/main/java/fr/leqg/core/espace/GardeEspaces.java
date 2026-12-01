@@ -214,11 +214,6 @@ final class GardeEspaces implements Listener {
             // le bloc ne sert pas (ni coffre, ni lit, ni ancre) ; l'objet en main, lui, sert encore : au BedWars, on
             // pose des blocs contre son lit pour le protéger
             event.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
-            if (org.bukkit.Tag.BEDS.isTagged(m) && event.getItem() != null && event.getItem().getType().isBlock()) {
-                // sans ça, Paper ne pose rien quand le bloc cliqué est refusé (il faudrait s'accroupir, comme en
-                // vanilla) : un clic droit sur le lit avec un bloc en main pose le bloc, comme dans un BedWars normal
-                event.setUseItemInHand(org.bukkit.event.Event.Result.ALLOW);
-            }
             compter(m == Material.ENDER_CHEST ? "coffre de l'Ender" : "lit ou ancre");
         }
     }
