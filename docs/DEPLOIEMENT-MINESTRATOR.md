@@ -663,6 +663,21 @@ remplir : passe-le à 16. Détails : [guide du joueur](GUIDE-JOUEUR.md) (le BedW
   en `fin: redemarrage` dans la section `redemarrage`, puis `leqg reload`. Pour un vrai arrêt : bouton **Arrêter** du
   panneau.
 
+#### La modération et la maintenance
+
+Deux fichiers apparaissent plus tard dans `plugins/LEQG/`, écrits par le plugin : `sanctions.yml` (à la première
+sanction) et `etat-maintenance.yml` (à la première maintenance). Ta liste blanche et tes bans de Minecraft ne
+changent pas (les anciens bans gardent leur effet, avec le nouvel écran).
+
+Nouveau pour toi (détails : [guide de l'admin](ADMIN.md), § 2) :
+- **`maintenance 30m mise à jour`** dans la console : seuls les ops entrent, les autres voient « Le QG est en
+  maintenance » avec la raison et l'heure de retour ; elle se lève toute seule au bout de 30 minutes, ou avec
+  **`maintenance off`**. Elle reste active si tu redémarres entre-temps : pratique pour une mise à jour.
+- **`kick`**, **`ban Pseudo 3j raison`** (ou sans durée : définitif), **`unban`**, **`warn Pseudo raison`**,
+  **`sanctions Pseudo`** : de beaux écrans en français au lieu de « You have been kicked » ; les boutons Expulser et
+  Bannir du menu `/admin` proposent maintenant des raisons et des durées prêtes, et il y a un bouton **⚒ Maintenance**.
+- Si tu remplis `discord: "…"` dans `config.yml`, le lien s'affiche en bas de chaque écran.
+
 ### Passer de la 2.3.1 à la 2.4.0 (le Loup-Garou en temps réel, joué dans votre survie)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas

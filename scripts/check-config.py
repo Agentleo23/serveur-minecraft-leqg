@@ -412,7 +412,7 @@ def main() -> int:
 
     # ── réglages livrés par le plugin (plugins/LEQG/*.yml, suivis par ConfigUpdates) ──
     res = ROOT / "plugin" / "src" / "main" / "resources"
-    livres = ("chat.yml", "config.yml", "loupgarou.yml", "minijeux.yml", "survie.yml", "voix.yml")
+    livres = ("chat.yml", "config.yml", "loupgarou.yml", "minijeux.yml", "moderation.yml", "survie.yml", "voix.yml")
     for name in livres if res.is_dir() else ():  # (copie partielle du dépôt dans les tests : rien à vérifier)
         f = res / name
         if not r.check(f.exists(), f"plugin : {name} livré", f"plugin : {name} manquant dans les ressources"):

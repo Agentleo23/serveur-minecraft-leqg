@@ -19,7 +19,10 @@
 //   B11 coffre abîmé : seconde copie utilisée ; les deux abîmées : quarantaine, puis /leqg coffre … liberer|rendre
 //   B12 6 joueurs partent et reviennent dans la même seconde pendant qu'un autre marche en survie ; 50 arènes
 //      créées et supprimées : aucun monde ni dossier ne reste
-// Usage : node minijeux-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <B1 B2 … | tout>
+//   Q1-Q4 (2.4.1, « maintenance ») : la maintenance tombe au salon (Q1), en pleine partie (Q2), pendant le compte à
+//      rebours de leqg redemarrer (Q3), puis kill -9 pendant la maintenance et maintenance expirée serveur éteint
+//      (Q4) : à chaque fois, NBT, relevé (inventaire, coffre de l'Ender, XP…) et progrès de survie identiques
+// Usage : node minijeux-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <B1 B2 … | tout | maintenance>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
 const fs = require('fs');
@@ -696,6 +699,138 @@ S.B12 = async () => {
   check(/50 créées, 50 supprimées/.test(rcon('leqg diag minijeux')), 'B12 diag : 50 arènes créées, 50 supprimées');
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+// Q1-Q4 : la maintenance (2.4.1) ne doit jamais abîmer la survie (lancés par « maintenance », pas par « tout »)
+const enLigne = (n) => new RegExp(`\\b${n}\\b`).test(rcon('list'));
+/** Kick attendu : le texte de l'écran (via l'événement « kicked » de mineflayer). */
+function ecouterKick (bot) { bot.__kick = null; bot.once('kicked', (r) => { bot.__kick = typeof r === 'string' ? r : JSON.stringify(r); }); }
+async function rejoindreApresMaintenance (name) {
+  rcon('maintenance off');
+  await sleep(800);
+  return join(name);
+}
+async function avantMaintenance (bot, tag) {
+  await settle(bot.username);
+  rcon(`mjtest remplir ${bot.username}`, `advancement grant ${bot.username} only minecraft:story/mine_stone`);
+  await sleep(1200);
+  const id = uuidOf(bot.username);
+  return { id, n: nbt(bot.username, `${tag}-avant`), e: etat(bot.username, `${tag}-avant`), adv: await progres(id) };
+}
+async function apresMaintenance (bot, tag, a0, label) {
+  check(dim(bot.username) === 'minecraft:overworld', `${label} : de retour en survie`, dim(bot.username));
+  const d = nbtDiff(a0.n, nbt(bot.username, `${tag}-apres`));
+  check(d.length === 0, `${label} : copie NBT identique`, d.join(' | '));
+  const de = etatDiff(a0.e, etat(bot.username, `${tag}-apres`), { margin: 3000 });
+  check(de.length === 0, `${label} : inventaire, coffre de l'Ender, XP, vie… identiques`, de.join(' | '));
+  const g = progresGagnes(a0.adv, await progres(a0.id));
+  check(g.length === 0, `${label} : progrès identiques`, g.join(' | '));
+}
+
+S.Q1 = async () => {
+  // au salon des mini-jeux quand la maintenance tombe : rendu en survie, puis parti ; au retour, tout est là
+  rcon('maintenance off');
+  const a = await join('Maint1');
+  const a0 = await avantMaintenance(a, 'q1');
+  await depart(a);
+  check(dim('Maint1') === 'leqg:minijeux', 'Q1 au salon des mini-jeux');
+  ecouterKick(a);
+  rcon('maintenance 10m q1');
+  await waitFor(() => a.__kick, 20000, 250);
+  check(/maintenance/i.test(a.__kick || ''), 'Q1 parti avec l\'écran de maintenance', (a.__kick || '').slice(0, 200));
+  check(pending().length === 0, 'Q1 plus aucun coffre en cours (rendu avant le départ)', pending().join(','));
+  const b = await rejoindreApresMaintenance('Maint1');
+  await sleep(1500);
+  await apresMaintenance(b, 'q1', a0, 'Q1');
+  await quit(b);
+};
+
+S.Q2 = async () => {
+  // en pleine partie (arène d'essai) quand la maintenance tombe
+  rcon('maintenance off');
+  const a = await join('Maint2a'); const b = await join('Maint2b');
+  const a0 = await avantMaintenance(a, 'q2a'); const b0 = await avantMaintenance(b, 'q2b');
+  await depart(a); await depart(b);
+  a.chat('/qg rejoindre essai'); b.chat('/qg rejoindre essai');
+  await sleep(1000);
+  rcon('leqg minijeux lancer essai');
+  await sleep(14000);
+  check(/^leqg:partie_essai_/.test(dim('Maint2a') || ''), 'Q2 partie d\'essai lancée (dans l\'arène)', dim('Maint2a'));
+  ecouterKick(a); ecouterKick(b);
+  rcon('maintenance 5m q2');
+  await waitFor(() => a.__kick && b.__kick, 20000, 250);
+  check(/maintenance/i.test(a.__kick || '') && /maintenance/i.test(b.__kick || ''), 'Q2 les deux joueurs de la partie partent avec l\'écran de maintenance');
+  check(pending().length === 0, 'Q2 plus aucun coffre en cours', pending().join(','));
+  rcon('maintenance off');
+  await sleep(1000);
+  const a2 = await join('Maint2a'); const b2 = await join('Maint2b');
+  await sleep(1500);
+  await apresMaintenance(a2, 'q2a', a0, 'Q2 (joueur A)');
+  await apresMaintenance(b2, 'q2b', b0, 'Q2 (joueur B)');
+  await sleep(3000);
+  check(!/partie_essai_/.test(rcon('leqg diag minijeux').match(/en cours[^\n]*/i)?.[0] || ''), 'Q2 diag : plus de partie en cours');
+  await quit(a2); await quit(b2);
+};
+
+S.Q3 = async () => {
+  // la maintenance pendant le compte à rebours de « leqg redemarrer » (qui finit par un arrêt) : elle survit à l'arrêt
+  rcon('maintenance off');
+  const a = await join('Maint3');
+  const a0 = await avantMaintenance(a, 'q3');
+  await depart(a);
+  ecouterKick(a);
+  rcon('leqg redemarrer 40s');
+  await sleep(3000);
+  rcon('maintenance 15m pendant le redemarrage');
+  await waitFor(() => a.__kick, 20000, 250);
+  check(/maintenance/i.test(a.__kick || ''), 'Q3 parti avec l\'écran de maintenance (pas celui du redémarrage)', (a.__kick || '').slice(0, 200));
+  check(pending().length === 0, 'Q3 plus aucun coffre en cours');
+  console.log('   (attente de la fin du compte à rebours : arrêt du serveur…)');
+  check(await waitDead(), 'Q3 le compte à rebours va au bout (arrêt)');
+  start();
+  await sleep(1500);
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'Q3 après l\'arrêt et le redémarrage : toujours en maintenance');
+  const b = await rejoindreApresMaintenance('Maint3');
+  await sleep(1500);
+  await apresMaintenance(b, 'q3', a0, 'Q3');
+  await quit(b);
+};
+
+S.Q4 = async () => {
+  // kill -9 pendant le compte à rebours de la maintenance, joueur au salon : au redémarrage, la maintenance tient,
+  // puis le joueur retrouve sa survie ; et une maintenance qui expire serveur éteint est levée au démarrage
+  rcon('maintenance off');
+  const a = await join('Maint4');
+  const a0 = await avantMaintenance(a, 'q4');
+  rcon('save-all flush');
+  await sleep(2000);
+  await depart(a);
+  rcon('maintenance 10m q4 plantage');
+  await sleep(3000);
+  kill9();
+  start();
+  await sleep(1500);
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'Q4 après kill -9 : toujours en maintenance');
+  const t = L.createBot('Maint4');
+  const refus = await new Promise((res) => { t.once('kicked', (r) => res(String(typeof r === 'string' ? r : JSON.stringify(r)))); t.once('spawn', () => res(null)); setTimeout(() => res('(rien)'), 20000); });
+  check(refus && /maintenance/i.test(refus), 'Q4 refusé avec l\'écran de maintenance', (refus || 'entré !').slice(0, 200));
+  if (!refus) await quit(t);
+  const b = await rejoindreApresMaintenance('Maint4');
+  await sleep(2000);
+  await apresMaintenance(b, 'q4', a0, 'Q4');
+  await quit(b);
+  // expire serveur éteint
+  rcon('maintenance 20s courte');
+  kill9();
+  await sleep(25000);
+  start();
+  await sleep(1000);
+  check(/devait finir pendant que le serveur était arrêté/.test(logText()), 'Q4 maintenance expirée serveur éteint : levée au démarrage (console)');
+  check(/Maintenance : désactivée/.test(rcon('leqg diag serveur')), 'Q4 diag : maintenance désactivée');
+  const c = await join('Maint4');
+  check(enLigne('Maint4'), 'Q4 on entre de nouveau');
+  await quit(c);
+};
+
 /** Le fichier des progrès d'un joueur (après une sauvegarde), sans la version des données. */
 async function progres (id) {
   rcon('save-all flush');
@@ -750,7 +885,8 @@ async function b6SansBoussole () {
   const filled = rcon('execute in minecraft:overworld run fill 298 120 298 322 120 322 minecraft:smooth_stone',
     'execute in minecraft:overworld run fill 298 121 298 322 126 322 minecraft:air');
   if (!/Successfully filled|No blocks were filled|filled/.test(filled)) console.log('   (dalle du banc : ' + filled.trim() + ')');
-  const list = WANT.includes('tout') ? Object.keys(S) : WANT;
+  const list = WANT.includes('tout') ? Object.keys(S).filter((k) => k.startsWith('B'))
+    : WANT.includes('maintenance') ? Object.keys(S).filter((k) => k.startsWith('Q')) : WANT;
   for (const k of list) {
     console.log(`\n═════ ${k} ═════`);
     try { await S[k](); } catch (e) { check(false, `${k} : exception`, e.stack); }

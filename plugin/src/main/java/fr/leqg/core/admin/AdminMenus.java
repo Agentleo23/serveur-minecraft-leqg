@@ -61,14 +61,17 @@ public final class AdminMenus implements Listener {
     private final LeqgPlugin plugin;
     private final RestartCountdown countdown;
     private final Map<UUID, Long> lastClick = new HashMap<>();
+    /** Maintenance, expulser, bannir, avertir ({@link fr.leqg.core.moderation.Moderation}). */
+    private final MenusModeration moderation;
 
     public AdminMenus(LeqgPlugin plugin, RestartCountdown countdown) {
         this.plugin = plugin;
         this.countdown = countdown;
+        this.moderation = new MenusModeration(plugin, this);
     }
 
     /** Sections que {@code /leqg menu <section>} ouvre directement. */
-    static final List<String> SECTIONS = List.of("joueurs", "serveur", "monde", "liste");
+    static final List<String> SECTIONS = List.of("joueurs", "serveur", "monde", "liste", "maintenance");
 
     /**
      * Ouvre le menu principal (section vide), une section ({@link #SECTIONS}, « liste » = liste blanche) ou le menu d'un
@@ -82,6 +85,7 @@ public final class AdminMenus implements Listener {
             case "serveur" -> server();
             case "monde" -> world();
             case "liste", "liste-blanche", "listeblanche", "whitelist" -> whitelist();
+            case "maintenance" -> plugin.moderation() == null ? null : moderation.maintenance(this::main);
             default -> {
                 Player target = Bukkit.getPlayerExact(section.strip());
                 yield target == null ? null : player(target.getUniqueId());
@@ -191,6 +195,9 @@ public final class AdminMenus implements Listener {
                     Bukkit.hasWhitelist() ? "<green>Activée" : "<red>Désactivée</red> <gray>(tout le monde peut entrer)",
                     "<gray>" + TextUtil.count(listed, "joueur inscrit", "joueurs inscrits"), "",
                     "<yellow>Clic : ouvrir"), (a, c) -> whitelist().open(a));
+            if (plugin.moderation() != null) {
+                m.set(20, moderation.bouton(), (a, c) -> moderation.maintenance(this::main).open(a));
+            }
             spyButton(m, 22, null);
             m.set(26, closeButton(), (a, c) -> a.closeInventory());
         });
@@ -417,28 +424,22 @@ public final class AdminMenus implements Listener {
             spyButton(m, 24, t);
 
             muteButtons(m, t);
-            m.set(32, Menu.button(Material.IRON_DOOR, "<red>Expulser " + n, "<gray>Il est déconnecté du serveur",
-                    "<gray>et peut revenir tout de suite.", "", "<yellow>Clic : demander confirmation"),
-                    (a, c) -> onTarget(a, id, true, x -> confirm("Expulser " + x.getName() + " ?", "Oui, l'expulser",
-                            List.of("<gray>Il peut se reconnecter tout de suite."), b -> onTarget(b, id, true, y -> {
-                                y.kick(Msg.mm("<gold>Un admin t'a expulsé du serveur.</gold><newline><gray>Tu peux te"
-                                        + " reconnecter quand tu veux."));
-                                done(b, "a expulsé " + y.getName(), "<white><n></white> est expulsé du serveur.",
-                                        Msg.p("n", y.getName()));
-                                players().open(b);
-                            }), () -> player(id)).open(a)));
-            m.set(33, Menu.button(Material.ANVIL, "<dark_red>Bannir " + n, "<gray>Il est déconnecté et ne peut plus",
-                    "<gray>revenir (pour lever : <white>pardon " + n + "</white>", "<gray>dans la console).", "",
-                    "<yellow>Clic : demander confirmation"), (a, c) -> onTarget(a, id, true, x -> confirm(
-                    "Bannir " + x.getName() + " ?", "Oui, le bannir", List.of("<gray>Il ne pourra plus revenir.",
-                            "<gray>Pour lever : <white>pardon " + Menu.esc(x.getName()) + "</white> dans la console."),
-                    b -> onTarget(b, id, true, y -> {
-                        y.ban("Banni par " + b.getName() + " (menu admin LEQG)", (java.time.Instant) null, b.getName(), false);
-                        y.kick(Msg.mm("<red>Tu as été banni du serveur.</red><newline><gray>Pour en parler, contacte l'admin."));
-                        done(b, "a banni " + y.getName(), "<white><n></white> est banni. Pour lever : <white>pardon <n></white>"
-                                + " dans la console.", Msg.p("n", y.getName()));
-                        players().open(b);
-                    }), () -> player(id)).open(a)));
+            if (plugin.moderation() != null) {
+                m.set(32, Menu.button(Material.IRON_DOOR, "<red>Expulser " + n, "<gray>Il est déconnecté (écran avec la",
+                        "<gray>raison) et peut revenir tout de suite.", "", "<yellow>Clic : choisir la raison"),
+                        (a, c) -> onTarget(a, id, true, x -> moderation.expulser(id).open(a)));
+                m.set(33, Menu.button(Material.ANVIL, "<red>Bannir " + n, "<gray>Pour un temps ou définitivement :",
+                        "<gray>il voit la raison et le temps restant.", "<gray>Pour lever : <white>/unban " + n, "",
+                        "<yellow>Clic : choisir la durée"), (a, c) -> onTarget(a, id, true, x -> moderation.bannir(id).open(a)));
+                m.set(34, Menu.button(Material.YELLOW_DYE, "<gold>Avertir " + n, "<gray>Titre, message et son ;",
+                        "<gray>noté dans ses sanctions.", "", "<yellow>Clic : choisir la raison"),
+                        (a, c) -> onTarget(a, id, true, x -> moderation.avertir(id).open(a)));
+                m.set(35, Menu.button(Material.BOOK, "<gray>Ses sanctions", "<gray>Avertissements, expulsions, bans,",
+                        "<gray>mutes (dans le chat).", "", "<yellow>Clic : afficher"), (a, c) -> {
+                    a.closeInventory();
+                    run(a, "sanctions " + t.getName(), "affiche les sanctions de " + t.getName());
+                });
+            }
 
             m.set(36, backButton(), (a, c) -> players().open(a));
             m.set(40, closeButton(), (a, c) -> a.closeInventory());
@@ -552,6 +553,22 @@ public final class AdminMenus implements Listener {
         });
     }
 
+    /** Pour {@link MenusModeration} : le menu du joueur (ou la liste s'il est parti). */
+    void ouvrirJoueur(Player admin, UUID id) {
+        openPlayerOrList(admin, id);
+    }
+
+    /** Pour {@link MenusModeration} : la confirmation « Oui / Non ». */
+    Menu confirmer(String question, String yes, List<String> details, java.util.function.Consumer<Player> onYes,
+                   java.util.function.Supplier<Menu> back) {
+        return confirm(question, yes, details, onYes, back);
+    }
+
+    /** Pour {@link MenusModeration} : la ligne de la console « Admin Pseudo : … ». */
+    void journaliser(Player admin, String what) {
+        log(admin, what + " (menu admin)");
+    }
+
     private void openPlayerOrList(Player admin, UUID id) {
         if (Bukkit.getPlayer(id) != null) {
             player(id).open(admin);
@@ -662,6 +679,9 @@ public final class AdminMenus implements Listener {
                 run(a, "leqg reload", "recharge LEQG (leqg reload)");
                 m.render();
             });
+            if (plugin.moderation() != null) {
+                m.set(25, moderation.bouton(), (a, c) -> moderation.maintenance(this::server).open(a));
+            }
             m.set(27, backButton(), (a, c) -> main().open(a));
             m.set(31, closeButton(), (a, c) -> a.closeInventory());
         });

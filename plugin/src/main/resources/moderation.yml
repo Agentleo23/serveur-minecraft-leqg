@@ -1,0 +1,149 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — modération et maintenance
+#  Commandes : /maintenance, /kick, /ban, /unban, /warn, /sanctions, /warns
+#  (et les boutons du menu /admin). Guide : docs/ADMIN.md, « Modération ».
+#  Après modification :  /leqg reload
+#  Textes au format MiniMessage (https://docs.advntr.dev/minimessage/format).
+# ═══════════════════════════════════════════════════════════════
+
+# ── Maintenance : /maintenance [durée|indeterminee] [raison], /maintenance off ──
+maintenance:
+  # Secondes entre « /maintenance » et le départ des joueurs (annonce dans le chat, barre en haut de l'écran,
+  # titre au milieu). 0 = départ immédiat. De 0 à 300.
+  compte-a-rebours: 10
+  # Pseudos qui peuvent entrer pendant la maintenance, en plus des ops (les admins entrent toujours).
+  # Exemple : autorises: [Pseudo1, Pseudo2]
+  # (« /maintenance autoriser <pseudo> » en ajoute aussi, sans toucher à ce fichier.)
+  autorises: []
+  # La liste des serveurs (écran « Multijoueur ») pendant la maintenance. Balise <temps> : « retour dans 25 minutes »
+  # ou « durée indéterminée ». La version de LEQG est ajoutée au bout de la 1re ligne, comme d'habitude.
+  motd-ligne-1: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gold>⚒ En maintenance"
+  motd-ligne-2: "<gray>Merci de patienter : <white><temps>"
+  # Texte rouge affiché à la place du nombre de joueurs (true = oui, false = le nombre de joueurs reste affiché).
+  version-rouge: true
+  version: "⚒ Maintenance"
+
+# ── Sanctions : /kick, /ban, /unban, /warn ──
+sanctions:
+  # Annonce à tout le serveur (sans la raison, qui n'est montrée qu'au joueur concerné) : true / false.
+  annonces:
+    expulsion: true
+    ban: true
+    avertissement: false
+  # Raisons proposées par le menu /admin (expulser, bannir, avertir).
+  raisons:
+    - "Insultes"
+    - "Triche"
+    - "Grief (destruction ou vol)"
+    - "Spam dans le chat"
+    - "Comportement toxique"
+  # Durées proposées par le menu /admin pour un ban (30m, 2h, 1j, 7j… ou definitif).
+  durees-ban: [1h, 1j, 3j, 7j, definitif]
+  # Sanctions automatiques après plusieurs avertissements (désactivées par défaut).
+  seuils:
+    actif: false
+    # Nombre d'avertissements (encore valables) qui déclenche une expulsion, puis un ban temporaire.
+    expulsion: 3
+    ban: 5
+    duree-ban: 1j
+
+# ── Écrans de déconnexion : ce que voit un joueur refusé ou déconnecté ──
+# Chaque écran est entouré d'un cadre commun : l'en-tête, un séparateur, les lignes de l'écran, un séparateur,
+# puis le pied (seulement si « discord » est rempli dans config.yml).
+# Balises : <raison>, <par>, <duree>, <reste> (temps restant), <fin> (date de fin, heure de Paris), <pseudo>,
+# <joueurs>, <message>, <avertissements>, <discord>. Une ligne dont une balise est vide (pas de raison, par
+# exemple) n'est pas affichée. "" = ligne vide.
+ecrans:
+  en-tete: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— le QG des potes"
+  separateur: "<dark_gray><st>                                                  </st>"
+  pied: "<gray>Discord du QG : <aqua><discord>"
+  # maintenance avec une heure de retour
+  maintenance:
+    - "<gold><bold>⚒ Le QG est en maintenance</bold></gold>"
+    - ""
+    - "<gray>L'admin fait quelques travaux sur le serveur."
+    - "<gray>Raison : <white><raison>"
+    - ""
+    - "<gray>Retour prévu <gold><bold><fin></bold></gold>"
+    - "<gray>(dans <white><reste></white>)"
+    - ""
+    - "<yellow>Merci de patienter, à tout à l'heure !"
+  # maintenance sans heure de retour
+  maintenance-sans-fin:
+    - "<gold><bold>⚒ Le QG est en maintenance</bold></gold>"
+    - ""
+    - "<gray>L'admin fait quelques travaux sur le serveur."
+    - "<gray>Raison : <white><raison>"
+    - ""
+    - "<gray>Retour prévu : <gold><bold>dès que possible</bold></gold>"
+    - "<gray>(maintenance à durée indéterminée)"
+    - ""
+    - "<yellow>Merci de patienter, reviens un peu plus tard !"
+  expulsion:
+    - "<red><bold>✖ Tu as été expulsé du QG</bold></red>"
+    - ""
+    - "<gray>Raison : <white><raison>"
+    - "<gray>Par : <white><par>"
+    - ""
+    - "<gray>Tu peux te reconnecter, mais respecte les règles du QG."
+  ban-temporaire:
+    - "<red><bold>⛔ Tu es banni du QG</bold></red>"
+    - ""
+    - "<gray>Raison : <white><raison>"
+    - "<gray>Par : <white><par>"
+    - "<gray>Durée du ban : <white><duree>"
+    - ""
+    - "<gray>Il te reste <gold><bold><reste></bold></gold>"
+    - "<gray>Fin du ban : <white><fin>"
+    - ""
+    - "<gray>Tu pourras revenir à ce moment-là."
+  ban-definitif:
+    - "<red><bold>⛔ Tu es banni du QG</bold></red>"
+    - ""
+    - "<gray>Raison : <white><raison>"
+    - "<gray>Par : <white><par>"
+    - "<gray>Durée du ban : <red><bold>définitif</bold></red>"
+    - ""
+    - "<gray>Si tu penses que c'est une erreur, parles-en à l'admin."
+  # dans le chat du joueur averti (pas un écran de déconnexion : il reste en jeu)
+  avertissement:
+    - "<gold><bold>⚠ Avertissement</bold></gold> <gray>de <white><par>"
+    - "<gray>Raison : <white><raison>"
+    - "<gray>C'est ton avertissement n° <white><avertissements></white>. Respecte les règles du QG !"
+  # liste blanche de Minecraft activée et joueur pas inscrit
+  liste-blanche:
+    - "<gold><bold>🔒 Tu n'es pas sur la liste des invités</bold></gold>"
+    - ""
+    - "<gray>Le QG est privé : seuls les potes inscrits"
+    - "<gray>par l'admin peuvent entrer."
+    - ""
+    - "<gray>Demande-lui de t'ajouter. Ton pseudo : <white><bold><pseudo>"
+  serveur-plein:
+    - "<gold><bold>⏳ Le QG est plein</bold></gold>"
+    - ""
+    - "<gray>Il y a déjà <white><joueurs></white> en ligne."
+    - "<gray>Réessaie dans un petit moment !"
+  # déconnecté par Minecraft après un long moment sans bouger (player-idle-timeout de server.properties)
+  inactif:
+    - "<gold><bold>☾ Déconnecté pour inactivité</bold></gold>"
+    - ""
+    - "<gray>Tu n'as pas bougé depuis un bon moment."
+    - "<gray>Reconnecte-toi quand tu veux !"
+  # quelqu'un s'est connecté avec le même compte
+  ailleurs:
+    - "<gold><bold>⇄ Connecté ailleurs</bold></gold>"
+    - ""
+    - "<gray>Quelqu'un vient de se connecter avec ton compte"
+    - "<gray>depuis un autre endroit (un autre jeu ouvert ?)."
+  # tout autre refus de Minecraft (<message> = le message d'origine)
+  refus:
+    - "<gold><bold>Connexion refusée</bold></gold>"
+    - ""
+    - "<gray><message>"
+  # mode sécurité de LEQG (data.yml illisible) : seuls les ops entrent
+  reparation:
+    - "<gold><bold>⚒ Le QG est en maintenance</bold></gold>"
+    - ""
+    - "<gray>La sauvegarde du serveur doit être réparée par l'admin."
+    - ""
+    - "<yellow>Reviens un peu plus tard !"

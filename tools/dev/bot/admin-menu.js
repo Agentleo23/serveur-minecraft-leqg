@@ -7,6 +7,18 @@ const { rcon, check, summary, createBot, waitSpawn, waitFor, sleep, serverPos } 
 
 const phase = process.argv[2] || 'menu';
 const txt = (o) => JSON.stringify(o || {});
+/** Le texte d'un écran de déconnexion (2.4.1) : tous les « text » bout à bout. */
+function plat (o) {
+  if (o == null) return '';
+  if (typeof o === 'string') { try { return plat(JSON.parse(o)); } catch (e) { return o; } }
+  if (Array.isArray(o)) return o.map(plat).join('');
+  if (typeof o === 'object') {
+    if (o.type && o.value !== undefined && o.text === undefined) return plat(o.value);
+    return (o.text !== undefined ? plat(o.text) : '') + (o[''] !== undefined ? plat(o['']) : '')
+      + (o.translate !== undefined ? `[${o.translate}]` : '') + (o.extra ? plat(o.extra) : '');
+  }
+  return String(o);
+}
 const has = (bot, re) => bot.inbox.some((m) => re.test(m));
 const clearInbox = (...bots) => bots.forEach((b) => { b.inbox.length = 0 });
 
@@ -180,36 +192,40 @@ async function menuPhase () {
   check('expulser soi-même : refusé', has(admin, /C'est toi/), admin.inbox.join(' | '));
   w = await nextWindow(admin, () => click(admin, 36));
 
-  // expulser Ami1 (confirmation)
+  // expulser Ami1 (2.4.1 : choix de la raison, écran aux couleurs du QG)
   for (let i = 0; i < 45; i++) if (/Ami1/.test(slotText(w, i))) amiSlot = i;
   w = await nextWindow(admin, () => click(admin, amiSlot));
   w = await nextWindow(admin, () => click(admin, 32));
-  check('expulser : confirmation', /Expulser Ami1 \?/.test(title(w)), title(w));
-  w = await nextWindow(admin, () => click(admin, 15));
-  check('expulser → Non : retour au menu d\'Ami1, rien de fait', /Ami1/.test(title(w)) && ami.entity && !!ami.player, title(w));
+  check('expulser : choix de la raison', /Expulser Ami1/.test(title(w)) && /Insultes/.test(slotText(w, 9)) && /Sans raison/.test(slotText(w, 17)), title(w));
+  w = await nextWindow(admin, () => click(admin, 18));
+  check('expulser → Retour : menu d\'Ami1, rien de fait', /Ami1/.test(title(w)) && ami.entity && !!ami.player, title(w));
   let kickReason = null;
-  ami.once('kicked', (r) => { kickReason = txt(r) });
+  ami.once('kicked', (r) => { kickReason = plat(r) });
   w = await nextWindow(admin, () => click(admin, 32));
-  await click(admin, 11);
+  await click(admin, 9);
   await waitFor(() => kickReason !== null, 3000);
-  check('expulser → Oui : Ami1 expulsé avec un message en français', /Un admin t'a expulsé du serveur/.test(kickReason || ''), kickReason);
+  check('expulser → « Insultes » : Ami1 expulsé avec l\'écran du QG et la raison', /Tu as été expulsé du QG/.test(kickReason || '')
+    && /Raison : Insultes/.test(kickReason || '') && /Par : AdminBot/.test(kickReason || ''), kickReason);
 
-  // bannir Ami2 (confirmation), puis grâce par la console
+  // bannir Ami2 (durée puis raison), puis grâce par la console
   w = await nextWindow(admin, () => admin.chat('/leqg menu Ami2'));
   check('/leqg menu Ami2 : menu du joueur directement', /Ami2/.test(title(w)), title(w));
   let banReason = null;
-  ami2.once('kicked', (r) => { banReason = txt(r) });
+  ami2.once('kicked', (r) => { banReason = plat(r) });
   w = await nextWindow(admin, () => click(admin, 33));
-  check('bannir : confirmation', /Bannir Ami2 \?/.test(title(w)), title(w));
-  await click(admin, 11);
+  check('bannir : choix de la durée', /Bannir Ami2/.test(title(w)) && /1 heure/.test(slotText(w, 9)) && /définitivement/.test(slotText(w, 13)), title(w));
+  w = await nextWindow(admin, () => click(admin, 9));
+  check('bannir 1 heure : choix de la raison', /Bannir Ami2 \(1 heure\)/.test(title(w)), title(w));
+  await click(admin, 17);
   await waitFor(() => banReason !== null, 3000);
-  check('bannir → Oui : Ami2 banni (banlist) et prévenu', /Tu as été banni/.test(banReason || '') && /Ami2/.test(rcon('banlist players')),
-    banReason + ' / ' + rcon('banlist players'));
+  check('bannir → sans raison : Ami2 banni (banlist) et l\'écran du ban', /Tu es banni du QG/.test(banReason || '') && /Il te reste/.test(banReason || '')
+    && /Ami2/.test(rcon('banlist players')), banReason + ' / ' + rcon('banlist players'));
   rcon('pardon Ami2');
   check('pardon Ami2 : levé', !/Ami2 was banned/.test(rcon('banlist players')));
 
   // ── serveur ──
-  admin.closeWindow(admin.currentWindow); await sleep(300);
+  if (admin.currentWindow) admin.closeWindow(admin.currentWindow); // (le ban depuis le menu le ferme déjà)
+  await sleep(300);
   w = await nextWindow(admin, () => admin.chat('/leqg menu serveur'));
   check('Serveur : menu ouvert, état (TPS, mémoire)', /Serveur/.test(title(w)) && /TPS/.test(slotText(w, 4)) && /Mémoire/.test(slotText(w, 4)),
     slotText(w, 4).slice(0, 300));
@@ -310,7 +326,8 @@ async function menuPhase () {
   // ── journal de la console ──
   const log = require('fs').readFileSync(process.env.SERVER_DIR + '/logs/latest.log', 'utf8');
   for (const line of ['Admin AdminBot : a mis Ami1 en mode Créatif', 'Admin AdminBot : a soigné et nourri Ami1',
-    'Admin AdminBot : regarde l\'inventaire de Ami1', 'Admin AdminBot : a expulsé Ami1', 'Admin AdminBot : a banni Ami2',
+    'Admin AdminBot : regarde l\'inventaire de Ami1', 'Admin AdminBot : expulse Ami1 (Insultes) (menu admin)',
+    'Admin AdminBot : bannit Ami2 (1 heure) (menu admin)',
     'Admin AdminBot : met la nuit', 'Admin AdminBot : met la difficulté Facile', 'Admin AdminBot : active la liste blanche',
     'Admin AdminBot : inscrit Ami1 dans la liste blanche', 'Admin AdminBot : rend muet Ami1 (10 minutes) depuis le menu',
     'Admin AdminBot : lance le compte à rebours : redémarrage du serveur dans 5 minutes']) {

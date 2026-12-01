@@ -1556,6 +1556,99 @@ LG3 40/40, LG4 47/47, LG5 19/19, LG6 51/51 (dont LG6-39b à 39e, le parti), LG7 
 LG3 avait fait 38/40 une première fois (un bot n'atteint pas son lit selon le terrain : LG3-30 avec 5 dormeurs sur 6,
 donc ni message ni nuit sautée, LG3-31 et LG3-38), 40/40 au passage suivant.
 
+## Modération et maintenance (2.4.1)
+
+Hors jeu (JUnit, `fr.leqg.core.moderation`) : `TempsTest` (durées « 30s », « 1h30 », « 3j », « definitif » ; temps
+restant en toutes lettres, « 2 jours et 3 heures », jamais « 24 heures » ; date de fin à l'heure de Paris,
+« aujourd'hui à 14 h 30 », « demain à 9 h 05 », « vendredi 1er janvier 2027 à 0 h 00 »), `EcranTest` (le cadre
+commun, pied Discord seulement s'il est rempli, ligne retirée quand sa balise est vide, valeurs échappées en un seul
+passage, aucun écran en anglais ni avec une balise oubliée), `ReglagesModerationTest` (moderation.yml livré =
+valeurs du code, avertissements en français), `EtatMaintenanceTest` (persistance, fin à l'heure prévue, autorisés,
+fichier illisible → maintenance gardée active par prudence), `JournalTest` (sanctions.yml, avertissements hors ligne
+montrés une seule fois, retrait du dernier ou de tous), `ModerationTest`.
+
+En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tout | sceptique]` (serveur `--prod` neuf ; les
+écrans sont lus par mineflayer dans le paquet de déconnexion) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| M1 | `maintenance 2h test du banc` : annonce « passe en maintenance dans 10 secondes » avec la raison ; encore là à 5 s ; à 10 s, parti avec l'écran (raison, « Retour prévu aujourd'hui à … », « (dans 2 heures) ») ; l'op reste ; `leqg diag` « Maintenance ACTIVE ». |
+| M2 | Refusé à la connexion ; un op entre (et en est prévenu) ; `maintenance autoriser` / `retirer`. |
+| M3 | Ping : MOTD « En maintenance », « retour dans … », `v2.4.1` (VersionServeur ajoute toujours la version) ; version « ⚒ Maintenance », protocole −1 ; normal après `maintenance off`. |
+| M4 | Un joueur aux mini-jeux : « 1 joueur ramené des mini-jeux en survie avant la maintenance », puis l'écran ; à la reconnexion, en survie, aucun coffre en cours. |
+| M5 | Maintenance indéterminée, redémarrage : toujours active (diag, console, refus) ; `maintenance 30s` : fin automatique, on entre, liste normale. |
+| M6 | `kick` dans la console (notre commande : journal « [Modération] la console a expulsé ») ; `/kick` d'un op en jeu (« Par : Chef », annonce publique sans la raison) ; refus sur soi-même ; `minecraft:kick` avec et sans raison : écran traduit. |
+| M7 | `ban Pote 1m triche` : écran (raison, « Durée du ban : 1 minute », « Il te reste ») ; refus à la connexion avec la date de fin ; date de fin dans `banned-players.json` ; au bout de 62 s, il entre. |
+| M8 | Ban définitif ; `pardon` (passe par notre `/unban`) ; ban d'un joueur hors ligne ; `unban` d'un joueur pas banni ; `minecraft:ban` : écran traduit, en jeu et à la connexion (« Par : l'admin »). |
+| M9 | `warn` en ligne (titre « Attention ! » et la raison en sous-titre, raison et numéro dans le chat) et hors ligne (montré 3 s après la connexion) ; `/sanctions` (avertissements, expulsions, « Ban (1 minute) », « Ban levé ») ; `warns retirer` (« [retiré] » dans l'historique). |
+| M10 | Liste blanche : « Tu n'es pas sur la liste des invités », « ton pseudo : Inconnu » ; `setidletimeout 1` : « Déconnecté pour inactivité ». |
+| M11 | `max-players=1` : « Le QG est plein », « 1 joueur en ligne ». |
+
+`tools/dev/bot/moderation-lg.js <dossier>` (M12, `PORT`/`RCON` dans l'environnement) : une partie de Loup-Garou à 4
+en cours, `maintenance 15m …` : la partie est mise en pause (console, `partie.yml` : `pause: true`), les quatre
+joueurs partent avec l'écran de maintenance ; au retour, « La partie est mise en pause » et `/lg etat`.
+
+Résultats du 01/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`) : `moderation.js tout` 60/60, `moderation-lg.js`
+6/6, B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) 137/137, LG1 52/52 (un premier passage avait raté
+LG1-6 « entrée trop loin » à cause du relief au point d'apparition, puis 52/52 sur un monde neuf), `admin-menu.js menu`
+77/81 (les 4 échecs sont les boutons de Chunky : Chunky n'est pas dans le cache du banc ; les nouveaux choix de raison
+et de durée pour expulser et bannir passent), JUnit 635.
+
+Vrai client 26.3 (`lang:fr_fr`, Xvfb 1280 × 720, `discord: "discord.gg/leqg-qg"` dans config.yml pour voir le pied) :
+le compte à rebours (barre rouge « ⚒ Maintenance dans … », titre), l'écran « Connexion perdue » de la maintenance,
+la **liste des serveurs** pendant la maintenance (« LEQG ⚒ En maintenance · v2.4.1 », « Merci de patienter :
+retour dans 2 heures », « ⚒ Maintenance » en rouge avec la croix à la place du nombre de joueurs), un op qui clique
+sur **Rejoindre** malgré le texte rouge (il entre directement, sans question), l'expulsion, le ban temporaire (en jeu
+et « Échec de connexion au serveur » en revenant), le ban définitif, la liste blanche, la maintenance indéterminée
+à la connexion, l'avertissement (grand titre et lignes du chat) et le menu `/admin maintenance` (infobulles). Les
+symboles ⚒ ✖ ⛔ 🔒 ⏳ ⚠ s'affichent (police de Minecraft).
+
+Relecture « directeur artistique » (même client, chaque écran en 1280 × 720 **et** en 854 × 480, `guiScale:2`, la
+fenêtre redimensionnée par `xdotool windowsize`) : rien ne déborde ni n'est coupé. Retouches faites : « Raison »
+toujours avant « Par » ; plus de gris foncé (illisible sur le fond flou) ; ce qui compte le plus en or et en gras
+(« Il te reste **3 jours** », « Retour prévu **aujourd'hui à 22 h 11** », « **dès que possible** ») ; « Fin du ban :
+vendredi 4 décembre à 20 h 26 » sur sa propre ligne ; ban définitif en rouge vif (« Durée du ban : **définitif** »,
+le rouge foncé ne se lisait pas) ; 🔒 pour la liste blanche (✉ ressemblait à un carré), ⏳ pour le serveur plein ;
+« Merci de patienter : retour dans 2 heures » dans la liste des serveurs ; compte à rebours de la maintenance en gros
+chiffre (« 3 ») avec « ⚒ Maintenance » en dessous, et avertissement « Attention ! » + la raison (coupée à 24
+caractères) : les anciens titres (« ⚒ Maintenance », « ⚠ Avertissement » en gras) passaient sous le tableau de droite
+en 854 × 480 ; menus : titre de la maintenance en rouge foncé (l'or ne se lisait pas sur le gris), « Bannir … » en
+rouge vif dans les infobulles, horloges de durée sans nombre trompeur. Glyphes vérifiés au vrai client (`tellraw`) :
+⚒ ✖ ⛔ ⚠ 🔒 ⏳ ☾ ⇄ s'affichent ; ✉ et ⌛ sont trop ambigus. Après les retouches : `moderation.js tout` 60/60, `admin-menu.js menu`
+77/81 (les 4 contrôles de Chunky, absent du banc), JUnit 636.
+
+### Contre-vérification (« sceptique ») de la modération (2.4.1)
+
+`moderation.js … sceptique` (K1-K7) et `minijeux-banc.js … maintenance` (Q1-Q4, serveur avec MiniJeuxTest.jar et
+`jeux.essai.visible: true`, comme B1-B12) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| K1 | Un op à qui on retire l'op (`deop`) pendant la maintenance, et un autorisé retiré (`maintenance retirer`) pendant qu'il joue : ils partent dans la seconde avec l'écran de maintenance (ronde de chaque seconde). |
+| K2 | `ban Fantome123` (jamais venu) : « Joueur inconnu » ; `ban pOTE` bannit Pote, `unban POTE` ; `ban @a`, `kick @p`, `warn @a`, `ban @s` refusés (sélecteurs) ; `ban Pote 2 heures triche au parkour` = 2 heures, raison « triche au parkour » ; ban de 6 s qui expire pendant des essais de connexion toutes les 0,7 s : toujours le bel écran du ban, puis il entre. |
+| K3 | `enable-command-block=true` : un bloc de commande `ban Chef 1h` ne bannit pas un admin ; `kick Pote bloc` expulse Pote (journal « un bloc de commande a expulsé Pote »). |
+| K4 | Raison `<click:run_command:'/op Pote'><red>…</red> §kOBF§r <b>gras</b>` : montrée en texte, aucun clic ni « § » dans le paquet envoyé ; raison de 300 caractères coupée à 200 ; même chose pour la raison de la maintenance (console et écran). |
+| K5 | 200 `warn` d'affilée par RCON (< 1 s) : le joueur reste (seuils désactivés), `/warns` « 200 », `sanctions.yml` lisible, `warns retirer … tout`. |
+| K6 | `moderation.yml` modifié : `leqg reload` l'applique, un redémarrage ne le remplace pas ; YAML cassé : l'expulsion marche quand même (textes par défaut). |
+| K7 | `leqg reload` pendant la maintenance : toujours active et refusée ; `etat-maintenance.yml` abîmé : active par prudence, la console le dit, `maintenance off` rouvre. |
+| Q1 | Maintenance pendant qu'un joueur rempli (`mjtest remplir`, un progrès donné) est au salon des mini-jeux : rendu puis parti ; au retour, **copie NBT, relevé (inventaire, coffre de l'Ender, XP, vie…) et fichier des progrès identiques**. |
+| Q2 | Pareil en pleine partie (arène d'essai), deux joueurs : les deux partent avec l'écran, tout identique au retour, plus de partie en cours. |
+| Q3 | Maintenance pendant le compte à rebours de `leqg redemarrer 40s` : écran de maintenance (pas celui du redémarrage), le compte à rebours va au bout (arrêt), au redémarrage toujours en maintenance, survie identique. |
+| Q4 | `kill -9` pendant le compte à rebours de la maintenance, joueur au salon : au redémarrage, toujours en maintenance (refus avec l'écran), puis survie identique ; `maintenance 20s` puis `kill -9`, 25 s serveur éteint : levée au démarrage, on entre. |
+
+Problèmes trouvés et réparés : (1) un op à qui on retirait l'op pendant la maintenance (ou un autorisé retiré) restait
+connecté : ronde chaque seconde (sauf pendant le compte à rebours, et pendant 60 s après `activerSansDepart`, que le
+compte à rebours du redémarrage gère lui-même) ; (2) `ban Bob 3 jours triche` bannissait 3 **minutes** avec la raison
+« jours triche » : la durée peut s'écrire en deux mots (`CommandesModeration.duree`) ; (3) un bloc de commande
+comptait comme la console et pouvait bannir un admin : seuls la console, RCON et les admins en jeu sont admins
+(`/execute as …` compte pour celui qui l'a lancée) ; (4) les codes « § » d'une raison changeaient la mise en forme
+de l'écran du joueur : `Moderation.nettoyer` (aussi pour l'API de la maintenance) ; (5) `@a`/`@p` donnaient
+« Joueur inconnu » : message clair. Tests JUnit : `ModerationTest` (bloc de commande, `/execute as`, nettoyage,
+durées en deux mots).
+
+Résultats (01/12/2026, serveurs neufs `--prod`, plugin réparé) : K1-K7 37/37, Q1-Q4 36/36, `moderation.js tout`
+60/60, `moderation-lg.js` 6/6, B1-B12 137/137, JUnit 640, tests Python 124, `check-config.py` 66.
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

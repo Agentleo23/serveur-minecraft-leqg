@@ -479,3 +479,27 @@ Lis le [règlement](REGLEMENT.md) avant de jouer. Ce qui est écouté ou gardé,
 - Pour la modération, un admin peut **écouter le vocal et lire tout le chat**, même loin de toi (mode écoute,
   `/ecoute`), messages privés compris. Ce n'est pas caché : c'est écrit dans le règlement et rappelé à chaque
   connexion.
+
+## 13. Maintenance, avertissements, expulsions et bans
+
+Ce que tu peux voir de la part de l'admin, toujours en français et avec la raison :
+- **Maintenance** : quand l'admin travaille sur le serveur, il le ferme un moment. Tu le vois dans la liste des
+  serveurs (« ⚒ En maintenance — retour dans 25 minutes », et « ⚒ Maintenance » en rouge à la place du nombre de
+  joueurs). Si tu es en train de jouer, une annonce te prévient quelques secondes avant (barre rouge en haut de
+  l'écran) : mets-toi à l'abri. Si tu étais aux mini-jeux, tu rentres d'abord en survie avec toutes tes affaires ;
+  une partie de Loup-Garou est mise en pause. En essayant d'entrer, tu vois « Le QG est en maintenance », la raison
+  et l'heure de retour prévue (heure de Paris), ou « durée indéterminée ». Reviens plus tard, rien n'est perdu.
+- **Avertissement** : un titre « Attention ! » au milieu de l'écran avec la raison, un son, et un message
+  « ⚠ Avertissement » avec la raison et le numéro de l'avertissement. Si tu n'étais pas connecté, tu le vois à ta prochaine connexion.
+- **Expulsion** : tu es déconnecté avec « Tu as été expulsé du QG », qui t'a expulsé et pourquoi. Tu peux revenir
+  tout de suite.
+- **Ban** : « Tu es banni du QG », la raison, la durée et le temps qu'il te reste (« Il te reste 2 jours et 3
+  heures », « Fin du ban : jeudi 3 décembre à 14 h 30 »). Tu retrouves l'écran si tu essaies de revenir avant la fin ; ensuite tu
+  peux revenir normalement. Un ban définitif le dit aussi.
+
+Les autres joueurs lisent seulement « Bob a été expulsé du QG » ou « Bob a été banni du QG pour 3 jours », **sans la
+raison**. L'admin garde un historique des sanctions (avertissements, expulsions, bans, mutes).
+
+Autres écrans que tu peux croiser : « Tu n'es pas sur la liste des invités » (le serveur est privé : demande à
+l'admin de t'ajouter), « Le QG est plein » (réessaie dans un moment), « Déconnecté pour inactivité » et « Connecté
+ailleurs » (ton compte vient d'entrer depuis un autre jeu ouvert).
