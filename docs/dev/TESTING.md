@@ -894,8 +894,10 @@ après la remise ». Les nouveaux contrôles lancés sur le plugin **d'avant** (
 cd tools/dev/bot && node bedwars-banc.js 25681 25781 <dossier> ../../../plugin/target/LEQG-*.jar tout   # ou W1 W2 W3
 ```
 
-La carte à deux équipes est connue d'avance (graine 42) : Rouge au sud (base en (0, 44), lit en (0, 65, 49/50)),
-Bleue au nord (base en (0, -44), lit en (0, 65, -49/-50)), le dessus des îles à y 64. Les bots jouent pour de vrai
+La carte à deux équipes est connue d'avance (graine 42, carte imposée `qg`) : Rouge au sud (base en (0, 44)), Bleue
+au nord (base en (0, -44)), le dessus des îles à y 64. Depuis la 2.4.1, le lit est au centre de la base, à découvert :
+pied en (0, 65, ±44), tête en (0, 65, ±45), point d'apparition en (0,5, ±39,5) (`base(r)` dans le banc calcule les
+positions pour des bases à `r` blocs du centre : 44 au QG et au Camping, 68 au Festival). Les bots jouent pour de vrai
 quand ils le peuvent (ramasser le fer, ouvrir la boutique d'un clic droit sur le marchand et cliquer dans le menu,
 poser de la laine, construire un pont, casser un lit, frapper) ; RCON les place (`tp`), leur donne de quoi payer ou
 les jette dans le vide.
@@ -968,6 +970,72 @@ infobulles des rayons sans « points d'attaque ».
 
 Résultats sur le banc (29/11/2026, Paper 26.3 build 264) : W1-W3 93/93, B1-B12 137/137, S1-S10 227/227 sur un serveur
 neuf, puis W1-W3 de nouveau avec le plugin final (93/93).
+
+## Le BedWars : lit à découvert et trois cartes (2.4.1)
+
+Même banc (`bedwars-banc.js`, sur le serveur des scénarios B avec `MiniJeuxTest.jar`), adapté et complété :
+- **W1** vérifie en plus que les deux lits sont **au centre de leur base, à découvert** (aucun bloc dans les 8 voisins
+  de chaque moitié, au niveau du lit et sur deux blocs au-dessus), qu'on **protège son lit** (laine posée à côté, puis
+  sur le lit par un **clic droit sur le lit lui-même, sans s'accroupir** : une laine en moins dans la main) ; les
+  autres contrôles suivent les nouvelles positions ;
+- **W4** les trois cartes, imposées par l'admin (`leqg minijeux lancer bedwars 4242 qg|camping|grande`, deux bots) :
+  carte dessinée en arrière-plan et arène créée en moins de 3 s (ligne du journal), « BedWars : carte Le Camping
+  (2 bases). », la règle du lit à découvert annoncée, le joueur sur son point d'apparition, les deux lits au centre
+  et à découvert, le générateur d'émeraudes du centre, le lit bleu cassé, élimination finale, « L'équipe Rouge
+  gagne ! », retour au salon, arène supprimée ; à la fin, survie identique (relevé et copie NBT) ;
+- **W5** 16 bots (`W5_BOTS=n` pour moins ; en dessous de 16, l'admin lance) : la file pleine raccourcit le départ,
+  **personne ne vote** et la grande carte est choisie toute seule (« carte Le Festival (8 bases) »), huit équipes de
+  deux dans l'ordre de la file (Rouge : Fest1 et Fest9… Blanche : Fest8 et Fest16), temps de dessin et de création,
+  `tps` et `mspt` juste après le départ, les huit lits au centre de leur base et à découvert, puis quatorze bots
+  rentrent en survie (abandon) : sept équipes éliminées, « L'équipe Rouge gagne ! », tout le monde en survie, aucun
+  coffre en cours.
+
+Tests JUnit : `CartesBedWarsTest` (les trois cartes, de 1 base à leur maximum : chaque état est un vrai bloc ; **le lit
+au centre de l'île de la base, à plat, rien dans ses 8 voisins ni au-dessus jusqu'à 30 blocs, trois blocs libres et
+constructibles tout autour** (aucune zone protégée), l'apparition, la forge et les étals hors de cette zone et sur du
+solide, l'apparition protégée et devant le lit ; générateurs posés, protégés, en nombre (une île aux diamants par
+base ; émeraudes : 1 ou 2 au centre, plus les buvettes du Festival), bases à égale distance du centre et de leurs
+diamants ; sur la grande carte à 8 bases : 8 diamants chacun entre deux bases voisines, 6 émeraudes, une buvette
+aussi proche de chaque base, 16 joueurs = deux par base ; îles qui ne se touchent pas et carte dans la bordure,
+chunks chargés ; une allée libre du centre vers chaque base (Camping, Festival) ; décors propres à chaque carte
+(étang, portes des caravanes, feux de camp, sapins ; enceintes, « LEQG » lumineux, chapiteaux des 8 couleurs) ; même
+graine, même carte ; la grande carte dessinée en moins de 4 s ; choix de la carte (tirage QG ou Camping selon la
+graine, QG au-delà de 4 équipes, grande carte dès 7 joueurs, vote ou admin devant, carte imposée sans vote) ;
+dépouillement du vote (égalité tirée au sort selon la graine) ; équipes selon la carte (16 joueurs : 8 × 2 au
+Festival, 4 × 4 au Camping)), `BedWarsLogiqueTest` (répartition : des équipes qui grossissent quand il y a plus de
+joueurs que de bases, Cyan et Blanche), `CarteQGTest` (la maison derrière la cour, porte fermée), `MondesEtReglagesTest`
+(`carte`, `grande-carte-a-partir-de`, `vote-de-la-carte` livrés et abîmés), `ConfigUpdatesTest` (minijeux.yml de la
+2.4.0 jamais modifié : remplacé).
+
+Avec un vrai client 26.3 (Xvfb `:79`, `lang:fr_fr`, « Non » au pack de ressources) : les trois cartes vues du ciel et
+depuis une base (le lit au milieu de la cour sur son tapis de couleur, la maison, la caravane ou le chapiteau
+derrière), le centre de chacune (tour « QG » ; kiosque, mirador et étang ; scène sous le portique « LEQG », boule à
+facettes, buvettes) ; le **vote** dans le menu de la boussole (rangée du haut : les trois cartes et « Pas de
+préférence », infobulles, « LEQGTest vote pour la carte Le Camping (1 voix). », puis au départ « Carte choisie au
+vote : Le Camping (1 voix). » et « BedWars : carte Le Camping (3 bases). » à 9 joueurs) ; un clic droit sur le lit,
+laine en main, pose la laine dessus (sans s'accroupir), et contre le sol devant le lit.
+
+Pièges : Paper ne pose **rien** quand l'usage du bloc cliqué est refusé (`setUseInteractedBlock(DENY)`, ce que fait la
+garde des mini-jeux sur les lits), même accroupi et même avec `setUseItemInHand(ALLOW)` : la partie pose elle-même le
+bloc contre le lit (`PartieBedWars.poserSurLeLit`, avec un `BlockPlaceEvent` qui passe par les règles du terrain) ;
+sans délai après `/minijeux`, un bot n'est pas encore au salon quand il rejoint la file (le départ demande de ne pas
+bouger 5 s) ; le relevé du lit (une centaine de commandes RCON) prend quelques secondes : à faire après les contrôles
+du compte à rebours.
+
+**Mise à jour 2.4.0 → 2.4.1 rejouée** (01/12/2026), comme au § 14 du guide Minestrator : le pack 2.4.0 publié
+(`git show claude/peaceful-wright-kgx9pd:dist/leqg-server-pack.zip`, SHA-1 `b36ccfa9…`) décompressé, serveur neuf
+`--prod` avec son `LEQG.jar`, un joueur « Ancien » (12 diamants, 9 niveaux, vision de nuit infinie sans particules ni
+icône) ; `stop` ; `LEQG.jar` et `leqg-pack.txt` du pack 2.4.1 (`scripts/build-pack.sh --skip-build --output …`) ;
+démarrage : « minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne
+version est gardée dans plugins/LEQG/anciens/minijeux-<date>.yml. », « LEQG 2.4.1 prêt (édition Survie) — modules
+actifs : survie, chat, voice, minijeux, loupgarou. », aucun autre fichier remplacé ; `leqg diag` « Tout est en ordre
+✔ » ; Ancien reconnecté : diamants, niveaux et vision de nuit intacts ; puis W1 et W4 sur ce serveur mis à jour
+(99/99).
+
+**Résultats de la 2.4.1 (01/12/2026, Paper 26.3 build 264)** : JUnit 620 ; W1-W5 157/157 sur un serveur neuf avec le plugin final
+(W5 à 16 bots : carte dessinée en arrière-plan en 55 ms, arène créée en 20 ms, TPS 20,0 sur la dernière minute,
+2,7 ms par tick en moyenne et 33,5 ms au plus sur les 5 secondes après le départ) ; B1-B12 137/137 (B1-B6 puis B7-B12) ; mise à
+jour 2.4.0 → 2.4.1 puis W1 + W4 99/99.
 
 ## Le Build Battle (2.3.0)
 
