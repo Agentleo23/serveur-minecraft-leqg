@@ -118,6 +118,10 @@ serveur** avec plein de **petits mini-jeux connus** (Build Battle, BedWars, et d
 - Ne jamais partager l'adresse e-mail du propriétaire avec un service extérieur.
 - Le dépôt doit rester **public** : les guides donnent des liens de téléchargement « raw » vers `HEAD`.
 
+- **À chaque publication, donner au propriétaire les liens d'installation** (demande du 01/12) : le pack serveur
+  <https://github.com/Agentleo23/serveur-minecraft-leqg/raw/claude/peaceful-wright-kgx9pd/dist/leqg-server-pack.zip>
+  et la section du guide pour cette version (lien vers `DEPLOIEMENT-MINESTRATOR.md` § 14).
+
 ## 4. Carte du dépôt
 
 | Chemin | Contenu |
