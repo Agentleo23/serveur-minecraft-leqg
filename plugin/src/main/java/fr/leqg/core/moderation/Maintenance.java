@@ -133,7 +133,8 @@ public final class Maintenance {
         int secondes = moderation.reglages().compteARebours();
         pauseLoupGarou();
         if (secondes <= 0) {
-            plugin.msg().broadcast("<gold>⚒ Le serveur passe en maintenance.</gold> <gray><d>.", Msg.p("d", majuscule(descriptionCourte())));
+            plugin.msg().broadcast("<gold>⚒ Le serveur passe en maintenance.</gold> <gray><d>.",
+                    Msg.p("d", majuscule(descriptionCourte())));
             faireSortir();
             return;
         }

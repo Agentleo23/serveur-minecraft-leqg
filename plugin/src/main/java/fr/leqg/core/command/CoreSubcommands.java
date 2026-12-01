@@ -52,6 +52,10 @@ public final class CoreSubcommands {
                     plugin.msg().raw(sender, " <gold>Compte à rebours :</gold> <white><etat></white> <dark_gray>(leqg redemarrer)",
                             Msg.p("etat", plugin.countdown().describe()));
                 }
+                if (plugin.moderation() != null && plugin.moderation().maintenance().active()) {
+                    plugin.msg().raw(sender, " <gold>⚒ Maintenance :</gold> <white><etat></white> <dark_gray>(maintenance off pour"
+                            + " rouvrir)", Msg.p("etat", plugin.moderation().maintenance().descriptionCourte()));
+                }
             }
         });
 

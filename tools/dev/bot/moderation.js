@@ -163,9 +163,14 @@ S.M4 = async () => {
   const b = await join('Joueur');
   rcon('execute in minecraft:overworld run fill 300 119 300 310 119 310 minecraft:stone',
     'execute in minecraft:overworld run tp Joueur 301.5 120 301.5', 'gamemode survival Joueur');
-  await sleep(2000);
-  b.chat('/minijeux');
-  const ok = await waitFor(() => dim('Joueur') === 'leqg:minijeux', 12000, 250);
+  await sleep(3000);
+  let ok = false;
+  for (let essai = 0; essai < 3 && !ok; essai++) { // (un tout premier arrivant reçoit d'abord l'accueil : on réessaie)
+    rcon('execute in minecraft:overworld run tp Joueur 301.5 120 301.5');
+    await sleep(1500);
+    b.chat('/minijeux');
+    ok = await waitFor(() => dim('Joueur') === 'leqg:minijeux', 12000, 250);
+  }
   check(ok, 'M4 le joueur est aux mini-jeux', dim('Joueur') + ' ' + b.inbox.slice(-4).join(' | '));
   const avant = logText().length;
   rcon('maintenance 10m mini-jeux');

@@ -67,13 +67,10 @@ public final class Temps {
             }
             long n = Long.parseLong(m.group(1));
             String unite = m.group(2);
-            long facteur = 60;
+            long facteur = 60; // sans unité : minutes (« 10 », et le « 30 » de « 1h30 »), comme /mute
             if (unite != null) {
                 char u = unite.charAt(0);
                 facteur = (u == 'j' || u == 'd') ? 86_400 : u == 'h' ? 3600 : u == 's' ? 1 : 60;
-            } else if (un && total > 0) {
-                // « 1h30 » : le nombre sans unité qui suit des heures compte en minutes (comme /mute)
-                facteur = 60;
             }
             total = Math.min(MAX_SECONDES, total + n * facteur);
             un = true;
