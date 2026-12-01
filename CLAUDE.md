@@ -207,6 +207,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **01/12/2026** (après-midi) — Demandes du propriétaire, en cours pour la **2.4.1** (trois chantiers locaux, à fusionner
+  ensemble) : (a) BedWars (`leqg27/bedwars`, /home/user/wt-bw) : lit au centre à découvert, 3 cartes dont une grande
+  10-15 joueurs ; (b) **mise à jour à chaud** (`leqg28/maj-a-chaud`, /home/user/wt-maj) : Minestrator **relance tout seul**
+  le serveur quand le plugin l'arrête (il croit à un crash) → `redemarrage.fin: redemarrage` par défaut, et remplacer
+  `LEQG.jar` serveur allumé puis `leqg redemarrer 15m mise à jour` doit marcher (classes et ressources chargées au
+  démarrage) ; (c) **maintenance + sanctions** (`leqg29/moderation`, /home/user/wt-mod) : `/maintenance`, kick, ban
+  temporaire, warn, beaux écrans de déconnexion LEQG. **Après la fusion, à faire** : `leqg maintenance` (et le menu
+  /admin) ouvre un choix : durée (15 min, 30 min, 1 h, 2 h, indéterminée) puis action : **rester allumé** (liste blanche
+  LEQG), **redémarrer** ou **arrêter** (compte à rebours) ; à la fin de `leqg redemarrer` aussi : redémarrer / arrêter /
+  maintenance. **La maintenance reste active après chaque redémarrage tant que son temps n'est pas fini** (ne pas oublier).
 - **01/12/2026** — **2.4.0 publiée : Loup-Garou en temps réel dans la survie** (module `loupgarou`, conception
   `docs/dev/LOUP-GAROU.md`, branche `leqg26/loupgarou` fusionnée). `/maison`, `/entree`, `/mairie`, `/lg creer|rejoindre|
   lancer|vote|pause|reprendre|quitter…`, 12 rôles, modes simple/normal/max/perso, objets de rôle (Griffes, longue-vue,
