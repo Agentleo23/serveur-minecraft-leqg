@@ -29,6 +29,7 @@ public final class AdminCommand extends LeqgCommand {
      */
     static final Map<String, String> MODULE_SUBCOMMANDS = Map.ofEntries(
             Map.entry("chat", "chat"),
+            Map.entry("lg", "loupgarou"),
             Map.entry("minijeux", "minijeux"),
             Map.entry("voix", "voice"));
 
@@ -161,6 +162,9 @@ public final class AdminCommand extends LeqgCommand {
         }
         if (moduleActive.test("minijeux")) {
             out.add("/minijeux");
+        }
+        if (moduleActive.test("loupgarou")) {
+            out.add("/lg");
         }
         return out;
     }

@@ -1,0 +1,98 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  LEQG — Loup-Garou en temps réel dans la survie (2.4.0)
+# ═══════════════════════════════════════════════════════════════════════
+#  Une partie se joue dans le vrai monde de survie : chacun déclare sa
+#  maison (/maison, dans la maison) et son entrée (/entree, devant la porte),
+#  quelqu'un pose la mairie (/mairie), puis /lg creer, /lg rejoindre et
+#  /lg lancer. Le jour de Minecraft est le jour du jeu.
+#
+#  Après une modification : /leqg reload (ou redémarre le serveur).
+#  Une valeur impossible est signalée dans la console et dans /leqg diag,
+#  et la valeur du plugin est utilisée à la place.
+# ═══════════════════════════════════════════════════════════════════════
+
+# Le mode proposé à la création d'une partie : simple, normal ou max
+# (on peut toujours en choisir un autre dans le menu de /lg creer).
+mode-par-defaut: normal
+
+# Nombre de joueurs d'une partie (de 4 à 12).
+joueurs:
+  min: 4
+  max: 12
+
+# Après ce nombre de jours sans vainqueur, la partie s'arrête sur une
+# égalité (« le village est maudit »). 0 = pas de limite.
+jours-max: 8
+
+# ── Les lieux ──────────────────────────────────────────────────────────
+maisons:
+  # La zone d'une maison : un cylindre autour du point de /maison.
+  rayon: 10
+  hauteur: 6          # vers le haut et vers le bas
+  # Écart minimal entre deux maisons (blocs, mesurés à plat).
+  ecart-min: 16
+  # L'entrée (/entree) doit être à cette distance au plus du point de la maison.
+  entree-max: 16
+
+mairie:
+  # La zone de la mairie, là où l'on vote (plus petite que la portée du vocal).
+  rayon: 20
+
+zone:
+  # La zone limite de la partie, autour de la mairie (réglable à la création).
+  rayon-par-defaut: 500
+
+# Distance entre une maison et la mairie : au-delà de « avertir », le
+# lancement prévient ; au-delà de « max », il refuse (la nuit est courte).
+distance:
+  avertir: 300
+  max: 600
+
+# ── Le temps du jeu (heure de Minecraft, 0 = lever du soleil) ──────────
+# 1 000 = 50 secondes. Les heures doivent aller en croissant.
+heures:
+  rassemblement: 6000   # la cloche : rendez-vous à la mairie
+  vote: 9600            # ouverture du vote
+  verdict: 10800
+  coucher: 12000        # « rentre chez toi avant la nuit »
+  nuit: 13000           # le village s'endort, la chasse commence
+  fin-griffes: 20000
+  sorciere: 21500
+  resolution: 23000     # résolution secrète de la nuit (annoncée à l'aube)
+
+# ── Les compositions des modes tout prêts ──────────────────────────────
+# Par mode, puis par nombre de joueurs : la liste des cartes (« 2 villageois »
+# compte deux cartes). Rôles : loup-garou, voyante, salvateur, sorciere,
+# chasseur, cupidon, petite-fille, ancien, idiot, bouc, villageois-villageois,
+# villageois. Une ligne impossible garde la composition du plugin.
+compositions:
+  simple:
+    4: [loup-garou, voyante, 2 villageois]
+    5: [loup-garou, voyante, 3 villageois]
+    6: [loup-garou, voyante, chasseur, 3 villageois]
+    7: [2 loup-garou, voyante, 4 villageois]
+    8: [2 loup-garou, voyante, 5 villageois]
+    9: [2 loup-garou, voyante, 6 villageois]
+    10: [2 loup-garou, voyante, 7 villageois]
+    11: [2 loup-garou, voyante, 8 villageois]
+    12: [3 loup-garou, voyante, 8 villageois]
+  normal:
+    4: [loup-garou, voyante, salvateur, villageois]
+    5: [loup-garou, voyante, sorciere, chasseur, villageois]
+    6: [loup-garou, voyante, salvateur, sorciere, chasseur, villageois]
+    7: [2 loup-garou, voyante, sorciere, chasseur, 2 villageois]
+    8: [2 loup-garou, voyante, sorciere, chasseur, cupidon, 2 villageois]
+    9: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, villageois]
+    10: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, 2 villageois]
+    11: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, 3 villageois]
+    12: [3 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, 3 villageois]
+  max:
+    4: [loup-garou, voyante, salvateur, sorciere]
+    5: [loup-garou, voyante, salvateur, sorciere, chasseur]
+    6: [loup-garou, voyante, salvateur, sorciere, chasseur, petite-fille]
+    7: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon]
+    8: [2 loup-garou, voyante, sorciere, chasseur, cupidon, petite-fille, ancien]
+    9: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, ancien]
+    10: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, ancien, idiot]
+    11: [2 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, ancien, idiot, bouc]
+    12: [3 loup-garou, voyante, salvateur, sorciere, chasseur, cupidon, petite-fille, ancien, idiot, bouc]

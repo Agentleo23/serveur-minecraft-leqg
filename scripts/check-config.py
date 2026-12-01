@@ -11,6 +11,7 @@ Contrôles :
     que la voix, et la même dans README.md et les guides de docs/ qui la citent), pas de données de partie,
     scripts de sauvegarde / restauration sans erreur de syntaxe (bash -n), carte web (squaremap : une seule
     ligne « port: », bind 0.0.0.0, en français), pré-génération (Chunky : en français, reprise au redémarrage) ;
+  • plugin/src/main/resources : les réglages livrés (dont loupgarou.yml) sont du YAML valide ;
   • docs/DEPLOIEMENT-JELASTIC.md : cite la même image et le même port vocal.
 """
 from __future__ import annotations
@@ -408,6 +409,33 @@ def main() -> int:
         res = subprocess.run([bash, "-n", str(sh)], capture_output=True, text=True)
         r.check(res.returncode == 0, f"pack : syntaxe bash valide {sh.name}",
                 f"pack : erreur de syntaxe dans {sh.name} : {res.stderr.strip()}")
+
+    # ── réglages livrés par le plugin (plugins/LEQG/*.yml, suivis par ConfigUpdates) ──
+    res = ROOT / "plugin" / "src" / "main" / "resources"
+    livres = ("chat.yml", "config.yml", "loupgarou.yml", "minijeux.yml", "survie.yml", "voix.yml")
+    for name in livres if res.is_dir() else ():  # (copie partielle du dépôt dans les tests : rien à vérifier)
+        f = res / name
+        if not r.check(f.exists(), f"plugin : {name} livré", f"plugin : {name} manquant dans les ressources"):
+            continue
+        try:
+            import yaml  # type: ignore
+            try:
+                data = yaml.safe_load(f.read_text(encoding="utf-8"))
+                r.check(isinstance(data, dict), f"plugin : YAML valide {name}", f"plugin : {name} n'est pas une liste de réglages")
+            except yaml.YAMLError as e:
+                r.error(f"plugin : YAML invalide {name} : {e}")
+                continue
+            if name == "loupgarou.yml" and isinstance(data, dict):
+                comp = data.get("compositions") or {}
+                modes_ok = all(isinstance(comp.get(m), dict) and sorted(int(k) for k in comp[m]) == list(range(4, 13))
+                               for m in ("simple", "normal", "max"))
+                r.check(modes_ok, "plugin : loupgarou.yml donne les compositions simple, normal et max de 4 à 12 joueurs",
+                        "plugin : loupgarou.yml doit donner les compositions simple, normal et max de 4 à 12 joueurs")
+                zone = (data.get("zone") or {}).get("rayon-par-defaut")
+                r.check(zone == 500, "plugin : zone du Loup-Garou de 500 blocs par défaut",
+                        f"plugin : loupgarou.yml zone.rayon-par-defaut doit valoir 500 (trouvé : {zone})")
+        except ImportError:
+            r.ok(f"plugin : PyYAML absent, syntaxe de {name} non vérifiée")
 
     # ── documentation ──
     if doc_path.exists():

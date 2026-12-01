@@ -18,6 +18,7 @@ import fr.leqg.core.command.CoreSubcommands;
 import fr.leqg.core.command.DiagSubcommands;
 import fr.leqg.core.espace.EspaceCommandes;
 import fr.leqg.core.espace.EspaceService;
+import fr.leqg.loupgarou.LoupGarouModule;
 import fr.leqg.minijeux.MiniJeuxModule;
 import fr.leqg.social.ChatModule;
 import fr.leqg.social.voice.VoiceModule;
@@ -45,7 +46,7 @@ import java.util.logging.Level;
 /**
  * Point d'entrée du plugin LEQG (édition « LEQG — Survie »).
  *
- * <p>Ordre d'activation des modules : survie → chat → voice → minijeux. Un module en erreur n'empêche pas les
+ * <p>Ordre d'activation des modules : survie → chat → voice → minijeux → loupgarou. Un module en erreur n'empêche pas les
  * autres. Le service des espaces (coffres de survie des mini-jeux, {@link EspaceService}) démarre avant eux, même en
  * mode sécurité : les affaires de survie reviennent toujours.</p>
  */
@@ -73,6 +74,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private ChatModule chatModule;
     private VoiceModule voiceModule;
     private MiniJeuxModule miniJeuxModule;
+    private LoupGarouModule loupGarouModule;
 
     private final List<Module> modules = new ArrayList<>();
     /** id du module -> true si activé sans erreur. */
@@ -118,10 +120,12 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         this.chatModule = new ChatModule(this);
         this.voiceModule = new VoiceModule(this);
         this.miniJeuxModule = new MiniJeuxModule(this);
+        this.loupGarouModule = new LoupGarouModule(this);
         modules.add(survieModule);
         modules.add(chatModule);
         modules.add(voiceModule);
-        modules.add(miniJeuxModule); // en dernier : il prend la main sur le tableau des joueurs aux mini-jeux
+        modules.add(miniJeuxModule); // il prend la main sur le tableau des joueurs aux mini-jeux
+        modules.add(loupGarouModule); // le Loup-Garou se pose sur la survie (après les autres)
 
         for (Module module : modules) {
             if (state.isLoadFailed()) {
@@ -368,6 +372,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public ChatModule chat() { return chatModule; }
     public VoiceModule voice() { return voiceModule; }
     public MiniJeuxModule miniJeux() { return miniJeuxModule; }
+    public LoupGarouModule loupGarou() { return loupGarouModule; }
 
     public boolean isModuleActive(String id) {
         return Boolean.TRUE.equals(moduleStatus.get(id));

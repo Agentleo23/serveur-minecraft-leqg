@@ -69,7 +69,7 @@ class CommandesNoyauTest {
 
     @Test
     void joueurSansPermissionOrienteVersSesCommandes() {
-        assertEquals(List.of("/hud", "/couleur", "/g", "/radio", "/minijeux"), AdminCommand.playerCommands(id -> true));
+        assertEquals(List.of("/hud", "/couleur", "/g", "/radio", "/minijeux", "/lg"), AdminCommand.playerCommands(id -> true));
         assertEquals(List.of(), AdminCommand.playerCommands(id -> false)); // mode sécurité : aucun module démarré
         Set<String> sansVocal = Set.of("survie", "chat");
         assertEquals(List.of("/hud", "/couleur", "/g"), AdminCommand.playerCommands(sansVocal::contains));

@@ -113,7 +113,7 @@ class SousCommandesDesModulesTest {
         // mode sécurité : aucun module démarré, aucune de leurs sous-commandes enregistrée
         List<String> all = AdminCommand.stoppedSubcommands(id -> false, Set.of("info", "diag"));
         assertEquals(new TreeSet<>(AdminCommand.MODULE_SUBCOMMANDS.keySet()).stream().toList(), all);
-        assertEquals(List.of("chat", "minijeux", "voix"), all);
+        assertEquals(List.of("chat", "lg", "minijeux", "voix"), all);
         // tout a démarré : rien d'indisponible
         assertEquals(List.of(), AdminCommand.stoppedSubcommands(id -> true, AdminCommand.MODULE_SUBCOMMANDS.keySet()));
         // seul le module vocal a échoué

@@ -30,6 +30,8 @@ public final class Habitant {
     private @Nullable UUID derniereProtection;
     private int mortJour;
     private @Nullable Cause causeMort;
+    /** Il a fait /lg quitter : sa survie redevient normale (mais il reste muet pour les vivants jusqu'à la fin). */
+    private boolean parti;
 
     public Habitant(UUID id, String nom) {
         this.id = id;
@@ -149,6 +151,14 @@ public final class Habitant {
         this.mortJour = jour;
     }
 
+    public boolean parti() {
+        return parti;
+    }
+
+    public void partir() {
+        this.parti = true;
+    }
+
     // ── disque ──
 
     Map<String, Object> versMap() {
@@ -170,6 +180,7 @@ public final class Habitant {
         if (derniereProtection != null) {
             m.put("derniere-protection", derniereProtection.toString());
         }
+        m.put("parti", parti);
         if (causeMort != null) {
             m.put("cause-mort", causeMort.name());
             m.put("mort-jour", mortJour);
@@ -194,6 +205,7 @@ public final class Habitant {
         h.derniereProtection = Lecture.uuid(m.get("derniere-protection"));
         h.causeMort = Lecture.enumeration(Cause.class, m.get("cause-mort"), null);
         h.mortJour = (int) Lecture.nombre(m.get("mort-jour"), 0);
+        h.parti = Lecture.bool(m.get("parti"), false);
         if (!h.vivant && h.causeMort == null) {
             h.causeMort = Cause.ABANDON;
         }

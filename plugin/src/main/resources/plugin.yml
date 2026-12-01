@@ -20,3 +20,9 @@ permissions:
   leqg.moderation:
     description: 'Mute / unmute des joueurs, alertes du filtre de chat'
     default: op
+  leqg.loupgarou.jouer:
+    description: 'Loup-Garou : /lg, /maison, /entree (rejoindre et jouer une partie)'
+    default: true
+  leqg.loupgarou.organiser:
+    description: 'Loup-Garou : créer et lancer une partie, poser la mairie'
+    default: true
