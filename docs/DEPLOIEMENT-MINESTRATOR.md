@@ -560,6 +560,34 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.3.1 à la 2.4.0 (le Loup-Garou en temps réel, joué dans votre survie)
+
+Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas
+de nouveau plugin, rien à installer chez tes amis. Ta survie (le monde, les inventaires, les coffres de l'Ender, les
+effets, l'expérience) n'est pas touchée.
+
+Au démarrage (étape 4), la console doit écrire, entre autres :
+- `[LEQG] loupgarou.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.` (les réglages du
+  Loup-Garou, nouveaux) ;
+- `[LEQG] Module 'loupgarou' activé.` ;
+- `[LEQG] LEQG 2.4.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux, loupgarou.`
+
+Les autres fichiers de réglages (`config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml`) ne changent pas
+avec cette version. Puis `leqg diag` doit finir par **`Tout est en ordre ✔`** (avec, dans la partie du Loup-Garou,
+`✔ Loup-Garou : aucune partie` et `ℹ Pas encore de mairie : un joueur la pose avec /mairie avant la première
+partie` : ce n'est pas une erreur).
+
+Ce que tes amis voient : rien tant que personne ne lance de partie. Pour jouer (6 ou 7 joueurs, 1 h à 1 h 30) :
+chacun tape `/maison` **dans** sa maison puis `/entree` **devant sa porte**, quelqu'un pose la mairie avec `/mairie`,
+puis `/lg creer`, `/lg rejoindre` pour les autres et `/lg lancer`. Les règles : [guide du joueur](GUIDE-JOUEUR.md),
+§ 10, et `/lg regles` en jeu. Pour toi : [guide de l'admin](ADMIN.md), § 10 (ce qui est coupé pendant la partie,
+`/lg pause` et `/lg reprendre`, ce qui se passe après un redémarrage).
+
+> ⚠️ Pendant une partie, **le lit ne fait plus passer la nuit pour personne** (même ceux qui ne jouent pas), et le
+> talkie-walkie normal, `!`, `/g`, `/msg` et les groupes du vocal sont coupés pour les joueurs de la partie. Tout
+> revient à la fin de la partie. Si le serveur redémarre pendant une partie, elle attend : tape `/lg reprendre` quand
+> tout le monde est revenu.
+
 ### Passer de la 2.3.0 à la 2.3.1 (changer de skin en jeu, et la version du serveur dans la liste et dans Tab)
 
 1. Télécharge le nouveau pack (§ 4) et **SkinsRestorer 15.12.6** :

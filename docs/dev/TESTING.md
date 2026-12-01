@@ -1242,6 +1242,23 @@ partie abandonnée (message clair), fichier gardé (`partie.yml.illisible-<date>
 Piège : `server.pid` est le `timeout` qui lance java ; pour un vrai `kill -9`, tuer d'abord son enfant
 (`pkill -9 -P <pid>`), sinon java continue et le redémarrage échoue sur `session.lock`.
 
+**Mise à jour 2.3.1 → 2.4.0 rejouée** (01/12/2026), comme au § 14 du guide Minestrator : le pack 2.3.1 publié
+(`git show claude/peaceful-wright-kgx9pd:dist/leqg-server-pack.zip`) décompressé dans un dossier,
+`start-test-server.sh <dossier> … <copie du LEQG.jar 2.3.1> --prod`, un joueur « Ancien » (12 diamants, 9 niveaux,
+une émeraude dans le coffre de l'Ender, **vision de nuit infinie sans particules ni icône**) ; arrêt ; `leqg-pack.txt`
+du pack 2.4.0 (`scripts/build-pack.sh --skip-build --output …`) et démarrage avec son `LEQG.jar` : « loupgarou.yml
+absent : fichier par défaut (commenté) recréé dans plugins/LEQG/. », « Module 'loupgarou' activé. », « LEQG 2.4.0 prêt
+(édition Survie) — modules actifs : survie, chat, voice, minijeux, loupgarou. », aucun autre fichier de réglages
+remplacé (rien dans `anciens/`) ; `leqg diag` « Tout est en ordre ✔ » (ℹ « Pas encore de mairie … ») ; Ancien
+reconnecté : vision de nuit, niveaux, diamants et émeraude intacts ; puis LG1 52/52 sur ce serveur mis à jour.
+
+**Résultats de la 2.4.0 (L1 à L6, 01/12/2026)** : JUnit 596 ; LG1 52/52, LG2 18/18, LG3 40/40, LG4 47/47, LG5 19/19,
+LG6 47/47, LG7 60/60 ; B1-B12 135/137 en une série, les deux contrôles de B10 (« son coffre attend, intact » : le
+joueur expulsé par le mode sécurité ; puis sa survie retrouvée, `enchantSeed` tirée au sort) réussis en rejouant B10
+seul (6/6). La première série avait trouvé un vrai défaut : à la connexion, le nettoyage du Loup-Garou retirait **toute**
+vision de nuit sans particules (B6 à B11) ; réparé (marque `leqg:lg_vision`, seule la vision donnée par le jeu est
+retirée), puis B1-B12 rejoués.
+
 Pièges : en 26.3 la règle du temps s'appelle `advance_time` (plus `doDaylightCycle`) et l'heure se lit avec
 `time query minecraft:day` ; sans `advance_time`, se coucher ne fait jamais passer la nuit (les bancs la remettent le
 temps du test du sommeil) ; un `/time set` vers une heure plus tôt fait passer au jour suivant pour le jeu (rattrapage).
