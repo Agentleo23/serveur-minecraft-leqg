@@ -98,6 +98,8 @@ public final class LoupGarouModule implements Module {
     private Listener ecouteur;
     private BukkitTask tache;
     private long derniereEcriture;
+    /** L'heure du monde écrite la dernière fois dans partie.yml. */
+    private long mondeEcrit;
     private boolean enabled;
 
     public LoupGarouModule(LeqgPlugin plugin) {
@@ -296,6 +298,7 @@ public final class LoupGarouModule implements Module {
                 partie.marque(PAUSE, PAUSE_REDEMARRAGE);
                 ecrire();
             }
+            recalerHeure();
             plugin.getLogger().info("[loupgarou] Partie relue : " + etatCourt()
                     + (partie.lancee() ? " — en attente de /lg reprendre (organisateur ou admin)." : ""));
             Bukkit.getScheduler().runTask(plugin, () -> {
@@ -303,6 +306,26 @@ public final class LoupGarouModule implements Module {
                     remettreEnOrdre(p);
                 }
             });
+        }
+    }
+
+    /**
+     * Après un plantage, le monde repart de sa dernière sauvegarde : son heure peut avoir reculé de quelques minutes
+     * par rapport à ce que la partie avait vu. Sans rien faire, l'horloge du jeu prendrait ce recul pour un saut d'un
+     * jour en avant. On rend donc au monde l'heure qu'il avait avant l'arrêt (au plus deux jours d'écart).
+     */
+    private void recalerHeure() {
+        World w = monde();
+        if (w == null || partie == null || !partie.lancee()) {
+            return;
+        }
+        long maintenant = w.getFullTime();
+        long avant = partie.monde();
+        if (avant > maintenant && avant - maintenant <= 2 * Horloge.JOUR) {
+            w.setFullTime(avant);
+            plugin.getLogger().info("[loupgarou] L'heure du monde avait reculé au redémarrage (dernière sauvegarde du"
+                    + " monde) : remise à " + Horloge.heureDuJour(avant) + " comme avant l'arrêt (" + (avant - maintenant)
+                    + " ticks).");
         }
     }
 
@@ -314,6 +337,7 @@ public final class LoupGarouModule implements Module {
         try {
             store.ecrire(partie);
             derniereEcriture = System.currentTimeMillis();
+            mondeEcrit = partie.monde();
             if (erreurDisque != null && erreurDisque.startsWith("écriture")) {
                 erreurDisque = null;
             }
@@ -1200,7 +1224,7 @@ public final class LoupGarouModule implements Module {
                     garde.controleZone();
                 }
                 jeu.seconde();
-                if (change || System.currentTimeMillis() - derniereEcriture > 30_000) {
+                if (change || System.currentTimeMillis() - derniereEcriture > 30_000 || Math.abs(full - mondeEcrit) >= 1_200) {
                     ecrire();
                 }
                 return;
@@ -1232,7 +1256,9 @@ public final class LoupGarouModule implements Module {
                 }
                 radioDeNuit();
             }
-            if (change || System.currentTimeMillis() - derniereEcriture > 30_000) {
+            // l'heure du monde aussi va sur le disque (au plus 1 200 ticks d'écart) : après un plantage, le monde
+            // retrouve l'heure qu'il avait (recalerHeure)
+            if (change || System.currentTimeMillis() - derniereEcriture > 30_000 || Math.abs(full - mondeEcrit) >= 1_200) {
                 ecrire();
             }
         } catch (RuntimeException ex) {
