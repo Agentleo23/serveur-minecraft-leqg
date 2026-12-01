@@ -338,6 +338,11 @@ function terrain (x, z) {
         `execute in minecraft:the_nether run fill ${nx} ${ny} ${nz} ${nx + 1} ${ny + 2} ${nz} minecraft:nether_portal[axis=x]`);
       await sleep(3000); // en vrai, il marche ; ici on le pose devant (la zone n'existe pas dans le Nether)
       L.rcon(`execute in minecraft:the_nether run tp ${salva} ${nx + 1} ${ny} ${nz + 0.5}`);
+      // le bot doit « vivre » dans le portail (paquets de mouvement) : quelques petits sauts sur place
+      await sleep(1500);
+      for (let k = 0; k < 6 && L.serverDim(salva) !== 'minecraft:overworld'; k++) {
+        N.setControlState('jump', true); await sleep(400); N.setControlState('jump', false); await sleep(1200);
+      }
       revenu = await waitFor(() => L.serverDim(salva) === 'minecraft:overworld', 25000, 500);
       console.log('   retour : ' + L.serverPos(salva) + ' (mairie ' + mx + ' ' + mz + ')');
       await sleep(4000);
@@ -358,7 +363,6 @@ function terrain (x, z) {
     check(d3 <= r0, 'S9-3 un vivant posé à 160 blocs de la mairie (zone 100) est ramené dans la zone en moins de 3 s', `à ${d3.toFixed(0)} blocs ; ${bot(salva).actionBars.slice(-1).join('')}`);
     L.rcon(`tp ${salva} ${mx} ${L.serverPos(salva).y} ${mz}`);
     await G.chezSoi(salva);
-    void N;
   }
 
   // ── S7. Déconnexion avec un objet du jeu au curseur, puis fin pendant l'absence ──

@@ -59,6 +59,8 @@ const casques = (quand) => console.log('   casques ' + quand + ' : ' + NOMS.map(
       `effect give ${n} minecraft:speed infinite 0 true`);
   }
   L.rcon('give LgCam minecraft:spyglass 1'); // une vraie longue-vue, en plus de celle du jeu si elle est Voyante
+  // une petite chute en allant chez soi (selon le terrain) ne doit pas fausser la copie : vie et faim pleines
+  L.rcon('effect give @a minecraft:instant_health 1 10 true', 'effect give @a minecraft:saturation 1 10 true');
   await sleep(1500);
   L.rcon('save-all flush');
   await sleep(2500);
