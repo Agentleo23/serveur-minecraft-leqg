@@ -304,6 +304,14 @@ public final class DiagSubcommands {
         d.info("Java " + System.getProperty("java.version") + " — plugin LEQG " + plugin.getPluginMeta().getVersion()
                 + " (" + CoreSubcommands.EDITION + ")");
         d.info("Pack serveur : " + PackInfo.describe(plugin));
+        if (!fr.leqg.core.JarEnMemoire.charge()) {
+            d.warn("LEQG.jar n'a pas été lu en entier au démarrage (voir la console) : ne le remplace que serveur arrêté");
+        }
+        String nouveauJar = fr.leqg.core.JarEnMemoire.ligneDiag(fr.leqg.core.JarEnMemoire.surDisque(plugin.jarFile()),
+                plugin.getPluginMeta().getVersion());
+        if (nouveauJar != null) {
+            d.info(nouveauJar);
+        }
         double[] tps = Bukkit.getTPS();
         double tps1 = tps.length > 0 ? Math.min(20.0, tps[0]) : 20.0;
         double tps5 = tps.length > 1 ? Math.min(20.0, tps[1]) : tps1;

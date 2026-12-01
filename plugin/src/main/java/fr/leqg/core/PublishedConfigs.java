@@ -7,7 +7,7 @@ import java.util.Set;
  * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur déjà publiés : d'abord ceux d'AVANT
  * le suivi des mises à jour ({@link ConfigUpdates}), le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76,
  * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f), de la 2.0.1
- * (pack du commit 4112350), de la 2.1.0 (pack 309d2e9) et de la 2.2.0 (pack 57a5f75) pour les fichiers qu'une
+ * (pack du commit 4112350), de la 2.1.0 (pack 309d2e9), de la 2.2.0 (pack 57a5f75) et de la 2.4.0 (pack ac45ea8) pour les fichiers qu'une
  * version suivante a changés (indiqué en commentaire : le premier pack où apparaît chaque version).
  *
  * <p>Un fichier sans suivi identique, octet pour octet, à l'une de ces versions n'a jamais été modifié par l'admin :
@@ -35,7 +35,10 @@ final class PublishedConfigs {
                     "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed", // 30462ac
                     // 2.0.0 et 2.0.1 (la 2.1.0 ajoute le pack de ressources du talkie-walkie en 3D
                     // et la section « redemarrage » du redémarrage programmé)
-                    "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d" // aef9b1f (2.0.0), 4112350 (2.0.1)
+                    "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d", // aef9b1f (2.0.0), 4112350 (2.0.1)
+                    // 2.1.0 à 2.4.0 : redemarrage.fin: arret (la 2.4.1 passe à « redemarrage » : Minestrator relance tout
+                    // seul un serveur arrêté par le plugin)
+                    "6f4278d8d0c9f2096f82fc3d9f2c7ec419a07b9438c16f2b2a3d74d39b083554" // 309d2e9 (2.1.0) ... ac45ea8 (2.4.0)
             )),
             // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
             Map.entry("survie.yml", Set.of(

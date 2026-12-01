@@ -31,10 +31,11 @@ import java.util.logging.Level;
  * monde (chat, barre en haut de l'écran, titre des 10 dernières secondes, petit son, console), puis sauvegarde de
  * LEQG, départ des joueurs avec un message en français, sauvegarde du monde et arrêt du serveur.
  *
- * <p>Le serveur ne peut pas se relancer lui-même : c'est l'hébergeur qui le démarre. Minestrator ne relance pas un
- * serveur arrêté (bouton « Démarrer » du panneau) : par défaut ({@code redemarrage.fin: arret}) les annonces parlent
- * donc d'un <b>arrêt</b> ; avec {@code fin: redemarrage} (hébergeur qui relance tout seul, Docker « restart:
- * unless-stopped »), d'un redémarrage. La commande /restart de Spigot (spigot.yml, restart-script) n'est pas utilisée :
+ * <p>Le serveur ne peut pas se relancer lui-même : c'est l'hébergeur qui le démarre. Minestrator relance tout seul un
+ * serveur que le plugin arrête (il croit à un plantage ; un vrai arrêt passe par le bouton « Arrêter » du panneau) :
+ * par défaut ({@code redemarrage.fin: redemarrage}) les annonces parlent donc d'un <b>redémarrage</b> ; avec
+ * {@code fin: arret} (hébergeur qui ne relance pas tout seul), d'un arrêt. C'est aussi comme ça qu'une nouvelle
+ * version de LEQG posée serveur allumé ({@link fr.leqg.core.JarEnMemoire}) se met en place. La commande /restart de Spigot (spigot.yml, restart-script) n'est pas utilisée :
  * sans script de démarrage sur le serveur, elle ne fait que l'arrêter, et sur un hébergeur à panneau c'est le
  * panneau qui démarre le serveur.</p>
  *
@@ -110,7 +111,7 @@ public final class RestartCountdown implements Listener {
         return requestedBy;
     }
 
-    /** Ce que fera la fin du compte à rebours, d'après config.yml (« arret » par défaut). */
+    /** Ce que fera la fin du compte à rebours, d'après config.yml (« redemarrage » par défaut). */
     public End end() {
         return endOf(section());
     }
@@ -118,12 +119,12 @@ public final class RestartCountdown implements Listener {
     static End endOf(@Nullable ConfigurationSection cfg) {
         Object v = cfg == null ? null : cfg.get("fin");
         if (v instanceof String s) {
-            String t = s.strip().toLowerCase(Locale.ROOT).replace("é", "e");
-            if (t.equals("redemarrage") || t.equals("redemarrer") || t.equals("relance")) {
-                return End.REDEMARRAGE;
+            String t = s.strip().toLowerCase(Locale.ROOT).replace("é", "e").replace("ê", "e");
+            if (t.equals("arret") || t.equals("arreter") || t.equals("stop")) {
+                return End.ARRET;
             }
         }
-        return End.ARRET;
+        return End.REDEMARRAGE; // valeur absente ou inconnue : comme le fichier livré
     }
 
     /**
@@ -151,8 +152,11 @@ public final class RestartCountdown implements Listener {
                 + " du serveur dans " + RestartTime.format(totalSeconds) + (reason.isEmpty() ? "" : " (raison : " + reason + ")")
                 + (previous >= 0 ? " — remplace le précédent (il restait " + RestartTime.format(previous) + ")" : "") + ".");
         if (end == End.ARRET) {
-            plugin.getLogger().info("À la fin, le serveur s'arrêtera : relance-le ensuite avec le bouton « Démarrer » du"
-                    + " panneau (Minestrator ne le relance pas tout seul).");
+            plugin.getLogger().info("À la fin, le serveur s'arrêtera (redemarrage.fin: arret). Si ton hébergeur ne le"
+                    + " relance pas tout seul : bouton « Démarrer » du panneau.");
+        } else {
+            plugin.getLogger().info("À la fin, le serveur s'arrêtera et Minestrator le relancera tout seul (une nouvelle"
+                    + " version de LEQG posée d'ici là sera alors active).");
         }
         announce(previous >= 0 ? text("changement", DEF_CHANGEMENT) : text("annonce", DEF_ANNONCE), totalSeconds);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
@@ -302,11 +306,11 @@ public final class RestartCountdown implements Listener {
             }
             plugin.getLogger().info("Monde sauvegardé.");
             if (end == End.ARRET) {
-                plugin.getLogger().warning("Le serveur s'arrête. Pour le relancer : bouton « Démarrer » du panneau"
-                        + " (Minestrator ne le relance pas tout seul).");
+                plugin.getLogger().warning("Le serveur s'arrête (redemarrage.fin: arret dans config.yml). S'il ne"
+                        + " repart pas tout seul : bouton « Démarrer » du panneau.");
             } else {
-                plugin.getLogger().info("Le serveur s'arrête ; ton hébergeur doit le relancer tout seul"
-                        + " (redemarrage.fin: redemarrage dans config.yml).");
+                plugin.getLogger().info("Le serveur s'arrête pour redémarrer : Minestrator le relance tout seul dans"
+                        + " un instant (pour un vrai arrêt : bouton « Arrêter » du panneau).");
             }
             Bukkit.shutdown();
         }, 20L);
