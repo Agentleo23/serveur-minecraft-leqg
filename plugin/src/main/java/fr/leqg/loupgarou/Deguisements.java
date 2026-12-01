@@ -246,11 +246,32 @@ final class Deguisements {
 
     /** La vision de nuit des loups : sans particules ni icône (c'est sa signature) ; une vraie potion est gardée. */
     static void retirerVisionDuJeu(Player p) {
+        // seulement la vision que le jeu a donnée (marque sur le joueur) : jamais une vision de survie du joueur
+        if (!p.getPersistentDataContainer().has(CLE_VISION)) {
+            return;
+        }
+        p.getPersistentDataContainer().remove(CLE_VISION);
         PotionEffect e = p.getPotionEffect(PotionEffectType.NIGHT_VISION);
-        if (e != null && !e.hasParticles() && !e.hasIcon() && !e.isAmbient()) {
+        if (e != null && !e.hasParticles() && !e.hasIcon() && !e.isAmbient() && !e.isInfinite()
+                && e.getDuration() <= 24_000) {
             p.removePotionEffect(PotionEffectType.NIGHT_VISION);
         }
     }
+
+    /**
+     * La vision de nuit d'un loup (sans particules ni icône, jusqu'à {@code ticks}) : seulement s'il n'en a pas déjà
+     * une à lui, et marquée sur le joueur pour n'enlever qu'elle.
+     */
+    static void donnerVisionDuJeu(Player p, int ticks) {
+        PotionEffect e = p.getPotionEffect(PotionEffectType.NIGHT_VISION);
+        if (e != null && !p.getPersistentDataContainer().has(CLE_VISION)) {
+            return; // sa propre vision de nuit (potion, commande) : on n'y touche pas
+        }
+        p.getPersistentDataContainer().set(CLE_VISION, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, ticks, 0, false, false, false));
+    }
+
+    static final NamespacedKey CLE_VISION = Keys.of("lg_vision");
 
     static boolean aLeRepereCache(Player p) {
         AttributeInstance i = p.getAttribute(Attribute.WAYPOINT_TRANSMIT_RANGE);

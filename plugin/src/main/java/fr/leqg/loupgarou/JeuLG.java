@@ -1596,7 +1596,7 @@ final class JeuLG implements Listener {
             return;
         }
         long reste = hs.resolution() - h;
-        pl.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, (int) reste, 0, false, false, false));
+        Deguisements.donnerVisionDuJeu(pl, (int) reste);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
