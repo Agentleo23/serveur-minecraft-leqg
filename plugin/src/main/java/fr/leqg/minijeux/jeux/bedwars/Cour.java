@@ -86,7 +86,10 @@ final class Cour {
         lit(r, e);
         apparition(r, coul + "_concrete", style.bordure());
         forge(r);
-        etal(r, MARCHAND_U, 1, coul + "_wool", style.rayure2(), style.bois(), style.comptoirMarchand());
+        // l'auvent du marchand rayé de la couleur de l'équipe et d'une seconde couleur (blanc si c'est la même : le
+        // marchand de l'équipe Jaune du Festival)
+        String rayure2 = style.rayure2().equals(coul + "_wool") ? "white_wool" : style.rayure2();
+        etal(r, MARCHAND_U, 1, coul + "_wool", rayure2, style.bois(), style.comptoirMarchand());
         etal(r, INTENDANT_U, -1, "white_wool", "light_gray_wool", style.bois(), style.comptoirIntendant());
 
         // zones protégées : apparition, forge, marchand, intendant (jamais à moins de LIBRE blocs du lit)

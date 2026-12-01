@@ -121,7 +121,22 @@ public final class CarteFestival {
         // le chapiteau, derrière la cour, porte vers le lit
         Decor.tente(r, 0, Cour.DECOR_V - CHAPITEAU_LONGUEUR + 1, CHAPITEAU_LARGEUR, CHAPITEAU_LONGUEUR,
                 coul + "_wool", autre, coul);
-        // dedans, une lumière ; devant, deux bottes de foin et une enceinte de chaque côté
+        // dedans : un plancher, un tapis de l'équipe de l'entrée au fond, des bottes de foin, une lumière ; devant,
+        // deux bottes de foin et une enceinte de chaque côté
+        int fond = Cour.DECOR_V - CHAPITEAU_LONGUEUR + 2;
+        int demi = CHAPITEAU_LARGEUR / 2 - 1;
+        for (int v = fond; v <= Cour.DECOR_V; v++) {
+            for (int u = -demi; u <= demi; u++) {
+                if (v < Cour.DECOR_V || Math.abs(u) <= 2) {
+                    r.poser(u, 0, v, Math.abs(u) <= 1 ? coul + "_concrete" : "stripped_birch_wood[axis=y]");
+                }
+            }
+        }
+        for (int s : new int[]{-1, 1}) {
+            r.poser(demi * s, 1, fond, "hay_block[axis=y]");
+            r.poser((demi - 1) * s, 1, fond, "hay_block[axis={axeU}]");
+            r.poser(demi * s, 2, fond, "lantern");
+        }
         r.poser(0, 2, Cour.DECOR_V - 3, "light[level=13]");
         for (int s : new int[]{-1, 1}) {
             r.poser(7 * s, 1, Cour.DECOR_V, "hay_block[axis=y]");
@@ -356,7 +371,7 @@ public final class CarteFestival {
     /**
      * Le portique de projecteurs au-dessus de la scène : une poutre carrée en haut (des projecteurs y pendent), portée
      * par huit piliers (jamais sur une allée), et « LEQG » en grandes lettres lumineuses debout sur chacun des quatre
-     * côtés, lisible de toutes les bases.
+     * côtés, sur un panneau noir, lisible de toutes les bases.
      */
     private static void portique(Toile t, List<Centre.Allee> allees) {
         int s = CarteQG.SOL;
@@ -381,6 +396,17 @@ public final class CarteFestival {
                     for (int y = 2; y < POUTRE; y++) {
                         t.poser(x, s + y, z, y % 4 == 0 ? "polished_blackstone_bricks" : "polished_blackstone_brick_wall");
                     }
+                }
+                // derrière les lettres, un panneau sombre (un bloc vers l'intérieur) : les lettres s'allument sur du
+                // noir, comme un écran géant, et on ne voit jamais celles des autres côtés à l'envers au travers ; les
+                // quatre panneaux se rejoignent aux coins, une rangée de dalles les coiffe
+                int ix = x - n[0];
+                int iz = z - n[1];
+                if (Math.abs(k) <= h - 1) {
+                    for (int y = 1; y <= 9; y++) {
+                        t.poser(ix, s + POUTRE + y, iz, "black_concrete");
+                    }
+                    t.poser(ix, s + POUTRE + 10, iz, "polished_blackstone_brick_slab[type=bottom]");
                 }
                 // « LEQG » debout sur la poutre
                 int col = k + largeur / 2;
@@ -422,7 +448,7 @@ public final class CarteFestival {
             t.poser(0, y, 0, "iron_chain[axis=y]");
         }
         // les chaînes de la poutre vers le crochet de la boule : une croix de barreaux sous le haut du portique
-        for (int k = -PORTIQUE + 1; k <= PORTIQUE - 1; k++) {
+        for (int k = -PORTIQUE + 2; k <= PORTIQUE - 2; k++) {
             t.poser(k, s + POUTRE + 1, 0, "iron_chain[axis=x]");
             t.poser(0, s + POUTRE + 1, k, k == 0 ? "iron_chain[axis=y]" : "iron_chain[axis=z]");
         }

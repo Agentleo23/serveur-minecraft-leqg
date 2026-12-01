@@ -55,6 +55,9 @@ final class Decor {
         int demi = largeur / 2;
         int haut = demi + 1;
         int vPorte = v0 + longueur - 1;
+        // une grande tente (chapiteau) a une entrée plus large et plus haute
+        int porteDemi = largeur >= 9 ? 2 : 1;
+        int porteHaut = largeur >= 9 ? 3 : 2;
         for (int v = v0; v <= vPorte; v++) {
             String laine = Math.floorMod(vPorte - v, 2) == 0 ? laine1 : laine2; // l'entrée de la première couleur
             for (int y = 1; y <= haut; y++) {
@@ -62,9 +65,12 @@ final class Decor {
                 boolean bout = v == v0 || v == vPorte;
                 for (int u = -du; u <= du; u++) {
                     boolean toile = Math.abs(u) == du;
-                    boolean porte = v == vPorte && Math.abs(u) <= 1 && y <= 2;
-                    if (toile || (bout && !porte)) {
+                    boolean porte = v == vPorte && Math.abs(u) <= porteDemi && y <= porteHaut;
+                    if (toile && !bout) {
                         r.poser(u0 + u, y, v, laine);
+                    } else if (bout && !porte) {
+                        // les pignons rayés de haut en bas, comme la toile d'un chapiteau
+                        r.poser(u0 + u, y, v, Math.floorMod(u, 2) == 0 ? laine1 : laine2);
                     }
                 }
             }

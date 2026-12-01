@@ -313,6 +313,16 @@ class CartesBedWarsTest {
         for (Equipe e : Equipe.values()) {
             assertTrue(nf.getOrDefault(e.teinte() + "_wool", 0) > 30, "le chapiteau " + e);
         }
+        // « LEQG » allumé sur un panneau noir (quatre côtés de 27 × 9 blocs)
+        assertTrue(nf.getOrDefault("black_concrete", 0) >= 4 * 27 * 9, "le panneau derrière « LEQG »");
+        // le kiosque du camping : un plafond plein au-dessus de tout son plancher (pas de jour entre les marches)
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) {
+                if (Math.hypot(x + 0.5, z + 0.5) <= CarteCamping.KIOSQUE - 1) {
+                    assertNotNull(camping.toile().etat(x, SOL + 6, z), "plafond du kiosque en " + x + ", " + z);
+                }
+            }
+        }
         // une carte différente à chaque graine (les îles), la même pour une même graine
         assertEquals(compter(CarteBedWars.CAMPING.dessiner(3, 77).toile()), compter(CarteBedWars.CAMPING.dessiner(3, 77).toile()));
         assertNotEquals(compter(CarteBedWars.CAMPING.dessiner(3, 77).toile()), compter(CarteBedWars.CAMPING.dessiner(3, 78).toile()));

@@ -215,7 +215,7 @@ public final class CarteCamping {
             }
         }
         // la petite tente du pêcheur, à l'arrière, et sa canne à pêche plantée (une barrière et un fil)
-        Decor.tente(r, 0, -5, 5, 2, "green_wool", "lime_wool", "lime");
+        Decor.tente(r, 0, -5, 5, 3, "green_wool", "white_wool", "lime");
         r.poser(3, 1, -3, "spruce_fence");
         r.poser(3, 2, -3, "spruce_fence");
         r.poser(3, 3, -3, "lantern");
@@ -339,7 +339,8 @@ public final class CarteCamping {
 
     /**
      * Le kiosque du camping : un plancher rond en sapin cerclé de rondins, huit poteaux (jamais sur une allée) et un
-     * grand toit en cône de planches sombres, une lanterne au sommet et un lustre de lanternes dessous.
+     * toit en cône (bardeaux de sapin en escalier, huit arêtes de chêne noir), une lanterne au sommet, un plafond plat
+     * et des lanternes pendues dessous.
      */
     static void kiosque(Toile t, List<Centre.Allee> allees) {
         int s = CarteQG.SOL;
@@ -350,11 +351,20 @@ public final class CarteCamping {
                 if (d <= KIOSQUE) {
                     t.poser(x, s, z, d > KIOSQUE - 1 ? "stripped_spruce_log[axis=y]" : "spruce_planks");
                 }
-                // le toit en cône, débordant d'un bloc ; des planches sombres, le bord en dalles
-                double dt = d;
-                if (dt <= KIOSQUE + 1) {
-                    int y = 6 + (int) Math.floor((KIOSQUE + 1 - dt) * 0.75);
-                    t.poser(x, s + y, z, dt > KIOSQUE ? "dark_oak_slab[type=bottom]" : "dark_oak_planks");
+                // le toit en cône, débordant d'un bloc : des bardeaux de sapin, huit arêtes de chêne noir, chaque
+                // marche du cône en escalier (il monte vers la pointe), le bord en dalles
+                if (d <= KIOSQUE + 1) {
+                    t.poser(x, s + hauteurToit(d), z, d > KIOSQUE ? "dark_oak_slab[type=bottom]" : toit(x, z));
+                }
+            }
+        }
+        // dessous, un plafond plat de planches à six blocs du plancher : rien ne laisse passer le jour entre les
+        // marches du cône
+        for (int x = -m; x <= m; x++) {
+            for (int z = -m; z <= m; z++) {
+                double d = Math.hypot(x + 0.5, z + 0.5);
+                if (d <= KIOSQUE && hauteurToit(d) > 6) {
+                    t.poser(x, s + 6, z, "spruce_planks");
                 }
             }
         }
@@ -374,20 +384,41 @@ public final class CarteCamping {
                 t.poser(x, s + y, z, "stripped_spruce_log[axis=y]");
             }
         }
-        // le lustre : une chaîne et une lanterne sous la pointe, des lanternes autour
-        int sommet = 6 + (int) Math.floor((KIOSQUE + 1 - 0.7) * 0.75);
-        for (int y = 7; y < sommet; y++) {
-            t.poser(0, s + y, 0, "iron_chain[axis=y]");
+        // le lustre : une lanterne au milieu du plafond, quatre autour ; une lanterne au sommet du toit
+        t.poser(0, s + hauteurToit(0.7) + 1, 0, "lantern");
+        for (int[] d : new int[][]{{0, 0}, {3, 0}, {-4, 0}, {0, 3}, {0, -4}}) {
+            t.poser(d[0], s + 5, d[1], "lantern[hanging=true]");
         }
-        t.poser(0, s + 6, 0, "lantern[hanging=true]");
-        t.poser(0, s + sommet + 1, 0, "lantern");
-        for (int[] d : new int[][]{{3, 0}, {-4, 0}, {0, 3}, {0, -4}}) {
-            int x = d[0];
-            int z = d[1];
-            int y = 6 + (int) Math.floor((KIOSQUE + 1 - Math.hypot(x + 0.5, z + 0.5)) * 0.75) - 1;
-            t.poser(x, s + y, z, "iron_chain[axis=y]");
-            t.poser(x, s + y - 1, z, "lantern[hanging=true]");
+    }
+
+    /** La hauteur du toit du kiosque (au-dessus du sol) à cette distance de son axe. */
+    static int hauteurToit(double d) {
+        return 6 + (int) Math.floor((KIOSQUE + 1 - d) * 0.6);
+    }
+
+    /**
+     * Le bloc du toit du kiosque en (x, z) (hors du bord) : une planche, ou un escalier qui monte vers la pointe quand le
+     * voisin du côté du bord est plus bas ; en chêne noir sur les huit arêtes, en sapin entre elles.
+     */
+    static String toit(int x, int z) {
+        double cx = x + 0.5;
+        double cz = z + 0.5;
+        double d = Math.hypot(cx, cz);
+        double a = Math.atan2(cz, cx);
+        double a0 = Math.round(a / (Math.PI / 4)) * (Math.PI / 4);
+        String bois = d * Math.abs(Math.sin(a - a0)) <= 0.5 ? "dark_oak" : "spruce";
+        if (d < 1.5) {
+            return bois + "_planks"; // la pointe
         }
+        // le voisin vers le bord, sur l'axe le plus proche de la pente
+        int ox = Math.abs(cx) >= Math.abs(cz) ? (cx > 0 ? 1 : -1) : 0;
+        int oz = ox == 0 ? (cz > 0 ? 1 : -1) : 0;
+        double dn = Math.hypot(cx + ox, cz + oz);
+        if (dn <= KIOSQUE && hauteurToit(dn) >= hauteurToit(d)) {
+            return bois + "_planks";
+        }
+        String face = ox == 1 ? "west" : ox == -1 ? "east" : oz == 1 ? "north" : "south";
+        return bois + "_stairs[facing=" + face + ",half=bottom,shape=straight]";
     }
 
     /** L'étang : de l'eau calme cerclée d'herbe, des nénuphars, et un petit ponton de planches. */
@@ -478,12 +509,12 @@ public final class CarteCamping {
         }
         t.poser(cx, s + 15, cz, "spruce_slab[type=bottom]");
         t.poser(cx, s + 13, cz, "lantern[hanging=true]");
-        // une croix de contreventement entre les pieds
-        for (int y = 2; y <= 6; y += 4) {
-            t.poser(cx, s + y, cz - 2, "spruce_fence");
-            t.poser(cx, s + y, cz + 2, "spruce_fence");
-            t.poser(cx - 2, s + y, cz, "spruce_fence");
-            t.poser(cx + 2, s + y, cz, "spruce_fence");
+        // des traverses entre les pieds, à mi-hauteur : une barrière tendue d'un pied à l'autre sur chaque côté
+        for (int k = -1; k <= 1; k++) {
+            t.poser(cx + k, s + 4, cz - 2, "spruce_fence");
+            t.poser(cx + k, s + 4, cz + 2, "spruce_fence");
+            t.poser(cx - 2, s + 4, cz + k, "spruce_fence");
+            t.poser(cx + 2, s + 4, cz + k, "spruce_fence");
         }
     }
 }
