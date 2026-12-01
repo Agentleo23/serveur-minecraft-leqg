@@ -898,6 +898,31 @@ public final class Passage {
         return n;
     }
 
+    /**
+     * Ramène en survie, tout de suite, ceux de ces joueurs qui sont aux mini-jeux (maintenance : seuls les partants
+     * rentrent, les admins qui restent ne sont pas touchés). Même règle que {@link #toutRamener} : un retour qui échoue
+     * garde son marqueur et sera rendu à la prochaine connexion.
+     */
+    public int ramener(java.util.Collection<? extends Player> joueurs, String pourquoi) {
+        int n = 0;
+        for (Player p : new ArrayList<>(joueurs)) {
+            try {
+                oublier(p.getUniqueId()); // un départ vers les mini-jeux en préparation est annulé
+                if (!p.isOnline() || Marqueurs.session(p) == null || Marqueurs.quarantaine(p)) {
+                    continue;
+                }
+                Espaces.finTransfert(p.getUniqueId());
+                if (revenir(p, EspaceChangeEvent.Cause.RETOUR, true)) {
+                    n++;
+                }
+            } catch (Throwable t) {
+                plugin.getLogger().log(Level.WARNING, "Retour de " + p.getName() + " (" + pourquoi
+                        + ") impossible : il sera rendu à sa prochaine connexion", t);
+            }
+        }
+        return n;
+    }
+
     /** Dernière étape franchie (diagnostic). */
     static @Nullable PassageHooks.Etape derniereEtape() {
         return last;

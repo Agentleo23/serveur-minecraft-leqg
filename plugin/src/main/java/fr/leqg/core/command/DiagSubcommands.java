@@ -348,6 +348,10 @@ public final class DiagSubcommands {
         d.info("Allumé depuis " + (uptimeMin / 60) + " h " + (uptimeMin % 60) + " min — joueurs en ligne : "
                 + Bukkit.getOnlinePlayers().size() + "/" + Bukkit.getMaxPlayers());
 
+        if (plugin.moderation() != null) {
+            plugin.moderation().diagnose(d);
+        }
+
         Plugin voice = Bukkit.getPluginManager().getPlugin("voicechat");
         if (voice == null) {
             d.error("Plugin Simple Voice Chat (voicechat) ABSENT : pas de vocal ni de radio");

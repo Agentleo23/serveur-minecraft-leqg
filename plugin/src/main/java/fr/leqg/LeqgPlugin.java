@@ -18,6 +18,7 @@ import fr.leqg.core.command.CoreSubcommands;
 import fr.leqg.core.command.DiagSubcommands;
 import fr.leqg.core.espace.EspaceCommandes;
 import fr.leqg.core.espace.EspaceService;
+import fr.leqg.core.moderation.Moderation;
 import fr.leqg.loupgarou.LoupGarouModule;
 import fr.leqg.minijeux.MiniJeuxModule;
 import fr.leqg.social.ChatModule;
@@ -66,6 +67,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private AdminMenus adminMenus;
     private VersionServeur versionServeur;
     private EspaceService espaces;
+    private Moderation moderation;
     /** Sauvegarde automatique de data.yml et sa période (s), replanifiée par /leqg reload. */
     private BukkitTask autosaveTask;
     private long autosaveSeconds;
@@ -111,6 +113,10 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         getServer().getPluginManager().registerEvents(adminMenus, this);
         this.versionServeur = new VersionServeur(() -> getPluginMeta().getVersion(), Bukkit::getMinecraftVersion);
         getServer().getPluginManager().registerEvents(versionServeur, this);
+
+        // maintenance, bans et écrans de déconnexion : avant les modules et même en mode sécurité (fichiers à part)
+        this.moderation = new Moderation(this);
+        moderation.enable();
 
         // les coffres de survie des mini-jeux : avant les modules et même en mode sécurité
         this.espaces = new EspaceService(this);
@@ -172,6 +178,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         if (countdown != null) {
             countdown.shutdown();
         }
+        if (moderation != null) {
+            moderation.disable();
+        }
         if (Bukkit.isStopping()) {
             sayGoodbye(); // seulement à l'arrêt du serveur (jamais au rechargement ni quand un module rate son démarrage)
         }
@@ -231,7 +240,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private void sayGoodbye() {
         net.kyori.adventure.text.Component message;
         try {
-            message = Msg.mm(stopMessage(getConfig()));
+            // dans le cadre commun des écrans du QG (moderation.yml), le texte restant celui de config.yml
+            message = moderation != null ? moderation.cadre(stopMessage(getConfig())) : Msg.mm(stopMessage(getConfig()));
         } catch (RuntimeException e) {
             message = Msg.mm(DEFAULT_STOP_MESSAGE);
         }
@@ -285,6 +295,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         reloadConfig();
         scheduleAutosave();
         msg.reload();
+        if (moderation != null) {
+            moderation.reload();
+        }
         for (Module module : modules) {
             if (!Boolean.TRUE.equals(moduleStatus.get(module.id()))) {
                 continue;
@@ -340,7 +353,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         Player p = event.getPlayer();
         if (state.isLoadFailed()) {
             if (!p.isOp()) {
-                p.kick(Msg.mm("<gold>LEQG est en maintenance</gold><newline><gray>La sauvegarde du serveur doit être"
+                p.kick(moderation != null ? moderation.ecran("reparation", Map.of())
+                        : Msg.mm("<gold>LEQG est en maintenance</gold><newline><gray>La sauvegarde du serveur doit être"
                         + " réparée par l'admin. Reviens un peu plus tard !"));
                 return;
             }
@@ -366,6 +380,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public AdminCommand adminCommand() { return adminCommand; }
     public RestartCountdown countdown() { return countdown; }
     public EspaceService espaces() { return espaces; }
+    /** Maintenance, sanctions et écrans de déconnexion (null avant le démarrage). */
+    public Moderation moderation() { return moderation; }
 
     /** Le calque d'un jeu posé sur la survie (Loup-Garou) : lu par le chat et le vocal, jamais null. */
     public fr.leqg.social.CalqueJeu calqueJeu() { return calqueJeu; }

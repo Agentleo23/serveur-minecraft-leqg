@@ -1411,6 +1411,25 @@ public final class LoupGarouModule implements Module {
     }
 
     /**
+     * Maintenance du serveur (/maintenance) : une partie lancée et pas déjà en pause est mise en pause, comme avec
+     * /lg pause (reprise ensuite par /lg reprendre). @return true si la partie vient d'être mise en pause
+     */
+    public boolean pausePourMaintenance() {
+        if (partie == null || !partie.lancee() || partie.pause()) {
+            return false;
+        }
+        partie.pause(true);
+        partie.marque(PAUSE, PAUSE_MANUELLE);
+        partie.marque(PAUSE_JOUR, String.valueOf(Math.max(1, partie.jour())));
+        ecrire();
+        jeu.pause();
+        plugin.getLogger().info("[loupgarou] Partie mise en pause pour la maintenance du serveur.");
+        aux("<gold>⏸ La partie est en pause</gold> <gray>: le serveur passe en maintenance. L'organisateur la relancera"
+                + " avec <white>/lg reprendre</white> au retour.");
+        return true;
+    }
+
+    /**
      * /lg reprendre. Après {@code /lg pause} : la partie reprend au prochain lever du soleil (le jour en cours est
      * abandonné). Après un redémarrage : les étapes manquées sont jouées dans l'ordre, avec les actions déjà faites.
      * L'organisateur ou un admin ; n'importe quel participant si l'organisateur n'est pas connecté.

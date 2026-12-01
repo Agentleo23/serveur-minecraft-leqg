@@ -69,6 +69,10 @@ final class MuteCommand extends LeqgCommand {
         String by = ChatModule.senderLabel(sender);
         plugin.mutes().mute(target.getUniqueId(), minutes, reason, by);
         module.onMuted(target, minutes, reason, by);
+        if (plugin.moderation() != null) { // l'historique des sanctions (/sanctions)
+            plugin.moderation().journal().noter(target.getUniqueId(), name, fr.leqg.core.moderation.Journal.Type.MUTE, by,
+                    reason, minutes > 0 ? System.currentTimeMillis() + minutes * 60_000L : 0, true);
+        }
 
         String duree = minutes <= 0 ? "jusqu’à nouvel ordre" : "pour " + Durations.formatMinutes(minutes);
         String line = "<yellow>🔇 <white><pseudo></white> est muet (chat et vocal) <duree>.</yellow><raison><gray><suite>";

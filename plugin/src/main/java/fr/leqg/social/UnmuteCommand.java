@@ -61,6 +61,10 @@ final class UnmuteCommand extends LeqgCommand {
         module.notifyModerators(sender, "<gray><par> → </gray><green>🔊 <white><pseudo></white> peut de nouveau parler.",
                 Msg.p("par", by), Msg.p("pseudo", name));
         plugin.getLogger().info("[Mute] " + by + " a rendu la parole à " + name + ".");
+        if (plugin.moderation() != null) { // l'historique des sanctions (/sanctions)
+            plugin.moderation().journal().noter(target.getUniqueId(), name, fr.leqg.core.moderation.Journal.Type.DEMUTE,
+                    by, "", 0, true);
+        }
     }
 
     @Override
