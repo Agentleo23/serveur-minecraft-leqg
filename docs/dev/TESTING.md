@@ -1056,7 +1056,8 @@ Les scénarios (le détail est en tête du fichier) :
   - son équipe ne casse ni le pied ni la tête du lit ;
   - le lit entouré de 8 laines, dont 2 posées dessus par un clic droit sur le lit ;
   - la TNT ennemie souffle la laine mais pas le lit, et rien n'est annoncé ;
-  - un lit couvert cassé « à travers » la laine, comme avec un client trafiqué ;
+  - un lit couvert cassé « à travers » la laine, comme avec un client trafiqué : refusé (« Ce lit est entièrement
+    couvert : casse d'abord un bloc autour. »), rien d'annoncé ;
   - l'ennemi creuse la laine puis casse le lit, annoncé une seule fois ;
   - le sol sous le lit ne se casse pas ;
   - élimination finale et victoire.
@@ -1070,7 +1071,8 @@ Les scénarios (le détail est en tête du fichier) :
   - deux parties en même temps, l'une au Camping, l'autre au Festival ;
   - puis Le QG pour la même paire : nouvelle arène, sans la laine de la partie d'avant ;
   - `carte: grande` dans `minijeux.yml` suivi de `leqg reload` ;
-  - l'admin qui lance avec une file vide.
+  - l'admin qui lance avec une file vide : refusé (« Personne n'attend dans la file de BedWars : rien à lancer. »),
+    aucune arène créée.
 - **X4, les déconnexions** :
   - un joueur expulsé pendant le dessin de la grande carte ;
   - un joueur qui se déconnecte en pleine partie avec du fer, puis revient ;
@@ -1079,6 +1081,8 @@ Les scénarios (le détail est en tête du fichier) :
 - **X5, `leqg reload` pendant une partie** :
   - réglages changés en pleine partie (réapparition, joueurs max, carte, lits détruits), puis un fichier illisible : la
     partie continue (forge, réapparition, lit cassé, victoire) ;
+  - la réponse au `leqg reload` du fichier illisible le dit tout de suite (« Configuration rechargée, mais un fichier
+    a un problème : », le fichier et la ligne fautive) ;
   - un reload pendant le dessin de la carte ;
   - aucune erreur dans la console.
 - **X6, `stop` en pleine partie du Festival** (laine, TNT, perle en vol), puis redémarrage : l'arène est fermée, la
@@ -1122,6 +1126,34 @@ Pièges du banc :
 - **X2** : 12 joueurs donnent **6 bases** au Festival, pas 8. Carte dessinée en 75 ms, arène créée en 39 ms, TPS 19,9
   puis 20,0. Un pic de 370 ms sur un tick au moment de la création. Le tas Java passe de 514 Mo avant à 557 Mo
   pendant, puis 499 Mo après.
+
+**Réparations, puis bilan (01/12/2026, Paper 26.3 build 264, plugin final, chaque banc sur un serveur neuf)** :
+- **Lit couvert** : `PartieBedWars.casser` refuse de casser un lit dont toutes les faces des deux moitiés touchent
+  une face pleine (`LitCouvert`, avec `BlockData.isFaceSturdy(face, FULL)` : laine, bois, verre… ; une dalle ou une
+  échelle laissent le lit visible). Il suffit de creuser un bloc pour pouvoir le casser. Un client trafiqué peut
+  encore viser le lit à travers un bloc quand une autre face est ouverte (comme dans Minecraft de base). JUnit
+  `LitCouvertTest`.
+- **File vide** : `leqg minijeux lancer <jeu>` refuse quand personne n'attend dans la file (le jeu d'essai, réservé
+  aux tests, se lance toujours vide : B12 en a besoin). JUnit `CadreDesJeuxTest.lancerSansPersonneDansLaFileRefuse`.
+- **Reload** : la réponse de `leqg reload` liste les fichiers en erreur (syntaxe YAML, illisible, pas en UTF-8).
+  JUnit `CommandesNoyauTest.reloadSignaleLesFichiersEnErreur`.
+- **Carte voulue par graine** : la carte du vote ou de l'admin n'est plus retenue par graine dans `BedWars` ; son
+  identifiant est passé au dessin (`TypeDeJeu.dessin(graine, joueurs, carte)`). Deux lancements avec la même graine
+  gardent chacun leur carte. JUnit `CartesBedWarsTest`.
+- **Pas changé** : 12 joueurs donnent 6 bases au Festival (6 équipes de deux, maintenant écrit dans `ADMIN.md`) ; une
+  partie commencée garde les réglages de son lancement après un `leqg reload` (écrit dans `ADMIN.md`) ; le pic d'un
+  tick à la création de la grande carte (à surveiller sur Minestrator).
+
+Le `LEQG.jar` 2.4.0 des deux mises à jour est celui du pack publié (`b36ccfa9…`, jar `9f965330…`).
+
+| Banc (jar final) | Résultat |
+|---|---|
+| JUnit | 626 |
+| `sceptique-241.js tout` (X1 à X6 à la suite) | 298/298 (X1 34, X2 113, X3 51, X4 11, X5 28, X6 21) |
+| `sceptique-241.js MAJ` (2.4.0 → 2.4.1, `minijeux.yml` modifié) | 28/28 |
+| `bedwars-banc.js tout` (W1-W5, 16 bots) | 157/157 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.4.0 → 2.4.1, `minijeux.yml` jamais modifié | « minijeux.yml mis à jour … (tu ne l'avais pas modifié) », ancienne version dans `anciens/`, fichier identique à celui de la 2.4.1, « LEQG 2.4.1 prêt », `leqg diag` sans erreur (seul avertissement : le TPS juste après le démarrage) |
 
 ## Le Build Battle (2.3.0)
 
