@@ -49,8 +49,8 @@ public final class JarEnMemoire {
     private static volatile @Nullable Bilan bilan;
     /** Empreinte SHA-256 du jar chargé (null si inconnue). */
     private static volatile @Nullable String empreinte;
-    /** Dernière lecture du jar sur le disque, gardée tant que sa taille et sa date ne changent pas. */
-    private static volatile @Nullable Lecture derniere;
+    /** Dernière lecture de chaque jar sur le disque (par chemin), gardée tant que sa taille et sa date ne changent pas. */
+    private static final Map<String, Lecture> lectures = new ConcurrentHashMap<>();
 
     private JarEnMemoire() {
     }
@@ -185,13 +185,14 @@ public final class JarEnMemoire {
             }
             BasicFileAttributes a = Files.readAttributes(jar.toPath(), BasicFileAttributes.class);
             Object cle = a.fileKey() == null ? "" : a.fileKey();
-            Lecture l = derniere;
+            String chemin = jar.getAbsolutePath();
+            Lecture l = lectures.get(chemin);
             if (l != null && l.taille == a.size() && l.date == a.lastModifiedTime().toMillis() && l.cle.equals(cle)) {
                 return l.resultat;
             }
             byte[] contenu = Files.readAllBytes(jar.toPath());
             SurDisque r = comparer(contenu, empreinte);
-            derniere = new Lecture(a.size(), a.lastModifiedTime().toMillis(), cle, r);
+            lectures.put(chemin, new Lecture(a.size(), a.lastModifiedTime().toMillis(), cle, r));
             return r;
         } catch (IOException | RuntimeException e) {
             return new SurDisque(Etat.ILLISIBLE, null);
@@ -211,26 +212,39 @@ public final class JarEnMemoire {
 
     /**
      * Version écrite dans le plugin.yml d'un jar complet ; null si le jar est incomplet (pas de fin de zip : copie en
-     * cours), abîmé ou sans version.
+     * cours), abîmé (chaque fichier est décompressé et sa somme de contrôle vérifiée), sans version, ou sans la classe
+     * principale annoncée par son plugin.yml (ce ne serait pas un LEQG qui démarre).
      */
     static @Nullable String versionDans(byte[] jar) {
         if (!finDeZip(jar)) {
             return null;
         }
+        String pluginYml = null;
+        java.util.Set<String> noms = new java.util.HashSet<>();
         try (ZipInputStream z = new ZipInputStream(new ByteArrayInputStream(jar))) {
             ZipEntry e;
             while ((e = z.getNextEntry()) != null) {
+                noms.add(e.getName());
+                byte[] b = z.readAllBytes(); // ZipException si les données ou leur somme de contrôle sont abîmées
                 if (e.getName().equals("plugin.yml")) {
-                    String texte = new String(z.readAllBytes(), StandardCharsets.UTF_8);
-                    Matcher m = VERSION.matcher(texte);
-                    return m.find() ? m.group(1).strip() : null;
+                    pluginYml = new String(b, StandardCharsets.UTF_8);
                 }
             }
-            return null;
         } catch (IOException | RuntimeException e) {
             return null;
         }
+        if (pluginYml == null) {
+            return null;
+        }
+        Matcher main = MAIN.matcher(pluginYml);
+        if (main.find() && !noms.contains(main.group(1).strip().replace('.', '/') + ".class")) {
+            return null;
+        }
+        Matcher m = VERSION.matcher(pluginYml);
+        return m.find() ? m.group(1).strip() : null;
     }
+
+    private static final Pattern MAIN = Pattern.compile("(?m)^main:\\s*['\"]?([^'\"\\r\\n#]+?)['\"]?\\s*(#.*)?$");
 
     /** Le zip se termine par son répertoire central (signature PK\5\6 dans les 64 Ko de la fin). */
     static boolean finDeZip(byte[] b) {
@@ -247,16 +261,84 @@ public final class JarEnMemoire {
     public static @Nullable String ligneDiag(SurDisque d, String versionChargee) {
         return switch (d.etat()) {
             case PAREIL -> null;
-            case NOUVEAU -> d.version().equals(versionChargee)
-                    ? "Un autre LEQG.jar de la même version (" + d.version() + ") est posé : il sera actif au prochain"
-                    + " redémarrage — leqg redemarrer 15m mise à jour"
-                    : "Nouvelle version de LEQG posée (" + d.version() + ") : elle sera active au prochain redémarrage"
-                    + " — leqg redemarrer 15m mise à jour";
+            case NOUVEAU -> nouveau("LEQG.jar", d.version(), versionChargee, "elle sera active");
             case ILLISIBLE -> "LEQG.jar a été remplacé mais ne se lit pas encore (copie en cours ?) : refais leqg diag"
                     + " dans un instant ; s'il reste illisible, pose-le à nouveau avant de redémarrer.";
             case ABSENT -> "LEQG.jar n'est plus dans plugins/ : remets-le avant de redémarrer, sinon LEQG ne"
                     + " démarrera pas.";
         };
+    }
+
+    /**
+     * Ligne ℹ pour {@code plugins/update/LEQG.jar} (le dossier de mise à jour de Paper, mis en place au démarrage
+     * suivant à la place de {@code plugins/LEQG.jar}), null s'il n'y a rien à dire (pas de fichier, ou le même jar).
+     */
+    public static @Nullable String ligneDiagUpdate(SurDisque d, String versionChargee) {
+        return switch (d.etat()) {
+            case PAREIL, ABSENT -> null;
+            case NOUVEAU -> nouveau("plugins/update/LEQG.jar", d.version(), versionChargee,
+                    "Paper la mettra en place");
+            case ILLISIBLE -> "plugins/update/LEQG.jar ne se lit pas (copie en cours ?) : au prochain redémarrage, Paper"
+                    + " le mettrait à la place de LEQG.jar ; attends la fin de la copie, ou pose-le à nouveau.";
+        };
+    }
+
+    private static String nouveau(String ou, String version, String versionChargee, String quoi) {
+        int c = comparerVersions(version, versionChargee);
+        String suite = " au prochain redémarrage — leqg redemarrer 15m mise à jour";
+        String dans = ou.equals("LEQG.jar") ? "" : " dans " + ou.substring(0, ou.lastIndexOf('/') + 1);
+        if (c == 0) {
+            return "Un autre LEQG.jar de la même version (" + version + ") est posé" + dans + " : il sera actif" + suite;
+        }
+        if (c < 0) {
+            return "⚠ Version PLUS ANCIENNE de LEQG posée" + dans + " (" + version + ", celle qui tourne est la "
+                    + versionChargee + ") : " + quoi + suite + ". Si ce n'est pas voulu, repose la " + versionChargee + ".";
+        }
+        return "Nouvelle version de LEQG posée" + dans + " (" + version + ") : " + quoi + suite;
+    }
+
+    /**
+     * Compare deux versions « 2.4.1 », « 2.10.0 », « 2.4.1-test » nombre par nombre (le suffixe après « - » ne compte
+     * pas) : négatif si {@code a} est plus ancienne que {@code b}.
+     */
+    static int comparerVersions(String a, String b) {
+        String[] x = a.split("-", 2)[0].split("\\.");
+        String[] y = b.split("-", 2)[0].split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            long u = i < x.length ? nombre(x[i]) : 0;
+            long v = i < y.length ? nombre(y[i]) : 0;
+            if (u != v) {
+                return Long.compare(u, v);
+            }
+        }
+        return 0;
+    }
+
+    private static long nombre(String s) {
+        String chiffres = s.strip().replaceAll("\\D.*$", "");
+        try {
+            return chiffres.isEmpty() ? 0 : Long.parseLong(chiffres);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Ce qui rendrait un redémarrage dangereux, null si rien : {@code plugins/LEQG.jar} absent ou illisible (copie en
+     * cours, fichier abîmé), ou {@code plugins/update/LEQG.jar} illisible. Au démarrage suivant, LEQG ne démarrerait
+     * pas (plus de mini-jeux, de chat de proximité, de radio...) : le compte à rebours attend ou s'annule.
+     */
+    public static @Nullable String problemeAvantRedemarrage(SurDisque plugins, @Nullable SurDisque update) {
+        if (plugins.etat() == Etat.ABSENT) {
+            return "LEQG.jar n'est plus dans plugins/";
+        }
+        if (plugins.etat() == Etat.ILLISIBLE) {
+            return "LEQG.jar ne se lit pas (copie en cours ou fichier abîmé)";
+        }
+        if (update != null && update.etat() == Etat.ILLISIBLE) {
+            return "plugins/update/LEQG.jar ne se lit pas (copie en cours ou fichier abîmé)";
+        }
+        return null;
     }
 
     static String sha256(byte[] b) {
@@ -272,12 +354,12 @@ public final class JarEnMemoire {
         ressources = Map.of();
         bilan = null;
         empreinte = null;
-        derniere = null;
+        lectures.clear();
     }
 
     /** Pour les tests : l'empreinte du jar « chargé ». */
     static void empreinteChargee(@Nullable String sha) {
         empreinte = sha;
-        derniere = null;
+        lectures.clear();
     }
 }

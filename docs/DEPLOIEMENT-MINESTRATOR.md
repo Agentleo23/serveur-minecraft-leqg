@@ -555,7 +555,13 @@ que tes amis jouent**, elle démarre au prochain redémarrage.
    `ℹ Nouvelle version de LEQG posée (2.x.y) : elle sera active au prochain redémarrage — leqg redemarrer 15m mise à jour`.
    - « LEQG.jar a été remplacé mais ne se lit pas encore (copie en cours ?) » : l'envoi n'est pas fini ; refais
      `leqg diag` dans un instant (s'il reste illisible, renvoie le fichier) ;
-   - « LEQG.jar n'est plus dans plugins/ » : renvoie-le avant de redémarrer.
+   - « LEQG.jar n'est plus dans plugins/ » : renvoie-le avant de redémarrer ;
+   - « ⚠ Version PLUS ANCIENNE de LEQG posée » : tu t'es trompé de fichier ; renvoie le bon.
+
+   Pas de panique si tu lances le redémarrage trop tôt : à zéro, LEQG vérifie le fichier. S'il est encore en train
+   d'arriver (ou abîmé, ou absent), le redémarrage est **repoussé de 15 secondes** (tu es prévenu), et au bout de
+   2 minutes sans fichier correct il est **annulé** : tout le monde continue de jouer, renvoie le fichier puis relance
+   `leqg redemarrer`. Le serveur ne redémarre donc jamais sans LEQG.
 
    En jeu, quand tu te connectes, tu as le même rappel dans le chat tant que le redémarrage n'a pas eu lieu.
 4. Quand ça t'arrange : `leqg redemarrer 15m mise à jour` (ou 5 minutes, ou 1 heure…). À zéro, tout est sauvegardé,

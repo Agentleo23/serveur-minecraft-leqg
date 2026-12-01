@@ -10,7 +10,7 @@
 //   remplacer  : le fichier est supprimé puis un nouveau est créé (leqg diag pendant qu'il n'y a plus de fichier).
 //
 // Usage (le banc démarre et arrête lui-même le serveur ; aucun serveur ne doit tourner dans <dossier>) :
-//   python3 tools/dev/jar-autre-version.py plugin/target/LEQG-2.4.1.jar /tmp/nouveau.jar 2.4.1-test
+//   python3 tools/dev/jar-autre-version.py plugin/target/LEQG-2.4.1.jar /tmp/nouveau.jar 2.4.2-test
 //   LEQG_TEST_CACHE=<cache> PORT=25881 RCON=25981 node tools/dev/bot/maj-a-chaud.js <dossier> <avant.jar> <nouveau.jar> sur-place|remplacer
 // ANCIEN=1 : le jar « avant » est une version qui ne charge pas tout au démarrage (2.4.0) : les erreurs à l'arrêt sont
 // comptées et affichées (pour la doc) au lieu de faire échouer le banc ; tout le reste est vérifié pareil.

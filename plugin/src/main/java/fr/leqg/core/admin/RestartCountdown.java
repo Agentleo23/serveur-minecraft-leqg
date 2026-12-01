@@ -1,6 +1,7 @@
 package fr.leqg.core.admin;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.JarEnMemoire;
 import fr.leqg.core.Msg;
 import fr.leqg.core.TextUtil;
 import net.kyori.adventure.bossbar.BossBar;
@@ -20,6 +21,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,6 +88,8 @@ public final class RestartCountdown implements Listener {
     private String requestedBy = "";
     /** Annonces restantes (temps restant, de la plus lointaine à la plus proche). */
     private final List<Long> pending = new ArrayList<>();
+    /** Secondes déjà ajoutées à la fin parce que LEQG.jar ne se lisait pas (copie en cours ?). */
+    private long postponedSeconds;
     /** La fin a commencé (joueurs expulsés, arrêt dans un instant) : plus personne n'entre. */
     private volatile boolean finishing;
 
@@ -140,6 +144,7 @@ public final class RestartCountdown implements Listener {
         reason = reasonText == null ? "" : reasonText.strip();
         requestedBy = by == null ? "" : by;
         lastShown = -1;
+        postponedSeconds = 0;
         pending.clear();
         pending.addAll(RestartTime.schedule(totalSeconds, steps()));
 
@@ -202,7 +207,9 @@ public final class RestartCountdown implements Listener {
     private void tick() {
         long rem = remainingSeconds();
         if (rem <= 0) {
-            finish();
+            if (jarReady()) {
+                finish();
+            }
             return;
         }
         if (rem == lastShown) {
@@ -260,6 +267,70 @@ public final class RestartCountdown implements Listener {
     private Component reasonPart() {
         return reason.isEmpty() ? Component.empty()
                 : Component.text(" Raison : ", NamedTextColor.GRAY).append(Component.text(reason, NamedTextColor.WHITE));
+    }
+
+    /** Ce que fait la fin du compte à rebours selon l'état de LEQG.jar. */
+    enum JarCheck { FINIR, REPOUSSER, ANNULER }
+
+    /** Attente ajoutée à chaque fois que LEQG.jar ne se lit pas, et attente totale avant d'abandonner. */
+    static final long POSTPONE_SECONDS = 15;
+    static final long POSTPONE_MAX_SECONDS = 120;
+
+    /**
+     * Logique pure (testée) : LEQG.jar sain → on finit ; sinon on repousse de {@link #POSTPONE_SECONDS} (une copie en
+     * cours se termine), jusqu'à {@link #POSTPONE_MAX_SECONDS} en tout, puis on annule (redémarrer avec un LEQG.jar
+     * absent ou abîmé, ce serait un serveur sans LEQG : plus de mini-jeux, de chat de proximité ni de radio).
+     */
+    static JarCheck decideJar(@Nullable String problem, long alreadyPostponed) {
+        if (problem == null) {
+            return JarCheck.FINIR;
+        }
+        return alreadyPostponed + POSTPONE_SECONDS <= POSTPONE_MAX_SECONDS ? JarCheck.REPOUSSER : JarCheck.ANNULER;
+    }
+
+    /** Vérifie LEQG.jar (et plugins/update/LEQG.jar) juste avant la fin ; false si la fin est repoussée ou annulée. */
+    private boolean jarReady() {
+        String problem;
+        try {
+            File jar = plugin.jarFile();
+            File updateDir = Bukkit.getUpdateFolderFile();
+            File update = updateDir == null ? null : new File(updateDir, jar.getName());
+            problem = JarEnMemoire.problemeAvantRedemarrage(JarEnMemoire.surDisque(jar),
+                    update == null ? null : JarEnMemoire.surDisque(update));
+        } catch (Throwable t) {
+            problem = null; // on ne bloque jamais un redémarrage sur une vérification qui plante
+        }
+        JarCheck c = decideJar(problem, postponedSeconds);
+        if (c == JarCheck.FINIR) {
+            return true;
+        }
+        End end = end();
+        if (c == JarCheck.REPOUSSER) {
+            postponedSeconds += POSTPONE_SECONDS;
+            endMillis = System.currentTimeMillis() + POSTPONE_SECONDS * 1000;
+            totalSeconds = Math.max(totalSeconds, POSTPONE_SECONDS);
+            lastShown = -1;
+            String t = "⚠ " + problem + " : " + end.word().toLowerCase(Locale.ROOT) + " repoussé de "
+                    + RestartTime.format(POSTPONE_SECONDS) + " (sinon LEQG ne démarrerait pas). Attends la fin de la"
+                    + " copie, ou repose le fichier.";
+            plugin.getLogger().warning(t);
+            toAdmins("<gold><t>", t);
+            return false;
+        }
+        String t = "⚠ " + end.word() + " annulé : " + problem + " depuis " + RestartTime.format(postponedSeconds)
+                + ". Repose LEQG.jar (vérifie-le avec leqg diag), puis relance leqg redemarrer.";
+        plugin.getLogger().warning(t);
+        cancel("LEQG (LEQG.jar absent ou illisible)");
+        toAdmins("<red><t>", t);
+        return false;
+    }
+
+    private void toAdmins(String template, String t) {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.hasPermission("leqg.admin")) {
+                plugin.msg().send(p, template, Msg.p("t", t));
+            }
+        }
     }
 
     /**

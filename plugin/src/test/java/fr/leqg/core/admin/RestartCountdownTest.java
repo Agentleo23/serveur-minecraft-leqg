@@ -92,4 +92,14 @@ class RestartCountdownTest {
         String relance = Msg.plain(Msg.mm(RestartSubcommand.endNote(RestartCountdown.End.REDEMARRAGE)));
         assertTrue(relance.contains("relance tout seul"), relance);
     }
+
+    @Test
+    void finRepousseeTantQueLeJarNeSeLitPasPuisAnnulee() {
+        assertEquals(RestartCountdown.JarCheck.FINIR, RestartCountdown.decideJar(null, 0));
+        assertEquals(RestartCountdown.JarCheck.FINIR, RestartCountdown.decideJar(null, 999));
+        assertEquals(RestartCountdown.JarCheck.REPOUSSER, RestartCountdown.decideJar("LEQG.jar ne se lit pas", 0));
+        assertEquals(RestartCountdown.JarCheck.REPOUSSER, RestartCountdown.decideJar("x",
+                RestartCountdown.POSTPONE_MAX_SECONDS - RestartCountdown.POSTPONE_SECONDS));
+        assertEquals(RestartCountdown.JarCheck.ANNULER, RestartCountdown.decideJar("x", RestartCountdown.POSTPONE_MAX_SECONDS));
+    }
 }

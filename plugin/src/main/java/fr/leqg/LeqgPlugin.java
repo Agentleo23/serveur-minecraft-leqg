@@ -367,8 +367,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
                 if (!p.isOnline()) {
                     return;
                 }
-                String ligne = JarEnMemoire.ligneDiag(JarEnMemoire.surDisque(getFile()), getPluginMeta().getVersion());
-                if (ligne != null) {
+                for (String ligne : lignesNouveauJar()) {
                     msg.send(p, "<aqua>ℹ <white><t>", Msg.p("t", ligne));
                 }
             }, 60L);
@@ -428,6 +427,27 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     /** Le fichier LEQG.jar d'où ce plugin a été chargé (il a pu être remplacé depuis par une nouvelle version). */
     public File jarFile() {
         return getFile();
+    }
+
+    /**
+     * Ce que {@code leqg diag} et l'admin qui arrive doivent savoir d'un LEQG.jar posé serveur allumé (dans plugins/ ou
+     * dans plugins/update/) : nouvelle version, plus ancienne, illisible, absent. Liste vide s'il n'y a rien.
+     */
+    public List<String> lignesNouveauJar() {
+        List<String> l = new ArrayList<>();
+        String v = getPluginMeta().getVersion();
+        String ici = JarEnMemoire.ligneDiag(JarEnMemoire.surDisque(getFile()), v);
+        if (ici != null) {
+            l.add(ici);
+        }
+        File dossier = getServer().getUpdateFolderFile();
+        if (dossier != null) {
+            String up = JarEnMemoire.ligneDiagUpdate(JarEnMemoire.surDisque(new File(dossier, getFile().getName())), v);
+            if (up != null) {
+                l.add(up);
+            }
+        }
+        return l;
     }
 
     /** La version du serveur (MOTD, bas de la liste des joueurs). */

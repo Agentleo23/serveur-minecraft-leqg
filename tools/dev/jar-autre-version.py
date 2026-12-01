@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fabrique une « nouvelle version » de LEQG.jar pour le banc des mises à jour à chaud (tools/dev/bot/maj-a-chaud.js).
 
-Usage : jar-autre-version.py <LEQG.jar> <sortie.jar> <version>   (ex. 2.4.1-test)
+Usage : jar-autre-version.py <LEQG.jar> <sortie.jar> <version>   (ex. 2.4.2-test : un numéro PLUS GRAND que celui du jar d'origine, sinon leqg diag parle de « la même version »)
 
 Recopie le jar avec une autre version dans plugin.yml, en changeant l'ordre des fichiers et la compression : aucun
 fichier n'est plus au même endroit dans le jar, comme pour une vraie nouvelle version (le plugin en marche qui

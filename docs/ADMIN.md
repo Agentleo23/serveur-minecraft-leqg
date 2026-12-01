@@ -192,7 +192,11 @@ Pour une mise à jour ou un redémarrage, préviens tout le monde avec un compte
   … fichiers lus en … ms : LEQG.jar peut être remplacé serveur allumé ») ; il ne relit plus jamais le jar ensuite,
   ni pour `leqg reload`, ni à l'arrêt. Tant que le redémarrage n'a pas eu lieu, `leqg diag` affiche
   « ℹ Nouvelle version de LEQG posée (x.y.z) : elle sera active au prochain redémarrage » (et tu le lis aussi en
-  te connectant, si tu es op) ; « ne se lit pas encore (copie en cours ?) » veut dire que l'envoi n'est pas fini.
+  te connectant, si tu es op) ; « ne se lit pas encore (copie en cours ?) » veut dire que l'envoi n'est pas fini (ou que le fichier est abîmé :
+  chaque fichier du jar est vérifié), « Version PLUS ANCIENNE » que tu t'es trompé de fichier ; un jar posé dans
+  `plugins/update/` est signalé aussi. À la fin du compte à rebours, si `LEQG.jar` est absent ou illisible, le
+  redémarrage est repoussé de 15 secondes (admins et console prévenus), puis annulé au bout de 2 minutes : le serveur
+  ne redémarre jamais sans LEQG.
   **Seulement pour `LEQG.jar`** : les autres plugins se remplacent serveur arrêté. Pour passer d'une 2.4.0 (ou plus
   ancienne) à la 2.4.1, voir le guide d'installation, § 14 (dossier `plugins/update/` de Paper, ou serveur arrêté).
 - Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**.

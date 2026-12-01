@@ -36,7 +36,7 @@ class JarEnMemoireTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (ZipOutputStream z = new ZipOutputStream(out)) {
             z.putNextEntry(new ZipEntry("plugin.yml"));
-            z.write(("name: LEQG\nversion: '" + version + "'\nmain: fr.leqg.LeqgPlugin\n").getBytes(StandardCharsets.UTF_8));
+            z.write(("name: LEQG\nversion: '" + version + "'\nmain: fr.leqg.core.TextUtil\n").getBytes(StandardCharsets.UTF_8));
             z.putNextEntry(new ZipEntry("config.yml"));
             z.write(config.getBytes(StandardCharsets.UTF_8));
             z.putNextEntry(new ZipEntry("sons/"));
@@ -135,5 +135,83 @@ class JarEnMemoireTest {
         assertEquals("Un autre LEQG.jar de la même version (2.4.1) est posé : il sera actif au prochain redémarrage —"
                         + " leqg redemarrer 15m mise à jour",
                 JarEnMemoire.ligneDiag(new JarEnMemoire.SurDisque(JarEnMemoire.Etat.NOUVEAU, "2.4.1"), "2.4.1"));
+    }
+
+    @Test
+    void versionsComparees() {
+        assertTrue(JarEnMemoire.comparerVersions("2.4.0", "2.4.1") < 0);
+        assertTrue(JarEnMemoire.comparerVersions("2.10.0", "2.9.3") > 0);
+        assertEquals(0, JarEnMemoire.comparerVersions("2.4.1-test", "2.4.1"));
+        assertEquals(0, JarEnMemoire.comparerVersions("2.4", "2.4.0"));
+        assertTrue(JarEnMemoire.comparerVersions("2.5.0-SNAPSHOT", "2.4.9") > 0);
+        assertEquals(0, JarEnMemoire.comparerVersions("n'importe", "quoi"));
+    }
+
+    @Test
+    void ancienneVersionReposeeEstSignalee() {
+        String l = JarEnMemoire.ligneDiag(new JarEnMemoire.SurDisque(JarEnMemoire.Etat.NOUVEAU, "2.4.0"), "2.4.1");
+        assertTrue(l.startsWith("⚠ Version PLUS ANCIENNE de LEQG posée (2.4.0, celle qui tourne est la 2.4.1)"), l);
+        assertTrue(l.contains("repose la 2.4.1"), l);
+        assertFalse(l.contains("Nouvelle version"), l);
+    }
+
+    @Test
+    void dossierUpdateDePaper() {
+        assertNull(JarEnMemoire.ligneDiagUpdate(new JarEnMemoire.SurDisque(JarEnMemoire.Etat.ABSENT, null), "2.4.1"));
+        assertNull(JarEnMemoire.ligneDiagUpdate(new JarEnMemoire.SurDisque(JarEnMemoire.Etat.PAREIL, null), "2.4.1"));
+        assertEquals("Nouvelle version de LEQG posée dans plugins/update/ (2.4.2) : Paper la mettra en place au prochain"
+                        + " redémarrage — leqg redemarrer 15m mise à jour",
+                JarEnMemoire.ligneDiagUpdate(new JarEnMemoire.SurDisque(JarEnMemoire.Etat.NOUVEAU, "2.4.2"), "2.4.1"));
+        assertTrue(JarEnMemoire.ligneDiagUpdate(new JarEnMemoire.SurDisque(JarEnMemoire.Etat.ILLISIBLE, null), "2.4.1")
+                .startsWith("plugins/update/LEQG.jar ne se lit pas"));
+    }
+
+    @Test
+    void redemarrageDangereuxSiLeJarEstAbsentOuIllisible() {
+        var ok = new JarEnMemoire.SurDisque(JarEnMemoire.Etat.NOUVEAU, "2.4.2");
+        var pareil = new JarEnMemoire.SurDisque(JarEnMemoire.Etat.PAREIL, null);
+        var absent = new JarEnMemoire.SurDisque(JarEnMemoire.Etat.ABSENT, null);
+        var illisible = new JarEnMemoire.SurDisque(JarEnMemoire.Etat.ILLISIBLE, null);
+        assertNull(JarEnMemoire.problemeAvantRedemarrage(pareil, null));
+        assertNull(JarEnMemoire.problemeAvantRedemarrage(ok, absent));
+        assertNull(JarEnMemoire.problemeAvantRedemarrage(pareil, ok));
+        assertTrue(JarEnMemoire.problemeAvantRedemarrage(absent, null).contains("n'est plus dans plugins/"));
+        assertTrue(JarEnMemoire.problemeAvantRedemarrage(illisible, absent).contains("ne se lit pas"));
+        assertTrue(JarEnMemoire.problemeAvantRedemarrage(pareil, illisible).startsWith("plugins/update/LEQG.jar"));
+    }
+
+    @Test
+    void jarAbimeOuSansClassePrincipaleEstIllisible() throws Exception {
+        byte[] bon = jar("2.4.2", "a: 1\n".repeat(200));
+        assertEquals("2.4.2", JarEnMemoire.versionDans(bon));
+        // quelques octets abîmés au milieu (données compressées d'un fichier) : la fin du zip est intacte
+        byte[] abime = bon.clone();
+        for (int i = bon.length / 3; i < bon.length / 3 + 8; i++) {
+            abime[i] ^= 0x5A;
+        }
+        assertTrue(JarEnMemoire.finDeZip(abime));
+        assertNull(JarEnMemoire.versionDans(abime), "fichier abîmé : jamais « nouvelle version »");
+        // un zip correct sans la classe principale annoncée
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            z.putNextEntry(new ZipEntry("plugin.yml"));
+            z.write("name: LEQG\nversion: '2.4.2'\nmain: fr.leqg.LeqgPlugin\n".getBytes(StandardCharsets.UTF_8));
+        }
+        assertNull(JarEnMemoire.versionDans(out.toByteArray()));
+    }
+
+    @Test
+    void deuxJarsSurLeDisqueSansSeMelanger() throws Exception {
+        byte[] charge = jar("2.4.1", "a: 1\n");
+        JarEnMemoire.empreinteChargee(JarEnMemoire.sha256(charge));
+        File ici = dir.resolve("LEQG.jar").toFile();
+        Files.createDirectories(dir.resolve("update"));
+        File up = dir.resolve("update/LEQG.jar").toFile();
+        Files.write(ici.toPath(), charge);
+        Files.write(up.toPath(), jar("2.4.2", "a: 2\n"));
+        for (int i = 0; i < 2; i++) { // la deuxième fois, depuis le cache de chaque fichier
+            assertEquals(JarEnMemoire.Etat.PAREIL, JarEnMemoire.surDisque(ici).etat());
+            assertEquals("2.4.2", JarEnMemoire.surDisque(up).version());
+        }
     }
 }
