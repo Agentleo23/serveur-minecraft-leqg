@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **01/12/2026** (nuit, plus tard) — **Contre-vérification de la 2.4.1 complète** sur `leqg30/integration` (rien de
+  publié). Fusion vérifiée branche par branche (code Java intact). Réparé : `maintenance 1h redemarrer` (commande
+  courte) faisait une maintenance immédiate avec « redemarrer » pour raison → passe à `leqg maintenance` ; « rester »
+  pendant un compte à rebours de maintenance n'annonce plus « annulée : on continue de jouer » ; `maintenance off`
+  prévient si un compte à rebours remettra la maintenance. Mise à jour 2.4.0 → 2.4.1 rejouée selon le guide § 14
+  (`plugins/update/` serveur allumé 38/38, arrêt classique 33/33, `maj-guide-241.js`) ; nouveaux bancs R1-R4 57/57 ;
+  tous les autres bancs au vert (tableau dans `docs/dev/TESTING.md`, « Contre-vérification de la 2.4.1 complète »).
+  **Reste** : publier (build-pack, commit du zip, push) et donner les liens ; faire confirmer au propriétaire
+  « Arrêter » (Minestrator relance) et le compte à rebours d'1 minute du menu.
 - **01/12/2026** (nuit) — Sur `leqg30/integration` (2.4.1, pas encore publiée) : **choix de la maintenance et de la
   fin du compte à rebours** (demande du propriétaire). `leqg maintenance` (et ⚒ Maintenance de `/admin`) : durée
   (15 min, 30 min, 1 h, 2 h, indéterminée) puis **Rester allumé / Redémarrer / Arrêter** (compte à rebours d'1 min) ;

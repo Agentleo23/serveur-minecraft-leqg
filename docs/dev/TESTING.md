@@ -1722,6 +1722,72 @@ une maintenance tient après chaque redémarrage tant que son heure de fin n'est
 Résultats (01/12/2026, Paper 26.3 build 264, serveur neuf `--prod`) : `maintenance-choix.js tout` 72/72 (voir le
 tableau de la fusion ci-dessus).
 
+## Contre-vérification de la 2.4.1 complète (avant publication)
+
+But : casser la fusion, le choix maintenance / redémarrer / arrêter, la survie à travers ces chemins, et la mise à
+jour 2.4.0 → 2.4.1 rejouée selon le guide § 14.
+
+- **Fusion** : pour chaque branche (`leqg27/bedwars`, `leqg28/maj-a-chaud`, `leqg29/moderation`), son diff fichier par
+  fichier se ré-applique à l'envers sur le commit de fusion (`git apply -R --check`) : tout le code Java est intact ;
+  seuls les fichiers en conflit (docs, `ConfigUpdatesTest`, `admin-menu.js`) diffèrent, relus à la main (tests des
+  deux branches gardés, textes du guide § 14 réécrits sans perte).
+- **Trouvé et réparé** :
+  - `maintenance 1h redemarrer` (la commande courte, celle de la console) lançait une maintenance **immédiate** avec
+    « redemarrer » pour raison, sans redémarrage : un choix (`rester`, `redemarrer`, `arreter`) juste après la durée
+    passe maintenant à `leqg maintenance` (appel direct de la sous-commande : `Bukkit.dispatchCommand` avec
+    l'expéditeur de la console de LEQG plantait par RCON) ; test `MaintenanceChoixTest` ;
+  - `leqg maintenance 10m rester` pendant un compte à rebours « … puis maintenance » annonçait « ✔ Maintenance du
+    serveur annulée : on continue de jouer ! » juste avant « ⚒ Le serveur passe en maintenance » : le compte à rebours
+    est maintenant retiré sans annonce (`RestartCountdown.remplacerSansAnnonce`) ;
+  - `maintenance off` pendant un compte à rebours qui finit en maintenance : l'admin est prévenu qu'elle reviendra à
+    la fin (« leqg redemarrer annuler » pour l'éviter).
+- **Nouveaux bancs** :
+  - `minijeux-banc.js … choix` (R1-R4, serveur avec MiniJeuxTest.jar et `jeux.essai.visible: true` ;
+    `JAR_NOUVEAU=<jar 2.4.2-test>` pour R4, qui laisse le serveur sur cette version) : R1 `leqg maintenance 30m
+    redemarrer 10s` avec un joueur en pleine partie, un au salon, un en survie (tous rendus puis partis avec l'écran,
+    arrêt, relancé : toujours en maintenance, refusé) ; R2 `leqg redemarrer 10s maintenance 5m` (serveur allumé, op
+    resté) ; R3 deux commandes de suite (la seconde remplace), `leqg reload` pendant le compte à rebours,
+    `maintenance off` (rappel), annulation (« … annulés »), `maintenance 1h redemarrer 30s`, `rester` pendant un compte
+    à rebours de maintenance ; R4 nouveau LEQG.jar posé serveur allumé puis `leqg maintenance 10m redemarrer 10s`
+    (nouvelle version au démarrage, toujours en maintenance). À chaque fois : copie NBT, relevé (inventaire, coffre
+    de l'Ender, XP, vie…) et progrès identiques au retour ;
+  - `maj-guide-241.js <dossier> <2.4.0.jar> <2.4.1.jar> <leqg-pack.txt 2.4.0> <leqg-pack.txt 2.4.1>
+    <MiniJeuxTest.jar> update|classique` (`PORT`, `RCON`, `LEQG_TEST_CACHE`) : un serveur 2.4.0 (jar du pack publié)
+    avec un monde, un admin op, un joueur en survie remplie et un au salon des mini-jeux ; `update` = `plugins/update/
+    LEQG.jar` serveur allumé + `leqg redemarrer 15m mise à jour` (la 2.4.0 annonce « Arrêt », raccourci à 20 s,
+    relancé comme Minestrator), `classique` = arrêt, remplacement, démarrage ; puis les quatre lignes de la console
+    du guide, `config.yml` et `minijeux.yml` remplacés (copies dans `anciens/`), `moderation.yml` créé, `survie.yml`,
+    `chat.yml`, `voix.yml`, `loupgarou.yml` identiques octet pour octet, `plugins/update/` vidé, `leqg diag`
+    « ✔ Maintenance : désactivée » et « Tout est en ordre ✔ » (hors le ⚠ « Crochets de test » de MiniJeuxTest),
+    survie identique pour les deux joueurs, puis `leqg maintenance 5m redemarrer 10s` : relancé en maintenance ;
+  - `moderation-lg.js` accepte `MAINT_CMD` (ex. `leqg redemarrer 5s maintenance 15m test`) : la partie de
+    Loup-Garou est aussi mise en pause quand la maintenance vient de la fin d'un compte à rebours.
+
+Résultats (01/12/2026, Paper 26.3 build 264, serveurs neufs `--prod`, quatre bancs en parallèle ; jar final =
+commit 74b73be, sauf mention) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit | 681/681 |
+| Tests Python · `check-config.py` | 124 OK (2 sautés) · 66 contrôles |
+| `maj-guide-241.js … update` (2.4.0 → 2.4.1 par `plugins/update/`, serveur allumé) | 38/38 |
+| `maj-guide-241.js … classique` | 33/33 (un premier passage : ⚠ TPS 17,8 dans `leqg diag`, machine surchargée par les bancs en parallèle) |
+| `minijeux-banc.js choix` (R1-R4, nouveau) | 57/57 |
+| `minijeux-banc.js maintenance` (Q1-Q4) | 36/36 |
+| `minijeux-banc.js tout` (B1-B12) | 137/137 (jar d'avant les réparations) |
+| `bedwars-banc.js tout` (W1-W5) | 157/157 |
+| `sceptique-241.js tout` (X1-X6) | 297/298 (jar d'avant les réparations ; l'échec : X3 « carte Le Festival » pas encore reçue par le bot au moment du contrôle, machine chargée) puis `X3` seul 51/51 |
+| `sceptique-241.js MAJ` | 28/28 (un premier passage chargé : même retard d'annonce) |
+| `maj-a-chaud.js … sur-place` · `remplacer` | 39/39 · 39/39 |
+| `maj-a-chaud.js` avec `ANCIEN=1` (LEQG.jar 2.4.0 remplacé serveur allumé) | 27/27 |
+| `maj-sceptique.js` (C1-C3) | 76/76 |
+| `moderation.js tout` (M1-M11) · `sceptique` (K1-K7) | 60/60 · 37/37 |
+| `moderation-lg.js` (M12) · avec `MAINT_CMD='leqg redemarrer 5s maintenance 15m …'` | 6/6 · 6/6 |
+| `maintenance-choix.js tout` (C1-C8) | 72/72 |
+| `admin-menu.js menu` · `redemarrage` | 81/81 · 20/20 |
+| `lg1-preparation.js` (LG1) | 52/52 |
+| `couleurs-repere.js` | 15/15 |
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
