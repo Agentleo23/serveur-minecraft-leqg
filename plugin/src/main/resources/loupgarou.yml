@@ -24,6 +24,11 @@ joueurs:
 # égalité (« le village est maudit »). 0 = pas de limite.
 jours-max: 8
 
+# Un vivant de la partie qui reste déconnecté ce nombre de jours Minecraft
+# (1 jour = 20 minutes) « quitte le village » : il compte comme mort, sa carte
+# est retournée, sans pouvoir à sa mort. 0 = on l'attend toujours.
+absence-jours: 1
+
 # ── Les lieux ──────────────────────────────────────────────────────────
 maisons:
   # La zone d'une maison : un cylindre autour du point de /maison.

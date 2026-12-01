@@ -18,8 +18,14 @@ import java.util.UUID;
  *   <li><b>radio</b> : l'émetteur tient un talkie-walkie allumé sur F → tous ceux qui ont une radio allumée
  *       sur F (règles de dimension / portée / groupes isolés, et « ignorer si proche » contre l'écho) ;</li>
  *   <li><b>écoute admin</b> : chaque admin en mode écoute qui doit entendre cet émetteur, s'il ne l'entend
- *       pas déjà normalement ni par la radio.</li>
+ *       pas déjà normalement ni par la radio ;</li>
+ *   <li><b>mort du Loup-Garou</b> ({@link PlayerVoiceState#ghost()}) : le paquet est annulé (les vivants ne
+ *       l'entendent plus) et renvoyé tel quel aux autres morts du jeu, où qu'ils soient, et à l'écoute admin
+ *       (§ 7.3 de LOUP-GAROU.md).</li>
  * </ol>
+ *
+ * <p>Un participant du jeu ({@link PlayerVoiceState#gameLocked()}) n'est jamais un admin en écoute : l'écoute lui
+ * est refusée (§ 7.6), et ce routeur ne lui relaie rien par ce chemin même si elle restait allumée.</p>
  *
  * <p>Règles « entend normalement » reproduites d'après le serveur SVC 2.6.27 (Server#processMicPacket) :
  * même groupe → oui ; émetteur dans un groupe non ouvert → seuls les membres l'entendent ; sinon
@@ -68,11 +74,17 @@ public final class VoiceRouter {
      * @param radioFrequency fréquence émise (0 = l'émetteur n'émet pas à la radio)
      * @param radioReceivers récepteurs de la radio (son traité « talkie-walkie »)
      * @param spyReceivers   admins en écoute qui reçoivent le son brut
+     * @param ghostReceivers autres morts du jeu qui reçoivent le son brut d'un mort (canal « au-delà »)
      */
-    public record Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers) {
+    public record Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers,
+                        List<UUID> ghostReceivers) {
 
-        public static final Route NONE = new Route(false, 0, List.of(), List.of());
-        public static final Route MUTED = new Route(true, 0, List.of(), List.of());
+        public static final Route NONE = new Route(false, 0, List.of(), List.of(), List.of());
+        public static final Route MUTED = new Route(true, 0, List.of(), List.of(), List.of());
+
+        public Route(boolean cancel, int radioFrequency, List<UUID> radioReceivers, List<UUID> spyReceivers) {
+            this(cancel, radioFrequency, radioReceivers, spyReceivers, List.of());
+        }
 
         public boolean isTransmitting() {
             return radioFrequency != 0;
@@ -101,6 +113,9 @@ public final class VoiceRouter {
         PlayerVoiceState s = snapshot.get(sender);
         if (s == null) {
             return Route.NONE; // joueur inconnu de l'instantané (vient d'arriver) : routage SVC normal seulement
+        }
+        if (s.ghost()) {
+            return ghostRoute(s, whispering, snapshot, links, spy, settings);
         }
 
         int frequency = 0;
@@ -160,8 +175,35 @@ public final class VoiceRouter {
         return out == null ? List.of() : List.copyOf(out);
     }
 
+    /** Un mort du jeu parle : personne ne l'entend en proximité, les autres morts et l'écoute le reçoivent. */
+    private static Route ghostRoute(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
+                                    SpyService spy, Settings settings) {
+        List<UUID> ghosts = null;
+        for (PlayerVoiceState r : snapshot.all()) {
+            if (r.id().equals(s.id()) || !r.ghost() || !links.canReceive(r.id())) {
+                continue;
+            }
+            if (ghosts == null) {
+                ghosts = new ArrayList<>(4);
+            }
+            ghosts.add(r.id());
+        }
+        List<UUID> spies = List.of();
+        if (settings.spyEnabled() && spy != null) {
+            spies = spyReceivers(s, whispering, snapshot, links, spy, settings, List.of(), true);
+        }
+        return new Route(true, 0, List.of(), spies, ghosts == null ? List.of() : List.copyOf(ghosts));
+    }
+
     private static List<UUID> spyReceivers(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
                                            SpyService spy, Settings settings, List<UUID> radioReceivers) {
+        return spyReceivers(s, whispering, snapshot, links, spy, settings, radioReceivers, false);
+    }
+
+    /** @param cancelled le paquet est annulé pour la proximité : l'admin ne l'entend pas « déjà » de près */
+    private static List<UUID> spyReceivers(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
+                                           SpyService spy, Settings settings, List<UUID> radioReceivers,
+                                           boolean cancelled) {
         List<UUID> admins = spy.spies();
         if (admins.isEmpty()) {
             return List.of();
@@ -172,10 +214,10 @@ public final class VoiceRouter {
                 continue;
             }
             PlayerVoiceState a = snapshot.get(admin);
-            if (a == null || !links.canReceive(admin)) {
-                continue; // admin hors ligne ou sans vocal
+            if (a == null || !links.canReceive(admin) || a.gameLocked()) {
+                continue; // admin hors ligne, sans vocal, ou qui joue au Loup-Garou (pas d'écoute pour lui)
             }
-            if (hearsNormally(s, a, whispering, links, settings)) {
+            if (!cancelled && hearsNormally(s, a, whispering, links, settings)) {
                 continue; // il l'entend déjà : ne pas doubler la voix
             }
             if (out == null) {

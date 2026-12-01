@@ -348,6 +348,9 @@ public final class AdminMenus implements Listener {
             m.set(10, Menu.button(Material.ENDER_PEARL, "<aqua>Aller vers " + n, "<gray>Tu es téléporté à côté de lui."),
                     (a, c) -> onTarget(a, id, true, x -> {
                         String refus = autreEspace(a, x, true);
+                        if (refus == null) {
+                            refus = refusJeu(a, x);
+                        }
                         if (refus != null) {
                             plugin.msg().send(a, refus, Msg.p("n", x.getName()));
                             return;
@@ -359,6 +362,9 @@ public final class AdminMenus implements Listener {
             m.set(11, Menu.button(Material.LEAD, "<aqua>Faire venir " + n, "<gray>Il est téléporté près de toi",
                     "<gray>(il en est prévenu)."), (a, c) -> onTarget(a, id, true, x -> {
                 String refus = autreEspace(a, x, false);
+                if (refus == null) {
+                    refus = refusJeu(a, x);
+                }
                 if (refus != null) {
                     plugin.msg().send(a, refus, Msg.p("n", x.getName()));
                     return;
@@ -980,6 +986,16 @@ public final class AdminMenus implements Listener {
      *
      * @param aller true pour « Aller vers », false pour « Faire venir »
      */
+    /** Loup-Garou (§ 7.6) : un admin qui joue ne se téléporte pas vers un participant, ni ne le fait venir. */
+    private @Nullable String refusJeu(Player admin, Player target) {
+        fr.leqg.social.CalqueJeu c = plugin.calqueJeu();
+        if (c.joue(admin.getUniqueId()) && c.joue(target.getUniqueId())) {
+            return "<red>🐺 Tu joues au Loup-Garou avec <white><n></white></red> <gray>: pas de téléportation entre joueurs"
+                    + " de la partie.";
+        }
+        return null;
+    }
+
     static @Nullable String autreEspace(Player admin, Player target, boolean aller) {
         Espace a = Espaces.of(admin);
         Espace t = Espaces.of(target);

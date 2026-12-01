@@ -62,6 +62,22 @@ final class ChatListener implements Listener {
         String original = PLAIN.serialize(event.message());
         ChatInput input = ChatInput.parse(original, s.proximity().globalPrefix(), s.proximity().enabled());
         boolean global = input.global();
+        ChatSnapshot.PlayerSnap me = module.snapshot().get(id);
+        if (me != null && me.meute() && original.startsWith(CalqueJeu.PREFIXE_MEUTE)
+                && original.length() > CalqueJeu.PREFIXE_MEUTE.length()) {
+            // Loup-Garou : « #message » d'un loup vivant ne va qu'à la meute (ni proximité, ni journal avant la fin)
+            event.setCancelled(true);
+            String texte = original.substring(CalqueJeu.PREFIXE_MEUTE.length());
+            module.runSync(() -> plugin.calqueJeu().ecrireMeute(sender, texte));
+            return;
+        }
+        if (global && me != null && me.joue()) {
+            // Loup-Garou (§ 7.4) : pas de message à tout le serveur pendant la partie
+            event.setCancelled(true);
+            String prefix = s.proximity().globalPrefix();
+            module.runSync(() -> module.refusJeu(sender, prefix.isEmpty() ? "message à tout le serveur" : "« " + prefix + " »"));
+            return;
+        }
 
         // 3) filtre d'insultes
         String filtered = module.applyFilter(id, name, input.text(), global ? "global" : "proche");
@@ -143,6 +159,30 @@ final class ChatListener implements Listener {
             event.setCancelled(true);
             module.tellMuted(p.getUniqueId());
             return;
+        }
+        // Loup-Garou (§ 7.4) : pas de message à distance pour un participant, ni vers lui
+        CalqueJeu calque = plugin.calqueJeu();
+        if (calque.joue(p.getUniqueId())) {
+            event.setCancelled(true);
+            module.refusJeu(p, "/" + pc.label());
+            return;
+        }
+        if (pc.type() == PrivateCommand.Type.DIRECT && pc.target() != null) {
+            Player cible = pc.target().startsWith("@") ? null : org.bukkit.Bukkit.getPlayerExact(pc.target());
+            boolean refus = cible != null && calque.joue(cible.getUniqueId());
+            if (pc.target().startsWith("@")) {
+                for (Player o : org.bukkit.Bukkit.getOnlinePlayers()) {
+                    if (calque.joue(o.getUniqueId())) {
+                        refus = true;
+                        break;
+                    }
+                }
+            }
+            if (refus) {
+                event.setCancelled(true);
+                module.refusMessageVivant(p, cible == null ? "Un joueur visé" : cible.getName());
+                return;
+            }
         }
         if (s.filter().privateMessages()) {
             String filtered = module.applyFilter(p.getUniqueId(), p.getName(), pc.message(), "/" + pc.label());

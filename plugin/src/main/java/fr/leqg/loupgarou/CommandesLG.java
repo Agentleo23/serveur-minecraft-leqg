@@ -118,6 +118,14 @@ final class CommandesLG {
                 case "lancer", "start" -> m.lancer(s);
                 case "annuler" -> m.annuler(s);
                 case "arreter", "arrêter", "stop" -> m.arreter(s);
+                case "pause" -> m.pause(s);
+                case "reprendre", "reprise" -> m.reprendre(s);
+                case "meute" -> {
+                    Player p = joueur(s);
+                    if (p != null) {
+                        m.meute(p, reste(args).strip());
+                    }
+                }
                 case "role", "rôle" -> role(s);
                 case "vote", "voter" -> {
                     Player p = joueur(s);
@@ -164,11 +172,14 @@ final class CommandesLG {
                     "<white>/mairie</white> <gray>: poser la mairie, là où l'on vote",
                     "<white>/lg creer</white> <gray>[simple|normal|max|perso] : préparer une partie",
                     "<white>/lg rejoindre</white><gray>, <white>/lg quitter</white>",
-                    "<white>/lg lancer</white><gray>, <white>/lg annuler</white>, <white>/lg arreter</white> (organisateur)",
+                    "<white>/lg lancer</white><gray>, <white>/lg annuler</white>, <white>/lg arreter</white>,"
+                            + " <white>/lg pause</white>, <white>/lg reprendre</white> (organisateur)",
                     "<white>/lg role</white><gray>, <white>/lg etat</white>, <white>/lg maisons</white>,"
                             + " <white>/lg regles</white>",
                     "<white>/lg vote</white> <gray>(à la mairie, pendant le vote), <white>/lg choix</white> (rouvrir ta"
                             + " décision : tir du Chasseur, successeur…)",
+                    "<white>#message</white> <gray>dans le chat : écrire aux autres loups (loups vivants ; aussi"
+                            + " <white>/lg meute</white>, mais une commande s'affiche dans la console)",
                     "<gray>Les pouvoirs s'utilisent avec tes objets du jeu, sur place : jamais par une commande."};
             for (String x : l) {
                 plugin.msg().raw(s, "<dark_gray> • </dark_gray>" + x);
@@ -339,7 +350,8 @@ final class CommandesLG {
         public List<String> complete(CommandSender s, String[] args) {
             if (args.length <= 1) {
                 return filter(List.of("aide", "regles", "creer", "rejoindre", "quitter", "lancer", "annuler", "arreter",
-                        "role", "maisons", "etat", "compo", "menu", "maison", "entree", "mairie", "vote", "choix"), args);
+                        "role", "maisons", "etat", "compo", "menu", "maison", "entree", "mairie", "vote", "choix", "pause",
+                        "reprendre", "meute"), args);
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("creer")) {
                 return filter(List.of("simple", "normal", "max", "perso"), args);

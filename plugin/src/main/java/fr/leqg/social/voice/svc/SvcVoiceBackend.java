@@ -6,6 +6,7 @@ import de.maxhenkel.voicechat.api.ServerPlayer;
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatServerApi;
+import de.maxhenkel.voicechat.api.events.GroupEvent;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
@@ -22,6 +23,7 @@ import fr.leqg.social.voice.VoiceBackend;
 import fr.leqg.social.voice.VoiceConfig;
 import fr.leqg.social.voice.VoiceContext;
 import fr.leqg.social.voice.VoiceRouter;
+import fr.leqg.social.voice.VoiceSnapshot;
 import fr.leqg.social.voice.VolumeIcons;
 
 import java.util.ArrayList;
@@ -102,12 +104,15 @@ final class SvcVoiceBackend implements VoiceBackend {
     private volatile double whisperDistance = -1;
     private final Map<UUID, RadioCodec> codecs = new ConcurrentHashMap<>();
     private final Map<UUID, UUID> spyChannels = new ConcurrentHashMap<>();
+    /** Canaux « au-delà » (un par mort du Loup-Garou qui parle), distincts de sa proximité et de l'écoute. */
+    private final Map<UUID, UUID> ghostChannels = new ConcurrentHashMap<>();
     /** Auditeurs de la dernière trame radio de chaque émetteur (ceux qui reçoivent le son de fin). */
     private final Map<UUID, List<UUID>> lastReceivers = new ConcurrentHashMap<>();
     /** Canaux de /leqg voix test (un par admin qui teste), distincts de sa radio. */
     private final Map<UUID, RadioCodec> testCodecs = new ConcurrentHashMap<>();
     private final AtomicInteger effectVersion = new AtomicInteger();
     private long lastCleanup;
+    private long lastGroupCheck;
 
     SvcVoiceBackend(VoiceContext ctx, String version) {
         this.ctx = ctx;
@@ -172,6 +177,32 @@ final class SvcVoiceBackend implements VoiceBackend {
         ctx.speakers().stopped(id);
     }
 
+    /**
+     * Un joueur rejoint ou crée un groupe du vocal : refusé à un participant du Loup-Garou (§ 7.4). Les événements de
+     * groupe de SVC 2.6.27 sont annulables ; au cas où l'un ne le serait pas, {@link #tick} sort aussi le joueur du
+     * groupe.
+     */
+    void onGroup(GroupEvent event) {
+        if (!ctx.isActive()) {
+            return;
+        }
+        try {
+            VoicechatConnection c = event.getConnection();
+            ServerPlayer p = c == null ? null : c.getPlayer();
+            if (p == null) {
+                return;
+            }
+            VoiceSnapshot.PlayerVoiceState st = ctx.snapshot().get(p.getUuid());
+            if (st != null && st.gameLocked()) {
+                event.cancel();
+                ctx.stats().groupsRefused.increment();
+                ctx.post(new VoiceContext.GroupRefused(p.getUuid()));
+            }
+        } catch (Throwable t) {
+            ctx.problem("groupe", "Contrôle d'un groupe vocal en erreur : " + t);
+        }
+    }
+
     /** Thread réseau de SVC : un paquet micro vient d'arriver. */
     void onMicrophone(MicrophonePacketEvent event) {
         if (!ctx.isActive()) {
@@ -223,6 +254,23 @@ final class SvcVoiceBackend implements VoiceBackend {
         VoiceRouter.Route route = VoiceRouter.route(sender, false, packet.isWhispering(), ctx.snapshot(), links,
                 ctx.spy(), cfg.routerSettings(distanceOr(voiceDistance, 48), distanceOr(whisperDistance, 24)));
 
+        // a bis. mort du Loup-Garou : les vivants ne l'entendent plus, les autres morts le reçoivent tel quel
+        if (route.cancel()) {
+            event.cancel();
+            ctx.stats().ghostPackets.increment();
+            endTransmission(sender);
+            if (!route.ghostReceivers().isEmpty()) {
+                StaticSoundPacket ghost = packet.staticSoundPacketBuilder()
+                        .channelId(ghostChannels.computeIfAbsent(sender, id -> RadioCodec.channelFor("leqg-lg-morts:", id)))
+                        .build();
+                for (UUID r : route.ghostReceivers()) {
+                    if (send(a, links.connection(r), ghost)) {
+                        ctx.stats().ghostPacketsSent.increment();
+                    }
+                }
+            }
+        }
+
         // b. écoute admin : le paquet brut (aucun calcul), sur un canal statique propre à l'émetteur
         if (!route.spyReceivers().isEmpty()) {
             StaticSoundPacket spyPacket = packet.staticSoundPacketBuilder()
@@ -237,6 +285,9 @@ final class SvcVoiceBackend implements VoiceBackend {
         }
 
         // c. radio
+        if (route.cancel()) {
+            return;
+        }
         if (route.isTransmitting()) {
             radio(a, sender, data, endOfStream, route, cfg, links, now);
         } else {
@@ -560,6 +611,22 @@ final class SvcVoiceBackend implements VoiceBackend {
         for (TransmissionTracker.Ended ended : ctx.transmissions().expire(nowMillis, ctx.config().endOfTransmissionMs())) {
             finish(api, ended);
         }
+        // Loup-Garou : un participant déjà dans un groupe (avant le lancement, ou événement non annulé) en sort
+        VoicechatServerApi a = api;
+        if (a != null && running && nowMillis - lastGroupCheck > 1_000) {
+            lastGroupCheck = nowMillis;
+            for (VoiceSnapshot.PlayerVoiceState st : ctx.snapshot().all()) {
+                if (!st.gameLocked()) {
+                    continue;
+                }
+                VoicechatConnection c = a.getConnectionOf(st.id());
+                if (c != null && c.isInGroup()) {
+                    c.setGroup(null);
+                    ctx.stats().groupsRefused.increment();
+                    ctx.post(new VoiceContext.GroupRefused(st.id()));
+                }
+            }
+        }
         if (nowMillis - lastCleanup > 5_000) {
             lastCleanup = nowMillis;
             codecs.entrySet().removeIf(e -> {
@@ -577,6 +644,7 @@ final class SvcVoiceBackend implements VoiceBackend {
         endTransmission(player);
         closeCodec(player);
         spyChannels.remove(player);
+        ghostChannels.remove(player);
         lastReceivers.remove(player);
         RadioCodec test = testCodecs.remove(player);
         if (test != null) {

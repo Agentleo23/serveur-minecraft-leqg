@@ -114,9 +114,31 @@ final class JeuLG implements Listener {
         this.m = m;
     }
 
+    /** La partie si elle se joue en ce moment (ni finie, ni en pause : en pause, aucune action ne compte). */
     private @Nullable PartieLG enCours() {
         PartieLG p = m.partie();
-        return p != null && p.etat() == PartieLG.Etat.EN_COURS ? p : null;
+        return p != null && p.etat() == PartieLG.Etat.EN_COURS && !p.pause() ? p : null;
+    }
+
+    /** /lg pause : les actions qui durent s'arrêtent, les menus de vote se ferment. */
+    void pause() {
+        enCours.clear();
+        fermerMenusVote();
+    }
+
+    /** Le lever du soleil qui suit une reprise après /lg pause. */
+    void reprise(int jour) {
+        PartieLG p = enCours();
+        if (p == null) {
+            return;
+        }
+        enCours.clear();
+        reperees.clear();
+        finDeLaVision(p);
+        sonnerCloche();
+        titreAux(p, "<gold>☀ La partie reprend", "<gray>jour " + jour);
+        m.aux("<gold>☀ Jour " + jour + "</gold> <gray>— la partie reprend. La journée d'avant la pause est oubliée"
+                + " (ni vote, ni nuit).");
     }
 
     /** La phase jouée (celle de la dernière étape rattrapée : un saut de temps se rattrape dans l'ordre). */
@@ -1416,6 +1438,11 @@ final class JeuLG implements Listener {
     // ════════════════════════════════════════════════════════════
 
     void seconde() {
+        PartieLG pp = m.partie();
+        if (pp != null && pp.lancee() && pp.pause()) {
+            barrePause(pp);
+            return;
+        }
         PartieLG p = enCours();
         if (p == null) {
             cacherBarres();
@@ -1482,6 +1509,32 @@ final class JeuLG implements Listener {
                 b.name(Msg.mm(texte));
                 b.progress(Math.max(0f, Math.min(1f, progres)));
                 b.color(couleur);
+            }
+        }
+    }
+
+    /** Partie en pause : la barre le dit à chaque participant. */
+    private void barrePause(PartieLG p) {
+        String texte = "<gold>⏸ Partie en pause</gold> <gray>· /lg reprendre (" + p.nom(p.hote()) + " ou un admin)";
+        for (UUID id : p.ids()) {
+            Player pl = Bukkit.getPlayer(id);
+            Habitant h = p.habitant(id);
+            if (pl == null || h == null || h.parti()) {
+                BossBar b = barres.remove(id);
+                if (b != null && pl != null) {
+                    pl.hideBossBar(b);
+                }
+                continue;
+            }
+            BossBar b = barres.get(id);
+            if (b == null) {
+                b = BossBar.bossBar(Msg.mm(texte), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+                barres.put(id, b);
+                pl.showBossBar(b);
+            } else {
+                b.name(Msg.mm(texte));
+                b.color(BossBar.Color.YELLOW);
+                b.progress(1f);
             }
         }
     }

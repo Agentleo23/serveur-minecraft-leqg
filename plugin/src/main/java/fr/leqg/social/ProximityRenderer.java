@@ -34,11 +34,19 @@ final class ProximityRenderer implements ChatRenderer {
                 return ChatFormats.global(settings, name, message);
             }
             if (d != null && d.kind() == ProximityRouter.Kind.ECOUTE) {
-                return ChatFormats.ecoute(settings, name, message, ProximityRouter.describeDistance(d));
+                return routing.auDela()
+                        ? ChatFormats.ecoute(settings, name, ChatFormats.auDelaMessage(message), ProximityRouter.describeDistance(d))
+                        : ChatFormats.ecoute(settings, name, message, ProximityRouter.describeDistance(d));
+            }
+            if (routing.auDela()) {
+                return ChatFormats.auDela(name, message);
             }
             return ChatFormats.proche(settings, name, message);
         }
         // console (et autres destinataires non-joueurs)
+        if (routing.auDela()) {
+            return ChatFormats.consoleAuDela(name, message, routing.hearers());
+        }
         return routing.global()
                 ? ChatFormats.consoleGlobal(settings, name, message)
                 : ChatFormats.consoleProche(settings, name, message, routing.hearers(), routing.spies());

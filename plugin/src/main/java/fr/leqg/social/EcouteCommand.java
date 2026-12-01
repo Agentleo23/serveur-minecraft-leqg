@@ -45,6 +45,15 @@ final class EcouteCommand extends LeqgCommand {
         }
         SpyService spy = plugin.spy();
         String arg = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
+        boolean arreter = arg.equals("off") || arg.equals("stop") || arg.equals("non") || arg.equals("aucun")
+                || arg.equals("info") || arg.equals("etat") || arg.equals("état") || arg.equals("?")
+                || arg.isEmpty() && spy.isSpying(admin.getUniqueId());
+        if (!arreter && plugin.calqueJeu().joue(admin.getUniqueId())) {
+            // Loup-Garou (§ 7.6) : un admin qui joue n'écoute pas les autres joueurs
+            plugin.msg().send(admin, "<red>🐺 Tu joues au Loup-Garou :</red> <gray>pas d'écoute pendant la partie"
+                    + " (ce serait tricher). Elle revient à la fin.");
+            return;
+        }
         switch (arg) {
             case "" -> {
                 if (spy.isSpying(admin.getUniqueId())) {

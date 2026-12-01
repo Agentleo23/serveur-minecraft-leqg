@@ -122,4 +122,49 @@ class ProximityRouterTest {
         assertEquals("1,5 km", ProximityRouter.describeDistance(new ProximityRouter.Delivery(ProximityRouter.Kind.ECOUTE, 1523, "Surface")));
         assertEquals("End", ProximityRouter.describeDistance(new ProximityRouter.Delivery(ProximityRouter.Kind.ECOUTE, -1, "End")));
     }
+
+    // ── Loup-Garou (§ 7.3 et § 7.6) ──
+
+    private static ChatSnapshot.PlayerSnap jeu(UUID id, double x, boolean spy, CalqueJeu.Statut st) {
+        return new ChatSnapshot.PlayerSnap(id, "p" + id.toString().substring(0, 4), "world", "Surface", x, 64, 0, spy, spy, st);
+    }
+
+    @Test
+    void mortDuJeu_ecritAuxSeulsMorts() {
+        UUID mort2 = UUID.randomUUID();
+        ChatSnapshot s = ChatSnapshot.of(List.of(
+                jeu(A, 0, false, CalqueJeu.Statut.MORT),
+                jeu(B, 5, false, CalqueJeu.Statut.VIVANT),          // vivant tout près : ne lit rien
+                jeu(C, 3, false, CalqueJeu.Statut.AUCUN),           // ne joue pas, tout près : rien non plus
+                jeu(mort2, 5000, false, CalqueJeu.Statut.MORT),     // mort très loin : il lit
+                jeu(ADMIN, 9000, true, CalqueJeu.Statut.AUCUN)), 1L);
+        ProximityRouter.Routing r = ProximityRouter.route(s, A, 48, false, ADMIN_SPIES_ALL);
+        assertTrue(r.auDela());
+        assertFalse(r.receives(B));
+        assertFalse(r.receives(C));
+        assertEquals(ProximityRouter.Kind.AU_DELA, r.get(mort2).kind());
+        assertEquals(ProximityRouter.Kind.ECOUTE, r.get(ADMIN).kind());
+        assertEquals(1, r.hearers());
+        assertEquals(1, r.spies());
+    }
+
+    @Test
+    void vivantDuJeu_procheNormal_lesMortsLeLisent() {
+        ChatSnapshot s = ChatSnapshot.of(List.of(
+                jeu(A, 0, false, CalqueJeu.Statut.VIVANT),
+                jeu(B, 10, false, CalqueJeu.Statut.MORT),
+                jeu(C, 20, false, CalqueJeu.Statut.AUCUN)), 1L);
+        ProximityRouter.Routing r = ProximityRouter.route(s, A, 48, false, NOBODY_SPIES);
+        assertFalse(r.auDela());
+        assertEquals(ProximityRouter.Kind.PROCHE, r.get(B).kind());
+        assertEquals(ProximityRouter.Kind.PROCHE, r.get(C).kind());
+    }
+
+    @Test
+    void adminQuiJoue_naPasLEcoute() {
+        ChatSnapshot s = ChatSnapshot.of(List.of(
+                jeu(A, 0, false, CalqueJeu.Statut.AUCUN),
+                jeu(ADMIN, 9000, true, CalqueJeu.Statut.VIVANT)), 1L);
+        assertFalse(ProximityRouter.route(s, A, 48, false, ADMIN_SPIES_ALL).receives(ADMIN));
+    }
 }

@@ -19,6 +19,10 @@ public final class VoiceStats {
     public final LongAdder radioDropped = new LongAdder();
     /** Trames des sons de début et de fin de la radio (sons enregistrés ou grésillement) envoyées, tous auditeurs confondus. */
     public final LongAdder staticPacketsSent = new LongAdder();
+    /** Loup-Garou : paquets de morts du jeu (annulés pour les vivants), relais vers les autres morts, groupes refusés. */
+    public final LongAdder ghostPackets = new LongAdder();
+    public final LongAdder ghostPacketsSent = new LongAdder();
+    public final LongAdder groupsRefused = new LongAdder();
 
     private final LongAdder dspNanos = new LongAdder();
     private final AtomicLong dspMaxNanos = new AtomicLong();

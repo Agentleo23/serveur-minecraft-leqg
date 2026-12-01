@@ -22,9 +22,35 @@ public record ChatSnapshot(Map<UUID, PlayerSnap> players, long takenAt) {
      * @param worldLabel nom lisible du monde (« Surface », « Nether », « End »…)
      * @param canSpy     permission leqg.ecoute
      * @param moderator  permission leqg.moderation (reçoit les alertes du filtre)
+     * @param jeu        où il en est dans un jeu posé sur la survie (Loup-Garou) : « ! » refusé à un participant,
+     *                   un mort n'écrit qu'aux autres morts
+     * @param meute      loup vivant : un message qui commence par {@link CalqueJeu#PREFIXE_MEUTE} va à la meute
      */
     public record PlayerSnap(UUID id, String name, String world, String worldLabel, double x, double y, double z,
-                             boolean canSpy, boolean moderator) {
+                             boolean canSpy, boolean moderator, CalqueJeu.Statut jeu, boolean meute) {
+
+        public PlayerSnap {
+            jeu = jeu == null ? CalqueJeu.Statut.AUCUN : jeu;
+        }
+
+        public PlayerSnap(UUID id, String name, String world, String worldLabel, double x, double y, double z,
+                          boolean canSpy, boolean moderator, CalqueJeu.Statut jeu) {
+            this(id, name, world, worldLabel, x, y, z, canSpy, moderator, jeu, false);
+        }
+
+        /** Joueur hors de tout jeu. */
+        public PlayerSnap(UUID id, String name, String world, String worldLabel, double x, double y, double z,
+                          boolean canSpy, boolean moderator) {
+            this(id, name, world, worldLabel, x, y, z, canSpy, moderator, CalqueJeu.Statut.AUCUN, false);
+        }
+
+        public boolean mortDuJeu() {
+            return jeu == CalqueJeu.Statut.MORT;
+        }
+
+        public boolean joue() {
+            return jeu != CalqueJeu.Statut.AUCUN;
+        }
 
         public boolean sameWorld(PlayerSnap o) {
             return world.equals(o.world);

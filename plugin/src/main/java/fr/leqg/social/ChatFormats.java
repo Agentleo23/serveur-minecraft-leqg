@@ -1,6 +1,7 @@
 package fr.leqg.social;
 
 import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
@@ -51,6 +52,22 @@ final class ChatFormats {
     static Component consoleGlobal(ChatSettings s, Component name, Component message) {
         return Msg.mm(s.formats().consoleGlobal(), Msg.c("joueur", name), Msg.c("message", message),
                 Msg.p("rayon", radiusText(s)));
+    }
+
+    /** Loup-Garou : un mort du jeu écrit aux autres morts (§ 7.3). */
+    static Component auDela(Component name, Component message) {
+        return Msg.mm("<dark_gray>☠ [Au-delà]</dark_gray> <gray><joueur></gray><dark_gray> : </dark_gray><gray><message>",
+                Msg.c("joueur", name), Msg.c("message", message));
+    }
+
+    /** Pour l'écoute admin : le message d'un mort du jeu, marqué. */
+    static Component auDelaMessage(Component message) {
+        return Msg.mm("<dark_gray>☠ [Au-delà]</dark_gray> <message>", Msg.c("message", message));
+    }
+
+    static Component consoleAuDela(Component name, Component message, int morts) {
+        return Msg.mm("[Au-delà] <joueur> : <message> (lu par <n>)", Msg.c("joueur", name), Msg.c("message", message),
+                Msg.p("n", TextUtil.count(morts, "mort du jeu", "morts du jeu")));
     }
 
     /** « 48 » (ou « 32,5 » si non entier). */

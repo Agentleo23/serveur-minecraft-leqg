@@ -13,12 +13,14 @@ import java.util.function.BiPredicate;
  *   <li>{@link Kind#SELF} : l'auteur lui-même ;</li>
  *   <li>{@link Kind#PROCHE} : même monde et à ≤ rayon blocs ;</li>
  *   <li>{@link Kind#GLOBAL} : message global, lu par tous ;</li>
- *   <li>{@link Kind#ECOUTE} : hors de portée, mais admin en mode écoute (copie préfixée « 👂 [Écoute] »).</li>
+ *   <li>{@link Kind#ECOUTE} : hors de portée, mais admin en mode écoute (copie préfixée « 👂 [Écoute] ») ;</li>
+ *   <li>{@link Kind#AU_DELA} : l'auteur est mort dans le Loup-Garou : seuls les autres morts du jeu le lisent, où
+ *       qu'ils soient (« [Au-delà] », § 7.3 de LOUP-GAROU.md), plus l'écoute admin.</li>
  * </ul>
  */
 public final class ProximityRouter {
 
-    public enum Kind { SELF, PROCHE, GLOBAL, ECOUTE }
+    public enum Kind { SELF, PROCHE, GLOBAL, ECOUTE, AU_DELA }
 
     /**
      * @param distance distance en blocs à l'auteur, ou -1 s'il est dans un autre monde / inconnu
@@ -32,7 +34,11 @@ public final class ProximityRouter {
      * @param hearers    nombre de joueurs qui lisent normalement le message (hors auteur et hors écoute)
      * @param spies      nombre d'admins qui le lisent en écoute
      */
-    public record Routing(Map<UUID, Delivery> deliveries, int hearers, int spies, boolean global) {
+    public record Routing(Map<UUID, Delivery> deliveries, int hearers, int spies, boolean global, boolean auDela) {
+
+        public Routing(Map<UUID, Delivery> deliveries, int hearers, int spies, boolean global) {
+            this(deliveries, hearers, spies, global, false);
+        }
 
         public boolean receives(UUID id) {
             return deliveries.containsKey(id);
@@ -54,6 +60,9 @@ public final class ProximityRouter {
         Map<UUID, Delivery> out = new HashMap<>();
         ChatSnapshot.PlayerSnap from = snapshot.get(sender);
         String where = from != null ? from.worldLabel() : "?";
+        if (from != null && from.mortDuJeu()) {
+            return auDela(snapshot, from, where, spyHears);
+        }
         out.put(sender, new Delivery(global ? Kind.GLOBAL : Kind.SELF, 0, where));
         int hearers = 0;
         int spies = 0;
@@ -70,12 +79,34 @@ public final class ProximityRouter {
             if (from != null && from.sameWorld(p) && from.distanceSquared(p) <= r2) {
                 out.put(p.id(), new Delivery(Kind.PROCHE, Math.sqrt(from.distanceSquared(p)), where));
                 hearers++;
-            } else if (p.canSpy() && spyHears.test(p.id(), sender)) {
+            } else if (p.canSpy() && !p.joue() && spyHears.test(p.id(), sender)) {
                 out.put(p.id(), new Delivery(Kind.ECOUTE, distance(from, p), where));
                 spies++;
             }
         }
         return new Routing(Collections.unmodifiableMap(out), hearers, spies, global);
+    }
+
+    /** Un mort du jeu écrit : les autres morts du jeu (toute distance) et l'écoute admin, personne d'autre. */
+    private static Routing auDela(ChatSnapshot snapshot, ChatSnapshot.PlayerSnap from, String where,
+                                  BiPredicate<UUID, UUID> spyHears) {
+        Map<UUID, Delivery> out = new HashMap<>();
+        out.put(from.id(), new Delivery(Kind.AU_DELA, 0, where));
+        int hearers = 0;
+        int spies = 0;
+        for (ChatSnapshot.PlayerSnap p : snapshot.players().values()) {
+            if (p.id().equals(from.id())) {
+                continue;
+            }
+            if (p.mortDuJeu()) {
+                out.put(p.id(), new Delivery(Kind.AU_DELA, distance(from, p), where));
+                hearers++;
+            } else if (p.canSpy() && !p.joue() && spyHears.test(p.id(), from.id())) {
+                out.put(p.id(), new Delivery(Kind.ECOUTE, distance(from, p), where));
+                spies++;
+            }
+        }
+        return new Routing(Collections.unmodifiableMap(out), hearers, spies, false, true);
     }
 
     private static double distance(ChatSnapshot.PlayerSnap from, ChatSnapshot.PlayerSnap to) {

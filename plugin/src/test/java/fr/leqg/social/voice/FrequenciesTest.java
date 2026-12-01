@@ -53,7 +53,7 @@ class FrequenciesTest {
     void ensembleDeFrequencesSur128Bits() {
         FrequencySet s = FrequencySet.EMPTY;
         assertTrue(s.isEmpty());
-        s = s.with(1).with(63).with(64).with(99).with(0).with(100).with(63);
+        s = s.with(1).with(63).with(64).with(99).with(0).with(102).with(63);
         assertEquals(4, s.size());
         assertTrue(s.contains(1));
         assertTrue(s.contains(63));
@@ -61,7 +61,7 @@ class FrequenciesTest {
         assertTrue(s.contains(99));
         assertFalse(s.contains(2));
         assertFalse(s.contains(0));
-        assertFalse(s.contains(100));
+        assertFalse(s.contains(102));
         assertEquals(List.of(1, 63, 64, 99), s.toList());
         assertEquals(FrequencySet.of(1, 63, 64, 99), s, "record : égalité par valeur");
     }
@@ -73,5 +73,23 @@ class FrequenciesTest {
         assertTrue(st.toggled().on());
         assertEquals(5, st.withFrequency(5).frequency());
         assertFalse(RadioState.off(3).on());
+    }
+
+    @Test
+    void canauxReservesDuLoupGarou() {
+        assertTrue(Frequencies.isChannel(Frequencies.CANAL_VILLAGE));
+        assertTrue(Frequencies.isChannel(Frequencies.CANAL_MEUTE));
+        assertTrue(Frequencies.isChannel(7));
+        assertFalse(Frequencies.isChannel(102));
+        assertFalse(Frequencies.isValid(Frequencies.CANAL_VILLAGE), "jamais réglable à la molette");
+        assertTrue(Frequencies.parse("100").isEmpty(), "ni tapé par un joueur");
+        FrequencySet s = FrequencySet.of(7, Frequencies.CANAL_VILLAGE, Frequencies.CANAL_MEUTE);
+        assertTrue(s.contains(Frequencies.CANAL_MEUTE));
+        assertEquals(List.of(7, 100, 101), s.toList());
+        assertEquals(List.of(7), s.withoutReserved().toList());
+        assertEquals(3, s.size());
+        assertEquals("village", Frequencies.label(100));
+        assertEquals("meute", Frequencies.label(101));
+        assertEquals("7", Frequencies.label(7));
     }
 }

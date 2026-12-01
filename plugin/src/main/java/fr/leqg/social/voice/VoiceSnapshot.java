@@ -58,15 +58,25 @@ public record VoiceSnapshot(long createdAtMillis, Map<UUID, PlayerVoiceState> pl
      * @param radioCapable      false pour un spectateur (pas d'inventaire utilisable)
      * @param transmitFrequency fréquence sur laquelle il ÉMET (radio allumée tenue en main), 0 sinon
      * @param listening         fréquences qu'il ÉCOUTE (radios allumées n'importe où dans l'inventaire)
+     * @param gameLocked        il joue au Loup-Garou : groupes du vocal et écoute admin fermés, talkie normal ignoré
+     * @param ghost             mort dans le jeu : sa voix ne va qu'aux autres morts (§ 7.3)
      */
     public record PlayerVoiceState(UUID id, String name, UUID world, double x, double y, double z,
-                                   boolean radioCapable, int transmitFrequency, FrequencySet listening) {
+                                   boolean radioCapable, int transmitFrequency, FrequencySet listening,
+                                   boolean gameLocked, boolean ghost) {
 
         public PlayerVoiceState {
             listening = listening == null ? FrequencySet.EMPTY : listening;
-            if (!Frequencies.isValid(transmitFrequency)) {
+            if (!Frequencies.isChannel(transmitFrequency)) {
                 transmitFrequency = 0;
             }
+            gameLocked = gameLocked || ghost;
+        }
+
+        /** Joueur hors de tout jeu. */
+        public PlayerVoiceState(UUID id, String name, UUID world, double x, double y, double z,
+                                boolean radioCapable, int transmitFrequency, FrequencySet listening) {
+            this(id, name, world, x, y, z, radioCapable, transmitFrequency, listening, false, false);
         }
 
         public boolean isTransmitting() {

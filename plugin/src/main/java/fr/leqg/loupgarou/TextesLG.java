@@ -65,7 +65,8 @@ public final class TextesLG {
         if (r.camp() == Camp.LOUPS) {
             l.add(autresLoups.isEmpty() ? "<dark_red>Tu es le seul loup : chasse seul, et ne te fais pas prendre."
                     : "<dark_red>" + (autresLoups.size() == 1 ? "L'autre loup" : "Les autres loups") + " : <white>"
-                    + String.join(", ", autresLoups) + "</white>.");
+                    + String.join(", ", autresLoups) + "</white>. <gray>Pour leur écrire, commence ton message par"
+                    + " <white>#</white> ; pour leur parler, la radio des loups.");
         }
         List<ObjetJeu> objets = PartieLG.objetsDe(r);
         List<String> noms = new ArrayList<>();
@@ -75,6 +76,13 @@ public final class TextesLG {
         l.add("<gray>Tes objets du jeu : <white>" + String.join(", ", noms) + "</white>. <dark_gray>Garde-les dans ton"
                 + " inventaire et sors-les seulement pour agir.");
         return l;
+    }
+
+    /** Le rappel d'une partie en pause (à la connexion, dans /lg etat). */
+    public static String enPause(String raison, String hote) {
+        String pourquoi = "manuelle".equals(raison) ? "mise en pause" : "en attente depuis le redémarrage du serveur";
+        return "<gold>⏸ La partie est " + pourquoi + "</gold> <gray>: <white>" + hote + "</white> (ou un admin) la relance"
+                + " avec <click:run_command:'/lg reprendre'><white><u>/lg reprendre</u></white></click>.";
     }
 
     /** « 3 joueurs inscrits ». */

@@ -22,12 +22,13 @@ import java.util.function.Consumer;
  * @param zoneRayon     rayon par défaut de la zone limite
  * @param heures        les heures du jour de jeu
  * @param compositions  les compositions des modes tout prêts
+ * @param absenceJours  un vivant hors ligne depuis ce nombre de jours Minecraft quitte le village (0 = jamais)
  */
 public record ReglagesLG(Mode modeParDefaut, int joueursMin, int joueursMax, int joursMax, Lieux lieux, int zoneRayon,
-                         Horloge.Heures heures, Compositions compositions) {
+                         Horloge.Heures heures, Compositions compositions, int absenceJours) {
 
     public static ReglagesLG defaut() {
-        return new ReglagesLG(Mode.NORMAL, 4, 12, 8, Lieux.DEFAUT, 500, Horloge.Heures.DEFAUT, Compositions.defaut());
+        return new ReglagesLG(Mode.NORMAL, 4, 12, 8, Lieux.DEFAUT, 500, Horloge.Heures.DEFAUT, Compositions.defaut(), 1);
     }
 
     public static ReglagesLG lire(ConfigurationSection c, Consumer<String> avert) {
@@ -94,7 +95,8 @@ public record ReglagesLG(Mode modeParDefaut, int joueursMin, int joueursMax, int
                     + " plugin utilisées");
         }
         return new ReglagesLG(mode, min, max, r.entier("jours-max", d.joursMax(), 0, 30), lieux,
-                r.entier("zone.rayon-par-defaut", d.zoneRayon(), 100, 5000), h, Compositions.lire(comp, avert));
+                r.entier("zone.rayon-par-defaut", d.zoneRayon(), 100, 5000), h, Compositions.lire(comp, avert),
+                r.entier("absence-jours", d.absenceJours(), 0, 5));
     }
 
     /** Lecture tolérante. */

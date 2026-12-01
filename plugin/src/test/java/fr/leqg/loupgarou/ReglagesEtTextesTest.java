@@ -38,6 +38,7 @@ class ReglagesEtTextesTest {
         assertEquals(ReglagesLG.defaut().heures(), r.heures());
         assertEquals(Compositions.DEFAUT, r.compositions().tables(), "les compositions de loupgarou.yml sont celles du code");
         assertEquals(ReglagesLG.defaut().zoneRayon(), r.zoneRayon());
+        assertEquals(1, r.absenceJours());
         assertEquals(500, r.zoneRayon());
         assertEquals(8, r.joursMax());
     }
@@ -96,5 +97,35 @@ class ReglagesEtTextesTest {
         assertTrue(String.join(" ", TextesLG.carte(Role.LOUP_GAROU, List.of(), true)).contains("Tu es le seul loup"));
         assertTrue(String.join(" ", TextesLG.carte(Role.VOYANTE, List.of(), false)).contains("seulement son camp"));
         assertTrue(String.join(" ", TextesLG.carte(Role.SORCIERE, List.of(), false)).contains("Potion de vie, Potion de mort"));
+    }
+
+    @Test
+    void absenceJours_bornee() {
+        YamlConfiguration c = new YamlConfiguration();
+        c.set("absence-jours", 9);
+        List<String> av = new ArrayList<>();
+        assertEquals(5, ReglagesLG.lire(c, av::add).absenceJours());
+        assertTrue(av.getFirst().contains("absence-jours"));
+        c.set("absence-jours", 0);
+        assertEquals(0, ReglagesLG.lire(c, w -> { }).absenceJours());
+    }
+
+    @Test
+    void radiosDuJeu_villageLeJourSeulement_meutePourLesLoups() {
+        assertEquals(fr.leqg.social.voice.Frequencies.CANAL_VILLAGE,
+                CalqueLG.canal(fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_VILLAGE, true, false));
+        assertEquals(0, CalqueLG.canal(fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_VILLAGE, false, true), "la nuit, le village dort");
+        assertEquals(fr.leqg.social.voice.Frequencies.CANAL_MEUTE,
+                CalqueLG.canal(fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_LOUPS, false, true));
+        assertEquals(0, CalqueLG.canal(fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_LOUPS, true, false));
+        assertEquals(0, CalqueLG.canal(fr.leqg.loupgarou.coeur.ObjetJeu.GRIFFES, true, true));
+        assertEquals(0, CalqueLG.canal(null, true, true));
+    }
+
+    @Test
+    void texteDePause() {
+        assertTrue(TextesLG.enPause("manuelle", "Bea").contains("mise en pause"));
+        assertTrue(TextesLG.enPause("redemarrage", "Bea").contains("redémarrage"));
+        assertTrue(TextesLG.enPause(null, "Bea").contains("/lg reprendre"));
     }
 }

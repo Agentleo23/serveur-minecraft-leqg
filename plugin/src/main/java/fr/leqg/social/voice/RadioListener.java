@@ -100,6 +100,12 @@ final class RadioListener implements Listener {
         } else {
             module.toggle(player, hand);
         }
+        if (module.plugin().calqueJeu().joue(player.getUniqueId())) {
+            // Loup-Garou (§ 7.4) : le talkie normal ne marche pas pendant la partie ; on le dit après son propre message
+            module.plugin().getServer().getScheduler().runTaskLater(module.plugin(), () -> module.msg().actionBar(player,
+                    4000, "<red>📻 Talkie-walkie coupé pendant la partie de Loup-Garou</red> <gray>: utilise la radio du"
+                            + " jeu."), 25L);
+        }
     }
 
     private boolean isInteractive(Block block) {

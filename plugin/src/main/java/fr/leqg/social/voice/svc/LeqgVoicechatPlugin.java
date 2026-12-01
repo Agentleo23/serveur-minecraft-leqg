@@ -2,7 +2,9 @@ package fr.leqg.social.voice.svc;
 
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
+import de.maxhenkel.voicechat.api.events.CreateGroupEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
+import de.maxhenkel.voicechat.api.events.JoinGroupEvent;
 import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.PlayerDisconnectedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
@@ -38,5 +40,8 @@ public final class LeqgVoicechatPlugin implements VoicechatPlugin {
         registration.registerEvent(VoicechatServerStoppedEvent.class, backend::onServerStopped);
         registration.registerEvent(MicrophonePacketEvent.class, backend::onMicrophone);
         registration.registerEvent(PlayerDisconnectedEvent.class, backend::onPlayerDisconnected);
+        // Loup-Garou : pas de groupe du vocal pour un participant (§ 7.4)
+        registration.registerEvent(JoinGroupEvent.class, backend::onGroup);
+        registration.registerEvent(CreateGroupEvent.class, backend::onGroup);
     }
 }

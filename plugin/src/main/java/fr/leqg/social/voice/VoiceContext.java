@@ -23,7 +23,7 @@ import java.util.logging.Logger;
 public final class VoiceContext {
 
     /** Action à faire sur le thread principal, postée depuis le thread du vocal. */
-    public sealed interface Event permits OpenBeep, CloseBeep, MutedNotice {
+    public sealed interface Event permits OpenBeep, CloseBeep, MutedNotice, GroupRefused {
     }
 
     /** Début de réception : bip d'ouverture pour {@code receivers}, clic pour l'émetteur si {@code senderClick}. */
@@ -39,6 +39,10 @@ public final class VoiceContext {
 
     /** Un joueur muet essaie de parler. */
     public record MutedNotice(UUID player) implements Event {
+    }
+
+    /** Un participant du Loup-Garou a voulu rejoindre ou créer un groupe du vocal (refusé). */
+    public record GroupRefused(UUID player) implements Event {
     }
 
     /** Intervalle minimal entre deux rappels « tu es muet » pour un même joueur. */

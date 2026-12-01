@@ -525,6 +525,7 @@ public final class VoiceModule implements Module {
     private void rebuildSnapshot() {
         VoiceConfig cfg = config();
         Material radioType = radioMaterial;
+        fr.leqg.social.CalqueJeu calque = plugin.calqueJeu();
         List<PlayerVoiceState> states = new ArrayList<>();
         Location loc = new Location(null, 0, 0, 0);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -537,7 +538,15 @@ public final class VoiceModule implements Module {
             boolean spectator = p.getGameMode() == GameMode.SPECTATOR || fr.leqg.core.espace.Espaces.isMiniJeux(loc.getWorld());
             int transmit = 0;
             FrequencySet listening = FrequencySet.EMPTY;
-            if (!spectator) {
+            // Loup-Garou (§ 7) : le talkie normal est fermé aux participants ; seules comptent les radios du jeu
+            fr.leqg.social.CalqueJeu.Statut jeu = calque.statut(p.getUniqueId());
+            if (jeu != fr.leqg.social.CalqueJeu.Statut.AUCUN) {
+                if (!spectator && jeu == fr.leqg.social.CalqueJeu.Statut.VIVANT) {
+                    fr.leqg.social.CalqueJeu.Radios r = calque.radios(p);
+                    transmit = r.emet();
+                    listening = r.ecoute();
+                }
+            } else if (!spectator) {
                 PlayerInventory inv = p.getInventory();
                 int held = inv.getHeldItemSlot();
                 ItemStack[] storage = inv.getStorageContents();
@@ -565,7 +574,8 @@ public final class VoiceModule implements Module {
                 }
             }
             states.add(new PlayerVoiceState(p.getUniqueId(), p.getName(), loc.getWorld().getUID(), loc.getX(), loc.getY(),
-                    loc.getZ(), !spectator, transmit, listening));
+                    loc.getZ(), !spectator, transmit, listening, jeu != fr.leqg.social.CalqueJeu.Statut.AUCUN,
+                    jeu == fr.leqg.social.CalqueJeu.Statut.MORT));
         }
         ctx.setSnapshot(VoiceSnapshot.of(System.currentTimeMillis(), states));
     }
@@ -603,6 +613,15 @@ public final class VoiceModule implements Module {
                     }
                 }
                 case VoiceContext.MutedNotice muted -> mutedReminder(muted.player());
+                case VoiceContext.GroupRefused g -> {
+                    Player p = Bukkit.getPlayer(g.player());
+                    if (p != null && ctx.rateLimit("groupe:" + g.player(), now, 3_000)) {
+                        actionBar(p, 4000, "<red>🐺 Pas de groupe du vocal pendant la partie de Loup-Garou</red> <gray>: on"
+                                + " se parle de près, ou avec la radio du jeu.");
+                        msg().send(p, "<gray>Tu joues au Loup-Garou : les groupes du vocal sont fermés jusqu'à la fin de"
+                                + " la partie.");
+                    }
+                }
             }
         }
     }

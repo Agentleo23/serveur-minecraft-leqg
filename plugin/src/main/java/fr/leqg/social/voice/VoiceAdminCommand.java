@@ -115,14 +115,22 @@ final class VoiceAdminCommand extends Subcommand {
         // radios (d'après l'instantané)
         VoiceSnapshot snap = module.snapshot();
         List<Component> radios = new ArrayList<>();
+        // un admin qui joue au Loup-Garou ne voit pas les radios du jeu (elles trahiraient les loups)
+        boolean cacherJeu = sender instanceof Player joueur && module.plugin().calqueJeu().joue(joueur.getUniqueId());
         for (PlayerVoiceState s : snap.all()) {
-            if (s.listening().isEmpty() && !s.isTransmitting()) {
+            Frequencies.FrequencySet ecoute = cacherJeu ? s.listening().withoutReserved() : s.listening();
+            int emet = cacherJeu && !Frequencies.isValid(s.transmitFrequency()) ? 0 : s.transmitFrequency();
+            if (ecoute.isEmpty() && emet == 0) {
                 continue;
             }
+            List<String> l = new ArrayList<>();
+            for (int f : ecoute.toList()) {
+                l.add(Frequencies.label(f));
+            }
             radios.add(Msg.mm("  <white><n></white> <gray>écoute <l></gray><t>", Msg.p("n", s.name()),
-                    Msg.p("l", s.listening().toList()),
-                    Msg.c("t", s.isTransmitting()
-                            ? Msg.mm(" — <aqua>en main : canal <f>", Msg.p("f", s.transmitFrequency()))
+                    Msg.p("l", l.toString()),
+                    Msg.c("t", emet != 0
+                            ? Msg.mm(" — <aqua>en main : canal <f>", Msg.p("f", Frequencies.label(emet)))
                             : Component.empty())));
         }
         msg.raw(sender, " <gray>Radios allumées : <white><n></white>" + (cfg.radioEnabled() ? "" : " <red>(radio désactivée dans voix.yml)"),
@@ -132,8 +140,11 @@ final class VoiceAdminCommand extends Subcommand {
         if (!tx.isEmpty()) {
             StringBuilder sb = new StringBuilder();
             tx.forEach((id, f) -> {
+                if (cacherJeu && !Frequencies.isValid(f)) {
+                    return;
+                }
                 PlayerVoiceState s = snap.get(id);
-                sb.append(s == null ? id.toString().substring(0, 8) : s.name()).append(" → ").append(f)
+                sb.append(s == null ? id.toString().substring(0, 8) : s.name()).append(" → ").append(Frequencies.label(f))
                         .append(" (").append(TextUtil.count(module.context().transmissions().receiverCount(id), "auditeur", "auditeurs"))
                         .append(")  ");
             });
@@ -178,6 +189,11 @@ final class VoiceAdminCommand extends Subcommand {
                 Msg.c("e2", Msg.mm(st.errors.sum() == 0 ? "<green>0" : "<red>" + st.errors.sum())));
         msg.raw(sender, " <gray>Sons de la radio : <white><g></white> — trames envoyées <white><n></white>",
                 Msg.p("g", RadioClips.describe(cfg)), Msg.p("n", st.staticPacketsSent.sum()));
+        if (st.ghostPackets.sum() > 0 || st.groupsRefused.sum() > 0) {
+            msg.raw(sender, " <gray>Loup-Garou : paquets de morts du jeu <white><g></white> (relayés aux morts <white><r></white>),"
+                            + " groupes refusés <white><x></white>",
+                    Msg.p("g", st.ghostPackets.sum()), Msg.p("r", st.ghostPacketsSent.sum()), Msg.p("x", st.groupsRefused.sum()));
+        }
         if (st.lastError() != null) {
             msg.raw(sender, " <red>Dernière erreur :</red> <gray><e>", Msg.p("e", st.lastError()));
         }

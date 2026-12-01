@@ -282,4 +282,78 @@ class VoiceRouterTest {
         assertFalse(VoiceRouter.hearsNormally(s, r, true, links, settings));
         assertFalse(VoiceRouter.hearsNormally(s, at(bob, NETHER, 0, 0), false, links, settings));
     }
+
+    // ── Loup-Garou (§ 7 de LOUP-GAROU.md) ──
+
+    private static PlayerVoiceState jeu(UUID id, UUID world, double x, int tx, boolean mort, int... listen) {
+        return new PlayerVoiceState(id, "j" + id.getLeastSignificantBits(), world, x, 64, 0, true, tx,
+                FrequencySet.of(listen), true, mort);
+    }
+
+    @Test
+    void mortDuJeu_annuleEtRelayeAuxSeulsMorts() {
+        players.add(jeu(alice, OVERWORLD, 0, 0, true));
+        players.add(jeu(bob, OVERWORLD, 900, 0, true));          // autre mort, très loin
+        players.add(jeu(carol, OVERWORLD, 3, 0, false));         // vivant de la partie, tout près
+        players.add(at(admin, OVERWORLD, 2, 0));                 // ne joue pas, tout près
+        Route r = route();
+        assertTrue(r.cancel(), "les vivants (et ceux qui ne jouent pas) ne l'entendent plus");
+        assertEquals(List.of(bob), r.ghostReceivers(), "les autres morts, où qu'ils soient");
+        assertTrue(r.radioReceivers().isEmpty());
+    }
+
+    @Test
+    void mortDuJeu_ecouteAdminRecoitMemeDePres() {
+        spy.listenAll(admin);
+        players.add(jeu(alice, OVERWORLD, 0, 0, true));
+        players.add(at(admin, OVERWORLD, 2, 0)); // de près, il ne l'entend plus « normalement » : le paquet est annulé
+        Route r = route();
+        assertTrue(r.cancel());
+        assertEquals(List.of(admin), r.spyReceivers());
+    }
+
+    @Test
+    void mortDuJeu_sansVocal_rienPourLui() {
+        players.add(jeu(alice, OVERWORLD, 0, 0, true));
+        players.add(jeu(bob, OVERWORLD, 10, 0, true));
+        links.connected.remove(bob);
+        Route r = route();
+        assertTrue(r.cancel());
+        assertTrue(r.ghostReceivers().isEmpty());
+    }
+
+    @Test
+    void participant_jamaisEnEcoute() {
+        spy.listenAll(admin);
+        players.add(at(alice, OVERWORLD, 0, 0));
+        players.add(jeu(admin, OVERWORLD, 500, 0, false)); // admin qui joue : l'écoute ne lui relaie rien
+        assertTrue(route().spyReceivers().isEmpty());
+    }
+
+    @Test
+    void radiosDuJeu_canauxVillageEtMeute() {
+        players.add(jeu(alice, OVERWORLD, 0, Frequencies.CANAL_MEUTE, false, Frequencies.CANAL_MEUTE,
+                Frequencies.CANAL_VILLAGE));
+        players.add(jeu(bob, OVERWORLD, 400, 0, false, Frequencies.CANAL_MEUTE));   // autre loup
+        players.add(jeu(carol, OVERWORLD, 400, 0, false, Frequencies.CANAL_VILLAGE)); // villageois
+        players.add(at(admin, OVERWORLD, 400, 0, 99)); // talkie normal : jamais les canaux du jeu
+        Route r = route();
+        assertEquals(Frequencies.CANAL_MEUTE, r.radioFrequency());
+        assertEquals(List.of(bob), r.radioReceivers());
+        assertFalse(r.cancel(), "un loup qui parle à sa radio reste audible autour de lui");
+
+        players.set(0, jeu(alice, OVERWORLD, 0, Frequencies.CANAL_VILLAGE, false, Frequencies.CANAL_MEUTE,
+                Frequencies.CANAL_VILLAGE));
+        r = route();
+        assertEquals(Frequencies.CANAL_VILLAGE, r.radioFrequency());
+        assertEquals(List.of(carol), r.radioReceivers());
+    }
+
+    @Test
+    void etatVocal_mortImpliqueParticipant() {
+        PlayerVoiceState s = new PlayerVoiceState(alice, "a", OVERWORLD, 0, 0, 0, true, 0, FrequencySet.EMPTY, false, true);
+        assertTrue(s.gameLocked());
+        assertEquals(Frequencies.CANAL_MEUTE, jeu(alice, OVERWORLD, 0, Frequencies.CANAL_MEUTE, false).transmitFrequency());
+        assertEquals(0, at(alice, OVERWORLD, 0, 102).transmitFrequency(), "102 n'est pas un canal");
+    }
 }

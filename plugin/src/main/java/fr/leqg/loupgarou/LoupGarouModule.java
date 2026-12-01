@@ -67,6 +67,15 @@ public final class LoupGarouModule implements Module {
     /** Au plus ce nombre d'étapes rattrapées par seconde (un saut de plusieurs jours se rattrape en quelques secondes). */
     private static final int ETAPES_PAR_CONTROLE = 32;
 
+    /** Marques de la pause (§ 10.2) : sa raison, le jour où elle a commencé, la reprise attendue à l'aube. */
+    static final String PAUSE = "pause";
+    static final String PAUSE_REDEMARRAGE = "redemarrage";
+    static final String PAUSE_MANUELLE = "manuelle";
+    static final String PAUSE_JOUR = "pause-jour";
+    static final String REPRISE_AUBE = "reprise-aube";
+    /** Marque « absent-&lt;uuid&gt; » : heure de l'horloge du jeu où un vivant s'est déconnecté. */
+    static final String ABSENT = "absent-";
+
     private final LeqgPlugin plugin;
     private ReglagesLG reglages = ReglagesLG.defaut();
     private List<String> avertissements = List.of();
@@ -180,6 +189,7 @@ public final class LoupGarouModule implements Module {
             if (plugin.survie() != null && plugin.isModuleActive("survie")) {
                 plugin.survie().crochetNomListe(p -> Deguisements.nomDansLaListe(partie, p));
             }
+            plugin.calqueJeu(new CalqueLG(this)); // le chat et le vocal (§ 7)
             CommandesLG.enregistrer(plugin, this);
             tache = Bukkit.getScheduler().runTaskTimer(plugin, this::controle, 20L, 20L);
             tacheActions = Bukkit.getScheduler().runTaskTimer(plugin, this::actions, 23L, 5L);
@@ -219,6 +229,7 @@ public final class LoupGarouModule implements Module {
         if (plugin.survie() != null) {
             plugin.survie().crochetNomListe(null);
         }
+        plugin.calqueJeu(null);
         try {
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (p.getOpenInventory().getTopInventory().getHolder() instanceof MenuLG) {
@@ -278,7 +289,15 @@ public final class LoupGarouModule implements Module {
         if (partie != null && partie.etat() == PartieLG.Etat.FINIE) {
             terminer(); // arrêté pendant la fin : on finit de ranger
         } else if (partie != null) {
-            plugin.getLogger().info("[loupgarou] Partie relue : " + etatCourt());
+            if (partie.lancee() && !partie.pause()) {
+                // § 10.2 : après un redémarrage (ou un plantage), la partie attend /lg reprendre ; les étapes manquées
+                // seront alors jouées dans l'ordre
+                partie.pause(true);
+                partie.marque(PAUSE, PAUSE_REDEMARRAGE);
+                ecrire();
+            }
+            plugin.getLogger().info("[loupgarou] Partie relue : " + etatCourt()
+                    + (partie.lancee() ? " — en attente de /lg reprendre (organisateur ou admin)." : ""));
             Bukkit.getScheduler().runTask(plugin, () -> {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     remettreEnOrdre(p);
@@ -938,6 +957,12 @@ public final class LoupGarouModule implements Module {
         // les rôles n'entrent dans le journal du serveur qu'à la fin
         plugin.getLogger().info("[loupgarou] Fin de la partie " + partie.id() + " : " + v.texte() + ". Rôles : "
                 + String.join(", ", roles) + ".");
+        // le chat écrit de la meute reste dans le journal du serveur, mais seulement à la fin (il trahirait les loups)
+        for (String l : partie.recit()) {
+            if (l.startsWith(MEUTE)) {
+                plugin.getLogger().info("[loupgarou] " + l);
+            }
+        }
         terminer();
     }
 
@@ -1162,6 +1187,24 @@ public final class LoupGarouModule implements Module {
             long full = w.getFullTime();
             long nouvelle = Horloge.suivre(partie.horloge(), partie.monde(), full);
             boolean change = false;
+            if (partie.pause()) {
+                // en pause : l'horloge suit le monde (pour le rattrapage), aucune étape n'est jouée
+                partie.temps(nouvelle, full);
+                if (partie.etat() == PartieLG.Etat.EN_COURS) {
+                    for (UUID id : partie.ids()) {
+                        Player p = Bukkit.getPlayer(id);
+                        if (p != null) {
+                            change |= ajusterObjets(p);
+                        }
+                    }
+                    garde.controleZone();
+                }
+                jeu.seconde();
+                if (change || System.currentTimeMillis() - derniereEcriture > 30_000) {
+                    ecrire();
+                }
+                return;
+            }
             for (Horloge.Echeance e : horloge.echeances(partie.derniereEtape(), nouvelle, ETAPES_PAR_CONTROLE)) {
                 partie.derniereEtape(e.t());
                 jouer(e);
@@ -1183,6 +1226,11 @@ public final class LoupGarouModule implements Module {
                     return;
                 }
                 garde.controleZone();
+                change |= absences();
+                if (partie == null) {
+                    return;
+                }
+                radioDeNuit();
             }
             if (change || System.currentTimeMillis() - derniereEcriture > 30_000) {
                 ecrire();
@@ -1194,6 +1242,17 @@ public final class LoupGarouModule implements Module {
 
     /** Une étape du jour de jeu. La distribution à l'aube ; le reste du jeu arrive avec les étapes suivantes. */
     private void jouer(Horloge.Echeance e) {
+        if (partie.marque(REPRISE_AUBE) != null) {
+            // reprise après /lg pause : rien jusqu'au prochain lever du soleil
+            if (e.moment() != Horloge.Moment.REVEIL) {
+                return;
+            }
+            partie.marque(REPRISE_AUBE, null);
+            if (partie.etat() == PartieLG.Etat.EN_COURS) {
+                repriseAlAube(e);
+                return;
+            }
+        }
         if (partie.etat() == PartieLG.Etat.ATTENTE_AUBE && e.moment() == Horloge.Moment.REVEIL) {
             List<String> err = Compositions.erreurs(partie.composition(reglages.compositions()), partie.habitants().size());
             if (!err.isEmpty()) {
@@ -1248,7 +1307,265 @@ public final class LoupGarouModule implements Module {
                     + "<click:run_command:'/lg role'><white><u>ton rôle</u></white></click>, "
                     + "<click:run_command:'/lg etat'><white><u>où en est la partie</u></white></click>.");
         }
+        if (partie.pause()) {
+            plugin.msg().send(p, TextesLG.enPause(partie.marque(PAUSE), nom(partie.hote())));
+        }
+        if (partie.marque(ABSENT + id) != null) {
+            partie.marque(ABSENT + id, null);
+            ecrire();
+        }
     }
+
+    // ════════════════════════════════════════════════════════════
+    //  Pause, reprise, absences (§ 10.2)
+    // ════════════════════════════════════════════════════════════
+
+    /** /lg pause : plus aucune étape n'est jouée ; le temps du monde continue (la survie de tous n'est pas figée). */
+    void pause(CommandSender s) {
+        if (partie == null || !partie.lancee()) {
+            plugin.msg().send(s, "<gray>Aucune partie en cours.");
+            return;
+        }
+        if (!peutOrganiser(s)) {
+            plugin.msg().send(s, "<red>Seul l'organisateur de la partie (<white><n></white>) ou un admin peut la mettre en"
+                    + " pause.", Msg.p("n", nom(partie.hote())));
+            return;
+        }
+        if (partie.pause()) {
+            plugin.msg().send(s, "<gray>La partie est déjà en pause : <white>/lg reprendre</white> pour la relancer.");
+            return;
+        }
+        partie.pause(true);
+        partie.marque(PAUSE, PAUSE_MANUELLE);
+        partie.marque(PAUSE_JOUR, String.valueOf(Math.max(1, partie.jour())));
+        ecrire();
+        jeu.pause();
+        plugin.getLogger().info("[loupgarou] Partie mise en pause par " + s.getName() + ".");
+        aux("<gold>⏸ La partie est en pause</gold> <gray>(par <n>). Le temps continue pour la survie ;"
+                + " <white>/lg reprendre</white> la relance au prochain lever du soleil.", Msg.p("n", s.getName()));
+        if (!(s instanceof Player p) || !partie.participe(p.getUniqueId())) {
+            plugin.msg().send(s, "<green>Partie en pause.");
+        }
+    }
+
+    /**
+     * /lg reprendre. Après {@code /lg pause} : la partie reprend au prochain lever du soleil (le jour en cours est
+     * abandonné). Après un redémarrage : les étapes manquées sont jouées dans l'ordre, avec les actions déjà faites.
+     * L'organisateur ou un admin ; n'importe quel participant si l'organisateur n'est pas connecté.
+     */
+    void reprendre(CommandSender s) {
+        if (partie == null || !partie.lancee()) {
+            plugin.msg().send(s, "<gray>Aucune partie en cours.");
+            return;
+        }
+        if (!partie.pause()) {
+            plugin.msg().send(s, "<gray>La partie n'est pas en pause.");
+            return;
+        }
+        boolean hoteAbsent = Bukkit.getPlayer(partie.hote()) == null;
+        boolean participant = s instanceof Player p && partie.participe(p.getUniqueId());
+        if (!peutOrganiser(s) && !(hoteAbsent && participant)) {
+            plugin.msg().send(s, "<red>Seul l'organisateur de la partie (<white><n></white>) ou un admin peut la reprendre.",
+                    Msg.p("n", nom(partie.hote())));
+            return;
+        }
+        World w = monde();
+        if (w == null) {
+            plugin.msg().send(s, "<red>Le monde de la mairie n'est pas chargé : impossible de reprendre.");
+            return;
+        }
+        String raison = partie.marque(PAUSE);
+        partie.pause(false);
+        partie.marque(PAUSE, null);
+        long full = w.getFullTime();
+        long maintenant = Horloge.suivre(partie.horloge(), partie.monde(), full);
+        partie.temps(maintenant, full);
+        // un absent depuis le début de la pause ne doit pas « quitter le village » à cause d'elle
+        for (Habitant h : partie.habitants()) {
+            if (partie.marque(ABSENT + h.id()) != null) {
+                partie.marque(ABSENT + h.id(), String.valueOf(maintenant));
+            }
+        }
+        plugin.getLogger().info("[loupgarou] Partie reprise par " + s.getName() + ".");
+        if (PAUSE_MANUELLE.equals(raison)) {
+            partie.derniereEtape(maintenant); // le jour en pause est abandonné
+            partie.marque(REPRISE_AUBE, "1");
+            ecrire();
+            long attente = Horloge.JOUR - Horloge.heureDuJour(maintenant);
+            aux("<green>▶ La partie reprendra au lever du soleil</green> <gray>(<d>), par <n>. D'ici là, chacun chez soi…",
+                    Msg.p("d", TextesLG.dans(attente)), Msg.p("n", s.getName()));
+        } else {
+            partie.marque(PAUSE_JOUR, null);
+            ecrire();
+            aux("<green>▶ La partie reprend</green> <gray>(par <n>) : ce qui s'est passé pendant l'attente est joué dans"
+                    + " l'ordre.", Msg.p("n", s.getName()));
+        }
+        if (!(s instanceof Player p) || !partie.participe(p.getUniqueId())) {
+            plugin.msg().send(s, "<green>Partie reprise.");
+        }
+        for (UUID id : partie.ids()) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                jeu.connexion(p); // menus de décision en attente, vision de nuit
+            }
+        }
+    }
+
+    /** Le lever du soleil qui suit une reprise après /lg pause : la journée abandonnée est oubliée. */
+    private void repriseAlAube(Horloge.Echeance e) {
+        int voulu = 1;
+        try {
+            voulu = Integer.parseInt(String.valueOf(partie.marque(PAUSE_JOUR))) + 1;
+        } catch (NumberFormatException ignored) {
+            voulu = Math.max(1, partie.jour(e.t()));
+        }
+        partie.marque(PAUSE_JOUR, null);
+        // les jours de pause ne comptent pas (jours-max, numéro du jour)
+        partie.jourZero(partie.jourZero() + (partie.jour(e.t()) - voulu));
+        partie.nouvelleNuit();
+        partie.scrutin(null);
+        partie.raconter("Jour " + partie.jour(e.t()) + " : la partie reprend après une pause.");
+        ecrire();
+        jeu.reprise(partie.jour(e.t()));
+    }
+
+    /**
+     * Un vivant hors ligne depuis {@code absence-jours} jours Minecraft a « quitté le village » (§ 10.2) : compté mort,
+     * carte révélée, aucun pouvoir à sa mort.
+     *
+     * @return true si la partie a changé
+     */
+    private boolean absences() {
+        int jours = reglages.absenceJours();
+        boolean change = false;
+        for (Habitant h : new ArrayList<>(partie.habitants())) {
+            if (!h.vivant() || h.parti()) {
+                continue;
+            }
+            String cle = ABSENT + h.id();
+            if (Bukkit.getPlayer(h.id()) != null) {
+                if (partie.marque(cle) != null) {
+                    partie.marque(cle, null);
+                    change = true;
+                }
+                continue;
+            }
+            String depuis = partie.marque(cle);
+            if (depuis == null) {
+                partie.marque(cle, String.valueOf(partie.horloge()));
+                change = true;
+                continue;
+            }
+            long d;
+            try {
+                d = Long.parseLong(depuis);
+            } catch (NumberFormatException ex) {
+                partie.marque(cle, String.valueOf(partie.horloge()));
+                continue;
+            }
+            if (jours > 0 && partie.horloge() - d >= jours * Horloge.JOUR) {
+                partie.marque(cle, null);
+                abandonHorsLigne(h);
+                change = true;
+                if (partie == null || partie.etat() != PartieLG.Etat.EN_COURS) {
+                    return true;
+                }
+            }
+        }
+        return change;
+    }
+
+    private void abandonHorsLigne(Habitant h) {
+        UUID id = h.id();
+        Morts.tuer(partie, List.of(new Mort(id, Cause.ABANDON)), partie.jour());
+        for (Attente a : new ArrayList<>(partie.attentes())) {
+            if (a.qui().equals(id)) {
+                Morts.expirer(partie, a, hasard);
+            }
+        }
+        h.partir();
+        partie.aDonner(id, List.of());
+        Role r = h.role();
+        plugin.getLogger().info("[loupgarou] " + h.nom() + " est absent depuis trop longtemps : il quitte le village.");
+        aux("<dark_gray>☠</dark_gray> <white><n></white> <gray>a quitté le village (absent depuis "
+                        + TextUtil.count(reglages.absenceJours(), "jour", "jours") + "). C'était <r>.",
+                Msg.p("n", h.nom()), Msg.p("r", r == null ? "un mystère" : r.article()));
+        partie.raconter("Jour " + partie.jour() + " : " + h.nom() + " quitte le village, absent trop longtemps ("
+                + (r == null ? "?" : r.nom()) + ").");
+        deguisements.visibilite(partie);
+        ecrire();
+        verifierFin();
+    }
+
+    /** La radio du village se tait la nuit : on le dit à qui la tient en main. */
+    private void radioDeNuit() {
+        if (!horloge.phase(partie.horloge()).nuit()) {
+            return;
+        }
+        for (Habitant h : partie.vivants()) {
+            Player p = Bukkit.getPlayer(h.id());
+            if (p != null && !h.parti()
+                    && objets.objet(p.getInventory().getItemInMainHand()) == ObjetJeu.RADIO_VILLAGE
+                    && partie.id().equals(objets.partie(p.getInventory().getItemInMainHand()))) {
+                plugin.msg().actionBar(p, "<blue>📻 La radio du village se tait la nuit</blue> <gray>: le village dort.");
+            }
+        }
+    }
+
+    /**
+     * Le chat écrit des loups vivants (jour et nuit, comme leur radio), où qu'ils soient : « #message » dans le chat
+     * (rien dans le journal du serveur avant la fin), ou {@code /lg meute} (que la console affiche, comme toute
+     * commande).
+     */
+    void meute(Player p, String texte) {
+        if (partie == null || partie.etat() != PartieLG.Etat.EN_COURS) {
+            plugin.msg().send(p, "<gray>Aucune partie en cours.");
+            return;
+        }
+        Habitant h = partie.habitant(p.getUniqueId());
+        if (h == null || !h.vivant() || h.parti() || !h.estLoup()) {
+            plugin.msg().send(p, "<red>Seuls les loups vivants parlent à la meute.");
+            return;
+        }
+        if (texte.isBlank()) {
+            plugin.msg().send(p, "<gray>Commence ton message par <white>#</white> dans le chat : seuls les autres loups"
+                    + " le lisent.");
+            return;
+        }
+        String t = texte.strip();
+        if (plugin.chat() != null && plugin.isModuleActive("chat")) {
+            t = plugin.chat().filtrer(p, t, "/lg meute");
+            if (t == null) {
+                return;
+            }
+        }
+        net.kyori.adventure.text.Component ligne = Msg.mm("<dark_red>🐺 [Meute] <n></dark_red><dark_gray> : </dark_gray>"
+                + "<gray><m>", Msg.p("n", p.getName()), Msg.p("m", t));
+        int lus = 0;
+        for (Habitant l : partie.loups()) {
+            Player pl = Bukkit.getPlayer(l.id());
+            if (pl != null && l.vivant() && !l.parti()) {
+                pl.sendMessage(ligne);
+                if (!pl.equals(p)) {
+                    lus++;
+                }
+            }
+        }
+        // l'écoute admin (annoncée comme d'habitude) l'entend aussi, si l'admin ne joue pas
+        for (UUID admin : plugin.spy().spies()) {
+            Player a = Bukkit.getPlayer(admin);
+            if (a != null && !partie.participe(admin) && plugin.spy().shouldHear(admin, p.getUniqueId())) {
+                a.sendMessage(Msg.mm("<dark_aqua>👂 [Écoute]</dark_aqua> ").append(ligne));
+            }
+        }
+        partie.raconter(MEUTE + "jour " + partie.jour() + ", " + p.getName() + " : " + t);
+        ecrire();
+        if (lus == 0) {
+            plugin.msg().actionBar(p, "<gray>Aucun autre loup ne l'a lu (personne d'autre en ligne).");
+        }
+    }
+
+    static final String MEUTE = "Meute, ";
 
     // ════════════════════════════════════════════════════════════
     //  Menu de création
@@ -1433,9 +1750,11 @@ public final class LoupGarouModule implements Module {
         }
         return switch (partie.etat()) {
             case INSCRIPTIONS -> "en préparation, mode " + partie.mode().nom() + " (" + TextesLG.inscrits(partie.habitants().size()) + ")";
-            case ATTENTE_AUBE -> "lancée, rôles au prochain lever du soleil (" + TextesLG.inscrits(partie.habitants().size()) + ")";
+            case ATTENTE_AUBE -> "lancée, rôles au prochain lever du soleil (" + TextesLG.inscrits(partie.habitants().size()) + ")"
+                    + (partie.pause() ? ", en pause" : "");
             case EN_COURS -> "jour " + partie.jour() + ", " + horloge.phase(partie.horloge()).nom() + ", "
-                    + TextUtil.count(partie.vivants().size(), "vivant", "vivants");
+                    + TextUtil.count(partie.vivants().size(), "vivant", "vivants")
+                    + (partie.pause() ? ", en pause" : partie.marque(REPRISE_AUBE) != null ? ", reprise à l'aube" : "");
             case FINIE -> "finie";
         };
     }

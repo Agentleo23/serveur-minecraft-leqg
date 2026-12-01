@@ -245,8 +245,11 @@ public final class ChatModule implements Module {
             if (w == null) {
                 continue;
             }
+            CalqueJeu.Statut jeu = plugin.calqueJeu().statut(p.getUniqueId());
+            // un participant du Loup-Garou n'écoute pas (§ 7.6), même s'il en a la permission
             list.add(new ChatSnapshot.PlayerSnap(p.getUniqueId(), p.getName(), w.getName(), worldLabel(w),
-                    l.getX(), l.getY(), l.getZ(), p.hasPermission(PERM_ECOUTE), p.hasPermission(PERM_MODERATION)));
+                    l.getX(), l.getY(), l.getZ(), p.hasPermission(PERM_ECOUTE) && jeu == CalqueJeu.Statut.AUCUN,
+                    p.hasPermission(PERM_MODERATION), jeu, jeu == CalqueJeu.Statut.VIVANT && plugin.calqueJeu().meute(p.getUniqueId())));
         }
         snapshot = ChatSnapshot.of(list, System.currentTimeMillis());
     }
@@ -475,6 +478,19 @@ public final class ChatModule implements Module {
     // ════════════════════════════════════════════════════════════
 
     /**
+     * Pour les autres modules (chat de la meute du Loup-Garou) : le filtre d'insultes et le mute, comme pour le chat.
+     *
+     * @return le texte à envoyer, ou null s'il ne part pas (joueur muet, prévenu ; ou message bloqué par le filtre)
+     */
+    public @org.jetbrains.annotations.Nullable String filtrer(Player p, String texte, String contexte) {
+        if (plugin.mutes().isMuted(p.getUniqueId())) {
+            tellMuted(p.getUniqueId());
+            return null;
+        }
+        return applyFilter(p.getUniqueId(), p.getName(), texte, contexte);
+    }
+
+    /**
      * Passe un message au filtre : alerte/journal si besoin.
      *
      * @param context « proche », « global », « /msg »… (pour le journal)
@@ -665,6 +681,10 @@ public final class ChatModule implements Module {
             tellMuted(sender.getUniqueId());
             return;
         }
+        if (plugin.calqueJeu().joue(sender.getUniqueId())) {
+            refusJeu(sender, "/g");
+            return;
+        }
         String filtered = applyFilter(sender.getUniqueId(), sender.getName(), text, "/g");
         if (filtered == null) {
             return;
@@ -676,6 +696,21 @@ public final class ChatModule implements Module {
             p.sendMessage(line);
         }
         Bukkit.getConsoleSender().sendMessage(ChatFormats.consoleGlobal(s, name, message));
+    }
+
+    /**
+     * Loup-Garou (§ 7.4) : les messages à distance sont fermés aux participants pendant toute la partie. Thread
+     * principal ou thread du chat (l'envoi d'un message est sûr sur Paper).
+     */
+    void refusJeu(Player p, String quoi) {
+        plugin.msg().send(p, "<red>🐺 Pas de <q> pendant la partie de Loup-Garou</red> <gray>: on se parle de près"
+                + " (chat et vocal de proximité) ou avec la radio du jeu.", Msg.p("q", quoi));
+    }
+
+    /** Message privé vers (ou depuis) un participant du Loup-Garou : refusé (§ 7.4). */
+    void refusMessageVivant(Player p, String cible) {
+        plugin.msg().send(p, "<red>🐺 <white><n></white> joue au Loup-Garou</red> <gray>: pas de message privé avec"
+                + " un joueur de la partie jusqu'à la fin.", Msg.p("n", cible));
     }
 
     // ════════════════════════════════════════════════════════════
