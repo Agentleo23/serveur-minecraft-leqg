@@ -1102,6 +1102,43 @@ Pièges vus en construisant le Build Battle :
   reconnexion (`data.yml` `couleurs-repere`), point de la barre (`locator_bar_icon`), aucun « Waypoint color… » chez
   l'admin : **15/15**.
 
+## Le Loup-Garou en temps réel (2.4.0)
+
+Conception : `docs/dev/LOUP-GAROU.md` (les sections 0 bis et 0 ter font foi). Module `fr.leqg.loupgarou`, réglages
+`plugins/LEQG/loupgarou.yml`, lieux dans `data.yml` (`modules.loupgarou`), partie dans
+`plugins/LEQG/loupgarou/partie.yml` (écriture atomique, `.bak`, archive dans `loupgarou/historique/`).
+
+**Hors jeu (JUnit, `fr.leqg.loupgarou`)** : le cœur pur (`coeur/`) : compositions des modes simple, normal et max de
+4 à 12 joueurs (dont les choix du propriétaire à 6 et 7), validation (parties sans simple villageois permises),
+horloge (phases, rattrapage d'un saut en avant ou en arrière, aucune résolution sautée), aube dans l'ordre officiel
+(Salvateur, griffe, Ancien, Petite Fille prise sur le fait, potions), chaînes de morts (chagrin, tir du Chasseur,
+successeur du Maire, Bouc), vote (présents seulement, Maire ×2, blanc, égalités : Bouc, Maire, second tour, Idiot),
+victoire, sérialisation de la partie, `PartieStore` (fichier abîmé → `.bak`, les deux abîmés → mis de côté), lieux
+(écarts, entrée, mairie, voisins, directions), `loupgarou.yml` livré = valeurs du code, textes sans « (s) ».
+
+**Banc LG1 — préparation** (`tools/dev/bot/lg1-preparation.js`, 6 bots, aucun op, serveur neuf) :
+```bash
+LEQG_TEST_CACHE=<cache> tools/dev/start-test-server.sh <dossier> 25691 25791 plugin/target/LEQG-2.4.0.jar --fresh --prod
+cd tools/dev/bot && PORT=25691 RCON=25791 node lg1-preparation.js <dossier>
+```
+Ce qu'il vérifie (52 contrôles) : `/maison` refusée hors de la Surface, `/entree` avant `/maison`, maison trop près
+d'une autre, entrée trop loin, mairie posée par un joueur et non déplaçable par un autre ; `/lg creer` (annonce à
+tous, menu de préparation, une seule partie), refus de rejoindre (sans maison, depuis les mini-jeux, deux fois) ;
+refus de lancer avec le bon message (moins de 4 joueurs, pas l'organisateur, inscrit déconnecté, entrée manquante avec
+le pseudo) ; `/lg maisons`, `/lg etat` ; lancement le matin : chacun reçoit **une seule carte, la sienne** (titre
+privé « Tu es… »), la composition Normal à 6 du propriétaire, les bons objets (griffes et deux radios pour le loup,
+potions pour la Sorcière, longue-vue, radio du village seule pour un villageois), **aucun rôle dans `latest.log`**
+avant la fin, `partie.yml` écrit ; `/lg role` ; maison verrouillée ; `/lg quitter` d'un vivant (carte retournée à
+tous, objets rendus) ; fin par `leqg lg arreter` (cartes retournées, objets retirés, rôles écrits dans le journal à ce
+moment-là seulement, partie archivée) ; un joueur hors ligne à la fin perd ses objets du jeu à sa reconnexion ;
+lancement l'après-midi : rôles **au lever du soleil** (`time add`), composition Simple à 6, inventaire plein → objets
+en attente avec un message, puis donnés dès qu'une case se libère ; `leqg lg etat` et `leqg diag`.
+
+Pièges du banc : les bots doivent rester près du point d'apparition (une téléportation lointaine avec
+`positioned over` vers un tronçon non chargé échoue, puis le bot se désynchronise) ; le banc place la mairie au point
+d'apparition et les maisons à 40 blocs autour. Les messages « Chunk size is 76 but only 46 was read … explosion »
+de mineflayer sont sans effet (paquet mal traduit par ViaBackwards).
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
