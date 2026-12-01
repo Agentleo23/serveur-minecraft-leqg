@@ -188,10 +188,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 - Message de Paper pour un joueur non inscrit : « You are not whitelisted on this server! ». Un op entre même sans
   être dans la liste blanche.
 - Bots mineflayer : ils ne lisent pas le tableau latéral (scoreboard) ; pour un affichage, utiliser le vrai client.
-- Ne jamais remplacer `LEQG.jar` avant que le serveur soit **complètement** arrêté (sinon NoClassDefFoundError à
-  l'arrêt de l'ancien plugin, par exemple dans Simple Voice Chat).
-- Minestrator ne relance pas un serveur arrêté : `leqg redemarrer` finit donc par un **arrêt** (`redemarrage.fin:
-  arret` dans config.yml) ; le propriétaire clique « Démarrer ».
+- Jusqu'à la 2.4.0 : ne jamais remplacer `LEQG.jar` serveur allumé (NoClassDefFoundError à l'arrêt). Depuis la
+  2.4.1 (`JarEnMemoire`) : remplacement à chaud possible, ou mieux `plugins/update/LEQG.jar` puis `leqg redemarrer`.
+- Minestrator **relance tout seul** un serveur arrêté par le plugin (il croit à un plantage) : `redemarrage.fin:
+  redemarrage` par défaut depuis la 2.4.1 ; pour un vrai arrêt, le bouton « Arrêter » du panneau.
 - Si `server.properties` propose déjà un pack (Dungeons and Taverns), Minecraft ne pose qu'une question pour tous
   les packs du serveur ; celui qui a dit « Non » doit réactiver les packs du serveur (Multijoueur → Modifier).
 - Paper 26.3 refuse `WorldCreator.ofNameAndKey("world_minijeux", leqg:minijeux)` (« Cannot create world with
