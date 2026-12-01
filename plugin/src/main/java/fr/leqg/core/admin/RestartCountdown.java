@@ -4,6 +4,7 @@ import fr.leqg.LeqgPlugin;
 import fr.leqg.core.JarEnMemoire;
 import fr.leqg.core.Msg;
 import fr.leqg.core.TextUtil;
+import fr.leqg.core.moderation.Maintenance;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.sound.Sound;
@@ -47,7 +48,9 @@ public final class RestartCountdown implements Listener {
 
     /** Ce qui se passe à la fin (config.yml, « redemarrage.fin »). */
     public enum End {
-        ARRET("Arrêt"), REDEMARRAGE("Redémarrage");
+        ARRET("Arrêt"), REDEMARRAGE("Redémarrage"),
+        /** Le serveur reste allumé et passe en maintenance (choix de {@code leqg redemarrer … maintenance}). */
+        MAINTENANCE("Maintenance");
 
         private final String word;
 
@@ -55,16 +58,86 @@ public final class RestartCountdown implements Listener {
             this.word = word;
         }
 
-        /** « Arrêt » / « Redémarrage » (balise {@code <quoi>} des textes). */
+        /** « Arrêt » / « Redémarrage » / « Maintenance ». */
         public String word() {
             return word;
+        }
+    }
+
+    /**
+     * Ce qui se passe à la fin d'un compte à rebours : {@code end} (redémarrage, arrêt, ou maintenance serveur allumé)
+     * et la durée de la maintenance posée juste avant les départs ({@link #SANS_MAINTENANCE} = aucune, 0 = durée
+     * indéterminée). La maintenance est écrite sur le disque avant que le serveur s'arrête : elle tient au démarrage
+     * suivant (même après un plantage), jusqu'à son heure de fin.
+     */
+    public record Plan(End end, long maintenance) {
+        public static final long SANS_MAINTENANCE = -1;
+
+        public Plan {
+            if (end == null) {
+                end = End.REDEMARRAGE;
+            }
+            if (end == End.MAINTENANCE && maintenance < 0) {
+                maintenance = 0;
+            }
+            maintenance = Math.max(SANS_MAINTENANCE, maintenance);
+        }
+
+        /** Sans maintenance. */
+        public static Plan simple(End end) {
+            return new Plan(end, SANS_MAINTENANCE);
+        }
+
+        public boolean avecMaintenance() {
+            return maintenance >= 0;
+        }
+
+        /** Le serveur s'arrête à la fin (redémarrage ou arrêt), sinon il reste allumé en maintenance. */
+        public boolean arreteLeServeur() {
+            return end != End.MAINTENANCE;
+        }
+
+        /** Balise {@code <quoi>} : « Redémarrage », « Arrêt », « Maintenance », « Maintenance et redémarrage »… */
+        public String quoi() {
+            if (end == End.MAINTENANCE || !avecMaintenance()) {
+                return end.word();
+            }
+            return "Maintenance et " + end.word().toLowerCase(Locale.ROOT);
+        }
+
+        /** Balise {@code <annule>}, accordée avec {@link #quoi()} : « annulé », « annulée », « annulés ». */
+        public String annule() {
+            if (end == End.MAINTENANCE) {
+                return "annulée";
+            }
+            return avecMaintenance() ? "annulés" : "annulé";
+        }
+
+        /** « 1 heure », « durée indéterminée » (rien sans maintenance). */
+        public String dureeMaintenance() {
+            if (!avecMaintenance()) {
+                return "";
+            }
+            return maintenance == 0 ? "durée indéterminée" : fr.leqg.core.moderation.Temps.enLettres(maintenance);
+        }
+
+        /**
+         * Pour la console et l'état : « redémarrage », « maintenance (1 heure), le serveur reste allumé », « arrêt en
+         * maintenance (…) ».
+         */
+        public String decrire() {
+            String w = end.word().toLowerCase(Locale.ROOT);
+            if (end == End.MAINTENANCE) {
+                return "maintenance (" + dureeMaintenance() + "), le serveur reste allumé";
+            }
+            return avecMaintenance() ? w + " en maintenance (" + dureeMaintenance() + ")" : w;
         }
     }
 
     // textes par défaut (config.yml, « redemarrage.textes »), aussi utilisés si une clé est vide ou n'est pas un texte
     static final String DEF_ANNONCE = "<gold>⚠ <quoi> du serveur dans <white><temps></white>.</gold><raison>";
     static final String DEF_CHANGEMENT = "<gold>⚠ Changement : <quoi> du serveur dans <white><temps></white>.</gold><raison>";
-    static final String DEF_ANNULE = "<green>✔ <quoi> du serveur annulé : on continue de jouer !";
+    static final String DEF_ANNULE = "<green>✔ <quoi> du serveur <annule> : on continue de jouer !";
     static final String DEF_BARRE = "<quoi> du serveur dans <temps>";
     static final String DEF_TITRE = "<red><bold><temps>";
     static final String DEF_SOUS_TITRE = "<gold><quoi> du serveur";
@@ -86,6 +159,8 @@ public final class RestartCountdown implements Listener {
     private long lastShown = -1;
     private String reason = "";
     private String requestedBy = "";
+    /** Ce que fera la fin du compte à rebours en cours. */
+    private Plan plan = Plan.simple(End.REDEMARRAGE);
     /** Annonces restantes (temps restant, de la plus lointaine à la plus proche). */
     private final List<Long> pending = new ArrayList<>();
     /** Secondes déjà ajoutées à la fin parce que LEQG.jar ne se lisait pas (copie en cours ?). */
@@ -115,7 +190,12 @@ public final class RestartCountdown implements Listener {
         return requestedBy;
     }
 
-    /** Ce que fera la fin du compte à rebours, d'après config.yml (« redemarrage » par défaut). */
+    /** Ce que fera la fin du compte à rebours en cours (sinon : celle par défaut, de config.yml). */
+    public Plan plan() {
+        return isActive() ? plan : Plan.simple(end());
+    }
+
+    /** La fin par défaut, d'après config.yml (« redemarrage » par défaut) : arrêt ou redémarrage. */
     public End end() {
         return endOf(section());
     }
@@ -137,6 +217,15 @@ public final class RestartCountdown implements Listener {
      * @return le temps qui restait à l'ancien compte à rebours, ou -1 s'il n'y en avait pas
      */
     public long start(long seconds, String reasonText, String by) {
+        return start(seconds, reasonText, by, null);
+    }
+
+    /**
+     * Comme {@link #start(long, String, String)}, avec la fin choisie ({@code null} = celle de config.yml).
+     *
+     * @return le temps qui restait à l'ancien compte à rebours, ou -1 s'il n'y en avait pas
+     */
+    public long start(long seconds, String reasonText, String by, @Nullable Plan choisi) {
         long previous = isActive() ? remainingSeconds() : -1;
         stopTimer();
         totalSeconds = Math.max(1, Math.min(RestartTime.MAX_SECONDS, seconds));
@@ -147,21 +236,30 @@ public final class RestartCountdown implements Listener {
         postponedSeconds = 0;
         pending.clear();
         pending.addAll(RestartTime.schedule(totalSeconds, steps()));
+        plan = choisi != null ? choisi : Plan.simple(end());
+        finishing = false;
 
-        End end = end();
+        End end = plan.end();
         bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.showBossBar(bar);
         }
-        plugin.getLogger().info("Compte à rebours lancé par " + requestedBy + " : " + end.word().toLowerCase(Locale.ROOT)
-                + " du serveur dans " + RestartTime.format(totalSeconds) + (reason.isEmpty() ? "" : " (raison : " + reason + ")")
+        plugin.getLogger().info("Compte à rebours lancé par " + requestedBy + " : " + plan.decrire()
+                + ", dans " + RestartTime.format(totalSeconds) + (reason.isEmpty() ? "" : " (raison : " + reason + ")")
                 + (previous >= 0 ? " — remplace le précédent (il restait " + RestartTime.format(previous) + ")" : "") + ".");
-        if (end == End.ARRET) {
-            plugin.getLogger().info("À la fin, le serveur s'arrêtera (redemarrage.fin: arret). Si ton hébergeur ne le"
-                    + " relance pas tout seul : bouton « Démarrer » du panneau.");
+        if (end == End.MAINTENANCE) {
+            plugin.getLogger().info("À la fin, le serveur reste allumé et passe en maintenance (" + plan.dureeMaintenance()
+                    + ") : seuls les ops et les joueurs autorisés restent.");
+        } else if (end == End.ARRET) {
+            plugin.getLogger().info("À la fin, le serveur s'arrêtera. Si ton hébergeur ne le relance pas tout seul :"
+                    + " bouton « Démarrer » du panneau.");
         } else {
             plugin.getLogger().info("À la fin, le serveur s'arrêtera et Minestrator le relancera tout seul (une nouvelle"
                     + " version de LEQG posée d'ici là sera alors active).");
+        }
+        if (end != End.MAINTENANCE && plan.avecMaintenance()) {
+            plugin.getLogger().info("La maintenance (" + plan.dureeMaintenance() + ") sera posée juste avant les départs :"
+                    + " au démarrage suivant, le serveur sera encore en maintenance jusqu'à sa fin.");
         }
         announce(previous >= 0 ? text("changement", DEF_CHANGEMENT) : text("annonce", DEF_ANNONCE), totalSeconds);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
@@ -175,10 +273,10 @@ public final class RestartCountdown implements Listener {
             return false;
         }
         long left = remainingSeconds();
-        End end = end();
+        Plan annule = plan;
         stopTimer();
         plugin.getLogger().info("Compte à rebours annulé par " + by + " (il restait " + RestartTime.format(left) + ").");
-        plugin.msg().broadcast(text("annule", DEF_ANNULE), Msg.p("quoi", end.word()));
+        plugin.msg().broadcast(text("annule", DEF_ANNULE), Msg.p("quoi", annule.quoi()), Msg.p("annule", annule.annule()));
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.clearTitle();
         }
@@ -230,16 +328,16 @@ public final class RestartCountdown implements Listener {
     /** Barre en haut de l'écran, titre des dernières secondes et son. */
     private void update(long rem) {
         lastShown = rem;
-        End end = end();
+        String quoi = plan.quoi();
         if (bar != null) {
-            bar.name(Msg.mm(text("barre", DEF_BARRE), Msg.p("quoi", end.word()), Msg.p("temps", RestartTime.clock(rem))));
+            bar.name(Msg.mm(text("barre", DEF_BARRE), Msg.p("quoi", quoi), Msg.p("temps", RestartTime.clock(rem))));
             bar.progress(Math.max(0f, Math.min(1f, (float) rem / (float) totalSeconds)));
             bar.color(rem <= 60 ? BossBar.Color.RED : BossBar.Color.YELLOW);
         }
         if (rem <= RestartTime.TITLE_SECONDS) {
             Title title = Title.title(
-                    Msg.mm(text("titre", DEF_TITRE), Msg.p("temps", rem), Msg.p("quoi", end.word())),
-                    Msg.mm(text("sous-titre", DEF_SOUS_TITRE), Msg.p("temps", rem), Msg.p("quoi", end.word())),
+                    Msg.mm(text("titre", DEF_TITRE), Msg.p("temps", rem), Msg.p("quoi", quoi)),
+                    Msg.mm(text("sous-titre", DEF_SOUS_TITRE), Msg.p("temps", rem), Msg.p("quoi", quoi)),
                     Title.Times.times(Duration.ZERO, Duration.ofMillis(1500), Duration.ofMillis(250)));
             boolean sound = soundOn();
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -253,8 +351,7 @@ public final class RestartCountdown implements Listener {
 
     /** Annonce dans le chat de tout le monde (et la console), avec un petit son (sauf pendant les titres). */
     private void announce(String template, long rem) {
-        End end = end();
-        plugin.msg().broadcast(template, Msg.p("quoi", end.word()), Msg.p("temps", RestartTime.format(rem)),
+        plugin.msg().broadcast(template, Msg.p("quoi", plan.quoi()), Msg.p("temps", RestartTime.format(rem)),
                 Msg.c("raison", reasonPart()));
         if (soundOn() && rem > RestartTime.TITLE_SECONDS) {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -290,6 +387,9 @@ public final class RestartCountdown implements Listener {
 
     /** Vérifie LEQG.jar (et plugins/update/LEQG.jar) juste avant la fin ; false si la fin est repoussée ou annulée. */
     private boolean jarReady() {
+        if (!plan.arreteLeServeur()) {
+            return true; // le serveur reste allumé : LEQG.jar n'est pas relu
+        }
         String problem;
         try {
             File jar = plugin.jarFile();
@@ -304,7 +404,7 @@ public final class RestartCountdown implements Listener {
         if (c == JarCheck.FINIR) {
             return true;
         }
-        End end = end();
+        End end = plan.end();
         if (c == JarCheck.REPOUSSER) {
             postponedSeconds += POSTPONE_SECONDS;
             endMillis = System.currentTimeMillis() + POSTPONE_SECONDS * 1000;
@@ -334,19 +434,43 @@ public final class RestartCountdown implements Listener {
     }
 
     /**
-     * Fin : sauvegarde de LEQG, départ de tous les joueurs (message en français), puis, une seconde plus tard (le
-     * temps que Paper enregistre leurs départs), sauvegarde du monde et arrêt du serveur.
+     * Fin : sauvegarde de LEQG, maintenance posée sur le disque si elle est choisie, départ de tous les joueurs (message
+     * en français, ou l'écran de maintenance), puis, une seconde plus tard (le temps que Paper enregistre leurs
+     * départs), sauvegarde du monde et arrêt du serveur. Avec la fin « maintenance », le serveur reste allumé : seuls
+     * les joueurs non autorisés partent ({@link Maintenance#activerMaintenant}).
      */
     private void finish() {
-        End end = end();
+        Plan p = plan;
+        End end = p.end();
         stopTimer();
+        if (!p.arreteLeServeur()) {
+            finirEnMaintenance(p);
+            return;
+        }
         finishing = true;
-        plugin.getLogger().info("Compte à rebours terminé : sauvegarde de LEQG, départ des joueurs, sauvegarde du monde,"
-                + " puis " + (end == End.ARRET ? "arrêt" : "redémarrage") + " du serveur.");
+        plugin.getLogger().info("Compte à rebours terminé : sauvegarde de LEQG, " + (p.avecMaintenance()
+                ? "maintenance (" + p.dureeMaintenance() + "), " : "") + "départ des joueurs, sauvegarde du monde, puis "
+                + (end == End.ARRET ? "arrêt" : "redémarrage") + " du serveur.");
         try {
             plugin.state().save(true);
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Sauvegarde de LEQG avant l'arrêt", t);
+        }
+        Maintenance mt = null;
+        if (p.avecMaintenance()) {
+            // d'abord sur le disque : même si l'arrêt plante, le serveur repart en maintenance
+            try {
+                mt = maintenance();
+                if (mt == null) {
+                    plugin.getLogger().warning("⚠ Maintenance demandée, mais la modération n'a pas démarré : le serveur"
+                            + " repartira ouvert à tout le monde.");
+                } else {
+                    mt.activerSansDepart(p.maintenance(), reason, requestedBy);
+                }
+            } catch (Throwable t) {
+                mt = null;
+                plugin.getLogger().log(Level.WARNING, "Maintenance avant l'arrêt", t);
+            }
         }
         try {
             // les joueurs des mini-jeux rentrent d'abord en survie, avec toutes leurs affaires
@@ -360,11 +484,18 @@ public final class RestartCountdown implements Listener {
                     + " leur prochaine connexion)", t);
         }
         Component bye = departMessage(end);
-        for (Player p : new ArrayList<>(Bukkit.getOnlinePlayers())) {
+        Component ecran = null;
+        try {
+            ecran = mt != null && mt.active() ? mt.ecran() : null;
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Écran de maintenance", t);
+        }
+        for (Player pl : new ArrayList<>(Bukkit.getOnlinePlayers())) {
             try {
-                p.kick(bye);
+                // en maintenance : l'écran de maintenance (raison, retour prévu) ; les ops et autorisés, l'au revoir
+                pl.kick(ecran != null && !mt.autorise(pl) ? ecran : bye);
             } catch (Throwable t) {
-                plugin.getLogger().log(Level.WARNING, "Départ impossible pour " + p.getName(), t);
+                plugin.getLogger().log(Level.WARNING, "Départ impossible pour " + pl.getName(), t);
             }
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -377,14 +508,40 @@ public final class RestartCountdown implements Listener {
             }
             plugin.getLogger().info("Monde sauvegardé.");
             if (end == End.ARRET) {
-                plugin.getLogger().warning("Le serveur s'arrête (redemarrage.fin: arret dans config.yml). S'il ne"
-                        + " repart pas tout seul : bouton « Démarrer » du panneau.");
+                plugin.getLogger().warning("Le serveur s'arrête. S'il ne repart pas tout seul : bouton « Démarrer » du"
+                        + " panneau.");
             } else {
                 plugin.getLogger().info("Le serveur s'arrête pour redémarrer : Minestrator le relance tout seul dans"
                         + " un instant (pour un vrai arrêt : bouton « Arrêter » du panneau).");
             }
+            if (p.avecMaintenance()) {
+                plugin.getLogger().info("Au démarrage, le serveur sera encore en maintenance (" + p.dureeMaintenance()
+                        + ") : « maintenance off » pour rouvrir plus tôt.");
+            }
             Bukkit.shutdown();
         }, 20L);
+    }
+
+    /** Fin « maintenance » : le serveur reste allumé ; annonce, puis les joueurs non autorisés partent. */
+    private void finirEnMaintenance(Plan p) {
+        Maintenance mt = maintenance();
+        if (mt == null) {
+            plugin.getLogger().warning("⚠ Fin du compte à rebours : maintenance impossible, la modération n'a pas"
+                    + " démarré (voir leqg diag).");
+            return;
+        }
+        plugin.getLogger().info("Compte à rebours terminé : le serveur passe en maintenance (" + p.dureeMaintenance()
+                + ") et reste allumé.");
+        try {
+            plugin.state().save(true);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Sauvegarde de LEQG avant la maintenance", t);
+        }
+        mt.activerMaintenant(p.maintenance(), reason, requestedBy);
+    }
+
+    private @Nullable Maintenance maintenance() {
+        return plugin.moderation() == null ? null : plugin.moderation().maintenance();
     }
 
     private Component departMessage(End end) {
@@ -404,7 +561,7 @@ public final class RestartCountdown implements Listener {
         if (bar != null) {
             p.showBossBar(bar);
         }
-        plugin.msg().send(p, text("annonce", DEF_ANNONCE), Msg.p("quoi", end().word()),
+        plugin.msg().send(p, text("annonce", DEF_ANNONCE), Msg.p("quoi", plan.quoi()),
                 Msg.p("temps", RestartTime.format(remainingSeconds())), Msg.c("raison", reasonPart()));
     }
 
@@ -448,7 +605,7 @@ public final class RestartCountdown implements Listener {
 
     /** Pour {@code leqg info} et le menu : « arrêt du serveur dans 4 minutes et 12 secondes ». */
     public String describe() {
-        return end().word().toLowerCase(Locale.ROOT) + " du serveur dans " + RestartTime.format(remainingSeconds());
+        return plan().quoi().toLowerCase(Locale.ROOT) + " du serveur dans " + RestartTime.format(remainingSeconds());
     }
 
 }

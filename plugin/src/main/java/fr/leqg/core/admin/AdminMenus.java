@@ -63,15 +63,28 @@ public final class AdminMenus implements Listener {
     private final Map<UUID, Long> lastClick = new HashMap<>();
     /** Maintenance, expulser, bannir, avertir ({@link fr.leqg.core.moderation.Moderation}). */
     private final MenusModeration moderation;
+    /** {@code leqg redemarrer} : durée du compte à rebours, puis redémarrer, arrêter ou maintenance. */
+    private final MenusRedemarrage redemarrage;
 
     public AdminMenus(LeqgPlugin plugin, RestartCountdown countdown) {
         this.plugin = plugin;
         this.countdown = countdown;
         this.moderation = new MenusModeration(plugin, this);
+        this.redemarrage = new MenusRedemarrage(plugin, this, countdown);
+    }
+
+    /** Pour {@link MenusModeration} : le compte à rebours (maintenance puis redémarrage ou arrêt). */
+    RestartCountdown countdown() {
+        return countdown;
+    }
+
+    /** {@code leqg redemarrer} en jeu, sans argument : le menu (durée du compte à rebours, puis la fin). */
+    public void ouvrirRedemarrage(Player admin) {
+        redemarrage.duree(this::server).open(admin);
     }
 
     /** Sections que {@code /leqg menu <section>} ouvre directement. */
-    static final List<String> SECTIONS = List.of("joueurs", "serveur", "monde", "liste", "maintenance");
+    static final List<String> SECTIONS = List.of("joueurs", "serveur", "monde", "liste", "maintenance", "redemarrer");
 
     /**
      * Ouvre le menu principal (section vide), une section ({@link #SECTIONS}, « liste » = liste blanche) ou le menu d'un
@@ -86,6 +99,7 @@ public final class AdminMenus implements Listener {
             case "monde" -> world();
             case "liste", "liste-blanche", "listeblanche", "whitelist" -> whitelist();
             case "maintenance" -> plugin.moderation() == null ? null : moderation.maintenance(this::main);
+            case "redemarrer", "redémarrer", "redemarrage" -> redemarrage.duree(this::server);
             default -> {
                 Player target = Bukkit.getPlayerExact(section.strip());
                 yield target == null ? null : player(target.getUniqueId());
@@ -652,10 +666,12 @@ public final class AdminMenus implements Listener {
                 m.set(15, Menu.button(Material.GRAY_DYE, "<gray>Aucun compte à rebours",
                         "<dark_gray>Lance-en un avec les horloges."));
             }
-            m.set(16, Menu.button(Material.BOOK, "<gold>Autre durée, avec une raison",
-                    "<gray>Dans la console (sans « / ») ou le chat :", "<white>leqg redemarrer 30m mise à jour",
-                    "<gray>Exemples : <white>30s</white>, <white>10m</white>, <white>1h</white>, <white>1h30</white>.",
-                    "<gray>Annuler : <white>leqg redemarrer annuler"));
+            m.set(16, Menu.button(Material.COMPASS, "<gold>Choisir : redémarrer, arrêter, maintenance",
+                    "<gray>Durée du compte à rebours, puis ce qui",
+                    "<gray>se passe à la fin (aussi <white>/leqg redemarrer</white>).",
+                    "<gray>Avec une raison, dans le chat ou la console :", "<white>leqg redemarrer 30m mise à jour",
+                    "<white>leqg redemarrer 10m maintenance 1h", "", "<yellow>Clic : ouvrir"),
+                    (a, c) -> redemarrage.duree(this::server).open(a));
 
             m.set(19, Menu.button(Material.CHEST_MINECART, "<green>Sauvegarder maintenant", "<gray>Le monde (save-all) et l'état de",
                     "<gray>LEQG (mutes, réglages des joueurs)."), (a, c) -> {

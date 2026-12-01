@@ -36,7 +36,8 @@ pack-de-ressources:
 # ── Redémarrage programmé : leqg redemarrer <durée> [raison] (console ou en jeu), ou le menu admin ──
 # Exemples : « leqg redemarrer 10m mise à jour », « leqg redemarrer 30s », « leqg redemarrer annuler ».
 redemarrage:
-  # Ce qui se passe à la fin du compte à rebours (après la sauvegarde et le départ des joueurs) :
+  # Ce qui se passe à la fin du compte à rebours (après la sauvegarde et le départ des joueurs), quand
+  # l'admin ne choisit pas (leqg redemarrer 10m arreter / 10m maintenance 1h, ou le menu, choisissent) :
   #   redemarrage : le serveur s'arrête et ton hébergeur le relance tout seul. Le bon choix sur Minestrator, qui
   #                 relance tout seul un serveur arrêté par le plugin (pour un vrai arrêt, sans relance : bouton
   #                 « Arrêter » du panneau). Les annonces disent « Redémarrage ». Une nouvelle version de LEQG
@@ -50,14 +51,16 @@ redemarrage:
   annonces: [15m, 10m, 5m, 2m, 1m, 30s, 10s, 5s, 4s, 3s, 2s, 1s]
   # Petit son à chaque annonce et pendant les 10 dernières secondes (true / false).
   son: true
-  # Textes (format MiniMessage). Balises : <quoi> = « Arrêt » ou « Redémarrage » (selon « fin »),
+  # Textes (format MiniMessage). Balises : <quoi> = ce qui arrive à la fin : « Redémarrage » ou « Arrêt »
+  # (selon « fin », ou le choix de leqg redemarrer), « Maintenance », « Maintenance et redémarrage »…,
+  # <annule> = « annulé », « annulée » ou « annulés » (accordé avec <quoi>),
   # <temps> = le temps restant (« 10 minutes » ; dans la barre : « 4:32 » ; dans le titre : « 10 »),
   # <raison> = « Raison : … » si l'admin en a donné une. Texte vide : texte par défaut.
   textes:
     annonce: "<gold>⚠ <quoi> du serveur dans <white><temps></white>.</gold><raison>"
     # quand l'admin relance un compte à rebours alors qu'un autre était en cours
     changement: "<gold>⚠ Changement : <quoi> du serveur dans <white><temps></white>.</gold><raison>"
-    annule: "<green>✔ <quoi> du serveur annulé : on continue de jouer !"
+    annule: "<green>✔ <quoi> du serveur <annule> : on continue de jouer !"
     barre: "<quoi> du serveur dans <temps>"
     titre: "<red><bold><temps>"
     sous-titre: "<gold><quoi> du serveur"

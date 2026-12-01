@@ -75,7 +75,7 @@ class RestartCountdownTest {
                 Msg.p("raison", " Raison : mise à jour")));
         assertEquals("⚠ Redémarrage du serveur dans 1 minute. Raison : mise à jour", r);
         assertEquals("✔ Arrêt du serveur annulé : on continue de jouer !",
-                Msg.plain(Msg.mm(RestartCountdown.DEF_ANNULE, Msg.p("quoi", "Arrêt"))));
+                Msg.plain(Msg.mm(RestartCountdown.DEF_ANNULE, Msg.p("quoi", "Arrêt"), Msg.p("annule", "annulé"))));
         assertEquals("Arrêt du serveur dans 4:32",
                 Msg.plain(Msg.mm(RestartCountdown.DEF_BARRE, Msg.p("quoi", "Arrêt"), Msg.p("temps", RestartTime.clock(272)))));
         assertEquals("Le serveur redémarre, reviens dans une minute !", Msg.plain(Msg.mm(RestartCountdown.DEF_DEPART_REDEMARRAGE)));
@@ -86,11 +86,52 @@ class RestartCountdownTest {
 
     @Test
     void ceQuiSePasseALaFin() {
-        String arret = Msg.plain(Msg.mm(RestartSubcommand.endNote(RestartCountdown.End.ARRET)));
-        assertEquals("À la fin : sauvegarde, départ des joueurs, puis le serveur s'arrête. Relance-le avec le bouton"
-                + " « Démarrer » du panneau (Minestrator ne le relance pas tout seul).", arret);
-        String relance = Msg.plain(Msg.mm(RestartSubcommand.endNote(RestartCountdown.End.REDEMARRAGE)));
+        String arret = Msg.plain(Msg.mm(RestartSubcommand.endNote(RestartCountdown.Plan.simple(RestartCountdown.End.ARRET))));
+        assertTrue(arret.startsWith("À la fin : sauvegarde, départ des joueurs, puis le serveur s'arrête."), arret);
+        assertTrue(arret.contains("« Arrêter » du panneau"), "Minestrator relance tout seul : le dire : " + arret);
+        assertFalse(arret.contains("maintenance"), arret);
+        String relance = Msg.plain(Msg.mm(RestartSubcommand.endNote(RestartCountdown.Plan.simple(RestartCountdown.End.REDEMARRAGE))));
         assertTrue(relance.contains("relance tout seul"), relance);
+        String rm = Msg.plain(Msg.mm(RestartSubcommand.endNote(new RestartCountdown.Plan(RestartCountdown.End.REDEMARRAGE, 3600))));
+        assertTrue(rm.contains("relance tout seul") && rm.contains("La maintenance (1 heure) est posée juste avant")
+                && rm.contains("encore en maintenance"), rm);
+        String m = Msg.plain(Msg.mm(RestartSubcommand.endNote(new RestartCountdown.Plan(RestartCountdown.End.MAINTENANCE, 0))));
+        assertTrue(m.contains("reste allumé en maintenance") && m.contains("durée indéterminée"), m);
+    }
+
+    @Test
+    void laFinChoisieSeDitDansLesAnnonces() {
+        var r = RestartCountdown.Plan.simple(RestartCountdown.End.REDEMARRAGE);
+        assertEquals("Redémarrage", r.quoi());
+        assertEquals("annulé", r.annule());
+        assertFalse(r.avecMaintenance());
+        assertTrue(r.arreteLeServeur());
+        var a = RestartCountdown.Plan.simple(RestartCountdown.End.ARRET);
+        assertEquals("Arrêt", a.quoi());
+        var m = new RestartCountdown.Plan(RestartCountdown.End.MAINTENANCE, -1);
+        assertEquals(0, m.maintenance(), "maintenance sans durée : indéterminée");
+        assertEquals("Maintenance", m.quoi());
+        assertEquals("annulée", m.annule());
+        assertFalse(m.arreteLeServeur(), "le serveur reste allumé");
+        assertEquals("maintenance (durée indéterminée), le serveur reste allumé", m.decrire());
+        var rm = new RestartCountdown.Plan(RestartCountdown.End.REDEMARRAGE, 1800);
+        assertEquals("Maintenance et redémarrage", rm.quoi());
+        assertEquals("annulés", rm.annule());
+        assertEquals("redémarrage en maintenance (30 minutes)", rm.decrire());
+        var am = new RestartCountdown.Plan(RestartCountdown.End.ARRET, 0);
+        assertEquals("Maintenance et arrêt", am.quoi());
+        assertEquals("durée indéterminée", am.dureeMaintenance());
+        assertEquals(RestartCountdown.End.REDEMARRAGE, new RestartCountdown.Plan(null, -5).end());
+        assertEquals(-1, new RestartCountdown.Plan(null, -5).maintenance());
+
+        assertEquals("✔ Maintenance du serveur annulée : on continue de jouer !",
+                Msg.plain(Msg.mm(RestartCountdown.DEF_ANNULE, Msg.p("quoi", m.quoi()), Msg.p("annule", m.annule()))));
+        assertEquals("✔ Maintenance et redémarrage du serveur annulés : on continue de jouer !",
+                Msg.plain(Msg.mm(RestartCountdown.DEF_ANNULE, Msg.p("quoi", rm.quoi()), Msg.p("annule", rm.annule()))));
+        assertEquals("Maintenance du serveur dans 0:45",
+                Msg.plain(Msg.mm(RestartCountdown.DEF_BARRE, Msg.p("quoi", m.quoi()), Msg.p("temps", RestartTime.clock(45)))));
+        assertEquals("Maintenance et arrêt du serveur",
+                Msg.plain(Msg.mm(RestartCountdown.DEF_SOUS_TITRE, Msg.p("quoi", am.quoi()))));
     }
 
     @Test

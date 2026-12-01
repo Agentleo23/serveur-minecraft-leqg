@@ -14,8 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Outils de l'admin du noyau : {@code leqg redemarrer} (redémarrage programmé) et {@code leqg menu} (menu admin en
- * jeu, aussi {@code /admin}).
+ * Outils de l'admin du noyau : {@code leqg redemarrer} (redémarrage programmé), {@code leqg maintenance} (durée, puis
+ * rester allumé, redémarrer ou arrêter) et {@code leqg menu} (menu admin en jeu, aussi {@code /admin}).
  */
 public final class AdminTools {
 
@@ -23,7 +23,8 @@ public final class AdminTools {
     }
 
     public static void registerAll(LeqgPlugin plugin, AdminCommand admin, RestartCountdown countdown, AdminMenus menus) {
-        admin.register(new RestartSubcommand(plugin, countdown));
+        admin.register(new RestartSubcommand(plugin, countdown, menus));
+        admin.register(new MaintenanceSubcommand(plugin, countdown, menus));
         admin.register(new Subcommand("menu", "[joueurs|serveur|monde|liste|maintenance|pseudo]", "Menu administrateur en jeu (aussi /admin)") {
             @Override
             public void execute(CommandSender sender, String[] args) {

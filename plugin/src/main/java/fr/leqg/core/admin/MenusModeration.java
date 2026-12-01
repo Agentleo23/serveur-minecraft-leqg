@@ -69,31 +69,23 @@ final class MenusModeration {
                     + (aut.isEmpty() ? "." : ", " + Menu.esc(String.join(", ", aut)) + "."));
             m.set(4, Menu.button(ItemStack.of(mt.active() ? Material.IRON_BARS : Material.OAK_DOOR),
                     mt.active() ? "<gold><b>⚒ Maintenance active" : "<green><b>Serveur ouvert", etat));
-            int compte = mod().reglages().compteARebours();
             for (int i = 0; i < DUREES_MAINTENANCE.length; i++) {
                 long d = DUREES_MAINTENANCE[i];
-                String nom = d == 0 ? "durée indéterminée" : Temps.enLettres(d);
+                String nom = LancerFin.nomDuree(d);
                 List<String> lore = new ArrayList<>();
-                lore.add(compte > 0 ? "<gray>Annonce, puis " + TextUtil.count(compte, "seconde", "secondes")
-                        + " avant le départ" : "<gray>Départ immédiat");
-                lore.add("<gray>des joueurs (sauf ops et autorisés).");
-                lore.add(d == 0 ? "<gray>Fin : <white>/maintenance off</white> ou ce menu." : "<gray>Se termine toute seule après "
-                        + nom + ".");
+                lore.add(d == 0 ? "<gray>Fin : <white>maintenance off</white> ou ce menu." : "<gray>Se termine toute seule après "
+                        + nom + ",");
+                if (d != 0) {
+                    lore.add("<gray>même si le serveur redémarre entre-temps.");
+                }
                 if (mt.active()) {
                     lore.add("<gold>Remplace la maintenance en cours.");
                 }
                 lore.add("");
-                lore.add("<yellow>Clic : lancer (confirmation)");
+                lore.add("<yellow>Clic : choisir ensuite : rester allumé,");
+                lore.add("<yellow>redémarrer ou arrêter");
                 m.set(10 + i, Menu.button(ItemStack.of(d == 0 ? Material.IRON_BARS : Material.CLOCK),
-                        "<gold>Maintenance : " + Menu.esc(nom), lore), (a, c) -> menus.confirmer(
-                        "Maintenance : " + nom + " ?", "Oui, fermer le serveur",
-                        List.of("<gray>Les joueurs (sauf ops et autorisés) partent", "<gray>avec l'écran de maintenance."),
-                        b -> {
-                            mt.activer(d, "", b.getName());
-                            menus.journaliser(b, "active la maintenance (" + nom + ")");
-                            plugin.msg().send(b, "<green>✔ Maintenance activée (<d>).", Msg.p("d", mt.descriptionCourte()));
-                            maintenance(retour).open(b);
-                        }, () -> maintenance(retour)).open(a));
+                        "<gold>Maintenance : " + Menu.esc(nom), lore), (a, c) -> action(d, () -> maintenance(retour)).open(a));
             }
             if (mt.active()) {
                 m.set(16, Menu.button(Material.LIME_CONCRETE, "<green><b>Rouvrir le serveur", "<gray>Fin de la maintenance :",
@@ -110,6 +102,78 @@ final class MenusModeration {
             m.set(18, Menu.button(Material.ARROW, "<gray>← Retour"), (a, c) -> retour.get().open(a));
             m.set(22, Menu.button(Material.BARRIER, "<red>Fermer"), (a, c) -> a.closeInventory());
         });
+    }
+
+    /**
+     * Deuxième étape de la maintenance (durée {@code d} choisie, 0 = indéterminée) : le serveur reste allumé (liste
+     * blanche des ops et autorisés), ou il redémarre, ou il s'arrête après un compte à rebours d'une minute ; la
+     * maintenance tient après le redémarrage jusqu'à sa fin.
+     */
+    Menu action(long d, Supplier<Menu> retour) {
+        String nom = LancerFin.nomDuree(d);
+        RestartCountdown countdown = menus.countdown();
+        String compte = RestartTime.format(ChoixFin.COMPTE_DEFAUT);
+        // titre court : un titre trop long déborde du coffre
+        return new Menu("maintenance-action", 3, "<dark_red>⚒ Maintenance</dark_red> <dark_gray>(" + (d == 0 ? "sans fin"
+                : Menu.esc(nom)) + ")", null, m -> {
+            Maintenance mt = mod().maintenance();
+            int depart = mod().reglages().compteARebours();
+            m.set(4, Menu.button(ItemStack.of(Material.PAPER), "<white>Maintenance : " + Menu.esc(nom) + " — et ensuite ?",
+                    List.of("<gray>Que fait le serveur ? Seuls les ops et les",
+                    "<gray>joueurs autorisés peuvent entrer", "<gray>pendant la maintenance.")));
+            List<String> rester = new ArrayList<>(List.of("<gray>Mode liste blanche : le serveur reste",
+                    "<gray>allumé. " + (depart > 0 ? "Annonce, puis " + TextUtil.count(depart, "seconde", "secondes")
+                            + " avant" : "Départ immédiat de"), "<gray>le départ des joueurs (sauf ops et autorisés)."));
+            if (mt.active()) {
+                rester.add("<gold>Remplace la maintenance en cours.");
+            }
+            rester.add("");
+            rester.add("<yellow>Clic : lancer");
+            m.set(11, Menu.button(ItemStack.of(Material.OAK_DOOR), "<green><b>Rester allumé", rester),
+                    (a, c) -> {
+                        LancerFin.maintenance(plugin, countdown, a, new ChoixFin.Maintenance(d, ChoixFin.Action.RESTER,
+                                ChoixFin.COMPTE_DEFAUT, ""));
+                        menus.journaliser(a, "active la maintenance (" + nom + ", serveur allumé)");
+                        maintenance(retour).open(a);
+                    });
+            List<String> redem = new ArrayList<>(List.of("<gray>Compte à rebours (" + compte + ") annoncé à tous ;",
+                    "<gray>puis les joueurs partent avec l'écran de",
+                    "<gray>maintenance et le serveur redémarre",
+                    "<gray>(Minestrator le relance tout seul).",
+                    "<gray>Au démarrage : toujours en maintenance,",
+                    "<gray>jusqu'à la fin" + (d == 0 ? " (maintenance off)." : " (" + nom + ").")));
+            if (countdown.isActive()) {
+                redem.add("<gold>Remplace le compte à rebours en cours.");
+            }
+            redem.add("");
+            redem.add("<yellow>Clic : lancer");
+            m.set(13, Menu.button(ItemStack.of(Material.REPEATER), "<aqua><b>Redémarrer", redem),
+                    (a, c) -> lancerCompte(a, d, ChoixFin.Action.REDEMARRER));
+            List<String> arret = new ArrayList<>(List.of("<gray>Compte à rebours (" + compte + ") annoncé à tous ;",
+                    "<gray>puis les joueurs partent avec l'écran de",
+                    "<gray>maintenance et le serveur s'arrête.",
+                    "<gold>Minestrator le relance tout seul : il",
+                    "<gold>repart en maintenance. Pour qu'il reste",
+                    "<gold>éteint : bouton « Arrêter » du panneau."));
+            if (countdown.isActive()) {
+                arret.add("<gold>Remplace le compte à rebours en cours.");
+            }
+            arret.add("");
+            arret.add("<yellow>Clic : lancer");
+            m.set(15, Menu.button(ItemStack.of(Material.REDSTONE_BLOCK), "<red><b>Arrêter", arret),
+                    (a, c) -> lancerCompte(a, d, ChoixFin.Action.ARRETER));
+            m.set(18, Menu.button(Material.ARROW, "<gray>← Retour"), (a, c) -> retour.get().open(a));
+            m.set(22, Menu.button(Material.BARRIER, "<red>Fermer"), (a, c) -> a.closeInventory());
+        });
+    }
+
+    private void lancerCompte(Player a, long d, ChoixFin.Action action) {
+        RestartCountdown countdown = menus.countdown();
+        LancerFin.maintenance(plugin, countdown, a, new ChoixFin.Maintenance(d, action, ChoixFin.COMPTE_DEFAUT, ""));
+        if (countdown.isActive()) {
+            menus.journaliser(a, "lance le compte à rebours : " + countdown.describe() + " (" + countdown.plan().decrire() + ")");
+        }
+        a.closeInventory();
     }
 
     // ════════════════════════════════════════════════════════════

@@ -112,6 +112,19 @@ public final class Moderation implements Listener {
         return journal;
     }
 
+    /**
+     * La commande /maintenance (pour {@code leqg maintenance off|etat|autoriser|retirer}, qui lui passe la main : mêmes
+     * réponses).
+     */
+    public fr.leqg.core.command.LeqgCommand commandeMaintenance() {
+        return new CommandesModeration.MaintenanceCommande(plugin, this);
+    }
+
+    /** « Pseudo » ou « la console » (journal des sanctions, auteur de la maintenance). */
+    public static String auteur(CommandSender s) {
+        return nom(s);
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Écrans
     // ════════════════════════════════════════════════════════════

@@ -27,7 +27,7 @@ import java.util.logging.Level;
  * l'annonce. L'état est gardé sur le disque ({@link EtatMaintenance}) : une maintenance reste active après un
  * redémarrage, et se termine toute seule à l'heure prévue (annonce, la liste des serveurs redevient normale).
  *
- * <p><b>API</b> (pour le choix « maintenance » à la fin de {@code leqg redemarrer}, à brancher plus tard) :
+ * <p><b>API</b> (aussi pour {@code leqg maintenance} et le choix « maintenance » à la fin de {@code leqg redemarrer}) :
  * {@code LeqgPlugin.get().moderation().maintenance()} puis</p>
  * <ul>
  *   <li>{@link #activer(long, String, String)} : annonce à tous, court compte à rebours (moderation.yml), joueurs des
@@ -122,6 +122,19 @@ public final class Maintenance {
      * @param dureeSecondes durée, 0 = indéterminée
      */
     public void activer(long dureeSecondes, String raison, String auteur) {
+        activer(dureeSecondes, raison, auteur, false);
+    }
+
+    /**
+     * Comme {@link #activer(long, String, String)}, mais sans le court compte à rebours de moderation.yml : les joueurs
+     * non autorisés partent tout de suite. Pour la fin d'un compte à rebours qui les a déjà prévenus
+     * ({@code leqg redemarrer … maintenance}, « Rester allumé » après un compte à rebours).
+     */
+    public void activerMaintenant(long dureeSecondes, String raison, String auteur) {
+        activer(dureeSecondes, raison, auteur, true);
+    }
+
+    private void activer(long dureeSecondes, String raison, String auteur, boolean maintenant) {
         boolean deja = etat.active();
         etat.activer(System.currentTimeMillis(), dureeSecondes, Moderation.nettoyer(raison), auteur);
         sansDepartJusqua = 0;
@@ -134,7 +147,7 @@ public final class Maintenance {
             }
             return;
         }
-        int secondes = moderation.reglages().compteARebours();
+        int secondes = maintenant ? 0 : moderation.reglages().compteARebours();
         pauseLoupGarou();
         if (secondes <= 0) {
             plugin.msg().broadcast("<gold>⚒ Le serveur passe en maintenance.</gold> <gray><d>.",
