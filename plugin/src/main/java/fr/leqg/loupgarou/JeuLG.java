@@ -225,7 +225,7 @@ final class JeuLG implements Listener {
         m.aux("<gold>☀ Jour " + jour + "</gold> <gray>— le village se réveille." + (r.calme()
                 ? " Personne n'est mort cette nuit." : ""));
         p.raconter("Nuit " + (jour - 1) + " : " + (r.calme() ? "personne n'est mort" : decrireMorts(p, r.morts())) + ".");
-        apresMorts(p, r.morts(), "la nuit n° " + (jour - 1));
+        apresMorts(p, r.morts(), "la nuit n°\u00a0" + (jour - 1));
         if (Victoire.maudit(p, jour, m.reglages().joursMax()) && Victoire.verifier(p) == null) {
             m.aux("<dark_purple>Le village est maudit :</dark_purple> <gray>" + TextUtil.count(m.reglages().joursMax(),
                     "jour", "jours") + " sans vainqueur.");
@@ -702,7 +702,7 @@ final class JeuLG implements Listener {
         }
         m.ecrire();
         if (!morts.isEmpty()) {
-            apresMorts(p, morts, a.type() == Attente.Type.CHASSEUR && phase(p).nuit() ? "la nuit n° " + jour : "le jour " + jour);
+            apresMorts(p, morts, a.type() == Attente.Type.CHASSEUR && phase(p).nuit() ? "la nuit n°\u00a0" + jour : "le jour " + jour);
         }
         apresDecision(p);
     }

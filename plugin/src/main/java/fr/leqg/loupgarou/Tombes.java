@@ -75,7 +75,7 @@ final class Tombes {
             d.setShadowed(true);
             d.setDefaultBackground(false);
             d.setBackgroundColor(org.bukkit.Color.fromARGB(110, 0, 0, 0));
-            d.setLineWidth(160);
+            d.setLineWidth(220);
             d.setViewRange(0.35f); // ≈ 22 blocs : on la découvre en passant
             marquer(d, partie);
         });
