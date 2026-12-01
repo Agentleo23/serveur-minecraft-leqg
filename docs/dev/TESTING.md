@@ -1649,6 +1649,25 @@ durées en deux mots).
 Résultats (01/12/2026, serveurs neufs `--prod`, plugin réparé) : K1-K7 37/37, Q1-Q4 36/36, `moderation.js tout`
 60/60, `moderation-lg.js` 6/6, B1-B12 137/137, JUnit 640, tests Python 124, `check-config.py` 66.
 
+## Fusion de la 2.4.1 (BedWars, mise à jour à chaud, modération)
+
+Les trois chantiers de la 2.4.1 (`leqg27/bedwars`, `leqg28/maj-a-chaud`, `leqg29/moderation`) fusionnés sur
+`leqg30/integration`, puis rejoués sur le jar fusionné (Paper 26.3 build 264, chaque banc sur un serveur neuf `--prod`,
+01/12/2026). Les fichiers de réglages remplacés au démarrage depuis une 2.4.0 jamais modifiée sont `config.yml`
+(`redemarrage.fin: redemarrage`) et `minijeux.yml` (cartes du BedWars) ; `moderation.yml` est nouveau (créé).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn package`) | 670/670 |
+| `python3 -m unittest discover -s scripts/tests` | 124 (2 sautés) |
+| `scripts/check-config.py` | 66 contrôles OK |
+| `leqg diag` sur serveur neuf | « Tout est en ordre ✔ » (`✔ Maintenance : désactivée`, LEQG en mémoire : 497 classes) |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `bedwars-banc.js tout` (W1-W5) | 157/157 |
+| `maj-a-chaud.js … sur-place` | 39/39 |
+| `maj-a-chaud.js … remplacer` | 39/39 |
+| `moderation.js tout` (M1-M11) | 60/60 |
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
