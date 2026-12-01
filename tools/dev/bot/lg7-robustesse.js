@@ -106,7 +106,7 @@ async function frapper (b, cible) {
   await G.chezSoi(voy); await G.chezSoi(salva);
 
   // ════════ 2. pause et reprise ════════
-  let r = await G.cmd(bot(vil), '/lg pause');
+  let r = await G.cmd(bot(vil === 'LgAlex' ? voy : vil), '/lg pause');
   check(/Seul l'organisateur/.test(r), 'LG7-3 /lg pause refusé à qui n\'organise pas', r);
   let n0 = bot(vil).inbox.length;
   r = await G.cmd(bot('LgAlex'), '/lg pause');
@@ -154,19 +154,22 @@ async function frapper (b, cible) {
   await toutConnecter();
   check(/en attente depuis le redémarrage/.test(bot(vil).inbox.join(' ')), 'LG7-16 à la connexion : « la partie est en attente depuis le redémarrage »');
   remisEnPlace(sorc, 'après le plantage');
-  bot('LgAlex').quit(); delete G.bots.LgAlex; // l'organisateur n'est pas là
+  const T = NOMS.find((n) => !['LgAlex', vil, chass, sorc].includes(n)); // un joueur témoin (pas l'organisateur)
+  // l'organisateur n'est pas là (sauf s'il est la Sorcière, qu'il faut garder : on reprend alors depuis la console)
+  const hoteSorciere = sorc === 'LgAlex';
+  if (!hoteSorciere) { bot('LgAlex').quit(); delete G.bots.LgAlex }
   await sleep(1500);
   let ns = bot(sorc).inbox.length;
   await G.temps(23501, 3000);
   check(!/griffé/.test(G.depuis(bot(sorc), ns)), 'LG7-17 en attente : l\'heure de la Sorcière ne se joue pas encore');
-  n0 = bot(voy).inbox.length;
-  r = await G.cmd(bot(voy), '/lg reprendre', 3500);
-  check(/La partie reprend/.test(G.depuis(bot(voy), n0)), 'LG7-18 /lg reprendre par un joueur (organisateur absent) : la partie reprend', G.depuis(bot(voy), n0));
+  n0 = bot(T).inbox.length;
+  if (hoteSorciere) { L.rcon('lg reprendre'); await sleep(3500) } else r = await G.cmd(bot(T), '/lg reprendre', 3500);
+  check(/La partie reprend/.test(G.depuis(bot(T), n0)), 'LG7-18 /lg reprendre ' + (hoteSorciere ? 'depuis la console' : 'par un joueur (organisateur absent)') + ' : la partie reprend', G.depuis(bot(T), n0));
   check(new RegExp('les loups ont griffé ' + vil).test(G.depuis(bot(sorc), ns)), 'LG7-19 rattrapage dans l\'ordre : la Sorcière apprend la victime', G.depuis(bot(sorc), ns));
-  n0 = bot(voy).inbox.length;
+  n0 = bot(T).inbox.length;
   await G.temps(0, 4500);
-  check(new RegExp(vil + ' est mort').test(G.depuis(bot(voy), n0)), 'LG7-20 à l\'aube, la victime de la nuit du plantage est annoncée', G.depuis(bot(voy), n0));
-  await G.connecter('LgAlex'); await sleep(2000);
+  check(new RegExp(vil + ' est mort').test(G.depuis(bot(T), n0)), 'LG7-20 à l\'aube, la victime de la nuit du plantage est annoncée', G.depuis(bot(T), n0));
+  if (!hoteSorciere) { await G.connecter('LgAlex'); await sleep(2000) }
 
   // ════════ 4. /time set en arrière ════════
   await G.temps(7001, 2500);
