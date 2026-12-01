@@ -215,7 +215,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   **récap Minecraft tous les dimanches à 20 h** avec les autres stats du bot (qui est mort le plus, etc., drôle) ;
   commandes réservées aux admins Discord (pas de console depuis Discord). `/screen` (voir l'écran d'un joueur) : impossible
   sans mod espion côté joueur → proposé à la place une fiche « état du joueur » (position sur la carte, vie, inventaire,
-  activité), annoncée aux joueurs (transparence). Conception : `docs/dev/DISCORD.md` (à écrire).
+  activité), annoncée aux joueurs (transparence). Conception : `docs/dev/DISCORD.md` (écrite et contre-examinée, questions au § 11).
 - **01/12/2026** (après-midi) — Demandes du propriétaire, en cours pour la **2.4.1** (trois chantiers locaux, à fusionner
   ensemble) : (a) BedWars (`leqg27/bedwars`, /home/user/wt-bw) : lit au centre à découvert, 3 cartes dont une grande
   10-15 joueurs ; (b) **mise à jour à chaud** (`leqg28/maj-a-chaud`, /home/user/wt-maj) : Minestrator **relance tout seul**
