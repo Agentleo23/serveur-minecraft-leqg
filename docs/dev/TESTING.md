@@ -1209,7 +1209,9 @@ message de proximité normal ; une griffe tue un villageois, un autre fait `/lg 
 d'un vivant et d'un non-joueur : aucun paquet** chez eux ; l'autre mort (loin) le reçoit (canal
 `leqg-lg-morts:<mort>`) ; l'écoute admin aussi (canal `leqg-ecoute:`) ; le mort entend le vivant près de lui ;
 chat d'un mort : « ☠ [Au-delà] » chez l'autre mort, rien chez le vivant à 3 blocs, une ligne « [Au-delà] … » dans le
-journal ; à la fin (`/lg arreter`) : messages de la meute écrits dans le journal, plus aucune radio du jeu, `!` et les
+journal ; **le parti** (`/lg quitter`) parle à côté du non-joueur (en écoute) et d'un vivant : le non-joueur l'entend
+en proximité (son d'entité, pas en double par l'écoute), le vivant non, le mort au-delà ; son chat est lu par le
+non-joueur, pas par le vivant (LG6-39b à 39e) ; à la fin (`/lg arreter`) : messages de la meute écrits dans le journal, plus aucune radio du jeu, `!` et les
 groupes remarchent, l'ancien mort est de nouveau entendu ; aucune erreur dans le journal.
 
 Pièges : le rendu du chat signé (« [Au-delà] … ») est dans le contenu **non signé** du message, que `messagestr` de
@@ -1309,6 +1311,25 @@ rapport du sceptique :
 
 S8-9 (Salvateur) ne compte que ses progrès du Nether, normaux après S9 ; ils sont filtrés depuis. Tout le reste
 passe : rien ne reste en survie à la fin, les NBT sont identiques et le journal n'a aucune erreur.
+
+**Réparations (01/12/2026)** — chaque point a son test JUnit (`SceptiqueReparationsTest`, `GardeLGTest`,
+`ProximityRouterTest`, `VoiceRouterTest`) :
+- **point 1** (S4) : mémoire des pièges `coeur/Pieges` (lave au seau, feu au briquet, lit ou ancre : 9 blocs, 2 min),
+  cristal de l'End rendu à qui l'a frappé, cause des dégâts lue dans `DamageSource`, recul annulé
+  (`EntityKnockbackEvent` de Paper et de Bukkit ; charge de vent : joueurs notés à l'impact, `ProjectileHitEvent`),
+  chute et feu annulés 12 s après un coup ou un piège d'un autre ;
+- **point 2** (S3) : `PrepareItemCraftEvent` sans résultat et `CraftItemEvent` annulé dès qu'un objet du jeu est dans la
+  grille (S3-3b n'apparaît plus : il ne se joue que si une réparation a eu lieu) ;
+- **point 3** (S6-2, S6-3, S10-2) : statut `PARTI` du calque (voir LG6-39b à 39e) ;
+- **point 4** (S9) : zone à l'échelle au Nether (`coeur/Zone`), et un vivant à plus de 3 blocs dehors dans le monde de
+  la mairie est ramené devant chez lui (à la mairie si sa maison est hors zone) ; **S9-3** le vérifie avec un `tp` à
+  160 blocs ;
+- **point 5** (S6-4) : `chezUnAutre` vaut pour tout participant, même parti ;
+- **point 6** (pause oubliée) : arrêt après 2 h de pause serveur allumé (`coeur/Pause`, marque `pause-secondes`).
+
+Le banc donne aussi à chacun la respiration aquatique (selon le point d'apparition, une maison tombait dans l'eau et
+les bots s'y noyaient : vraies morts sans rapport avec le jeu), et redemande `/minijeux` si le bot n'avait pas encore
+touché le sol. Après réparation : **54/54** (serveur neuf), puis la série complète ci-dessous.
 
 ## Ce qu'on ne peut pas tester ici
 

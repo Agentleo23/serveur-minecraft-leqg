@@ -51,33 +51,19 @@ class SceptiqueReparationsTest {
         assertFalse(p.bouscule(AUTRE, 1_000 + Pieges.DUREE_BOUSCULE_MS + 1));
     }
 
-    // ── point 4 : la zone limite au Nether ──
+    // ── point 4 : la zone limite ──
 
     @Test
-    void zone_dansLeMondeDeLaMairie() {
+    void zone_dansLeMondeDeLaMairie_seulement() {
         Point mairie = new Point("world", 800, 70, -400);
-        Zone.Cercle c = Zone.cercle(mairie, 100, "world", false, true);
+        Zone.Cercle c = Zone.cercle(mairie, 100, "world");
         assertNotNull(c);
         assertFalse(c.dehors(890, -400, 0));
-        assertTrue(c.dehors(914, -400, Zone.MARGE_RETOUR), "114 blocs : ramené chez lui (retour du Nether)");
+        assertTrue(c.dehors(914, -400, Zone.MARGE_RETOUR), "114 blocs (retour du Nether) : ramené dans la zone");
+        assertTrue(c.dehors(908, -400, Zone.MARGE_RETOUR), "108 blocs : ramené");
         assertFalse(c.dehors(902, -400, Zone.MARGE_RETOUR), "juste au bord (marche retenue) : rien");
-        assertTrue(c.dehors(908, -400, Zone.MARGE_RETOUR), "108 blocs après un portail : ramené");
-    }
-
-    @Test
-    void zone_auNether_aLEchelle() {
-        Point mairie = new Point("world", 800, 70, -400);
-        Zone.Cercle c = Zone.cercle(mairie, 500, "world_nether", true, true);
-        assertNotNull(c);
-        assertEquals(100, c.x(), 1e-9);
-        assertEquals(-50, c.z(), 1e-9);
-        assertEquals(62.5, c.rayon(), 1e-9);
-        Zone.Cercle petit = Zone.cercle(mairie, 100, "world_nether", true, true);
-        assertEquals(Zone.RAYON_NETHER_MIN, petit.rayon(), 1e-9, "au moins 16 blocs au Nether");
-        assertTrue(petit.dehors(100 + 40, -50, 0), "40 blocs au Nether = 320 à la surface : dehors");
-        assertNull(Zone.cercle(mairie, 500, "world_the_end", false, true), "l'End n'a pas de limite");
-        assertNull(Zone.cercle(new Point("world_nether", 0, 70, 0), 500, "world", false, false),
-                "mairie au Nether : pas de zone ailleurs");
+        assertNull(Zone.cercle(mairie, 100, "world_nether"), "pas de limite au Nether (jamais coincé près d'un portail)");
+        assertNull(Zone.cercle(mairie, 100, "world_the_end"), "ni à l'End");
     }
 
     // ── point 6 : la pause oubliée ──

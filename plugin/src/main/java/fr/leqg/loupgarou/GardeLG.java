@@ -521,7 +521,7 @@ final class GardeLG implements Listener {
         double dTo = zone.distance(to.getX(), to.getZ());
         Player p = event.getPlayer();
         if (dTo <= rayon) {
-            if (dTo > rayon - Math.min(24, rayon / 4)) {
+            if (dTo > rayon - 24) {
                 alerte(p, "<gold>⚠ Tu approches de la limite de la partie</gold> <gray>(" + Math.round(rayon - dTo)
                         + " blocs).");
             }
@@ -542,11 +542,7 @@ final class GardeLG implements Listener {
     }
 
     private String limite(Zone.Cercle zone, World w) {
-        PartieLG partie = partieLancee();
-        int rayon = partie == null ? (int) zone.rayon() : partie.options().zoneRayon();
-        return w.getEnvironment() == World.Environment.NETHER
-                ? "au Nether, on reste à " + Math.round(zone.rayon()) + " blocs au plus sous la mairie."
-                : "on joue à " + rayon + " blocs au plus de la mairie.";
+        return "on joue à " + Math.round(zone.rayon()) + " blocs au plus de la mairie.";
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -564,8 +560,8 @@ final class GardeLG implements Listener {
     }
 
     /**
-     * La zone de ce joueur (vivant de la partie) dans ce monde : autour de la mairie dans son monde, et à l'échelle du
-     * Nether (÷ 8) au Nether ; null s'il n'y est pas soumis ici (les morts du jeu sont libres, l'End aussi).
+     * La zone de ce joueur (vivant de la partie) dans ce monde : autour de la mairie, dans son monde ; null s'il n'y est
+     * pas soumis ici (les morts du jeu sont libres ; pas de limite au Nether ni à l'End).
      */
     private Zone.@Nullable Cercle zone(Player p, @Nullable World w) {
         PartieLG partie = partieLancee();
@@ -577,10 +573,7 @@ final class GardeLG implements Listener {
         if (h == null || !h.vivant() || h.parti()) {
             return null; // les morts du jeu sont libres
         }
-        World mw = plugin.getServer().getWorld(mairie.monde());
-        boolean surface = mw != null && mw.getEnvironment() == World.Environment.NORMAL;
-        return Zone.cercle(mairie, partie.options().zoneRayon(), w.getName(), w.getEnvironment() == World.Environment.NETHER,
-                surface);
+        return Zone.cercle(mairie, partie.options().zoneRayon(), w.getName());
     }
 
     /**

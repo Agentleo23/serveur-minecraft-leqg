@@ -326,9 +326,9 @@ function terrain (x, z) {
       `fill ${px} ${py} ${pz} ${px + 1} ${py + 2} ${pz} minecraft:nether_portal[axis=x]`, `fill ${px - 1} ${py - 1} ${pz - 2} ${px + 2} ${py - 1} ${pz + 2} minecraft:obsidian`);
     L.rcon(`tp ${salva} ${px + 1} ${py} ${pz + 0.5}`);
     const allé = await waitFor(() => L.serverDim(salva) === 'minecraft:the_nether', 20000, 500);
-    let fin = null;
+    let fin = null; let revenu = false;
     if (allé) {
-      // dans le Nether, la zone ne s'applique pas : 40 blocs plus loin (= 320 dans le monde), un portail de retour
+      // au Nether, pas de limite : 40 blocs plus loin (= 320 à la surface), un portail de retour
       await sleep(2000);
       console.log('   arrivée au Nether : ' + L.serverPos(salva));
       const nx = Math.floor(L.serverPos(salva).x) + 40; const nz = Math.floor(L.serverPos(salva).z); const ny = 70;
@@ -338,7 +338,7 @@ function terrain (x, z) {
         `execute in minecraft:the_nether run fill ${nx} ${ny} ${nz} ${nx + 1} ${ny + 2} ${nz} minecraft:nether_portal[axis=x]`);
       await sleep(3000); // en vrai, il marche ; ici on le pose devant (la zone n'existe pas dans le Nether)
       L.rcon(`execute in minecraft:the_nether run tp ${salva} ${nx + 1} ${ny} ${nz + 0.5}`);
-      await waitFor(() => L.serverDim(salva) === 'minecraft:overworld', 25000, 500);
+      revenu = await waitFor(() => L.serverDim(salva) === 'minecraft:overworld', 25000, 500);
       console.log('   retour : ' + L.serverPos(salva) + ' (mairie ' + mx + ' ' + mz + ')');
       await sleep(4000);
       console.log('   4 s plus tard : ' + L.serverPos(salva) + ' ' + bot(salva).actionBars.slice(-2).join(' | '));
@@ -346,6 +346,7 @@ function terrain (x, z) {
     }
     const d = fin ? Math.hypot(fin.x - mx, fin.z - mz) : -1;
     console.log(`   Nether : allé=${allé} retour à ${d.toFixed(0)} blocs de la mairie (zone ${r0})`);
+    check(allé && revenu, 'S9-0 un vivant passe au Nether puis revient par un portail (jamais coincé là-bas)', `allé=${allé} revenu=${revenu}`);
     check(!allé || d <= r0 + 5, 'S9-1 zone limite : un vivant ne peut pas sortir de la zone par un aller-retour au Nether', `distance au retour=${d.toFixed(0)} (zone ${r0})`);
     await sleep(3000);
     const d2 = Math.hypot(L.serverPos(salva).x - mx, L.serverPos(salva).z - mz);
