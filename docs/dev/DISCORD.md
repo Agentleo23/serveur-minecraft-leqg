@@ -894,6 +894,10 @@ production automatique en 5 minutes) ; on travaille sur une branche à part (`mi
 6. Personne d'autre ne travaille sur le bot en ce moment.
 7. **Pas de bot ni de serveur Discord de test** : tests hors Discord (faux bot, faux plugin, vecteurs communs), puis
    essai final avec le propriétaire sur le vrai Discord.
+8. **Les admins (Administrateurs Discord) peuvent eux-mêmes lier un compte Discord à un compte Minecraft et les délier**,
+   sans code (ex. `/minecraft admin lier membre:@Ami pseudo:Adou`, `/minecraft admin delier membre:@Ami`), aussi
+   pour un joueur hors ligne ; le joueur est prévenu (MP du bot et message en jeu à sa prochaine connexion), et
+   l'action est notée dans 🔨・Modération (équipe), jamais dans le salon public des logs.
 
 ---
 
