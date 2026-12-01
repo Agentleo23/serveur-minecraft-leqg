@@ -217,7 +217,7 @@ des JRE Temurin habituels) : à vérifier au premier démarrage, message clair s
 actif: false
 api:
   port: 0                      # le 3e port dédié Minestrator (onglet Accès)
-  adresses-autorisees: []      # l'IP du VPS du bot, ex. ["83.166.12.34"] ; vide = toutes
+  adresses-autorisees: []      # l'IP du VPS du bot, ex. ["203.0.113.10"] ; vide = toutes
 liaison:
   duree-code: 10m
 transparence:
