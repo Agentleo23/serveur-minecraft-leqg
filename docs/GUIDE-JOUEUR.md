@@ -486,7 +486,8 @@ Ce que tu peux voir de la part de l'admin, toujours en français et avec la rais
 - **Maintenance** : quand l'admin travaille sur le serveur, il le ferme un moment. Tu le vois dans la liste des
   serveurs (« ⚒ En maintenance — retour dans 25 minutes », et « ⚒ Maintenance » en rouge à la place du nombre de
   joueurs). Si tu es en train de jouer, une annonce te prévient quelques secondes avant (barre rouge en haut de
-  l'écran) : mets-toi à l'abri. Si tu étais aux mini-jeux, tu rentres d'abord en survie avec toutes tes affaires ;
+  l'écran) : mets-toi à l'abri. L'admin peut aussi annoncer un compte à rebours plus long : la barre dit alors ce
+  qui va se passer (« Maintenance du serveur dans 0:45 », « Maintenance et redémarrage du serveur dans … »). Si tu étais aux mini-jeux, tu rentres d'abord en survie avec toutes tes affaires ;
   une partie de Loup-Garou est mise en pause. En essayant d'entrer, tu vois « Le QG est en maintenance », la raison
   et l'heure de retour prévue (heure de Paris), ou « durée indéterminée ». Reviens plus tard, rien n'est perdu.
 - **Avertissement** : un titre « Attention ! » au milieu de l'écran avec la raison, un son, et un message

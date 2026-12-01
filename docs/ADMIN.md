@@ -162,6 +162,29 @@ bel écran « ⚒ Le QG est en maintenance », avec la raison et l'heure de reto
 | `maintenance` (ou `maintenance etat`) | Où en est la maintenance : depuis quand, par qui, la raison, qui peut entrer. |
 | `maintenance autoriser Bob` · `maintenance retirer Bob` | Laisser entrer un ami pendant la maintenance (pour t'aider à tester) · ne plus le laisser entrer. |
 
+**Choisir aussi ce que fait le serveur : `leqg maintenance`** (en jeu : `/leqg maintenance` ; `maintenance` continue
+de marcher comme avant). En jeu, sans rien après, un **menu** s'ouvre : d'abord la **durée** (15 minutes, 30 minutes,
+1 heure, 2 heures, durée indéterminée), puis **ce que fait le serveur** :
+
+| Choix (menu) | En texte (console ou chat) | Ce qui se passe |
+|---|---|---|
+| **Rester allumé** (porte) | `leqg maintenance 1h` ou `leqg maintenance 1h rester travaux` | Comme `maintenance 1h` : le serveur reste allumé, c'est le mode « liste blanche » : annonce, 10 secondes, puis seuls les ops et les autorisés restent. |
+| **Redémarrer** (répéteur) | `leqg maintenance 1h redemarrer mise à jour` | Compte à rebours d'**1 minute** annoncé à tous (« Maintenance et redémarrage du serveur dans 1 minute »). À zéro, la maintenance commence, les joueurs partent avec l'écran de maintenance (les ops avec « Le serveur redémarre… »), puis le serveur s'arrête et Minestrator le relance tout seul : **il redémarre en maintenance**, jusqu'à la fin prévue. Le bon choix pour une mise à jour de LEQG. |
+| **Arrêter** (bloc de redstone) | `leqg maintenance indeterminee arreter` | Pareil, mais « Maintenance et arrêt » : le serveur s'arrête. **Attention, sur Minestrator** : il relance tout seul un serveur arrêté par LEQG, donc le serveur revient… en maintenance. Pour qu'il reste vraiment éteint : bouton **Arrêter** du panneau. |
+
+- **Le compte à rebours** de « redémarrer » ou « arrêter » dure 1 minute ; en texte, tu peux en donner un autre juste
+  après le mot : `leqg maintenance 1h redemarrer 10m mise à jour` (10 minutes ; il faut l'unité : `30s`, `5m`, `1h`).
+  Il s'annule comme les autres : `leqg redemarrer annuler` (« ✔ Maintenance et redémarrage du serveur annulés »).
+- **La durée vient toujours en premier** (`30m`, `1h`, `2h30`, `2 heures`, `indeterminee`), puis le choix, puis la
+  raison. `leqg maintenance arreter` tout seul est refusé exprès (on le confondrait avec « lever la maintenance ») :
+  pour rouvrir, c'est `leqg maintenance off`.
+- **La maintenance tient après chaque redémarrage tant que son heure de fin n'est pas passée**, quel que soit le
+  chemin (rester allumé, redémarrer, arrêter, `leqg redemarrer … maintenance`), et même après un plantage : elle
+  est écrite sur le disque (`etat-maintenance.yml`) avant que quiconque parte. Si sa fin tombe pendant que le
+  serveur est éteint, elle est levée au démarrage (« La maintenance devait finir pendant que le serveur était
+  arrêté : elle est levée »). Indéterminée : jusqu'à `maintenance off`.
+- `leqg maintenance off`, `etat`, `autoriser Bob`, `retirer Bob`, `aide` : comme `maintenance …`.
+
 - **Quand tu l'actives** : tout le monde lit « ⚒ Le serveur passe en maintenance dans 10 secondes » (avec la durée et
   la raison) et un compte à rebours s'affiche (barre rouge en haut, titre au milieu). À zéro, les joueurs qui ne
   sont ni ops ni autorisés sont déconnectés avec l'écran de maintenance. Ceux qui étaient **aux mini-jeux rentrent
@@ -176,8 +199,8 @@ bel écran « ⚒ Le QG est en maintenance », avec la raison et l'heure de reto
   minutes » (ou « durée indéterminée »), et un texte rouge « ⚒ Maintenance » à la place du nombre de joueurs. Ce
   texte rouge veut dire « version différente » pour Minecraft : un op qui clique quand même sur **Rejoindre** entre
   normalement. (Pour le garder caché : `maintenance.version-rouge: false`.)
-- Le **menu admin** a un bouton **⚒ Maintenance** (menu principal et partie Serveur) : 15 minutes, 30 minutes,
-  1 heure, 2 heures, durée indéterminée (avec confirmation), et **Rouvrir le serveur**.
+- Le **menu admin** a un bouton **⚒ Maintenance** (menu principal et partie Serveur) : le même menu que
+  `/leqg maintenance` (la durée, puis Rester allumé, Redémarrer ou Arrêter), et **Rouvrir le serveur**.
 - **Pendant la maintenance, seuls ceux qui en ont le droit restent** : si tu retires l'op à quelqu'un (`deop Bob`) ou
   son autorisation (`maintenance retirer Bob`) pendant qu'il joue, il part dans la seconde avec l'écran de
   maintenance (rendu en survie d'abord s'il était aux mini-jeux).
@@ -209,8 +232,9 @@ touche Tab propose la suite de chaque commande.
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
 | `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml`, `loupgarou.yml` et `moderation.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » ; si un fichier a une erreur (syntaxe YAML, fichier illisible), la réponse le dit tout de suite : « Configuration rechargée, mais un fichier a un problème : » suivi du fichier, de la ligne fautive et de ce qui est utilisé à la place (les valeurs par défaut). Une partie de mini-jeu déjà commencée garde les réglages de son lancement ; les nouveaux valent pour les parties suivantes. |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
-| `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et redémarrage du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
-| `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste`, `maintenance` ou `leqg menu Pseudo` ouvrent directement une partie. |
+| `leqg redemarrer <durée> [redemarrer\|arreter\|maintenance [durée]] [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et redémarrage, arrêt ou maintenance (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : en jeu, le menu ; dans la console, où en est le compte à rebours. `leqg redemarrer annuler` : l'annuler. |
+| `leqg maintenance [durée] [rester\|redemarrer\|arreter] [raison]` | La maintenance, en choisissant si le serveur reste allumé, redémarre ou s'arrête (§ 2) ; en jeu sans rien après : le menu. `leqg maintenance off` pour rouvrir. |
+| `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste`, `maintenance`, `redemarrer` ou `leqg menu Pseudo` ouvrent directement une partie. |
 | `maintenance …`, `kick`, `ban`, `unban`, `warn`, `sanctions`, `warns` | La maintenance et les sanctions (§ 2). |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
@@ -249,8 +273,18 @@ Pour une mise à jour ou un redémarrage, préviens tout le monde avec un compte
 |---|---|
 | `leqg redemarrer 10m mise à jour` | Compte à rebours de 10 minutes, avec la raison « mise à jour » (facultative). |
 | `leqg redemarrer 30s` · `leqg redemarrer 1h` · `leqg redemarrer 1h30` · `leqg redemarrer 2m30` | 30 secondes · 1 heure · 1 h 30 · 2 min 30 s. Un nombre seul compte en minutes (`leqg redemarrer 10` = 10 minutes). 24 heures au plus. |
-| `leqg redemarrer` | Où en est le compte à rebours (temps restant, qui l'a lancé, raison). |
-| `leqg redemarrer annuler` | L'annule ; tout le monde lit « ✔ Redémarrage du serveur annulé : on continue de jouer ! ». |
+| `leqg redemarrer 10m arreter` | À la fin, le serveur **s'arrête** (« Arrêt du serveur dans … »). Sur Minestrator, il le relance quand même tout seul : pour qu'il reste éteint, bouton **Arrêter** du panneau. |
+| `leqg redemarrer 10m redemarrer` | À la fin, le serveur **redémarre** (même sans le mot, c'est le choix par défaut). |
+| `leqg redemarrer 10m maintenance 1h travaux` | À la fin, le serveur **reste allumé et passe en maintenance** pour 1 heure (« Maintenance du serveur dans … ») : les joueurs partent avec l'écran de maintenance, les ops restent. Sans durée après `maintenance` : durée indéterminée (jusqu'à `maintenance off`). La maintenance tient si le serveur redémarre ensuite. |
+| `leqg redemarrer` | En jeu : le **menu** (durée du compte à rebours : 30 secondes à 30 minutes, puis **Redémarrer**, **Arrêter** ou **⚒ Maintenance** et sa durée ; il montre aussi le compte à rebours en cours et **Annuler**). Dans la console (ou `leqg redemarrer etat`) : où en est le compte à rebours (temps restant, qui l'a lancé, raison, ce qui se passe à la fin). |
+| `leqg redemarrer annuler` | L'annule ; tout le monde lit « ✔ Redémarrage du serveur annulé : on continue de jouer ! » (ou « Maintenance du serveur annulée », « Maintenance et redémarrage du serveur annulés »). |
+
+**La règle des mots** : seul le **premier mot après la durée** est lu comme le choix (`redemarrer`, `arreter`,
+`maintenance` ; avec ou sans accents) ; tout le reste est la raison. `leqg redemarrer 15m mise à jour` marche donc
+comme avant. Si ta raison commence justement par l'un de ces mots, écris d'abord le choix :
+`leqg redemarrer 10m redemarrer arrêt des fermes` (raison « arrêt des fermes »), sinon `arrêt` serait pris pour le
+choix. Pour un redémarrage ou un arrêt **en maintenance** (le serveur revient fermé), c'est `leqg maintenance 1h
+redemarrer` (§ 2).
 
 - **Ce que voient les joueurs** : un message dans le chat au départ (« ⚠ Redémarrage du serveur dans 10 minutes. Raison :
   mise à jour »), puis à 15, 10, 5, 2 et 1 minutes, 30 et 10 secondes, et 5, 4, 3, 2, 1 (seulement les moments
@@ -287,7 +321,10 @@ Pour une mise à jour ou un redémarrage, préviens tout le monde avec un compte
   ne redémarre jamais sans LEQG.
   **Seulement pour `LEQG.jar`** : les autres plugins se remplacent serveur arrêté. Pour passer d'une 2.4.0 (ou plus
   ancienne) à la 2.4.1, voir le guide d'installation, § 14 (dossier `plugins/update/` de Paper, ou serveur arrêté).
-- Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**.
+- Les annonces, la barre et le titre disent **ce qui va se passer** : « Redémarrage », « Arrêt », « Maintenance »,
+  « Maintenance et redémarrage » ou « Maintenance et arrêt » du serveur dans …
+- Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**, et un bouton
+  **Choisir : redémarrer, arrêter, maintenance** (boussole) qui ouvre le menu de `/leqg redemarrer`.
 
 ### Le menu admin (`/admin`)
 En jeu, si tu es op, **`/admin`** (ou `/leqg menu`) ouvre un menu coffre : clique sur les objets (clic gauche ou
@@ -324,8 +361,8 @@ Sur toi-même, se téléporter, expulser, bannir, muter et écouter répondent �
 n'est pas dans le menu, exprès : c'est dans la console (`op` / `deop`).
 
 **Serveur** : l'**état du serveur** (TPS, mémoire, joueurs, depuis quand il est allumé, versions ; un clic
-l'actualise), le **compte à rebours** (Redémarrage dans 1, 5, 10 ou 15 minutes, Annuler ; pour une autre durée ou une
-raison : `leqg redemarrer`), **Sauvegarder maintenant** (le monde avec `save-all`, et l'état de LEQG),
+l'actualise), le **compte à rebours** (Redémarrage dans 1, 5, 10 ou 15 minutes, Annuler ; **Choisir : redémarrer,
+arrêter, maintenance** ouvre le menu de `/leqg redemarrer` ; pour une raison : `leqg redemarrer 30m mise à jour`), **Sauvegarder maintenant** (le monde avec `save-all`, et l'état de LEQG),
 **Diagnostic** (lance `leqg diag` ; le menu se ferme pour que tu lises le bilan dans le chat) et **Recharger LEQG**
 (`leqg reload`).
 

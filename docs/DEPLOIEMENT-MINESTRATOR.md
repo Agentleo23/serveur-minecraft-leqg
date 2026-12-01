@@ -673,6 +673,24 @@ Nouveau pour toi (détails : [guide de l'admin](ADMIN.md), § 2) :
 - **`maintenance 30m mise à jour`** dans la console : seuls les ops entrent, les autres voient « Le QG est en
   maintenance » avec la raison et l'heure de retour ; elle se lève toute seule au bout de 30 minutes, ou avec
   **`maintenance off`**. Elle reste active si tu redémarres entre-temps : pratique pour une mise à jour.
+- **`/leqg maintenance`** en jeu ouvre un menu : tu choisis **combien de temps** (15 min, 30 min, 1 h, 2 h ou sans
+  fin), puis **ce que fait le serveur** :
+  - **Rester allumé** : la maintenance commence tout de suite, le serveur reste allumé et seuls les ops restent ;
+  - **Redémarrer** : compte à rebours d'1 minute pour tout le monde, puis les joueurs partent avec l'écran de
+    maintenance et le serveur redémarre tout seul… **toujours en maintenance** : le bon choix pour une mise à jour ;
+  - **Arrêter** : pareil, mais le serveur s'arrête. Minestrator le relance quand même tout seul (en maintenance) :
+    pour qu'il reste vraiment éteint, clique **Arrêter** dans le panneau.
+
+  Dans la console, la même chose en texte : `leqg maintenance 1h redemarrer mise à jour` (la durée d'abord, puis
+  `rester`, `redemarrer` ou `arreter`, puis la raison). Le bouton **⚒ Maintenance** du menu `/admin` ouvre le même
+  menu.
+- **La maintenance reste active à chaque redémarrage** (même après un plantage) tant que son heure de fin n'est pas
+  passée ; sans fin, jusqu'à `maintenance off`.
+- **`leqg redemarrer`** : tu choisis maintenant ce qui se passe à la fin. En jeu, `/leqg redemarrer` ouvre un menu
+  (dans combien de temps, puis **Redémarrer**, **Arrêter** ou **Maintenance**). En texte : `leqg redemarrer 15m mise
+  à jour` marche comme avant (redémarrage) ; `leqg redemarrer 10m arreter` ; `leqg redemarrer 10m maintenance 1h`
+  (à la fin, le serveur reste allumé et passe en maintenance pour 1 heure). Les joueurs voient ce qui arrive :
+  « Maintenance du serveur dans 0:45 ».
 - **`kick`**, **`ban Pseudo 3j raison`** (ou sans durée : définitif), **`unban`**, **`warn Pseudo raison`**,
   **`sanctions Pseudo`** : de beaux écrans en français au lieu de « You have been kicked » ; les boutons Expulser et
   Bannir du menu `/admin` proposent maintenant des raisons et des durées prêtes, et il y a un bouton **⚒ Maintenance**.

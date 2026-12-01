@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **01/12/2026** (nuit) — Sur `leqg30/integration` (2.4.1, pas encore publiée) : **choix de la maintenance et de la
+  fin du compte à rebours** (demande du propriétaire). `leqg maintenance` (et ⚒ Maintenance de `/admin`) : durée
+  (15 min, 30 min, 1 h, 2 h, indéterminée) puis **Rester allumé / Redémarrer / Arrêter** (compte à rebours d'1 min) ;
+  texte : `leqg maintenance <durée|indeterminee> [rester|redemarrer|arreter [compte]] [raison]`. `leqg redemarrer` :
+  menu en jeu, et `leqg redemarrer 10m arreter|redemarrer|maintenance [durée] …` (seul le 1er mot après la durée est
+  le choix). La maintenance est écrite sur le disque avant les départs : elle tient après chaque redémarrage (et
+  kill -9) jusqu'à sa fin. Banc `maintenance-choix.js` 72/72, JUnit 679, vrai client vu. **À dire au propriétaire** :
+  sur Minestrator, « Arrêter » depuis LEQG est relancé tout seul (il revient en maintenance) ; pour un vrai arrêt,
+  bouton Arrêter du panneau.
 - **01/12/2026** (soir) — **Après la 2.4.1 : lien avec le bot Discord « le QG »** (dépôt `Agentleo23/bot-leqg`, code
   sur la branche `base-bot-roles-perso` ; le bot se **met à jour tout seul toutes les 5 min** depuis sa branche sur un VPS
   (pm2) : ne jamais y pousser sans l'accord du propriétaire ; une autre discussion travaille aussi sur le bot). Demandes :

@@ -79,6 +79,9 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     annonces 10, 5, 4, 3, 2, 1 secondes mais pas 30, titres 10 … 1 et sous-titre « Redémarrage du serveur » (2.4.1 : `fin:
     redemarrage` par défaut), départ de tous avec « Le serveur redémarre, reviens dans une minute », console « Monde
     sauvegardé. » et « Minestrator le relance tout seul », arrêt propre.
+  - `maintenance-choix.js <port> <rcon> <dossier> <jar> [C1 … C8 | tout]` (`LEQG_TEST_CACHE`, serveur `--prod`
+    déjà démarré ; le banc le relance lui-même quand LEQG l'arrête, comme Minestrator) : **choix de la maintenance
+    et de la fin du compte à rebours** (2.4.1, voir la section plus bas).
   - `maj-a-chaud.js <dossier> <avant.jar> <nouveau.jar> sur-place|remplacer` (`PORT`, `RCON`, `LEQG_TEST_CACHE` ;
     le banc démarre et arrête lui-même son serveur, `--prod`) : **mise à jour à chaud** (2.4.1). Le « nouveau » jar se
     fabrique avec `python3 tools/dev/jar-autre-version.py plugin/target/LEQG-2.4.1.jar <nouveau.jar> 2.4.2-test`
@@ -1667,6 +1670,57 @@ Les trois chantiers de la 2.4.1 (`leqg27/bedwars`, `leqg28/maj-a-chaud`, `leqg29
 | `maj-a-chaud.js … sur-place` | 39/39 |
 | `maj-a-chaud.js … remplacer` | 39/39 |
 | `moderation.js tout` (M1-M11) | 60/60 |
+
+Après l'ajout du choix de la maintenance et de la fin du compte à rebours (section suivante), même jour, serveurs neufs
+`--prod` :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn package`) | 679/679 (dont `ChoixFinTest`) |
+| `python3 -m unittest discover -s scripts/tests` · `scripts/check-config.py` | 124 OK (2 sautés) · 66 contrôles OK |
+| `maintenance-choix.js tout` (C1-C8, avec redémarrages, arrêts et un kill -9) | 72/72 |
+| `moderation.js tout` (M1-M11, rejoué) | 60/60 |
+| `admin-menu.js menu` (rejoué, Chunky 1.5.66 dans le cache) | 81/81 |
+| Vrai client 26.3 (menus de `/leqg maintenance` et de `/leqg redemarrer`, barres, écran de maintenance) | vu, captures |
+
+## Choix de la maintenance et de la fin du compte à rebours (2.4.1)
+
+Demande du propriétaire : `leqg maintenance` (et le bouton ⚒ Maintenance de `/admin`) fait choisir la **durée** puis
+**rester allumé / redémarrer / arrêter** ; `leqg redemarrer` fait choisir **redémarrer / arrêter / maintenance** ;
+une maintenance tient après chaque redémarrage tant que son heure de fin n'est pas passée.
+
+- **Hors jeu** : `ChoixFinTest` (lecture de `leqg maintenance <durée> [rester|redemarrer|arreter [compte]] [raison]`
+  et du premier mot après la durée de `leqg redemarrer` : compatibilité `leqg redemarrer 15m mise à jour`, raison qui
+  commence par un mot-clé, `arreter` sans durée refusé, durées en deux mots, balises échappées) ;
+  `RestartCountdownTest` (textes « Maintenance du serveur », « Maintenance et redémarrage », accords « annulé /
+  annulée / annulés », note de fin pour chaque choix).
+- **En jeu** : `tools/dev/bot/maintenance-choix.js <port> <rcon> <dossier> <jar> tout` (bots Chef, op, et Pote) :
+  - C1 console : `leqg maintenance` (état + aide), `leqg maintenance arreter` refusé (« Donne d'abord la durée… »),
+    durée inconnue refusée, `leqg aide`, `leqg redemarrer` (état et exemples) ;
+  - C2 menus cliqués par un bot : `/leqg maintenance` → 1 heure → Redémarrer (compte à rebours « maintenance et
+    redémarrage », annonce, barre, puis annulé : « … annulés ») ; `/leqg redemarrer` → 1 minute → Maintenance →
+    indéterminée (« Maintenance du serveur annulée ») ; `/admin` → ⚒ Maintenance → 15 minutes → Rester allumé
+    (joueur parti avec l'écran, op resté) ;
+  - C3 `leqg maintenance 30m rester` : tient après un redémarrage **et après un kill -9** (même heure de fin) ;
+  - C4 `leqg redemarrer 15s maintenance 2m` : annonce, barre et titre « Maintenance du serveur », serveur toujours
+    allumé à la fin, joueur parti avec l'écran, op resté ; tient après un redémarrage ;
+  - C5 `leqg maintenance 30m redemarrer 20s` et C6 `leqg maintenance indeterminee arreter 15s` : barre « Maintenance
+    et redémarrage / et arrêt », écran de maintenance pour le joueur, au revoir pour l'op, LEQG arrête le serveur ;
+    relancé par le banc (comme Minestrator) : toujours en maintenance, joueur refusé, op accepté ;
+  - C7 `leqg redemarrer 15s mise à jour` (fin de config.yml, « mise à jour » reste la raison) et `leqg redemarrer 15s
+    arreter …` (arrêt sans maintenance) ;
+  - C8 une maintenance de 20 secondes qui finit serveur éteint est levée au démarrage.
+- **Vrai client** (26.3, `lang:fr_fr`, captures dans le scratchpad `choix-cap/`) : menu « ⚒ Maintenance — menu
+  admin » (infobulle « Se termine toute seule après 1 heure, même si le serveur redémarre entre-temps »), menu
+  « ⚒ Maintenance (1 heure) » (Rester allumé, Redémarrer, Arrêter et leurs infobulles), barre « Maintenance et
+  redémarrage du serveur dans 0:58 », « ✔ Maintenance et redémarrage du serveur annulés » ; menus « ⏳ Compte à
+  rebours », « Et à la fin ? (1 minute) » (Redémarrer marqué « par défaut, config.yml »), « ⚒ Durée de la
+  maintenance », barre « Maintenance du serveur dans 0:58 », puis l'écran « ⚒ Le QG est en maintenance … Retour prévu
+  aujourd'hui à 22 h 33 (dans 15 minutes) » (joueur dé-opé avant la fin). Un premier titre « ⚒ Maintenance : 1 heure
+  — et ensuite ? » débordait du coffre : titres raccourcis.
+
+Résultats (01/12/2026, Paper 26.3 build 264, serveur neuf `--prod`) : `maintenance-choix.js tout` 72/72 (voir le
+tableau de la fusion ci-dessus).
 
 ## Ce qu'on ne peut pas tester ici
 
