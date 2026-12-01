@@ -283,6 +283,24 @@ public final class RestartCountdown implements Listener {
         return true;
     }
 
+    /**
+     * Retire le compte à rebours en cours sans annoncer « … annulé : on continue de jouer ! » (il est remplacé par autre
+     * chose qui s'annonce lui-même, comme une maintenance qui commence tout de suite). @return false s'il n'y en avait pas
+     */
+    public boolean remplacerSansAnnonce(String by, String par) {
+        if (!isActive()) {
+            return false;
+        }
+        long left = remainingSeconds();
+        stopTimer();
+        plugin.getLogger().info("Compte à rebours retiré par " + by + " (il restait " + RestartTime.format(left) + ") : "
+                + par + ".");
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.clearTitle();
+        }
+        return true;
+    }
+
     /** Arrêt du plugin (pas du compte à rebours lui-même) : minuteur et barre retirés. */
     public void shutdown() {
         stopTimer();

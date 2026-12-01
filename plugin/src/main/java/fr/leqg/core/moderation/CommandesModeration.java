@@ -182,6 +182,12 @@ final class CommandesModeration {
         }
 
         private void activer(CommandSender s, Maintenance mt, String[] args) {
+            if (choixApresDuree(args)) {
+                // « /maintenance 1h redemarrer … » : c'est « leqg maintenance » (rester, redémarrer ou arrêter), pas
+                // une maintenance immédiate avec « redemarrer » pour raison
+                Bukkit.dispatchCommand(s, "leqg maintenance " + String.join(" ", args));
+                return;
+            }
             long secondes = Temps.SANS_FIN;
             int from = 0;
             String a0 = args[0].toLowerCase(Locale.ROOT);
@@ -200,6 +206,17 @@ final class CommandesModeration {
                     + "</green> <gray>(<d>). Seuls les ops<a> entrent ; <white>/maintenance off</white> pour rouvrir.",
                     Msg.p("d", mt.descriptionCourte()), Msg.p("a", mt.autorises().isEmpty() ? ""
                             : " et " + TextUtil.count(mt.autorises().size(), "joueur autorisé", "joueurs autorisés")));
+        }
+
+        /**
+         * Le mot qui suit la durée (ou le premier, sans durée) est un choix de {@code leqg maintenance} (rester,
+         * redemarrer, arreter…) : la commande lui est passée.
+         */
+        static boolean choixApresDuree(String[] args) {
+            int from = args.length > 0 && args[0].equalsIgnoreCase("on") ? 1 : 0;
+            long[] d = duree(args, from);
+            int i = d == null ? from : (int) d[1];
+            return i < args.length && fr.leqg.core.admin.ChoixFin.action(args[i]) != null;
         }
 
         private void etat(CommandSender s, Maintenance mt) {

@@ -22,13 +22,13 @@ import java.util.regex.Pattern;
  * s'écrit donc après le choix : {@code leqg redemarrer 10m redemarrer arrêt des fermes}. Après « maintenance », une
  * durée facultative (« 1h », « 30m », « indeterminee » ; indéterminée sinon).</p>
  */
-final class ChoixFin {
+public final class ChoixFin {
 
     private ChoixFin() {
     }
 
     /** Ce que fait le serveur quand la maintenance commence (choix de {@code leqg maintenance} et du menu). */
-    enum Action {
+    public enum Action {
         RESTER, REDEMARRER, ARRETER
     }
 
@@ -70,7 +70,7 @@ final class ChoixFin {
     }
 
     /** Le mot désigne une action de {@code leqg maintenance}, sinon null. */
-    static @Nullable Action action(String s) {
+    public static @Nullable Action action(String s) {
         return switch (mot(s)) {
             case "rester", "reste", "allume", "rester-allume", "liste-blanche", "listeblanche", "whitelist" -> Action.RESTER;
             case "redemarrer", "redemarrage", "redemarre", "relancer", "restart" -> Action.REDEMARRER;

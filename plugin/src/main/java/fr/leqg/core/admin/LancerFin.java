@@ -44,7 +44,9 @@ final class LancerFin {
         String nom = nomDuree(m.duree());
         if (m.action() == ChoixFin.Action.RESTER) {
             if (countdown.isActive() && !countdown.plan().arreteLeServeur()) {
-                countdown.cancel(auteur); // un « … puis maintenance » en attente n'a plus lieu d'être
+                // un « … puis maintenance » en attente n'a plus lieu d'être ; pas d'annonce « annulée : on continue
+                // de jouer ! » juste avant celle de la maintenance qui commence
+                countdown.remplacerSansAnnonce(auteur, "la maintenance commence tout de suite");
             }
             boolean deja = mt.active();
             mt.activer(m.duree(), m.raison(), auteur);

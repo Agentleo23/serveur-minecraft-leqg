@@ -22,7 +22,10 @@
 //   Q1-Q4 (2.4.1, « maintenance ») : la maintenance tombe au salon (Q1), en pleine partie (Q2), pendant le compte à
 //      rebours de leqg redemarrer (Q3), puis kill -9 pendant la maintenance et maintenance expirée serveur éteint
 //      (Q4) : à chaque fois, NBT, relevé (inventaire, coffre de l'Ender, XP…) et progrès de survie identiques
-// Usage : node minijeux-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <B1 B2 … | tout | maintenance>
+//   R1-R4 (2.4.1, « choix ») : leqg maintenance 30m redemarrer (partie, salon, survie), leqg redemarrer … maintenance
+//      (serveur allumé), commandes doublées + leqg reload + annulation + « rester », nouveau LEQG.jar posé à chaud puis
+//      leqg maintenance … redemarrer (JAR_NOUVEAU = jar d'une autre version ; R4 laisse le serveur sur cette version)
+// Usage : node minijeux-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <B1 B2 … | tout | maintenance | choix>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
 const fs = require('fs');
@@ -831,6 +834,166 @@ S.Q4 = async () => {
   await quit(c);
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+// R1-R4 (2.4.1, « choix ») : les nouveaux chemins de leqg maintenance / leqg redemarrer (maintenance posée par un
+// compte à rebours, serveur arrêté ou resté allumé, commandes doublées, annulées, reload, nouveau LEQG.jar posé à chaud)
+// ne doivent jamais abîmer la survie. R4 laisse le serveur sur la version JAR_NOUVEAU (à lancer en dernier).
+/** Connexion refusée attendue : le texte de l'écran (null si le joueur est entré). */
+async function refuse (name) {
+  const t = L.createBot(name);
+  const r = await new Promise((res) => {
+    t.once('kicked', (x) => res(String(typeof x === 'string' ? x : JSON.stringify(x))));
+    t.once('spawn', () => res(null));
+    setTimeout(() => res('(rien)'), 25000);
+  });
+  if (!r) await quit(t);
+  return r;
+}
+async function partieEssai (bots) {
+  for (const b of bots) await depart(b);
+  for (const b of bots) b.chat('/qg rejoindre essai');
+  await sleep(1000);
+  rcon('leqg minijeux lancer essai');
+  await waitFor(() => bots.every((b) => /^leqg:partie_essai_/.test(dim(b.username) || '')), 25000, 500);
+}
+
+S.R1 = async () => {
+  // « leqg maintenance 30m redemarrer 10s » : un joueur en pleine partie, un au salon, un en survie ; à la fin, tous
+  // rendus puis partis avec l'écran de maintenance, le serveur s'arrête ; relancé : toujours en maintenance ; au retour,
+  // chacun a TOUT (NBT, inventaire, coffre de l'Ender, XP, progrès)
+  rcon('maintenance off', 'leqg redemarrer annuler');
+  const a = await join('Choix1a'); const b = await join('Choix1b'); const c = await join('Choix1c');
+  const a0 = await avantMaintenance(a, 'r1a'); const b0 = await avantMaintenance(b, 'r1b'); const c0 = await avantMaintenance(c, 'r1c');
+  await partieEssai([a]);
+  check(/^leqg:partie_essai_/.test(dim('Choix1a') || ''), 'R1 Choix1a en pleine partie', dim('Choix1a'));
+  await depart(b);
+  check(dim('Choix1b') === 'leqg:minijeux', 'R1 Choix1b au salon');
+  ecouterKick(a); ecouterKick(b); ecouterKick(c);
+  rcon('leqg maintenance 30m redemarrer 10s mise a jour r1');
+  await waitFor(() => a.__kick && b.__kick && c.__kick, 30000, 250);
+  check([a, b, c].every((x) => /maintenance/i.test(x.__kick || '')), 'R1 les trois partent avec l\'écran de maintenance',
+    [a, b, c].map((x) => (x.__kick || '(rien)').slice(0, 80)).join(' | '));
+  check(pending().length === 0, 'R1 plus aucun coffre en cours', pending().join(','));
+  check(await waitDead(), 'R1 le serveur s\'arrête (redémarrage)');
+  start();
+  await sleep(1500);
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'R1 relancé : toujours en maintenance');
+  const r = await refuse('Choix1a');
+  check(r && /maintenance/i.test(r), 'R1 relancé : un joueur est refusé avec l\'écran', (r || 'entré !').slice(0, 160));
+  rcon('maintenance off');
+  await sleep(800);
+  for (const [n, s0, t] of [['Choix1a', a0, 'r1a'], ['Choix1b', b0, 'r1b'], ['Choix1c', c0, 'r1c']]) {
+    const x = await join(n);
+    await sleep(1500);
+    await apresMaintenance(x, t, s0, `R1 (${n})`);
+    await quit(x);
+  }
+};
+
+S.R2 = async () => {
+  // « leqg redemarrer 10s maintenance 5m » : le serveur reste allumé ; le joueur du salon est rendu puis part ; l'op
+  // reste ; au retour : tout identique
+  rcon('maintenance off', 'leqg redemarrer annuler');
+  const op = await join('ChoixOp'); rcon('op ChoixOp');
+  const a = await join('Choix2');
+  const a0 = await avantMaintenance(a, 'r2');
+  await depart(a);
+  ecouterKick(a); ecouterKick(op);
+  rcon('leqg redemarrer 10s maintenance 5m r2');
+  await waitFor(() => a.__kick, 30000, 250);
+  check(/maintenance/i.test(a.__kick || ''), 'R2 parti avec l\'écran de maintenance', (a.__kick || '').slice(0, 160));
+  await sleep(2000);
+  check(enLigne('ChoixOp') && !op.__kick, 'R2 l\'op reste, le serveur est toujours allumé');
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'R2 en maintenance');
+  check(pending().length === 0, 'R2 plus aucun coffre en cours', pending().join(','));
+  rcon('maintenance off');
+  await sleep(800);
+  const x = await join('Choix2');
+  await sleep(1500);
+  await apresMaintenance(x, 'r2', a0, 'R2');
+  await quit(x); await quit(op);
+  rcon('deop ChoixOp');
+};
+
+S.R3 = async () => {
+  // commandes doublées, leqg reload, annulation : au salon pendant tout ça ; rien ne doit partir ni se perdre
+  rcon('maintenance off', 'leqg redemarrer annuler');
+  const a = await join('Choix3');
+  const a0 = await avantMaintenance(a, 'r3');
+  await depart(a);
+  ecouterKick(a);
+  let r = rcon('leqg maintenance 1h redemarrer 40s r3 premier');
+  check(/Compte à rebours lancé/.test(r), 'R3 premier compte à rebours', r);
+  r = rcon('leqg maintenance 2h arreter 30s r3 second');
+  check(/remplace le précédent/i.test(r), 'R3 le second remplace le premier', r);
+  check(/maintenance et arrêt du serveur/i.test(rcon('leqg redemarrer etat')), 'R3 état : maintenance et arrêt', rcon('leqg redemarrer etat'));
+  r = rcon('leqg reload');
+  check(/rechargée/i.test(r), 'R3 leqg reload pendant le compte à rebours', r.slice(0, 200));
+  check(/maintenance et arrêt du serveur/i.test(rcon('leqg redemarrer etat')), 'R3 après reload : le compte à rebours continue');
+  r = rcon('leqg redemarrer annuler');
+  await sleep(1500);
+  check(!/Compte à rebours en cours/.test(rcon('leqg redemarrer etat')), 'R3 annulé');
+  check(/Maintenance : désactivée/.test(rcon('leqg diag serveur')), 'R3 annulé : pas de maintenance');
+  check(a.inbox.some((m) => /Maintenance et arrêt du serveur annulés/.test(m)), 'R3 annonce « … annulés »', a.inbox.slice(-5).join(' | '));
+  check(!a.__kick && dim('Choix3') === 'leqg:minijeux', 'R3 le joueur est toujours au salon', dim('Choix3'));
+  // « /maintenance 1h redemarrer » (la commande courte) : passée à leqg maintenance, pas de maintenance immédiate
+  r = rcon('maintenance 1h redemarrer 30s r3 courte');
+  check(/Compte à rebours lancé/.test(r) && /Maintenance : désactivée/.test(rcon('leqg diag serveur')),
+    'R3 « maintenance 1h redemarrer 30s » : compte à rebours (pas de maintenance immédiate)', r);
+  rcon('leqg redemarrer annuler');
+  await sleep(1000);
+  // « rester » pendant un compte à rebours « … maintenance » : le compte à rebours est retiré, la maintenance commence
+  rcon('leqg redemarrer 40s maintenance 1h r3');
+  await sleep(1000);
+  const vu = a.inbox.length;
+  r = rcon('leqg maintenance 10m rester r3 tout de suite');
+  check(/Maintenance activée/.test(r), 'R3 « rester » pendant un compte à rebours de maintenance', r);
+  await sleep(1000);
+  check(!a.inbox.slice(vu).some((m) => /annulée : on continue de jouer/.test(m)),
+    'R3 pas d\'annonce « annulée : on continue de jouer » juste avant la maintenance', a.inbox.slice(vu).join(' | '));
+  await waitFor(() => a.__kick, 25000, 250);
+  check(/maintenance/i.test(a.__kick || ''), 'R3 parti avec l\'écran de maintenance', (a.__kick || '').slice(0, 160));
+  check(!/Compte à rebours en cours/.test(rcon('leqg redemarrer etat')), 'R3 le compte à rebours « … maintenance » est retiré');
+  rcon('maintenance off');
+  await sleep(800);
+  const x = await join('Choix3');
+  await sleep(1500);
+  await apresMaintenance(x, 'r3', a0, 'R3');
+  await quit(x);
+};
+
+S.R4 = async () => {
+  // nouveau LEQG.jar posé serveur allumé, puis « leqg maintenance 10m redemarrer 10s » : au redémarrage, la nouvelle
+  // version, toujours en maintenance, et la survie identique (joueur au salon pendant tout ça)
+  const NOUVEAU = process.env.JAR_NOUVEAU;
+  if (!NOUVEAU) { check(false, 'R4 : JAR_NOUVEAU manquant'); return; }
+  rcon('maintenance off', 'leqg redemarrer annuler');
+  const a = await join('Choix4');
+  const a0 = await avantMaintenance(a, 'r4');
+  await depart(a);
+  ecouterKick(a);
+  fs.copyFileSync(NOUVEAU, path.join(DIR, 'plugins/LEQG.jar'));
+  await sleep(1000);
+  check(/Nouvelle version de LEQG posée/.test(rcon('leqg diag')), 'R4 leqg diag voit la nouvelle version');
+  rcon('leqg maintenance 10m redemarrer 10s r4');
+  await waitFor(() => a.__kick, 30000, 250);
+  check(/maintenance/i.test(a.__kick || ''), 'R4 parti avec l\'écran de maintenance', (a.__kick || '').slice(0, 160));
+  check(await waitDead(), 'R4 le serveur s\'arrête');
+  const rr = spawnSync(path.join(TOOLS, 'start-test-server.sh'), [DIR, PORT, RCONP, NOUVEAU, '--prod'], { encoding: 'utf8', env: process.env });
+  check(/READY/.test(rr.stdout), 'R4 redémarré');
+  await sleep(1500);
+  const log = logText();
+  check(/Enabling LEQG v2\.4\.2-test/.test(log), 'R4 nouvelle version active');
+  check(!/Exception|NoClassDefFound/.test(log), 'R4 démarrage sans exception (server.log neuf)');
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'R4 toujours en maintenance');
+  rcon('maintenance off');
+  await sleep(800);
+  const x = await join('Choix4');
+  await sleep(1500);
+  await apresMaintenance(x, 'r4', a0, 'R4');
+  await quit(x);
+};
+
 /** Le fichier des progrès d'un joueur (après une sauvegarde), sans la version des données. */
 async function progres (id) {
   rcon('save-all flush');
@@ -886,7 +1049,8 @@ async function b6SansBoussole () {
     'execute in minecraft:overworld run fill 298 121 298 322 126 322 minecraft:air');
   if (!/Successfully filled|No blocks were filled|filled/.test(filled)) console.log('   (dalle du banc : ' + filled.trim() + ')');
   const list = WANT.includes('tout') ? Object.keys(S).filter((k) => k.startsWith('B'))
-    : WANT.includes('maintenance') ? Object.keys(S).filter((k) => k.startsWith('Q')) : WANT;
+    : WANT.includes('maintenance') ? Object.keys(S).filter((k) => k.startsWith('Q'))
+      : WANT.includes('choix') ? Object.keys(S).filter((k) => k.startsWith('R')) : WANT;
   for (const k of list) {
     console.log(`\n═════ ${k} ═════`);
     try { await S[k](); } catch (e) { check(false, `${k} : exception`, e.stack); }
