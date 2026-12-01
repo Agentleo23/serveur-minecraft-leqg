@@ -56,7 +56,7 @@ final class Decor {
         int haut = demi + 1;
         int vPorte = v0 + longueur - 1;
         for (int v = v0; v <= vPorte; v++) {
-            String laine = Math.floorMod(v - v0, 2) == 0 ? laine1 : laine2;
+            String laine = Math.floorMod(vPorte - v, 2) == 0 ? laine1 : laine2; // l'entrée de la première couleur
             for (int y = 1; y <= haut; y++) {
                 int du = demi + 1 - y; // la toile, de chaque côté
                 boolean bout = v == v0 || v == vPorte;

@@ -360,12 +360,22 @@ dans `leqg diag config`). Tu peux les effacer.
     lancée sur la neige, elle la casse de loin.
 - `jeux.bedwars` : le BedWars (§ 9).
   - `visible` (true) : `false` le retire du menu des jeux.
-  - `joueurs-min` (2) et `joueurs-max` (6) : joueurs pour lancer une partie (1 à 12) et joueurs au plus (2 à 24,
-    mais six équipes au plus : 6 chacun pour soi, 12 par deux).
+  - `joueurs-min` (2) et `joueurs-max` (16) : joueurs pour lancer une partie (1 à 12) et joueurs au plus (2 à 24).
+    Avec 16, la file se remplit jusqu'à la grande carte (8 équipes de deux).
   - `joueurs-par-equipe` (1) : 1 = chacun pour soi, 2 = par équipes de deux (1 à 4). Les équipes se forment dans
-    l'ordre de la file d'attente (le 1er Rouge, le 2e Bleu, le 3e Vert…, puis on recommence).
-  - `equipes` (0) : nombre de bases sur la carte ; 0 = automatique (autant que d'équipes), 2 à 6 = toujours ce
-    nombre (les bases sans joueur n'ont pas de lit à défendre).
+    l'ordre de la file d'attente (le 1er Rouge, le 2e Bleu, le 3e Vert…, puis on recommence). S'il y a plus de
+    joueurs que de bases sur la carte, les équipes grossissent toutes seules : 16 joueurs sur la grande carte (8
+    bases) font 8 équipes de deux, 10 joueurs 5 équipes de deux, 7 joueurs sur le QG (6 bases) 4 équipes.
+  - `equipes` (0) : nombre de bases sur la carte ; 0 = automatique (autant que d'équipes), 2 à 8 = toujours ce
+    nombre, au plus ce que la carte en a (6 au QG, 4 au Camping, 8 au Festival) ; les bases sans joueur n'ont pas
+    de lit à défendre.
+  - `carte` (auto) : la carte du BedWars. `auto` : la grande carte (Le Festival) quand on est nombreux, sinon le QG
+    ou le Camping tiré au sort (le QG s'il faut plus de 4 bases), ou la carte votée par la file ; `qg`, `camping`
+    ou `grande` : toujours cette carte (le vote est alors fermé).
+  - `grande-carte-a-partir-de` (7) : en automatique, la grande carte à partir de ce nombre de joueurs (2 à 24).
+  - `vote-de-la-carte` (true) : en automatique, les joueurs de la file votent pour la carte dans le menu des jeux
+    (rangée du haut de la boussole) ; la carte la plus votée par les joueurs qui partent l'emporte (à égalité, tirée
+    au sort) ; sans vote, la règle d'`auto`. `false` : pas de vote.
   - `duree-max-minutes` (30) : durée maximale d'une partie (5 à 120) ; au bout, les équipes encore en vie finissent
     à égalité.
   - `lits-detruits-apres-minutes` (20) : tous les lits sont détruits à ce moment (0 à 120 ; 0 = jamais), pour que la
@@ -699,7 +709,8 @@ neuf ; ses mutes, eux, restent.
 `world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
-affaires. Les jeux : le **Spleef**, le **BedWars** et le **Build Battle** (2 à 6 joueurs chacun, détails plus bas) ;
+affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes) et le **Build Battle** (2 à 6
+joueurs), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -748,29 +759,48 @@ spleef` : c'est une partie d'**entraînement** (une manche, jusqu'à ce que tu t
 terminé » et ton temps). Pour que tout le monde puisse s'entraîner seul : `joueurs-min: 1`.
 
 ### Le BedWars
-De 2 à 6 joueurs (réglable : `jeux.bedwars` dans `minijeux.yml`), chacun pour soi ou par équipes de deux, sur la
-carte **« QG »**, dessinée par le plugin à chaque partie (rien à télécharger) : une base par équipe en cercle autour
-du centre, toutes à la même distance (la carte s'adapte : 2 équipes, 2 bases ; 6 équipes, 6 bases). Chaque base est
-un petit QG à la couleur de l'équipe : le lit dans une alcôve de la façade (on ne l'attaque que par devant), la forge
-(fer et or), le marchand (la boutique, une émeraude sur son auvent) et l'intendant (les améliorations, en diamants ;
-un livre enchanté sur son auvent), un mât radio dont le faisceau de lumière (une balise) est à la couleur de
-l'équipe. Une île aux diamants à côté de chaque base ; au centre, le grand QG : une tour à contreforts avec **QG** en
-lettres lumineuses sous du verre (bleu ciel puis lilas, les couleurs du logo) sur ses quatre écrans « ciel de nuit »,
-la salle radio sur le toit et sa grande antenne dont le faisceau passe du bleu ciel au lilas, et les émeraudes dans la
-salle du bas, ouverte par une grande arche sur chaque côté. Une allée part du centre vers chaque base, une plus fine
-vers chaque île aux diamants, quel que soit le nombre d'équipes.
+De 2 à 16 joueurs (réglable : `jeux.bedwars` dans `minijeux.yml`), chacun pour soi ou par équipes, sur **trois
+cartes** dessinées par le plugin à chaque partie (rien à télécharger), en arrière-plan (le journal dit « carte
+dessinée en arrière-plan en … ms ») : le serveur ne saccade pas au lancement. Sur les trois, une base par équipe en
+cercle autour du centre, toutes à la même distance, et la même **cour** sur chaque base : le **lit au centre de la
+base, posé à plat, à découvert** (ni murs ni toit : c'est aux joueurs de l'entourer de blocs, comme dans un BedWars
+normal ; trois blocs tout autour restent libres pour ça), le point d'apparition devant lui, la forge (fer et or) à
+gauche, le marchand (la boutique, une émeraude sur son auvent) et l'intendant (les améliorations, en diamants ; un
+livre enchanté sur son auvent) de part et d'autre.
+- **Le QG** (2 à 6 bases) : derrière chaque cour, un petit QG à la couleur de l'équipe (porte fermée), un cerisier et
+  un mât radio dont le faisceau de lumière est à la couleur de l'équipe ; une île aux diamants à côté de chaque base ;
+  au centre, le grand QG : une tour à contreforts avec **QG** en lettres lumineuses sur ses quatre écrans « ciel de
+  nuit », la salle radio et sa grande antenne, et les émeraudes dans la salle du bas.
+- **Le Camping** (2 à 4 bases) : chaque base est un emplacement de camping (terre battue, la caravane de l'équipe à sa
+  couleur avec son auvent rayé, une table et des chaises pliantes, un feu de camp, des sapins, une guirlande
+  lumineuse) ; à côté, l'îlot du pêcheur aux diamants et sa petite tente ; au centre, le kiosque du camping (les
+  émeraudes sous son toit), le grand feu de camp et ses bancs, l'étang aux nénuphars et son ponton, le mirador.
+- **Le Festival**, la grande carte (2 à 8 bases, pour 10 à 16 joueurs par équipes de deux) : chaque base a son grand
+  chapiteau rayé à sa couleur, ses enceintes et ses bottes de foin ; entre deux bases voisines, une régie lumière
+  (diamants) ; à mi-chemin du centre, **quatre buvettes** avec chacune un générateur d'émeraudes ; au centre, la scène
+  ronde sous un portique de projecteurs avec **LEQG** en grandes lettres lumineuses sur ses quatre côtés, une boule à
+  facettes, et deux générateurs d'émeraudes sur la scène. Deux nouvelles équipes y jouent : Cyan et Blanche.
+
+**Quelle carte ?** En automatique (`carte: auto`), la grande carte à partir de 7 joueurs, sinon le QG ou le Camping
+tiré au sort ; pendant le compte à rebours, les joueurs de la file peuvent **voter** dans le menu des jeux (la
+rangée du haut : une case par carte et « Pas de préférence ») : la carte la plus votée l'emporte et le chat le dit
+(« Carte choisie au vote : Le Camping (2 voix). »). L'admin impose une carte avec `carte: qg` (ou `camping`,
+`grande`) dans `minijeux.yml`, ou pour une seule partie : `leqg minijeux lancer bedwars <graine> <carte>`. Au
+départ, le chat annonce la carte (« BedWars : carte Le Festival (8 bases). »).
 
 Les règles : tant que le lit d'une équipe tient, ses joueurs réapparaissent 5 secondes après une mort (coup mortel,
 chute dans le vide : jamais de vraie mort, jamais de tombe) ; sans lit, la mort suivante est une **élimination
 finale**. La dernière équipe qui a encore un joueur gagne (sa victoire compte pour chacun de ses joueurs). Au bout de
 20 minutes, tous les lits sont détruits ; au bout de 30, les équipes restantes finissent à égalité. On ne casse que
 les blocs posés par les joueurs (la carte reste intacte, même à la TNT), on ne pose rien sur les points d'apparition,
-la forge et les marchands, ni plus de 24 blocs au-dessus des îles. Pas de coups entre coéquipiers. Tout ce qui
+la forge, les marchands et les générateurs, ni plus de 24 blocs au-dessus des îles ; autour du lit et dessus, si (un
+clic droit sur le lit avec un bloc en main pose le bloc, sans s'accroupir). Pas de coups entre coéquipiers. Tout ce qui
 s'achète vient du jeu et disparaît au retour au salon : rien ne va en survie.
 
 **Essayer seul** : au salon, prends BedWars dans la boussole, puis `leqg minijeux lancer bedwars` : c'est un
 **entraînement** (la boutique, la forge, les améliorations, les ponts ; ni victoire ni défaite), qui dure jusqu'à
-`duree-max-minutes` ou `/qg quitter`. Pour voir la grande carte seul : `equipes: 4` (ou 6), puis `leqg reload`.
+`duree-max-minutes` ou `/qg quitter`. Pour voir une carte en entier seul : `equipes: 8` (au plus ce que la carte a de
+bases), puis `leqg reload` et `leqg minijeux lancer bedwars 1 grande` (ou `qg`, `camping`) ; seule ta base a un lit.
 
 ### Le Build Battle
 De 2 à 6 joueurs (réglable : `jeux.buildbattle` dans `minijeux.yml`). La carte, **« le QG dans les nuages »**, est

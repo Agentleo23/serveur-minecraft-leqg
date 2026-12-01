@@ -76,10 +76,11 @@ en sont prévenus dans le règlement et à chaque connexion. C'est obligatoire :
 partent des petits jeux connus à faire entre amis ; `/survie` le ramène en survie. Le premier jeu est le **Spleef**
 (2 à 6 joueurs) : des étages de neige au-dessus d'un filet, une pelle qui casse la neige d'un coup, des boules de neige
 pour creuser de loin ; on fait tomber les autres, le dernier debout gagne la manche, et celui qui gagne le plus de
-manches gagne la partie. Puis le **BedWars** (2 à 6 joueurs, chacun pour soi ou par deux), sur la carte « QG » : chaque
-équipe a son île et son petit QG à sa couleur, avec son lit, sa forge et sa boutique, autour du grand QG du centre
-(une tour au ciel de nuit avec « QG » en lettres lumineuses, une grande antenne de radio) ; on protège son lit, on
-casse celui des autres, et la dernière équipe debout gagne.
+manches gagne la partie. Puis le **BedWars** (2 à 16 joueurs, chacun pour soi ou par deux), sur trois cartes : le « QG »
+(chaque équipe a son île et son petit QG à sa couleur autour de la tour « QG » du centre), le « Camping » (caravanes,
+kiosque, feu de camp, étang) et la grande carte du « Festival » (huit bases et leurs chapiteaux autour de la scène
+« LEQG », des buvettes à mi-chemin) ; le lit est à découvert au milieu de la base : on l'entoure de blocs pour le
+protéger, on casse celui des autres, et la dernière équipe debout gagne.
 manches gagne la partie. Et le **Build Battle** (2 à 6 joueurs) : un thème voté parmi trois, quelques
 minutes en créatif sur son île flottante, puis tout le monde note les constructions des autres sans savoir à qui elles
 sont, de « Bof » à « Légendaire » ; la carte est « le QG dans les nuages » (l'île du QG avec sa maison au toit lilas,

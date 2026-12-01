@@ -280,25 +280,42 @@ tout en bas un filet (pas de vide, pas de lave : on ne se fait jamais mal).
 - **Partir** : `/qg quitter` (retour au salon) ou `/survie` en pleine partie, c'est un abandon. S'il ne reste qu'un
   joueur, il gagne.
 
-### 🛏 Le BedWars (2 à 6 joueurs, sur la carte « QG »)
+### 🛏 Le BedWars (2 à 16 joueurs, trois cartes)
 
-Chaque équipe a son **île**, avec son petit QG à sa couleur : le **lit** dans une alcôve au milieu de la façade, la
-**forge** (fer et or), le **marchand** (la boutique, une émeraude sur son auvent) et l'**intendant** (les
-améliorations, un livre enchanté sur son auvent), et un **mât radio** qui envoie un faisceau de lumière à la couleur
-de l'équipe : on voit de loin où est chaque base. Entre les bases, des **îles aux diamants** (des relais radio), et au
-centre le **grand QG** : une tour au ciel de nuit avec « QG » en lettres lumineuses (bleu ciel puis lilas), la salle
-radio et sa grande antenne sur le toit, et les **émeraudes** dans la salle du bas, ouverte de tous les côtés. Une allée
-part du centre vers chaque base (et une plus fine vers chaque île aux diamants) : elle montre le chemin.
+Chaque équipe a son **île**. Au milieu de sa cour, **ton lit, posé à plat et à découvert** : rien autour, rien
+dessus. **C'est à toi de le protéger** en l'entourant de blocs (laine, bois, pierre de l'End, verre trempé,
+obsidienne…), dessus compris : un clic droit sur le lit avec un bloc en main pose le bloc. Devant le lit, ton point
+d'apparition ; à gauche la **forge** (fer et or) ; de chaque côté, le **marchand** (la boutique, une émeraude sur son
+auvent) et l'**intendant** (les améliorations, un livre enchanté sur son auvent). Trois cartes :
+- **Le QG** (2 à 6 équipes) : derrière chaque cour, un petit QG à la couleur de l'équipe et un mât radio qui envoie un
+  faisceau de lumière à sa couleur (on voit de loin où est chaque base) ; des **îles aux diamants** entre les bases ;
+  au centre, le **grand QG** : une tour au ciel de nuit avec « QG » en lettres lumineuses, et les **émeraudes** dans la
+  salle du bas.
+- **Le Camping** (2 à 4 équipes) : les vacances entre potes. Chaque base a sa **caravane** à sa couleur, son auvent
+  rayé, sa table, son feu de camp et ses sapins ; à côté, l'îlot du pêcheur (les diamants) ; au centre, le **kiosque**
+  (les émeraudes sous son toit), le grand feu de camp, l'étang aux nénuphars et le mirador.
+- **Le Festival**, la grande carte (jusqu'à 8 équipes, pour 10 à 16 joueurs **par deux**) : chaque base a son
+  **chapiteau** rayé à sa couleur ; entre deux bases voisines, une **régie** aux diamants ; à mi-chemin du centre,
+  quatre **buvettes** avec des émeraudes ; au centre, la **scène** sous un portique avec « LEQG » en grandes lettres
+  lumineuses, la boule à facettes et deux générateurs d'émeraudes sur la scène.
+
+Une allée part du centre vers chaque base (et une plus fine vers les îles aux diamants ou les buvettes) : elle montre
+le chemin.
+- **Quelle carte ?** Elle se choisit toute seule : la grande carte quand on est **7 ou plus**, sinon le QG ou le
+  Camping au hasard. Pendant le compte à rebours, tu peux **voter** : boussole → la rangée du haut du menu (une case
+  par carte, et « Pas de préférence »). La carte la plus votée gagne (« Carte choisie au vote : Le Camping (2 voix). »).
 - **Rejoindre** : au salon, boussole → BedWars (ou `/qg rejoindre bedwars`). Chacun joue pour son équipe : Rouge,
-  Bleue, Verte, Jaune, Violette, Orange (le 1er de la file est Rouge, le 2e Bleu…). L'admin peut choisir des
-  **équipes de deux**. Seul (lancé par l'admin), c'est un entraînement : la boutique, la forge et les ponts, sans
+  Bleue, Verte, Jaune, Violette, Orange, et sur la grande carte Cyan et Blanche (le 1er de la file est Rouge, le 2e
+  Bleu…). Quand on est plus nombreux que les bases, on joue **par deux** (16 joueurs : 8 équipes de deux) ; l'admin
+  peut aussi choisir des équipes de deux. Seul (lancé par l'admin), c'est un entraînement : la boutique, la forge et les ponts, sans
   adversaire.
 - **Le but** : **protège ton lit et casse celui des autres**. Tant que le lit de ton équipe tient, quand tu meurs (un
   coup de trop, une chute dans le vide), tu deviens spectateur **5 secondes** puis tu **réapparais** sur ton île.
   Quand ton lit est cassé (« Le lit de l'équipe Bleue a été détruit par … ! »), la prochaine mort est la dernière :
   **élimination finale**. La **dernière équipe** qui a encore un joueur **gagne**.
 - **Les ressources** : le **fer** et l'**or** tombent à la forge de ta base (marche dessus pour les ramasser), les
-  **diamants** sur les îles d'à côté, les **émeraudes** au QG du centre (une étiquette dit quand tombe le prochain).
+  **diamants** sur les îles d'à côté, les **émeraudes** au centre (et aux buvettes du Festival ; une étiquette dit
+  quand tombe le prochain).
   Les diamants et les émeraudes vont plus vite au fil de la partie (niveau II à 6 et 9 minutes, III à 12 et 15
   minutes ; le tableau à droite dit ce qui arrive ensuite). Celui qui tue un joueur récupère ses ressources.
 - **La boutique** (clic droit sur le marchand) : en haut, les rayons ; un clic sur un article l'achète (il dit son
@@ -318,8 +335,9 @@ part du centre vers chaque base (et une plus fine vers chaque île aux diamants)
   tombent plus vite ; au niveau 3, des émeraudes aussi), source de soins (tu te soignes sur ton île).
 - **Construire** : on pose des blocs partout (sauf sur les points d'apparition, la forge et les marchands), entre un
   peu sous les îles et 24 blocs au-dessus. **On ne casse que les blocs posés par les joueurs** (et les lits des
-  autres) : la carte ne s'abîme jamais, ni à la pioche ni à la TNT. Pour protéger ton lit, bouche l'alcôve avec des
-  blocs (on ne peut l'attaquer que par devant).
+  autres) : la carte ne s'abîme jamais, ni à la pioche ni à la TNT. Pour protéger ton lit, entoure-le de blocs sur
+  tous les côtés et dessus (trois couches au plus près du lit : il reste de la place pour ça), en mélangeant laine,
+  bois, pierre de l'End et verre trempé : chacun se casse avec un autre outil.
 - **Pas de coups entre coéquipiers.** La faim ne descend pas, mais les chutes font mal.
 - **La fin** : au bout de 20 minutes, **tous les lits sont détruits** (plus personne ne réapparaît) ; au bout de 30
   minutes, les équipes encore en vie finissent à égalité. Le chat donne ton bilan (« Tu as tué 3 joueurs (dont 1
