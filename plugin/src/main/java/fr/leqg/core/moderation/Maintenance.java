@@ -133,13 +133,13 @@ public final class Maintenance {
         int secondes = moderation.reglages().compteARebours();
         pauseLoupGarou();
         if (secondes <= 0) {
-            plugin.msg().broadcast("<gold>⚒ Le serveur passe en maintenance.</gold> <gray><d>.", Msg.p("d", descriptionCourte()));
+            plugin.msg().broadcast("<gold>⚒ Le serveur passe en maintenance.</gold> <gray><d>.", Msg.p("d", majuscule(descriptionCourte())));
             faireSortir();
             return;
         }
         plugin.msg().broadcast("<gold>⚒ Le serveur passe en maintenance dans <white><t></white>.</gold> <gray><d>."
                         + " Pense à te mettre à l'abri !", Msg.p("t", TextUtil.count(secondes, "seconde", "secondes")),
-                Msg.p("d", descriptionCourte()));
+                Msg.p("d", majuscule(descriptionCourte())));
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.playSound(SON_ANNONCE, Sound.Emitter.self());
         }
@@ -183,6 +183,10 @@ public final class Maintenance {
         String d = etat.fin() > 0 ? "retour prévu dans " + Temps.restant(etat.fin(), System.currentTimeMillis())
                 + " (" + Temps.date(Instant.ofEpochMilli(etat.fin()), Instant.now()) + ")" : "durée indéterminée";
         return d + (etat.raison().isEmpty() ? "" : ", raison : " + etat.raison());
+    }
+
+    static String majuscule(String s) {
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     /** « retour dans 25 minutes » / « durée indéterminée » (balise <temps> de la liste des serveurs). */

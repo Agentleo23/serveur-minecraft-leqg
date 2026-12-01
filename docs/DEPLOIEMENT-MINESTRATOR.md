@@ -560,6 +560,32 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.4.0 à la 2.4.1
+
+<!-- Sous-partie « modération et maintenance » (2.4.1) : à garder telle quelle lors de la fusion avec les autres
+     nouveautés de la 2.4.1. -->
+#### La modération et la maintenance
+
+Rien à installer en plus : c'est dans le nouveau `LEQG.jar` (étapes 1 à 4 ci-dessus). Au démarrage (étape 4), la
+console doit écrire, entre autres :
+- `[LEQG] moderation.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.` (les réglages de la
+  maintenance, des sanctions et des écrans de déconnexion, nouveaux) ;
+- `[LEQG] LEQG 2.4.1 prêt (édition Survie) — …`.
+
+Puis `leqg diag` doit avoir la ligne `✔ Maintenance : désactivée (tout le monde peut entrer)` et finir par
+**`Tout est en ordre ✔`**. Deux fichiers apparaissent plus tard dans `plugins/LEQG/`, écrits par le plugin :
+`sanctions.yml` (à la première sanction) et `etat-maintenance.yml` (à la première maintenance). Ta liste blanche et
+tes bans de Minecraft ne changent pas (les anciens bans gardent leur effet, avec le nouvel écran).
+
+Nouveau pour toi (détails : [guide de l'admin](ADMIN.md), § 2) :
+- **`maintenance 30m mise à jour`** dans la console : seuls les ops entrent, les autres voient « Le QG est en
+  maintenance » avec la raison et l'heure de retour ; elle se lève toute seule au bout de 30 minutes, ou avec
+  **`maintenance off`**. Elle reste active si tu redémarres entre-temps : pratique pour une mise à jour.
+- **`kick`**, **`ban Pseudo 3j raison`** (ou sans durée : définitif), **`unban`**, **`warn Pseudo raison`**,
+  **`sanctions Pseudo`** : de beaux écrans en français au lieu de « You have been kicked » ; les boutons Expulser et
+  Bannir du menu `/admin` proposent maintenant des raisons et des durées prêtes, et il y a un bouton **⚒ Maintenance**.
+- Si tu remplis `discord: "…"` dans `config.yml`, le lien s'affiche en bas de chaque écran.
+
 ### Passer de la 2.3.1 à la 2.4.0 (le Loup-Garou en temps réel, joué dans votre survie)
 
 Fais seulement les étapes 1 à 4 ci-dessus : remplacer `plugins/LEQG.jar` et `leqg-pack.txt`, **rien d'autre**. Pas

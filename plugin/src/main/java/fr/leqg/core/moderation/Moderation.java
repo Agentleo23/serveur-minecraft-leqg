@@ -149,7 +149,7 @@ public final class Moderation implements Listener {
         long fin = exp.getTime();
         long debut = e.getCreated() == null ? now : e.getCreated().getTime();
         return ecran("ban-temporaire", Map.of("raison", raison, "par", par,
-                "duree", Temps.enLettres(Math.max(1, (fin - debut) / 1000)), "reste", Temps.restant(fin, now),
+                "duree", Temps.enLettres(Math.max(1, Math.round((fin - debut) / 1000.0))), "reste", Temps.restant(fin, now),
                 "fin", Temps.date(Instant.ofEpochMilli(fin), Instant.ofEpochMilli(now))));
     }
 
@@ -391,6 +391,12 @@ public final class Moderation implements Listener {
         reperer(event.getCommand(), "l'admin");
     }
 
+    /** RCON (sa propre liste d'écouteurs : il ne passe pas par ServerCommandEvent). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCommandeRcon(org.bukkit.event.server.RemoteServerCommandEvent event) {
+        reperer(event.getCommand(), "l'admin");
+    }
+
     private void reperer(String commande, String par) {
         String c = commande == null ? "" : commande.strip().toLowerCase(java.util.Locale.ROOT);
         if (c.startsWith("/")) {
@@ -408,11 +414,12 @@ public final class Moderation implements Listener {
         Player p = event.getPlayer();
         try {
             Component nouveau = switch (event.getCause()) {
-                case PLUGIN -> {
+                case PLUGIN, KICKED -> {
+                    // /minecraft:kick : cause « KICKED » dans Paper 26.3 (ou « PLUGIN », repéré par la commande tapée)
                     String par = kickVanillaPar;
                     Component r0 = event.reason();
-                    boolean vanilla = par != null || (r0 instanceof TranslatableComponent t
-                            && t.key().equals("multiplayer.disconnect.kicked"));
+                    boolean vanilla = event.getCause() == PlayerKickEvent.Cause.KICKED || par != null
+                            || (r0 instanceof TranslatableComponent t && t.key().equals("multiplayer.disconnect.kicked"));
                     if (!vanilla) {
                         yield null; // un départ voulu par un plugin (LEQG compris) garde son message
                     }

@@ -84,7 +84,7 @@ final class MenusModeration {
                 }
                 lore.add("");
                 lore.add("<yellow>Clic : lancer (confirmation)");
-                m.set(10 + i, Menu.button(ItemStack.of(d == 0 ? Material.BARRIER : Material.CLOCK,
+                m.set(10 + i, Menu.button(ItemStack.of(d == 0 ? Material.IRON_BARS : Material.CLOCK,
                                 d == 0 ? 1 : (int) Math.max(1, Math.min(64, d / 900))),
                         "<gold>Maintenance : " + Menu.esc(nom), lore), (a, c) -> menus.confirmer(
                         "Maintenance : " + nom + " ?", "Oui, fermer le serveur",

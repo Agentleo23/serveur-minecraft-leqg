@@ -24,7 +24,7 @@ public final class AdminTools {
 
     public static void registerAll(LeqgPlugin plugin, AdminCommand admin, RestartCountdown countdown, AdminMenus menus) {
         admin.register(new RestartSubcommand(plugin, countdown));
-        admin.register(new Subcommand("menu", "[joueurs|serveur|monde|liste|pseudo]", "Menu administrateur en jeu (aussi /admin)") {
+        admin.register(new Subcommand("menu", "[joueurs|serveur|monde|liste|maintenance|pseudo]", "Menu administrateur en jeu (aussi /admin)") {
             @Override
             public void execute(CommandSender sender, String[] args) {
                 openMenu(plugin, menus, sender, args);
@@ -70,7 +70,8 @@ public final class AdminTools {
         String section = args.length == 0 ? "" : args[0];
         if (!menus.open(p, section)) {
             plugin.msg().send(p, "<red>Section inconnue : <white><s></white>.</red> <gray>Choix : <white>joueurs</white>,"
-                    + " <white>serveur</white>, <white>monde</white>, <white>liste</white> (liste blanche), ou le pseudo"
+                    + " <white>serveur</white>, <white>monde</white>, <white>liste</white> (liste blanche),"
+                    + " <white>maintenance</white>, ou le pseudo"
                     + " d'un joueur connecté.", Msg.p("s", section));
         }
     }

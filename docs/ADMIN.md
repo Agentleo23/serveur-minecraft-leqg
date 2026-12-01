@@ -107,6 +107,83 @@ d'habitude, Nether et End ouverts dès le début. Le sommeil aussi : tout le mon
 - La liste se modifie dans `chat.yml`. Faux positifs connus, sans gravité : « pain bâtard » et « bouffon » sont
   masqués.
 
+### Expulser, bannir, avertir (depuis la 2.4.1)
+
+En jeu (si tu es op) ou dans la console Minestrator (sans « / ») :
+
+| Commande | Effet |
+|---|---|
+| `/kick <joueur> [raison]` | Il est déconnecté avec un écran « ✖ Tu as été expulsé du QG », qui dit par qui et pourquoi. Il peut revenir tout de suite. Alias `/expulser`. |
+| `/ban <joueur> [durée] [raison]` | Ban **temporaire** avec une durée (`30m`, `2h`, `3j`, `1j12h`…), **définitif** sans durée (ou avec `definitif`). Marche aussi sur un joueur **hors ligne** (déjà venu une fois). Alias `/bannir`. |
+| `/unban <joueur>` | Lève le ban (aussi `/pardon`, comme dans Minecraft, `/deban`). |
+| `/warn <joueur> <raison>` | Un **avertissement** : un titre « ⚠ Avertissement » au milieu de son écran, un son et un message (raison, numéro de l'avertissement). Hors ligne, il le voit à sa prochaine connexion. Alias `/avertir`. |
+| `/sanctions <joueur>` | Son historique : avertissements, expulsions, bans, mutes (date, par qui, raison), et ce qui est en cours (« ⛔ Banni encore 2 jours et 3 heures »). |
+| `/warns <joueur>` · `/warns retirer <joueur> [tout]` | Ses avertissements valables · retirer le dernier (ou tous). Un avertissement retiré reste dans l'historique, marqué « [retiré] ». |
+
+Exemples : `kick Bob arrête de spammer`, `ban Bob 3j grief de la base de Léa`, `ban Bob triche` (définitif),
+`unban Bob`, `warn Bob insultes dans le chat`.
+
+- **Ce que voit le joueur banni** : « ⛔ Tu es banni du QG », la raison, qui l'a banni, la durée du ban, « Il te reste
+  2 jours et 3 heures (fin jeudi 3 décembre à 14 h 30) » (heure de Paris), et le même écran s'il essaie de revenir.
+  À la fin, il peut revenir tout seul : rien à faire. Un ban définitif dit « Tu es banni du QG définitivement ».
+- **Annonce** : tout le monde lit « ✖ Bob a été expulsé du QG. » ou « ⛔ Bob a été banni du QG pour 3 jours. »,
+  **sans la raison** (elle n'est montrée qu'au joueur concerné, et à toi) : on reste entre potes, personne n'est
+  humilié en public. Les avertissements ne sont pas annoncés. Tout se règle dans `moderation.yml` (`sanctions.annonces`).
+- **Les bans vont dans la liste de bans de Minecraft** (`banned-players.json`), avec leur date de fin : ils tiennent
+  même si LEQG est retiré. L'historique est dans `plugins/LEQG/sanctions.yml` (ne le modifie pas pendant que le
+  serveur tourne).
+- `/kick` et `/ban` **remplacent ceux de Minecraft**, en jeu comme dans la console. Ceux de Minecraft restent
+  (`minecraft:kick`, `minecraft:ban`) et leurs écrans sont, eux aussi, traduits aux couleurs du QG.
+- On ne peut pas se sanctionner soi-même, et **un admin (op) ne peut être sanctionné que par un autre admin** (ou la
+  console).
+- **Sanctions automatiques** (désactivées au départ) : dans `moderation.yml`, `sanctions.seuils.actif: true`, puis par
+  exemple 3 avertissements → expulsion, 5 → ban d'un jour. `leqg reload` pour appliquer.
+- Les mutes (`/mute`) apparaissent aussi dans `/sanctions`.
+
+### La maintenance (depuis la 2.4.1)
+
+Pour travailler tranquille sur le serveur sans que personne n'entre (mise à jour, réglages, réparation) : le
+serveur reste allumé, mais **seuls les ops** (et les joueurs que tu autorises) peuvent entrer. Les autres voient un
+bel écran « ⚒ Le QG est en maintenance », avec la raison et l'heure de retour, et la liste des serveurs l'annonce.
+**La liste blanche de Minecraft n'est pas touchée.**
+
+| Tu tapes | Ce qui se passe |
+|---|---|
+| `maintenance 30m mise à jour` | Maintenance de 30 minutes, raison « mise à jour ». À la fin, elle se lève **toute seule** (« ✔ Fin de la maintenance : le QG est rouvert à tout le monde ! »). Durées : `30s`, `15m`, `1h`, `2h30`, `1j`… |
+| `maintenance indeterminee travaux` (ou `maintenance` + une raison, ou `maintenance on`) | Sans heure de fin : jusqu'à `maintenance off`. |
+| `maintenance off` | Rouvre le serveur à tout le monde (annoncé). |
+| `maintenance` (ou `maintenance etat`) | Où en est la maintenance : depuis quand, par qui, la raison, qui peut entrer. |
+| `maintenance autoriser Bob` · `maintenance retirer Bob` | Laisser entrer un ami pendant la maintenance (pour t'aider à tester) · ne plus le laisser entrer. |
+
+- **Quand tu l'actives** : tout le monde lit « ⚒ Le serveur passe en maintenance dans 10 secondes » (avec la durée et
+  la raison) et un compte à rebours s'affiche (barre rouge en haut, titre au milieu). À zéro, les joueurs qui ne
+  sont ni ops ni autorisés sont déconnectés avec l'écran de maintenance. Ceux qui étaient **aux mini-jeux rentrent
+  d'abord en survie** avec leurs affaires, et une **partie de Loup-Garou est mise en pause** (l'organisateur la
+  relance avec `/lg reprendre` après). Le délai se règle dans `moderation.yml` (`maintenance.compte-a-rebours`, 0 =
+  tout de suite).
+- **La maintenance tient après un redémarrage** (elle est gardée dans `plugins/LEQG/etat-maintenance.yml`) : tu peux
+  arrêter, mettre à jour, redémarrer, vérifier tranquillement, puis `maintenance off`. Au démarrage, la console le
+  rappelle : « ⚒ Le serveur est EN MAINTENANCE … Pour rouvrir : maintenance off ». `leqg diag` a une ligne
+  « Maintenance ACTIVE » (ce n'est pas une erreur).
+- **Dans la liste des serveurs** (Multijoueur) : « LEQG ⚒ En maintenance » et « Le QG revient bientôt : retour dans 25
+  minutes » (ou « durée indéterminée »), et un texte rouge « ⚒ Maintenance » à la place du nombre de joueurs. Ce
+  texte rouge veut dire « version différente » pour Minecraft : un op qui clique quand même sur **Rejoindre** entre
+  normalement. (Pour le garder caché : `maintenance.version-rouge: false`.)
+- Le **menu admin** a un bouton **⚒ Maintenance** (menu principal et partie Serveur) : 15 minutes, 30 minutes,
+  1 heure, 2 heures, durée indéterminée (avec confirmation), et **Rouvrir le serveur**.
+- Pour autoriser un ami en permanence, sans commande : sa ligne dans `moderation.yml`
+  (`maintenance.autorises: [Bob]`), puis `leqg reload`.
+
+### Les écrans de déconnexion
+
+Tous les écrans qu'un joueur peut voir en étant refusé ou déconnecté sont en français, aux couleurs du QG : un
+en-tête « LEQG — le QG des potes », un trait, le message, et en bas le lien Discord si tu l'as mis dans `config.yml`
+(`discord: "…"`). Il y en a pour la maintenance, l'expulsion, le ban temporaire et définitif, la **liste blanche**
+(« ✉ Tu n'es pas sur la liste des invités », au lieu de « You are not whitelisted on this server! »), le **serveur
+plein**, l'**inactivité** (si `player-idle-timeout` est réglé), une connexion **ailleurs** avec le même compte, et
+l'arrêt du serveur. Tous les textes se modifient dans `moderation.yml` (section `ecrans`) ; l'au revoir de l'arrêt
+reste dans `config.yml` (`message-arret`), placé dans le même cadre.
+
 ---
 
 ## 3. Toutes les commandes
@@ -120,10 +197,11 @@ touche Tab propose la suite de chaque commande.
 | `leqg info` | État du serveur : édition et version du plugin, mondes de survie et point d'apparition (« Spawn : world X Y Z »), sommeil, nombre de joueurs qui voient le tableau à droite ou l'ont masqué, joueurs en ligne, déjà venus et muets, modules, date de construction du pack installé. |
 | `leqg diag [section]` | Bilan de santé, qui doit finir par « Tout est en ordre ✔ » (§ 4). |
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
-| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml` et `loupgarou.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
+| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml`, `loupgarou.yml` et `moderation.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et arrêt du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
-| `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste` ou `leqg menu Pseudo` ouvrent directement une partie. |
+| `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste`, `maintenance` ou `leqg menu Pseudo` ouvrent directement une partie. |
+| `maintenance …`, `kick`, `ban`, `unban`, `warn`, `sanctions`, `warns` | La maintenance et les sanctions (§ 2). |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
 | `leqg lg [etat\|arreter\|nettoyer]` | Le Loup-Garou (§ 10) : où en est la partie (avec les rôles, sauf si tu joues), l'arrêter, retirer les objets du jeu oubliés et les tombes de décor d'une partie finie. |
@@ -195,7 +273,7 @@ TonPseudo : …`) et confirmée dans ton chat. Raccourcis : `/admin joueurs`, `/
 `/admin liste` (liste blanche) ou `/admin Pseudo` (un joueur connecté). Dans chaque menu : **← Retour** (en bas à
 gauche) et **Fermer**.
 
-**Menu principal** : Joueurs, Serveur, Monde, Liste blanche, et **🎧 Mode écoute** (le même que `/ecoute` : un clic
+**Menu principal** : Joueurs, Serveur, Monde, Liste blanche, **⚒ Maintenance** (§ 2) et **🎧 Mode écoute** (le même que `/ecoute` : un clic
 pour écouter tout le serveur, un autre pour arrêter ; les joueurs en sont toujours prévenus à leur connexion, comme
 avant).
 
@@ -213,8 +291,10 @@ ping, et s'il est muet ou op. Un clic ouvre son menu :
 | Mode Survie, Créatif, Aventure, Spectateur | Change son mode de jeu (le mode actuel brille ; il en est prévenu). |
 | 🎧 Écouter (capteur sculk) | Le même que `/ecoute Pseudo` : tu lis ses messages et entends sa voix, où qu'il soit. Un second clic arrête l'écoute. |
 | 🔇 Muter 10 minutes · 1 heure · jusqu'à nouvel ordre | Le même que `/mute` (chat écrit et vocal). Quand il est muet : **Rendre la parole** (`/unmute`). |
-| Expulser (porte en fer) | Après confirmation (Oui / Non), il est déconnecté avec « Un admin t'a expulsé du serveur. Tu peux te reconnecter quand tu veux. » |
-| Bannir (enclume) | Après confirmation, il est déconnecté et ne peut plus revenir. Pour lever le bannissement : `pardon Pseudo` dans la console. |
+| Expulser (porte en fer) | Choisis la raison (les raisons prêtes de `moderation.yml`, ou « Sans raison ») : il est déconnecté avec l'écran « Tu as été expulsé du QG » (§ 2). |
+| Bannir (enclume) | Choisis la durée (1 heure, 1 jour, 3 jours, 7 jours, définitivement), puis la raison. Pour lever : `/unban Pseudo`. |
+| Avertir (colorant jaune) | Choisis la raison : titre, son et message chez lui, noté dans ses sanctions. |
+| Ses sanctions (livre) | Affiche `/sanctions Pseudo` dans ton chat. |
 
 Sur toi-même, se téléporter, expulser, bannir, muter et écouter répondent « C'est toi 😉 ». Donner ou retirer l'op
 n'est pas dans le menu, exprès : c'est dans la console (`op` / `deop`).
@@ -331,6 +411,8 @@ commencent par `#`).
 | `survie.yml` | Le tableau à droite, l'en-tête et le pied de la liste des joueurs (touche Tab), l'accueil et le sommeil. |
 | `chat.yml` | Chat de proximité, préfixe global, filtre d'insultes, message de transparence, indicateur d'écoute, messages d'arrivée et de départ. |
 | `voix.yml` | Talkie-walkie (recette, fréquences, effet radio), écoute admin, mute vocal, rappel aux joueurs sans le mod. |
+| `moderation.yml` | (2.4.1) La maintenance (compte à rebours, joueurs autorisés, texte de la liste des serveurs), les sanctions (annonces, raisons et durées prêtes du menu, sanctions automatiques, désactivées au départ) et tous les **écrans de déconnexion** (section `ecrans` : une liste de lignes par écran ; une ligne dont une balise est vide, comme `<raison>` sans raison, n'est pas affichée). |
+| `sanctions.yml`, `etat-maintenance.yml` | Écrits par le plugin : l'historique des sanctions et l'état de la maintenance. Ne pas les modifier pendant que le serveur tourne. |
 | `data.yml` | **L'état du serveur** : joueurs déjà venus, mutes, choix `/hud` de chacun. Ne pas le modifier à la main pendant que le serveur tourne (§ 6). |
 
 Les fichiers de l'ancienne édition « La Brume » (`brume.yml`, `chapitres.yml`, `coffres.yml`, `evenements.yml`,

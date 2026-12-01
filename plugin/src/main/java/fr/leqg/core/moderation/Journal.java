@@ -313,7 +313,7 @@ public final class Journal {
     static String ligne(Sanction s) {
         StringBuilder b = new StringBuilder(Temps.dateCourte(s.date())).append(" — ").append(s.type().nom());
         if (s.type() == Type.BAN || s.type() == Type.MUTE) {
-            b.append(s.fin() > 0 ? " (" + Temps.enLettres(Math.max(1, (s.fin() - s.date()) / 1000)) + ")"
+            b.append(s.fin() > 0 ? " (" + Temps.enLettres(Math.max(1, Math.round((s.fin() - s.date()) / 1000.0))) + ")"
                     : s.type() == Type.BAN ? " (définitif)" : " (jusqu'à nouvel ordre)");
         }
         if (!s.par().isEmpty()) {

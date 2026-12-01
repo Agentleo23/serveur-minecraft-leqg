@@ -1341,6 +1341,47 @@ LG3 40/40, LG4 47/47, LG5 19/19, LG6 51/51 (dont LG6-39b à 39e, le parti), LG7 
 LG3 avait fait 38/40 une première fois (un bot n'atteint pas son lit selon le terrain : LG3-30 avec 5 dormeurs sur 6,
 donc ni message ni nuit sautée, LG3-31 et LG3-38), 40/40 au passage suivant.
 
+## Modération et maintenance (2.4.1)
+
+Hors jeu (JUnit, `fr.leqg.core.moderation`) : `TempsTest` (durées « 30s », « 1h30 », « 3j », « definitif » ; temps
+restant en toutes lettres, « 2 jours et 3 heures », jamais « 24 heures » ; date de fin à l'heure de Paris,
+« aujourd'hui à 14 h 30 », « demain à 9 h 05 », « vendredi 1er janvier 2027 à 0 h 00 »), `EcranTest` (le cadre
+commun, pied Discord seulement s'il est rempli, ligne retirée quand sa balise est vide, valeurs échappées en un seul
+passage, aucun écran en anglais ni avec une balise oubliée), `ReglagesModerationTest` (moderation.yml livré =
+valeurs du code, avertissements en français), `EtatMaintenanceTest` (persistance, fin à l'heure prévue, autorisés,
+fichier illisible → maintenance gardée active par prudence), `JournalTest` (sanctions.yml, avertissements hors ligne
+montrés une seule fois, retrait du dernier ou de tous), `ModerationTest`.
+
+En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tout]` (serveur `--prod` neuf ; les
+écrans sont lus par mineflayer dans le paquet de déconnexion) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| M1 | `maintenance 2h test du banc` : annonce « passe en maintenance dans 10 secondes » avec la raison ; encore là à 5 s ; à 10 s, parti avec l'écran (raison, « Retour prévu dans 2 heures », date) ; l'op reste ; `leqg diag` « Maintenance ACTIVE ». |
+| M2 | Refusé à la connexion ; un op entre (et en est prévenu) ; `maintenance autoriser` / `retirer`. |
+| M3 | Ping : MOTD « En maintenance », « retour dans … », `v2.4.1` (VersionServeur ajoute toujours la version) ; version « ⚒ Maintenance », protocole −1 ; normal après `maintenance off`. |
+| M4 | Un joueur aux mini-jeux : « 1 joueur ramené des mini-jeux en survie avant la maintenance », puis l'écran ; à la reconnexion, en survie, aucun coffre en cours. |
+| M5 | Maintenance indéterminée, redémarrage : toujours active (diag, console, refus) ; `maintenance 30s` : fin automatique, on entre, liste normale. |
+| M6 | `kick` dans la console (notre commande : journal « [Modération] la console a expulsé ») ; `/kick` d'un op en jeu (« Par : Chef », annonce publique sans la raison) ; refus sur soi-même ; `minecraft:kick` avec et sans raison : écran traduit. |
+| M7 | `ban Pote 1m triche` : écran (raison, « Durée du ban : 1 minute », « Il te reste ») ; refus à la connexion avec la date de fin ; date de fin dans `banned-players.json` ; au bout de 62 s, il entre. |
+| M8 | Ban définitif ; `pardon` (passe par notre `/unban`) ; ban d'un joueur hors ligne ; `unban` d'un joueur pas banni ; `minecraft:ban` : écran traduit, en jeu et à la connexion (« Par : l'admin »). |
+| M9 | `warn` en ligne (titre « ⚠ Avertissement », raison et numéro dans le chat) et hors ligne (montré 3 s après la connexion) ; `/sanctions` (avertissements, expulsions, « Ban (1 minute) », « Ban levé ») ; `warns retirer` (« [retiré] » dans l'historique). |
+| M10 | Liste blanche : « Tu n'es pas sur la liste des invités », « ton pseudo : Inconnu » ; `setidletimeout 1` : « Déconnecté pour inactivité ». |
+| M11 | `max-players=1` : « Le QG est plein », « 1 joueur en ligne ». |
+
+`tools/dev/bot/moderation-lg.js <dossier>` (M12, `PORT`/`RCON` dans l'environnement) : une partie de Loup-Garou à 4
+en cours, `maintenance 15m …` : la partie est mise en pause (console, `partie.yml` : `pause: true`), les quatre
+joueurs partent avec l'écran de maintenance ; au retour, « La partie est mise en pause » et `/lg etat`.
+
+Vrai client 26.3 (`lang:fr_fr`, Xvfb 1280 × 720, `discord: "discord.gg/leqg-qg"` dans config.yml pour voir le pied) :
+le compte à rebours (barre rouge « ⚒ Maintenance dans … », titre), l'écran « Connexion perdue » de la maintenance,
+la **liste des serveurs** pendant la maintenance (« LEQG ⚒ En maintenance · v2.4.1 », « Le QG revient bientôt :
+retour dans 2 heures », « ⚒ Maintenance » en rouge avec la croix à la place du nombre de joueurs), un op qui clique
+sur **Rejoindre** malgré le texte rouge (il entre directement, sans question), l'expulsion, le ban temporaire (en jeu
+et « Échec de connexion au serveur » en revenant), le ban définitif, la liste blanche, la maintenance indéterminée
+à la connexion, l'avertissement (grand titre et lignes du chat) et le menu `/admin maintenance` (infobulles). Les
+symboles ⚒ ✖ ⛔ ✉ ⚠ s'affichent (police de Minecraft).
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

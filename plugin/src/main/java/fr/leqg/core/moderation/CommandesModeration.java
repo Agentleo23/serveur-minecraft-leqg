@@ -406,8 +406,9 @@ final class CommandesModeration {
             String nom = cible.getName() != null ? cible.getName() : m.journal().pseudo(id);
             List<Journal.Sanction> toutes = m.journal().de(id);
             int avert = m.journal().avertissements(id).size();
-            plugin.msg().send(s, "<gold>Sanctions de <white><n></white></gold> <gray>(<a> valables)",
-                    Msg.p("n", nom == null ? args[0] : nom), Msg.p("a", TextUtil.count(avert, "avertissement", "avertissements")));
+            plugin.msg().send(s, "<gold>Sanctions de <white><n></white></gold> <gray>(<a>)",
+                    Msg.p("n", nom == null ? args[0] : nom),
+                    Msg.p("a", TextUtil.count(avert, "avertissement valable", "avertissements valables")));
             BanEntry<?> ban = Bukkit.getBanList(BanListType.PROFILE).getBanEntry(cible.getPlayerProfile());
             if (ban != null) {
                 String fin = ban.getExpiration() == null ? "définitivement" : "encore " + Temps.restant(
