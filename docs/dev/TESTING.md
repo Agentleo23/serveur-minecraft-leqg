@@ -1268,6 +1268,48 @@ Le contrôle « aucune erreur » ignore GravesX, qui télécharge ses bibliothè
 Un joueur retenu à la limite de la zone n'est retenu qu'à plat (garder la hauteur d'avant un saut le ferait expulser
 pour « vol »).
 
+### Sceptique de la 2.4.0 (`tools/dev/bot/sceptique-240.js`)
+
+Banc de contre-vérification : il cherche à **casser la survie** à travers le Loup-Garou. Chaque contrôle dit ce qui
+*devrait* être vrai : un ÉCHEC est un problème à rapporter (le banc ne répare rien). Serveur neuf `--prod`, 6
+participants (`SqA`…`SqF`, partie Perso loup / voyante / salvateur / sorcière / chasseur / villageois, zone de 100
+blocs) et un joueur hors partie `SqX` :
+
+```bash
+LEQG_TEST_CACHE=<cache> tools/dev/start-test-server.sh <dossier> 25691 25791 plugin/target/LEQG-2.4.0.jar --fresh --prod
+cd tools/dev/bot && PORT=25691 RCON=25791 node sceptique-240.js <dossier>
+```
+
+- **S1** copies NBT « avant » des 7 joueurs (`minijeux-nbt.py dump`, dans `<dossier>/sceptique240/`), progrès ; `SqB`
+  dans une équipe « rouge » ; les objets du jeu sont comptés par Minecraft (`execute if items … custom_data~{…}` : un
+  `data get … Inventory` est tronqué par RCON au-delà de 4 Ko) ;
+- **S2** pseudos : l'équipe `leqg_lg` (« never ») est bien dans le tableau du joueur hors partie et des participants
+  (équipes lues par mineflayer) ;
+- **S3** grille d'artisanat 2×2 (seule grille permise aux objets du jeu) : bouclier + bannière, Griffes + épée de
+  survie abîmée, Griffes + Griffes (la 2e redonnée par le contrôle de chaque seconde), radio laissée dans la grille ;
+- **S4** dégâts « sans auteur » entre participants : lave posée au seau, feu au briquet, cristal de l'End frappé,
+  charge de vent (recul) ;
+- **S5** vraie mort d'un participant (`kill`, GravesX présent) : objets gardés, barre de repérage, `leqg diag` ;
+- **S6** `/lg quitter` d'un vivant : invisible pour les vivants ; chat de proximité et `/msg` vers le joueur hors
+  partie ; coffre dans la maison d'un vivant ; **S10** le même aux mini-jeux ;
+- **S9** zone limite : un vrai aller-retour par un portail du Nether ;
+- **S7/S8** déconnexion avec une radio au curseur, `/lg arreter` pendant l'absence, puis tout ce qui doit être rendu
+  (équipe d'origine, pseudos, visibilité, chat, repérage, objets partout, hors ligne compris), copies NBT « après »
+  comparées (le Chasseur tué en S5 est exclu ; pour le loup et sa victime des essais S4, casque abîmé, effets et
+  recettes ne sont pas comparés), progrès comparés.
+
+**Premier passage (01/12/2026, jar 2.4.0 de `da57b46`) : 40/55.** Les 15 échecs correspondent aux problèmes du
+rapport du sceptique :
+- Griffes réparables et transformables en épées en fer de survie (S3-3, S3-3b, S3-3c) ;
+- bannière de survie consommée par le bouclier du jeu (S3-1) ;
+- dégâts sans auteur qui passent (S4-1 à S4-4 : lave, de 20 à 4,3 points de vie) ;
+- un joueur parti de la partie ne peut plus parler ni écrire au joueur hors partie, même aux mini-jeux (S6-2, S6-3,
+  S10-2), et il ouvre les coffres d'un vivant en restant invisible (S6-4) ;
+- sortie de la zone par le Nether (S9-1, S9-2).
+
+S8-9 (Salvateur) ne compte que ses progrès du Nether, normaux après S9 ; ils sont filtrés depuis. Tout le reste
+passe : rien ne reste en survie à la fin, les NBT sont identiques et le journal n'a aucune erreur.
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
