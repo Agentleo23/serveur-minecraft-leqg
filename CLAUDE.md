@@ -207,6 +207,18 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **01/12/2026** — **2.4.0 publiée : Loup-Garou en temps réel dans la survie** (module `loupgarou`, conception
+  `docs/dev/LOUP-GAROU.md`, branche `leqg26/loupgarou` fusionnée). `/maison`, `/entree`, `/mairie`, `/lg creer|rejoindre|
+  lancer|vote|pause|reprendre|quitter…`, 12 rôles, modes simple/normal/max/perso, objets de rôle (Griffes, longue-vue,
+  potions, bouclier, arc, cœur de Cupidon), deux radios (village le jour, meute), pseudos/barre de repérage/squaremap
+  cachés, morts invisibles et inaudibles pour les vivants, tombe décor devant l'entrée, zone limite, nuit non sautée.
+  Bancs : LG1 52, LG2 18, LG3 40, LG4 47, LG5 19, LG6 51, LG7 60, sceptique-240 55/55 (après réparations : dégâts sans
+  auteur, objets du jeu dans l'artisanat, zone par le Nether, joueur parti, pause oubliée), B1-B12 137/137, 609
+  unitaires ; mise à jour 2.3.1 → 2.4.0 rejouée. Vrai client : pseudos cachés, barre « Jour 1 », Tab sans « ● », mort
+  invisible, tombe « Ici repose … », tout rendu à la fin (couleurs, points, objets, tombe). **À confirmer avec le
+  propriétaire** : les skins permettent de se reconnaître sans pseudo ; un mort reste muet pour les joueurs hors
+  partie ; les deux radios ont le même modèle 3D. **Suite** : BedWars (lit au centre à découvert, plusieurs cartes dont
+  une grande pour 10-15 joueurs), puis proposer d'autres mini-jeux.
 - **30/11/2026** (nuit, notes du propriétaire pour le 01/12, il a testé les mini-jeux : « c'est parfait ») — **Ordre de
   travail à partir du 01/12 à 7 h** : (1) **loup-garou en temps réel (2.4.0)** ; (2) **BedWars, corrections** : le lit
   au **centre de la base, à découvert** (plus dans une alcôve protégée), rien autour : c'est aux joueurs de poser des
