@@ -883,6 +883,20 @@ production automatique en 5 minutes) ; on travaille sur une branche à part (`mi
 
 ---
 
+### 11 bis. Réponses du propriétaire (01/12/2026) — font foi
+
+1. Logs du serveur : un salon **dans la catégorie 📼 Journal** du QG, **visible par tous** (lecture seule).
+   **Aucune commande n'est journalisée** (ni commandes des joueurs, ni des admins) : seulement les événements du serveur.
+2. Fiche, inventaire des autres, outils admin : **Administrateurs seulement**.
+3. `/stat @quelqu'un` (stats générales) : visible par tous.
+4. Récap du dimanche : les joueurs non liés y figurent sous leur pseudo Minecraft.
+5. Temps de parole au vocal : pas compris → **non** par défaut (re-expliqué au propriétaire).
+6. Personne d'autre ne travaille sur le bot en ce moment.
+7. **Pas de bot ni de serveur Discord de test** : tests hors Discord (faux bot, faux plugin, vecteurs communs), puis
+   essai final avec le propriétaire sur le vrai Discord.
+
+---
+
 ## 12. Risques et pièges notés
 
 - Les stats vanilla incluent les mini-jeux : **corrigé par les photos au passage** (§ 5.1) ; à tester avec un
