@@ -207,6 +207,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **01/12/2026** (soir) — **Après la 2.4.1 : lien avec le bot Discord « le QG »** (dépôt `Agentleo23/bot-leqg`, code
+  sur la branche `base-bot-roles-perso` ; le bot se **met à jour tout seul toutes les 5 min** depuis sa branche sur un VPS
+  (pm2) : ne jamais y pousser sans l'accord du propriétaire ; une autre discussion travaille aussi sur le bot). Demandes :
+  salon de logs du serveur Minecraft (démarré, arrêté, redémarré, maintenance, mise à jour, plantage) ; **lier son compte
+  Discord à son compte Minecraft** ; statistiques (tout ce qui peut se compter) avec `/stat` (les siennes), `/inventaire` ;
+  **récap Minecraft tous les dimanches à 20 h** avec les autres stats du bot (qui est mort le plus, etc., drôle) ;
+  commandes réservées aux admins Discord (pas de console depuis Discord). `/screen` (voir l'écran d'un joueur) : impossible
+  sans mod espion côté joueur → proposé à la place une fiche « état du joueur » (position sur la carte, vie, inventaire,
+  activité), annoncée aux joueurs (transparence). Conception : `docs/dev/DISCORD.md` (à écrire).
 - **01/12/2026** (après-midi) — Demandes du propriétaire, en cours pour la **2.4.1** (trois chantiers locaux, à fusionner
   ensemble) : (a) BedWars (`leqg27/bedwars`, /home/user/wt-bw) : lit au centre à découvert, 3 cartes dont une grande
   10-15 joueurs ; (b) **mise à jour à chaud** (`leqg28/maj-a-chaud`, /home/user/wt-maj) : Minestrator **relance tout seul**
