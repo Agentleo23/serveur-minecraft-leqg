@@ -83,6 +83,10 @@ public final class PartieLG {
     /** Choisis par le Bouc Émissaire : seuls eux votent au prochain vote (null = tout le monde). */
     private @Nullable Set<UUID> votantsAutorises;
     private Nuit nuit = new Nuit();
+    /** Le vote ouvert à la mairie, ou null. */
+    private @Nullable Scrutin scrutin;
+    /** Petites marques de la partie (« cupidon » : premier amoureux touché, « maire-elu »…), gardées sur disque. */
+    private final Map<String, String> marques = new LinkedHashMap<>();
     private final List<Attente> attentes = new ArrayList<>();
     private int prochainNumero = 1;
     private @Nullable Vainqueur vainqueur;
@@ -274,6 +278,35 @@ public final class PartieLG {
         return out;
     }
 
+    /**
+     * Les objets du jeu qu'un habitant doit avoir sur lui maintenant : rien avant la distribution, après
+     * {@code /lg quitter} ni une fois mort (sauf l'arc du Chasseur tant qu'il doit tirer) ; sinon la radio du village et
+     * les objets de son rôle, moins les potions déjà bues et le cœur de Cupidon une fois les amoureux liés.
+     */
+    public List<ObjetJeu> objetsAttendus(UUID id) {
+        Habitant h = habitants.get(id);
+        if (h == null || etat != Etat.EN_COURS || h.parti() || h.role() == null) {
+            return List.of();
+        }
+        List<ObjetJeu> out = new ArrayList<>();
+        if (!h.vivant()) {
+            for (Attente a : attentes) {
+                if (a.qui().equals(id) && a.type() == Attente.Type.CHASSEUR && !out.contains(ObjetJeu.ARC)) {
+                    out.add(ObjetJeu.ARC);
+                }
+            }
+            return out;
+        }
+        for (ObjetJeu o : objetsDe(h.role())) {
+            if ((o == ObjetJeu.POTION_VIE && !h.potionVie()) || (o == ObjetJeu.POTION_MORT && !h.potionMort())
+                    || (o == ObjetJeu.COEUR && amoureux1 != null)) {
+                continue;
+            }
+            out.add(o);
+        }
+        return out;
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Temps
     // ════════════════════════════════════════════════════════════
@@ -410,6 +443,27 @@ public final class PartieLG {
         this.nuit = new Nuit();
     }
 
+    public @Nullable Scrutin scrutin() {
+        return scrutin;
+    }
+
+    public void scrutin(@Nullable Scrutin s) {
+        this.scrutin = s;
+    }
+
+    public @Nullable String marque(String cle) {
+        return marques.get(cle);
+    }
+
+    /** Pose (ou retire, avec null) une marque. */
+    public void marque(String cle, @Nullable String valeur) {
+        if (valeur == null) {
+            marques.remove(cle);
+        } else {
+            marques.put(cle, valeur);
+        }
+    }
+
     public List<Attente> attentes() {
         return Collections.unmodifiableList(attentes);
     }
@@ -528,6 +582,10 @@ public final class PartieLG {
             m.put("votants-autorises", Lecture.uuidsTexte(votantsAutorises));
         }
         m.put("nuit", nuit.versMap());
+        if (scrutin != null) {
+            m.put("scrutin", scrutin.versMap());
+        }
+        m.put("marques", new LinkedHashMap<>(marques));
         List<Object> at = new ArrayList<>();
         for (Attente a : attentes) {
             at.add(a.versMap());
@@ -611,6 +669,10 @@ public final class PartieLG {
             p.votantsAutorises = new LinkedHashSet<>(Lecture.uuids(m.get("votants-autorises")));
         }
         p.nuit = Nuit.depuisMap(m.get("nuit") instanceof Map<?, ?> nm ? nm : null);
+        p.scrutin = Scrutin.depuisMap(m.get("scrutin") instanceof Map<?, ?> sm ? sm : null);
+        if (m.get("marques") instanceof Map<?, ?> mm) {
+            mm.forEach((k, v) -> p.marques.put(String.valueOf(k), String.valueOf(v)));
+        }
         if (m.get("attentes") instanceof List<?> al) {
             for (Object x : al) {
                 if (x instanceof Map<?, ?> am2) {

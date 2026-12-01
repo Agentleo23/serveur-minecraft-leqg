@@ -75,6 +75,11 @@ public final class SurvieModule implements Module {
     private int taskPeriod;
     private long lastMirror;
     private boolean enabled;
+    /**
+     * Crochet du Loup-Garou : pour un joueur de la partie, le nom à mettre dans la liste (Tab) à la place de
+     * « ● Pseudo » (null = pas concerné, sa couleur s'applique).
+     */
+    private volatile java.util.function.@Nullable Function<Player, @Nullable Component> crochetNomListe;
 
     public SurvieModule(LeqgPlugin plugin) {
         this.plugin = plugin;
@@ -486,6 +491,13 @@ public final class SurvieModule implements Module {
             return;
         }
         try {
+            java.util.function.Function<Player, Component> crochet = crochetNomListe;
+            Component special = crochet == null || !enSurvie(p) ? null : crochet.apply(p);
+            if (special != null) {
+                // pendant une partie de Loup-Garou : pas de « ● Pseudo » (la couleur trahirait qui est qui)
+                p.playerListName(special);
+                return;
+            }
             boolean nouvelle = !couleurs.connait(p.getUniqueId());
             CouleursRepere.Couleur c = couleurs.de(p.getUniqueId());
             if (nouvelle) {
@@ -502,6 +514,31 @@ public final class SurvieModule implements Module {
             }
         } catch (RuntimeException e) {
             problem("couleur", "Couleur de " + p.getName() + " sur la barre de repérage non appliquée", e);
+        }
+    }
+
+    /** Pose (ou retire, avec null) le crochet du Loup-Garou sur le nom dans la liste (Tab). */
+    public void crochetNomListe(java.util.function.@Nullable Function<Player, @Nullable Component> crochet) {
+        this.crochetNomListe = crochet;
+    }
+
+    /** Réapplique tout de suite le nom dans la liste et la couleur sur la barre de repérage d'un joueur. */
+    public void rafraichirCouleur(Player p) {
+        appliquerCouleur(p);
+    }
+
+    /**
+     * Recopie tout de suite les équipes du tableau principal dans le tableau de chaque joueur (sans attendre le
+     * passage régulier) : utilisé par le Loup-Garou pour cacher (puis rendre) les pseudos au-dessus des têtes.
+     */
+    public void recopierEquipesMaintenant() {
+        if (!enabled) {
+            return;
+        }
+        try {
+            sidebars.mirrorTeams();
+        } catch (RuntimeException e) {
+            problem("equipes", "Équipes non recopiées dans les tableaux des joueurs", e);
         }
     }
 

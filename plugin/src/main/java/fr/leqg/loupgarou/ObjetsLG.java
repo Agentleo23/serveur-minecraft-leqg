@@ -197,6 +197,42 @@ public final class ObjetsLG {
         return out;
     }
 
+    /** Combien de chaque objet du jeu de cette partie le joueur a sur lui (inventaire complet et curseur). */
+    public java.util.Map<ObjetJeu, Integer> compter(Player p, String partie) {
+        java.util.Map<ObjetJeu, Integer> out = new java.util.EnumMap<>(ObjetJeu.class);
+        for (ItemStack i : p.getInventory().getContents()) {
+            if (partie.equals(partie(i)) && objet(i) != null) {
+                out.merge(objet(i), 1, Integer::sum);
+            }
+        }
+        ItemStack c = p.getItemOnCursor();
+        if (partie.equals(partie(c)) && objet(c) != null) {
+            out.merge(objet(c), 1, Integer::sum);
+        }
+        return out;
+    }
+
+    /** Retire au plus {@code n} exemplaires de cet objet du jeu (inventaire d'abord, puis curseur). */
+    public int retirerN(Player p, ObjetJeu o, String partie, int n) {
+        int fait = 0;
+        ItemStack[] c = p.getInventory().getContents();
+        for (int i = 0; i < c.length && fait < n; i++) {
+            if (partie.equals(partie(c[i])) && objet(c[i]) == o) {
+                p.getInventory().setItem(i, null);
+                fait++;
+            }
+        }
+        ItemStack cur = p.getItemOnCursor();
+        if (fait < n && partie.equals(partie(cur)) && objet(cur) == o) {
+            p.setItemOnCursor(null);
+            fait++;
+        }
+        if (fait > 0) {
+            p.updateInventory();
+        }
+        return fait;
+    }
+
     /**
      * Retire du joueur tous les objets du jeu dont la partie vérifie {@code aRetirer} : inventaire (armure et main
      * secondaire comprises), objet tenu au curseur, grille d'artisanat, coffre de l'Ender.

@@ -24,6 +24,18 @@ public final class Nuit {
     private boolean soin;
     /** La cible de la potion de mort. */
     private @Nullable UUID poison;
+    /** Les actions déjà faites cette nuit (« voyante:&lt;uuid&gt; », « petite-fille »…), une par nuit. */
+    private final java.util.Set<String> faits = new java.util.LinkedHashSet<>();
+
+    /** Cette action a-t-elle déjà été faite cette nuit ? */
+    public boolean fait(String action) {
+        return faits.contains(action);
+    }
+
+    /** Note une action faite cette nuit ; false si elle l'était déjà. */
+    public boolean faire(String action) {
+        return faits.add(action);
+    }
 
     public @Nullable UUID proie() {
         return proie;
@@ -83,6 +95,7 @@ public final class Nuit {
         put(m, "petite-fille-prise", petiteFillePrise);
         m.put("soin", soin);
         put(m, "poison", poison);
+        m.put("faits", new java.util.ArrayList<>(faits));
         return m;
     }
 
@@ -97,6 +110,11 @@ public final class Nuit {
         n.petiteFillePrise = Lecture.uuid(m.get("petite-fille-prise"));
         n.soin = Lecture.bool(m.get("soin"), false);
         n.poison = Lecture.uuid(m.get("poison"));
+        if (m.get("faits") instanceof java.util.List<?> l) {
+            for (Object x : l) {
+                n.faits.add(String.valueOf(x));
+            }
+        }
         return n;
     }
 

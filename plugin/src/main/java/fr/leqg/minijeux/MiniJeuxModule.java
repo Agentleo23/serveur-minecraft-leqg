@@ -673,6 +673,11 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         if (fermeParAdmin) {
             return "<red>Les mini-jeux sont fermés pour un moment</red> <gray>(l'admin les rouvrira bientôt).</gray>";
         }
+        if (plugin.isModuleActive("loupgarou") && plugin.loupGarou() != null
+                && plugin.loupGarou().enJeu(player.getUniqueId())) {
+            return "<red>Tu joues au Loup-Garou :</red> <gray>pas de mini-jeux pendant la partie. Quitte-la d'abord"
+                    + " (<white>/lg quitter</white>).</gray>";
+        }
         return null;
     }
 

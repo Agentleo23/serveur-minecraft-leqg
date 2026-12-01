@@ -73,7 +73,14 @@ public final class LoupGarouModule implements Module {
     private Horloge horloge = new Horloge(Horloge.Heures.DEFAUT);
     private final Map<UUID, Maison> maisons = new LinkedHashMap<>();
     private @Nullable Point mairie;
+    /** Joueurs à remontrer sur squaremap à leur connexion (hors ligne à la fin de la partie). */
+    private final java.util.Set<UUID> squaremapARendre = new java.util.LinkedHashSet<>();
     private final ObjetsLG objets = new ObjetsLG();
+    private Deguisements deguisements;
+    private Tombes tombes;
+    private GardeLG garde;
+    private JeuLG jeu;
+    private BukkitTask tacheActions;
     private PartieStore store;
     private @Nullable PartieLG partie;
     /** Dernière erreur d'écriture ou de lecture de partie.yml (pour /leqg diag), null si tout va bien. */
@@ -117,6 +124,14 @@ public final class LoupGarouModule implements Module {
         }
         Object m = data.get("mairie");
         mairie = m instanceof ConfigurationSection s ? Point.depuisMap(enMap(s)) : null;
+        squaremapARendre.clear();
+        for (String u : data.getStringList("squaremap-a-rendre")) {
+            try {
+                squaremapARendre.add(UUID.fromString(u));
+            } catch (IllegalArgumentException ignored) {
+                // identifiant abîmé : ignoré
+            }
+        }
     }
 
     @Override
@@ -126,6 +141,11 @@ public final class LoupGarouModule implements Module {
         if (mairie != null) {
             data.createSection("mairie", mairie.versMap());
         }
+        List<String> ar = new ArrayList<>();
+        for (UUID u : squaremapARendre) {
+            ar.add(u.toString());
+        }
+        data.set("squaremap-a-rendre", ar.isEmpty() ? null : ar);
     }
 
     /** Une section YAML en Map simple (récursivement). */
@@ -146,13 +166,24 @@ public final class LoupGarouModule implements Module {
     public void enable() {
         try {
             lireReglages();
+            deguisements = new Deguisements(plugin);
+            tombes = new Tombes(plugin);
+            garde = new GardeLG(plugin, this);
+            jeu = new JeuLG(plugin, this);
             store = new PartieStore(new File(plugin.getDataFolder(), "loupgarou"));
             chargerPartie();
             enabled = true;
             ecouteur = new Ecouteur();
             plugin.getServer().getPluginManager().registerEvents(ecouteur, plugin);
+            plugin.getServer().getPluginManager().registerEvents(garde, plugin);
+            plugin.getServer().getPluginManager().registerEvents(jeu, plugin);
+            if (plugin.survie() != null && plugin.isModuleActive("survie")) {
+                plugin.survie().crochetNomListe(p -> Deguisements.nomDansLaListe(partie, p));
+            }
             CommandesLG.enregistrer(plugin, this);
             tache = Bukkit.getScheduler().runTaskTimer(plugin, this::controle, 20L, 20L);
+            tacheActions = Bukkit.getScheduler().runTaskTimer(plugin, this::actions, 23L, 5L);
+            Bukkit.getScheduler().runTask(plugin, this::nettoyerTombes);
         } catch (RuntimeException | Error e) {
             disable();
             throw e;
@@ -166,9 +197,27 @@ public final class LoupGarouModule implements Module {
             tache.cancel();
             tache = null;
         }
+        if (tacheActions != null) {
+            tacheActions.cancel();
+            tacheActions = null;
+        }
         if (ecouteur != null) {
             HandlerList.unregisterAll(ecouteur);
             ecouteur = null;
+        }
+        if (garde != null) {
+            HandlerList.unregisterAll(garde);
+        }
+        if (jeu != null) {
+            HandlerList.unregisterAll(jeu);
+            try {
+                jeu.cacherBarres();
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("[loupgarou] Barres non cachées : " + e);
+            }
+        }
+        if (plugin.survie() != null) {
+            plugin.survie().crochetNomListe(null);
         }
         try {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -223,6 +272,7 @@ public final class LoupGarouModule implements Module {
                         + (cote == null ? "" : ", fichier mis de côté : " + cote.getName())
                         + ". Les objets du jeu sont retirés à la connexion de chacun.";
                 plugin.getLogger().severe("[loupgarou] " + erreurDisque);
+                Bukkit.getScheduler().runTask(plugin, this::nettoyageVisible);
             }
         }
         if (partie != null && partie.etat() == PartieLG.Etat.FINIE) {
@@ -280,6 +330,18 @@ public final class LoupGarouModule implements Module {
 
     Horloge horloge() {
         return horloge;
+    }
+
+    JeuLG jeu() {
+        return jeu;
+    }
+
+    Deguisements deguisements() {
+        return deguisements;
+    }
+
+    Tombes tombes() {
+        return tombes;
     }
 
     LeqgPlugin plugin() {
@@ -601,8 +663,12 @@ public final class LoupGarouModule implements Module {
         objets.retirer(p, x -> true);
         partie.oublier("objets", id);
         partie.aDonner(id, List.of());
+        deguisements.defaire(p, partie);
+        deguisements.visibilite(partie);
+        rafraichirSurvie(p);
         plugin.msg().send(p, "<green>Tu as quitté la partie</green> <gray>: tes objets du jeu sont rendus, ta survie"
-                + " continue normalement.");
+                + " continue normalement." + (partie.etat() == PartieLG.Etat.EN_COURS
+                ? " Les vivants de la partie ne te verront plus jusqu'à la fin." : ""));
         ecrire();
         verifierFin();
     }
@@ -796,6 +862,15 @@ public final class LoupGarouModule implements Module {
                 plugin.msg().send(p, TextesLG.enAttente(restent.size()));
             }
         }
+        // on cache tout ce qui trahit (pseudos, barre de repérage, carte web, couleur dans la liste)
+        for (Habitant h : partie.habitants()) {
+            Player p = Bukkit.getPlayer(h.id());
+            if (p != null) {
+                deguisements.poser(p, partie);
+            }
+        }
+        ecrire();
+        rafraichirSurvie();
         for (Habitant vv : partie.avecRole(Role.VILLAGEOIS_VILLAGEOIS)) {
             aux("<green>👑 <white><n></white> est le Villageois-Villageois</green> <gray>: c'est sûr, il est du village.",
                     Msg.p("n", vv.nom()));
@@ -872,6 +947,8 @@ public final class LoupGarouModule implements Module {
             return;
         }
         String id = partie.id();
+        jeu.cacherBarres();
+        defaireTout(partie);
         for (UUID u : partie.ids()) {
             Player p = Bukkit.getPlayer(u);
             if (p != null) {
@@ -892,6 +969,177 @@ public final class LoupGarouModule implements Module {
             }
         }
         partie = null;
+        deguisements.visibilite(null);
+        rafraichirSurvie();
+    }
+
+    /**
+     * Défait tout ce que la partie a posé, connectés ou non : équipe d'origine rendue (par pseudo : ça marche hors
+     * ligne), squaremap rétabli, barre de repérage, tombes retirées. Les objets des absents sont retirés à leur
+     * connexion.
+     */
+    private void defaireTout(PartieLG p) {
+        for (Map<String, String> e : new ArrayList<>(p.journal())) {
+            try {
+                switch (e.getOrDefault("type", "")) {
+                    case "equipe" -> {
+                        UUID u = UUID.fromString(e.get("joueur"));
+                        Player pl = Bukkit.getPlayer(u);
+                        if (pl != null) {
+                            deguisements.defaire(pl, p);
+                        } else {
+                            rendreEquipe(e.get("nom"), e.getOrDefault("origine", ""));
+                            p.oublier("equipe", u);
+                            p.oublier("repere", u); // modificateur passager : parti avec la déconnexion
+                        }
+                    }
+                    case "squaremap" -> {
+                        UUID u = UUID.fromString(e.get("joueur"));
+                        if (!Boolean.parseBoolean(e.get("cache-avant")) && !deguisements.squaremap(u, false)) {
+                            squaremapARendre.add(u); // hors ligne : à sa connexion
+                            plugin.state().markDirty();
+                        }
+                        p.oublier("squaremap", u);
+                    }
+                    case "tombe" -> {
+                        Point o = new Point(e.get("monde"), Double.parseDouble(e.get("x")), Double.parseDouble(e.get("y")),
+                                Double.parseDouble(e.get("z")));
+                        tombes.retirerAutour(o, x -> x.equals(p.id()));
+                        p.oublier("tombe", UUID.fromString(e.get("joueur")));
+                    }
+                    default -> {
+                    }
+                }
+            } catch (RuntimeException ex) {
+                plugin.getLogger().warning("[loupgarou] Remise en état incomplète (" + e + ") : " + ex);
+            }
+        }
+        tombes.retirerChargees(x -> x.equals(p.id()));
+        deguisements.retirerEquipeVide();
+        ecrire();
+    }
+
+    private static void rendreEquipe(@Nullable String nom, String origine) {
+        if (nom == null) {
+            return;
+        }
+        org.bukkit.scoreboard.Scoreboard main = Bukkit.getScoreboardManager().getMainScoreboard();
+        org.bukkit.scoreboard.Team t = main.getTeam(Deguisements.EQUIPE);
+        if (t != null && t.hasEntry(nom)) {
+            t.removeEntry(nom);
+        }
+        if (!origine.isEmpty() && main.getEntryTeam(nom) == null && main.getTeam(origine) != null) {
+            main.getTeam(origine).addEntry(nom);
+        }
+    }
+
+    /** Au démarrage, fichier de partie illisible : nettoyage par les clés connues (équipe, tombes). */
+    private void nettoyageVisible() {
+        org.bukkit.scoreboard.Team t = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(Deguisements.EQUIPE);
+        if (t != null) {
+            plugin.getLogger().warning("[loupgarou] Équipe " + Deguisements.EQUIPE + " retirée (" + t.getEntries().size()
+                    + " pseudos) : les équipes d'origine éventuelles ne sont pas connues.");
+            t.unregister();
+        }
+        nettoyerTombes();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            remettreEnOrdre(p);
+        }
+    }
+
+    /** Retire les tombes du jeu des tronçons chargés qui ne sont pas de la partie en cours. */
+    int nettoyerTombes() {
+        String encours = partie != null && partie.lancee() ? partie.id() : null;
+        return tombes.retirerChargees(x -> !x.equals(encours));
+    }
+
+    /** Recopie les équipes et le nom dans la liste de chacun (module survie). */
+    private void rafraichirSurvie() {
+        if (plugin.survie() == null || !plugin.isModuleActive("survie")) {
+            return;
+        }
+        plugin.survie().recopierEquipesMaintenant();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            plugin.survie().rafraichirCouleur(p);
+        }
+    }
+
+    private void rafraichirSurvie(Player p) {
+        if (plugin.survie() == null || !plugin.isModuleActive("survie")) {
+            return;
+        }
+        plugin.survie().recopierEquipesMaintenant();
+        plugin.survie().rafraichirCouleur(p);
+    }
+
+    /**
+     * Les objets du jeu de ce joueur, d'après la partie : ceux qui manquent sont redonnés (ou mis en attente si
+     * l'inventaire est plein), ceux en trop sont retirés (potion bue, mort du jeu, objets d'une autre partie).
+     *
+     * @return true si la partie a changé (à écrire)
+     */
+    boolean ajusterObjets(Player p) {
+        if (partie == null || partie.etat() != PartieLG.Etat.EN_COURS || !partie.participe(p.getUniqueId())) {
+            return false;
+        }
+        UUID id = p.getUniqueId();
+        objets.retirer(p, x -> !x.equals(partie.id()));
+        List<ObjetJeu> attendus = partie.objetsAttendus(id);
+        Map<ObjetJeu, Integer> present = objets.compter(p, partie.id());
+        Map<ObjetJeu, Integer> voulu = new java.util.EnumMap<>(ObjetJeu.class);
+        for (ObjetJeu o : attendus) {
+            voulu.merge(o, 1, Integer::sum);
+        }
+        for (Map.Entry<ObjetJeu, Integer> e : present.entrySet()) {
+            int trop = e.getValue() - voulu.getOrDefault(e.getKey(), 0);
+            if (trop > 0) {
+                objets.retirerN(p, e.getKey(), partie.id(), trop);
+            }
+        }
+        List<ObjetJeu> manquent = new ArrayList<>();
+        for (Map.Entry<ObjetJeu, Integer> e : voulu.entrySet()) {
+            for (int i = present.getOrDefault(e.getKey(), 0); i < e.getValue(); i++) {
+                manquent.add(e.getKey());
+            }
+        }
+        List<ObjetJeu> avant = partie.aDonner().getOrDefault(id, List.of());
+        List<ObjetJeu> restent = manquent.isEmpty() ? List.of() : objets.donner(p, manquent, partie.id());
+        if (restent.equals(avant)) {
+            return false;
+        }
+        partie.aDonner(id, restent);
+        if (!avant.isEmpty() || !restent.isEmpty()) {
+            plugin.msg().send(p, restent.isEmpty() ? "<green>Tes objets du jeu sont dans ton inventaire."
+                    : TextesLG.enAttente(restent.size()));
+        }
+        return true;
+    }
+
+    /** /lg choix : rouvre le menu de la décision qui attend ce joueur. */
+    void rouvrirDecision(Player p) {
+        if (partie == null) {
+            plugin.msg().send(p, "<gray>Aucune décision ne t'attend.");
+            return;
+        }
+        for (Attente a : partie.attentes()) {
+            if (a.qui().equals(p.getUniqueId())) {
+                jeu.ouvrirDecision(p, a);
+                return;
+            }
+        }
+        plugin.msg().send(p, "<gray>Aucune décision ne t'attend.");
+    }
+
+    /** Tous les 5 ticks : les actions qui durent (longue-vue, bouclier, écoute de la Petite Fille). */
+    private void actions() {
+        if (!enabled || partie == null) {
+            return;
+        }
+        try {
+            jeu.tick();
+        } catch (RuntimeException ex) {
+            plugin.debug().problem("loupgarou", "Actions du jeu en erreur", ex);
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -919,17 +1167,18 @@ public final class LoupGarouModule implements Module {
                 }
             }
             partie.temps(nouvelle, full);
-            for (Map.Entry<UUID, List<ObjetJeu>> e : new LinkedHashMap<>(partie.aDonner()).entrySet()) {
-                Player p = Bukkit.getPlayer(e.getKey());
-                if (p != null && enJeu(p.getUniqueId())) {
-                    List<ObjetJeu> restent = objets.donner(p, e.getValue(), partie.id());
-                    if (restent.size() != e.getValue().size()) {
-                        partie.aDonner(p.getUniqueId(), restent);
-                        change = true;
-                        plugin.msg().send(p, restent.isEmpty() ? "<green>Tes objets du jeu sont dans ton inventaire."
-                                : TextesLG.enAttente(restent.size()));
+            if (partie.etat() == PartieLG.Etat.EN_COURS) {
+                for (UUID id : partie.ids()) {
+                    Player p = Bukkit.getPlayer(id);
+                    if (p != null) {
+                        change |= ajusterObjets(p);
                     }
                 }
+                jeu.seconde();
+                if (partie == null) {
+                    return;
+                }
+                garde.controleZone();
             }
             if (change || System.currentTimeMillis() - derniereEcriture > 30_000) {
                 ecrire();
@@ -949,6 +1198,10 @@ public final class LoupGarouModule implements Module {
                 return;
             }
             distribuer(e.t());
+            return;
+        }
+        if (partie.etat() == PartieLG.Etat.EN_COURS) {
+            jeu.moment(e);
         }
     }
 
@@ -962,18 +1215,29 @@ public final class LoupGarouModule implements Module {
                         + " à " + p.getName() + " (partie finie).");
                 plugin.msg().send(p, "<gray>La partie de Loup-Garou est finie : tes objets du jeu ont été rendus.");
             }
+            // ce qui traîne d'une partie finie ou abandonnée (clés connues) : équipe, barre de repérage, vision
+            if (partie != null && partie.participe(id)) {
+                deguisements.defaire(p, partie);
+                ecrire();
+            } else {
+                deguisements.nettoyer(p, null);
+            }
+            deguisements.visibilite(partie);
+            rafraichirSurvie(p);
+            if (squaremapARendre.remove(id)) {
+                deguisements.squaremap(id, false);
+                plugin.state().markDirty();
+            }
             return;
         }
         partie.habitant(id).nom(p.getName());
         objets.retirer(p, x -> !x.equals(partie.id()));
-        List<ObjetJeu> attente = partie.aDonner().getOrDefault(id, List.of());
-        if (!attente.isEmpty()) {
-            List<ObjetJeu> restent = objets.donner(p, attente, partie.id());
-            partie.aDonner(id, restent);
-            if (!restent.isEmpty()) {
-                plugin.msg().send(p, TextesLG.enAttente(restent.size()));
-            }
+        if (partie.etat() == PartieLG.Etat.EN_COURS) {
+            deguisements.poser(p, partie);
+            ajusterObjets(p);
             ecrire();
+            rafraichirSurvie();
+            jeu.connexion(p);
         }
         if (partie.etat() == PartieLG.Etat.EN_COURS) {
             plugin.msg().send(p, "<dark_red>🐺</dark_red> <gray>Une partie de Loup-Garou est en cours : "
@@ -1180,6 +1444,18 @@ public final class LoupGarouModule implements Module {
         long completes = maisons.values().stream().filter(Maison::complete).count();
         d.info("Maisons déclarées : " + maisons.size() + " (" + TextUtil.count(completes, "avec son entrée",
                 "avec leur entrée") + ")");
+        if (partie != null && partie.etat() == PartieLG.Etat.EN_COURS) {
+            org.bukkit.scoreboard.Team t = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(Deguisements.EQUIPE);
+            long enLigne = partie.ids().stream().filter(u -> Bukkit.getPlayer(u) != null && enJeu(u)).count();
+            long caches = partie.ids().stream().map(Bukkit::getPlayer).filter(p -> p != null && enJeu(p.getUniqueId())
+                    && Deguisements.aLeRepereCache(p)).count();
+            d.check(t != null && caches == enLigne, "Loup-Garou : pseudos et barre de repérage cachés ("
+                    + TextUtil.count(caches, "participant connecté", "participants connectés") + ") · "
+                    + deguisements.etatSquaremap(), "Loup-Garou : déguisements incomplets (" + caches + " sur " + enLigne
+                    + ") : /leqg lg nettoyer puis reconnexion des joueurs concernés");
+            d.info("Loup-Garou : une partie est en cours : /time et le sommeil ne font pas sauter d'étape, la nuit ne"
+                    + " passe pas en dormant.");
+        }
         if (erreurDisque != null) {
             d.warn("Loup-Garou : " + erreurDisque);
         }
