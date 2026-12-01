@@ -17,7 +17,8 @@
 //       (chat de proximité, /msg) ? fouiller la maison d'un vivant ? aller aux mini-jeux ?
 //   S7  déconnexion avec un objet du jeu au curseur, puis /lg arreter pendant qu'il est hors ligne ;
 //   S10 le parti va aux mini-jeux : y parle-t-il aux autres ? ;
-//   S9  zone limite : sortir par un vrai aller-retour au Nether (le retour loin dehors est ramené dans la zone) ;
+//   S9  zone limite : aller au Nether par un vrai portail, revenir loin dehors (retour simulé : le bot ne repasse pas
+//       un portail du Nether), être ramené dans la zone ; posé à 160 blocs, ramené aussi ;
 //   S8  fin : équipe d'origine rendue, pseudos, barre de repérage, visibilité, objets retirés partout (hors ligne
 //       compris), chat rendu ; copies NBT « après » identiques, progrès identiques ; aucune erreur.
 //
@@ -318,7 +319,7 @@ function terrain (x, z) {
   await waitFor(() => L.serverDim(quit) === 'minecraft:overworld' && L.serverDim(DEHORS) === 'minecraft:overworld', 15000, 1000);
   check(L.serverDim(quit) === 'minecraft:overworld' && L.serverDim(DEHORS) === 'minecraft:overworld', 'S10-3 retour en survie');
 
-  // ── S9. Zone limite : sortir par le Nether (vrai portail aller et retour) ──
+  // ── S9. Zone limite : aller au Nether (vrai portail), revenir loin dehors (retour simulé), être ramené ──
   {
     const N = bot(salva); const r0 = 100;
     const py = Math.floor(L.serverPos(salva).y) + 40; const px = Math.floor(mx) - 30; const pz = Math.floor(mz) - 30;
@@ -326,41 +327,30 @@ function terrain (x, z) {
       `fill ${px} ${py} ${pz} ${px + 1} ${py + 2} ${pz} minecraft:nether_portal[axis=x]`, `fill ${px - 1} ${py - 1} ${pz - 2} ${px + 2} ${py - 1} ${pz + 2} minecraft:obsidian`);
     L.rcon(`tp ${salva} ${px + 1} ${py} ${pz + 0.5}`);
     const allé = await waitFor(() => L.serverDim(salva) === 'minecraft:the_nether', 20000, 500);
-    let fin = null; let revenu = false;
+    check(allé, 'S9-0 un vivant passe au Nether par un portail (pas de limite là-bas)', `allé=${allé}`);
     if (allé) {
-      // au Nether, pas de limite : 40 blocs plus loin (= 320 à la surface), un portail de retour
+      // Retour : le bot (mineflayer + ViaBackwards) ne repasse jamais un portail du Nether (le serveur ne voit plus ses
+      // mouvements après le changement de dimension). On le pose donc où un portail du Nether pris 40 blocs plus loin
+      // l'aurait fait déboucher : 320 blocs à l'est (zone de 100), en changeant de monde comme un portail.
       await sleep(2000);
       console.log('   arrivée au Nether : ' + L.serverPos(salva));
-      const nx = Math.floor(L.serverPos(salva).x) + 40; const nz = Math.floor(L.serverPos(salva).z); const ny = 70;
-      L.rcon(`execute in minecraft:the_nether run fill ${nx - 2} ${ny - 1} ${nz - 2} ${nx + 3} ${ny + 4} ${nz + 2} minecraft:air`,
-        `execute in minecraft:the_nether run fill ${nx - 2} ${ny - 1} ${nz - 2} ${nx + 3} ${ny - 1} ${nz + 2} minecraft:obsidian`,
-        `execute in minecraft:the_nether run fill ${nx - 1} ${ny - 1} ${nz} ${nx + 2} ${ny + 3} ${nz} minecraft:obsidian`,
-        `execute in minecraft:the_nether run fill ${nx} ${ny} ${nz} ${nx + 1} ${ny + 2} ${nz} minecraft:nether_portal[axis=x]`);
-      await sleep(3000); // en vrai, il marche ; ici on le pose devant (la zone n'existe pas dans le Nether)
-      L.rcon(`execute in minecraft:the_nether run tp ${salva} ${nx + 1} ${ny} ${nz + 0.5}`);
-      // le bot doit « vivre » dans le portail (paquets de mouvement) : quelques petits sauts sur place
-      await sleep(1500);
-      for (let k = 0; k < 6 && L.serverDim(salva) !== 'minecraft:overworld'; k++) {
-        N.setControlState('jump', true); await sleep(400); N.setControlState('jump', false); await sleep(1200);
-      }
-      revenu = await waitFor(() => L.serverDim(salva) === 'minecraft:overworld', 25000, 500);
-      console.log('   retour : ' + L.serverPos(salva) + ' (mairie ' + mx + ' ' + mz + ')');
-      await sleep(4000);
-      console.log('   4 s plus tard : ' + L.serverPos(salva) + ' ' + bot(salva).actionBars.slice(-2).join(' | '));
-      fin = L.serverPos(salva);
+      const ox = Math.floor(mx) + 320; const oz = Math.floor(mz);
+      L.rcon(`execute in minecraft:overworld run forceload add ${ox} ${oz}`);
+      L.rcon(`effect give ${salva} minecraft:slow_falling 15 0 true`, `execute in minecraft:overworld run tp ${salva} ${ox + 0.5} 200 ${oz + 0.5}`);
+      const revenu = await waitFor(() => L.serverDim(salva) === 'minecraft:overworld', 10000, 300);
+      await sleep(3000);
+      const fin = L.serverPos(salva);
+      const d = fin ? Math.hypot(fin.x - mx, fin.z - mz) : -1;
+      console.log(`   retour simulé à 320 blocs : 3 s plus tard à ${d.toFixed(0)} blocs de la mairie (zone ${r0}) ${bot(salva).actionBars.slice(-1).join('')}`);
+      check(revenu && d <= r0, 'S9-1 de retour du Nether loin hors de la zone : ramené dans la zone en moins de 3 s', `monde=${L.serverDim(salva)} distance=${d.toFixed(0)} (zone ${r0})`);
+      L.rcon(`execute in minecraft:overworld run forceload remove ${ox} ${oz}`);
     }
-    const d = fin ? Math.hypot(fin.x - mx, fin.z - mz) : -1;
-    console.log(`   Nether : allé=${allé} retour à ${d.toFixed(0)} blocs de la mairie (zone ${r0})`);
-    check(allé && revenu, 'S9-0 un vivant passe au Nether puis revient par un portail (jamais coincé là-bas)', `allé=${allé} revenu=${revenu}`);
-    check(!allé || d <= r0 + 5, 'S9-1 zone limite : un vivant ne peut pas sortir de la zone par un aller-retour au Nether', `distance au retour=${d.toFixed(0)} (zone ${r0})`);
-    await sleep(3000);
-    const d2 = Math.hypot(L.serverPos(salva).x - mx, L.serverPos(salva).z - mz);
-    check(!allé || d2 <= r0 + 5, 'S9-2 hors de la zone, il est ramené (ou poussé) vers la mairie', `encore à ${d2.toFixed(0)} blocs`);
+    void N;
     // loin dehors à la surface (réapparition à un lit lointain, portail qui débouche loin…) : ramené dans la zone
     L.rcon(`tp ${salva} ${mx + 160} ${L.serverPos(salva).y + 30} ${mz}`, `effect give ${salva} minecraft:slow_falling 10 0 true`);
     await sleep(3000);
     const d3 = Math.hypot(L.serverPos(salva).x - mx, L.serverPos(salva).z - mz);
-    check(d3 <= r0, 'S9-3 un vivant posé à 160 blocs de la mairie (zone 100) est ramené dans la zone en moins de 3 s', `à ${d3.toFixed(0)} blocs ; ${bot(salva).actionBars.slice(-1).join('')}`);
+    check(d3 <= r0, 'S9-2 un vivant posé à 160 blocs de la mairie (zone 100) est ramené dans la zone en moins de 3 s', `à ${d3.toFixed(0)} blocs ; ${bot(salva).actionBars.slice(-1).join('')}`);
     L.rcon(`tp ${salva} ${mx} ${L.serverPos(salva).y} ${mz}`);
     await G.chezSoi(salva);
   }

@@ -1321,15 +1321,25 @@ passe : rien ne reste en survie à la fin, les NBT sont identiques et le journal
 - **point 2** (S3) : `PrepareItemCraftEvent` sans résultat et `CraftItemEvent` annulé dès qu'un objet du jeu est dans la
   grille (S3-3b n'apparaît plus : il ne se joue que si une réparation a eu lieu) ;
 - **point 3** (S6-2, S6-3, S10-2) : statut `PARTI` du calque (voir LG6-39b à 39e) ;
-- **point 4** (S9) : zone à l'échelle au Nether (`coeur/Zone`), et un vivant à plus de 3 blocs dehors dans le monde de
-  la mairie est ramené devant chez lui (à la mairie si sa maison est hors zone) ; **S9-3** le vérifie avec un `tp` à
-  160 blocs ;
+- **point 4** (S9) : un vivant à plus de 3 blocs hors de la zone dans le monde de la mairie (retour du Nether ou de
+  l'End, réapparition à un lit lointain, téléportation) est ramené devant chez lui (à la mairie si sa maison est hors
+  zone), chaque seconde. Pas de limite au Nether : un essai avec une zone ÷ 8 au Nether retenait le joueur dans un
+  portail (il ne repartait plus). À noter : la « sortie à 114 blocs » du premier passage était une mesure faussée (le bot
+  était resté au Nether, ses coordonnées du Nether comparées à la mairie) : mineflayer + ViaBackwards ne repasse jamais
+  un portail du Nether. S9 fait donc l'aller par un vrai portail, et simule le retour (`execute in minecraft:overworld
+  run tp` à 320 blocs) ; S9-2 pose le joueur à 160 blocs ;
 - **point 5** (S6-4) : `chezUnAutre` vaut pour tout participant, même parti ;
 - **point 6** (pause oubliée) : arrêt après 2 h de pause serveur allumé (`coeur/Pause`, marque `pause-secondes`).
 
 Le banc donne aussi à chacun la respiration aquatique (selon le point d'apparition, une maison tombait dans l'eau et
 les bots s'y noyaient : vraies morts sans rapport avec le jeu), et redemande `/minijeux` si le bot n'avait pas encore
-touché le sol. Après réparation : **54/54** (serveur neuf), puis la série complète ci-dessous.
+touché le sol. LG2 part maintenant d'une vie et d'une faim pleines (une petite chute en allant chez soi faussait la
+copie « avant »).
+
+**Après réparation (01/12/2026, jar final des réparations)** : JUnit 609 ; sceptique **55/55** ; LG1 52/52, LG2 18/18,
+LG3 40/40, LG4 47/47, LG5 19/19, LG6 51/51 (dont LG6-39b à 39e, le parti), LG7 60/60 ; B1-B12 137/137 en une série.
+LG3 avait fait 38/40 une première fois (un bot n'atteint pas son lit selon le terrain : LG3-30 avec 5 dormeurs sur 6,
+donc ni message ni nuit sautée, LG3-31 et LG3-38), 40/40 au passage suivant.
 
 ## Ce qu'on ne peut pas tester ici
 
