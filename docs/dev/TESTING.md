@@ -1037,6 +1037,92 @@ actifs : survie, chat, voice, minijeux, loupgarou. », aucun autre fichier rempl
 2,7 ms par tick en moyenne et 33,5 ms au plus sur les 5 secondes après le départ) ; B1-B12 137/137 (B1-B6 puis B7-B12) ; mise à
 jour 2.4.0 → 2.4.1 puis W1 + W4 99/99.
 
+### Sceptique de la 2.4.1 (`tools/dev/bot/sceptique-241.js`)
+
+Il essaie de casser le BedWars 2.4.1, et surtout la survie à travers lui. Rien n'y est réparé : un ÉCHEC est un
+problème à rapporter. Les victimes partent avec une survie (les « riches » **depuis le Nether**, avec `mjtest
+remplir`) ; au retour, à la reconnexion ou au redémarrage, on vérifie :
+- le monde de survie, le relevé, la **copie NBT complète** et `mjtest infos` identiques ;
+- les **progrès et recettes** identiques ;
+- aucun objet des jeux, plus aucun coffre en cours, aucune tombe.
+
+Trois sous-commandes ont été ajoutées à `MiniJeuxTest.jar` pour ce banc :
+- `mjtest objets <joueur>` : les objets au sol du monde du joueur, avec leur type, leur nombre et leur position ;
+- `mjtest mondes` : les mondes chargés et leurs chunks ;
+- `mjtest memoire` : le tas Java après un ramasse-miettes.
+
+Les scénarios (le détail est en tête du fichier) :
+- **X1, le lit à découvert** :
+  - son équipe ne casse ni le pied ni la tête du lit ;
+  - le lit entouré de 8 laines, dont 2 posées dessus par un clic droit sur le lit ;
+  - la TNT ennemie souffle la laine mais pas le lit, et rien n'est annoncé ;
+  - un lit couvert cassé « à travers » la laine, comme avec un client trafiqué ;
+  - l'ennemi creuse la laine puis casse le lit, annoncé une seule fois ;
+  - le sol sous le lit ne se casse pas ;
+  - élimination finale et victoire.
+- **X2, la grande carte à 12 bots**, lancée par l'admin sans carte :
+  - temps de dessin et de création, TPS et ms par tick, tas Java avant, pendant et après la partie ;
+  - après 75 s, les objets des générateurs : pas de générateur en double, plafonds respectés, aucun objet dans le vide ou
+    hors de l'arène, chacun posé sur un bloc ;
+  - à la fin : arène déchargée et supprimée du disque, aucun bloc de la carte au salon ni dans la survie, les 12 joueurs
+    identiques à avant.
+- **X3, le changement de carte** :
+  - deux parties en même temps, l'une au Camping, l'autre au Festival ;
+  - puis Le QG pour la même paire : nouvelle arène, sans la laine de la partie d'avant ;
+  - `carte: grande` dans `minijeux.yml` suivi de `leqg reload` ;
+  - l'admin qui lance avec une file vide.
+- **X4, les déconnexions** :
+  - un joueur expulsé pendant le dessin de la grande carte ;
+  - un joueur qui se déconnecte en pleine partie avec du fer, puis revient ;
+  - une reconnexion suivie de `/minijeux` : le joueur ne rentre pas dans la partie ;
+  - le dernier joueur présent gagne.
+- **X5, `leqg reload` pendant une partie** :
+  - réglages changés en pleine partie (réapparition, joueurs max, carte, lits détruits), puis un fichier illisible : la
+    partie continue (forge, réapparition, lit cassé, victoire) ;
+  - un reload pendant le dessin de la carte ;
+  - aucune erreur dans la console.
+- **X6, `stop` en pleine partie du Festival** (laine, TNT, perle en vol), puis redémarrage : l'arène est fermée, la
+  survie est rendue, y compris au Nether.
+- **MAJ, mise à jour 2.4.0 → 2.4.1** sur un serveur neuf démarré avec le `LEQG.jar` du pack 2.4.0 publié :
+  - l'admin a modifié `minijeux.yml` (joueurs max du BedWars, une note) ;
+  - au démarrage en 2.4.1, le fichier doit rester identique octet pour octet, avant et après des parties et des reloads ;
+  - le modèle est posé dans `modeles/minijeux.yml`, et la console comme `leqg diag` l'expliquent ;
+  - des parties en carte automatique et sur la grande carte imposée marchent avec l'ancien fichier.
+
+```bash
+export LEQG_TEST_CACHE=<cache> LEQG_TEST_XMX=4G
+bash tools/dev/bot/minijeux-test/build.sh /tmp/mjtest
+mkdir -p <dossier>/plugins && cp /tmp/mjtest/MiniJeuxTest.jar <dossier>/plugins/
+tools/dev/start-test-server.sh <dossier> 25731 25831 plugin/target/LEQG-2.4.1.jar --prod
+cd tools/dev/bot && node sceptique-241.js 25731 25831 <dossier> ../../../plugin/target/LEQG-2.4.1.jar tout   # ou X1 X2 …
+# MAJ : serveur NEUF démarré avec le LEQG.jar du pack 2.4.0, puis
+node sceptique-241.js 25732 25832 <dossier-maj> ../../../plugin/target/LEQG-2.4.1.jar MAJ
+```
+
+Pièges du banc :
+- un joueur tout neuf a `XpSeed` (la graine d'enchantement) à 0 en mémoire jusqu'à ce que Minecraft relise son fichier
+  sur le disque, puis une graine tirée au hasard. C'est le cas aussi sans les mini-jeux, après une simple
+  reconnexion ; les comparaisons après une déconnexion ignorent donc `XpSeed` et `LEAVE_GAME`.
+- un `stop` en pleine partie ramène les joueurs en survie et ferme l'arène pendant l'arrêt. Au redémarrage, il ne
+  reste donc plus d'arène à supprimer.
+
+**Résultats (01/12/2026, Paper 26.3 build 264)** :
+
+| Scénarios | Résultat |
+|---|---|
+| X1 | 30/31 |
+| X2 | 113/113 |
+| X3 + X4 | 100/100 |
+| X5 | 27/27 |
+| X6 | 21/21 |
+| MAJ | 28/28 |
+
+- **Le seul échec (X1)** : un lit entouré de laine se casse sans creuser la laine, si un client trafiqué vise le lit
+  directement. Le serveur ne vérifie pas que le lit est visible, comme dans Minecraft de base.
+- **X2** : 12 joueurs donnent **6 bases** au Festival, pas 8. Carte dessinée en 75 ms, arène créée en 39 ms, TPS 19,9
+  puis 20,0. Un pic de 370 ms sur un tick au moment de la création. Le tas Java passe de 514 Mo avant à 557 Mo
+  pendant, puis 499 Mo après.
+
 ## Le Build Battle (2.3.0)
 
 `tools/dev/bot/buildbattle-banc.js`, sur le même serveur de test que les scénarios B et S (avec `MiniJeuxTest.jar`) ;
