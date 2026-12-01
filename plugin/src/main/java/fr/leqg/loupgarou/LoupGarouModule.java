@@ -1788,8 +1788,12 @@ public final class LoupGarouModule implements Module {
     @Override
     public void diagnose(Diagnostics d) {
         d.ok("Loup-Garou : " + etatCourt());
-        d.check(mairie != null, "Mairie : " + (mairie == null ? "" : mairie.texte() + " (" + mairie.monde() + ")"),
-                "Pas encore de mairie (/mairie)");
+        if (mairie != null) {
+            d.ok("Mairie : " + mairie.texte() + " (" + mairie.monde() + ")");
+        } else {
+            // pas une anomalie : rien n'est à corriger tant que personne ne veut jouer
+            d.info("Pas encore de mairie : un joueur la pose avec /mairie avant la première partie");
+        }
         long completes = maisons.values().stream().filter(Maison::complete).count();
         d.info("Maisons déclarées : " + maisons.size() + " (" + TextUtil.count(completes, "avec son entrée",
                 "avec leur entrée") + ")");
