@@ -1139,6 +1139,64 @@ Pièges du banc : les bots doivent rester près du point d'apparition (une tél�
 d'apparition et les maisons à 40 blocs autour. Les messages « Chunk size is 76 but only 46 was read … explosion »
 de mineflayer sont sans effet (paquet mal traduit par ViaBackwards).
 
+**Bancs LG2 à LG5 — cacher, protéger, jouer** (`tools/dev/bot/lg2-survie-intacte.js`, `lg3-protections.js`,
+`lg4-partie.js`, `lg5-votes.js`, outils communs `lg-lib.js`). Chacun sur un serveur neuf `--prod`, un seul à la fois.
+LG3 a besoin de **squaremap** : un cache à part avec le jar de squaremap 1.4.4 dans `plugins/` (lien du guide
+Minestrator), par exemple :
+```bash
+mkdir -p $CACHE-sq/plugins && for f in libraries mojang-cache paper.jar testplugins; do ln -s $CACHE/$f $CACHE-sq/$f; done
+ln -s $CACHE/plugins/*.jar $CACHE-sq/plugins/ && cp squaremap-paper-mc26.3-1.4.4.jar $CACHE-sq/plugins/
+LEQG_TEST_CACHE=$CACHE-sq tools/dev/start-test-server.sh <dossier> 25691 25791 plugin/target/LEQG-2.4.0.jar --fresh --prod
+cd tools/dev/bot && PORT=25691 RCON=25791 node lg3-protections.js <dossier>     # puis lg2, lg4, lg5, chacun sur un serveur neuf
+```
+- **LG2 — la survie reste intacte** (18 contrôles) : 6 joueurs avec une survie remplie (épée enchantée, casque, torches
+  en main secondaire, diamants et boîte de Shulker dans le coffre de l'Ender, niveaux d'XP, effet sans fin, une vraie
+  longue-vue) ; copies NBT complètes (`minijeux-nbt.py dump`, fichier `.dat`) avant et après **une partie complète**
+  jouée avec les objets (longue-vue, bouclier, potion, griffes, vote) : **identiques** (on ignore seulement la position,
+  l'orientation et les compteurs qui bougent tout seuls : `--ignore-defaut`, `Pos`, `Rotation`, `foodExhaustionLevel`…) ;
+  fichier des progrès identique (aucun critère « has_écho », « has_longue-vue »… gagné grâce aux objets du jeu ; seul
+  « adventuring_time », les biomes visités en se déplaçant, n'est pas comparé) ; aucune tombe GravesX. Avant la copie
+  « après », chaque bot remet sa barre sur la case 1 (le choix de la case est le sien, pas celui du jeu). Les casques
+  sont relevés à chaque étape : un bot posé par `positioned over` sur un cactus abîme son casque (la survie, pas le jeu).
+- **LG3 — cacher et protéger** (40 contrôles, 4 participants et 2 joueurs hors partie, zone réglée à 100 blocs) :
+  équipe `leqg_lg` (pseudos cachés), portée de la barre de repérage à 0 (émission et réception) pour les seuls
+  participants, plus de « ● » devant eux dans la liste (Tab) vue par un autre joueur, retirés de squaremap
+  (`/tiles/players.json` du serveur web) ; coups annulés entre un participant et n'importe quel joueur (mêlée, flèche
+  à son nom, loup apprivoisé, potion de dégâts jetée, TNT allumée : commandes `damage … by … from …` et `summon` avec
+  `Owner`), témoins : coup entre deux joueurs hors partie et coup d'un monstre sur un participant bien réels ; Griffes le
+  jour sans effet ; chez un autre participant : casser, poser, ouvrir un coffre refusés, une porte s'ouvre, un joueur
+  hors partie n'est pas concerné ; objets du jeu : jeter, ranger dans son propre coffre, dans le coffre de l'Ender, dans
+  un cadre (témoin : une pomme y entre) refusés ; vraie mort (`kill`) : objets du jeu gardés à la réapparition, ni par
+  terre ni dans la tombe, la vraie mort ne compte pas dans le jeu ; `/minijeux` refusé ; zone limite (retenu au bord,
+  revenir est permis) ; **saut de nuit refusé** quand les 6 dorment (et, témoin, la nuit passe après la partie) ; fin :
+  équipe, repérage, « ● » et squaremap rendus, objets retirés, un participant hors ligne à la fin est remis en ordre à
+  sa reconnexion.
+- **LG4 — trois parties** (47 contrôles) : composition du propriétaire à 6 : cloche (titre), menu de vote
+  ouvert à ceux qui sont à la mairie, élection du Maire, barre de boss, « le village s'endort », vision de nuit du loup
+  (finit à l'aube), bouclier du Salvateur 5 s devant une entrée (griffe protégée → nuit calme ; pas deux nuits de
+  suite), longue-vue de la Voyante 5 s (le camp en Normal), griffe sans dégât et sans message à la victime, heure de la
+  Sorcière, potion de vie chez elle (sauvé ; la potion disparaît), griffe réussie sur le Chasseur : carte retournée,
+  **tombe décor** (entités `leqg_lg_tombe`) devant son entrée, mort caché aux vivants, il garde seulement son arc et
+  tire depuis son menu → le village gagne ; tombes et objets retirés, mort de nouveau visible, rôles dans le journal à
+  la fin seulement. Puis Loup, Cupidon, Sorcière, Villageois : Cupidon touche deux joueurs avec son cœur (titres
+  secrets, cœur retiré), potion de mort visée, griffe et chagrin → les loups gagnent (après la décision du Maire mort). Enfin la Petite Fille :
+  accroupie 10 s dehors, elle entend le loup (direction, distance) ; un loup à moins de 8 blocs pendant qu'elle écoute :
+  « Quelqu'un vous espionne ».
+- **LG5 — le vote** (19 contrôles) : `/lg vote` refusé hors de la mairie, élection du Maire, voix du Maire ×2, un votant
+  parti de la mairie avant la clôture ne compte pas (et n'est pas montré), Idiot gracié puis sans droit de vote,
+  égalité avec le Bouc en vie (il meurt, coche dans son menu qui votera demain ; un autre est refusé), égalité sans
+  Bouc : le Maire ne tranche pas en 20 s → second tour (seuls les ex aequo proposés, clos après 30 s de jeu) → l'égalité
+  reste ; enfin le Maire tranche dans son menu → le loup est éliminé, le village gagne.
+
+Pièges : en 26.3 la règle du temps s'appelle `advance_time` (plus `doDaylightCycle`) et l'heure se lit avec
+`time query minecraft:day` ; sans `advance_time`, se coucher ne fait jamais passer la nuit (les bancs la remettent le
+temps du test du sommeil) ; un `/time set` vers une heure plus tôt fait passer au jour suivant pour le jeu (rattrapage).
+Les bots cliquent sur une entité avec `activateEntityAt` (`activateEntity` seul n'arrive pas jusqu'au serveur à travers ViaBackwards).
+Les entités des tombes portent l'étiquette `leqg_lg_tombe` (le salon des mini-jeux a ses propres `text_display`).
+Le contrôle « aucune erreur » ignore GravesX, qui télécharge ses bibliothèques au démarrage et échoue sans réseau.
+Un joueur retenu à la limite de la zone n'est retenu qu'à plat (garder la hauteur d'avant un saut le ferait expulser
+pour « vol »).
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

@@ -50,14 +50,25 @@ async function preparerLieux (noms, decalages) {
   await cmd(bots[noms[0]], '/mairie');
   for (const n of noms) {
     await chezSoi(n);
-    await cmd(bots[n], '/maison', 500);
-    await entree(n);
-    await cmd(bots[n], '/entree', 500);
+    let r = await cmd(bots[n], '/maison', 600);
+    if (!/Ta maison est ici/.test(r)) { await chezSoi(n); r = await cmd(bots[n], '/maison', 800) }
+    if (!/Ta maison est ici/.test(r)) console.log(`   (maison de ${n} refusée) ${r}`);
+    // l'entrée : 6 blocs vers la mairie ; si le terrain est trop haut ou trop bas, plus près de la maison
+    let ok = false;
+    for (const k of [1, 0.5, 0.25]) {
+      const [x, z] = MAISONS[n]; const [ex, ez] = pointEntree(n);
+      await aller(bots[n], x + (ex - x) * k, z + (ez - z) * k);
+      r = await cmd(bots[n], '/entree', 600);
+      if (/L'entrée de ta maison est ici/.test(r)) { ok = true; ENTREES[n] = [x + (ex - x) * k, z + (ez - z) * k]; break }
+    }
+    if (!ok) console.log(`   (entrée de ${n} refusée) ${r}`);
   }
 }
+const ENTREES = {};
 
-/** L'entrée d'une maison : 6 blocs vers la mairie. */
+/** L'entrée d'une maison : 6 blocs vers la mairie (ou plus près, si le terrain l'a demandé). */
 function pointEntree (n) {
+  if (ENTREES[n]) return ENTREES[n];
   const [x, z] = MAISONS[n];
   const dx = Math.sign(MAIRIE[0] - x) * (Math.abs(MAIRIE[0] - x) > 1 ? 6 : 0);
   const dz = Math.sign(MAIRIE[1] - z) * (Math.abs(MAIRIE[1] - z) > 1 ? 6 : 0);
@@ -140,6 +151,12 @@ async function tenir (b, nom) {
 function entite (b, nom) { return b.players[nom] && b.players[nom].entity }
 
 const log = (dir) => fs.readFileSync(path.join(dir, 'server.log'), 'utf8');
+/** Les erreurs du journal depuis le démarrage du module (sans les bibliothèques que GravesX télécharge au démarrage). */
+function erreurs (dir) {
+  const apres = log(dir).split("Module 'loupgarou' activé")[1] || '';
+  // GravesX télécharge ses bibliothèques au démarrage : sans réseau, il échoue tout seul (sans rapport avec LEQG)
+  return apres.split('\n').filter((l) => /Exception|SEVERE/.test(l) && !/GravesX|ranull|graves/i.test(l));
+}
 const partieYml = (dir) => { try { return fs.readFileSync(path.join(dir, 'plugins/LEQG/loupgarou/partie.yml'), 'utf8') } catch (e) { return '' } };
 
 function sante (nom) {
@@ -149,5 +166,5 @@ function sante (nom) {
 
 module.exports = {
   bots, MAISONS, mairie: () => MAIRIE, sol: () => SOL, depuis, cmd, objets, objetsJeu, connecter, aller, preparerLieux,
-  pointEntree, chezSoi, entree, aLaMairie, lancer, qui, heure, temps, slotDe, cliquer, tenir, entite, log, partieYml, sante
+  pointEntree, chezSoi, entree, aLaMairie, lancer, qui, heure, temps, slotDe, cliquer, tenir, entite, log, erreurs, partieYml, sante
 };

@@ -136,7 +136,7 @@ async function nuitCalme () {
   t = G.depuis(bot(v2), n0);
   check(new RegExp('Le Maire tranche : ' + loup + ' est éliminé').test(t) && /Le village a gagné/.test(t), 'LG5-17 le Maire tranche : le loup est éliminé, le village gagne', t.slice(0, 400));
   check(NOMS.every((n) => G.objetsJeu(bot(n)).length === 0), 'LG5-18 fin : plus aucun objet du jeu');
-  check(!/Exception|SEVERE/.test(G.log(DIR).split('Module \'loupgarou\' activé')[1] || ''), 'LG5-19 aucune erreur dans le journal');
+  check(G.erreurs(DIR).length === 0, 'LG5-19 aucune erreur dans le journal', G.erreurs(DIR).slice(0, 2).join(' | '));
   for (const n of NOMS) bot(n).quit();
   await sleep(500);
   process.exit(L.summary() ? 1 : 0);

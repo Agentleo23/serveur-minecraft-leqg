@@ -800,6 +800,28 @@ Chaque crochet est petit et couvert par des tests :
 | **2.4.2** | Gitane, Nécromancien, Voleur, Comédien, Joueur de Flûte, Sectaire, capuche SkinsRestorer (si oui) | — |
 | **2.5.0** | Mode « tranquille » aux mini-jeux | Hors sujet ici |
 
+### 13.1 Ce qui est codé (L1 à L4) et comment les actions se font vraiment
+
+Les sections 0 bis et 0 ter l'emportent sur le § 4.1 et le § 5 : **aucune commande pour agir**, chaque pouvoir passe par
+l'objet du rôle, sur place (`JeuLG`). Réglages fixes dans le code pour l'instant (constantes de `JeuLG`).
+
+| Rôle / moment | Comment |
+|---|---|
+| Loup-Garou | Frapper la proie avec les **Griffes du loup** pendant la nuit (13 000 – 20 000) : aucun dégât, aucun message à la victime, grognement à 12 blocs, la meute est prévenue. Proie absente (hors ligne ou ailleurs) : frapper un bloc de sa maison ou de son entrée. Une seule griffe par nuit pour la meute. Vision de nuit sans icône jusqu'à 23 000. |
+| Voyante | Regarder un joueur dans la **longue-vue** 5 s, à 16 blocs au plus (ou se tenir dans la maison d'un absent). Une fois par nuit. |
+| Salvateur | **Bouclier** levé 5 s à 4 blocs de l'entrée d'une maison (ou chez soi), avant 20 000 ; jamais le même deux nuits de suite. |
+| Sorcière | **Potion de vie** : clic droit chez elle, à l'heure de la Sorcière (21 500 – 23 000), où elle apprend la victime. **Potion de mort** : clic droit en visant un joueur à 8 blocs, la nuit. Une potion par nuit ; la potion utilisée disparaît à l'aube. |
+| Chasseur | À sa mort : viser un vivant avec son **arc** (clic droit, 64 blocs) ou choisir dans le menu qui s'ouvre ; 30 s (2 min s'il est hors ligne) ; il ne garde que l'arc le temps de tirer. |
+| Cupidon | Jour 1, avant le coucher : clic droit sur deux joueurs avec le **cœur** (accroupi + clic droit dans le vide = lui-même) ; sinon tirage au sort à 13 000. Le cœur disparaît ensuite. |
+| Petite Fille | Comme le § 5.2 (dehors, accroupie, immobile 10 s ; repérée par un loup à 8 blocs). |
+| Vote | À la mairie seulement : menu des têtes (`/lg vote` ou clic droit sur une cloche), ouvert tout seul à ceux qui y sont à 9 600 ; clos à 10 800 ; seuls comptent (et sont montrés) les votes des présents. Jour 1 : élection du Maire (personne à la mairie : tirage au sort). |
+| Décisions | Menus (Chasseur, successeur du Maire, Bouc qui coche les votants, Maire qui tranche en 20 s) ; `/lg choix` les rouvre. |
+| Morts du jeu | Annonce, carte retournée, éclair sans dégât sur la maison, **tombe décor** (entités d'affichage étiquetées `leqg_lg_tombe`) devant l'entrée, caché aux vivants (`hidePlayer` : il disparaît aussi de leur liste Tab), objets du jeu retirés. |
+
+Écarts connus avec le reste du document : le Tab des vivants ne montre pas les morts (effet de `hidePlayer`) ; après un
+redémarrage, la partie **reprend toute seule** (le § 10.2 « en attente de `/lg reprendre` » est l'étape L6) ; le vocal
+et le chat (meute, morts, radios, canaux coupés) sont l'étape L5.
+
 ---
 
 ## 14. Bancs de test à écrire (`tools/dev/bot/lg-*.js`)

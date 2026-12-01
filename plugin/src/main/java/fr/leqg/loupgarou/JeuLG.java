@@ -1015,7 +1015,8 @@ final class JeuLG implements Listener {
         boolean gauche = event.getAction() == Action.LEFT_CLICK_AIR || event.getAction() == Action.LEFT_CLICK_BLOCK;
         switch (o) {
             case GRIFFES -> {
-                if (gauche && event.getClickedBlock() != null) {
+                if (gauche && event.getClickedBlock() != null && phase(p) == Horloge.Phase.NUIT
+                        && p.habitant(pl.getUniqueId()) != null && p.habitant(pl.getUniqueId()).estLoup()) {
                     // frapper l'entrée d'une maison dont l'habitant n'est pas là (hors ligne, ou ailleurs)
                     UUID proprio = maisonOu(p, event.getClickedBlock().getLocation(), true);
                     if (proprio != null) {

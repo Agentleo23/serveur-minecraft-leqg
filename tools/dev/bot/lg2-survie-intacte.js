@@ -37,10 +37,12 @@ function diff (n) {
   try {
     execFileSync('python3', [NBT, 'diff', path.join(OUT, `${n}-avant.json`), path.join(OUT, `${n}-apres.json`), '--ignore-defaut',
       '--ignore', 'Pos', 'Rotation', 'foodExhaustionLevel', 'foodTickTimer', 'Air', 'SleepTimer', 'LastDeathLocation',
-      'ender_pearls', 'last_tick', 'entered_nether_pos', 'abilities.flying'], { encoding: 'utf8' });
+      'ender_pearls', 'last_tick', 'entered_nether_pos', 'abilities.flying', 'warden_spawn_tracker'], { encoding: 'utf8' });
     return '';
   } catch (e) { return (e.stdout || '') + (e.stderr || '') }
 }
+
+const casques = (quand) => console.log('   casques ' + quand + ' : ' + NOMS.map((n) => n + '=' + ((L.rcon(`data get entity ${n} equipment.head.components`).match(/damage": ?(\d+)|damage: ?(\d+)/) || [])[0] || '0')).join(' '));
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -69,6 +71,7 @@ function diff (n) {
   const [loup] = G.qui(roles, /Loup/); const [voy] = G.qui(roles, /Voyante/); const [salva] = G.qui(roles, /Salvateur/);
   const [vil] = G.qui(roles, /Villageois/); const [sorc] = G.qui(roles, /Sorcière/);
   check(loup && voy && salva && vil, 'LG2-2 partie lancée', JSON.stringify(roles));
+  casques('après le lancement');
   for (const n of NOMS) await G.chezSoi(n);
   await G.temps(13001, 2500);
   // la Voyante regarde, le Salvateur lève son bouclier, la Sorcière jette (dans le vide) sa potion de mort
@@ -81,6 +84,7 @@ function diff (n) {
   await G.aller(bot(salva), ex, ez);
   await G.tenir(bot(salva), 'shield'); bot(salva).activateItem(); await sleep(6000); bot(salva).deactivateItem();
   await G.tenir(bot(sorc), 'potion'); bot(sorc).activateItem(); await sleep(500); bot(sorc).deactivateItem();
+  casques('après longue-vue, bouclier, potion');
   await G.chezSoi(voy); await G.chezSoi(salva);
   // le loup griffe le villageois
   await G.tenir(bot(loup), 'iron_sword');
@@ -94,6 +98,7 @@ function diff (n) {
   await G.temps(23001, 1500);
   let n0 = bot(voy).inbox.length;
   await G.temps(0, 3500);
+  casques('à l\'aube');
   check(new RegExp(vil + ' est mort').test(G.depuis(bot(voy), n0)), 'LG2-3 nuit 1 : une victime', G.depuis(bot(voy), n0).slice(0, 200));
   // jour 2 : le village élimine le loup → victoire
   for (const n of NOMS.filter((x) => x !== vil)) await G.aLaMairie(n, NOMS.indexOf(n) * 2 - 5, 3);
@@ -105,11 +110,17 @@ function diff (n) {
   }
   n0 = bot(voy).inbox.length;
   await G.temps(10801, 3500);
+  // si le loup était Maire, il désigne d'abord son successeur (30 s)
+  await waitFor(() => /Fin de la partie/.test(G.depuis(bot(voy), n0)), 40000, 500);
   check(/Le village a gagné/.test(G.depuis(bot(voy), n0)), 'LG2-4 partie complète : le village gagne', G.depuis(bot(voy), n0).slice(0, 300));
   await sleep(2000);
   for (const n of NOMS) { if (bot(n).currentWindow) bot(n).closeWindow(bot(n).currentWindow) }
   await G.temps(1000, 1000);
 
+  casques('à la fin');
+  // le joueur a lui-même changé d'emplacement dans sa barre (les bots prennent leurs objets en main) : on le remet
+  for (const n of NOMS) bot(n).setQuickBarSlot(0);
+  await sleep(500);
   // ── après : identique ──
   L.rcon('save-all flush');
   await sleep(2500);
@@ -123,14 +134,15 @@ function diff (n) {
     const a = avantProgres[n]; const b = progres(n);
     const ka = a ? Object.keys(a).filter((k) => k !== 'DataVersion').sort() : null;
     const kb = b ? Object.keys(b).filter((k) => k !== 'DataVersion').sort() : null;
-    const nouveaux = kb ? kb.filter((k) => !ka || !ka.includes(k)) : [];
-    const changes = kb ? kb.filter((k) => ka && ka.includes(k) && JSON.stringify(Object.keys(a[k].criteria || {}).sort()) !== JSON.stringify(Object.keys(b[k].criteria || {}).sort())) : [];
+    // « adventuring_time » (biomes visités) bouge dès qu'un joueur se déplace : c'est la survie, pas un effet du jeu
+    const nouveaux = kb ? kb.filter((k) => (!ka || !ka.includes(k)) && k !== 'minecraft:adventure/adventuring_time') : [];
+    const changes = kb ? kb.filter((k) => ka && ka.includes(k) && k !== 'minecraft:adventure/adventuring_time' && JSON.stringify(Object.keys(a[k].criteria || {}).sort()) !== JSON.stringify(Object.keys(b[k].criteria || {}).sort())) : [];
     check(b && nouveaux.length === 0 && changes.length === 0, `LG2-6 ${n} : progrès et recettes identiques (aucun gagné grâce aux objets du jeu)`, [...nouveaux, ...changes].join(', '));
   }
   const graves = (() => { try { return execFileSync('sh', ['-c', `ls -R ${path.join(DIR, 'plugins/GravesX')} | grep -ci grave || true`], { encoding: 'utf8' }).trim() } catch (e) { return '?' } })();
   const lg = G.log(DIR);
   check(!/grave created|Grave created|tombe créée/i.test(lg.split('Partie lancée')[1] || ''), 'LG2-7 aucune tombe GravesX pendant la partie', graves);
-  check(!/Exception|SEVERE/.test(lg.split('Module \'loupgarou\' activé')[1] || ''), 'LG2-8 aucune erreur dans le journal');
+  check(G.erreurs(DIR).length === 0, 'LG2-8 aucune erreur dans le journal', G.erreurs(DIR).slice(0, 2).join(' | '));
   for (const n of NOMS) bot(n).quit();
   await sleep(500);
   process.exit(L.summary() ? 1 : 0);

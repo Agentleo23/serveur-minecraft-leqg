@@ -325,9 +325,10 @@ final class GardeLG implements Listener {
         double dFrom = Math.hypot(from.getX() - centre.x(), from.getZ() - centre.z());
         if (dTo > dFrom) {
             // on ne va pas plus loin : retenu sur place, doucement (jamais coincé : revenir vers la mairie reste permis)
-            Location r = from.clone();
-            r.setYaw(to.getYaw());
-            r.setPitch(to.getPitch());
+            // seulement à plat : la hauteur suit son cours (un saut retombe ; sinon le serveur croirait qu'il vole)
+            Location r = to.clone();
+            r.setX(from.getX());
+            r.setZ(from.getZ());
             event.setTo(r);
             derniereAlerte.remove(p.getUniqueId()); // la limite passe avant l'avertissement « tu approches »
             alerte(p, "<red>⛔ Limite de la partie</red> <gray>: on joue à " + rayon + " blocs au plus de la mairie.");

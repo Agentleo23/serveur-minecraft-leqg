@@ -226,7 +226,38 @@ async function voterTous (votes) {
   check(/Les loups ont gagné/.test(aube), 'LG4-40 il ne reste qu\'un loup : les loups gagnent', aube.slice(-200));
   await sleep(1500);
   check(tombes() === 0 && Q.every((n) => G.objetsJeu(bot(n)).length === 0), 'LG4-41 fin : tombes et objets retirés');
-  check(!/Exception|SEVERE/.test(G.log(DIR).split('Module \'loupgarou\' activé')[1] || ''), 'LG4-42 aucune erreur dans le journal');
+
+  // ════════ Partie 3 : la Petite Fille tend l'oreille ════════
+  await G.temps(1000, 1500);
+  const r3 = (await G.lancer('LgAlex', Q, ['loup-garou', 'petite-fille', 'villageois', 'villageois'])).roles;
+  const [l3] = G.qui(r3, /Loup/); const [pf] = G.qui(r3, /Petite Fille/);
+  check(l3 && pf, 'LG4-42 partie 3 lancée (Loup, Petite Fille, 2 Villageois)', JSON.stringify(r3));
+  for (const n of Q) await G.chezSoi(n);
+  await G.temps(13001, 2500);
+  // dehors, accroupie et immobile 10 s, un loup à une vingtaine de blocs
+  const [px, pz] = G.MAISONS[pf];
+  await G.aller(bot(pf), px + 14, pz + 14);
+  await G.aller(bot(l3), px + 14, pz + 34);
+  bot(pf).setControlState('sneak', true);
+  await sleep(11500);
+  check(/Tu entends un loup/.test(bot(pf).inbox.join(' ')) && /au sud|au nord|à l'est|à l'ouest/.test(G.depuis(bot(pf), bot(pf).inbox.length - 1)),
+    'LG4-43 Petite Fille : accroupie 10 s dehors, elle entend un loup (direction et distance)', G.depuis(bot(pf), bot(pf).inbox.length - 1));
+  bot(pf).setControlState('sneak', false);
+  await sleep(500);
+  check(!/espionne/.test(bot(l3).inbox.join(' ')), 'LG4-44 le loup, loin, ne l\'a pas repérée');
+  await G.temps(23001, 1500); await G.temps(0, 3000);
+  // nuit suivante : le loup passe tout près pendant qu'elle écoute → la meute est prévenue
+  await G.temps(13001, 2500);
+  await G.aller(bot(pf), px + 14, pz + 14);
+  await G.aller(bot(l3), px + 14, pz + 19);
+  bot(pf).setControlState('sneak', true);
+  await sleep(3000);
+  bot(pf).setControlState('sneak', false);
+  check(/Quelqu'un vous espionne/.test(bot(l3).inbox.join(' ')), 'LG4-45 un loup à moins de 8 blocs : « Quelqu\'un vous espionne »', G.depuis(bot(l3), bot(l3).inbox.length - 1));
+  L.rcon('leqg lg arreter');
+  await sleep(2000);
+  check(Q.every((n) => G.objetsJeu(bot(n)).length === 0), 'LG4-46 fin de la partie 3 : objets retirés');
+  check(G.erreurs(DIR).length === 0, 'LG4-47 aucune erreur dans le journal', G.erreurs(DIR).slice(0, 2).join(' | '));
   for (const n of Q) bot(n).quit();
   await sleep(500);
   process.exit(L.summary() ? 1 : 0);

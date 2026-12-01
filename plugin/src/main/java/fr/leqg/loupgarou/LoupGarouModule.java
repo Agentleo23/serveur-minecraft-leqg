@@ -1096,10 +1096,14 @@ public final class LoupGarouModule implements Module {
                 objets.retirerN(p, e.getKey(), partie.id(), trop);
             }
         }
+        // dans l'ordre des objets du rôle (la radio du village d'abord)
         List<ObjetJeu> manquent = new ArrayList<>();
-        for (Map.Entry<ObjetJeu, Integer> e : voulu.entrySet()) {
-            for (int i = present.getOrDefault(e.getKey(), 0); i < e.getValue(); i++) {
-                manquent.add(e.getKey());
+        Map<ObjetJeu, Integer> deja = new java.util.EnumMap<>(present);
+        for (ObjetJeu o : attendus) {
+            if (deja.getOrDefault(o, 0) > 0) {
+                deja.merge(o, -1, Integer::sum);
+            } else {
+                manquent.add(o);
             }
         }
         List<ObjetJeu> avant = partie.aDonner().getOrDefault(id, List.of());

@@ -122,6 +122,10 @@ function joueursCarte () {
   try { w = await Promise.race([C.openContainer(C.blockAt(new L.Vec3(bx + 2, y, bz + 2))), sleep(2500).then(() => null)]) } catch (e) { }
   check(!w && !C.currentWindow, 'LG3-18 chez un autre participant : ouvrir un coffre est refusé');
   if (C.currentWindow) C.closeWindow(C.currentWindow);
+  // la porte est posée maintenant (la TNT du contrôle des dégâts a pu abîmer le terrain)
+  L.rcon(`fill ${bx + 2} ${y - 1} ${bz - 3} ${bx + 4} ${y - 1} ${bz - 1} minecraft:stone`, `fill ${bx + 2} ${y} ${bz - 3} ${bx + 4} ${y + 2} ${bz - 1} minecraft:air`,
+    `setblock ${bx + 3} ${y} ${bz - 2} minecraft:oak_door[half=lower,facing=north]`, `setblock ${bx + 3} ${y + 1} ${bz - 2} minecraft:oak_door[half=upper,facing=north]`);
+  await sleep(500);
   const porte = C.blockAt(new L.Vec3(bx + 3, y, bz - 2));
   await G.aller(C, bx + 3, bz - 3);
   await C.activateBlock(porte); await sleep(800);
@@ -259,7 +263,7 @@ function joueursCarte () {
   await waitFor(() => { const t = G.heure(); return t >= 0 && t < 12000 }, 12000, 500);
   const h2 = G.heure();
   check(h2 < 12000, 'LG3-38 après la partie : tout le monde dort, la nuit passe (comme avant)', `heure=${h2}`);
-  check(!/Exception|SEVERE/.test(G.log(DIR).split('Module \'loupgarou\' activé')[1] || ''), 'LG3-39 aucune erreur dans le journal');
+  check(G.erreurs(DIR).length === 0, 'LG3-39 aucune erreur dans le journal', G.erreurs(DIR).slice(0, 2).join(' | '));
   for (const n of Object.keys(G.bots)) G.bots[n].quit();
   await sleep(500);
   process.exit(L.summary() ? 1 : 0);

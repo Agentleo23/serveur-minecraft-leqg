@@ -232,7 +232,8 @@ async function chezSoi (nom, dx = 0, dz = 0) {
   L.rcon('leqg lg arreter');
   await sleep(1500);
   check(NOMS.every((n) => !objets(bots[n]).some((x) => ['echo_shard', 'iron_sword', 'spyglass', 'bow', 'potion', 'shield', 'heart_of_the_sea'].includes(x))), 'LG1-51 deuxième fin : plus aucun objet du jeu');
-  check(!/Exception|SEVERE/.test(log().split('Module \'loupgarou\' activé')[1] || ''), 'LG1-52 aucune erreur dans le journal');
+  const erreurs = require('./lg-lib').erreurs(DIR);
+  check(erreurs.length === 0, 'LG1-52 aucune erreur dans le journal', erreurs.slice(0, 2).join(' | '));
   for (const n of NOMS) bots[n].quit();
   await sleep(500);
   process.exit(L.summary() ? 1 : 0);
