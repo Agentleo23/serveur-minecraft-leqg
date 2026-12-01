@@ -74,11 +74,40 @@ est lu dans `leqg info` (« Spawn : world X Y Z »).
     inscrire, activer, retirer, désactiver, `white-list=true` dans server.properties) ; aucun objet ne sort (clic,
     clic maj, touche 1) ; les lignes « [LEQG] Admin AdminBot : … » de la console. `redemarrage` (20 vérifications,
     **arrête le serveur**) : difficulté Facile par le menu juste avant (gardée au redémarrage suivant : `difficulty`),
-    `leqg redemarrer 40s Test du banc` (annonce avec la raison, barre « Arrêt du serveur dans 0:39 », état par RCON),
+    `leqg redemarrer 40s Test du banc` (annonce avec la raison, barre « Redémarrage du serveur dans 0:39 », état par RCON),
     remplacé par 15 s (« Changement : … », la console dit ce qu'il restait), un joueur qui arrive voit le temps restant,
-    annonces 10, 5, 4, 3, 2, 1 secondes mais pas 30, titres 10 … 1 et sous-titre « Arrêt du serveur », départ de tous
-    avec « Le serveur s'arrête pour un moment », console « Monde sauvegardé. » et « Pour le relancer : bouton
-    « Démarrer » du panneau », arrêt propre.
+    annonces 10, 5, 4, 3, 2, 1 secondes mais pas 30, titres 10 … 1 et sous-titre « Redémarrage du serveur » (2.4.1 : `fin:
+    redemarrage` par défaut), départ de tous avec « Le serveur redémarre, reviens dans une minute », console « Monde
+    sauvegardé. » et « Minestrator le relance tout seul », arrêt propre.
+  - `maj-a-chaud.js <dossier> <avant.jar> <nouveau.jar> sur-place|remplacer` (`PORT`, `RCON`, `LEQG_TEST_CACHE` ;
+    le banc démarre et arrête lui-même son serveur, `--prod`) : **mise à jour à chaud** (2.4.1). Le « nouveau » jar se
+    fabrique avec `python3 tools/dev/jar-autre-version.py plugin/target/LEQG-2.4.1.jar <nouveau.jar> 2.4.2-test`
+    (autre version dans plugin.yml, fichiers dans un autre ordre et autrement compressés : rien n'est plus au même
+    endroit). 7 bots : un admin en survie, deux dans une partie de Spleef, quatre dans une partie de Loup-Garou, chacun
+    avec des diamants et des émeraudes dans son coffre de l'Ender. Puis LEQG.jar est remplacé serveur allumé :
+    `sur-place` l'écrase (même fichier, contenu tronqué puis réécrit en deux fois, `leqg diag` au milieu : « copie en
+    cours ? »), `remplacer` le supprime puis en crée un nouveau (`leqg diag` entre les deux : « remets-le »). Ensuite
+    `leqg diag` (« Nouvelle version de LEQG posée (2.4.2-test) »), `/hud`, `/radio`, `/couleur`, `/qg`, `/lg`,
+    `/admin` → Serveur, `/radio menu`, `leqg info`, `leqg reload`, `leqg diag config`, `radio donner`, l'admin qui se
+    reconnecte est prévenu ; `leqg redemarrer 20s mise à jour` : « Redémarrage », départ « Le serveur redémarre… »,
+    aucune exception dans le journal depuis le remplacement, « 2 joueurs ramenés des mini-jeux », data.yml sauvé ;
+    redémarrage avec le fichier posé : « Enabling LEQG v2.4.2-test », plus de ligne « Nouvelle version », chacun en
+    survie avec ses affaires, démarrage sans exception (39 à 40 vérifications selon le mode). `ANCIEN=1` avec le jar de
+    la 2.4.0 en « avant » : mêmes gestes, les erreurs sont seulement comptées (pour la doc : `leqg diag`, `leqg info`,
+    `leqg reload` et le menu cassés, « Erreur au retour de … » à l'arrêt, mais `leqg redemarrer` marche et chacun
+    retrouve sa survie à la connexion suivante). Le dossier `plugins/update/` de Paper 26.3 marche aussi (jar posé
+    dans `plugins/update/LEQG.jar` serveur allumé → mis en place au démarrage suivant, dossier vidé) : c'est la façon
+    sûre de passer d'une 2.4.0 en marche à la 2.4.1.
+  - `maj-sceptique.js <dossier> <A.jar> <B.jar> <C.jar> <2.4.0.jar>` (`PORT`, `RCON`, `LEQG_TEST_CACHE` ; B et C
+    fabriqués par `jar-autre-version.py`, par exemple `2.4.1-b` et `2.4.2-test`) : on essaie de casser la mise à jour
+    à chaud, et après chaque redémarrage on vérifie la survie des 7 joueurs (diamants, émeraudes du coffre de l'Ender,
+    niveaux d'XP, progrès `story/mine_stone`, monde). C1 : BedWars et Loup-Garou en cours, jar écrasé à moitié puis
+    `leqg redemarrer 5s` → « repoussé de 15 secondes » (console, admin), fin de la copie → arrêt, « 2 joueurs
+    ramenés », version B au redémarrage. C2 : jar abîmé (« ne se lit pas »), 2.4.0 reposée (« PLUS ANCIENNE »), B
+    reposé (rien), C dans `plugins/update/` (signalé), `fin: arret` mis par l'admin + `leqg reload` (signalé par
+    `leqg diag`, annonces « Arrêt »), Spleef en cours, arrêt. C3 : C mis en place par Paper, config.yml de l'admin
+    gardé ; jar supprimé + `leqg redemarrer 3s` → 8 reports puis « Arrêt annulé » (personne expulsé) ; jar remis,
+    deux redémarrages de suite (dont un en plein BedWars). Environ 8 minutes.
 - **Chat et vocal**
   - `chat-test.js <port> <rcon> <dossier-serveur> [redemarrage]` : proximité, global (`!` et `/g`), « personne ne
     t'entend », écoute, filtre, mute (et sa fin), `/msg` et `/teammsg` copiés, transparence, messages d'arrivée et de

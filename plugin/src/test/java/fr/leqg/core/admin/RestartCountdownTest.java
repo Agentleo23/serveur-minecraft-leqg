@@ -30,15 +30,22 @@ class RestartCountdownTest {
     }
 
     @Test
-    void parDefautUnArret_MinestratorNeRelancePasToutSeul() throws Exception {
-        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(embedded().getConfigurationSection("redemarrage")));
-        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(null));
-        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(yaml("fin: n'importe quoi")));
-        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(yaml("fin: 3")));
+    void parDefautUnRedemarrage_MinestratorRelanceToutSeul() throws Exception {
+        assertEquals(RestartCountdown.End.REDEMARRAGE,
+                RestartCountdown.endOf(embedded().getConfigurationSection("redemarrage")));
+        assertTrue(embedded().getString("redemarrage.fin").equals("redemarrage"), "fichier livré : fin: redemarrage");
+        assertEquals(RestartCountdown.End.REDEMARRAGE, RestartCountdown.endOf(null));
+        assertEquals(RestartCountdown.End.REDEMARRAGE, RestartCountdown.endOf(yaml("fin: n'importe quoi")));
+        assertEquals(RestartCountdown.End.REDEMARRAGE, RestartCountdown.endOf(yaml("fin: 3")));
         assertEquals(RestartCountdown.End.REDEMARRAGE, RestartCountdown.endOf(yaml("fin: redemarrage")));
         assertEquals(RestartCountdown.End.REDEMARRAGE, RestartCountdown.endOf(yaml("fin: Redémarrage")));
+        // « arret » reste possible (hébergeur qui ne relance pas tout seul)
+        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(yaml("fin: arret")));
+        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(yaml("fin: Arrêt")));
+        assertEquals(RestartCountdown.End.ARRET, RestartCountdown.endOf(yaml("fin: \" arreter \"")));
         assertEquals("Arrêt", RestartCountdown.End.ARRET.word());
         assertEquals("Redémarrage", RestartCountdown.End.REDEMARRAGE.word());
+        assertEquals("<gold>Le serveur redémarre, reviens dans une minute !", RestartCountdown.DEF_DEPART_REDEMARRAGE);
     }
 
     @Test
@@ -84,5 +91,15 @@ class RestartCountdownTest {
                 + " « Démarrer » du panneau (Minestrator ne le relance pas tout seul).", arret);
         String relance = Msg.plain(Msg.mm(RestartSubcommand.endNote(RestartCountdown.End.REDEMARRAGE)));
         assertTrue(relance.contains("relance tout seul"), relance);
+    }
+
+    @Test
+    void finRepousseeTantQueLeJarNeSeLitPasPuisAnnulee() {
+        assertEquals(RestartCountdown.JarCheck.FINIR, RestartCountdown.decideJar(null, 0));
+        assertEquals(RestartCountdown.JarCheck.FINIR, RestartCountdown.decideJar(null, 999));
+        assertEquals(RestartCountdown.JarCheck.REPOUSSER, RestartCountdown.decideJar("LEQG.jar ne se lit pas", 0));
+        assertEquals(RestartCountdown.JarCheck.REPOUSSER, RestartCountdown.decideJar("x",
+                RestartCountdown.POSTPONE_MAX_SECONDS - RestartCountdown.POSTPONE_SECONDS));
+        assertEquals(RestartCountdown.JarCheck.ANNULER, RestartCountdown.decideJar("x", RestartCountdown.POSTPONE_MAX_SECONDS));
     }
 }

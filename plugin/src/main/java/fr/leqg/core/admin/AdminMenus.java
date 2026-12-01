@@ -598,7 +598,8 @@ public final class AdminMenus implements Listener {
                         "<gray>(chat, barre en haut de l'écran, son).",
                         end == RestartCountdown.End.ARRET ? "<gray>À la fin : sauvegarde, puis le serveur s'arrête."
                                 : "<gray>À la fin : sauvegarde, puis le serveur redémarre.",
-                        end == RestartCountdown.End.ARRET ? "<gray>Relance-le avec « Démarrer » dans le panneau." : ""));
+                        end == RestartCountdown.End.ARRET ? "<gray>S'il ne repart pas tout seul : « Démarrer » (panneau)."
+                                : "<gray>Minestrator le relance tout seul (nouvelle version prise)."));
                 if (countdown.isActive()) {
                     lore.add("<gold>Remplace le compte à rebours en cours.");
                 }

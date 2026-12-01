@@ -213,20 +213,20 @@ async function menuPhase () {
   w = await nextWindow(admin, () => admin.chat('/leqg menu serveur'));
   check('Serveur : menu ouvert, état (TPS, mémoire)', /Serveur/.test(title(w)) && /TPS/.test(slotText(w, 4)) && /Mémoire/.test(slotText(w, 4)),
     slotText(w, 4).slice(0, 300));
-  check('Serveur : boutons « Arrêt dans 1, 5, 10, 15 minutes »', /Arrêt dans 1 minute[^s]/.test(slotText(w, 10)) &&
-    /Arrêt dans 15 minutes/.test(slotText(w, 13)) && w.slots[13].count === 15, slotText(w, 10).slice(0, 80));
+  check('Serveur : boutons « Redémarrage dans 1, 5, 10, 15 minutes »', /Redémarrage dans 1 minute[^s]/.test(slotText(w, 10)) &&
+    /Redémarrage dans 15 minutes/.test(slotText(w, 13)) && w.slots[13].count === 15, slotText(w, 10).slice(0, 80));
   clearInbox(admin);
   let bars = 0;
   admin._client.on('boss_bar', (d) => { if (d.action === 0) bars++ });
   await click(admin, 11); // 5 minutes
   await sleep(800);
-  check('5 minutes : annonce à tous, barre en haut', has(admin, /⚠ Arrêt du serveur dans 5 minutes\./) && bars >= 1,
+  check('5 minutes : annonce à tous, barre en haut', has(admin, /⚠ Redémarrage du serveur dans 5 minutes\./) && bars >= 1,
     admin.inbox.join(' | ') + ` barres=${bars}`);
-  check('5 minutes : leqg info le dit', /Compte à rebours : arrêt du serveur dans 4 minutes et 5\d secondes/.test(rcon('leqg info')));
+  check('5 minutes : leqg info le dit', /Compte à rebours : redémarrage du serveur dans 4 minutes et 5\d secondes/.test(rcon('leqg info')));
   clearInbox(admin);
   await click(admin, 15);
   await sleep(600);
-  check('annuler : « Arrêt du serveur annulé »', has(admin, /Arrêt du serveur annulé : on continue de jouer/), admin.inbox.join(' | '));
+  check('annuler : « Redémarrage du serveur annulé »', has(admin, /Redémarrage du serveur annulé : on continue de jouer/), admin.inbox.join(' | '));
   check('annuler : plus de compte à rebours', /Aucun compte à rebours en cours/.test(rcon('leqg redemarrer')));
   clearInbox(admin);
   await click(admin, 19);
@@ -313,7 +313,7 @@ async function menuPhase () {
     'Admin AdminBot : regarde l\'inventaire de Ami1', 'Admin AdminBot : a expulsé Ami1', 'Admin AdminBot : a banni Ami2',
     'Admin AdminBot : met la nuit', 'Admin AdminBot : met la difficulté Facile', 'Admin AdminBot : active la liste blanche',
     'Admin AdminBot : inscrit Ami1 dans la liste blanche', 'Admin AdminBot : rend muet Ami1 (10 minutes) depuis le menu',
-    'Admin AdminBot : lance le compte à rebours : arrêt du serveur dans 5 minutes']) {
+    'Admin AdminBot : lance le compte à rebours : redémarrage du serveur dans 5 minutes']) {
     check('console : « [LEQG] ' + line + ' »', log.includes('[LEQG] ' + line), '');
   }
   admin.quit(); amiB.quit(); ami2.quit();
@@ -340,33 +340,33 @@ async function restartPhase () {
 
   rcon('leqg redemarrer 40s Test du banc');
   await sleep(1200);
-  check('départ : « Arrêt du serveur dans 40 secondes. Raison : Test du banc »', has(ami, /⚠ Arrêt du serveur dans 40 secondes\. Raison : Test du banc/), ami.inbox.join(' | '));
-  check('barre en haut : « Arrêt du serveur dans 0:40 » (puis 0:39…)', /Arrêt du serveur dans 0:(3\d|40)/.test(barName), barName);
-  check('leqg redemarrer : état, demandé par la console', /Compte à rebours en cours : arrêt du serveur dans 3\d secondes\..*Demandé par la console, raison : Test du banc/.test(rcon('leqg redemarrer')), rcon('leqg redemarrer'));
+  check('départ : « Redémarrage du serveur dans 40 secondes. Raison : Test du banc »', has(ami, /⚠ Redémarrage du serveur dans 40 secondes\. Raison : Test du banc/), ami.inbox.join(' | '));
+  check('barre en haut : « Redémarrage du serveur dans 0:40 » (puis 0:39…)', /Redémarrage du serveur dans 0:(3\d|40)/.test(barName), barName);
+  check('leqg redemarrer : état, demandé par la console', /Compte à rebours en cours : redémarrage du serveur dans 3\d secondes\..*Demandé par la console, raison : Test du banc/.test(rcon('leqg redemarrer')), rcon('leqg redemarrer'));
   clearInbox(ami);
   rcon('leqg redemarrer 15s');
   await sleep(800);
-  check('relancé à 15 s : « Changement : Arrêt du serveur dans 15 secondes »', has(ami, /Changement : Arrêt du serveur dans 15 secondes/), ami.inbox.join(' | '));
+  check('relancé à 15 s : « Changement : Redémarrage du serveur dans 15 secondes »', has(ami, /Changement : Redémarrage du serveur dans 15 secondes/), ami.inbox.join(' | '));
   check('relancé : la console dit qu\'il remplace le précédent', /remplace le précédent/.test(require('fs').readFileSync(process.env.SERVER_DIR + '/logs/latest.log', 'utf8')));
   // un joueur qui arrive pendant le compte à rebours voit le temps restant
   const late = createBot('Ami2'); await waitSpawn(late);
   await sleep(800);
-  check('arrivée pendant le compte à rebours : temps restant annoncé', has(late, /Arrêt du serveur dans \d+ secondes/), late.inbox.join(' | '));
+  check('arrivée pendant le compte à rebours : temps restant annoncé', has(late, /Redémarrage du serveur dans \d+ secondes/), late.inbox.join(' | '));
   await waitFor(() => kick !== null, 25000, 200);
   const all = ami.inbox.join(' | ');
   for (const s of ['10 secondes', '5 secondes', '4 secondes', '3 secondes', '2 secondes', '1 seconde']) {
-    check('annonce « dans ' + s + ' »', new RegExp('Arrêt du serveur dans ' + s + '\\.').test(all), '');
+    check('annonce « dans ' + s + ' »', new RegExp('Redémarrage du serveur dans ' + s + '\\.').test(all), '');
   }
   check('pas d\'annonce « 30 secondes » (après la durée demandée)', !/dans 30 secondes/.test(all));
   const titleText = titles.join(' ');
-  check('titres des dernières secondes : 10 … 1 et « Arrêt du serveur »', /"10"/.test(titleText) && /"1"/.test(titleText) && /Arrêt du serveur/.test(titleText),
+  check('titres des dernières secondes : 10 … 1 et « Redémarrage du serveur »', /"10"/.test(titleText) && /"1"/.test(titleText) && /Redémarrage du serveur/.test(titleText),
     titleText.slice(0, 300));
-  check('à zéro : déconnecté avec « Le serveur s\'arrête pour un moment »', /Le serveur s'arrête pour un moment/.test(kick || ''), kick);
+  check('à zéro : déconnecté avec « Le serveur redémarre, reviens dans une minute »', /Le serveur redémarre, reviens dans une minute/.test(kick || ''), kick);
   await sleep(6000);
   const log = require('fs').readFileSync(process.env.SERVER_DIR + '/logs/latest.log', 'utf8');
   check('console : « Compte à rebours terminé : sauvegarde de LEQG, départ des joueurs… »', /Compte à rebours terminé : sauvegarde de LEQG/.test(log));
   check('console : « Monde sauvegardé. »', /\[LEQG\] Monde sauvegardé\./.test(log));
-  check('console : « Pour le relancer : bouton « Démarrer » du panneau »', /Pour le relancer : bouton « Démarrer » du panneau/.test(log));
+  check('console : « Minestrator le relance tout seul »', /Minestrator le relance tout seul/.test(log));
   check('serveur arrêté proprement (« Saving worlds » puis fin)', /Saving worlds/.test(log) && /All RegionFile I\/O tasks to complete|Halted I\/O scheduler/.test(log));
   late.quit();
 }

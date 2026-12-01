@@ -233,6 +233,11 @@ public final class ConfigFiles {
 
     /** Le fichier embarqué dans le jar, tel quel (null s'il n'existe pas ou ne peut pas être lu). */
     private byte @Nullable [] resourceBytes(String fileName) {
+        // lu en mémoire au démarrage (JarEnMemoire) : le jar a pu être remplacé depuis par une nouvelle version
+        byte[] kept = JarEnMemoire.ressource(fileName);
+        if (kept != null || JarEnMemoire.charge()) {
+            return kept;
+        }
         try (InputStream in = plugin.getResource(fileName)) {
             return in == null ? null : in.readAllBytes();
         } catch (IOException | RuntimeException e) {

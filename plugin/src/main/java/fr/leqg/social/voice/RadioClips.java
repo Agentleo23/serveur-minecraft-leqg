@@ -272,12 +272,15 @@ public final class RadioClips {
                 }
                 for (boolean opening : new boolean[]{true, false}) {
                     String name = resource(style, opening);
-                    try (InputStream in = loader == null ? null : loader.getResourceAsStream(name)) {
-                        if (in == null) {
+                    // lu en mémoire au démarrage (JarEnMemoire) : le jar a pu être remplacé depuis
+                    byte[] kept = fr.leqg.core.JarEnMemoire.ressource(name);
+                    try (InputStream in = kept != null || loader == null ? null : loader.getResourceAsStream(name)) {
+                        byte[] bytes = kept != null ? kept : in == null ? null : in.readAllBytes();
+                        if (bytes == null) {
                             errors.add(name + " absent du plugin");
                             continue;
                         }
-                        short[] pcm = readWav(in.readAllBytes());
+                        short[] pcm = readWav(bytes);
                         int maxMs = opening ? MAX_START_MS : MAX_END_MS;
                         if (pcm.length > maxMs * (RadioEffect.SAMPLE_RATE / 1000)) {
                             errors.add(name + " dure plus de " + maxMs + " ms");

@@ -304,6 +304,17 @@ public final class DiagSubcommands {
         d.info("Java " + System.getProperty("java.version") + " — plugin LEQG " + plugin.getPluginMeta().getVersion()
                 + " (" + CoreSubcommands.EDITION + ")");
         d.info("Pack serveur : " + PackInfo.describe(plugin));
+        if (!fr.leqg.core.JarEnMemoire.charge()) {
+            d.warn("LEQG.jar n'a pas été lu en entier au démarrage (voir la console) : ne le remplace que serveur arrêté");
+        }
+        for (String nouveauJar : plugin.lignesNouveauJar()) {
+            d.info(nouveauJar);
+        }
+        if (plugin.countdown() != null && plugin.countdown().end() == fr.leqg.core.admin.RestartCountdown.End.ARRET) {
+            d.info("Fin de leqg redemarrer : arrêt (config.yml, redemarrage.fin: arret). Minestrator relance tout seul"
+                    + " un serveur arrêté par le plugin : mets fin: redemarrage pour que les annonces disent"
+                    + " « Redémarrage » (puis leqg reload).");
+        }
         double[] tps = Bukkit.getTPS();
         double tps1 = tps.length > 0 ? Math.min(20.0, tps[0]) : 20.0;
         double tps5 = tps.length > 1 ? Math.min(20.0, tps[1]) : tps1;

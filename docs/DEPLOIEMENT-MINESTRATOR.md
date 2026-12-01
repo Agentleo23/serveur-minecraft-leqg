@@ -511,9 +511,10 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
 - **Redémarrer en prévenant tout le monde** (mise à jour, souci) : dans la console, tape par exemple
   `leqg redemarrer 10m mise à jour` (`30s`, `5m`, `1h`… ; la raison est facultative). Les joueurs voient un compte à
   rebours (chat, barre en haut de l'écran, dernières secondes en grand). À zéro, tout est sauvegardé, les joueurs
-  sont déconnectés et le serveur **s'arrête** : Minestrator ne le relance pas tout seul, alors clique sur
-  **Démarrer** dans le panneau. Pour annuler avant la fin : `leqg redemarrer annuler`. Le menu admin a les mêmes
-  boutons (ci-dessous).
+  sont déconnectés (« Le serveur redémarre, reviens dans une minute ! ») et le serveur s'arrête : **Minestrator le
+  relance tout seul** (il croit à un plantage), tu n'as rien à faire. Pour annuler avant la fin :
+  `leqg redemarrer annuler`. Le menu admin a les mêmes boutons (ci-dessous). Pour **vraiment** arrêter le serveur
+  (sans qu'il reparte), utilise le bouton **Arrêter** du panneau.
 - **Le menu admin** : en jeu, une fois op, tape **`/admin`** (ou `/leqg menu`) : des menus pour gérer les joueurs
   (téléporter, soigner, mode de jeu, voir l'inventaire, muter, expulser, bannir), le serveur (compte à rebours,
   sauvegarde, diagnostic), le monde (jour, nuit, météo, difficulté) et la liste blanche. Tout est expliqué dans le
@@ -539,19 +540,55 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
 
 ## 14. Mettre à jour LEQG
 
-Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas à jour tout seul ici) :
+Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas à jour tout seul ici).
+
+### La façon simple, sans couper le jeu (quand le serveur a déjà la 2.4.1 ou plus)
+
+Depuis la 2.4.1, LEQG lit tout son fichier en mémoire au démarrage : tu peux poser la nouvelle version **pendant
+que tes amis jouent**, elle démarre au prochain redémarrage.
 
 1. Télécharge le nouveau `leqg-server-pack.zip` (même lien qu'au § 4) et **décompresse-le sur ton PC**.
-2. **Arrête le serveur** (bouton **Arrêter**) et attends qu'il soit bien arrêté : remplacer le plugin pendant que
-   le serveur tourne peut le faire planter à l'arrêt, avant qu'il enregistre la partie. Depuis la 2.1.0, si des amis
-   jouent, préviens-les plutôt avec `leqg redemarrer 5m mise à jour` dans la console : à zéro, tout est sauvegardé
-   et le serveur s'arrête tout seul (§ 13).
+2. **Serveur allumé**, onglet **Fichiers**, dossier `plugins` : envoie le nouveau **`LEQG.jar`** à la place de
+   l'ancien (remplace-le). Remplace aussi `leqg-pack.txt` à la racine. Rien ne change en jeu : l'ancienne version
+   continue de tourner, personne n'est dérangé.
+3. Dans la console, tape `leqg diag` : tu dois lire
+   `ℹ Nouvelle version de LEQG posée (2.x.y) : elle sera active au prochain redémarrage — leqg redemarrer 15m mise à jour`.
+   - « LEQG.jar a été remplacé mais ne se lit pas encore (copie en cours ?) » : l'envoi n'est pas fini ; refais
+     `leqg diag` dans un instant (s'il reste illisible, renvoie le fichier) ;
+   - « LEQG.jar n'est plus dans plugins/ » : renvoie-le avant de redémarrer ;
+   - « ⚠ Version PLUS ANCIENNE de LEQG posée » : tu t'es trompé de fichier ; renvoie le bon.
+
+   Pas de panique si tu lances le redémarrage trop tôt : à zéro, LEQG vérifie le fichier. S'il est encore en train
+   d'arriver (ou abîmé, ou absent), le redémarrage est **repoussé de 15 secondes** (tu es prévenu), et au bout de
+   2 minutes sans fichier correct il est **annulé** : tout le monde continue de jouer, renvoie le fichier puis relance
+   `leqg redemarrer`. Le serveur ne redémarre donc jamais sans LEQG.
+
+   En jeu, quand tu te connectes, tu as le même rappel dans le chat tant que le redémarrage n'a pas eu lieu.
+4. Quand ça t'arrange : `leqg redemarrer 15m mise à jour` (ou 5 minutes, ou 1 heure…). À zéro, tout est sauvegardé,
+   ceux qui étaient aux mini-jeux rentrent en survie avec leurs affaires, tout le monde est déconnecté (« Le serveur
+   redémarre, reviens dans une minute ! ») et **Minestrator relance le serveur tout seul** : c'est alors la
+   nouvelle version qui démarre. Tes amis se reconnectent une minute plus tard.
+5. Vérifie : la console écrit `[LEQG] LEQG 2.x.y prêt (édition Survie)…`, et `leqg diag` finit par
+   **`Tout est en ordre ✔`** (la ligne « Nouvelle version de LEQG posée » a disparu).
+
+Les fichiers de réglages `plugins/LEQG/*.yml` que tu n'as pas modifiés se mettent à jour tout seuls au démarrage
+(une copie de l'ancienne version est gardée dans `plugins/LEQG/anciens/`) ; ceux que tu as modifiés ne sont jamais
+touchés : la console le signale au démarrage par un avertissement, et la nouvelle version t'attend dans
+`plugins/LEQG/modeles/` ([guide de l'admin](ADMIN.md), fichiers de configuration).
+
+> ⚠️ Cette façon de faire vaut **seulement pour `LEQG.jar`** (et `leqg-pack.txt`). Les autres plugins (Simple Voice
+> Chat, GravesX, Chunky, squaremap, SkinsRestorer) ne lisent pas tout au démarrage : pour eux, arrête d'abord le
+> serveur (façon d'avant, ci-dessous).
+
+### La façon d'avant (serveur arrêté)
+
+Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version plus ancienne** (voir juste après) :
+
+1. Télécharge le nouveau `leqg-server-pack.zip` (même lien qu'au § 4) et **décompresse-le sur ton PC**.
+2. **Arrête le serveur** (bouton **Arrêter**) et attends qu'il soit bien arrêté.
 3. Dans l'onglet **Fichiers**, dossier `plugins` : envoie le nouveau **`LEQG.jar`** à la place de l'ancien
    (remplace-le). Remplace aussi `leqg-pack.txt` à la racine (il sert à `leqg info`, pour voir la date du pack).
-4. **Démarre** le serveur. Les fichiers de réglages `plugins/LEQG/*.yml` que tu n'as pas modifiés se mettent à
-   jour tout seuls (une copie de l'ancienne version est gardée dans `plugins/LEQG/anciens/`) ; ceux que tu as
-   modifiés ne sont jamais touchés : la console le signale au démarrage par un avertissement, et la nouvelle version
-   t'attend dans `plugins/LEQG/modeles/` ([guide de l'admin](ADMIN.md), fichiers de configuration).
+4. **Démarre** le serveur (bouton **Démarrer**). Les fichiers de réglages se mettent à jour comme expliqué plus haut.
 
 > ⚠️ Ne redécompresse pas tout le zip sur le serveur pour une mise à jour : il remettrait `port=24454` dans le
 > fichier du vocal et `port: 8080` dans celui de la carte (`plugins/squaremap/config.yml`). Si ça arrive, refais le
@@ -560,29 +597,71 @@ Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
-### Passer de la 2.4.0 à la 2.4.1 (BedWars : le lit à découvert, trois cartes, jusqu'à 16 joueurs)
+### Passer de la 2.4.0 à la 2.4.1 (BedWars : le lit à découvert et trois cartes ; la mise à jour sans couper le jeu ; la modération et la maintenance)
 
-Fais seulement les étapes 1 à 4 ci-dessus : arrêter le serveur (et attendre l'arrêt complet), remplacer
-`plugins/LEQG.jar` et `leqg-pack.txt` (à la racine), **rien d'autre**, puis **Démarrer**. Pas de nouveau plugin, rien
-à installer chez tes amis. Ta survie n'est pas touchée.
+Pas de nouveau plugin, rien à installer chez tes amis : tout est dans le nouveau `LEQG.jar`. Ta survie (le monde, les
+inventaires, les coffres de l'Ender) n'est pas touchée.
 
-Au démarrage (étape 4), la console doit écrire, entre autres :
-- `[LEQG] minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
-  est gardée dans plugins/LEQG/anciens/minijeux-<date>.yml.` (les nouveaux réglages du BedWars : `carte`,
-  `grande-carte-a-partir-de`, `vote-de-la-carte`, et `joueurs-max: 16`) ;
+#### Installer la 2.4.1
+
+La 2.4.0 (et les versions d'avant) **ne lit pas tout son fichier au démarrage** : si tu remplaces son `LEQG.jar`
+pendant qu'elle tourne, elle va chercher des morceaux dans le nouveau fichier et se trompe. Pour cette fois, deux
+façons sûres :
+
+- **la façon d'avant** (étapes 1 à 4 ci-dessus) : arrêter le serveur (et attendre l'arrêt complet), remplacer
+  `plugins/LEQG.jar` et `leqg-pack.txt` (à la racine), **rien d'autre**, puis **Démarrer** ;
+- **ou, sans couper le jeu**, le dossier des mises à jour de Paper : serveur allumé, onglet **Fichiers**, dans
+  `plugins`, crée un dossier **`update`** (bouton « Nouveau dossier ») et envoie le nouveau `LEQG.jar` **dedans**
+  (`plugins/update/LEQG.jar`, exactement ce nom) ; ne touche pas à `plugins/LEQG.jar`. Remplace `leqg-pack.txt` à
+  la racine. Puis `leqg redemarrer 15m mise à jour` : au redémarrage, Paper met lui-même le nouveau fichier à la
+  place de l'ancien, avant de démarrer LEQG (et vide le dossier `update`). La 2.4.0 annonce encore « Arrêt du
+  serveur » : c'est normal, Minestrator le relance tout seul.
+
+**Tu as déjà remplacé `plugins/LEQG.jar` pendant qu'une 2.4.0 tournait ?** Pas de panique, rien n'est perdu :
+
+- laisse faire (ou lance) le redémarrage : `leqg redemarrer` marche encore (vérifié). Si une commande répond
+  « An unexpected error occurred » (ça peut arriver à `leqg diag`, `leqg info`, `leqg reload` ou au menu `/admin`
+  avec l'ancien plugin en marche), utilise simplement le bouton **Redémarrer** (ou **Arrêter** puis **Démarrer**) du
+  panneau ;
+- à l'arrêt, la console peut écrire **quelques lignes rouges** (`NoClassDefFoundError`, « Erreur au retour de … ») :
+  c'est l'ancienne version qui ne retrouve plus ses morceaux. Les mondes et `data.yml` sont quand même sauvegardés,
+  et un joueur qui était aux mini-jeux à ce moment-là **retrouve sa survie et toutes ses affaires à sa prochaine
+  connexion** (vérifié sur le banc).
+
+Au démarrage, la console doit écrire, entre autres :
+- `[LEQG] config.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; l'ancienne version
+  est gardée dans plugins/LEQG/anciens/config-<date>.yml.` (`redemarrage.fin: redemarrage`, voir plus bas) ;
+- `[LEQG] minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié) ; …` (les nouveaux
+  réglages du BedWars : `carte`, `grande-carte-a-partir-de`, `vote-de-la-carte`, et `joueurs-max: 16`) ;
+- `[LEQG] moderation.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.` (les réglages de la
+  maintenance, des sanctions et des écrans de déconnexion, nouveaux) ;
 - `[LEQG] LEQG 2.4.1 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux, loupgarou.`
 
-Si tu avais modifié `minijeux.yml`, il n'est pas touché : la console le dit par un avertissement, et la nouvelle
-version t'attend dans `plugins/LEQG/modeles/` ; recopie-y tes changements (ou garde le tien : sans les nouvelles
-lignes, le BedWars prend leurs valeurs par défaut, mais ton ancien `joueurs-max: 6` empêche la grande carte de se
-remplir : passe-le à 16). Les autres fichiers de réglages ne changent pas. Puis `leqg diag` doit finir par
-**`Tout est en ordre ✔`**.
+Les autres fichiers de réglages (`survie.yml`, `chat.yml`, `voix.yml`, `loupgarou.yml`) ne changent pas. Si tu avais
+modifié `config.yml` ou `minijeux.yml`, il n'est pas touché : la console le dit par un avertissement, et la nouvelle
+version t'attend dans `plugins/LEQG/modeles/` (ce qu'il faut y recopier : voir ci-dessous). Puis `leqg diag` doit
+avoir la ligne `✔ Maintenance : désactivée (tout le monde peut entrer)` et finir par **`Tout est en ordre ✔`**.
 
-Ce que tes amis voient : au BedWars, le lit est maintenant **au milieu de la base, à découvert** (à eux de l'entourer
-de blocs ; un clic droit sur le lit avec un bloc en main pose le bloc dessus) ; **trois cartes** (le QG, le Camping,
-et la grande carte du Festival pour 7 à 16 joueurs, par équipes de deux) ; pendant le compte à rebours, ils peuvent
-**voter pour la carte** dans le menu de la boussole (la rangée du haut). Détails : [guide du joueur](GUIDE-JOUEUR.md)
-(le BedWars) et [guide de l'admin](ADMIN.md) (§ 9, et `jeux.bedwars` dans les réglages).
+#### Le BedWars
+
+Au BedWars, le lit est maintenant **au milieu de la base, à découvert** (à tes amis de l'entourer de blocs ; un clic
+droit sur le lit avec un bloc en main pose le bloc dessus) ; **trois cartes** (le QG, le Camping, et la grande carte
+du Festival pour 7 à 16 joueurs, par équipes de deux) ; pendant le compte à rebours, chacun peut **voter pour la
+carte** dans le menu de la boussole (la rangée du haut). Si tu avais modifié `minijeux.yml` : sans les nouvelles
+lignes, le BedWars prend leurs valeurs par défaut, mais ton ancien `joueurs-max: 6` empêche la grande carte de se
+remplir : passe-le à 16. Détails : [guide du joueur](GUIDE-JOUEUR.md) (le BedWars) et [guide de l'admin](ADMIN.md)
+(§ 9, et `jeux.bedwars` dans les réglages).
+
+#### La mise à jour sans couper le jeu
+
+- À partir de la 2.4.1, **remplace `LEQG.jar` serveur allumé**, puis `leqg redemarrer 15m mise à jour` (la façon
+  simple, en haut de ce § 14) ; `leqg diag` (et un message à ta connexion) te dit qu'une nouvelle version attend le
+  redémarrage.
+- **Le compte à rebours dit « Redémarrage »** : Minestrator relance tout seul un serveur arrêté par LEQG, donc
+  `config.yml` passe à `redemarrage.fin: redemarrage` (les joueurs lisent « Redémarrage du serveur dans … » puis
+  « Le serveur redémarre, reviens dans une minute ! »). Si tu avais modifié `config.yml`, change toi-même `fin: arret`
+  en `fin: redemarrage` dans la section `redemarrage`, puis `leqg reload`. Pour un vrai arrêt : bouton **Arrêter** du
+  panneau.
 
 ### Passer de la 2.3.1 à la 2.4.0 (le Loup-Garou en temps réel, joué dans votre survie)
 

@@ -1,6 +1,7 @@
 package fr.leqg.core.admin;
 
 import fr.leqg.LeqgPlugin;
+import fr.leqg.core.JarEnMemoire;
 import fr.leqg.core.Msg;
 import fr.leqg.core.TextUtil;
 import net.kyori.adventure.bossbar.BossBar;
@@ -20,6 +21,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,10 +33,11 @@ import java.util.logging.Level;
  * monde (chat, barre en haut de l'écran, titre des 10 dernières secondes, petit son, console), puis sauvegarde de
  * LEQG, départ des joueurs avec un message en français, sauvegarde du monde et arrêt du serveur.
  *
- * <p>Le serveur ne peut pas se relancer lui-même : c'est l'hébergeur qui le démarre. Minestrator ne relance pas un
- * serveur arrêté (bouton « Démarrer » du panneau) : par défaut ({@code redemarrage.fin: arret}) les annonces parlent
- * donc d'un <b>arrêt</b> ; avec {@code fin: redemarrage} (hébergeur qui relance tout seul, Docker « restart:
- * unless-stopped »), d'un redémarrage. La commande /restart de Spigot (spigot.yml, restart-script) n'est pas utilisée :
+ * <p>Le serveur ne peut pas se relancer lui-même : c'est l'hébergeur qui le démarre. Minestrator relance tout seul un
+ * serveur que le plugin arrête (il croit à un plantage ; un vrai arrêt passe par le bouton « Arrêter » du panneau) :
+ * par défaut ({@code redemarrage.fin: redemarrage}) les annonces parlent donc d'un <b>redémarrage</b> ; avec
+ * {@code fin: arret} (hébergeur qui ne relance pas tout seul), d'un arrêt. C'est aussi comme ça qu'une nouvelle
+ * version de LEQG posée serveur allumé ({@link fr.leqg.core.JarEnMemoire}) se met en place. La commande /restart de Spigot (spigot.yml, restart-script) n'est pas utilisée :
  * sans script de démarrage sur le serveur, elle ne fait que l'arrêter, et sur un hébergeur à panneau c'est le
  * panneau qui démarre le serveur.</p>
  *
@@ -85,6 +88,8 @@ public final class RestartCountdown implements Listener {
     private String requestedBy = "";
     /** Annonces restantes (temps restant, de la plus lointaine à la plus proche). */
     private final List<Long> pending = new ArrayList<>();
+    /** Secondes déjà ajoutées à la fin parce que LEQG.jar ne se lisait pas (copie en cours ?). */
+    private long postponedSeconds;
     /** La fin a commencé (joueurs expulsés, arrêt dans un instant) : plus personne n'entre. */
     private volatile boolean finishing;
 
@@ -110,7 +115,7 @@ public final class RestartCountdown implements Listener {
         return requestedBy;
     }
 
-    /** Ce que fera la fin du compte à rebours, d'après config.yml (« arret » par défaut). */
+    /** Ce que fera la fin du compte à rebours, d'après config.yml (« redemarrage » par défaut). */
     public End end() {
         return endOf(section());
     }
@@ -118,12 +123,12 @@ public final class RestartCountdown implements Listener {
     static End endOf(@Nullable ConfigurationSection cfg) {
         Object v = cfg == null ? null : cfg.get("fin");
         if (v instanceof String s) {
-            String t = s.strip().toLowerCase(Locale.ROOT).replace("é", "e");
-            if (t.equals("redemarrage") || t.equals("redemarrer") || t.equals("relance")) {
-                return End.REDEMARRAGE;
+            String t = s.strip().toLowerCase(Locale.ROOT).replace("é", "e").replace("ê", "e");
+            if (t.equals("arret") || t.equals("arreter") || t.equals("stop")) {
+                return End.ARRET;
             }
         }
-        return End.ARRET;
+        return End.REDEMARRAGE; // valeur absente ou inconnue : comme le fichier livré
     }
 
     /**
@@ -139,6 +144,7 @@ public final class RestartCountdown implements Listener {
         reason = reasonText == null ? "" : reasonText.strip();
         requestedBy = by == null ? "" : by;
         lastShown = -1;
+        postponedSeconds = 0;
         pending.clear();
         pending.addAll(RestartTime.schedule(totalSeconds, steps()));
 
@@ -151,8 +157,11 @@ public final class RestartCountdown implements Listener {
                 + " du serveur dans " + RestartTime.format(totalSeconds) + (reason.isEmpty() ? "" : " (raison : " + reason + ")")
                 + (previous >= 0 ? " — remplace le précédent (il restait " + RestartTime.format(previous) + ")" : "") + ".");
         if (end == End.ARRET) {
-            plugin.getLogger().info("À la fin, le serveur s'arrêtera : relance-le ensuite avec le bouton « Démarrer » du"
-                    + " panneau (Minestrator ne le relance pas tout seul).");
+            plugin.getLogger().info("À la fin, le serveur s'arrêtera (redemarrage.fin: arret). Si ton hébergeur ne le"
+                    + " relance pas tout seul : bouton « Démarrer » du panneau.");
+        } else {
+            plugin.getLogger().info("À la fin, le serveur s'arrêtera et Minestrator le relancera tout seul (une nouvelle"
+                    + " version de LEQG posée d'ici là sera alors active).");
         }
         announce(previous >= 0 ? text("changement", DEF_CHANGEMENT) : text("annonce", DEF_ANNONCE), totalSeconds);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
@@ -198,7 +207,9 @@ public final class RestartCountdown implements Listener {
     private void tick() {
         long rem = remainingSeconds();
         if (rem <= 0) {
-            finish();
+            if (jarReady()) {
+                finish();
+            }
             return;
         }
         if (rem == lastShown) {
@@ -258,6 +269,70 @@ public final class RestartCountdown implements Listener {
                 : Component.text(" Raison : ", NamedTextColor.GRAY).append(Component.text(reason, NamedTextColor.WHITE));
     }
 
+    /** Ce que fait la fin du compte à rebours selon l'état de LEQG.jar. */
+    enum JarCheck { FINIR, REPOUSSER, ANNULER }
+
+    /** Attente ajoutée à chaque fois que LEQG.jar ne se lit pas, et attente totale avant d'abandonner. */
+    static final long POSTPONE_SECONDS = 15;
+    static final long POSTPONE_MAX_SECONDS = 120;
+
+    /**
+     * Logique pure (testée) : LEQG.jar sain → on finit ; sinon on repousse de {@link #POSTPONE_SECONDS} (une copie en
+     * cours se termine), jusqu'à {@link #POSTPONE_MAX_SECONDS} en tout, puis on annule (redémarrer avec un LEQG.jar
+     * absent ou abîmé, ce serait un serveur sans LEQG : plus de mini-jeux, de chat de proximité ni de radio).
+     */
+    static JarCheck decideJar(@Nullable String problem, long alreadyPostponed) {
+        if (problem == null) {
+            return JarCheck.FINIR;
+        }
+        return alreadyPostponed + POSTPONE_SECONDS <= POSTPONE_MAX_SECONDS ? JarCheck.REPOUSSER : JarCheck.ANNULER;
+    }
+
+    /** Vérifie LEQG.jar (et plugins/update/LEQG.jar) juste avant la fin ; false si la fin est repoussée ou annulée. */
+    private boolean jarReady() {
+        String problem;
+        try {
+            File jar = plugin.jarFile();
+            File updateDir = Bukkit.getUpdateFolderFile();
+            File update = updateDir == null ? null : new File(updateDir, jar.getName());
+            problem = JarEnMemoire.problemeAvantRedemarrage(JarEnMemoire.surDisque(jar),
+                    update == null ? null : JarEnMemoire.surDisque(update));
+        } catch (Throwable t) {
+            problem = null; // on ne bloque jamais un redémarrage sur une vérification qui plante
+        }
+        JarCheck c = decideJar(problem, postponedSeconds);
+        if (c == JarCheck.FINIR) {
+            return true;
+        }
+        End end = end();
+        if (c == JarCheck.REPOUSSER) {
+            postponedSeconds += POSTPONE_SECONDS;
+            endMillis = System.currentTimeMillis() + POSTPONE_SECONDS * 1000;
+            totalSeconds = Math.max(totalSeconds, POSTPONE_SECONDS);
+            lastShown = -1;
+            String t = "⚠ " + problem + " : " + end.word().toLowerCase(Locale.ROOT) + " repoussé de "
+                    + RestartTime.format(POSTPONE_SECONDS) + " (sinon LEQG ne démarrerait pas). Attends la fin de la"
+                    + " copie, ou repose le fichier.";
+            plugin.getLogger().warning(t);
+            toAdmins("<gold><t>", t);
+            return false;
+        }
+        String t = "⚠ " + end.word() + " annulé : " + problem + " depuis " + RestartTime.format(postponedSeconds)
+                + ". Repose LEQG.jar (vérifie-le avec leqg diag), puis relance leqg redemarrer.";
+        plugin.getLogger().warning(t);
+        cancel("LEQG (LEQG.jar absent ou illisible)");
+        toAdmins("<red><t>", t);
+        return false;
+    }
+
+    private void toAdmins(String template, String t) {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.hasPermission("leqg.admin")) {
+                plugin.msg().send(p, template, Msg.p("t", t));
+            }
+        }
+    }
+
     /**
      * Fin : sauvegarde de LEQG, départ de tous les joueurs (message en français), puis, une seconde plus tard (le
      * temps que Paper enregistre leurs départs), sauvegarde du monde et arrêt du serveur.
@@ -302,11 +377,11 @@ public final class RestartCountdown implements Listener {
             }
             plugin.getLogger().info("Monde sauvegardé.");
             if (end == End.ARRET) {
-                plugin.getLogger().warning("Le serveur s'arrête. Pour le relancer : bouton « Démarrer » du panneau"
-                        + " (Minestrator ne le relance pas tout seul).");
+                plugin.getLogger().warning("Le serveur s'arrête (redemarrage.fin: arret dans config.yml). S'il ne"
+                        + " repart pas tout seul : bouton « Démarrer » du panneau.");
             } else {
-                plugin.getLogger().info("Le serveur s'arrête ; ton hébergeur doit le relancer tout seul"
-                        + " (redemarrage.fin: redemarrage dans config.yml).");
+                plugin.getLogger().info("Le serveur s'arrête pour redémarrer : Minestrator le relance tout seul dans"
+                        + " un instant (pour un vrai arrêt : bouton « Arrêter » du panneau).");
             }
             Bukkit.shutdown();
         }, 20L);

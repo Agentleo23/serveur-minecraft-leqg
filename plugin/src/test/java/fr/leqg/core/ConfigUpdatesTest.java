@@ -493,6 +493,43 @@ class ConfigUpdatesTest {
                 && now.contains("vote-de-la-carte: true") && now.contains("joueurs-max: 16"));
     }
 
+    @Test
+    void miseAJourDepuisLa240_configJamaisModifieEstRemplace() throws Exception {
+        // la 2.4.1 : redemarrage.fin passe de « arret » à « redemarrage » (Minestrator relance tout seul un serveur
+        // arrêté par le plugin) ; config.yml n'avait pas changé de la 2.1.0 à la 2.4.0
+        assertUpdatedFrom("2.4.0", List.of("config.yml"));
+        String old = new String(published("2.4.0", "config.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("config.yml"), StandardCharsets.UTF_8);
+        assertTrue(old.contains("\n  fin: arret\n"), "la 2.4.0 : fin: arret");
+        assertTrue(now.contains("\n  fin: redemarrage\n"), "la 2.4.1 : fin: redemarrage");
+        assertTrue(now.contains("bouton\n  #                 « Arrêter » du panneau") || now.contains("« Arrêter »"),
+                "le commentaire dit comment faire un vrai arrêt");
+    }
+
+    @Test
+    void config240ModifieParLAdminNestJamaisRemplace() throws Exception {
+        // l'admin a changé son config.yml de la 2.4.0 (ici : la distance du chat... ou n'importe quoi) : jamais touché
+        String f = "config.yml";
+        byte[] old = published("2.4.0", f);
+        byte[] mine = new String(old, StandardCharsets.UTF_8).replace("fin: arret", "fin: arret  # je garde l'arrêt")
+                .getBytes(StandardCharsets.UTF_8);
+        byte[] jar = shipped(f);
+        for (boolean withRecord : new boolean[]{true, false}) {
+            Path sub = Files.createDirectories(dir.resolve("config-240-modifie" + (withRecord ? "-suivi" : "-sans-suivi")));
+            Files.write(sub.resolve(f), mine);
+            if (withRecord) {
+                Files.writeString(sub.resolve(ConfigUpdates.RECORD_FILE),
+                        ConfigUpdates.formatRecord(Map.of(f, ConfigUpdates.sha256(old))), StandardCharsets.UTF_8);
+            }
+            ConfigUpdates u = new ConfigUpdates(sub.toFile(), logger, "plugins/LEQG", PublishedConfigs.HASHES,
+                    () -> LocalDateTime.of(2026, 12, 1, 10, 0, 0));
+            ConfigUpdates.Result r = u.check(f, mine, jar, true);
+            assertFalse(r.state() == ConfigUpdates.State.UPDATED, withRecord ? "avec suivi" : "sans suivi");
+            assertArrayEquals(mine, Files.readAllBytes(sub.resolve(f)), "le fichier de l'admin reste tel quel");
+            assertFalse(Files.exists(sub.resolve("anciens").resolve("config-20261201-100000.yml")));
+        }
+    }
+
     /** Chaque fichier de {@code files} livré par la version publiée {@code version}, jamais modifié, est remplacé. */
     private void assertUpdatedFrom(String version, List<String> files) throws Exception {
         for (String f : files) {

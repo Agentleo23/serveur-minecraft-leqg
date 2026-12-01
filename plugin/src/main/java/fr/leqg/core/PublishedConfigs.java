@@ -35,7 +35,10 @@ final class PublishedConfigs {
                     "474648be07aa7a3843204ea68852cee3facf98af1ed0c11e7ed9a3487938f0ed", // 30462ac
                     // 2.0.0 et 2.0.1 (la 2.1.0 ajoute le pack de ressources du talkie-walkie en 3D
                     // et la section « redemarrage » du redémarrage programmé)
-                    "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d" // aef9b1f (2.0.0), 4112350 (2.0.1)
+                    "3c2f686a2ac71d8dc1c19edd1ae55124aec5cb14e8a805083918ea7c6102c76d", // aef9b1f (2.0.0), 4112350 (2.0.1)
+                    // 2.1.0 à 2.4.0 : redemarrage.fin: arret (la 2.4.1 passe à « redemarrage » : Minestrator relance tout
+                    // seul un serveur arrêté par le plugin)
+                    "6f4278d8d0c9f2096f82fc3d9f2c7ec419a07b9438c16f2b2a3d74d39b083554" // 309d2e9 (2.1.0) ... ac45ea8 (2.4.0)
             )),
             // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
             Map.entry("survie.yml", Set.of(

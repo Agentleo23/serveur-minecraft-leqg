@@ -5,6 +5,7 @@ import fr.leqg.core.ActionBars;
 import fr.leqg.core.ConfigFiles;
 import fr.leqg.core.Debug;
 import fr.leqg.core.GameState;
+import fr.leqg.core.JarEnMemoire;
 import fr.leqg.core.Module;
 import fr.leqg.core.Msg;
 import fr.leqg.core.MuteService;
@@ -90,6 +91,18 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         instance = this;
+        // d'abord : tout le jar en mémoire, pour qu'on puisse le remplacer serveur allumé (mise à jour à chaud)
+        try {
+            JarEnMemoire.Bilan jar = JarEnMemoire.charger(getFile(), getClassLoader());
+            if (jar.problemes().isEmpty()) {
+                getLogger().info(jar.ligne());
+            } else {
+                getLogger().warning(jar.ligne());
+            }
+        } catch (Throwable t) {
+            getLogger().log(Level.WARNING, "Lecture complète de LEQG.jar au démarrage impossible : ne le remplace"
+                    + " qu'une fois le serveur arrêté", t);
+        }
         this.debug = new Debug(this);
         this.configFiles = new ConfigFiles(this);
         reloadConfig();
@@ -348,6 +361,17 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
                     + " LEQG sont arrêtés et rien n'est sauvegardé. Voir <white>/leqg diag</white> et la console.");
         }
         state.touchPlayer(p.getUniqueId(), p.getName());
+        if (p.hasPermission("leqg.admin")) {
+            // une nouvelle version de LEQG posée qui attend le redémarrage : l'admin le voit en arrivant
+            Bukkit.getScheduler().runTaskLater(this, () -> {
+                if (!p.isOnline()) {
+                    return;
+                }
+                for (String ligne : lignesNouveauJar()) {
+                    msg.send(p, "<aqua>ℹ <white><t>", Msg.p("t", ligne));
+                }
+            }, 60L);
+        }
     }
 
     @EventHandler
@@ -398,6 +422,32 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     public List<Module> modules() {
         return Collections.unmodifiableList(modules);
+    }
+
+    /** Le fichier LEQG.jar d'où ce plugin a été chargé (il a pu être remplacé depuis par une nouvelle version). */
+    public File jarFile() {
+        return getFile();
+    }
+
+    /**
+     * Ce que {@code leqg diag} et l'admin qui arrive doivent savoir d'un LEQG.jar posé serveur allumé (dans plugins/ ou
+     * dans plugins/update/) : nouvelle version, plus ancienne, illisible, absent. Liste vide s'il n'y a rien.
+     */
+    public List<String> lignesNouveauJar() {
+        List<String> l = new ArrayList<>();
+        String v = getPluginMeta().getVersion();
+        String ici = JarEnMemoire.ligneDiag(JarEnMemoire.surDisque(getFile()), v);
+        if (ici != null) {
+            l.add(ici);
+        }
+        File dossier = getServer().getUpdateFolderFile();
+        if (dossier != null) {
+            String up = JarEnMemoire.ligneDiagUpdate(JarEnMemoire.surDisque(new File(dossier, getFile().getName())), v);
+            if (up != null) {
+                l.add(up);
+            }
+        }
+        return l;
     }
 
     /** La version du serveur (MOTD, bas de la liste des joueurs). */

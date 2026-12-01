@@ -122,7 +122,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
 | `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml` et `loupgarou.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » ; si un fichier a une erreur (syntaxe YAML, fichier illisible), la réponse le dit tout de suite : « Configuration rechargée, mais un fichier a un problème : » suivi du fichier, de la ligne fautive et de ce qui est utilisé à la place (les valeurs par défaut). Une partie de mini-jeu déjà commencée garde les réglages de son lancement ; les nouveaux valent pour les parties suivantes. |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
-| `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et arrêt du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
+| `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et redémarrage du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
 | `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste` ou `leqg menu Pseudo` ouvrent directement une partie. |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
@@ -162,29 +162,43 @@ Pour une mise à jour ou un redémarrage, préviens tout le monde avec un compte
 | `leqg redemarrer 10m mise à jour` | Compte à rebours de 10 minutes, avec la raison « mise à jour » (facultative). |
 | `leqg redemarrer 30s` · `leqg redemarrer 1h` · `leqg redemarrer 1h30` · `leqg redemarrer 2m30` | 30 secondes · 1 heure · 1 h 30 · 2 min 30 s. Un nombre seul compte en minutes (`leqg redemarrer 10` = 10 minutes). 24 heures au plus. |
 | `leqg redemarrer` | Où en est le compte à rebours (temps restant, qui l'a lancé, raison). |
-| `leqg redemarrer annuler` | L'annule ; tout le monde lit « ✔ Arrêt du serveur annulé : on continue de jouer ! ». |
+| `leqg redemarrer annuler` | L'annule ; tout le monde lit « ✔ Redémarrage du serveur annulé : on continue de jouer ! ». |
 
-- **Ce que voient les joueurs** : un message dans le chat au départ (« ⚠ Arrêt du serveur dans 10 minutes. Raison :
+- **Ce que voient les joueurs** : un message dans le chat au départ (« ⚠ Redémarrage du serveur dans 10 minutes. Raison :
   mise à jour »), puis à 15, 10, 5, 2 et 1 minutes, 30 et 10 secondes, et 5, 4, 3, 2, 1 (seulement les moments
   plus courts que la durée choisie), avec un petit son. Une barre en haut de l'écran montre le temps qui reste
-  (« Arrêt du serveur dans 4:32 »), et les 10 dernières secondes s'affichent en grand au milieu de l'écran. Un joueur
+  (« Redémarrage du serveur dans 4:32 »), et les 10 dernières secondes s'affichent en grand au milieu de l'écran. Un joueur
   qui arrive pendant le compte à rebours voit la barre et le temps restant. Chaque annonce s'écrit aussi dans la
   console.
 - **Deux fois de suite** : un nouveau `leqg redemarrer …` remplace le compte à rebours en cours (« ⚠ Changement :
-  Arrêt du serveur dans 2 minutes. ») ; la réponse te dit combien il restait à l'ancien.
-- **À zéro** : LEQG sauvegarde ses données (`data.yml`), chaque joueur est déconnecté avec « Le serveur s'arrête pour
-  un moment. Tu pourras revenir dès que l'admin l'aura relancé. À bientôt ! », le monde est sauvegardé, puis le
-  serveur **s'arrête**.
-- **Sur Minestrator, relance-le toi-même** avec le bouton **Démarrer** du panneau (environ une minute) : Minestrator
-  ne relance pas tout seul un serveur qui s'est arrêté (ses « tâches planifiées » ne tournent que quand le serveur
-  est allumé), et la commande `restart` de Spigot, sans script de démarrage sur le serveur, ne fait que l'arrêter.
-  C'est pour ça que les annonces disent honnêtement **« Arrêt »** et pas « Redémarrage ». La console le rappelle :
-  « Pour le relancer : bouton « Démarrer » du panneau ».
-- **Si ton hébergeur relance le serveur tout seul** (par exemple Docker avec `restart: unless-stopped`, comme dans
-  `server/docker-compose.yml`), mets `fin: redemarrage` dans la section `redemarrage` de `config.yml`
-  (§ 5), puis `leqg reload` : les annonces disent alors « Redémarrage du serveur dans … » et les joueurs partent avec
-  « Le serveur redémarre, reviens dans une minute ! ». Pour savoir si c'est ton cas, essaie une fois
-  `leqg redemarrer 10s` quand personne ne joue : si le serveur revient sans que tu touches à rien, c'est oui.
+  Redémarrage du serveur dans 2 minutes. ») ; la réponse te dit combien il restait à l'ancien.
+- **À zéro** : LEQG sauvegarde ses données (`data.yml`), ceux qui sont aux mini-jeux rentrent en survie avec leurs
+  affaires, chaque joueur est déconnecté avec « Le serveur redémarre, reviens dans une minute ! », le monde est
+  sauvegardé, puis le serveur s'arrête.
+- **Sur Minestrator, il repart tout seul** : Minestrator relance un serveur que le plugin a arrêté (il croit à un
+  plantage), en une minute environ, sans que tu touches à rien. C'est pour ça que les annonces disent
+  « Redémarrage » (`fin: redemarrage` dans la section `redemarrage` de `config.yml`, la valeur par défaut depuis la
+  2.4.1). La console le rappelle : « Le serveur s'arrête pour redémarrer : Minestrator le relance tout seul dans un
+  instant ». Pour **vraiment** arrêter le serveur (maintenance, fin de l'abonnement), c'est le bouton **Arrêter** du
+  panneau, pas `leqg redemarrer`.
+- **Si ton hébergeur ne relance pas le serveur tout seul** (par exemple Docker sans `restart: unless-stopped`), mets
+  `fin: arret` dans la section `redemarrage` de `config.yml` (§ 5), puis `leqg reload` : les annonces disent alors
+  « Arrêt du serveur dans … », les joueurs partent avec « Le serveur s'arrête pour un moment… » et tu relances le
+  serveur toi-même. Pour savoir si c'est ton cas, essaie une fois `leqg redemarrer 10s` quand personne ne joue : si
+  le serveur revient sans que tu touches à rien, garde `redemarrage`.
+- **Mettre LEQG à jour sans couper le jeu** (depuis la 2.4.1) : remplace `plugins/LEQG.jar` (et `leqg-pack.txt`)
+  **serveur allumé**, puis `leqg redemarrer 15m mise à jour` : la nouvelle version démarre au redémarrage. Ça marche
+  parce que LEQG lit tout son fichier en mémoire au démarrage (la console l'écrit : « LEQG en mémoire : … classes et
+  … fichiers lus en … ms : LEQG.jar peut être remplacé serveur allumé ») ; il ne relit plus jamais le jar ensuite,
+  ni pour `leqg reload`, ni à l'arrêt. Tant que le redémarrage n'a pas eu lieu, `leqg diag` affiche
+  « ℹ Nouvelle version de LEQG posée (x.y.z) : elle sera active au prochain redémarrage » (et tu le lis aussi en
+  te connectant, si tu es op) ; « ne se lit pas encore (copie en cours ?) » veut dire que l'envoi n'est pas fini (ou que le fichier est abîmé :
+  chaque fichier du jar est vérifié), « Version PLUS ANCIENNE » que tu t'es trompé de fichier ; un jar posé dans
+  `plugins/update/` est signalé aussi. À la fin du compte à rebours, si `LEQG.jar` est absent ou illisible, le
+  redémarrage est repoussé de 15 secondes (admins et console prévenus), puis annulé au bout de 2 minutes : le serveur
+  ne redémarre jamais sans LEQG.
+  **Seulement pour `LEQG.jar`** : les autres plugins se remplacent serveur arrêté. Pour passer d'une 2.4.0 (ou plus
+  ancienne) à la 2.4.1, voir le guide d'installation, § 14 (dossier `plugins/update/` de Paper, ou serveur arrêté).
 - Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**.
 
 ### Le menu admin (`/admin`)
@@ -220,7 +234,7 @@ Sur toi-même, se téléporter, expulser, bannir, muter et écouter répondent �
 n'est pas dans le menu, exprès : c'est dans la console (`op` / `deop`).
 
 **Serveur** : l'**état du serveur** (TPS, mémoire, joueurs, depuis quand il est allumé, versions ; un clic
-l'actualise), le **compte à rebours** (Arrêt dans 1, 5, 10 ou 15 minutes, Annuler ; pour une autre durée ou une
+l'actualise), le **compte à rebours** (Redémarrage dans 1, 5, 10 ou 15 minutes, Annuler ; pour une autre durée ou une
 raison : `leqg redemarrer`), **Sauvegarder maintenant** (le monde avec `save-all`, et l'état de LEQG),
 **Diagnostic** (lance `leqg diag` ; le menu se ferme pour que tu lises le bilan dans le chat) et **Recharger LEQG**
 (`leqg reload`).
@@ -327,7 +341,7 @@ commencent par `#`).
 
 | Fichier | Contenu |
 |---|---|
-| `config.yml` | Préfixe des messages, sauvegarde automatique, au revoir à l'arrêt du serveur, pack de ressources LEQG (talkie-walkie en 3D), redémarrage programmé (section `redemarrage` : `fin: arret` ou `redemarrage`, moments des annonces, son, textes ; § 3), lien du guide joueur, Discord. |
+| `config.yml` | Préfixe des messages, sauvegarde automatique, au revoir à l'arrêt du serveur, pack de ressources LEQG (talkie-walkie en 3D), redémarrage programmé (section `redemarrage` : `fin: redemarrage` (défaut) ou `arret`, moments des annonces, son, textes ; § 3), lien du guide joueur, Discord. |
 | `survie.yml` | Le tableau à droite, l'en-tête et le pied de la liste des joueurs (touche Tab), l'accueil et le sommeil. |
 | `chat.yml` | Chat de proximité, préfixe global, filtre d'insultes, message de transparence, indicateur d'écoute, messages d'arrivée et de départ. |
 | `voix.yml` | Talkie-walkie (recette, fréquences, effet radio), écoute admin, mute vocal, rappel aux joueurs sans le mod. |

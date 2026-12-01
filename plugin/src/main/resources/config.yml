@@ -37,11 +37,13 @@ pack-de-ressources:
 # Exemples : « leqg redemarrer 10m mise à jour », « leqg redemarrer 30s », « leqg redemarrer annuler ».
 redemarrage:
   # Ce qui se passe à la fin du compte à rebours (après la sauvegarde et le départ des joueurs) :
-  #   arret       : le serveur s'arrête. Le bon choix sur Minestrator, qui ne relance pas tout seul un serveur
-  #                 arrêté : relance-le avec le bouton « Démarrer » du panneau. Les annonces disent « Arrêt ».
-  #   redemarrage : le serveur s'arrête et ton hébergeur le relance tout seul (Docker avec
-  #                 « restart: unless-stopped »). Les annonces disent « Redémarrage ».
-  fin: arret
+  #   redemarrage : le serveur s'arrête et ton hébergeur le relance tout seul. Le bon choix sur Minestrator, qui
+  #                 relance tout seul un serveur arrêté par le plugin (pour un vrai arrêt, sans relance : bouton
+  #                 « Arrêter » du panneau). Les annonces disent « Redémarrage ». Une nouvelle version de LEQG
+  #                 posée dans plugins/ pendant le compte à rebours est active au redémarrage.
+  #   arret       : pour un hébergeur qui ne relance PAS tout seul (relance-le avec le bouton « Démarrer » du
+  #                 panneau). Les annonces disent « Arrêt ».
+  fin: redemarrage
   # Moments des annonces, en temps restant : 15m = 15 minutes, 30s = 30 secondes. Seuls ceux qui tombent
   # avant la fin sont annoncés (en plus de l'annonce du départ). Les 10 dernières secondes s'affichent aussi
   # en grand au milieu de l'écran, et une barre en haut de l'écran montre le temps qui reste.
