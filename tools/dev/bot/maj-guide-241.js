@@ -142,7 +142,10 @@ const FICHIERS = ['config.yml', 'minijeux.yml', 'survie.yml', 'chat.yml', 'voix.
     check(anc.some((f) => /^config-.*\.yml$/.test(f)) && anc.some((f) => /^minijeux-.*\.yml$/.test(f)), 'après : anciens/ garde config et minijeux', anc.join(','));
     const diag = rcon('leqg diag');
     check(/✔ Maintenance : désactivée \(tout le monde peut entrer\)/.test(diag), 'leqg diag : « ✔ Maintenance : désactivée (tout le monde peut entrer) »');
-    check(/Tout est en ordre ✔/.test(diag), 'leqg diag : « Tout est en ordre ✔ »', diag.split('\n').filter((l) => /⚠|✘/.test(l)).join(' / ').slice(0, 600));
+    // (MiniJeuxTest, le plugin des relevés du banc, ajoute un seul ⚠ « Crochets de test » : il n'existe pas en vrai)
+    const alertes = diag.split('\n').filter((l) => /⚠|✘/.test(l) && !/Crochets de test des passages/.test(l));
+    check(/Tout est en ordre ✔/.test(diag) || (alertes.length === 0 && /Crochets de test des passages/.test(diag)),
+      'leqg diag : « Tout est en ordre ✔ » (hors le ⚠ du plugin de test du banc)', alertes.join(' / ').slice(0, 600));
     check(/2\.4\.1/.test(rcon('leqg info')), 'leqg info : 2.4.1');
 
     // ── la survie de chacun ──

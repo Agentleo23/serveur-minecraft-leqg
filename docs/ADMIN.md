@@ -183,7 +183,11 @@ de marcher comme avant). En jeu, sans rien après, un **menu** s'ouvre : d'abord
   est écrite sur le disque (`etat-maintenance.yml`) avant que quiconque parte. Si sa fin tombe pendant que le
   serveur est éteint, elle est levée au démarrage (« La maintenance devait finir pendant que le serveur était
   arrêté : elle est levée »). Indéterminée : jusqu'à `maintenance off`.
-- `leqg maintenance off`, `etat`, `autoriser Bob`, `retirer Bob`, `aide` : comme `maintenance …`.
+- `leqg maintenance off`, `etat`, `autoriser Bob`, `retirer Bob`, `aide` : comme `maintenance …`. Dans l'autre sens,
+  `maintenance 1h redemarrer …` (ou `arreter`, `rester` juste après la durée) fait la même chose que
+  `leqg maintenance 1h redemarrer …` : le mot n'est pas pris pour la raison.
+- Si tu choisis « rester allumé » pendant un compte à rebours qui devait finir en maintenance, ce compte à rebours
+  est retiré sans annonce « annulée » : les joueurs lisent seulement que le serveur passe en maintenance.
 
 - **Quand tu l'actives** : tout le monde lit « ⚒ Le serveur passe en maintenance dans 10 secondes » (avec la durée et
   la raison) et un compte à rebours s'affiche (barre rouge en haut, titre au milieu). À zéro, les joueurs qui ne

@@ -156,6 +156,7 @@ final class CommandesModeration {
                     if (!mt.desactiver(Moderation.nom(s))) { // (l'annonce de la fin arrive aussi dans la console)
                         plugin.msg().send(s, "<gray>Le serveur n'est pas en maintenance.");
                     }
+                    rappelCompteARebours(s);
                 }
                 case "autoriser", "ajouter" -> {
                     if (args.length < 2) {
@@ -206,6 +207,23 @@ final class CommandesModeration {
                     + "</green> <gray>(<d>). Seuls les ops<a> entrent ; <white>/maintenance off</white> pour rouvrir.",
                     Msg.p("d", mt.descriptionCourte()), Msg.p("a", mt.autorises().isEmpty() ? ""
                             : " et " + TextUtil.count(mt.autorises().size(), "joueur autorisé", "joueurs autorisés")));
+        }
+
+        /**
+         * Après {@code maintenance off} : un compte à rebours en cours remettra la maintenance à sa fin
+         * ({@code leqg maintenance … redemarrer}, {@code leqg redemarrer … maintenance}) ; l'admin le sait.
+         */
+        private void rappelCompteARebours(CommandSender s) {
+            try {
+                var c = plugin.countdown();
+                if (c != null && c.isActive() && c.plan().avecMaintenance()) {
+                    plugin.msg().send(s, "<gold>⚠ Un compte à rebours est encore en cours : <white><etat></white>.</gold>"
+                                    + " <gray>À sa fin, la maintenance reviendra. Pour l'éviter : <white>leqg redemarrer"
+                                    + " annuler</white>.", Msg.p("etat", c.describe()));
+                }
+            } catch (Throwable ignored) {
+                // (rien d'important : un simple rappel)
+            }
         }
 
         /**

@@ -930,6 +930,8 @@ S.R3 = async () => {
   r = rcon('leqg reload');
   check(/rechargée/i.test(r), 'R3 leqg reload pendant le compte à rebours', r.slice(0, 200));
   check(/maintenance et arrêt du serveur/i.test(rcon('leqg redemarrer etat')), 'R3 après reload : le compte à rebours continue');
+  r = rcon('maintenance off');
+  check(/compte à rebours est encore en cours/.test(r), 'R3 « maintenance off » rappelle le compte à rebours qui remettra la maintenance', r);
   r = rcon('leqg redemarrer annuler');
   await sleep(1500);
   check(!/Compte à rebours en cours/.test(rcon('leqg redemarrer etat')), 'R3 annulé');
