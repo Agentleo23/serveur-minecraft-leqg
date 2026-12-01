@@ -89,8 +89,11 @@ class MondesEtReglagesTest {
         assertEquals(ReglagesBedWars.defaut(), b, "le fichier livré égale les valeurs du code");
         assertTrue(b.visible());
         assertEquals(2, b.joueursMin());
-        assertEquals(6, b.joueursMax());
+        assertEquals(16, b.joueursMax(), "la grande carte : jusqu'à 16 joueurs");
         assertEquals(1, b.joueursParEquipe());
+        assertNull(b.carte(), "carte automatique");
+        assertEquals(7, b.grandeDes());
+        assertTrue(b.vote() && b.voteOuvert());
         assertEquals(0, b.equipes());
         assertEquals(30, b.dureeMaxMin());
         assertEquals(20, b.litsDetruitsMin());
@@ -103,15 +106,20 @@ class MondesEtReglagesTest {
         c.set("jeux.bedwars.equipes", 1);
         c.set("jeux.bedwars.ambiance", "matin");
         c.set("jeux.bedwars.reapparition-secondes", 0);
+        c.set("jeux.bedwars.carte", "la plage");
+        c.set("jeux.bedwars.grande-carte-a-partir-de", 40);
         List<String> w = new ArrayList<>();
         ReglagesBedWars r = MiniJeuxSettings.from(c, w::add).bedwars();
         String all = String.join("\n", w);
-        assertEquals(12, r.joueursMax(), "six bases de deux");
+        assertEquals(20, r.joueursMax(), "20 joueurs : des équipes de trois sur la grande carte");
         assertEquals(12, r.joueursMin());
+        assertNull(r.carte());
+        assertEquals(24, r.grandeDes());
         assertEquals(0, r.equipes());
         assertEquals(ReglagesBedWars.Ambiance.CREPUSCULE, r.ambiance());
         assertEquals(1, r.reapparitionSec());
-        assertTrue(all.contains("minijeux.yml : jeux.bedwars.joueurs-max (20) : au plus 12 joueurs avec 2 par équipe"), all);
+        assertTrue(all.contains("minijeux.yml : jeux.bedwars.carte doit valoir auto, qg, camping ou grande (« la plage »)"
+                + " : auto utilisé"), all);
         assertTrue(all.contains("minijeux.yml : jeux.bedwars.joueurs-min = 14 hors limites (1 à 12) : 12 utilisé"), all);
         assertTrue(all.contains("jeux.bedwars.equipes = 1 : au moins 2 (ou 0 pour automatique) : 0 utilisé"), all);
         assertTrue(all.contains("jeux.bedwars.ambiance doit valoir jour, crepuscule ou nuit (« matin ») : crepuscule utilisé"), all);
@@ -119,6 +127,12 @@ class MondesEtReglagesTest {
         assertEquals(ReglagesBedWars.Ambiance.CREPUSCULE, MiniJeuxSettings.from(c, x -> { }).bedwars().ambiance());
         c.set("jeux.bedwars.ambiance", "nuit");
         assertEquals(18_000, MiniJeuxSettings.from(c, x -> { }).bedwars().ambiance().heure());
+        for (String[] v : new String[][]{{"qg", "QG"}, {"Camping", "CAMPING"}, {"grande", "GRANDE"}, {"Le Festival", "GRANDE"}}) {
+            c.set("jeux.bedwars.carte", v[0]);
+            ReglagesBedWars x = MiniJeuxSettings.from(c, z -> { }).bedwars();
+            assertEquals(v[1], x.carte().name(), v[0]);
+            assertFalse(x.voteOuvert(), "carte imposée : pas de vote");
+        }
     }
 
     @Test

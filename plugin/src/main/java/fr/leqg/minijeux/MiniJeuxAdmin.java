@@ -127,8 +127,9 @@ final class MiniJeuxAdmin extends Subcommand {
 
     private void lancer(CommandSender sender, String[] args) {
         if (args.length < 2) {
-            plugin.msg().send(sender, "<gray>Usage : <white>/leqg minijeux lancer \\<jeu> [graine]</white> : lance tout de"
-                    + " suite une partie avec les joueurs de sa file (même s'il en manque).</gray>");
+            plugin.msg().send(sender, "<gray>Usage : <white>/leqg minijeux lancer \\<jeu> [graine] [carte]</white> : lance"
+                    + " tout de suite une partie avec les joueurs de sa file (même s'il en manque) ; pour le BedWars, la"
+                    + " carte peut être imposée (qg, camping ou grande).</gray>");
             return;
         }
         TypeDeJeu t = m.typeDeJeu(args[1]);
@@ -144,6 +145,14 @@ final class MiniJeuxAdmin extends Subcommand {
                 seed = args[2].hashCode();
             }
         }
+        String carte = null;
+        if (args.length >= 4) {
+            if (!(t instanceof fr.leqg.minijeux.jeu.AvecCartes ac) || ac.carte(args[3]) == null) {
+                plugin.msg().send(sender, "<red>Carte inconnue : <white><c></white>.</red>", Msg.p("c", args[3]));
+                return;
+            }
+            carte = ac.carte(args[3]).id();
+        }
         FileAttente f = m.file(t.id());
         List<Player> players = new ArrayList<>();
         if (f != null) {
@@ -158,7 +167,7 @@ final class MiniJeuxAdmin extends Subcommand {
             plugin.msg().send(sender, "<gray>Carte de <white><j></white> en cours de dessin (en arrière-plan)…</gray>",
                     Msg.p("j", t.nom()));
         }
-        m.lancer(t, players, seed, p -> plugin.msg().send(sender, p == null
+        m.lancer(t, players, seed, carte, p -> plugin.msg().send(sender, p == null
                         ? "<red>La partie n'a pas pu être lancée (voir la console).</red>"
                         : "<green>Partie <white><id></white> lancée</green> <gray>avec <n>.</gray>",
                 Msg.p("id", p == null ? "" : p.id()), Msg.p("n", TextUtil.count(players.size(), "joueur", "joueurs"))));
@@ -257,6 +266,10 @@ final class MiniJeuxAdmin extends Subcommand {
                 case "salon" -> LeqgCommand.filter(List.of("regenerer"), args);
                 default -> List.of();
             };
+        }
+        if (args.length == 4 && sub.equals("lancer")
+                && m.typeDeJeu(args[1]) instanceof fr.leqg.minijeux.jeu.AvecCartes ac) {
+            return LeqgCommand.filter(ac.cartes().stream().map(fr.leqg.minijeux.jeu.AvecCartes.Choix::id).toList(), args);
         }
         return List.of();
     }

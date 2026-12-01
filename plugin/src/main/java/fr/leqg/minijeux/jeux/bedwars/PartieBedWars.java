@@ -165,7 +165,7 @@ final class PartieBedWars extends Jeu {
             String id = fr.leqg.minijeux.monde.Toile.id(etat);
             if (id.endsWith("_bed") || id.endsWith("banner") || id.equals("chest") || id.endsWith("campfire")
                     || id.equals("chiseled_bookshelf") || id.equals("barrel") || id.equals("enchanting_table")
-                    || id.equals("beacon")) {
+                    || id.equals("beacon") || id.equals("jukebox") || id.equals("brewing_stand")) {
                 try {
                     BlockData d = Bukkit.createBlockData("minecraft:" + etat);
                     w.getBlockAt(x, y, z).setBlockData(d, false);
@@ -290,15 +290,19 @@ final class PartieBedWars extends Jeu {
                 vies.detruireLit(e, null);
             }
         }
+        annoncer("<gold>BedWars</gold> <gray>: carte <aqua>" + carte.type().nom() + "</aqua> ("
+                + TextUtil.count(equipes.size(), "base", "bases") + ").");
         if (solo) {
             annoncer("<gold>BedWars</gold> <gray>: entraînement. Fer et or à ta forge, diamants sur l'île d'à côté,"
-                    + " émeraudes au QG du centre ; achète à la <gold>boutique</gold> (clic droit sur le marchand). La partie"
-                    + " dure " + reglages.dureeMaxMin() + " minutes au plus : <white>/qg quitter</white> pour arrêter.");
+                    + " émeraudes " + carte.emeraudes() + " ; achète à la <gold>boutique</gold> (clic droit sur le"
+                    + " marchand). La partie dure " + reglages.dureeMaxMin() + " minutes au plus : <white>/qg quitter</white>"
+                    + " pour arrêter.");
         } else {
-            annoncer("<gold>BedWars</gold> <gray>: protège ton lit, casse celui des autres ! Tant que ton lit tient, tu"
-                    + " réapparais ; sans lit, la prochaine mort est la dernière. Fer et or à ta forge, diamants sur les"
-                    + " îles, émeraudes au QG du centre ; <gold>boutique</gold> et <aqua>améliorations</aqua> sur ta base"
-                    + " (clic droit).");
+            annoncer("<gold>BedWars</gold> <gray>: protège ton lit, casse celui des autres ! Ton lit est à découvert au"
+                    + " milieu de ta base : entoure-le de blocs. Tant que ton lit tient, tu réapparais ; sans lit, la"
+                    + " prochaine mort est la dernière. Fer et or à ta forge, diamants sur les îles, émeraudes "
+                    + carte.emeraudes() + " ; <gold>boutique</gold> et <aqua>améliorations</aqua> sur ta base (clic"
+                    + " droit).");
             for (Equipe e : equipes) {
                 List<String> noms = new ArrayList<>();
                 for (UUID id : vies.membres(e)) {
@@ -851,9 +855,13 @@ final class PartieBedWars extends Jeu {
 
     /** Les blocs du décor qu'on n'ouvre pas (seul le coffre de l'équipe s'ouvre). */
     static boolean decorFerme(Material m) {
+        if (Tag.DOORS.isTagged(m) || Tag.FLOWER_POTS.isTagged(m) || Tag.TRAPDOORS.isTagged(m)) {
+            return true; // les portes des maisons et des caravanes restent fermées (on ne s'y cache pas)
+        }
         return switch (m) {
             case BEACON, ENCHANTING_TABLE, ANVIL, SMITHING_TABLE, BLAST_FURNACE, BARREL, CRAFTING_TABLE, NOTE_BLOCK,
-                 CHISELED_BOOKSHELF, LECTERN, CAMPFIRE, FLOWER_POT, POTTED_AZURE_BLUET, SMOKER, FURNACE -> true;
+                 CHISELED_BOOKSHELF, LECTERN, CAMPFIRE, FLOWER_POT, POTTED_AZURE_BLUET, SMOKER, FURNACE, JUKEBOX,
+                 BREWING_STAND -> true;
             default -> false;
         };
     }

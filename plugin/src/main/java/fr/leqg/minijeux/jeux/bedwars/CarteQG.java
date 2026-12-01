@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 /**
- * La carte « QG » du BedWars, dessinée par le code (logique pure, testée) : une base flottante par équipe, chacune un
- * petit QG à sa couleur (le lit dans une alcôve, la forge, le marchand, la table des améliorations, un mât radio), une
+ * Une carte du BedWars dessinée par le code (logique pure, testée) : ses bases, ses générateurs, ses zones protégées.
+ * Cette classe dessine aussi la carte « QG » ({@link #dessiner}) ; les autres sont dans {@link CarteCamping} et
+ * {@link CarteFestival}. Sur le QG : une base flottante par équipe, chacune une cour (le lit au centre, à découvert, la
+ * forge, le marchand, la table des améliorations) devant un petit QG à sa couleur avec son mât radio, une
  * île aux diamants à côté de chaque base, et au centre le grand QG des LEQG : une tour au ciel de nuit avec « QG » en
  * lettres lumineuses (bleu ciel puis lilas, les couleurs du logo) sur ses quatre faces, une grande antenne de radio, et
  * les émeraudes dans la salle du bas. Les bases sont placées en cercle autour du centre, autant que d'équipes (1 à 6),
@@ -55,6 +57,8 @@ public final class CarteQG {
     public record Gen(Ressource ressource, Point point) {
     }
 
+    private final CarteBedWars type;
+    private final String emeraudes;
     private final Toile toile;
     private final List<Base> bases;
     private final List<Gen> generateurs;
@@ -63,8 +67,13 @@ public final class CarteQG {
     private final List<Terrain.Zone> zones;
     private final int rayonBases;
 
-    private CarteQG(Toile toile, List<Base> bases, List<Gen> generateurs, Point spectateurs, double demiCote,
-                    List<Terrain.Zone> zones, int rayonBases) {
+    /**
+     * @param emeraudes où sont les émeraudes, pour les règles annoncées au départ (« au QG du centre »)
+     */
+    CarteQG(CarteBedWars type, String emeraudes, Toile toile, List<Base> bases, List<Gen> generateurs, Point spectateurs,
+            double demiCote, List<Terrain.Zone> zones, int rayonBases) {
+        this.type = type;
+        this.emeraudes = emeraudes;
         this.toile = toile;
         this.bases = List.copyOf(bases);
         this.generateurs = List.copyOf(generateurs);
@@ -72,6 +81,16 @@ public final class CarteQG {
         this.demiCote = demiCote;
         this.zones = List.copyOf(zones);
         this.rayonBases = rayonBases;
+    }
+
+    /** Quelle carte c'est (QG, Camping, Festival). */
+    public CarteBedWars type() {
+        return type;
+    }
+
+    /** Où sont les émeraudes (« au QG du centre »), pour les règles annoncées au départ. */
+    public String emeraudes() {
+        return emeraudes;
     }
 
     public Toile toile() {
@@ -111,12 +130,12 @@ public final class CarteQG {
 
     /** Distance des bases au centre selon le nombre d'équipes. */
     static int rayonBases(int equipes) {
-        return equipes >= 5 ? 48 : 44;
+        return equipes >= 5 ? 50 : 44;
     }
 
     /** La carte pour {@code equipes} équipes (1 à 6). */
     public static CarteQG dessiner(int equipes, long graine) {
-        if (equipes < 1 || equipes > Equipe.MAX) {
+        if (equipes < 1 || equipes > CarteBedWars.QG.basesMax()) {
             throw new IllegalArgumentException("équipes : " + equipes);
         }
         SplittableRandom rnd = new SplittableRandom(graine);
@@ -140,7 +159,7 @@ public final class CarteQG {
             Repere rep = new Repere(t, bx, SOL, bz, Repere.versLePoint(-bx, -bz));
             reperesBases.add(rep);
             // l'allée du centre vise le bout de l'allée de la base : là où arrive le pont qu'on construit
-            versBases.add(new double[]{rep.x(0, BaseQG.ALLEE_BOUT), rep.z(0, BaseQG.ALLEE_BOUT)});
+            versBases.add(new double[]{rep.x(0, Cour.ALLEE_BOUT), rep.z(0, Cour.ALLEE_BOUT)});
             double ad = a + decalage;
             int dx = (int) Math.round(Math.cos(ad) * rayonDiamants);
             int dz = (int) Math.round(Math.sin(ad) * rayonDiamants);
@@ -158,7 +177,7 @@ public final class CarteQG {
         t.relier();
         double demi = r + 24;
         Point spect = new Point(0.5, SOL + 30, r + 14.5, 180f, 28f);
-        return new CarteQG(t, bases, gens, spect, demi, zones, r);
+        return new CarteQG(CarteBedWars.QG, "au QG du centre", t, bases, gens, spect, demi, zones, r);
     }
 
     // ════════════════════════════════════════════════════════════

@@ -59,7 +59,7 @@ class CarteQGTest {
                 assertEquals(Equipe.values()[i], b.equipe());
                 double d = Math.hypot(b.apparition().x() - 0.5, b.apparition().z() - 0.5);
                 double diam = c.generateurs().stream().filter(g -> g.ressource() == Ressource.DIAMANT)
-                        .mapToDouble(g -> Math.hypot(g.point().x() - b.apparition().x(), g.point().z() - b.apparition().z()))
+                        .mapToDouble(g -> Math.hypot(g.point().x() - b.centreIle().x(), g.point().z() - b.centreIle().z()))
                         .min().orElseThrow();
                 if (d0 < 0) {
                     d0 = d;
@@ -94,33 +94,6 @@ class CarteQGTest {
                 String sous = t.etat((int) Math.floor(g.point().x()), SOL, (int) Math.floor(g.point().z()));
                 assertEquals(g.ressource() == Ressource.DIAMANT ? "diamond_block" : "emerald_block", sous);
             }
-        }
-    }
-
-    @Test
-    void leLitEstDansSonAlcoveEtOnPeutLAttaquerParDevant() {
-        CarteQG c = CarteQG.dessiner(4, 11);
-        Toile t = c.toile();
-        for (CarteQG.Base b : c.bases()) {
-            String tete = t.etat(b.tete().x(), b.tete().y(), b.tete().z());
-            String pied = t.etat(b.pied().x(), b.pied().y(), b.pied().z());
-            assertNotNull(tete);
-            assertNotNull(pied);
-            assertTrue(tete.startsWith(b.equipe().teinte() + "_bed[") && tete.contains("part=head"), tete);
-            assertTrue(pied.startsWith(b.equipe().teinte() + "_bed[") && pied.contains("part=foot"), pied);
-            assertEquals(1, Math.abs(b.tete().x() - b.pied().x()) + Math.abs(b.tete().z() - b.pied().z()));
-            // la tête pointe dans la direction de « facing » depuis le pied
-            String f = Toile.proprietes(tete).get("facing");
-            int dx = b.tete().x() - b.pied().x();
-            int dz = b.tete().z() - b.pied().z();
-            assertEquals(f, dx > 0 ? "east" : dx < 0 ? "west" : dz > 0 ? "south" : "north");
-            // devant le pied (côté opposé à la tête) : de l'air pour entrer dans l'alcôve
-            assertNull(t.etat(b.pied().x() - dx, b.pied().y(), b.pied().z() - dz), "l'alcôve est ouverte");
-            assertNull(t.etat(b.pied().x() - dx, b.pied().y() + 1, b.pied().z() - dz));
-            // un toit au-dessus du lit (on ne l'attaque pas par le haut)
-            assertNotNull(t.etat(b.tete().x(), b.tete().y() + 2, b.tete().z()));
-            // et on peut poser des blocs autour du lit pour le protéger
-            assertEquals(Terrain.Pose.OK, c.terrain().peutPoser(b.pied().x() - dx, b.pied().y(), b.pied().z() - dz));
         }
     }
 
@@ -254,14 +227,22 @@ class CarteQGTest {
             CarteQG c = CarteQG.dessiner(equipes, 13);
             Toile t = c.toile();
             for (CarteQG.Base b : c.bases()) {
-                // au-dessus du lit : le faîte, coiffé d'une dalle (plus de crête de béton qui dépasse du toit)
+                // au milieu de la maison : le faîte, coiffé d'une dalle (plus de crête de béton qui dépasse du toit)
+                int bx = (int) Math.floor(b.centreIle().x());
+                int bz = (int) Math.floor(b.centreIle().z());
+                fr.leqg.minijeux.monde.Repere r = new fr.leqg.minijeux.monde.Repere(t, bx, SOL, bz,
+                        fr.leqg.minijeux.monde.Repere.versLePoint(-bx, -bz));
+                int x = r.x(0, BaseQG.FACADE_V - 2);
+                int z = r.z(0, BaseQG.FACADE_V - 2);
                 int top = SOL + 40;
-                while (top > SOL && t.vide(b.tete().x(), top, b.tete().z())) {
+                while (top > SOL && t.vide(x, top, z)) {
                     top--;
                 }
                 assertEquals(SOL + 11, top);
-                assertEquals("dark_oak_slab[type=bottom]", t.etat(b.tete().x(), top, b.tete().z()));
-                assertEquals(b.equipe().teinte() + "_concrete", t.etat(b.tete().x(), top - 1, b.tete().z()));
+                assertEquals("dark_oak_slab[type=bottom]", t.etat(x, top, z));
+                assertEquals(b.equipe().teinte() + "_concrete", t.etat(x, top - 1, z));
+                // la porte de la maison, fermée, au milieu de la façade
+                assertTrue(t.etat(r.x(0, BaseQG.FACADE_V), SOL + 1, r.z(0, BaseQG.FACADE_V)).startsWith("dark_oak_door["));
             }
             List<int[]> feux = new ArrayList<>();
             t.parcourir((x, y, z, s) -> {

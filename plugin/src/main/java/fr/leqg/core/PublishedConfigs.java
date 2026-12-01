@@ -7,7 +7,7 @@ import java.util.Set;
  * Empreintes SHA-256 des fichiers de configuration livrés par les packs serveur déjà publiés : d'abord ceux d'AVANT
  * le suivi des mises à jour ({@link ConfigUpdates}), le LEQG.jar de dist/leqg-server-pack.zip aux commits 9902e76,
  * b27d84b, 83a521b et 30462ac, puis ceux de la 2.0.0 (« LEQG — Survie », pack du commit aef9b1f), de la 2.0.1
- * (pack du commit 4112350), de la 2.1.0 (pack 309d2e9) et de la 2.2.0 (pack 57a5f75) pour les fichiers qu'une
+ * (pack du commit 4112350), de la 2.1.0 (pack 309d2e9), de la 2.2.0 (pack 57a5f75) et de la 2.4.0 (pack ac45ea8) pour les fichiers qu'une
  * version suivante a changés (indiqué en commentaire : le premier pack où apparaît chaque version).
  *
  * <p>Un fichier sans suivi identique, octet pour octet, à l'une de ces versions n'a jamais été modifié par l'admin :
@@ -45,7 +45,10 @@ final class PublishedConfigs {
             )),
             // 2.2.0 et 2.2.1 : le salon, le Spleef et le jeu d'essai (la 2.3.0 ajoute le BedWars et le Build Battle)
             Map.entry("minijeux.yml", Set.of(
-                    "3d45b9dce93f7eb419996c4b1aad6fb198ad518a614436e3262ab552504abee3" // 57a5f75 (2.2.0), ee83abf (2.2.1)
+                    "3d45b9dce93f7eb419996c4b1aad6fb198ad518a614436e3262ab552504abee3", // 57a5f75 (2.2.0), ee83abf (2.2.1)
+                    // 2.3.0 à 2.4.0 : BedWars sur la seule carte « QG », 6 joueurs au plus (la 2.4.1 ajoute les cartes
+                    // Camping et Festival, le choix et le vote de la carte, et passe à 16 joueurs au plus)
+                    "94da2e7ef2a7c84e282e21f65f9bb6f7d1527e103e545c6dd75798ab859696c0" // 7d61e75 (2.3.0), 0006df6 (2.3.1), ac45ea8 (2.4.0)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

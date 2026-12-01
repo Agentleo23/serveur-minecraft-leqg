@@ -1,5 +1,6 @@
 package fr.leqg.minijeux;
 
+import fr.leqg.minijeux.jeux.bedwars.CarteBedWars;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
 import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
 import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
@@ -49,17 +50,23 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
         int parEquipe = r.integer("jeux.bedwars.joueurs-par-equipe", d.joueursParEquipe(), 1, 4);
         int min = r.integer("jeux.bedwars.joueurs-min", d.joueursMin(), 1, 12);
         int max = r.integer("jeux.bedwars.joueurs-max", d.joueursMax(), 2, 24);
-        if (max > Equipe.MAX * parEquipe) {
-            warn.accept("minijeux.yml : jeux.bedwars.joueurs-max (" + max + ") : au plus " + Equipe.MAX * parEquipe
-                    + " joueurs avec " + parEquipe + " par équipe (six bases) : " + Equipe.MAX * parEquipe + " utilisé");
-            max = Equipe.MAX * parEquipe;
-        }
         if (min > max) {
             warn.accept("minijeux.yml : jeux.bedwars.joueurs-min (" + min + ") est plus grand que joueurs-max (" + max
                     + ") : " + max + " utilisé");
             min = max;
         }
         int equipes = r.integer("jeux.bedwars.equipes", d.equipes(), 0, Equipe.MAX);
+        String nomCarte = r.str("jeux.bedwars.carte", "auto");
+        CarteBedWars carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteBedWars.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.bedwars.carte doit valoir auto, qg, camping ou grande (« " + nomCarte
+                        + " ») : auto utilisé");
+            }
+        }
+        int grandeDes = r.integer("jeux.bedwars.grande-carte-a-partir-de", d.grandeDes(), 2, 24);
+        boolean vote = r.bool("jeux.bedwars.vote-de-la-carte", d.vote());
         if (equipes == 1) {
             warn.accept("minijeux.yml : jeux.bedwars.equipes = 1 : au moins 2 (ou 0 pour automatique) : 0 utilisé");
             equipes = 0;
@@ -75,7 +82,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
             a = d.ambiance();
         }
         return new ReglagesBedWars(r.bool("jeux.bedwars.visible", d.visible()), min, max, parEquipe, equipes, duree, lits,
-                reap, a);
+                reap, a, carte, grandeDes, vote);
     }
 
     static MiniJeuxSettings from(ConfigurationSection c, Consumer<String> warn) {
