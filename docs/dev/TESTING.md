@@ -1373,6 +1373,12 @@ En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tou
 en cours, `maintenance 15m …` : la partie est mise en pause (console, `partie.yml` : `pause: true`), les quatre
 joueurs partent avec l'écran de maintenance ; au retour, « La partie est mise en pause » et `/lg etat`.
 
+Résultats du 01/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`) : `moderation.js tout` 60/60, `moderation-lg.js`
+6/6, B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) 137/137, LG1 52/52 (un premier passage avait raté
+LG1-6 « entrée trop loin » à cause du relief au point d'apparition, puis 52/52 sur un monde neuf), `admin-menu.js menu`
+77/81 (les 4 échecs sont les boutons de Chunky : Chunky n'est pas dans le cache du banc ; les nouveaux choix de raison
+et de durée pour expulser et bannir passent), JUnit 635.
+
 Vrai client 26.3 (`lang:fr_fr`, Xvfb 1280 × 720, `discord: "discord.gg/leqg-qg"` dans config.yml pour voir le pied) :
 le compte à rebours (barre rouge « ⚒ Maintenance dans … », titre), l'écran « Connexion perdue » de la maintenance,
 la **liste des serveurs** pendant la maintenance (« LEQG ⚒ En maintenance · v2.4.1 », « Le QG revient bientôt :

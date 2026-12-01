@@ -161,9 +161,12 @@ S.M3 = async () => {
 S.M4 = async () => {
   rcon('maintenance off', 'deop Joueur');
   const b = await join('Joueur');
+  // d'abord y aller (le chunk doit être chargé pour poser la dalle), puis la dalle de pierre sous ses pieds
+  rcon('gamemode survival Joueur', 'execute in minecraft:overworld run tp Joueur 301.5 125 301.5');
+  await sleep(2500);
   rcon('execute in minecraft:overworld run fill 300 119 300 310 119 310 minecraft:stone',
-    'execute in minecraft:overworld run tp Joueur 301.5 120 301.5', 'gamemode survival Joueur');
-  await sleep(3000);
+    'execute in minecraft:overworld run fill 300 120 300 310 124 310 minecraft:air');
+  await sleep(1500);
   let ok = false;
   for (let essai = 0; essai < 3 && !ok; essai++) { // (un tout premier arrivant reçoit d'abord l'accueil : on réessaie)
     rcon('execute in minecraft:overworld run tp Joueur 301.5 120 301.5');

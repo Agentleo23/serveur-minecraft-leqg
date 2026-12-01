@@ -224,7 +224,8 @@ async function menuPhase () {
   check('pardon Ami2 : levé', !/Ami2 was banned/.test(rcon('banlist players')));
 
   // ── serveur ──
-  admin.closeWindow(admin.currentWindow); await sleep(300);
+  if (admin.currentWindow) admin.closeWindow(admin.currentWindow); // (le ban depuis le menu le ferme déjà)
+  await sleep(300);
   w = await nextWindow(admin, () => admin.chat('/leqg menu serveur'));
   check('Serveur : menu ouvert, état (TPS, mémoire)', /Serveur/.test(title(w)) && /TPS/.test(slotText(w, 4)) && /Mémoire/.test(slotText(w, 4)),
     slotText(w, 4).slice(0, 300));
