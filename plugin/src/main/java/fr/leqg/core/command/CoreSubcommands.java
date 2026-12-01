@@ -77,13 +77,47 @@ public final class CoreSubcommands {
             public void execute(CommandSender sender, String[] args) {
                 long autosaveBefore = plugin.autosaveSeconds();
                 plugin.reloadAll();
-                plugin.msg().send(sender, "<green>Configuration rechargée.");
+                fr.leqg.core.ConfigFiles cf = plugin.configFiles();
+                List<String> problemes = cf == null ? List.of() : reloadProblemLines(cf.statuses());
+                if (problemes.isEmpty()) {
+                    plugin.msg().send(sender, "<green>Configuration rechargée.");
+                } else {
+                    plugin.msg().send(sender, "<gold>Configuration rechargée, mais <n> :</gold>", Msg.p("n",
+                            TextUtil.plural(problemes.size(), "un fichier a un problème", problemes.size()
+                                    + " fichiers ont un problème")));
+                    for (String line : problemes) {
+                        plugin.msg().raw(sender, line);
+                    }
+                    plugin.msg().raw(sender, "<gray>Détail : <white>/leqg diag config</white>.</gray>");
+                }
                 if (plugin.autosaveSeconds() != autosaveBefore) {
                     plugin.msg().raw(sender, "<gray>Sauvegarde automatique : désormais toutes les <white><s> s</white>.",
                             Msg.p("s", plugin.autosaveSeconds()));
                 }
             }
         });
+    }
+
+    /**
+     * Les fichiers de réglages en erreur après un {@code /leqg reload} (une ligne par fichier, vide si tout va bien),
+     * pour que l'admin le voie tout de suite et pas seulement dans la console (logique pure, testée).
+     */
+    static List<String> reloadProblemLines(List<fr.leqg.core.ConfigFiles.Status> statuses) {
+        List<String> out = new java.util.ArrayList<>();
+        for (fr.leqg.core.ConfigFiles.Status st : statuses) {
+            String f = "<white>" + Msg.mini().escapeTags(st.file()) + "</white>";
+            String d = Msg.mini().escapeTags(st.detail());
+            switch (st.kind()) {
+                case SYNTAX_ERROR -> out.add(" <red>⚠ " + f + " : erreur de syntaxe YAML (" + d + ") : fichier ignoré,"
+                        + " valeurs par défaut utilisées. Corrige-le puis refais <white>/leqg reload</white>.</red>");
+                case READ_ERROR -> out.add(" <red>⚠ " + f + " illisible (" + d + ") : valeurs par défaut utilisées.</red>");
+                case NOT_UTF8 -> out.add(" <yellow>⚠ " + f + " n'est pas en UTF-8 (lu en Windows-1252) : ré-enregistre-le en"
+                        + " UTF-8.</yellow>");
+                default -> {
+                }
+            }
+        }
+        return out;
     }
 
     /** « 2 en ligne / 20 », « 0 en ligne / 20 » (logique pure, testée). */

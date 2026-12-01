@@ -120,7 +120,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg info` | État du serveur : édition et version du plugin, mondes de survie et point d'apparition (« Spawn : world X Y Z »), sommeil, nombre de joueurs qui voient le tableau à droite ou l'ont masqué, joueurs en ligne, déjà venus et muets, modules, date de construction du pack installé. |
 | `leqg diag [section]` | Bilan de santé, qui doit finir par « Tout est en ordre ✔ » (§ 4). |
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
-| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml` et `loupgarou.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
+| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml` et `loupgarou.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » ; si un fichier a une erreur (syntaxe YAML, fichier illisible), la réponse le dit tout de suite : « Configuration rechargée, mais un fichier a un problème : » suivi du fichier, de la ligne fautive et de ce qui est utilisé à la place (les valeurs par défaut). Une partie de mini-jeu déjà commencée garde les réglages de son lancement ; les nouveaux valent pour les parties suivantes. |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et arrêt du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
 | `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste` ou `leqg menu Pseudo` ouvrent directement une partie. |
@@ -365,7 +365,7 @@ dans `leqg diag config`). Tu peux les effacer.
   - `joueurs-par-equipe` (1) : 1 = chacun pour soi, 2 = par équipes de deux (1 à 4). Les équipes se forment dans
     l'ordre de la file d'attente (le 1er Rouge, le 2e Bleu, le 3e Vert…, puis on recommence). S'il y a plus de
     joueurs que de bases sur la carte, les équipes grossissent toutes seules : 16 joueurs sur la grande carte (8
-    bases) font 8 équipes de deux, 10 joueurs 5 équipes de deux, 7 joueurs sur le QG (6 bases) 4 équipes.
+    bases) font 8 équipes de deux, 12 joueurs 6 équipes de deux (6 bases sur les 8 du Festival), 10 joueurs 5 équipes de deux, 7 joueurs sur le QG (6 bases) 4 équipes.
   - `equipes` (0) : nombre de bases sur la carte ; 0 = automatique (autant que d'équipes), 2 à 8 = toujours ce
     nombre, au plus ce que la carte en a (6 au QG, 4 au Camping, 8 au Festival) ; les bases sans joueur n'ont pas
     de lit à défendre.
@@ -735,7 +735,7 @@ retour.
 | `leqg minijeux fermer` / `ouvrir` | Fermer les départs pour un moment (gardé au redémarrage), puis les rouvrir. Ceux qui y sont peuvent toujours rentrer. `ouvert: false` dans `minijeux.yml` les ferme aussi. |
 | `leqg minijeux envoyer <joueur>` | Envoyer un joueur au salon tout de suite (sans les 5 secondes, mais avec les mêmes conditions : pas en l'air, pas en combat…). |
 | `leqg minijeux renvoyer <joueur\|tous>` | Ramener en survie un joueur, ou tous ceux qui sont aux mini-jeux. |
-| `leqg minijeux lancer <jeu> [graine]` | Lancer tout de suite une partie avec les joueurs de la file de ce jeu, même s'il en manque (seul dans la file : une partie d'entraînement). |
+| `leqg minijeux lancer <jeu> [graine]` | Lancer tout de suite une partie avec les joueurs de la file de ce jeu, même s'il en manque (seul dans la file : une partie d'entraînement). Personne dans la file : la commande refuse (« Personne n'attend dans la file de … : rien à lancer. ») au lieu de créer une arène pour rien. |
 | `leqg minijeux arreter <partie\|tout>` | Arrêter une partie (retour au salon dans quelques secondes). |
 | `leqg minijeux jeux` | Les jeux connus, leurs joueurs minimum et maximum, cachés ou proposés. |
 | `leqg minijeux salon regenerer` | Redessiner la plateforme du salon (les décorations faites dessus sont remplacées). |
@@ -794,7 +794,7 @@ finale**. La dernière équipe qui a encore un joueur gagne (sa victoire compte 
 20 minutes, tous les lits sont détruits ; au bout de 30, les équipes restantes finissent à égalité. On ne casse que
 les blocs posés par les joueurs (la carte reste intacte, même à la TNT), on ne pose rien sur les points d'apparition,
 la forge, les marchands et les générateurs, ni plus de 24 blocs au-dessus des îles ; autour du lit et dessus, si (un
-clic droit sur le lit avec un bloc en main pose le bloc, sans s'accroupir). Pas de coups entre coéquipiers. Tout ce qui
+clic droit sur le lit avec un bloc en main pose le bloc, sans s'accroupir). Un lit entièrement couvert (toutes ses faces collées à un bloc plein) ne se casse pas « à travers » les blocs : il faut d'abord en creuser un. Pas de coups entre coéquipiers. Tout ce qui
 s'achète vient du jeu et disparaît au retour au salon : rien ne va en survie.
 
 **Essayer seul** : au salon, prends BedWars dans la boussole, puis `leqg minijeux lancer bedwars` : c'est un

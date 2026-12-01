@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Le BedWars : chaque équipe a son île, son lit et sa forge. Tant que son lit tient, on réapparaît après quelques
@@ -43,9 +42,6 @@ public final class BedWars implements TypeDeJeu, AvecCartes {
 
     /** La carte dessinée de chaque arène (retrouvée par la partie à partir de son générateur). */
     private static final Map<Toile, CarteQG> CARTES = new WeakHashMap<>();
-
-    /** La carte voulue (vote ou admin) pour la partie de cette graine, en attendant son dessin. */
-    private final Map<Long, CarteBedWars> voulues = new ConcurrentHashMap<>();
 
     private final ReglagesBedWars reglages;
 
@@ -100,7 +96,16 @@ public final class BedWars implements TypeDeJeu, AvecCartes {
 
     /** La carte d'une partie de {@code joueurs} joueurs, et son dessin (logique pure : hors du thread principal). */
     CarteQG dessiner(long graine, int joueurs) {
-        CarteBedWars type = reglages.carte(joueurs, voulues.remove(graine), graine);
+        return dessiner(graine, joueurs, null);
+    }
+
+    /**
+     * Pareil, avec la carte voulue par le vote ou l'admin ({@code voulue} : identifiant d'une {@link CarteBedWars},
+     * null : celle des réglages). Elle est passée par l'appelant, jamais retenue ici : deux parties lancées avec la même
+     * graine ne peuvent pas échanger leurs cartes.
+     */
+    CarteQG dessiner(long graine, int joueurs, @Nullable String voulue) {
+        CarteBedWars type = reglages.carte(joueurs, voulue == null ? null : CarteBedWars.lire(voulue), graine);
         int equipes = reglages.nombreEquipes(joueurs, type.basesMax());
         return type.dessiner(equipes, graine);
     }
@@ -113,6 +118,11 @@ public final class BedWars implements TypeDeJeu, AvecCartes {
     @Override
     public Object dessin(long graine, int joueurs) {
         return dessiner(graine, joueurs);
+    }
+
+    @Override
+    public Object dessin(long graine, int joueurs, @Nullable String carte) {
+        return dessiner(graine, joueurs, carte);
     }
 
     @Override
@@ -168,12 +178,7 @@ public final class BedWars implements TypeDeJeu, AvecCartes {
             });
             c = CarteBedWars.depouiller(v, graine);
         }
-        if (c == null) {
-            voulues.remove(graine);
-            return null;
-        }
-        voulues.put(graine, c);
-        return choix(c);
+        return c == null ? null : choix(c);
     }
 
     /** Le plan d'une carte : chaque joueur apparaît sur la base de son équipe. */

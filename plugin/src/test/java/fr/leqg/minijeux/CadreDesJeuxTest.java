@@ -226,4 +226,14 @@ class CadreDesJeuxTest {
         assertEquals("0 joueur en vie", Classement.enVie(0));
         assertEquals("3 joueurs en vie", Classement.enVie(3));
     }
+
+    @Test
+    void lancerSansPersonneDansLaFileRefuse() {
+        String refus = MiniJeuxAdmin.refusLancer("bedwars", "BedWars", 0);
+        String texte = fr.leqg.core.Msg.plain(fr.leqg.core.Msg.mm(refus));
+        assertTrue(texte.startsWith("Personne n'attend dans la file de BedWars : rien à lancer."), texte);
+        assertTrue(texte.contains("/leqg minijeux envoyer <joueur>"), texte);
+        assertNull(MiniJeuxAdmin.refusLancer("bedwars", "BedWars", 1), "un joueur seul : entraînement");
+        assertNull(MiniJeuxAdmin.refusLancer("essai", "Essai", 0), "le jeu d'essai (tests) se lance vide");
+    }
 }

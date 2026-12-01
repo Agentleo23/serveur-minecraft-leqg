@@ -418,16 +418,25 @@ class CartesBedWarsTest {
             vuGrande |= c == CarteBedWars.GRANDE;
         }
         assertTrue(vuCamping && vuGrande);
-        // le vote passe par le jeu : la carte voulue est dessinée pour cette graine
+        // le vote passe par le jeu : la carte retenue est passée au dessin (rien n'est retenu par graine)
         BedWars jeu = new BedWars(ReglagesBedWars.defaut());
         Map<UUID, String> votes = new HashMap<>();
         votes.put(UUID.randomUUID(), "camping");
-        assertEquals("camping", jeu.preparerCarte(99, votes, null).id());
-        assertEquals(CarteBedWars.CAMPING, jeu.dessiner(99, 2).type());
-        assertEquals("grande", jeu.preparerCarte(98, Map.of(), "grande").id(), "l'admin impose");
-        assertEquals(CarteBedWars.GRANDE, jeu.dessiner(98, 2).type());
+        String vote = jeu.preparerCarte(99, votes, null).id();
+        assertEquals("camping", vote);
+        assertEquals(CarteBedWars.CAMPING, jeu.dessiner(99, 2, vote).type());
+        String admin = jeu.preparerCarte(98, Map.of(), "grande").id();
+        assertEquals("grande", admin, "l'admin impose");
+        assertEquals(CarteBedWars.GRANDE, jeu.dessiner(98, 2, admin).type());
+        assertEquals(CarteBedWars.GRANDE, ((CarteQG) jeu.dessin(98, 2, admin)).type(), "par le jeu (dessin en arrière-plan)");
         assertNull(jeu.preparerCarte(97, Map.of(), null));
-        assertEquals(CarteBedWars.GRANDE, jeu.dessiner(97, 9).type(), "sans vote : la grande à 9 joueurs");
+        assertEquals(CarteBedWars.GRANDE, jeu.dessiner(97, 9, null).type(), "sans vote : la grande à 9 joueurs");
+        // deux lancements de l'admin avec la même graine pendant le même dessin : chacun garde sa carte
+        String premiere = jeu.preparerCarte(42, Map.of(), "qg").id();
+        String seconde = jeu.preparerCarte(42, Map.of(), "camping").id();
+        assertEquals(CarteBedWars.QG, jeu.dessiner(42, 2, premiere).type(), "la première garde le QG");
+        assertEquals(CarteBedWars.CAMPING, jeu.dessiner(42, 2, seconde).type(), "la seconde a le Camping");
+        assertEquals(CarteBedWars.QG, jeu.dessiner(42, 2, premiere).type(), "et toujours le QG ensuite");
         // une carte imposée dans les réglages : le vote ne compte pas
         BedWars fixe = new BedWars(new ReglagesBedWars(true, 2, 16, 1, 0, 30, 20, 5, ReglagesBedWars.Ambiance.JOUR,
                 CarteBedWars.QG, 7, true));

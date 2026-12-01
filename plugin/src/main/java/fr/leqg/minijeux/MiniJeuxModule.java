@@ -384,6 +384,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
      */
     void lancer(TypeDeJeu t, List<Player> players, long graine, @Nullable String carte,
                 java.util.function.Consumer<@Nullable Partie> ensuite) {
+        String carteRetenue = null;
         if (t instanceof fr.leqg.minijeux.jeu.AvecCartes ac) {
             Map<UUID, String> tous = votesCartes.getOrDefault(t.id(), Map.of());
             Map<UUID, String> votes = new HashMap<>();
@@ -394,6 +395,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 }
             }
             fr.leqg.minijeux.jeu.AvecCartes.Choix c = ac.preparerCarte(graine, votes, carte);
+            carteRetenue = c == null ? null : c.id();
             if (c != null && carte == null && !votes.isEmpty()) {
                 long pour = votes.values().stream().filter(c.id()::equals).count();
                 for (Player p : players) {
@@ -418,12 +420,13 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         enPreparation.addAll(ids);
         int gen = generation;
         int n = players.size();
+        String voulue = carteRetenue;
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             long t0 = System.nanoTime();
             Object dessin = null;
             Throwable erreur = null;
             try {
-                dessin = t.dessin(graine, n);
+                dessin = t.dessin(graine, n, voulue);
             } catch (Throwable e) {
                 erreur = e;
             }
@@ -439,11 +442,17 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                         return; // module arrêté ou rechargé entre-temps : les joueurs sont restés au salon
                     }
                     ids.forEach(enPreparation::remove);
+                    Object dd = d;
                     if (err != null) {
                         plugin.getLogger().log(Level.WARNING, "[minijeux] Carte de " + t.id() + " non dessinée en"
                                 + " arrière-plan : nouvel essai sur le thread principal.", err);
+                        try {
+                            dd = t.dessin(graine, n, voulue);
+                        } catch (Throwable e2) {
+                            dd = null; // l'arène le refera (et signalera l'erreur)
+                        }
                     }
-                    ensuite.accept(creerPartie(t, players, graine, d, err == null ? ms : -1));
+                    ensuite.accept(creerPartie(t, players, graine, dd, err == null ? ms : -1));
                 });
             } catch (RuntimeException e) {
                 // plugin arrêté pendant le dessin : rien à lancer

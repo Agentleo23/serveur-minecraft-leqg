@@ -163,6 +163,11 @@ final class MiniJeuxAdmin extends Subcommand {
                 }
             }
         }
+        String refus = refusLancer(t.id(), t.nom(), players.size());
+        if (refus != null) {
+            plugin.msg().send(sender, refus);
+            return;
+        }
         if (t.dessinLong()) {
             plugin.msg().send(sender, "<gray>Carte de <white><j></white> en cours de dessin (en arrière-plan)…</gray>",
                     Msg.p("j", t.nom()));
@@ -171,6 +176,20 @@ final class MiniJeuxAdmin extends Subcommand {
                         ? "<red>La partie n'a pas pu être lancée (voir la console).</red>"
                         : "<green>Partie <white><id></white> lancée</green> <gray>avec <n>.</gray>",
                 Msg.p("id", p == null ? "" : p.id()), Msg.p("n", TextUtil.count(players.size(), "joueur", "joueurs"))));
+    }
+
+    /**
+     * Le refus de {@code /leqg minijeux lancer} quand personne n'attend dans la file (null : on lance) : sinon une
+     * arène serait créée pour rien, puis fermée aussitôt (la grande carte du BedWars fait même saccader le serveur
+     * un instant). Seul le jeu d'essai, réservé aux tests, se lance sans joueur (logique pure, testée).
+     */
+    static @org.jetbrains.annotations.Nullable String refusLancer(String id, String nom, int joueurs) {
+        if (joueurs > 0 || id.equals("essai")) {
+            return null;
+        }
+        return "<red>Personne n'attend dans la file de <white>" + Msg.mini().escapeTags(nom) + "</white> : rien à"
+                + " lancer.</red> <gray>Les joueurs la rejoignent avec la boussole du salon (pour envoyer quelqu'un au"
+                + " salon : <white>/leqg minijeux envoyer \\<joueur></white>).</gray>";
     }
 
     private void arreter(CommandSender sender, String[] args) {

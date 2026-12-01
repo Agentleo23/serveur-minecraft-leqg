@@ -46,6 +46,14 @@ public interface TypeDeJeu {
         return null;
     }
 
+    /**
+     * Pareil, pour la carte choisie au vote ou par l'admin ({@code carte} : identifiant rendu par
+     * {@link AvecCartes#preparerCarte}, null : celle des réglages). Par défaut, le choix est ignoré.
+     */
+    default @Nullable Object dessin(long graine, int joueurs, @Nullable String carte) {
+        return dessin(graine, joueurs);
+    }
+
     /** La carte d'après le dessin fait en arrière-plan ({@link #dessin}, ou null), sur le thread principal. */
     default PlanArene plan(long graine, int joueurs, @Nullable Object dessin) {
         return plan(graine, joueurs);

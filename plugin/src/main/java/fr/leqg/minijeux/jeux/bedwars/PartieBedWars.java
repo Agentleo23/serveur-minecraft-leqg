@@ -18,6 +18,8 @@ import org.bukkit.Sound;
 import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.BlockSupport;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Egg;
@@ -774,6 +776,12 @@ final class PartieBedWars extends Jeu {
                 partie.cadre().msg().actionBar(p, "<red>Tu ne peux pas casser ton propre lit !");
                 return;
             }
+            if (litCouvert(proprio)) {
+                // on ne vise pas à travers les blocs : seul un client trafiqué casserait ce lit sans creuser d'abord
+                e.setCancelled(true);
+                partie.cadre().msg().actionBar(p, "<red>Ce lit est entièrement couvert : casse d'abord un bloc autour.");
+                return;
+            }
             if (!vies.detruireLit(proprio, p.getUniqueId())) {
                 return;
             }
@@ -784,6 +792,26 @@ final class PartieBedWars extends Jeu {
             e.setCancelled(true);
             partie.cadre().msg().actionBar(p, "<gray>Tu ne peux casser que les blocs posés par les joueurs.");
         }
+    }
+
+    /** Le lit de cette équipe est-il entièrement couvert de blocs pleins ({@link LitCouvert}) ? */
+    private boolean litCouvert(Equipe e) {
+        CarteQG.Base base = bases.get(e);
+        World w = partie.world();
+        return LitCouvert.couvert(base.tete(), base.pied(), (x, y, z, dx, dy, dz) -> {
+            BlockFace face = faceVers(dx, dy, dz);
+            return face != null && w.getBlockAt(x, y, z).getBlockData().isFaceSturdy(face, BlockSupport.FULL);
+        });
+    }
+
+    private static @Nullable BlockFace faceVers(int dx, int dy, int dz) {
+        for (BlockFace f : List.of(BlockFace.EAST, BlockFace.WEST, BlockFace.UP, BlockFace.DOWN, BlockFace.SOUTH,
+                BlockFace.NORTH)) {
+            if (f.getModX() == dx && f.getModY() == dy && f.getModZ() == dz) {
+                return f;
+            }
+        }
+        return null;
     }
 
     /** L'équipe dont c'est le lit (tête ou pied), ou null. */

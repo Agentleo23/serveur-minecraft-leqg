@@ -336,9 +336,14 @@ S.X1 = async () => {
   rcon(`execute in ${arena} run tp LitB 0.5 ${SOL + 1} ${zp - 2.5} 0 50`);
   await sleep(1200);
   const tc = b.inbox.length;
+  const tab = b.actionBars.length;
   await creuser(b, 0, SOL + 1, zp);
   const travers = !block(arena, 0, SOL + 1, zp, 'minecraft:red_bed');
   check(!travers, 'X1 un lit couvert ne se casse pas à travers la laine (sans la creuser d\'abord)', travers ? `cassé : ${b.inbox.slice(tc).join(' | ')}` : '');
+  await sleep(500);
+  check(b.actionBars.slice(tab).some((m) => /entièrement couvert : casse d'abord un bloc autour/.test(m)),
+    'X1 « Ce lit est entièrement couvert : casse d\'abord un bloc autour. »', b.actionBars.slice(tab).join(' | '));
+  check(!said(b, /Le lit de l'équipe Rouge/, tc), 'X1 rien d\'annoncé pour un lit couvert');
   if (!travers) {
     // l'ennemi creuse la laine posée par les joueurs, puis casse le lit
     await creuser(b, 0, SOL + 1, zp - 1);
@@ -525,6 +530,8 @@ S.X3 = async () => {
   await sleep(4000);
   const restes = arenaDirs();
   console.log(`   (lancer avec une file vide : ${vide.trim().split('\n').join(' / ')} ; arènes : ${restes.join(', ')})`);
+  check(/Personne n'attend dans la file de BedWars : rien à lancer/.test(vide), 'X3 lancer avec une file vide : refusé avec un message', vide.trim());
+  check(restes.length === 0 && !/dessin/.test(vide), 'X3 lancer avec une file vide : aucune arène créée', restes.join(', '));
   await waitFor(() => arenaDirs().length === 0, 20000, 500);
   check(arenaDirs().length === 0, 'X3 lancer avec une file vide : pas d\'arène qui reste', arenaDirs().join(', '));
   check(!/partie_bedwars/.test(mondes()), 'X3 aucune arène chargée pour rien', mondes());
@@ -641,6 +648,8 @@ S.X5 = async () => {
     fs.writeFileSync(f, y0 + '\n  : : [\n');
     const r2 = rcon('leqg reload');
     console.log(`   (reload d'un fichier illisible : ${r2.trim().split('\n').slice(-2).join(' / ')})`);
+    check(/mais un fichier a un problème/.test(r2) && /minijeux\.yml : erreur de syntaxe YAML/.test(r2)
+      && !/^\s*Configuration rechargée\.\s*$/m.test(r2), 'X5 reload d\'un fichier illisible : l\'admin voit l\'erreur tout de suite', r2.trim());
     await sleep(1000);
     check(/^leqg:partie_bedwars_/.test(dim('ReB') || ''), 'X5 fichier illisible + reload : la partie continue');
     fs.writeFileSync(f, y0);
