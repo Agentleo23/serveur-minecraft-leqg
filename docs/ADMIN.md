@@ -907,6 +907,9 @@ mort : rien n'est perdu.
 - **`/lg pause`** (l'organisateur ou un admin) : plus rien ne se joue (ni vote, ni nuit), une barre « ⏸ Partie en
   pause » s'affiche ; le temps du monde continue pour la survie. **`/lg reprendre`** : la partie reprend au **lever du
   soleil suivant** ; la journée de la pause est oubliée et ne compte pas.
+- **Une pause oubliée** ne dure pas toujours : après **2 heures** de pause (serveur allumé ; un serveur éteint ne
+  compte pas) sans `/lg reprendre`, la partie est **arrêtée** toute seule (rappel 10 minutes avant), et tout redevient
+  normal (pseudos, repérage, carte, chat, talkie, mini-jeux, sommeil).
 - **Après un redémarrage ou un plantage**, la partie relue est **en attente** (console : « [loupgarou] Partie relue :
   jour 2, la nuit, 6 vivants, en pause — en attente de /lg reprendre (organisateur ou admin). »). Quand tout le monde
   est revenu, l'organisateur (ou un admin, ou n'importe quel joueur de la partie si l'organisateur n'est pas

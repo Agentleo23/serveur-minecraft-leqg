@@ -19,6 +19,7 @@ import fr.leqg.loupgarou.coeur.Mort;
 import fr.leqg.loupgarou.coeur.Morts;
 import fr.leqg.loupgarou.coeur.ObjetJeu;
 import fr.leqg.loupgarou.coeur.PartieLG;
+import fr.leqg.loupgarou.coeur.Pause;
 import fr.leqg.loupgarou.coeur.Point;
 import fr.leqg.loupgarou.coeur.Role;
 import fr.leqg.loupgarou.coeur.Victoire;
@@ -73,6 +74,8 @@ public final class LoupGarouModule implements Module {
     static final String PAUSE_MANUELLE = "manuelle";
     static final String PAUSE_JOUR = "pause-jour";
     static final String REPRISE_AUBE = "reprise-aube";
+    /** Secondes passées en pause, serveur allumé : au-delà de {@link Pause#MAX_SECONDES}, la partie est arrêtée. */
+    static final String PAUSE_SECONDES = "pause-secondes";
     /** Marque « absent-&lt;uuid&gt; » : heure de l'horloge du jeu où un vivant s'est déconnecté. */
     static final String ABSENT = "absent-";
 
@@ -711,7 +714,8 @@ public final class LoupGarouModule implements Module {
         rafraichirSurvie(p);
         plugin.msg().send(p, "<green>Tu as quitté la partie</green> <gray>: tes objets du jeu sont rendus, ta survie"
                 + " continue normalement." + (partie.etat() == PartieLG.Etat.EN_COURS
-                ? " Les vivants de la partie ne te verront plus jusqu'à la fin." : ""));
+                ? " Les vivants de la partie ne te verront ni ne t'entendront jusqu'à la fin ; les autres joueurs, si"
+                + " (proximité, <white>!</white>, <white>/g</white>, <white>/msg</white>)." : ""));
         ecrire();
         verifierFin();
     }
@@ -1214,6 +1218,9 @@ public final class LoupGarouModule implements Module {
             if (partie.pause()) {
                 // en pause : l'horloge suit le monde (pour le rattrapage), aucune étape n'est jouée
                 partie.temps(nouvelle, full);
+                if (pauseTropLongue()) {
+                    return;
+                }
                 if (partie.etat() == PartieLG.Etat.EN_COURS) {
                     for (UUID id : partie.ids()) {
                         Player p = Bukkit.getPlayer(id);
@@ -1346,6 +1353,35 @@ public final class LoupGarouModule implements Module {
     //  Pause, reprise, absences (§ 10.2)
     // ════════════════════════════════════════════════════════════
 
+    /**
+     * Une pause oubliée n'attend pas indéfiniment (sceptique 2.4.0, point 6) : une seconde de plus au compteur ; un
+     * rappel 10 min avant la fin ; au bout de {@link Pause#MAX_SECONDES}, la partie est arrêtée (sans vainqueur) et
+     * tout est rendu. true si la partie vient d'être arrêtée.
+     */
+    private boolean pauseTropLongue() {
+        long avant = 0;
+        try {
+            String v = partie.marque(PAUSE_SECONDES);
+            avant = v == null ? 0 : Long.parseLong(v.trim());
+        } catch (NumberFormatException ignored) {
+            // compteur abîmé : on repart de zéro
+        }
+        long apres = avant + 1;
+        partie.marque(PAUSE_SECONDES, String.valueOf(apres));
+        if (Pause.rappel(avant, apres)) {
+            aux("<gold>⏸ La partie est en pause depuis longtemps</gold> <gray>: sans <white>/lg reprendre</white>, elle"
+                    + " sera arrêtée dans " + TextUtil.count((int) (Pause.RAPPEL_AVANT / 60), "minute", "minutes") + ".");
+        }
+        if (!Pause.expiree(apres)) {
+            return false;
+        }
+        plugin.getLogger().info("[loupgarou] Partie en pause depuis " + (apres / 60) + " min sans reprise : arrêtée.");
+        aux("<gold>La partie était en pause depuis " + TextUtil.count((int) (apres / 3600), "heure", "heures")
+                + " sans reprise : elle est arrêtée.</gold> <gray>Tout redevient normal.");
+        finir(PartieLG.Vainqueur.ARRET);
+        return true;
+    }
+
     /** /lg pause : plus aucune étape n'est jouée ; le temps du monde continue (la survie de tous n'est pas figée). */
     void pause(CommandSender s) {
         if (partie == null || !partie.lancee()) {
@@ -1403,6 +1439,7 @@ public final class LoupGarouModule implements Module {
         String raison = partie.marque(PAUSE);
         partie.pause(false);
         partie.marque(PAUSE, null);
+        partie.marque(PAUSE_SECONDES, null);
         long full = w.getFullTime();
         long maintenant = Horloge.suivre(partie.horloge(), partie.monde(), full);
         partie.temps(maintenant, full);

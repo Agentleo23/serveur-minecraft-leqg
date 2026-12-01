@@ -27,7 +27,8 @@ import java.util.function.Predicate;
 /**
  * Les objets du jeu en objets Minecraft (§ 0 ter, points 2 et 8). Chacun porte {@code leqg:lg_objet} (sa clé),
  * {@code leqg:lg_partie} (l'identifiant de la partie) et le marqueur des objets spéciaux LEQG ({@link Keys#CUSTOM_ITEM},
- * jamais pris pour un ingrédient). Incassables, sans dégâts ni enchantement, non empilables, ils ne se mangent ni ne
+ * lu par les mini-jeux ; dans la survie, c'est {@link GardeLG} qui refuse tout résultat d'artisanat où entre un objet du
+ * jeu). Incassables, sans dégâts ni enchantement, non empilables, ils ne se mangent ni ne
  * se boivent. Les radios du jeu ne sont pas des talkie-walkies ordinaires (pas de marqueur {@code leqg:radio}) : le
  * talkie normal ne les reconnaît pas.
  *

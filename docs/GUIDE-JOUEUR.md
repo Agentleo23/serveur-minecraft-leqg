@@ -409,10 +409,12 @@ groupes du vocal sont coupés pour les joueurs de la partie : on se parle de pr�
 **Mort dans le jeu** ☠ : tu restes vivant dans Minecraft, tu **gardes tout**. Une tombe de décor se dresse devant ta
 maison (« Ici repose… »). Tu continues ta survie, mais **invisible et muet pour les vivants de la partie** : tu vois
 et entends les autres morts, et ils t'entendent (vocal et chat « [Au-delà] »). `/lg quitter` te rend ta survie
-normale (tu restes muet pour les vivants jusqu'à la fin de la partie).
+normale : les joueurs qui ne jouent pas te lisent et t'entendent de nouveau (proximité, `!`, `/g`, `/msg`), mais tu
+restes invisible et muet pour les vivants de la partie jusqu'à la fin.
 
-**Les vraies règles de survie continuent** : entre joueurs de la partie, les coups ne font rien, mais les monstres,
-la lave et les chutes restent réels (une vraie mort de survie ne compte pas dans le jeu : tombe GravesX habituelle).
+**Les vraies règles de survie continuent** : entre joueurs de la partie, les coups ne font rien (ni la lave ou le
+feu posés par un autre, ni un cristal de l'End, ni le recul d'une charge de vent), mais les monstres, la lave et les
+chutes restent réels (une vraie mort de survie ne compte pas dans le jeu : tombe GravesX habituelle).
 Pas de mini-jeux pendant la partie, et on ne casse rien, ne pose rien et n'ouvre aucun coffre **chez un autre
 joueur** de la partie (les portes, oui). La partie se joue dans une **zone** autour de la mairie (500 blocs en
 général) : tu ne peux pas en sortir. Fair-play : pas d'appel Discord ni de partage d'écran pendant la partie.

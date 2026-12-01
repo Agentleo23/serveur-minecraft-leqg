@@ -3,14 +3,20 @@ package fr.leqg.loupgarou;
 import fr.leqg.LeqgPlugin;
 import fr.leqg.loupgarou.coeur.Habitant;
 import fr.leqg.loupgarou.coeur.Maison;
+import fr.leqg.loupgarou.coeur.Pieges;
+import fr.leqg.loupgarou.coeur.Zone;
 import fr.leqg.loupgarou.coeur.PartieLG;
 import fr.leqg.loupgarou.coeur.Point;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Tag;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.entity.AbstractWindCharge;
 import org.bukkit.entity.AreaEffectCloud;
+import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -23,9 +29,14 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.AreaEffectCloudApplyEvent;
+import org.bukkit.event.entity.EntityCombustByBlockEvent;
 import org.bukkit.event.entity.EntityCombustByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityKnockbackByEntityEvent;
+import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
@@ -33,10 +44,12 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.entity.PotionSplashEvent;
 import org.bukkit.event.hanging.HangingBreakByEntityEvent;
 import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
@@ -54,9 +67,12 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -65,7 +81,11 @@ import java.util.UUID;
  *
  * <ul>
  *   <li>Dégâts annulés entre un participant et un autre joueur (mêlée, flèches, tridents, feux d'artifice, potions
- *   jetées et persistantes, TNT allumée, animaux apprivoisés, pêche) ; les objets du jeu ne blessent rien.</li>
+ *   jetées et persistantes, TNT allumée, animaux apprivoisés, pêche, cristal de l'End, et tout coup dont Minecraft
+ *   connaît l'auteur) ; les objets du jeu ne blessent rien. Les dégâts « sans auteur » sont rendus à leur auteur par
+ *   la mémoire des pièges ({@link Pieges}) : lave au seau, feu au briquet, lit ou ancre qui explose, chute après un
+ *   recul ; et le recul d'une charge de vent ou d'un coup est annulé (sceptique 2.4.0, point 1).</li>
+ *   <li>Les objets du jeu ne sont jamais des ingrédients (grille 2×2 ou établi : aucun résultat).</li>
  *   <li>La nuit ne passe pas en dormant pendant la partie ({@link ClockTimeSkipEvent}, raison {@code NIGHT_SKIP}).</li>
  *   <li>Chez un autre participant : ni casser, ni poser, ni ouvrir un conteneur (portes permises).</li>
  *   <li>Zone limite autour de la mairie pour les vivants.</li>
@@ -80,6 +100,17 @@ final class GardeLG implements Listener {
     private final LoupGarouModule m;
     /** Dernier message « limite de la zone » par joueur (pas plus d'un toutes les 2 s). */
     private final Map<UUID, Long> derniereAlerte = new HashMap<>();
+    /** Pièges posés et joueurs bousculés (dégâts sans auteur, sceptique 2.4.0 point 1). */
+    private final Pieges pieges = new Pieges();
+    /** Cristal de l'End → le joueur qui l'a frappé (son explosion est la sienne). */
+    private final Map<UUID, UUID> cristaux = new HashMap<>();
+    /** Joueurs pris dans l'explosion d'une charge de vent d'un autre (jusqu'à cet instant, ms) : pas de recul. */
+    private final Map<UUID, Long> ventSurEux = new HashMap<>();
+    /** Les dégâts « sans auteur » que la mémoire des pièges rend à leur auteur. */
+    private static final Set<EntityDamageEvent.DamageCause> PIEGES = EnumSet.of(EntityDamageEvent.DamageCause.LAVA,
+            EntityDamageEvent.DamageCause.FIRE, EntityDamageEvent.DamageCause.FIRE_TICK,
+            EntityDamageEvent.DamageCause.BLOCK_EXPLOSION, EntityDamageEvent.DamageCause.HOT_FLOOR,
+            EntityDamageEvent.DamageCause.CAMPFIRE);
 
     GardeLG(LeqgPlugin plugin, LoupGarouModule m) {
         this.plugin = plugin;
@@ -115,6 +146,24 @@ final class GardeLG implements Listener {
         return null;
     }
 
+    /**
+     * L'auteur d'un coup, en allant plus loin que {@link #auteur(Entity)} : le joueur qui a frappé ce cristal de l'End,
+     * ou celui que Minecraft désigne comme cause des dégâts (explosion d'un cristal, charge de vent…).
+     */
+    private @Nullable UUID auteurDe(@Nullable Entity e, @Nullable DamageSource ds) {
+        UUID a = auteur(e);
+        if (a == null && e instanceof EnderCrystal c) {
+            a = cristaux.get(c.getUniqueId());
+        }
+        if (a == null && ds != null) {
+            a = auteur(ds.getCausingEntity());
+            if (a == null) {
+                a = auteur(ds.getDirectEntity());
+            }
+        }
+        return a;
+    }
+
     /** Un coup entre ces deux joueurs est-il annulé ? (l'un des deux joue, ce ne sont pas les mêmes) */
     private boolean protege(@Nullable UUID a, UUID cible) {
         return a != null && !a.equals(cible) && (m.enJeu(a) || m.enJeu(cible));
@@ -143,18 +192,174 @@ final class GardeLG implements Listener {
             event.setCancelled(true);
             return;
         }
+        if (event.getEntity() instanceof EnderCrystal c) {
+            // le cristal frappé explose : son explosion sera celle de ce joueur
+            UUID a = auteurDe(event.getDamager(), event.getDamageSource());
+            if (a != null) {
+                cristaux.put(c.getUniqueId(), a);
+                if (cristaux.size() > 64) {
+                    cristaux.clear();
+                    cristaux.put(c.getUniqueId(), a);
+                }
+            }
+            return;
+        }
         if (!(event.getEntity() instanceof Player cible)) {
             return;
         }
-        if (protege(auteur(event.getDamager()), cible.getUniqueId())) {
+        if (protege(auteurDe(event.getDamager(), event.getDamageSource()), cible.getUniqueId())) {
             event.setCancelled(true);
+            pieges.bousculer(cible.getUniqueId(), System.currentTimeMillis());
         }
+    }
+
+    /**
+     * Les dégâts que Minecraft donne sans auteur (lave, feu, explosion d'un lit ou d'une ancre, chute) : rendus à leur
+     * auteur par la mémoire des pièges. Entre participants (ou un participant et un autre joueur), annulés.
+     */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDegatsSansAuteur(EntityDamageEvent event) {
+        if (event instanceof org.bukkit.event.entity.EntityDamageByEntityEvent || !(event.getEntity() instanceof Player cible)
+                || partieLancee() == null) {
+            return;
+        }
+        UUID id = cible.getUniqueId();
+        long now = System.currentTimeMillis();
+        EntityDamageEvent.DamageCause cause = event.getCause();
+        if (cause == EntityDamageEvent.DamageCause.FALL || cause == EntityDamageEvent.DamageCause.FIRE_TICK) {
+            if (pieges.bouscule(id, now)) {
+                event.setCancelled(true); // la chute (ou le feu) vient d'un coup ou d'un piège d'un autre joueur
+                if (cause == EntityDamageEvent.DamageCause.FIRE_TICK) {
+                    cible.setFireTicks(0);
+                }
+                return;
+            }
+        }
+        UUID a = auteurDe(null, event.getDamageSource());
+        if (a == null && PIEGES.contains(cause)) {
+            a = piegeur(cible);
+        }
+        if (protege(a, id)) {
+            event.setCancelled(true);
+            pieges.bousculer(id, now);
+            if (cause == EntityDamageEvent.DamageCause.FIRE || cause == EntityDamageEvent.DamageCause.FIRE_TICK
+                    || cause == EntityDamageEvent.DamageCause.LAVA) {
+                cible.setFireTicks(0);
+            }
+        }
+    }
+
+    /** Le premier poseur de piège près de ce joueur contre qui il est protégé, ou null. */
+    private @Nullable UUID piegeur(Player cible) {
+        Location l = cible.getLocation();
+        List<UUID> auteurs = pieges.auteursPres(l.getWorld().getName(), l.getX(), l.getY(), l.getZ(),
+                System.currentTimeMillis());
+        return Pieges.premier(auteurs, a -> protege(a, cible.getUniqueId()));
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onFeu(EntityCombustByEntityEvent event) {
-        if (event.getEntity() instanceof Player cible && protege(auteur(event.getCombuster()), cible.getUniqueId())) {
+        if (event.getEntity() instanceof Player cible && protege(auteurDe(event.getCombuster(), null), cible.getUniqueId())) {
             event.setCancelled(true);
+        }
+    }
+
+    /** Pris feu dans la lave ou le feu posés par un autre joueur : pas de feu. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFeuDeBloc(EntityCombustByBlockEvent event) {
+        if (event.getEntity() instanceof Player cible && partieLancee() != null && piegeur(cible) != null) {
+            event.setCancelled(true);
+            pieges.bousculer(cible.getUniqueId(), System.currentTimeMillis());
+        }
+    }
+
+    // ── la mémoire des pièges ──
+
+    private void poserPiege(Player p, Location l) {
+        if (partieLancee() != null && l.getWorld() != null) {
+            pieges.poser(l.getWorld().getName(), l.getX() + 0.5, l.getY() + 0.5, l.getZ() + 0.5, p.getUniqueId(),
+                    System.currentTimeMillis());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onLave(PlayerBucketEmptyEvent event) {
+        if (event.getBucket() == Material.LAVA_BUCKET) {
+            poserPiege(event.getPlayer(), event.getBlock().getLocation());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onAllume(BlockIgniteEvent event) {
+        if (event.getPlayer() != null) {
+            poserPiege(event.getPlayer(), event.getBlock().getLocation());
+        }
+    }
+
+    /** Un lit hors de la surface, une ancre de réapparition : l'explosion sera celle de ce joueur. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onExplosif(PlayerInteractEvent event) {
+        Block b = event.getClickedBlock();
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && b != null
+                && (b.getType() == Material.RESPAWN_ANCHOR || Tag.BEDS.isTagged(b.getType()))) {
+            poserPiege(event.getPlayer(), b.getLocation());
+        }
+    }
+
+    /** La charge de vent d'un joueur éclate : ceux qu'elle ne doit pas bousculer sont notés (recul annulé). */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onCharge(ProjectileHitEvent event) {
+        if (!(event.getEntity() instanceof AbstractWindCharge charge) || partieLancee() == null) {
+            return;
+        }
+        UUID a = auteur(charge);
+        if (a == null) {
+            return;
+        }
+        long fin = System.currentTimeMillis() + 1000;
+        for (Entity e : charge.getNearbyEntities(6, 6, 6)) {
+            if (e instanceof Player p && protege(a, p.getUniqueId())) {
+                ventSurEux.put(p.getUniqueId(), fin);
+            }
+        }
+    }
+
+    private boolean ventSurLui(UUID id) {
+        Long fin = ventSurEux.get(id);
+        if (fin == null) {
+            return false;
+        }
+        if (fin < System.currentTimeMillis()) {
+            ventSurEux.remove(id);
+            return false;
+        }
+        return true;
+    }
+
+    /** Recul d'un coup ou d'une explosion causés par un autre joueur : annulé (pas de chute mortelle). */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onRecul(io.papermc.paper.event.entity.EntityKnockbackEvent event) {
+        if (!(event.getEntity() instanceof Player cible) || partieLancee() == null) {
+            return;
+        }
+        UUID a = event instanceof io.papermc.paper.event.entity.EntityPushedByEntityAttackEvent pe ? auteurDe(pe.getPushedBy(), null) : null;
+        if (protege(a, cible.getUniqueId())
+                || (event.getCause() == io.papermc.paper.event.entity.EntityKnockbackEvent.Cause.EXPLOSION && ventSurLui(cible.getUniqueId()))) {
+            event.setCancelled(true);
+            pieges.bousculer(cible.getUniqueId(), System.currentTimeMillis());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onReculBukkit(org.bukkit.event.entity.EntityKnockbackEvent event) {
+        if (!(event.getEntity() instanceof Player cible) || partieLancee() == null) {
+            return;
+        }
+        UUID a = event instanceof EntityKnockbackByEntityEvent be ? auteurDe(be.getSourceEntity(), null) : null;
+        if (protege(a, cible.getUniqueId())
+                || (event.getCause() == org.bukkit.event.entity.EntityKnockbackEvent.KnockbackCause.EXPLOSION && ventSurLui(cible.getUniqueId()))) {
+            event.setCancelled(true);
+            pieges.bousculer(cible.getUniqueId(), System.currentTimeMillis());
         }
     }
 
@@ -207,12 +412,13 @@ final class GardeLG implements Listener {
     // ════════════════════════════════════════════════════════════
 
     /**
-     * La maison d'un autre participant (encore en jeu) où se trouve ce bloc, pour ce joueur en jeu ; null si rien
-     * n'est protégé ici pour lui.
+     * La maison d'un autre participant (encore en jeu) où se trouve ce bloc, pour ce joueur de la partie (même parti :
+     * invisible pour les vivants, il ne doit pas fouiller chez eux, sceptique 2.4.0 point 5) ; null si rien n'est
+     * protégé ici pour lui.
      */
     private @Nullable UUID chezUnAutre(Player p, Location l) {
         PartieLG partie = partieLancee();
-        if (partie == null || !m.enJeu(p.getUniqueId()) || p.hasPermission("leqg.admin.lg.passe")) {
+        if (partie == null || !partie.participe(p.getUniqueId()) || p.hasPermission("leqg.admin.lg.passe")) {
             return null;
         }
         Point ici = LoupGarouModule.point(l);
@@ -307,22 +513,22 @@ final class GardeLG implements Listener {
             return;
         }
         Location to = event.getTo();
-        Point centre = zoneCentre(event.getPlayer(), to.getWorld());
-        if (centre == null) {
+        Zone.Cercle zone = zone(event.getPlayer(), to.getWorld());
+        if (zone == null) {
             return;
         }
-        int rayon = partieLancee().options().zoneRayon();
-        double dTo = Math.hypot(to.getX() - centre.x(), to.getZ() - centre.z());
+        double rayon = zone.rayon();
+        double dTo = zone.distance(to.getX(), to.getZ());
         Player p = event.getPlayer();
         if (dTo <= rayon) {
-            if (dTo > rayon - 24) {
+            if (dTo > rayon - Math.min(24, rayon / 4)) {
                 alerte(p, "<gold>⚠ Tu approches de la limite de la partie</gold> <gray>(" + Math.round(rayon - dTo)
                         + " blocs).");
             }
             return;
         }
         Location from = event.getFrom();
-        double dFrom = Math.hypot(from.getX() - centre.x(), from.getZ() - centre.z());
+        double dFrom = zone.distance(from.getX(), from.getZ());
         if (dTo > dFrom) {
             // on ne va pas plus loin : retenu sur place, doucement (jamais coincé : revenir vers la mairie reste permis)
             // seulement à plat : la hauteur suit son cours (un saut retombe ; sinon le serveur croirait qu'il vole)
@@ -331,8 +537,16 @@ final class GardeLG implements Listener {
             r.setZ(from.getZ());
             event.setTo(r);
             derniereAlerte.remove(p.getUniqueId()); // la limite passe avant l'avertissement « tu approches »
-            alerte(p, "<red>⛔ Limite de la partie</red> <gray>: on joue à " + rayon + " blocs au plus de la mairie.");
+            alerte(p, "<red>⛔ Limite de la partie</red> <gray>: " + limite(zone, to.getWorld()));
         }
+    }
+
+    private String limite(Zone.Cercle zone, World w) {
+        PartieLG partie = partieLancee();
+        int rayon = partie == null ? (int) zone.rayon() : partie.options().zoneRayon();
+        return w.getEnvironment() == World.Environment.NETHER
+                ? "au Nether, on reste à " + Math.round(zone.rayon()) + " blocs au plus sous la mairie."
+                : "on joue à " + rayon + " blocs au plus de la mairie.";
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -342,28 +556,38 @@ final class GardeLG implements Listener {
             return;
         }
         Location to = event.getTo();
-        Point centre = zoneCentre(event.getPlayer(), to.getWorld());
-        if (centre != null && Math.hypot(to.getX() - centre.x(), to.getZ() - centre.z()) > partieLancee().options().zoneRayon()) {
+        Zone.Cercle zone = zone(event.getPlayer(), to.getWorld());
+        if (zone != null && zone.dehors(to.getX(), to.getZ(), 0)) {
             event.setCancelled(true);
             alerte(event.getPlayer(), "<red>⛔ Limite de la partie</red> <gray>: pas de téléportation au-delà.");
         }
     }
 
-    /** Le centre de la zone si ce joueur (vivant de la partie) y est soumis dans ce monde, sinon null. */
-    private @Nullable Point zoneCentre(Player p, @Nullable World w) {
+    /**
+     * La zone de ce joueur (vivant de la partie) dans ce monde : autour de la mairie dans son monde, et à l'échelle du
+     * Nether (÷ 8) au Nether ; null s'il n'y est pas soumis ici (les morts du jeu sont libres, l'End aussi).
+     */
+    private Zone.@Nullable Cercle zone(Player p, @Nullable World w) {
         PartieLG partie = partieLancee();
         Point mairie = m.mairie();
-        if (partie == null || mairie == null || w == null || !w.getName().equals(mairie.monde())) {
+        if (partie == null || mairie == null || w == null) {
             return null;
         }
         Habitant h = partie.habitant(p.getUniqueId());
         if (h == null || !h.vivant() || h.parti()) {
             return null; // les morts du jeu sont libres
         }
-        return mairie;
+        World mw = plugin.getServer().getWorld(mairie.monde());
+        boolean surface = mw != null && mw.getEnvironment() == World.Environment.NORMAL;
+        return Zone.cercle(mairie, partie.options().zoneRayon(), w.getName(), w.getEnvironment() == World.Environment.NETHER,
+                surface);
     }
 
-    /** Chaque seconde : un vivant hors de la zone sur une monture ou un bateau en descend et est poussé vers la mairie. */
+    /**
+     * Chaque seconde, pour les vivants : hors de la zone sur une monture ou un bateau, il en descend et est poussé vers
+     * la mairie ; loin dehors dans le monde de la mairie (retour du Nether ou de l'End par un portail, réapparition à
+     * un lit lointain, téléportation…), il est ramené devant chez lui (sceptique 2.4.0, point 4).
+     */
     void controleZone() {
         PartieLG partie = partieLancee();
         Point mairie = m.mairie();
@@ -372,19 +596,43 @@ final class GardeLG implements Listener {
         }
         for (Habitant h : partie.vivants()) {
             Player p = plugin.getServer().getPlayer(h.id());
-            if (p == null || h.parti() || zoneCentre(p, p.getWorld()) == null) {
+            if (p == null || h.parti() || p.isDead()) {
+                continue;
+            }
+            Zone.Cercle zone = zone(p, p.getWorld());
+            if (zone == null) {
                 continue;
             }
             Location l = p.getLocation();
-            double d = Math.hypot(l.getX() - mairie.x(), l.getZ() - mairie.z());
-            if (d > partie.options().zoneRayon() + 3 && p.isInsideVehicle()) {
+            if (zone.dehors(l.getX(), l.getZ(), 3) && p.isInsideVehicle()) {
                 p.leaveVehicle();
-                Vector v = new Vector(mairie.x() - l.getX(), 0, mairie.z() - l.getZ()).normalize().multiply(0.6).setY(0.3);
+                Vector v = new Vector(zone.x() - l.getX(), 0, zone.z() - l.getZ()).normalize().multiply(0.6).setY(0.3);
                 p.setVelocity(v);
-                alerte(p, "<red>⛔ Limite de la partie</red> <gray>: on joue à " + partie.options().zoneRayon()
-                        + " blocs au plus de la mairie.");
+                alerte(p, "<red>⛔ Limite de la partie</red> <gray>: " + limite(zone, p.getWorld()));
+            } else if (p.getWorld().getName().equals(mairie.monde()) && zone.dehors(l.getX(), l.getZ(), Zone.MARGE_RETOUR)) {
+                Location chez = chezSoi(h.id(), mairie);
+                if (chez != null) {
+                    p.teleport(chez, PlayerTeleportEvent.TeleportCause.PLUGIN);
+                    derniereAlerte.remove(p.getUniqueId());
+                    alerte(p, "<red>⛔ Hors de la zone de la partie</red> <gray>: te voilà ramené devant chez toi.");
+                    plugin.msg().send(p, "<gold>⛔ Tu étais loin hors de la zone de la partie</gold> <gray>(à "
+                            + Math.round(zone.distance(l.getX(), l.getZ())) + " blocs de la mairie) : te voilà ramené"
+                            + " devant chez toi.");
+                }
             }
         }
+    }
+
+    /** Devant chez lui (son entrée), sinon le centre de sa maison, sinon la mairie ; dans le monde de la mairie. */
+    private @Nullable Location chezSoi(UUID id, Point mairie) {
+        Maison ma = m.maisons().get(id);
+        Point pt = ma != null && ma.entree() != null && ma.entree().monde().equals(mairie.monde()) ? ma.entree()
+                : ma != null && ma.centre() != null && ma.centre().monde().equals(mairie.monde()) ? ma.centre() : mairie;
+        World w = plugin.getServer().getWorld(pt.monde());
+        if (w == null) {
+            return null;
+        }
+        return new Location(w, Math.floor(pt.x()) + 0.5, Math.floor(pt.y()), Math.floor(pt.z()) + 0.5);
     }
 
     private void alerte(Player p, String texte) {
@@ -477,6 +725,41 @@ final class GardeLG implements Listener {
         event.setCancelled(true); // cadres, supports, allays, montures… : rien ne prend un objet du jeu
     }
 
+    /**
+     * Un objet du jeu n'est jamais un ingrédient (sceptique 2.4.0, point 2) : posé dans la grille 2×2 ou sur un établi,
+     * il ne donne aucun résultat (sinon : Griffes + Griffes = une épée en fer de survie, une épée réparée, une
+     * bannière consommée…). Il peut rester dans la grille : il revient à la fermeture comme un objet ordinaire.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareArtisanat(PrepareItemCraftEvent event) {
+        if (contientObjetJeu(event.getInventory().getMatrix())) {
+            event.getInventory().setResult(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onArtisanat(CraftItemEvent event) {
+        if (contientObjetJeu(event.getInventory().getMatrix())) {
+            event.setCancelled(true);
+            event.getInventory().setResult(null);
+            if (event.getWhoClicked() instanceof Player p) {
+                plugin.msg().actionBar(p, "<red>Les objets du Loup-Garou ne servent à rien fabriquer.");
+            }
+        }
+    }
+
+    private boolean contientObjetJeu(@Nullable ItemStack[] grille) {
+        if (grille == null) {
+            return false;
+        }
+        for (ItemStack i : grille) {
+            if (jeu(i)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @EventHandler(priority = EventPriority.LOW)
     public void onSupport(PlayerArmorStandManipulateEvent event) {
         if (jeu(event.getPlayerItem())) {
@@ -543,12 +826,13 @@ final class GardeLG implements Listener {
     /**
      * Recevoir un objet du jeu (écho, longue-vue, bouclier…) ne doit débloquer aucune recette ni aucun progrès de la
      * survie : un critère « has_&lt;objet&gt; » (recettes, inventaire) gagné alors que le joueur n'a cet objet qu'en objet
-     * du jeu est refusé ; et rien n'est gagné pendant qu'il se sert d'un objet du jeu (longue-vue, bouclier levé).
+     * du jeu est refusé ; et les progrès de la longue-vue et du bouclier ne se gagnent pas avec ceux du jeu (les autres
+     * critères gagnés en tenant un objet du jeu ne sont pas retardés).
      */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onProgres(com.destroystokyo.paper.event.player.PlayerAdvancementCriterionGrantEvent event) {
         Player p = event.getPlayer();
-        if (jeu(p.getActiveItem())) {
+        if (jeu(p.getActiveItem()) && progresDObjet(event.getAdvancement().getKey().getKey())) {
             event.setCancelled(true);
             return;
         }
@@ -567,6 +851,11 @@ final class GardeLG implements Listener {
         if (jeu(event.getPlayer().getActiveItem())) {
             event.setCancelled(true);
         }
+    }
+
+    /** Les progrès gagnés en se servant d'une longue-vue ou d'un bouclier (adventure/spyglass_at_*, deflect_arrow…). */
+    static boolean progresDObjet(String chemin) {
+        return chemin.contains("spyglass") || chemin.contains("deflect");
     }
 
     private boolean aSeulementEnObjetDuJeu(Player p, Material mat) {
