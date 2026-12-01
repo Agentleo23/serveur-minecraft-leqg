@@ -34,7 +34,7 @@ public record ReglagesModeration(
     static final String FICHIER = "moderation.yml";
 
     static final String DEF_MOTD_1 = "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gold>⚒ En maintenance";
-    static final String DEF_MOTD_2 = "<gray>Le QG revient bientôt : <white><temps>";
+    static final String DEF_MOTD_2 = "<gray>Merci de patienter : <white><temps>";
     static final String DEF_VERSION = "⚒ Maintenance";
     static final List<String> DEF_RAISONS = List.of("Insultes", "Triche", "Grief (destruction ou vol)",
             "Spam dans le chat", "Comportement toxique");

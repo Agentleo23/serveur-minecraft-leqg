@@ -30,4 +30,11 @@ class ModerationTest {
         assertEquals("arrête le spam", Moderation.texteLibre(Component.text("arrête le spam")));
         assertEquals("", Moderation.texteLibre(null));
     }
+
+    @Test
+    void raccourcirCoupeLesRaisonsTropLonguesPourLeSousTitre() {
+        assertEquals("Insultes", Moderation.raccourcir("  Insultes ", 24));
+        assertEquals("Grief de la base de Léa…", Moderation.raccourcir("Grief de la base de Léa et de Tom", 24));
+        assertEquals(24, Moderation.raccourcir("x".repeat(40), 24).length());
+    }
 }

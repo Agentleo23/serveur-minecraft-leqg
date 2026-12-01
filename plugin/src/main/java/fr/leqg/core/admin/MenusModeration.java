@@ -55,7 +55,7 @@ final class MenusModeration {
 
     /** Le menu de la maintenance. */
     Menu maintenance(Supplier<Menu> retour) {
-        return new Menu("maintenance", 3, "<gold>⚒ Maintenance</gold> <dark_gray>— menu admin", null, m -> {
+        return new Menu("maintenance", 3, "<dark_red>⚒ Maintenance</dark_red> <dark_gray>— menu admin", null, m -> {
             Maintenance mt = mod().maintenance();
             List<String> etat = new ArrayList<>();
             if (mt.active()) {
@@ -77,15 +77,14 @@ final class MenusModeration {
                 lore.add(compte > 0 ? "<gray>Annonce, puis " + TextUtil.count(compte, "seconde", "secondes")
                         + " avant le départ" : "<gray>Départ immédiat");
                 lore.add("<gray>des joueurs (sauf ops et autorisés).");
-                lore.add(d == 0 ? "<gray>Fin : <white>/maintenance off</white> ou ce menu." : "<gray>Fin toute seule au bout de "
+                lore.add(d == 0 ? "<gray>Fin : <white>/maintenance off</white> ou ce menu." : "<gray>Se termine toute seule après "
                         + nom + ".");
                 if (mt.active()) {
                     lore.add("<gold>Remplace la maintenance en cours.");
                 }
                 lore.add("");
                 lore.add("<yellow>Clic : lancer (confirmation)");
-                m.set(10 + i, Menu.button(ItemStack.of(d == 0 ? Material.IRON_BARS : Material.CLOCK,
-                                d == 0 ? 1 : (int) Math.max(1, Math.min(64, d / 900))),
+                m.set(10 + i, Menu.button(ItemStack.of(d == 0 ? Material.IRON_BARS : Material.CLOCK),
                         "<gold>Maintenance : " + Menu.esc(nom), lore), (a, c) -> menus.confirmer(
                         "Maintenance : " + nom + " ?", "Oui, fermer le serveur",
                         List.of("<gray>Les joueurs (sauf ops et autorisés) partent", "<gray>avec l'écran de maintenance."),
@@ -170,7 +169,7 @@ final class MenusModeration {
             for (int i = 0; i < durees.size() && i < 9; i++) {
                 long d = durees.get(i);
                 String nomD = d == 0 ? "définitivement" : Temps.enLettres(d);
-                m.set(9 + i, Menu.button(d == 0 ? Material.BEDROCK : Material.CLOCK, (d == 0 ? "<dark_red>" : "<gold>")
+                m.set(9 + i, Menu.button(d == 0 ? Material.BEDROCK : Material.CLOCK, (d == 0 ? "<red>" : "<gold>")
                                 + "Bannir " + (d == 0 ? "définitivement" : "pour " + Menu.esc(nomD)),
                         "", "<yellow>Clic : choisir la raison"), (a, c) -> raisons("Bannir " + n + " (" + nomD + ")",
                         "le bannir", cible, (b, r) -> {

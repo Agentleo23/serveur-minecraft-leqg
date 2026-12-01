@@ -116,7 +116,7 @@ En jeu (si tu es op) ou dans la console Minestrator (sans « / ») :
 | `/kick <joueur> [raison]` | Il est déconnecté avec un écran « ✖ Tu as été expulsé du QG », qui dit par qui et pourquoi. Il peut revenir tout de suite. Alias `/expulser`. |
 | `/ban <joueur> [durée] [raison]` | Ban **temporaire** avec une durée (`30m`, `2h`, `3j`, `1j12h`…), **définitif** sans durée (ou avec `definitif`). Marche aussi sur un joueur **hors ligne** (déjà venu une fois). Alias `/bannir`. |
 | `/unban <joueur>` | Lève le ban (aussi `/pardon`, comme dans Minecraft, `/deban`). |
-| `/warn <joueur> <raison>` | Un **avertissement** : un titre « ⚠ Avertissement » au milieu de son écran, un son et un message (raison, numéro de l'avertissement). Hors ligne, il le voit à sa prochaine connexion. Alias `/avertir`. |
+| `/warn <joueur> <raison>` | Un **avertissement** : un titre « Attention ! » au milieu de son écran avec la raison en dessous, un son et un message « ⚠ Avertissement de … » (raison, numéro de l'avertissement). Hors ligne, il le voit à sa prochaine connexion. Alias `/avertir`. |
 | `/sanctions <joueur>` | Son historique : avertissements, expulsions, bans, mutes (date, par qui, raison), et ce qui est en cours (« ⛔ Banni encore 2 jours et 3 heures »). |
 | `/warns <joueur>` · `/warns retirer <joueur> [tout]` | Ses avertissements valables · retirer le dernier (ou tous). Un avertissement retiré reste dans l'historique, marqué « [retiré] ». |
 
@@ -124,8 +124,8 @@ Exemples : `kick Bob arrête de spammer`, `ban Bob 3j grief de la base de Léa`,
 `unban Bob`, `warn Bob insultes dans le chat`.
 
 - **Ce que voit le joueur banni** : « ⛔ Tu es banni du QG », la raison, qui l'a banni, la durée du ban, « Il te reste
-  2 jours et 3 heures (fin jeudi 3 décembre à 14 h 30) » (heure de Paris), et le même écran s'il essaie de revenir.
-  À la fin, il peut revenir tout seul : rien à faire. Un ban définitif dit « Tu es banni du QG définitivement ».
+  2 jours et 3 heures » en gros, « Fin du ban : jeudi 3 décembre à 14 h 30 » (heure de Paris), et le même écran s'il
+  essaie de revenir. À la fin, il peut revenir tout seul : rien à faire. Un ban définitif dit « Durée du ban : définitif ».
 - **Annonce** : tout le monde lit « ✖ Bob a été expulsé du QG. » ou « ⛔ Bob a été banni du QG pour 3 jours. »,
   **sans la raison** (elle n'est montrée qu'au joueur concerné, et à toi) : on reste entre potes, personne n'est
   humilié en public. Les avertissements ne sont pas annoncés. Tout se règle dans `moderation.yml` (`sanctions.annonces`).
@@ -165,7 +165,7 @@ bel écran « ⚒ Le QG est en maintenance », avec la raison et l'heure de reto
   arrêter, mettre à jour, redémarrer, vérifier tranquillement, puis `maintenance off`. Au démarrage, la console le
   rappelle : « ⚒ Le serveur est EN MAINTENANCE … Pour rouvrir : maintenance off ». `leqg diag` a une ligne
   « Maintenance ACTIVE » (ce n'est pas une erreur).
-- **Dans la liste des serveurs** (Multijoueur) : « LEQG ⚒ En maintenance » et « Le QG revient bientôt : retour dans 25
+- **Dans la liste des serveurs** (Multijoueur) : « LEQG ⚒ En maintenance » et « Merci de patienter : retour dans 25
   minutes » (ou « durée indéterminée »), et un texte rouge « ⚒ Maintenance » à la place du nombre de joueurs. Ce
   texte rouge veut dire « version différente » pour Minecraft : un op qui clique quand même sur **Rejoindre** entre
   normalement. (Pour le garder caché : `maintenance.version-rouge: false`.)
@@ -179,7 +179,7 @@ bel écran « ⚒ Le QG est en maintenance », avec la raison et l'heure de reto
 Tous les écrans qu'un joueur peut voir en étant refusé ou déconnecté sont en français, aux couleurs du QG : un
 en-tête « LEQG — le QG des potes », un trait, le message, et en bas le lien Discord si tu l'as mis dans `config.yml`
 (`discord: "…"`). Il y en a pour la maintenance, l'expulsion, le ban temporaire et définitif, la **liste blanche**
-(« ✉ Tu n'es pas sur la liste des invités », au lieu de « You are not whitelisted on this server! »), le **serveur
+(« 🔒 Tu n'es pas sur la liste des invités », au lieu de « You are not whitelisted on this server! »), le **serveur
 plein**, l'**inactivité** (si `player-idle-timeout` est réglé), une connexion **ailleurs** avec le même compte, et
 l'arrêt du serveur. Tous les textes se modifient dans `moderation.yml` (section `ecrans`) ; l'au revoir de l'arrêt
 reste dans `config.yml` (`message-arret`), placé dans le même cadre.

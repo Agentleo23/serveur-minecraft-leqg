@@ -79,6 +79,7 @@ class EcranTest {
                         "fin", "jeudi 3 décembre à 14 h 30"), ""));
         assertTrue(t.contains("⛔ Tu es banni du QG"), t);
         assertTrue(t.contains("Durée du ban : 3 jours"), t);
-        assertTrue(t.contains("Il te reste 2 jours et 3 heures (fin jeudi 3 décembre à 14 h 30)"), t);
+        assertTrue(t.contains("Il te reste 2 jours et 3 heures"), t);
+        assertTrue(t.contains("Fin du ban : jeudi 3 décembre à 14 h 30"), t);
     }
 }

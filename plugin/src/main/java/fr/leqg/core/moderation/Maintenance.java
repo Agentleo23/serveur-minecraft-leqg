@@ -271,8 +271,8 @@ public final class Maintenance {
                     barre.name(Msg.mm("<gold>⚒ Maintenance dans <white><t>", Msg.p("t", reste + " s")));
                     barre.progress(Math.max(0f, Math.min(1f, (float) reste / compteTotal)));
                 }
-                Title titre = Title.title(Msg.mm("<gold><bold>⚒ Maintenance"),
-                        Msg.mm("<gray>Le serveur ferme dans <white><t>", Msg.p("t", TextUtil.count(reste, "seconde", "secondes"))),
+                Title titre = Title.title(Msg.mm("<gold><bold><t>", Msg.p("t", String.valueOf(reste))),
+                        Msg.mm("<gold>⚒ Maintenance"),
                         Title.Times.times(Duration.ZERO, Duration.ofMillis(1300), Duration.ofMillis(200)));
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (!autorise(p)) {

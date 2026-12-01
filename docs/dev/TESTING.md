@@ -1357,7 +1357,7 @@ En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tou
 
 | Scénario | Ce qui est vérifié |
 |---|---|
-| M1 | `maintenance 2h test du banc` : annonce « passe en maintenance dans 10 secondes » avec la raison ; encore là à 5 s ; à 10 s, parti avec l'écran (raison, « Retour prévu dans 2 heures », date) ; l'op reste ; `leqg diag` « Maintenance ACTIVE ». |
+| M1 | `maintenance 2h test du banc` : annonce « passe en maintenance dans 10 secondes » avec la raison ; encore là à 5 s ; à 10 s, parti avec l'écran (raison, « Retour prévu aujourd'hui à … », « (dans 2 heures) ») ; l'op reste ; `leqg diag` « Maintenance ACTIVE ». |
 | M2 | Refusé à la connexion ; un op entre (et en est prévenu) ; `maintenance autoriser` / `retirer`. |
 | M3 | Ping : MOTD « En maintenance », « retour dans … », `v2.4.1` (VersionServeur ajoute toujours la version) ; version « ⚒ Maintenance », protocole −1 ; normal après `maintenance off`. |
 | M4 | Un joueur aux mini-jeux : « 1 joueur ramené des mini-jeux en survie avant la maintenance », puis l'écran ; à la reconnexion, en survie, aucun coffre en cours. |
@@ -1365,7 +1365,7 @@ En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tou
 | M6 | `kick` dans la console (notre commande : journal « [Modération] la console a expulsé ») ; `/kick` d'un op en jeu (« Par : Chef », annonce publique sans la raison) ; refus sur soi-même ; `minecraft:kick` avec et sans raison : écran traduit. |
 | M7 | `ban Pote 1m triche` : écran (raison, « Durée du ban : 1 minute », « Il te reste ») ; refus à la connexion avec la date de fin ; date de fin dans `banned-players.json` ; au bout de 62 s, il entre. |
 | M8 | Ban définitif ; `pardon` (passe par notre `/unban`) ; ban d'un joueur hors ligne ; `unban` d'un joueur pas banni ; `minecraft:ban` : écran traduit, en jeu et à la connexion (« Par : l'admin »). |
-| M9 | `warn` en ligne (titre « ⚠ Avertissement », raison et numéro dans le chat) et hors ligne (montré 3 s après la connexion) ; `/sanctions` (avertissements, expulsions, « Ban (1 minute) », « Ban levé ») ; `warns retirer` (« [retiré] » dans l'historique). |
+| M9 | `warn` en ligne (titre « Attention ! » et la raison en sous-titre, raison et numéro dans le chat) et hors ligne (montré 3 s après la connexion) ; `/sanctions` (avertissements, expulsions, « Ban (1 minute) », « Ban levé ») ; `warns retirer` (« [retiré] » dans l'historique). |
 | M10 | Liste blanche : « Tu n'es pas sur la liste des invités », « ton pseudo : Inconnu » ; `setidletimeout 1` : « Déconnecté pour inactivité ». |
 | M11 | `max-players=1` : « Le QG est plein », « 1 joueur en ligne ». |
 
@@ -1381,12 +1381,26 @@ et de durée pour expulser et bannir passent), JUnit 635.
 
 Vrai client 26.3 (`lang:fr_fr`, Xvfb 1280 × 720, `discord: "discord.gg/leqg-qg"` dans config.yml pour voir le pied) :
 le compte à rebours (barre rouge « ⚒ Maintenance dans … », titre), l'écran « Connexion perdue » de la maintenance,
-la **liste des serveurs** pendant la maintenance (« LEQG ⚒ En maintenance · v2.4.1 », « Le QG revient bientôt :
+la **liste des serveurs** pendant la maintenance (« LEQG ⚒ En maintenance · v2.4.1 », « Merci de patienter :
 retour dans 2 heures », « ⚒ Maintenance » en rouge avec la croix à la place du nombre de joueurs), un op qui clique
 sur **Rejoindre** malgré le texte rouge (il entre directement, sans question), l'expulsion, le ban temporaire (en jeu
 et « Échec de connexion au serveur » en revenant), le ban définitif, la liste blanche, la maintenance indéterminée
 à la connexion, l'avertissement (grand titre et lignes du chat) et le menu `/admin maintenance` (infobulles). Les
-symboles ⚒ ✖ ⛔ ✉ ⚠ s'affichent (police de Minecraft).
+symboles ⚒ ✖ ⛔ 🔒 ⏳ ⚠ s'affichent (police de Minecraft).
+
+Relecture « directeur artistique » (même client, chaque écran en 1280 × 720 **et** en 854 × 480, `guiScale:2`, la
+fenêtre redimensionnée par `xdotool windowsize`) : rien ne déborde ni n'est coupé. Retouches faites : « Raison »
+toujours avant « Par » ; plus de gris foncé (illisible sur le fond flou) ; ce qui compte le plus en or et en gras
+(« Il te reste **3 jours** », « Retour prévu **aujourd'hui à 22 h 11** », « **dès que possible** ») ; « Fin du ban :
+vendredi 4 décembre à 20 h 26 » sur sa propre ligne ; ban définitif en rouge vif (« Durée du ban : **définitif** »,
+le rouge foncé ne se lisait pas) ; 🔒 pour la liste blanche (✉ ressemblait à un carré), ⏳ pour le serveur plein ;
+« Merci de patienter : retour dans 2 heures » dans la liste des serveurs ; compte à rebours de la maintenance en gros
+chiffre (« 3 ») avec « ⚒ Maintenance » en dessous, et avertissement « Attention ! » + la raison (coupée à 24
+caractères) : les anciens titres (« ⚒ Maintenance », « ⚠ Avertissement » en gras) passaient sous le tableau de droite
+en 854 × 480 ; menus : titre de la maintenance en rouge foncé (l'or ne se lisait pas sur le gris), « Bannir … » en
+rouge vif dans les infobulles, horloges de durée sans nombre trompeur. Glyphes vérifiés au vrai client (`tellraw`) :
+⚒ ✖ ⛔ ⚠ 🔒 ⏳ ☾ ⇄ s'affichent ; ✉ et ⌛ sont trop ambigus. Après les retouches : `moderation.js tout` 60/60, `admin-menu.js menu`
+77/81 (les 4 contrôles de Chunky, absent du banc), JUnit 636.
 
 ## Ce qu'on ne peut pas tester ici
 

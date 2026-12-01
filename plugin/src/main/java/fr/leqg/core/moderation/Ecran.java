@@ -46,22 +46,26 @@ public final class Ecran {
                 "",
                 "<gray>L'admin fait quelques travaux sur le serveur.",
                 "<gray>Raison : <white><raison>",
-                "<gray>Retour prévu dans <gold><reste></gold> <dark_gray>(<fin>)",
                 "",
-                "<yellow>Merci de patienter, reviens un peu plus tard !"));
+                "<gray>Retour prévu <gold><bold><fin></bold></gold>",
+                "<gray>(dans <white><reste></white>)",
+                "",
+                "<yellow>Merci de patienter, à tout à l'heure !"));
         d.put("maintenance-sans-fin", List.of(
                 "<gold><bold>⚒ Le QG est en maintenance</bold></gold>",
                 "",
                 "<gray>L'admin fait quelques travaux sur le serveur.",
                 "<gray>Raison : <white><raison>",
-                "<gray>Durée : <white>indéterminée</white> <dark_gray>(l'admin rouvrira dès que possible)",
+                "",
+                "<gray>Retour prévu : <gold><bold>dès que possible</bold></gold>",
+                "<gray>(maintenance à durée indéterminée)",
                 "",
                 "<yellow>Merci de patienter, reviens un peu plus tard !"));
         d.put("expulsion", List.of(
                 "<red><bold>✖ Tu as été expulsé du QG</bold></red>",
                 "",
-                "<gray>Par : <white><par>",
                 "<gray>Raison : <white><raison>",
+                "<gray>Par : <white><par>",
                 "",
                 "<gray>Tu peux te reconnecter, mais respecte les règles du QG."));
         d.put("ban-temporaire", List.of(
@@ -70,29 +74,32 @@ public final class Ecran {
                 "<gray>Raison : <white><raison>",
                 "<gray>Par : <white><par>",
                 "<gray>Durée du ban : <white><duree>",
-                "<gray>Il te reste <gold><reste></gold> <dark_gray>(fin <fin>)",
                 "",
-                "<gray>Tu pourras revenir dès la fin du ban."));
+                "<gray>Il te reste <gold><bold><reste></bold></gold>",
+                "<gray>Fin du ban : <white><fin>",
+                "",
+                "<gray>Tu pourras revenir à ce moment-là."));
         d.put("ban-definitif", List.of(
-                "<dark_red><bold>⛔ Tu es banni du QG définitivement</bold></dark_red>",
+                "<red><bold>⛔ Tu es banni du QG</bold></red>",
                 "",
                 "<gray>Raison : <white><raison>",
                 "<gray>Par : <white><par>",
+                "<gray>Durée du ban : <red><bold>définitif</bold></red>",
                 "",
                 "<gray>Si tu penses que c'est une erreur, parles-en à l'admin."));
         d.put("avertissement", List.of(
-                "<gold><bold>⚠ Avertissement</bold></gold>",
-                "<gray>Par : <white><par>",
+                "<gold><bold>⚠ Avertissement</bold></gold> <gray>de <white><par>",
                 "<gray>Raison : <white><raison>",
-                "<gray>C'est ton avertissement n° <white><avertissements></white>."));
+                "<gray>C'est ton avertissement n° <white><avertissements></white>. Respecte les règles du QG !"));
         d.put("liste-blanche", List.of(
-                "<gold><bold>✉ Tu n'es pas sur la liste des invités</bold></gold>",
+                "<gold><bold>🔒 Tu n'es pas sur la liste des invités</bold></gold>",
                 "",
-                "<gray>Le serveur LEQG est privé : seuls les potes inscrits",
+                "<gray>Le QG est privé : seuls les potes inscrits",
                 "<gray>par l'admin peuvent entrer.",
-                "<gray>Demande-lui de t'ajouter (ton pseudo : <white><pseudo></white>)."));
+                "",
+                "<gray>Demande-lui de t'ajouter. Ton pseudo : <white><bold><pseudo>"));
         d.put("serveur-plein", List.of(
-                "<gold><bold>⌛ Le QG est plein</bold></gold>",
+                "<gold><bold>⏳ Le QG est plein</bold></gold>",
                 "",
                 "<gray>Il y a déjà <white><joueurs></white> en ligne.",
                 "<gray>Réessaie dans un petit moment !"));

@@ -428,7 +428,7 @@ public final class AdminMenus implements Listener {
                 m.set(32, Menu.button(Material.IRON_DOOR, "<red>Expulser " + n, "<gray>Il est déconnecté (écran avec la",
                         "<gray>raison) et peut revenir tout de suite.", "", "<yellow>Clic : choisir la raison"),
                         (a, c) -> onTarget(a, id, true, x -> moderation.expulser(id).open(a)));
-                m.set(33, Menu.button(Material.ANVIL, "<dark_red>Bannir " + n, "<gray>Pour un temps ou définitivement :",
+                m.set(33, Menu.button(Material.ANVIL, "<red>Bannir " + n, "<gray>Pour un temps ou définitivement :",
                         "<gray>il voit la raison et le temps restant.", "<gray>Pour lever : <white>/unban " + n, "",
                         "<yellow>Clic : choisir la durée"), (a, c) -> onTarget(a, id, true, x -> moderation.bannir(id).open(a)));
                 m.set(34, Menu.button(Material.YELLOW_DYE, "<gold>Avertir " + n, "<gray>Titre, message et son ;",

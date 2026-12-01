@@ -471,12 +471,12 @@ Ce que tu peux voir de la part de l'admin, toujours en français et avec la rais
   l'écran) : mets-toi à l'abri. Si tu étais aux mini-jeux, tu rentres d'abord en survie avec toutes tes affaires ;
   une partie de Loup-Garou est mise en pause. En essayant d'entrer, tu vois « Le QG est en maintenance », la raison
   et l'heure de retour prévue (heure de Paris), ou « durée indéterminée ». Reviens plus tard, rien n'est perdu.
-- **Avertissement** : un titre « ⚠ Avertissement » au milieu de l'écran, un son, et un message avec la raison et le
-  numéro de l'avertissement. Si tu n'étais pas connecté, tu le vois à ta prochaine connexion.
+- **Avertissement** : un titre « Attention ! » au milieu de l'écran avec la raison, un son, et un message
+  « ⚠ Avertissement » avec la raison et le numéro de l'avertissement. Si tu n'étais pas connecté, tu le vois à ta prochaine connexion.
 - **Expulsion** : tu es déconnecté avec « Tu as été expulsé du QG », qui t'a expulsé et pourquoi. Tu peux revenir
   tout de suite.
 - **Ban** : « Tu es banni du QG », la raison, la durée et le temps qu'il te reste (« Il te reste 2 jours et 3
-  heures, fin jeudi 3 décembre à 14 h 30 »). Tu retrouves l'écran si tu essaies de revenir avant la fin ; ensuite tu
+  heures », « Fin du ban : jeudi 3 décembre à 14 h 30 »). Tu retrouves l'écran si tu essaies de revenir avant la fin ; ensuite tu
   peux revenir normalement. Un ban définitif le dit aussi.
 
 Les autres joueurs lisent seulement « Bob a été expulsé du QG » ou « Bob a été banni du QG pour 3 jours », **sans la

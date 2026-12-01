@@ -114,7 +114,7 @@ S.M1 = async () => {
   await waitFor(() => pote.__kick, 9000, 200);
   const k = pote.__kick || '';
   check(/LEQG — le QG des potes/.test(k) && /Le QG est en maintenance/.test(k) && /Raison : test du banc/.test(k)
-    && /Retour prévu dans (2 heures|1 heure et 59 minutes)/.test(k) && /aujourd'hui|demain/.test(k)
+    && /Retour prévu (aujourd'hui|demain) à/.test(k) && /\(dans (2 heures|1 heure et 59 minutes)\)/.test(k)
     && /Merci de patienter/.test(k), 'M1 parti au bout de 10 s avec le bel écran (raison, retour prévu, date)', k);
   check(!chef.__kick && rcon('list').includes('Chef'), 'M1 l\'op reste connecté', rcon('list').trim());
   check(/MAINTENANCE ACTIVE|Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'M1 leqg diag : une ligne « Maintenance ACTIVE »');
@@ -205,7 +205,7 @@ S.M5 = async () => {
   rcon('maintenance 30s fin auto');
   const avant = logText().length;
   const r2 = await tenter('Pote');
-  check(r2.kicked && /Retour prévu dans \d+ secondes/.test(r2.kicked), 'M5 « 30s » : retour prévu dans quelques secondes', r2.kicked || '');
+  check(r2.kicked && /\(dans \d+ secondes\)/.test(r2.kicked), 'M5 « 30s » : retour prévu dans quelques secondes', r2.kicked || '');
   if (!r2.kicked) await quit(r2.bot);
   await waitFor(() => /Fin prévue de la maintenance atteinte/.test(logText().slice(avant)), 40000, 500);
   check(/Fin prévue de la maintenance atteinte/.test(logText().slice(avant)), 'M5 fin automatique à l\'heure prévue (console)');
@@ -256,7 +256,7 @@ S.M7 = async () => {
   check(/Tu es banni du QG/.test(k) && /Raison : triche/.test(k) && /Durée du ban : 1 minute/.test(k) && /Il te reste/.test(k),
     'M7 « ban Pote 1m triche » : écran du ban (raison, durée, temps restant)', `${out.trim()} || ${k}`);
   const r = await tenter('Pote');
-  check(r.kicked && /Il te reste (1 minute|\d+ secondes)/.test(r.kicked) && /fin aujourd'hui à|fin demain à/.test(r.kicked),
+  check(r.kicked && /Il te reste (1 minute|\d+ secondes)/.test(r.kicked) && /Fin du ban : (aujourd'hui|demain) à/.test(r.kicked),
     'M7 refusé à la connexion : temps restant et date de fin', r.kicked || 'entré !');
   if (!r.kicked) await quit(r.bot);
   check(/"expires": "(?!forever)/.test(fs.readFileSync(path.join(DIR, 'banned-players.json'), 'utf8')),
@@ -272,9 +272,9 @@ S.M8 = async () => {
   const pote = await join('Pote');
   rcon('ban Pote grief');
   await waitFor(() => pote.__kick, 3000);
-  check(/banni du QG définitivement/.test(pote.__kick || '') && /Raison : grief/.test(pote.__kick || ''), 'M8 ban définitif', pote.__kick || '');
+  check(/banni du QG/.test(pote.__kick || '') && /Durée du ban : définitif/.test(pote.__kick || '') && /Raison : grief/.test(pote.__kick || ''), 'M8 ban définitif', pote.__kick || '');
   const r = await tenter('Pote');
-  check(r.kicked && /définitivement/.test(r.kicked), 'M8 refusé à la connexion (définitif)', r.kicked || '');
+  check(r.kicked && /Durée du ban : définitif/.test(r.kicked), 'M8 refusé à la connexion (définitif)', r.kicked || '');
   check(/est levé/.test(rcon('pardon Pote')), 'M8 « pardon » (comme dans Minecraft) passe par notre /unban');
   const r2 = await tenter('Pote');
   check(!r2.kicked, 'M8 débanni : il entre', r2.kicked || '');
@@ -290,10 +290,10 @@ S.M8 = async () => {
   const p2 = await join('Pote');
   rcon('minecraft:ban Pote');
   await waitFor(() => p2.__kick, 3000);
-  check(/banni du QG définitivement/.test(p2.__kick || '') && !/Banned by an operator/.test(p2.__kick || ''),
+  check(/Durée du ban : définitif/.test(p2.__kick || '') && !/Banned by an operator/.test(p2.__kick || ''),
     'M8 /minecraft:ban : écran traduit', p2.__kick || '');
   const r4 = await tenter('Pote');
-  check(r4.kicked && /définitivement/.test(r4.kicked) && /Par : l'admin/.test(r4.kicked), 'M8 refus traduit à la connexion', r4.kicked || '');
+  check(r4.kicked && /Durée du ban : définitif/.test(r4.kicked) && /Par : l'admin/.test(r4.kicked), 'M8 refus traduit à la connexion', r4.kicked || '');
   rcon('unban Pote');
 };
 
@@ -301,12 +301,14 @@ S.M9 = async () => {
   rcon('warns retirer Pote tout');
   const pote = await join('Pote');
   let titre = '';
+  let sousTitre = '';
   pote._client.on('set_title_text', (d) => { titre += plat(d.text); });
+  pote._client.on('set_title_subtitle', (d) => { sousTitre += plat(d.text); });
   const t = pote.inbox.length;
   const out = rcon('warn Pote spam');
   await sleep(1500);
   check(/est averti/.test(out) && /1 avertissement en tout/.test(out), 'M9 « warn Pote spam »', out.trim());
-  check(/Avertissement/.test(titre), 'M9 titre « Avertissement » au joueur', titre);
+  check(/Attention/.test(titre) && /spam/.test(sousTitre), 'M9 titre « Attention ! » et la raison en sous-titre', titre + ' / ' + sousTitre);
   check(pote.inbox.slice(t).some((m) => /Raison : spam/.test(m)) && pote.inbox.slice(t).some((m) => /avertissement n° 1/.test(m)),
     'M9 message dans son chat (raison, numéro)', pote.inbox.slice(t).join(' | '));
   await quit(pote);
@@ -328,7 +330,7 @@ S.M9 = async () => {
 S.M10 = async () => {
   rcon('whitelist on', 'whitelist remove Inconnu');
   const r = await tenter('Inconnu');
-  check(r.kicked && /pas sur la liste des invités/.test(r.kicked) && /ton pseudo : Inconnu/.test(r.kicked)
+  check(r.kicked && /pas sur la liste des invités/.test(r.kicked) && /ton pseudo : Inconnu/i.test(r.kicked)
     && !/whitelisted/.test(r.kicked), 'M10 liste blanche : écran « pas sur la liste des invités »', r.kicked || 'entré !');
   if (!r.kicked) await quit(r.bot);
   rcon('whitelist off');

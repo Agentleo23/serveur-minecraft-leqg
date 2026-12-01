@@ -296,8 +296,11 @@ public final class Moderation implements Listener {
     }
 
     private void montrerAvertissement(Player p, String par, String raison, int numero) {
-        p.showTitle(Title.title(Msg.mm("<gold><bold>⚠ Avertissement"),
-                Msg.mm(raison.isEmpty() ? "<gray>de la part de <white><p>" : "<white><r>", Msg.p("p", par), Msg.p("r", raison)),
+        // titre court (« Attention ! ») et raison raccourcie : rien ne déborde ni ne passe sous le tableau de droite,
+        // même sur un petit écran ; le détail complet est dans le chat juste en dessous
+        p.showTitle(Title.title(Msg.mm("<gold>Attention !"),
+                Msg.mm(raison.isEmpty() ? "<gray>Avertissement de <white><p>" : "<white><r>",
+                        Msg.p("p", par), Msg.p("r", raccourcir(raison, 24))),
                 Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(4), Duration.ofMillis(750))));
         p.playSound(SON_AVERTISSEMENT, Sound.Emitter.self());
         Map<String, String> v = Map.of("par", par, "raison", raison, "avertissements", String.valueOf(numero));
@@ -310,6 +313,12 @@ public final class Moderation implements Listener {
             }
         }
         Msg.deliver(p, Msg.mm(sep));
+    }
+
+    /** Coupe un texte trop long pour un sous-titre (« … » au bout). */
+    static String raccourcir(String texte, int max) {
+        String t = texte.strip();
+        return t.length() <= max ? t : t.substring(0, max - 1).stripTrailing() + "…";
     }
 
     // ════════════════════════════════════════════════════════════
