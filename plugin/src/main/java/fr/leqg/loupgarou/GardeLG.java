@@ -611,13 +611,19 @@ final class GardeLG implements Listener {
                 alerte(p, "<red>⛔ Limite de la partie</red> <gray>: " + limite(zone, p.getWorld()));
             } else if (p.getWorld().getName().equals(mairie.monde()) && zone.dehors(l.getX(), l.getZ(), Zone.MARGE_RETOUR)) {
                 Location chez = chezSoi(h.id(), mairie);
+                if (chez != null && zone.dehors(chez.getX(), chez.getZ(), 0)) {
+                    // sa maison est elle-même hors de la zone (zone choisie plus petite) : à la mairie
+                    World mw = plugin.getServer().getWorld(mairie.monde());
+                    chez = mw == null ? null : new Location(mw, Math.floor(mairie.x()) + 0.5, Math.floor(mairie.y()),
+                            Math.floor(mairie.z()) + 0.5);
+                }
                 if (chez != null) {
                     p.teleport(chez, PlayerTeleportEvent.TeleportCause.PLUGIN);
                     derniereAlerte.remove(p.getUniqueId());
-                    alerte(p, "<red>⛔ Hors de la zone de la partie</red> <gray>: te voilà ramené devant chez toi.");
+                    alerte(p, "<red>⛔ Hors de la zone de la partie</red> <gray>: te voilà ramené dans la zone.");
                     plugin.msg().send(p, "<gold>⛔ Tu étais loin hors de la zone de la partie</gold> <gray>(à "
                             + Math.round(zone.distance(l.getX(), l.getZ())) + " blocs de la mairie) : te voilà ramené"
-                            + " devant chez toi.");
+                            + " dans la zone.");
                 }
             }
         }

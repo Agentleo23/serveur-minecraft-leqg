@@ -11,7 +11,7 @@ public final class Zone {
 
     public static final int RAYON_NETHER_MIN = 16;
     /** Au-delà de la limite de cette marge (téléportation, portail, réapparition), le vivant est ramené chez lui. */
-    public static final int MARGE_RETOUR = 8;
+    public static final int MARGE_RETOUR = 3;
 
     /** Un cercle à plat. */
     public record Cercle(double x, double z, double rayon) {

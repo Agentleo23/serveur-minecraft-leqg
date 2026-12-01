@@ -60,7 +60,8 @@ class SceptiqueReparationsTest {
         assertNotNull(c);
         assertFalse(c.dehors(890, -400, 0));
         assertTrue(c.dehors(914, -400, Zone.MARGE_RETOUR), "114 blocs : ramené chez lui (retour du Nether)");
-        assertFalse(c.dehors(905, -400, Zone.MARGE_RETOUR), "juste au bord : seulement retenu");
+        assertFalse(c.dehors(902, -400, Zone.MARGE_RETOUR), "juste au bord (marche retenue) : rien");
+        assertTrue(c.dehors(908, -400, Zone.MARGE_RETOUR), "108 blocs après un portail : ramené");
     }
 
     @Test

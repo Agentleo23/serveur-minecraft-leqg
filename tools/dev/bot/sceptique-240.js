@@ -17,7 +17,7 @@
 //       (chat de proximité, /msg) ? fouiller la maison d'un vivant ? aller aux mini-jeux ?
 //   S7  déconnexion avec un objet du jeu au curseur, puis /lg arreter pendant qu'il est hors ligne ;
 //   S10 le parti va aux mini-jeux : y parle-t-il aux autres ? ;
-//   S9  zone limite : sortir par un vrai aller-retour au Nether ;
+//   S9  zone limite : sortir par un vrai aller-retour au Nether (le retour loin dehors est ramené dans la zone) ;
 //   S8  fin : équipe d'origine rendue, pseudos, barre de repérage, visibilité, objets retirés partout (hors ligne
 //       compris), chat rendu ; copies NBT « après » identiques, progrès identiques ; aucune erreur.
 //
@@ -102,7 +102,9 @@ function terrain (x, z) {
     L.rcon(`clear ${n}`, `give ${n} minecraft:diamond_sword[enchantments={sharpness:3}] 1`, `give ${n} minecraft:cobblestone ${10 + i}`,
       `give ${n} minecraft:bread 7`, `item replace entity ${n} armor.head with minecraft:iron_helmet`,
       `item replace entity ${n} weapon.offhand with minecraft:torch 5`, `item replace entity ${n} enderchest.0 with minecraft:diamond ${i + 1}`,
-      `xp set ${n} ${3 + i} levels`, `effect give ${n} minecraft:speed infinite 0 true`);
+      `xp set ${n} ${3 + i} levels`, `effect give ${n} minecraft:speed infinite 0 true`,
+      // selon le point d'apparition, une maison peut tomber dans l'eau : les bots ne remontent pas respirer
+      `effect give ${n} minecraft:water_breathing infinite 0 true`);
   }
   L.rcon('team add rouge', 'team modify rouge color red', 'team join rouge SqB');
   await sleep(1500);
@@ -299,6 +301,7 @@ function terrain (x, z) {
 
   // ── S10. Le parti aux mini-jeux : peut-il parler aux autres joueurs là-bas ? ──
   rep = await G.cmd(Q, '/minijeux', 500);
+  if (/terre ferme/.test(rep)) { await sleep(2000); rep = await G.cmd(Q, '/minijeux', 500) } // le bot n'avait pas encore touché le sol
   await G.cmd(X, '/minijeux', 500);
   const dim = (n) => (L.rcon(`data get entity ${n} Dimension`).match(/"([a-z0-9_.-]+:[a-z0-9_/.-]+)"/) || [])[1] || null;
   await waitFor(() => dim(quit) !== 'minecraft:overworld' && dim(DEHORS) !== 'minecraft:overworld', 15000, 1000);
@@ -347,6 +350,11 @@ function terrain (x, z) {
     await sleep(3000);
     const d2 = Math.hypot(L.serverPos(salva).x - mx, L.serverPos(salva).z - mz);
     check(!allé || d2 <= r0 + 5, 'S9-2 hors de la zone, il est ramené (ou poussé) vers la mairie', `encore à ${d2.toFixed(0)} blocs`);
+    // loin dehors à la surface (réapparition à un lit lointain, portail qui débouche loin…) : ramené dans la zone
+    L.rcon(`tp ${salva} ${mx + 160} ${L.serverPos(salva).y + 30} ${mz}`, `effect give ${salva} minecraft:slow_falling 10 0 true`);
+    await sleep(3000);
+    const d3 = Math.hypot(L.serverPos(salva).x - mx, L.serverPos(salva).z - mz);
+    check(d3 <= r0, 'S9-3 un vivant posé à 160 blocs de la mairie (zone 100) est ramené dans la zone en moins de 3 s', `à ${d3.toFixed(0)} blocs ; ${bot(salva).actionBars.slice(-1).join('')}`);
     L.rcon(`tp ${salva} ${mx} ${L.serverPos(salva).y} ${mz}`);
     await G.chezSoi(salva);
     void N;
