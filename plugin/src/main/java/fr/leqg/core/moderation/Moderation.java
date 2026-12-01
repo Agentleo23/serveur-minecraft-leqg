@@ -176,16 +176,37 @@ public final class Moderation implements Listener {
 
     /** « La console » pour la console (journal, console), le pseudo sinon. */
     static String nom(CommandSender s) {
-        return s instanceof Player ? s.getName() : "la console";
+        CommandSender r = reel(s);
+        if (r instanceof Player) {
+            return r.getName();
+        }
+        return r instanceof org.bukkit.command.BlockCommandSender || r instanceof org.bukkit.entity.minecart.CommandMinecart
+                ? "un bloc de commande" : "la console";
+    }
+
+    /** Celui qui a vraiment tapé la commande : pour « /execute as … run ban … », celui qui a lancé /execute. */
+    static CommandSender reel(CommandSender s) {
+        CommandSender r = s;
+        for (int i = 0; i < 8 && r instanceof org.bukkit.command.ProxiedCommandSender px; i++) {
+            r = px.getCaller();
+        }
+        return r;
     }
 
     // ════════════════════════════════════════════════════════════
     //  Qui peut sanctionner qui
     // ════════════════════════════════════════════════════════════
 
-    /** Un admin : op ou permission leqg.admin (un joueur hors ligne : op). La console est admin. */
+    /**
+     * Un admin : op ou permission leqg.admin (un joueur hors ligne : op). La console et RCON sont admins ; un bloc de
+     * commande ne l'est pas (il ne peut pas sanctionner un admin : pas de piège sur une plaque de pression).
+     */
     static boolean admin(CommandSender s) {
-        return !(s instanceof Player) || s.isOp() || s.hasPermission(PERM_ADMIN);
+        CommandSender r = reel(s);
+        if (r instanceof org.bukkit.command.ConsoleCommandSender || r instanceof org.bukkit.command.RemoteConsoleCommandSender) {
+            return true;
+        }
+        return r instanceof Player && (r.isOp() || r.hasPermission(PERM_ADMIN));
     }
 
     static boolean admin(OfflinePlayer o) {
@@ -195,7 +216,8 @@ public final class Moderation implements Listener {
 
     /** null si {@code par} peut sanctionner {@code cible}, sinon le refus (MiniMessage, {@code <n>} = la cible). */
     public @Nullable String refus(CommandSender par, OfflinePlayer cible) {
-        if (par instanceof Player p && p.getUniqueId().equals(cible.getUniqueId())) {
+        if ((reel(par) instanceof Player p && p.getUniqueId().equals(cible.getUniqueId()))
+                || (par instanceof Player q && q.getUniqueId().equals(cible.getUniqueId()))) {
             return "<gray>Tu ne peux pas te sanctionner toi-même 😉";
         }
         if (admin(cible) && !admin(par)) {
@@ -210,7 +232,7 @@ public final class Moderation implements Listener {
 
     /** Expulse un joueur connecté (écran « expulsion »), le note et l'annonce. */
     public void expulser(CommandSender par, Player cible, String raison) {
-        String r = raison == null ? "" : raison.strip();
+        String r = nettoyer(raison);
         journal.noter(cible.getUniqueId(), cible.getName(), Journal.Type.EXPULSION, nom(par), r, 0, true);
         cible.kick(ecran("expulsion", Map.of("par", par instanceof Player ? par.getName() : "l'admin", "raison", r)));
         plugin.getLogger().info("[Modération] " + nom(par) + " a expulsé " + cible.getName() + (r.isEmpty() ? "" : " : " + r));
@@ -224,7 +246,7 @@ public final class Moderation implements Listener {
      * {@code secondes} > 0), journal, départ avec l'écran du ban s'il est connecté, annonce.
      */
     public void bannir(CommandSender par, OfflinePlayer cible, long secondes, String raison) {
-        String r = raison == null ? "" : raison.strip();
+        String r = nettoyer(raison);
         String pseudo = cible.getName() == null ? cible.getUniqueId().toString() : cible.getName();
         Instant fin = secondes > 0 ? Instant.now().plusSeconds(Math.min(Temps.MAX_SECONDES, secondes)) : null;
         PlayerProfile profil = cible.getPlayerProfile();
@@ -263,7 +285,7 @@ public final class Moderation implements Listener {
      * journal ; seuils automatiques de moderation.yml (désactivés par défaut). @return le nombre d'avertissements
      */
     public int avertir(CommandSender par, OfflinePlayer cible, String raison) {
-        String r = raison == null ? "" : raison.strip();
+        String r = nettoyer(raison);
         String pseudo = cible.getName() == null ? cible.getUniqueId().toString() : cible.getName();
         Player p = cible.getPlayer();
         journal.noter(cible.getUniqueId(), pseudo, Journal.Type.AVERTISSEMENT, nom(par), r, 0, p != null);
@@ -313,6 +335,31 @@ public final class Moderation implements Listener {
             }
         }
         Msg.deliver(p, Msg.mm(sep));
+    }
+
+    /** Longueur maximale d'une raison (au-delà, elle est coupée). */
+    public static final int RAISON_MAX = 200;
+
+    /**
+     * Une raison propre : sans codes de couleur « § » ni caractères de contrôle (qui changeraient l'écran du joueur),
+     * espaces resserrés, {@value #RAISON_MAX} caractères au plus. Les balises MiniMessage, elles, sont toujours
+     * échappées à l'affichage.
+     */
+    public static String nettoyer(@Nullable String raison) {
+        if (raison == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder(raison.length());
+        for (int i = 0; i < raison.length(); i++) {
+            char c = raison.charAt(i);
+            if (c == '\u00a7') {
+                i++; // le code qui suit (« §c ») part avec
+                continue;
+            }
+            b.append(Character.isISOControl(c) ? ' ' : c);
+        }
+        String r = b.toString().replaceAll("\\s+", " ").strip();
+        return r.length() > RAISON_MAX ? r.substring(0, RAISON_MAX).stripTrailing() : r;
     }
 
     /** Coupe un texte trop long pour un sous-titre (« … » au bout). */

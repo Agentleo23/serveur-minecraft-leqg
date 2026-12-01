@@ -10,7 +10,10 @@
 //   M9  /warn en ligne (titre, message) et hors ligne (montré à la connexion) ; /sanctions ; /warns retirer
 //   M10 liste blanche : écran « pas sur la liste des invités » ; refus sur soi-même ; inactivité en français
 //   M11 serveur plein : écran « Le QG est plein »
-// Usage : node moderation.js <port> <rcon> <dossier-serveur> <jar-LEQG> [M1 M2 … | tout]
+//   K1-K7 (« sceptique ») : op retiré / autorisation retirée pendant la maintenance, bans (jamais venu, majuscules,
+//      sélecteurs, « 2 heures » en deux mots, ban qui expire pendant les essais), bloc de commande, raisons piégées
+//      (balises, « § », 300 caractères), 200 avertissements, moderation.yml modifié / cassé, reload, état abîmé
+// Usage : node moderation.js <port> <rcon> <dossier-serveur> <jar-LEQG> [M1 M2 … | tout | sceptique]
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) ; LEQG_TEST_CACHE défini (redémarrages).
 const fs = require('fs');
 const path = require('path');
@@ -355,9 +358,188 @@ S.M11 = async () => {
   await restart();
 };
 
+// ═══════════════════════════════════════════════════════════════════════
+// K1-K7 : contre-vérification (« sceptique ») de la 2.4.1
+const enLigneK = (n) => new RegExp(`\\b${n}\\b`).test(rcon('list'));
+/** Comme ecouterKick, en gardant aussi le JSON brut de l'écran (pour vérifier qu'aucun clic ni code n'y passe). */
+function ecouterKickBrut (bot) {
+  bot.__kick = null; bot.__brut = null;
+  bot.once('kicked', (r) => { bot.__kick = plat(r); bot.__brut = typeof r === 'string' ? r : JSON.stringify(r); });
+}
+
+S.K1 = async () => {
+  // un op qui perd son op pendant la maintenance, un autorisé retiré pendant qu'il joue : ils partent (ronde)
+  rcon('maintenance off', 'op Chef', 'maintenance retirer Pote');
+  const chef = await join('Chef');
+  rcon('maintenance 30m ronde');
+  await sleep(11500); // après le compte à rebours de 10 s : la ronde seule fait partir
+  check(enLigneK('Chef'), 'K1 l\'op reste pendant la maintenance');
+  ecouterKick(chef);
+  rcon('deop Chef');
+  await waitFor(() => chef.__kick, 5000, 200);
+  check(/maintenance/i.test(chef.__kick || ''), 'K1 op retiré pendant la maintenance : il part avec l\'écran de maintenance', chef.__kick || '(resté)');
+  rcon('maintenance autoriser Pote');
+  const pote = await join('Pote');
+  await sleep(2000);
+  check(enLigneK('Pote'), 'K1 un autorisé entre et reste');
+  ecouterKick(pote);
+  rcon('maintenance retirer Pote');
+  await waitFor(() => pote.__kick, 5000, 200);
+  check(/maintenance/i.test(pote.__kick || ''), 'K1 autorisation retirée : il part', pote.__kick || '(resté)');
+  rcon('maintenance off', 'op Chef');
+};
+
+S.K2 = async () => {
+  // bans : pseudo jamais venu, majuscules différentes, sélecteurs, durée en deux mots, ban qui expire pendant les essais
+  rcon('maintenance off', 'unban Pote');
+  const pote = await join('Pote'); await quit(pote);
+  const f = rcon('ban Fantome123 1h');
+  check(/Joueur inconnu/.test(f) && !/est banni/.test(f), 'K2 pseudo jamais venu : refusé proprement', f.trim());
+  const m = rcon('ban pOTE 1h casse');
+  check(/Pote/.test(m) && /est banni pour 1 heure/.test(m), 'K2 majuscules différentes : le bon joueur est banni', m.trim());
+  check(/est levé/.test(rcon('unban POTE')), 'K2 unban en majuscules');
+  for (const c of ['ban @a 1h', 'kick @p', 'warn @a spam', 'ban @s']) {
+    const o = rcon(c);
+    check(/sélecteurs/.test(o) && !/est banni|est expulsé|est averti/.test(o), `K2 « ${c} » : refusé (sélecteur)`, o.trim());
+  }
+  const d = rcon('ban Pote 2 heures triche au parkour');
+  check(/est banni pour 2 heures/.test(d) && /raison : triche au parkour/.test(d), 'K2 « ban Pote 2 heures triche… » : 2 heures, raison « triche au parkour »', d.trim());
+  rcon('unban Pote');
+  rcon('ban Pote 6s expire');
+  const vus = [];
+  let entre = false;
+  for (let i = 0; i < 12 && !entre; i++) {
+    const r = await tenter('Pote', 8000);
+    if (r.kicked) vus.push(r.kicked); else { entre = true; await quit(r.bot); }
+    await sleep(700);
+  }
+  check(entre, 'K2 le ban de 6 s expire : il finit par entrer');
+  check(vus.every((k) => /Tu es banni du QG/.test(k) && !/Connexion refusée|You are banned/.test(k)),
+    'K2 pendant les essais : toujours le bel écran du ban (jamais un écran générique)', vus.join(' || ').slice(0, 600));
+};
+
+S.K3 = async () => {
+  // bloc de commande : il peut expulser un pote, jamais un admin
+  const props = path.join(DIR, 'server.properties');
+  if (!/^enable-command-block=true/m.test(fs.readFileSync(props, 'utf8'))) {
+    fs.appendFileSync(props, '\nenable-command-block=true\n');
+    await restart();
+  }
+  rcon('op Chef', 'maintenance off');
+  const chef = await join('Chef'); const pote = await join('Pote');
+  ecouterKick(chef); ecouterKick(pote);
+  const bloc = (cmd) => {
+    rcon('execute in minecraft:overworld run forceload add 0 0',
+      'execute in minecraft:overworld run setblock 0 200 0 minecraft:air',
+      'execute in minecraft:overworld run setblock 0 201 0 minecraft:air',
+      `execute in minecraft:overworld run setblock 0 200 0 minecraft:command_block{Command:"${cmd}"}`,
+      'execute in minecraft:overworld run setblock 0 201 0 minecraft:redstone_block');
+  };
+  bloc('ban Chef 1h piege');
+  await sleep(2000);
+  check(!chef.__kick && enLigneK('Chef') && !/Chef/.test(rcon('banlist players')), 'K3 un bloc de commande ne peut pas bannir un admin', chef.__kick || rcon('banlist players').trim());
+  bloc('kick Pote bloc');
+  await waitFor(() => pote.__kick, 4000, 200);
+  check(/expulsé du QG/.test(pote.__kick || '') && /Raison : bloc/.test(pote.__kick || ''), 'K3 un bloc de commande peut expulser un pote', pote.__kick || '(resté)');
+  check(/un bloc de commande a expulsé Pote/.test(logText()), 'K3 journal : « un bloc de commande a expulsé Pote »');
+  rcon('execute in minecraft:overworld run setblock 0 201 0 minecraft:air', 'execute in minecraft:overworld run setblock 0 200 0 minecraft:air');
+  // /execute as Chef run … par la console : la console reste l'admin
+  await quit(chef);
+};
+
+S.K4 = async () => {
+  // raisons piégées : balises MiniMessage, codes « § », très longues
+  rcon('maintenance off');
+  let pote = await join('Pote');
+  ecouterKickBrut(pote);
+  rcon("kick Pote <click:run_command:'/op Pote'><red>CLIQUE</red> §kOBF§r <b>gras</b>");
+  await waitFor(() => pote.__kick, 4000, 200);
+  const k = pote.__kick || ''; const b = pote.__brut || '';
+  check(/<click:run_command:'\/op Pote'><red>CLIQUE<\/red>/.test(k) && /<b>gras<\/b>/.test(k), 'K4 balises montrées telles quelles (texte)', k.slice(0, 300));
+  check(!/clickEvent|click_event|run_command"/.test(b) && !/§/.test(b), 'K4 aucun clic ni code « § » dans l\'écran envoyé', b.slice(0, 300));
+  pote = await join('Pote');
+  ecouterKick(pote);
+  const longue = 'x'.repeat(300);
+  rcon(`kick Pote ${longue}`);
+  await waitFor(() => pote.__kick, 4000, 200);
+  const n = ((pote.__kick || '').match(/x{10,}/) || [''])[0].length;
+  check(n === 200, 'K4 raison très longue : coupée à 200 caractères', String(n));
+  const mt = rcon("maintenance 5m <click:run_command:'/op Pote'>travaux§c").split('\n').filter((l) => !l.startsWith('>')).join('\n');
+  check(/<click:run_command/.test(mt) && !/§/.test(mt), 'K4 raison de maintenance piégée : texte, sans « § »', mt.trim());
+  const r = await tenter('Pote');
+  check(r.kicked && /Raison : <click:run_command:'\/op Pote'>travaux/.test(r.kicked), 'K4 écran de maintenance : raison en texte', (r.kicked || '').slice(0, 300));
+  rcon('maintenance off');
+};
+
+S.K5 = async () => {
+  // 200 avertissements d'affilée : le serveur tient, le journal reste lisible, on peut tout retirer
+  rcon('maintenance off', 'warns retirer Pote tout');
+  const pote = await join('Pote');
+  const cmds = []; for (let i = 0; i < 200; i++) cmds.push(`warn Pote spam ${i}`);
+  const t0 = Date.now();
+  rcon(...cmds);
+  const ms = Date.now() - t0;
+  check(ms < 30000, 'K5 200 avertissements en moins de 30 s', `${ms} ms`);
+  check(enLigneK('Pote'), 'K5 le joueur averti est toujours là (seuils désactivés par défaut)');
+  const w = rcon('warns Pote');
+  check(/Avertissements de Pote : 200/.test(w), 'K5 /warns : 200', w.split('\n').slice(0, 2).join(' / '));
+  const tps = rcon('tps');
+  check(/TPS/.test(tps), 'K5 le serveur répond', tps.trim().slice(0, 120));
+  const yml = fs.readFileSync(path.join(DIR, 'plugins/LEQG/sanctions.yml'), 'utf8');
+  check((yml.match(/type: avertissement/g) || []).length >= 200, 'K5 sanctions.yml contient les 200');
+  check(/200 avertissements retirés/.test(rcon('warns retirer Pote tout')), 'K5 /warns retirer Pote tout');
+  await quit(pote);
+};
+
+S.K6 = async () => {
+  // moderation.yml modifié par l'admin : leqg reload l'applique, un redémarrage ne le remplace jamais
+  const f = path.join(DIR, 'plugins/LEQG/moderation.yml');
+  const avant = fs.readFileSync(f, 'utf8');
+  fs.writeFileSync(f, avant.replace('✖ Tu as été expulsé du QG', '✖ Dehors, mon pote !'));
+  const rl = rcon('leqg reload');
+  check(!/erreur|error/i.test(rl), 'K6 leqg reload', rl.trim().slice(0, 200));
+  let pote = await join('Pote');
+  rcon('kick Pote test');
+  await waitFor(() => pote.__kick, 4000, 200);
+  check(/Dehors, mon pote/.test(pote.__kick || ''), 'K6 après leqg reload : le texte modifié est utilisé', pote.__kick || '');
+  await restart();
+  const apres = fs.readFileSync(f, 'utf8');
+  check(/Dehors, mon pote/.test(apres), 'K6 après un redémarrage : moderation.yml modifié n\'est pas remplacé');
+  // YAML cassé : avertissement, textes par défaut, pas de plantage
+  fs.writeFileSync(f, apres + '\n  : : [cassé\n');
+  const rl2 = rcon('leqg reload');
+  pote = await join('Pote');
+  rcon('kick Pote yaml');
+  await waitFor(() => pote.__kick, 4000, 200);
+  check(/expulsé|Dehors/.test(pote.__kick || ''), 'K6 moderation.yml cassé : l\'expulsion marche quand même', (pote.__kick || '') + ' / ' + rl2.trim().slice(0, 200));
+  fs.writeFileSync(f, avant);
+  rcon('leqg reload');
+};
+
+S.K7 = async () => {
+  // reload pendant la maintenance : elle reste ; une seule annonce, pas d'écouteurs en double
+  rcon('maintenance 10m reload');
+  rcon('leqg reload');
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'K7 après leqg reload : toujours en maintenance');
+  const r = await tenter('Pote');
+  check(r.kicked && /maintenance/i.test(r.kicked), 'K7 refusé après le reload', r.kicked || 'entré !');
+  // etat-maintenance.yml abîmé : par prudence, la maintenance reste active
+  rcon('maintenance off');
+  await restart();
+  fs.writeFileSync(path.join(DIR, 'plugins/LEQG/etat-maintenance.yml'), 'active: [cassé\n');
+  await restart();
+  check(/Maintenance ACTIVE/.test(rcon('leqg diag serveur')), 'K7 etat-maintenance.yml abîmé : maintenance active par prudence');
+  check(/illisible/.test(logText()), 'K7 la console le dit');
+  rcon('maintenance off');
+  const r2 = await tenter('Pote');
+  check(!r2.kicked, 'K7 « maintenance off » : on entre', r2.kicked || '');
+  if (!r2.kicked) await quit(r2.bot);
+};
+
 (async () => {
   const ordre = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9', 'M10', 'M11'];
-  const liste = WANT.length === 0 || WANT.includes('tout') ? ordre : WANT;
+  const sceptique = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7'];
+  const liste = WANT.length === 0 || WANT.includes('tout') ? ordre : WANT.includes('sceptique') ? sceptique : WANT;
   for (const k of liste) {
     console.log(`\n── ${k} ──`);
     try { await S[k](); } catch (e) { check(false, `${k} a planté`, e.stack); }

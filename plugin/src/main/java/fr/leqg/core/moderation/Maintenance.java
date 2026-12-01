@@ -54,6 +54,9 @@ public final class Maintenance {
     private BossBar barre;
     private long departMillis;
     private long compteTotal;
+    /** Après {@link #activerSansDepart} : la ronde ne fait partir personne avant cette heure (ms). */
+    private long sansDepartJusqua;
+    private static final long SANS_DEPART_MS = 60_000;
 
     Maintenance(LeqgPlugin plugin, Moderation moderation) {
         this.plugin = plugin;
@@ -120,7 +123,8 @@ public final class Maintenance {
      */
     public void activer(long dureeSecondes, String raison, String auteur) {
         boolean deja = etat.active();
-        etat.activer(System.currentTimeMillis(), dureeSecondes, raison, auteur);
+        etat.activer(System.currentTimeMillis(), dureeSecondes, Moderation.nettoyer(raison), auteur);
+        sansDepartJusqua = 0;
         plugin.getLogger().info("Maintenance " + (deja ? "mise à jour" : "activée") + " par " + auteur + " : "
                 + descriptionCourte() + ".");
         if (deja) {
@@ -153,7 +157,9 @@ public final class Maintenance {
      * rebours qui fait déjà partir tout le monde (fin de {@code leqg redemarrer}) : il peut leur montrer {@link #ecran()}.
      */
     public void activerSansDepart(long dureeSecondes, String raison, String auteur) {
-        etat.activer(System.currentTimeMillis(), dureeSecondes, raison, auteur);
+        etat.activer(System.currentTimeMillis(), dureeSecondes, Moderation.nettoyer(raison), auteur);
+        // le compte à rebours qui a appelé fait partir les joueurs lui-même : la ronde de surveiller() attend un peu
+        sansDepartJusqua = System.currentTimeMillis() + SANS_DEPART_MS;
         plugin.getLogger().info("Maintenance activée par " + auteur + " : " + descriptionCourte() + ".");
     }
 
@@ -360,13 +366,27 @@ public final class Maintenance {
         }
     }
 
-    /** Chaque seconde : la fin prévue est-elle passée ? */
+    /**
+     * Chaque seconde : la fin prévue est-elle passée ? Sinon, une ronde : un joueur qui n'a plus le droit d'être là
+     * (op retiré, « /maintenance retirer » pendant qu'il joue) part avec l'écran de maintenance, comme les autres.
+     */
     private void surveiller() {
-        if (etat.expiree(System.currentTimeMillis())) {
+        long now = System.currentTimeMillis();
+        if (etat.expiree(now)) {
             arreterCompte();
             etat.desactiver();
             plugin.getLogger().info("Fin prévue de la maintenance atteinte : le serveur est rouvert.");
             plugin.msg().broadcast("<green>✔ Fin de la maintenance : le QG est rouvert à tout le monde !");
+            return;
+        }
+        if (etat.active() && compte == null && now >= sansDepartJusqua) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!autorise(p)) {
+                    plugin.getLogger().info(p.getName() + " n'est plus autorisé pendant la maintenance (plus op ?) : il part.");
+                    faireSortir();
+                    return;
+                }
+            }
         }
     }
 

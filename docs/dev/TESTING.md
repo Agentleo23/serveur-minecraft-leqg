@@ -1352,7 +1352,7 @@ valeurs du code, avertissements en français), `EtatMaintenanceTest` (persistanc
 fichier illisible → maintenance gardée active par prudence), `JournalTest` (sanctions.yml, avertissements hors ligne
 montrés une seule fois, retrait du dernier ou de tous), `ModerationTest`.
 
-En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tout]` (serveur `--prod` neuf ; les
+En jeu, `tools/dev/bot/moderation.js <port> <rcon> <dossier> <jar> [M1 … | tout | sceptique]` (serveur `--prod` neuf ; les
 écrans sont lus par mineflayer dans le paquet de déconnexion) :
 
 | Scénario | Ce qui est vérifié |
@@ -1401,6 +1401,38 @@ en 854 × 480 ; menus : titre de la maintenance en rouge foncé (l'or ne se lisa
 rouge vif dans les infobulles, horloges de durée sans nombre trompeur. Glyphes vérifiés au vrai client (`tellraw`) :
 ⚒ ✖ ⛔ ⚠ 🔒 ⏳ ☾ ⇄ s'affichent ; ✉ et ⌛ sont trop ambigus. Après les retouches : `moderation.js tout` 60/60, `admin-menu.js menu`
 77/81 (les 4 contrôles de Chunky, absent du banc), JUnit 636.
+
+### Contre-vérification (« sceptique ») de la 2.4.1
+
+`moderation.js … sceptique` (K1-K7) et `minijeux-banc.js … maintenance` (Q1-Q4, serveur avec MiniJeuxTest.jar et
+`jeux.essai.visible: true`, comme B1-B12) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| K1 | Un op à qui on retire l'op (`deop`) pendant la maintenance, et un autorisé retiré (`maintenance retirer`) pendant qu'il joue : ils partent dans la seconde avec l'écran de maintenance (ronde de chaque seconde). |
+| K2 | `ban Fantome123` (jamais venu) : « Joueur inconnu » ; `ban pOTE` bannit Pote, `unban POTE` ; `ban @a`, `kick @p`, `warn @a`, `ban @s` refusés (sélecteurs) ; `ban Pote 2 heures triche au parkour` = 2 heures, raison « triche au parkour » ; ban de 6 s qui expire pendant des essais de connexion toutes les 0,7 s : toujours le bel écran du ban, puis il entre. |
+| K3 | `enable-command-block=true` : un bloc de commande `ban Chef 1h` ne bannit pas un admin ; `kick Pote bloc` expulse Pote (journal « un bloc de commande a expulsé Pote »). |
+| K4 | Raison `<click:run_command:'/op Pote'><red>…</red> §kOBF§r <b>gras</b>` : montrée en texte, aucun clic ni « § » dans le paquet envoyé ; raison de 300 caractères coupée à 200 ; même chose pour la raison de la maintenance (console et écran). |
+| K5 | 200 `warn` d'affilée par RCON (< 1 s) : le joueur reste (seuils désactivés), `/warns` « 200 », `sanctions.yml` lisible, `warns retirer … tout`. |
+| K6 | `moderation.yml` modifié : `leqg reload` l'applique, un redémarrage ne le remplace pas ; YAML cassé : l'expulsion marche quand même (textes par défaut). |
+| K7 | `leqg reload` pendant la maintenance : toujours active et refusée ; `etat-maintenance.yml` abîmé : active par prudence, la console le dit, `maintenance off` rouvre. |
+| Q1 | Maintenance pendant qu'un joueur rempli (`mjtest remplir`, un progrès donné) est au salon des mini-jeux : rendu puis parti ; au retour, **copie NBT, relevé (inventaire, coffre de l'Ender, XP, vie…) et fichier des progrès identiques**. |
+| Q2 | Pareil en pleine partie (arène d'essai), deux joueurs : les deux partent avec l'écran, tout identique au retour, plus de partie en cours. |
+| Q3 | Maintenance pendant le compte à rebours de `leqg redemarrer 40s` : écran de maintenance (pas celui du redémarrage), le compte à rebours va au bout (arrêt), au redémarrage toujours en maintenance, survie identique. |
+| Q4 | `kill -9` pendant le compte à rebours de la maintenance, joueur au salon : au redémarrage, toujours en maintenance (refus avec l'écran), puis survie identique ; `maintenance 20s` puis `kill -9`, 25 s serveur éteint : levée au démarrage, on entre. |
+
+Problèmes trouvés et réparés : (1) un op à qui on retirait l'op pendant la maintenance (ou un autorisé retiré) restait
+connecté : ronde chaque seconde (sauf pendant le compte à rebours, et pendant 60 s après `activerSansDepart`, que le
+compte à rebours du redémarrage gère lui-même) ; (2) `ban Bob 3 jours triche` bannissait 3 **minutes** avec la raison
+« jours triche » : la durée peut s'écrire en deux mots (`CommandesModeration.duree`) ; (3) un bloc de commande
+comptait comme la console et pouvait bannir un admin : seuls la console, RCON et les admins en jeu sont admins
+(`/execute as …` compte pour celui qui l'a lancée) ; (4) les codes « § » d'une raison changeaient la mise en forme
+de l'écran du joueur : `Moderation.nettoyer` (aussi pour l'API de la maintenance) ; (5) `@a`/`@p` donnaient
+« Joueur inconnu » : message clair. Tests JUnit : `ModerationTest` (bloc de commande, `/execute as`, nettoyage,
+durées en deux mots).
+
+Résultats (01/12/2026, serveurs neufs `--prod`, plugin réparé) : K1-K7 37/37, Q1-Q4 36/36, `moderation.js tout`
+60/60, `moderation-lg.js` 6/6, B1-B12 137/137, JUnit 640, tests Python 124, `check-config.py` 66.
 
 ## Ce qu'on ne peut pas tester ici
 

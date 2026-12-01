@@ -120,8 +120,14 @@ En jeu (si tu es op) ou dans la console Minestrator (sans « / ») :
 | `/sanctions <joueur>` | Son historique : avertissements, expulsions, bans, mutes (date, par qui, raison), et ce qui est en cours (« ⛔ Banni encore 2 jours et 3 heures »). |
 | `/warns <joueur>` · `/warns retirer <joueur> [tout]` | Ses avertissements valables · retirer le dernier (ou tous). Un avertissement retiré reste dans l'historique, marqué « [retiré] ». |
 
-Exemples : `kick Bob arrête de spammer`, `ban Bob 3j grief de la base de Léa`, `ban Bob triche` (définitif),
-`unban Bob`, `warn Bob insultes dans le chat`.
+Exemples : `kick Bob arrête de spammer`, `ban Bob 3j grief de la base de Léa`, `ban Bob 3 jours grief` (la durée
+peut aussi s'écrire en deux mots), `ban Bob triche` (définitif), `unban Bob`, `warn Bob insultes dans le chat`.
+
+- Donne toujours **un pseudo** : les sélecteurs de Minecraft (`@a`, `@p`…) sont refusés par ces commandes, pour
+  qu'on ne sanctionne jamais tout le monde (ni soi-même) par erreur. Un pseudo jamais venu sur le serveur est refusé
+  aussi (« Joueur inconnu ») ; les majuscules ne comptent pas (`ban bob` bannit Bob).
+- La raison est gardée telle quelle, en texte : les codes de couleur `§` sont retirés et elle est coupée à
+  200 caractères.
 
 - **Ce que voit le joueur banni** : « ⛔ Tu es banni du QG », la raison, qui l'a banni, la durée du ban, « Il te reste
   2 jours et 3 heures » en gros, « Fin du ban : jeudi 3 décembre à 14 h 30 » (heure de Paris), et le même écran s'il
@@ -135,7 +141,8 @@ Exemples : `kick Bob arrête de spammer`, `ban Bob 3j grief de la base de Léa`,
 - `/kick` et `/ban` **remplacent ceux de Minecraft**, en jeu comme dans la console. Ceux de Minecraft restent
   (`minecraft:kick`, `minecraft:ban`) et leurs écrans sont, eux aussi, traduits aux couleurs du QG.
 - On ne peut pas se sanctionner soi-même, et **un admin (op) ne peut être sanctionné que par un autre admin** (ou la
-  console).
+  console). Un **bloc de commande** peut expulser ou bannir un pote, mais jamais un admin (pas de piège sur une
+  plaque de pression).
 - **Sanctions automatiques** (désactivées au départ) : dans `moderation.yml`, `sanctions.seuils.actif: true`, puis par
   exemple 3 avertissements → expulsion, 5 → ban d'un jour. `leqg reload` pour appliquer.
 - Les mutes (`/mute`) apparaissent aussi dans `/sanctions`.
@@ -171,6 +178,9 @@ bel écran « ⚒ Le QG est en maintenance », avec la raison et l'heure de reto
   normalement. (Pour le garder caché : `maintenance.version-rouge: false`.)
 - Le **menu admin** a un bouton **⚒ Maintenance** (menu principal et partie Serveur) : 15 minutes, 30 minutes,
   1 heure, 2 heures, durée indéterminée (avec confirmation), et **Rouvrir le serveur**.
+- **Pendant la maintenance, seuls ceux qui en ont le droit restent** : si tu retires l'op à quelqu'un (`deop Bob`) ou
+  son autorisation (`maintenance retirer Bob`) pendant qu'il joue, il part dans la seconde avec l'écran de
+  maintenance (rendu en survie d'abord s'il était aux mini-jeux).
 - Pour autoriser un ami en permanence, sans commande : sa ligne dans `moderation.yml`
   (`maintenance.autorises: [Bob]`), puis `leqg reload`.
 

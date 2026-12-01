@@ -46,13 +46,43 @@ final class CommandesModeration {
                 new Warns(plugin, m));
     }
 
-    /** La raison : les arguments à partir de {@code from}, 200 caractères au plus. */
+    /** La raison : les arguments à partir de {@code from}, nettoyée ({@link Moderation#nettoyer}). */
     static String raison(String[] args, int from) {
         if (from >= args.length) {
             return "";
         }
-        String r = String.join(" ", Arrays.copyOfRange(args, from, args.length)).strip();
-        return r.length() > 200 ? r.substring(0, 200) : r;
+        return Moderation.nettoyer(String.join(" ", Arrays.copyOfRange(args, from, args.length)));
+    }
+
+    /**
+     * Une durée au début de {@code args[from…]} : « 30m », « 1h30 », mais aussi en deux mots, « 3 jours », « 2 h »
+     * (sinon « /ban Bob 3 jours triche » bannirait 3 minutes avec la raison « jours triche »).
+     *
+     * @return {secondes, indice du premier argument de la raison}, ou null s'il n'y a pas de durée
+     */
+    static long @Nullable [] duree(String[] args, int from) {
+        if (from >= args.length) {
+            return null;
+        }
+        if (from + 1 < args.length && args[from].chars().allMatch(Character::isDigit)
+                && args[from + 1].chars().allMatch(Character::isLetter)) {
+            long d2 = Temps.parseSecondes(args[from] + " " + args[from + 1]);
+            if (d2 != Temps.INVALIDE) {
+                return new long[]{d2, from + 2};
+            }
+        }
+        long d = Temps.parseSecondes(args[from]);
+        return d == Temps.INVALIDE ? null : new long[]{d, from + 1};
+    }
+
+    /** Un sélecteur (@a, @p, @s…) au lieu d'un pseudo : refusé (personne ne sanctionne tout le monde, ni soi-même, par erreur). */
+    static boolean selecteur(LeqgPlugin plugin, CommandSender s, String arg) {
+        if (arg.startsWith("@")) {
+            plugin.msg().send(s, "<red>Donne un pseudo précis</red> <gray>: les sélecteurs comme <white>@a</white> ou"
+                    + " <white>@p</white> ne marchent pas ici, pour ne sanctionner personne par erreur (toi compris).");
+            return true;
+        }
+        return false;
     }
 
     /** Joueur en ligne (pseudo exact, sans tenir compte des majuscules), sinon déjà venu. */
@@ -157,19 +187,11 @@ final class CommandesModeration {
             String a0 = args[0].toLowerCase(Locale.ROOT);
             if (a0.equals("on")) {
                 from = 1;
-                if (args.length >= 2) {
-                    long d = Temps.parseSecondes(args[1]);
-                    if (d != Temps.INVALIDE) {
-                        secondes = d;
-                        from = 2;
-                    }
-                }
-            } else {
-                long d = Temps.parseSecondes(args[0]);
-                if (d != Temps.INVALIDE) {
-                    secondes = d;
-                    from = 1;
-                }
+            }
+            long[] d = duree(args, from);
+            if (d != null) {
+                secondes = d[0];
+                from = (int) d[1];
             }
             String raison = raison(args, from);
             boolean deja = mt.active();
@@ -232,6 +254,9 @@ final class CommandesModeration {
                         + " revenir tout de suite.");
                 return;
             }
+            if (selecteur(plugin, s, args[0])) {
+                return;
+            }
             Player p = Bukkit.getPlayerExact(args[0]);
             if (p == null) {
                 plugin.msg().send(s, "<red><white><n></white> n'est pas connecté.", Msg.p("n", args[0]));
@@ -268,6 +293,9 @@ final class CommandesModeration {
                         + " <dark_gray>(/unban \\<joueur> pour lever)");
                 return;
             }
+            if (selecteur(plugin, s, args[0])) {
+                return;
+            }
             OfflinePlayer cible = joueur(args[0]);
             if (cible == null) {
                 inconnu(s, args[0]);
@@ -278,12 +306,10 @@ final class CommandesModeration {
             }
             long secondes = Temps.SANS_FIN;
             int from = 1;
-            if (args.length >= 2) {
-                long d = Temps.parseSecondes(args[1]);
-                if (d != Temps.INVALIDE) {
-                    secondes = d;
-                    from = 2;
-                }
+            long[] d = duree(args, 1);
+            if (d != null) {
+                secondes = d[0];
+                from = (int) d[1];
             }
             String r = raison(args, from);
             String nom = cible.getName() == null ? args[0] : cible.getName();
@@ -353,6 +379,9 @@ final class CommandesModeration {
             if (args.length < 2) {
                 plugin.msg().send(s, "<gray>Usage : <white>/warn \\<joueur> \\<raison></white> — un avertissement (titre,"
                         + " message et son ; s'il est hors ligne, à sa prochaine connexion).");
+                return;
+            }
+            if (selecteur(plugin, s, args[0])) {
                 return;
             }
             OfflinePlayer cible = joueur(args[0]);
