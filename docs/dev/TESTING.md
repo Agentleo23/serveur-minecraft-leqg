@@ -1188,6 +1188,60 @@ cd tools/dev/bot && PORT=25691 RCON=25791 node lg3-protections.js <dossier>     
   Bouc : le Maire ne tranche pas en 20 s → second tour (seuls les ex aequo proposés, clos après 30 s de jeu) → l'égalité
   reste ; enfin le Maire tranche dans son menu → le loup est éliminé, le village gagne.
 
+**Banc LG6 — le vocal et le chat** (`tools/dev/bot/lg6-vocal-chat.js`, 7 joueurs et un admin hors partie, **8 faux
+clients Simple Voice Chat** `svc-client.js`, serveur neuf `--prod` avec Simple Voice Chat). Il faut `tone.opus` dans
+un dossier de travail (OpusTool, astuce 5 : `voice-e2e/build.sh <dossier>` puis `OpusTool gen <travail>/tone.opus
+100`) ; pas besoin de `LeqgTestHooks.jar` (l'admin hors partie est op et tape `/ecoute`).
+```bash
+PORT=25691 RCON=25791 node lg6-vocal-chat.js <dossier-serveur> <dossier-de-travail>
+```
+Ce qu'il vérifie (47 contrôles) : un futur joueur crée un groupe du vocal avant le lancement (permis), puis en est
+sorti au lancement, prévenu ; `leqg voix info` : le jour, tous les vivants écoutent `village`, seuls les loups
+`meute`, le talkie normal d'un joueur est ignoré (celui du non-joueur marche) ; **radio du village** le jour : reçue
+par les 6 autres joueurs (canal `leqg-radio:<émetteur>`), jamais par le non-joueur ; **radio des loups** le jour et la
+nuit : seul l'autre loup ; talkie normal : ni émis ni reçu par un joueur ; `!`, `/g`, `/msg` refusés à un joueur,
+`/msg` vers un joueur refusé, le `!` du non-joueur arrive ; création de groupe refusée à un joueur, permise au
+non-joueur ; `/ecoute` refusée à un joueur op, permise à l'admin qui ne joue pas ; la nuit, plus personne n'écoute le
+village et sa radio ne passe plus ; un loup qui parle à sa radio à 3 blocs d'un villageois est entendu de vive voix
+(paquets de proximité), pas par la radio ; « #message » d'un loup : lu par l'autre loup, pas par le villageois à
+2 blocs, et absent du journal pendant la partie ; `/lg meute` refusé à un villageois ; « # » d'un villageois : un
+message de proximité normal ; une griffe tue un villageois, un autre fait `/lg quitter` : **le mort parle à 3 blocs
+d'un vivant et d'un non-joueur : aucun paquet** chez eux ; l'autre mort (loin) le reçoit (canal
+`leqg-lg-morts:<mort>`) ; l'écoute admin aussi (canal `leqg-ecoute:`) ; le mort entend le vivant près de lui ;
+chat d'un mort : « ☠ [Au-delà] » chez l'autre mort, rien chez le vivant à 3 blocs, une ligne « [Au-delà] … » dans le
+journal ; à la fin (`/lg arreter`) : messages de la meute écrits dans le journal, plus aucune radio du jeu, `!` et les
+groupes remarchent, l'ancien mort est de nouveau entendu ; aucune erreur dans le journal.
+
+Pièges : le rendu du chat signé (« [Au-delà] … ») est dans le contenu **non signé** du message, que `messagestr` de
+mineflayer ne donne pas : le banc lit `msg.unsigned`. Paper écrit **toute commande** tapée dans la console avant
+même `PlayerCommandPreprocessEvent` (« Pseudo issued server command: /msg … », même refusée) : c'est pourquoi la
+meute s'écrit par `#` dans le chat (événement annulé, rien dans le journal) plutôt que par `/lg meute`.
+
+**Banc LG7 — la robustesse** (`tools/dev/bot/lg7-robustesse.js`, 6 joueurs ; il arrête et relance lui-même le serveur,
+donc `LEQG_TEST_CACHE` doit être défini) :
+```bash
+LEQG_TEST_CACHE=<cache> PORT=25691 RCON=25791 node lg7-robustesse.js <dossier-serveur> <LEQG.jar>
+```
+Ce qu'il vérifie (60 contrôles) : **déconnexion et reconnexion** le jour, pendant le vote, en pause et la nuit :
+rappel de la partie, pseudo toujours caché (équipe `leqg_lg`), barre de repérage à 0, objets du jeu, barre de boss ;
+**`/lg pause`** refusé à qui n'organise pas, annoncé, écrit dans `partie.yml`, barre « Partie en pause », la nuit tombe
+sans que le jeu joue rien, « mise en pause » à la reconnexion ; **`/lg reprendre`** : « reprendra au lever du
+soleil », la nuit abandonnée ne se joue pas, à l'aube « Jour 2 — la partie reprend » ; **`kill -9` en pleine nuit**
+après une griffe (et un `save-all flush` à 13 001, pour que le monde reparte d'une heure plus tôt, comme après un vrai
+plantage) : la griffe était sur le disque, au redémarrage la partie est « en attente de /lg reprendre », l'heure du
+monde est revenue à 15 001 (pas de saut d'un jour), message « en attente depuis le redémarrage » à la connexion,
+l'heure de la Sorcière ne se joue pas pendant l'attente, `/lg reprendre` par un joueur (l'organisateur étant absent)
+rattrape dans l'ordre : la Sorcière apprend la victime, puis l'aube l'annonce morte ; **`/time set` en arrière**
+(7 001 → 1 000) : vote, verdict « personne n'est éliminé », nuit et aube du jour 4 joués dans l'ordre ; **absence d'un
+jour** : « a quitté le village (absent depuis 1 jour) », puis à sa reconnexion pseudo, repérage et objets rendus ;
+**`/lg arreter`** : équipe retirée, repérage rendu à tous, objets retirés, plus aucune tombe, `partie.yml` archivé,
+`leqg diag` « Tout est en ordre » ; **`partie.yml` abîmé** : `.bak` relu et la partie continue ; les deux abîmés :
+partie abandonnée (message clair), fichier gardé (`partie.yml.illisible-<date>`), objets retirés à la connexion
+(avec un message), équipe retirée, repérage rendu ; aucune erreur inattendue dans le journal.
+
+Piège : `server.pid` est le `timeout` qui lance java ; pour un vrai `kill -9`, tuer d'abord son enfant
+(`pkill -9 -P <pid>`), sinon java continue et le redémarrage échoue sur `session.lock`.
+
 Pièges : en 26.3 la règle du temps s'appelle `advance_time` (plus `doDaylightCycle`) et l'heure se lit avec
 `time query minecraft:day` ; sans `advance_time`, se coucher ne fait jamais passer la nuit (les bancs la remettent le
 temps du test du sommeil) ; un `/time set` vers une heure plus tôt fait passer au jour suivant pour le jeu (rattrapage).

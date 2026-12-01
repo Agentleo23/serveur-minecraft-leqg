@@ -120,12 +120,13 @@ touche Tab propose la suite de chaque commande.
 | `leqg info` | État du serveur : édition et version du plugin, mondes de survie et point d'apparition (« Spawn : world X Y Z »), sommeil, nombre de joueurs qui voient le tableau à droite ou l'ont masqué, joueurs en ligne, déjà venus et muets, modules, date de construction du pack installé. |
 | `leqg diag [section]` | Bilan de santé, qui doit finir par « Tout est en ordre ✔ » (§ 4). |
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
-| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml` et `minijeux.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
+| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml` et `loupgarou.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg redemarrer <durée> [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et arrêt du serveur (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : où en est le compte à rebours ; `leqg redemarrer annuler` : l'annuler. |
 | `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste` ou `leqg menu Pseudo` ouvrent directement une partie. |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
+| `leqg lg [etat\|arreter\|nettoyer]` | Le Loup-Garou (§ 10) : où en est la partie (avec les rôles, sauf si tu joues), l'arrêter, retirer les objets du jeu oubliés et les tombes de décor d'une partie finie. |
 | `leqg coffre <joueur> [liste\|voir <session> [ender]\|rendre <session>\|liberer]` | Les coffres de survie d'un joueur (§ 9) : la liste, une copie en lecture seule, rendre un coffre choisi, sortir de quarantaine. Marche aussi en mode sécurité. |
 | `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, sons de la radio (« Sons de la radio : « clic » (60 ms) au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une voix normale) »). `test` te joue les sons du talkie-walkie (en jeu) : ton clic d'appui et le son de début, puis, une seconde après, le son de fin et ton clic de fin — ce qu'entendent ceux qui t'écoutent. |
 
@@ -144,6 +145,7 @@ Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à z
 | `/msg`, `/tell`, `/w` | Les messages privés de Minecraft (copiés aux admins en écoute, § 2). |
 | `/minijeux` (ou `/qg minijeux`, `/mj`) | Partir au salon des mini-jeux, après 5 secondes sans bouger (§ 9). Au salon : ouvre le menu des jeux. |
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes ses affaires, là où on était. |
+| `/lg`, `/maison`, `/entree`, `/mairie` | Le Loup-Garou en temps réel (§ 10) : déclarer sa maison, son entrée, la mairie ; `/lg creer\|rejoindre\|lancer\|quitter\|role\|etat\|vote\|choix\|regles`, et pour l'organisateur `/lg pause\|reprendre\|annuler\|arreter`. |
 | `/qg jeux\|rejoindre <jeu>\|quitter\|regarder` | Au salon : le menu, entrer dans la file d'un jeu, quitter sa partie, regarder une partie en spectateur. |
 
 Un joueur qui n'est pas op et tape `/leqg` reçoit la liste de ses commandes : `/hud`, `/couleur`, `/g`, `/radio`, `/minijeux`.
@@ -866,3 +868,66 @@ qui est donné là-bas disparaît au retour), `/attribute` (un modificateur ajou
 seuls ceux de LEQG sont retirés), ou un éditeur d'inventaire hors ligne qui modifierait le fichier d'un joueur dont le
 coffre est en cours. Ne t'en sers pas sur un joueur aux mini-jeux.
 
+## 10. Le Loup-Garou en temps réel
+
+### Ce que c'est
+Depuis la 2.4.0 : une partie de Loup-Garou jouée **dans le monde de survie**, en temps réel (le jour de Minecraft est
+le jour du jeu, une partie dure 1 h à 1 h 30 pour 6 ou 7 joueurs). Ce n'est pas un mini-jeu : personne ne change de
+monde, on continue sa survie. Les règles pour les joueurs sont dans le guide du joueur (§ 10) et en jeu
+(`/lg regles`). **N'importe qui** crée et lance une partie ; une seule à la fois.
+
+**Ce que la partie ne touche jamais** : inventaires (sauf les objets du jeu, marqués, retirés partout à la fin),
+coffre de l'Ender, expérience, progrès, recettes, vraies morts et tombes GravesX. Une mort du jeu n'est pas une vraie
+mort : rien n'est perdu.
+
+**Pendant une partie, pour les joueurs de la partie** (les autres ne voient presque aucune différence) :
+- pseudos au-dessus des têtes, barre de repérage, « ● » de la liste (Tab) et carte squaremap : cachés ;
+- coups entre un joueur de la partie et n'importe qui : annulés ; rien à casser, poser ou ouvrir chez un autre joueur
+  de la partie ; une zone autour de la mairie (500 blocs par défaut) ; pas de mini-jeux ;
+- **le lit ne fait plus passer la nuit, pour tout le serveur** (un message le dit à ceux qui dorment) ;
+- **talkie-walkie normal, `!`, `/g`, `/msg` (dans les deux sens), `/me`, groupes du vocal : coupés** (« 🐺 Pas de
+  /msg pendant la partie de Loup-Garou… ») ; à la place, deux radios du jeu sur des canaux réservés : la radio du
+  village (le jour) et la radio des loups. `leqg voix info` (depuis la console, ou par un admin qui ne joue pas) les
+  montre comme « écoute [village, meute] » ;
+- un **mort du jeu** n'est plus vu ni entendu par les vivants de la partie, ni par ceux qui ne jouent pas ; il parle
+  aux autres morts (vocal relayé, chat « ☠ [Au-delà] », qui reste dans le journal du serveur).
+
+### L'admin et la partie
+- **L'écoute (`/ecoute`) est refusée à un joueur de la partie**, même admin (« pas d'écoute pendant la partie (ce
+  serait tricher) »), et son écoute est coupée quand il rejoint (annoncé à tous). Un admin qui **ne joue pas** écoute
+  comme d'habitude, toujours annoncé : il entend aussi les radios du jeu et les morts, et lit le chat de la meute.
+- Un admin qui joue ne peut pas se téléporter vers un autre joueur de la partie ni le faire venir (menu `/admin`),
+  et `leqg lg etat` ne lui montre pas les rôles.
+- **Le journal du serveur** : les rôles n'y sont écrits **qu'à la fin** (« [loupgarou] Fin de la partie … Rôles :
+  … »), avec les messages que les loups se sont écrits en commençant par `#` (« [loupgarou] Meute, jour 2, Pseudo :
+  … »). `/lg meute <message>` marche aussi, mais Minecraft écrit chaque commande tapée dans la console (« Pseudo issued
+  server command: /lg meute … ») : les loups ont intérêt à utiliser `#`.
+
+### Pause, plantage, redémarrage
+- **`/lg pause`** (l'organisateur ou un admin) : plus rien ne se joue (ni vote, ni nuit), une barre « ⏸ Partie en
+  pause » s'affiche ; le temps du monde continue pour la survie. **`/lg reprendre`** : la partie reprend au **lever du
+  soleil suivant** ; la journée de la pause est oubliée et ne compte pas.
+- **Après un redémarrage ou un plantage**, la partie relue est **en attente** (console : « [loupgarou] Partie relue :
+  jour 2, la nuit, 6 vivants, en pause — en attente de /lg reprendre (organisateur ou admin). »). Quand tout le monde
+  est revenu, l'organisateur (ou un admin, ou n'importe quel joueur de la partie si l'organisateur n'est pas
+  connecté) tape `/lg reprendre` : ce qui aurait dû se passer pendant l'attente est joué dans l'ordre. Après un
+  plantage, le monde repart de sa dernière sauvegarde : la partie lui rend l'heure qu'il avait (« L'heure du monde
+  avait reculé au redémarrage … »).
+- **Un joueur déconnecté** garde son rôle ; absent plus d'un jour Minecraft (`absence-jours`), il « quitte le
+  village » (carte retournée). À sa reconnexion, tout ce qui avait été caché ou donné lui est rendu ou retiré.
+- **`/time set` vers une heure plus tôt** : pour le jeu, c'est un saut en avant jusqu'à cette heure le lendemain ;
+  chaque étape manquée est jouée dans l'ordre. Mieux vaut ne pas toucher à l'heure pendant une partie.
+- **`partie.yml` abîmé** (`plugins/LEQG/loupgarou/`) : la sauvegarde `partie.yml.bak` est relue (une ligne ⚠ dans la
+  console). Si les deux sont illisibles, la partie est abandonnée (message dans la console, fichier gardé à côté sous
+  le nom `partie.yml.illisible-<date>`) et tout ce que la partie avait posé est défait : objets du jeu retirés à la
+  connexion de chacun, pseudos et barre de repérage rendus, tombes de décor retirées.
+- **`/lg arreter`** (organisateur ou admin) ou `leqg lg arreter` : fin sans vainqueur, cartes retournées, tout est
+  défait, la partie est rangée dans `plugins/LEQG/loupgarou/historique/`. `leqg lg nettoyer` retire ce qui
+  traînerait encore chez les joueurs connectés (objets du jeu, tombes de décor).
+
+### Les réglages (`loupgarou.yml`)
+Commenté en français : le mode proposé à la création, le nombre de joueurs (4 à 12), `jours-max` (le village est
+« maudit » après 8 jours sans vainqueur), `absence-jours` (1), la taille des maisons et leurs écarts, la mairie, la
+zone (`zone.rayon-par-defaut: 500`), les heures du jour de jeu (cloche à 6 000, vote à 9 600, nuit à 13 000…) et les
+compositions des modes simple, normal et max. Les choix du propriétaire : à 6 joueurs, 1 loup, Voyante, Salvateur,
+Sorcière, Chasseur et Villageois ; à 7, 2 loups, Voyante, Sorcière, Chasseur et 2 Villageois. `leqg reload` le relit.

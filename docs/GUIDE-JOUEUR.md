@@ -5,7 +5,8 @@ et plein de choses à explorer. Les règles sont celles de Minecraft : le **PvP*
 activé, les **phantoms** (les monstres volants de la nuit) sont là, et le **Nether** et l'**End** sont ouverts dès
 le début. Le serveur ajoute ce qu'il faut pour jouer ensemble : un tableau avec tes coordonnées, le vocal et le chat
 de proximité, un talkie-walkie, une carte du monde dans le navigateur, des tombes pour ne rien perdre à ta mort, et un
-salon de mini-jeux à part, pour faire une pause sans toucher à ta survie (§ 9).
+salon de mini-jeux à part, pour faire une pause sans toucher à ta survie (§ 9), et le Loup-Garou joué en vrai dans
+notre monde (§ 10).
 
 ## 1. Installer le jeu (une seule fois, environ 5 minutes)
 
@@ -366,21 +367,90 @@ de lilas, avec une lanterne à chaque coin.
 D'autres jeux (TNT Run, Block Party, Parkour…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
 fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
-## 10. Commandes utiles
+## 10. Le Loup-Garou en temps réel (dans ta survie)
+
+Le Loup-Garou de Thiercelieux, mais **en vrai, dans notre monde de survie** : le jour de Minecraft est le jour du
+jeu, la nuit les loups vont vraiment chez leur proie. Tu continues ta survie pendant la partie (couper du bois,
+miner, construire). Une partie dure **1 h à 1 h 30** (3 à 5 jours Minecraft), pour 6 ou 7 joueurs. Le plugin fait
+le meneur : tout le monde joue. `/lg regles` redonne les règles en jeu.
+
+**Avant la partie (une seule fois)**
+1. Va **dans ta maison** et tape **`/maison`**, puis **devant ta porte** et tape **`/entree`** (c'est là que les
+   visiteurs « frappent », et là que se dresse ta tombe si tu meurs dans le jeu). Chacun a sa maison, pas trop près
+   des autres.
+2. Quelqu'un pose la **mairie** (là où l'on vote) avec **`/mairie`**.
+3. Quelqu'un crée la partie : **`/lg creer`** (il choisit le mode : simple, normal ou max). Les autres tapent
+   **`/lg rejoindre`**, puis l'organisateur tape **`/lg lancer`**.
+
+**Ta carte est secrète.** Au lever du soleil, chacun reçoit son rôle (un titre « Tu es… », que toi seul vois) et
+**les objets de son rôle**, de vrais objets : les **Griffes du loup** (une épée rouge), la **longue-vue** de la
+Voyante, le **bouclier** du Salvateur, les **potions** de la Sorcière, l'**arc** du Chasseur, le **cœur** de Cupidon…
+On n'agit **jamais par une commande** : on va sur place et on se sert de son objet. **Cache-les** : si quelqu'un te
+voit avec, il sait. Ces objets ne se jettent pas, ne se rangent pas dans un coffre, ne se perdent pas, et
+disparaissent à la fin. Pendant la partie, les pseudos au-dessus des têtes, la barre de repérage et les joueurs sur la
+carte web sont cachés : tu reconnais les autres à leur skin et à leur voix.
+
+**Le jour** ☀ : tu vis ta survie et tu enquêtes. Au lever du soleil, on apprend qui est mort cette nuit. **Quand la
+cloche sonne, va à la mairie** : on débat, puis on vote sur place (le menu s'ouvre tout seul, ou `/lg vote`, ou clic
+droit sur une cloche). Seuls ceux qui sont à la mairie votent. Le plus désigné est éliminé et sa carte est retournée.
+Le premier jour, on élit le Maire (sa voix compte double).
+
+**La nuit** ☾ : **rentre dormir chez toi** (le lit ne fait pas passer la nuit pendant une partie). Les loups vont
+jusqu'à leur proie et la frappent avec leurs griffes (aucun dégât : elle est « griffée »). Les rôles de nuit sortent
+agir sur place. Rester dehors, c'est risqué.
+
+**Les radios** 📻 : tout le monde reçoit la **radio du village** (elle marche **le jour seulement** : la nuit, le
+village dort) ; les loups ont en plus la **radio des loups** (jour et nuit, seuls les loups l'entendent). Tiens la
+radio en main pour parler, comme le talkie-walkie ; ailleurs dans ton inventaire, tu écoutes. Attention : celui qui
+parle dans sa radio s'entend aussi autour de lui. Les loups peuvent aussi s'écrire : un message qui commence par
+**`#`** ne va qu'aux autres loups. **Pendant toute la partie**, le talkie-walkie normal, `!`, `/g`, `/msg` et les
+groupes du vocal sont coupés pour les joueurs de la partie : on se parle de près, ou à la radio du jeu.
+
+**Mort dans le jeu** ☠ : tu restes vivant dans Minecraft, tu **gardes tout**. Une tombe de décor se dresse devant ta
+maison (« Ici repose… »). Tu continues ta survie, mais **invisible et muet pour les vivants de la partie** : tu vois
+et entends les autres morts, et ils t'entendent (vocal et chat « [Au-delà] »). `/lg quitter` te rend ta survie
+normale (tu restes muet pour les vivants jusqu'à la fin de la partie).
+
+**Les vraies règles de survie continuent** : entre joueurs de la partie, les coups ne font rien, mais les monstres,
+la lave et les chutes restent réels (une vraie mort de survie ne compte pas dans le jeu : tombe GravesX habituelle).
+Pas de mini-jeux pendant la partie, et on ne casse rien, ne pose rien et n'ouvre aucun coffre **chez un autre
+joueur** de la partie (les portes, oui). La partie se joue dans une **zone** autour de la mairie (500 blocs en
+général) : tu ne peux pas en sortir. Fair-play : pas d'appel Discord ni de partage d'écran pendant la partie.
+
+**Qui gagne ?** Le village, quand le dernier loup est mort ; les loups, quand ils sont aussi nombreux que les autres
+vivants ; deux amoureux de camps différents, s'ils restent seuls.
+
+**Déconnexion, panne** : si tu te déconnectes, tu gardes ton rôle (les loups peuvent quand même te griffer chez toi,
+et tu ne votes pas). Absent plus d'un jour Minecraft (20 minutes), tu « quittes le village ». Après un redémarrage du
+serveur, la partie attend : l'organisateur (ou un admin) tape **`/lg reprendre`**. L'organisateur peut aussi faire
+une pause (`/lg pause`) : la partie reprend alors au lever du soleil suivant.
+
+| Commande | Effet |
+|---|---|
+| `/maison`, `/entree`, `/mairie` | Déclarer ta maison (dedans), ton entrée (devant la porte), la mairie |
+| `/lg creer`, `/lg rejoindre`, `/lg lancer` | Créer, rejoindre, lancer une partie |
+| `/lg role` | Revoir ta carte (en privé) |
+| `/lg etat` | Où en est la partie (jour, phase, vivants) |
+| `/lg vote`, `/lg choix` | Voter (à la mairie), rouvrir une décision (tir du Chasseur…) |
+| `/lg quitter` | Quitter la partie (si tu es vivant, ta carte est retournée) |
+| `/lg regles` | Les règles en jeu |
+
+## 11. Commandes utiles
 
 | Commande | Effet |
 |---|---|
 | `/minijeux` (ou `/qg minijeux`) | Partir au salon des mini-jeux (tes affaires de survie restent au chaud, § 9) |
 | `/survie` (ou `/qg survie`) | Rentrer en survie avec toutes tes affaires |
+| `/lg` | Le Loup-Garou en temps réel (§ 10) |
 | `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
 | `/couleur` | Qui est qui sur la barre de repérage ; `/couleur <couleur>` change la tienne |
 | `/skins` | Le menu des skins : un clic, et ton skin change tout de suite (`/skin set <pseudo>` prend le skin d'un joueur Minecraft, `/skin clear` remet le tien) |
 | `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
-| `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 11) |
+| `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 12) |
 | `/graves` | Tes tombes |
 
-## 11. Le règlement et la transparence
+## 12. Le règlement et la transparence
 
 Lis le [règlement](REGLEMENT.md) avant de jouer. Ce qui est écouté ou gardé, en bref :
 - **Le vocal n'est jamais enregistré.**

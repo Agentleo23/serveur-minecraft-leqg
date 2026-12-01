@@ -800,7 +800,7 @@ Chaque crochet est petit et couvert par des tests :
 | **2.4.2** | Gitane, Nécromancien, Voleur, Comédien, Joueur de Flûte, Sectaire, capuche SkinsRestorer (si oui) | — |
 | **2.5.0** | Mode « tranquille » aux mini-jeux | Hors sujet ici |
 
-### 13.1 Ce qui est codé (L1 à L4) et comment les actions se font vraiment
+### 13.1 Ce qui est codé (L1 à L6) et comment les actions se font vraiment
 
 Les sections 0 bis et 0 ter l'emportent sur le § 4.1 et le § 5 : **aucune commande pour agir**, chaque pouvoir passe par
 l'objet du rôle, sur place (`JeuLG`). Réglages fixes dans le code pour l'instant (constantes de `JeuLG`).
@@ -818,9 +818,17 @@ l'objet du rôle, sur place (`JeuLG`). Réglages fixes dans le code pour l'insta
 | Décisions | Menus (Chasseur, successeur du Maire, Bouc qui coche les votants, Maire qui tranche en 20 s) ; `/lg choix` les rouvre. |
 | Morts du jeu | Annonce, carte retournée, éclair sans dégât sur la maison, **tombe décor** (entités d'affichage étiquetées `leqg_lg_tombe`) devant l'entrée, caché aux vivants (`hidePlayer` : il disparaît aussi de leur liste Tab), objets du jeu retirés. |
 
-Écarts connus avec le reste du document : le Tab des vivants ne montre pas les morts (effet de `hidePlayer`) ; après un
-redémarrage, la partie **reprend toute seule** (le § 10.2 « en attente de `/lg reprendre` » est l'étape L6) ; le vocal
-et le chat (meute, morts, radios, canaux coupés) sont l'étape L5.
+| Radios (L5) | Radio du village : canal réservé 100, écouté par tout vivant qui l'a sur lui **de 0 à 13 000** ; radio des loups : canal 101, loups vivants, jour et nuit. En main = parler (chemin du talkie : effet, sons, « ignorer si proche »). La nuit, tenir la radio du village affiche « la radio du village se tait la nuit ». |
+| Meute écrite (L5) | « #message » dans le chat (loup vivant) : seulement aux loups vivants et à l'écoute admin ; rien dans le journal avant la fin (le récit le garde, `finir` l'écrit). `/lg meute` existe aussi, mais Paper écrit toute commande dans la console. |
+| Morts (L5) | Voix annulée pour tous, relayée aux autres morts (toute distance) et à l'écoute ; chat « ☠ [Au-delà] » aux seuls morts ; un mort entend les vivants (proximité normale). Un joueur parti en cours de partie compte comme mort jusqu'à la fin. |
+| Fermé aux participants (L5) | Talkie normal (émission et écoute), `!`, `/g`, `/msg`/`/tell`/`/w`/`/teammsg`/`/me` (et `/msg` vers un participant), groupes du vocal (événements annulés + sortie du groupe), `/ecoute`, téléportation du menu admin entre participants. |
+| Pause et reprise (L6) | Démarrage : partie en attente ; `/lg reprendre` rattrape dans l'ordre. `/lg pause` → `/lg reprendre` → reprise à l'aube suivante (jours de pause non comptés). Heure du monde recalée après un plantage. Absence d'un jour (`absence-jours`) = départ du village. |
+
+**Tranché pendant L5** : le § 7.2 prévoyait un canal de meute automatique la nuit (chaque paquet d'un loup renvoyé
+aux autres loups) ; le § 0 ter (point 8) le remplace par la **radio des loups** (jour et nuit, en main pour parler),
+qui fait la même chose quand le loup le veut. Le chat écrit de la meute est permis jour et nuit, comme la radio.
+
+Écart connu avec le reste du document : le Tab des vivants ne montre pas les morts (effet de `hidePlayer`).
 
 ---
 

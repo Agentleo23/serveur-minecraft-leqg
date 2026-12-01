@@ -5,7 +5,7 @@
 ## 0. Vue d'ensemble
 
 Serveur Minecraft **Java 26.3**, logiciel **Paper 26.3** (builds 263 et 264 testés), **Java 25**.
-Un seul plugin maison : **LEQG** 2.2.1, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
+Un seul plugin maison : **LEQG** 2.4.0, édition **« LEQG — Survie »** (`plugin/`, Maven, package `fr.leqg`), plus
 des plugins tiers : **Simple Voice Chat** (`voicechat`, 2.6.27, API `de.maxhenkel.voicechat:voicechat-api:2.6.27`) et
 **GravesX** (tombes), et ce qu'installe le pack serveur (voir `docs/DEPLOIEMENT-MINESTRATOR.md`).
 Les joueurs installent seulement Fabric + le mod Simple Voice Chat (client) : le reste du jeu est vanilla.
@@ -18,12 +18,13 @@ début). Le plugin habille la partie et l'administre :
   pied de la liste des joueurs, accueil à la connexion, pourcentage de dormeurs pour passer la nuit ;
 - **chat** : chat écrit de proximité (`!` ou `/g` pour tout le monde), filtre d'insultes, `/mute`, mode écoute ;
 - **voice** : vocal de proximité (Simple Voice Chat), talkie-walkie, écoute admin et mute vocal ;
+- **minijeux** : un monde de mini-jeux à part (§ 7) ;
+- **loupgarou** : le Loup-Garou en temps réel, posé sur la survie (§ 7 bis) ;
 - **noyau** : administration (`/leqg`), diagnostic, sauvegarde robuste de l'état, mode sécurité, mises à jour des
   fichiers de configuration, au revoir en français à l'arrêt.
 
 L'ancienne édition, **« La Brume »** (survie à chunks, offrandes, chapitres, PNJ, quêtes : plugin 1.0.0), reste dans
-l'historique git (commit 7af751c et avant). Une phase suivante ajoutera un **monde de mini-jeux** sur le même serveur
-(voir §7) : rien de cela n'existe encore.
+l'historique git (commit 7af751c et avant).
 
 ## 1. Environnement de dev
 
@@ -245,7 +246,9 @@ Fichiers : `social/*.java`, `src/main/resources/chat.yml`, tests `src/test/java/
 6. **Transparence** (obligatoire) : à chaque connexion, 40 ticks après l'arrivée : « 🎙 Vocal de proximité actif (mod
    Simple Voice Chat). Pour la modération, le staff peut écouter le vocal et lire le chat. Le vocal n'est jamais
    enregistré ; le chat écrit reste dans le journal du serveur. » + lien guide, puis la ligne du chat de proximité.
-7. Messages d'arrivée et de départ (chat.yml) : « [+] Pseudo rejoint le QG. », « [✦] Première venue au QG pour
+7. **Loup-Garou** (2.4.0, § 7 bis) : `!`, `/g`, `/msg` fermés aux participants, chat des morts « [Au-delà] », `#`
+   pour la meute, écoute refusée à un participant (`CalqueJeu`).
+8. Messages d'arrivée et de départ (chat.yml) : « [+] Pseudo rejoint le QG. », « [✦] Première venue au QG pour
    Pseudo : bienvenue parmi nous ! », « [-] Pseudo quitte le QG. ».
 
 ## 6. Module VOICE (`fr.leqg.social.voice`) — Simple Voice Chat : radio, écoute admin, mute vocal
@@ -305,7 +308,9 @@ Fichiers : `social/voice/**`, `src/main/resources/voix.yml`, tests `src/test/jav
    admin `/radio donner`. Portée du vocal (Simple Voice Chat, `voicechat-server.properties` du pack) : 25 blocs,
    chuchotement 4 ; la radio, elle, n'a pas de limite (`radio.portee: 0`).
 5. **Détection du mod** : ~15 s après la connexion, message aimable + lien du guide si le joueur n'a pas le mod.
-6. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
+6. **Loup-Garou** (2.4.0, § 7 bis) : radios du jeu sur les canaux réservés 100 et 101, talkie normal et groupes
+   fermés aux participants, voix des morts annulée et relayée aux autres morts (`CalqueJeu`, `VoiceRouter`).
+7. `isAvailable()`, `currentSpeakers()`, `isVoiceConnected(Player)`, `isSpyVoiceEnabled()` publics. Admin
    `/leqg voix info|test`.
 
 ## 7. Module MINIJEUX et noyau « espace » (2.2.0 : la fondation et le Spleef ; 2.3.0 : le BedWars et le Build Battle)
@@ -536,6 +541,61 @@ Conception complète : `docs/dev/MINIJEUX.md` (résumé, plan de livraison) et `
 pas en passage, remis tout de suite sur `EspaceChangeEvent`), chat (`worldLabel` « Mini-jeux » ; la proximité est déjà
 par monde, `!` reste global), voice (`radioCapable` faux aux mini-jeux : ni émettre ni recevoir ; `/radio donner`
 refuse un joueur aux mini-jeux), menu admin (« Aller vers » / « Faire venir » refusés d'un espace à l'autre).
+
+## 7 bis. Module LOUPGAROU (`fr.leqg.loupgarou`, 2.4.0) — le Loup-Garou en temps réel dans la survie
+
+Conception de référence : `docs/dev/LOUP-GAROU.md` (les sections 0 bis et 0 ter font foi ; § 13.1 : ce qui est codé).
+Fichiers : `loupgarou/*.java`, `loupgarou/coeur/*.java` (logique pure, sans Bukkit, JUnit), `loupgarou.yml`, tests
+`src/test/java/fr/leqg/loupgarou/**`. Enregistré après `minijeux`. Bancs : LG1 à LG7 (`docs/dev/TESTING.md`).
+
+1. **Une couche sur la survie**, pas un espace : personne ne change de monde ni de mode de jeu, aucun bloc posé,
+   aucune recette, aucun progrès. Lieux dans `data.yml` (`modules.loupgarou` : maisons, entrées, mairie,
+   `squaremap-a-rendre`). La partie : `plugins/LEQG/loupgarou/partie.yml` (`PartieStore` : écriture atomique, `.bak`,
+   fichier illisible mis de côté, archive dans `historique/`), avec le **journal des choses à défaire** (équipe
+   d'origine, squaremap, tombes, objets donnés) rejoué à la fin, au démarrage et à la connexion.
+2. **Le temps du jeu = l'heure du monde de survie** (`Horloge` : compteur sur disque, rattrapage dans l'ordre, un
+   recul devient un saut en avant ; aucune résolution sautée). L'heure du monde est écrite dans `partie.yml` dès
+   qu'elle a bougé de 1 200 ticks ; au démarrage, si le monde a reculé (dernière sauvegarde après un plantage, ≤ 2
+   jours), on lui rend l'heure d'avant (`recalerHeure`).
+3. **Objets du jeu** (`ObjetsLG`) : PDC `leqg:lg_objet` + `leqg:lg_partie` + `Keys.markCustom`, incassables, sans
+   dégâts, non consommables ; ni jetés, ni rangés, ni perdus (`GardeLG`) ; réconciliés chaque seconde ; retirés
+   partout à la fin, à `/lg quitter` et à la connexion de qui n'est plus dans la partie. Les pouvoirs passent par les
+   objets, sur place (`JeuLG`) : aucune commande pour agir.
+4. **Cacher et protéger** (`Deguisements`, `GardeLG`, `Tombes`) : équipe `leqg_lg` (pseudos), modificateur
+   `leqg:loupgarou` sur la portée de la barre de repérage, « ● » de Tab retiré (`SurvieModule.crochetNomListe`),
+   squaremap (sans persistance), morts cachés aux vivants (`hidePlayer`), coups entre participants annulés, nuit non
+   sautée (`ClockTimeSkipEvent`), maisons protégées, zone limite, `/minijeux` refusé. Tombe décor : entités
+   d'affichage étiquetées `leqg_lg_tombe`.
+5. **Pont vers le chat et le vocal : `fr.leqg.social.CalqueJeu`**, posé par le module (`plugin.calqueJeu(...)`,
+   `CalqueLG`) et lu sur le thread principal par le chat et le vocal, qui le recopient dans leurs instantanés :
+   `statut(uuid)` = `AUCUN` / `VIVANT` / `MORT` (mort du jeu, ou parti en cours de partie), `radios(player)` = canal
+   d'émission et canaux écoutés des radios du jeu, `meute(uuid)` / `ecrireMeute(...)` = chat écrit des loups.
+   - **Vocal** (`VoiceModule.rebuildSnapshot`, `PlayerVoiceState.gameLocked/ghost`) : pour un participant, le
+     talkie normal est ignoré (ni émission ni écoute) ; ses radios du jeu sont des fréquences réservées
+     (`Frequencies.CANAL_VILLAGE` 100, le jour seulement ; `CANAL_MEUTE` 101, loups vivants) qu'aucune molette ne
+     règle (`isValid` 1–99, `isChannel` 1–101) et qui passent par le chemin radio habituel (effet, sons, ignorer si
+     proche). `VoiceRouter` : la voix d'un mort est **annulée** (`event.cancel()`) et relayée telle quelle, en son
+     statique sur le canal `leqg-lg-morts:<uuid>`, aux autres morts (toute distance) et à l'écoute admin ; un
+     participant n'est jamais destinataire de l'écoute. `JoinGroupEvent` / `CreateGroupEvent` annulés pour un
+     participant (annulables en SVC 2.6.27), et `SvcVoiceBackend.tick` sort d'un groupe un participant qui y était
+     déjà (`connection.setGroup(null)`), avec un message (`VoiceContext.GroupRefused`).
+   - **Chat** (`ChatSnapshot.PlayerSnap.jeu/meute`, `ProximityRouter.Kind.AU_DELA`) : `!`, `/g` refusés à un
+     participant ; `/msg` (et toute commande privée de `chat.yml`) refusée à un participant et vers lui (sélecteur
+     `@…` compris si un participant est en ligne) ; un mort écrit seulement aux autres morts (« ☠ [Au-delà] »,
+     console, écoute) ; un loup vivant qui commence son message par `#` écrit à la meute (événement annulé : rien
+     dans le journal avant la fin, où `finir` recopie ces lignes du récit). `EcouteCommand` refuse l'écoute à un
+     participant ; `AdminMenus` refuse la téléportation entre participants.
+6. **Robustesse** : au démarrage, une partie lancée est mise **en pause** (`marque pause = redemarrage`) ;
+   `/lg reprendre` (organisateur, admin, ou un participant si l'organisateur est absent) rattrape les étapes dans
+   l'ordre. `/lg pause` (`marque pause = manuelle`) : rien ne se joue ; `/lg reprendre` pose `reprise-aube` et
+   l'étape `REVEIL` suivante reprend la partie (nuit et vote oubliés, `jourZero` décalé : les jours de pause ne
+   comptent pas). En pause, `JeuLG.enCours()` vaut null (aucune action), l'horloge suit le monde, les objets sont
+   réconciliés, barre « ⏸ Partie en pause ». Absence d'un vivant (`absence-jours`, 1 jour Minecraft par défaut) :
+   il quitte le village (mort `ABANDON`, sans pouvoir).
+7. **Commandes** : `/maison [voir|retirer]`, `/entree`, `/mairie`, `/lg creer|rejoindre|quitter|lancer|annuler|
+   arreter|pause|reprendre|role|etat|maisons|regles|compo|menu|vote|choix|meute` (permissions `leqg.loupgarou.jouer` et
+   `leqg.loupgarou.organiser`, accordées à tous), `leqg lg etat|arreter|nettoyer` (admin) et une ligne dans
+   `leqg diag`.
 
 ## 8. Déploiement (ops)
 
