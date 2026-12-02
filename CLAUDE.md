@@ -211,6 +211,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** (midi) — **2.5.0 publiée** (pack `2b8ad60d…`) : module `discord` (désactivé par défaut), L1 contre-vérifiée
+  (attaques 55/55, maj-guide-250 42/42, B1-B12 et modération avec le module actif). **Bot** : branche locale `minecraft`
+  de `/home/user/bot-leqg` (worktree `/home/user/wt-bot`, b1fd9c5 + 90844af, 61 tests, banc 39/39) **en attente de
+  l'accord du propriétaire** pour être fusionnée dans `base-bot-roles-perso` (production auto en 5 min). Si le conteneur
+  est recyclé, cette branche est perdue : la sauver (bundle) avant. Puis essai final sur le vrai Discord, puis L2.
 - **02/12/2026** (soir) — **Contre-vérification sceptique de Discord L1** (plugin `leqg31/discord`, bot `minecraft`,
   rien poussé). Réparé : une seule IP qui envoie lentement bloquait le bot (4 connexions max par IP, lenteur = échec),
   console noyée par une attaque depuis beaucoup d'adresses (5 lignes / 10 min), rejeu possible après `leqg reload`
