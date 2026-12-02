@@ -469,6 +469,7 @@ une pause (`/lg pause`) : la partie reprend alors au lever du soleil suivant.
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
 | `/msg <pseudo> <message>` | Message privé (lu aussi par un admin en mode écoute, § 12) |
 | `/graves` | Tes tombes |
+| `/discord` | Ton compte Discord : `/discord lier` (un code à taper sur le Discord du QG), `/discord delier` (§ 12 bis) |
 
 ## 12. Le règlement et la transparence
 
@@ -479,6 +480,35 @@ Lis le [règlement](REGLEMENT.md) avant de jouer. Ce qui est écouté ou gardé,
 - Pour la modération, un admin peut **écouter le vocal et lire tout le chat**, même loin de toi (mode écoute,
   `/ecoute`), messages privés compris. Ce n'est pas caché : c'est écrit dans le règlement et rappelé à chaque
   connexion.
+
+## 12 bis. Lier ton compte Discord, et tes stats
+
+Sur le Discord du QG, le bot « le QG » peut te montrer **tes stats Minecraft** (`/stat`) et, le dimanche à 20 h, un
+bilan drôle de la semaine. Pour qu'il sache qui tu es, lie ton compte (une fois) :
+1. En jeu, tape **`/discord lier`** : tu reçois un code comme `K7M-Q2P` (clique dessus pour le copier). Il marche
+   10 minutes, une seule fois. **Ne le donne à personne**, même pas à un admin : avec lui, quelqu'un d'autre se
+   ferait passer pour toi.
+2. Sur le Discord du QG, tape **`/minecraft lier code:K7MQ2P`** (avec ou sans le tiret).
+3. En jeu, tu vois « ✔ Ton compte est lié à Discord : @ton_nom ». Si ce n'est pas ton nom Discord, clique sur
+   **« Ce n'est pas moi → délier »**.
+
+`/discord` seul te dit à quel compte tu es lié ; **`/discord delier`** (ou `/minecraft delier` sur Discord) délie.
+Un admin peut aussi lier ou délier ton compte lui-même : tu en es prévenu en jeu (tout de suite, ou à ta prochaine
+connexion) et par un message privé du bot.
+
+**Ce qui est visible** :
+- tes **stats générales** (temps de jeu, morts, blocs, distance, mobs tués, mini-jeux…) : par toi, et par tout le
+  monde sur le Discord (`/stat` avec ton nom), lié ou pas ; tes chiffres peuvent aussi apparaître dans le bilan du
+  dimanche (sous ton pseudo Minecraft si tu n'es pas lié) ;
+- **jamais ta position ni ton inventaire** dans les stats ;
+- pendant une partie de loup-garou, tes stats ne sont montrées qu'à toi (elles trahiraient ton rôle), et celles du
+  loup-garou ne bougent qu'à la fin de la partie ;
+- ce qui est compté au QG : le **nombre** de messages (jamais ce que tu écris), le nombre de messages radio et leur
+  durée (jamais ce que tu dis), tes parties de mini-jeux et de loup-garou… **Rien sur le vocal de proximité, et il
+  n'est jamais enregistré.** Personne ne voit ton écran.
+
+Les stats de la survie et celles des mini-jeux sont **séparées** : la neige cassée au Spleef ou la laine posée au BedWars ne compte pas dans tes blocs
+de survie.
 
 ## 13. Maintenance, avertissements, expulsions et bans
 

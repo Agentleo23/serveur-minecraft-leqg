@@ -597,6 +597,36 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.5.0 à la 2.5.1 (lier son compte Discord, et les stats)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée, rien de nouveau à régler.
+
+1. **Installe la 2.5.1 avec la façon simple** du haut de ce § 14 : serveur allumé, remplace `plugins/LEQG.jar` (et
+   `leqg-pack.txt`), `leqg diag` dit « Nouvelle version de LEQG posée (2.5.1) … », puis
+   `leqg redemarrer 15m mise à jour`.
+2. Au redémarrage, la console écrit `[LEQG] LEQG 2.5.1 prêt (édition Survie) — modules actifs : …, discord.` et
+   `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'avais **jamais touché** à `discord.yml` (lien Discord pas encore allumé), il est mis à jour tout seul
+     (copie de l'ancien dans `plugins/LEQG/anciens/`).
+   - Si tu l'avais **allumé** (`actif: true`, ton port), il est **gardé tel quel** : la console le signale par un
+     avertissement et le nouveau modèle t'attend dans `plugins/LEQG/modeles/discord.yml`. **Tu n'as rien à faire** :
+     les nouveaux réglages ont leur valeur par défaut (code de liaison valable 10 minutes, relevés des stats gardés
+     60 jours, mots censurés pas comptés).
+
+C'est tout. Ce qui change :
+- en jeu, **`/discord lier`** donne à chaque joueur un code à taper sur le Discord du QG (`/minecraft lier`) pour
+  lier son compte ; **`/discord delier`** le délie ; `/discord` seul dit où il en est ;
+- les **stats** sont comptées (même lien Discord éteint) : celles de Minecraft (morts, blocs, distance…) **en
+  séparant la survie des mini-jeux**, et celles du QG (messages, radio, parties de mini-jeux et de loup-garou… : le
+  nombre, jamais le contenu ; rien sur le vocal de proximité). Un relevé est pris chaque jour à 20 h pour les
+  chiffres « de la semaine » ;
+- côté admin : `leqg discord liens` (qui est lié à qui) et `leqg discord delier <pseudo>`. Les admins Discord
+  peuvent aussi lier ou délier un compte depuis Discord (le joueur est prévenu en jeu, et c'est noté dans le salon de
+  modération de l'équipe, jamais dans le salon public).
+
+La partie Discord (`/minecraft lier`, `/stat`) arrive avec la mise à jour du bot, que je fais de mon côté : tant que
+le bot n'est pas à jour, un code donné en jeu ne sert simplement à rien (il expire au bout de 10 minutes).
+
 ### Passer de la 2.4.1 à la 2.5.0 (le salon Discord des logs du serveur)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée. La 2.5.0 ajoute le lien avec le bot Discord « le QG » :

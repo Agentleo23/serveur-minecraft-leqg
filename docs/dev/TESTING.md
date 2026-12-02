@@ -1882,6 +1882,36 @@ postait une fausse alerte dans 🤖・Logs-bot → alerte à la 3e de suite.
 | Bot : `banc-minecraft.js tout` contre le plugin réparé | 39/39 |
 | Croisement des deux clients Node (référence et bot) sur 2 000 tirages | identiques octet pour octet |
 
+## Discord L2 : liaison des comptes et stats (2.5.1)
+
+Contrat : `docs/dev/DISCORD.md` § 14.8 à 14.11. Toujours hors Discord (faux bot).
+
+**Hors jeu (JUnit)** : `CodesLiaisonTest` (alphabet sans confusion, saisie tolérante, 10 min, usage unique, un
+nouveau code annule l'ancien, 5 essais par compte Discord et par heure, 30 en tout → fermé 1 h, déblocage),
+`LiensTest` (unicité des deux côtés, relecture, doublon à la lecture = le plus ancien gardé, fichier illisible mis de
+côté et `.bak` relu), `OperationsLiaisonTest` (lier, délier, admin-lier d'un joueur hors ligne, admin-délier, refus,
+nom Discord nettoyé, événements `lien`/`delien` avec `equipe: true`, avis au joueur), `OperationsDiscordTest` (ops
+L2 et `par`, liste `ops` dans `etat`, ops à venir sans échec), `IsolationTest` (survie / mini-jeux : passages,
+déconnexion, plantage avec stats plus anciennes ou plus récentes, deux séjours, stats non cumulées),
+`StatsVanillaTest` (fichier du jeu, les 86 statistiques et leurs identifiants figés dans
+`stats/cles-vanilla-26.3.txt`), `CompteursTest` (sommes, max, min, ensembles, fichiers, fichier abîmé, 8 fils),
+`InstantanesTest` (créneau de 20 h à Paris, heure d'été, purge, différence de la semaine, causes de mort),
+`ReglagesDiscordTest` (nouveaux réglages), `ConfigUpdatesTest` (discord.yml de la 2.5.0 remplacé s'il n'a pas été
+touché, gardé s'il a été allumé).
+
+**Sur un vrai serveur** (`faux-bot.js`, avec `MJTEST=MiniJeuxTest.jar` : `mjtest stat <joueur> <STATISTIC> <n>
+[sous-type]` ajoute à une stat de Minecraft) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| D7 | `etat.ops` ; `/discord lier` (code `K7M-Q2P`, « ne le donne à personne », 10 minutes) ; `lier` en minuscules : ok, message en jeu (« lié à @… », « Ce n'est pas moi → délier », « Ce que ça change ») ; code réutilisé refusé ; « déjà lié » en jeu ; 5 codes faux → `trop-d-essais` ; `liens` ; `delier` depuis Discord + message en jeu ; `admin-lier` sans `par.admin` refusé, joueur jamais venu refusé, joueur **hors ligne** lié, `compte-deja-lie` ; à sa connexion, « Pendant ton absence … un admin a lié ton compte » ; `leqg discord delier` (console) + message en jeu ; `leqg discord liens` ; événements `lien`, `delien`, `lien` (admin), `delien` (admin), `lien`, tous `equipe: true`, aucune commande dans le journal ; 30 codes faux → `bloque`, « liaisons fermées » en jeu, `leqg discord diag`, `debloquer` ; liens relus après un redémarrage |
+| D8 | survie et mini-jeux séparés : stats ajoutées en survie puis aux mini-jeux (`/minijeux`), retour (`/survie`), déconnexion aux mini-jeux (stats lues dans le fichier), retour à la connexion, `kill -9` en plein mini-jeu puis retour : la survie ne bouge jamais ; la photo du départ est sur le disque avant le plantage ; compteurs du QG (messages : le nombre seulement, sessions), fichiers des compteurs |
+| D9 | `stats` par compte Discord, uuid, pseudo ; jamais de position ; joueur hors ligne (fichier, `chiffresDe`) ; jamais venu ; pas lié ; période inconnue ; instantané du jour écrit une minute après le démarrage, que des nombres ; `semaine` (avec un instantané d'il y a 8 jours) ; `stats-tous {depuis}` (tous les joueurs, liens, différence, survie séparée) ; date mal écrite ; 40 requêtes d'affilée : TPS et dernier tick normaux, photo des stats d'un joueur en quelques ms |
+
+Résultats du 02/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 2.5.1) :
+
+RESULTATS_L2
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque

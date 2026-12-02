@@ -1,7 +1,8 @@
 # LEQG ↔ bot Discord « le QG » — conception
 
-État : **conception contre-examinée le 01/12/2026 (§ 13) ; L1 côté plugin codée en 2.5.0 (branche `leqg31/discord`) :
-le contrat exact (ops, événements, champs) est au § 14, qui fait foi pour le bot**. Écrite le 01/12/2026 après lecture de `serveur-minecraft-leqg`
+État : **conception contre-examinée le 01/12/2026 (§ 13) ; L1 côté plugin codée en 2.5.0, L2 (liaison, stats) en
+2.5.1 (branche `leqg32/discord-l2`) : le contrat exact (ops, événements, champs) est au § 14, qui fait foi pour le
+bot**. Écrite le 01/12/2026 après lecture de `serveur-minecraft-leqg`
 (branche `claude/peaceful-wright-kgx9pd`, plugin 2.4.0, chantiers 2.4.1 dans `wt-maj`, `wt-mod`, `wt-bw`) et de
 `bot-leqg` (branche `base-bot-roles-perso`, commit `bd7ce9c`). Destination prévue dans le dépôt : `docs/dev/DISCORD.md`.
 
@@ -1057,13 +1058,9 @@ transmis **tels quels** (y compris `@everyone`, `[texte](url)`, `_`) : l'échapp
 - Module allumé ou éteint par `leqg reload` : ni `demarrage` ni `arret` (vérifié D1-20) ; le marqueur d'arrêt propre
   est écrit quand il s'éteint.
 
-### 14.6 Pas encore fait (noté pour L2)
-- **Compteurs LEQG et instantanés (§ 5.2, § 5.4)** : pas en L1. Ils touchent une vingtaine de classes des modules
-  social, mini-jeux et loup-garou (et la règle d'or des mini-jeux) : ce n'est ni isolé ni petit, donc pour la 2.5.1
-  avec `stats`, avec ses propres bancs. Conséquence : l'historique des compteurs commencera en 2.5.1 (les stats
-  vanilla de Minecraft, elles, existent déjà depuis le début).
-- Isolation survie/mini-jeux des stats vanilla (§ 5.1) : idem, L2.
-- Événement `diag` au démarrage : facultatif, pas fait.
+### 14.6 Pas fait en L1 (fait en L2, § 14.8 à 14.11)
+- Compteurs LEQG, instantanés, isolation survie/mini-jeux : faits en 2.5.1 (L2).
+- Événement `diag` au démarrage : facultatif, toujours pas fait.
 
 ### 14.7 Client de référence et vecteurs
 `tools/dev/discord/client.js` (Node, sans dépendance) est l'implémentation de référence du client, à reprendre dans
@@ -1071,3 +1068,120 @@ le bot (`src/features/minecraft/api.js`). `tools/dev/discord/vecteurs-discord-v1
 pour le bot ; elle est identique à `plugin/src/test/resources/vecteurs-discord-v1.json` (JUnit `EnveloppeTest`,
 `node --test tools/dev/discord/client.test.js`, test Python `test_discord_vecteurs`). `node tools/dev/discord/vecteurs.js`
 les refabrique (identiques octet pour octet).
+
+---
+
+### 14.8 L2 (2.5.1) : les nouvelles ops
+
+Toutes compatibles avec la L1 (même enveloppe, mêmes vecteurs communs, mêmes refus) : un bot L1 continue de marcher.
+`etat` a un champ de plus, **`ops`** : la liste des ops que ce plugin sert (`["etat", "evenements", "liens", "lier",
+"delier", "admin-lier", "admin-delier", "stats", "stats-tous"]`) ; un bot plus récent s'en sert pour savoir ce qu'il
+peut demander. `inventaire` et `fiche` (L4) répondent toujours `{"erreur":"inconnue"}` sans compter comme un échec.
+
+Le champ `par` de la requête (`{discord, nom, admin}`) est lu par les ops de liaison : il n'accorde aucun droit en
+soi (le plugin ne voit pas les rôles Discord) ; c'est au bot de n'envoyer `admin: true` que pour un administrateur
+Discord. Les ops qui touchent Bukkit passent par le thread principal avec **2 s au plus** (sinon
+`{"erreur":"occupe"}`, serveur figé) ; les fichiers sont lus hors du thread principal.
+
+Erreurs communes : `forme` (argument manquant ou mal formé), `occupe`, `securite` (mode sécurité : `lier`, `delier`,
+`admin-*` refusés), `interne`. Les identifiants Discord sont des nombres de 15 à 22 chiffres en **texte**.
+
+| op | args | Réponse (succès) | Erreurs |
+|---|---|---|---|
+| `liens` | — | `{"liens": [{uuid, pseudo, discord, nomDiscord, depuis, par?}], "maj": ms}` (le plugin fait foi : le bot remplace sa copie) | — |
+| `lier` | `{code, discord, nom}` (`nom` = `user.username`) | `{"ok": true, uuid, pseudo, discord, nomDiscord, depuis}` | `code` (inconnu, expiré, déjà utilisé, mal écrit : une seule réponse), `trop-d-essais` (+`reessayerA` ms : 5 codes faux pour ce compte Discord dans l'heure), `bloque` (+`reessayerA` : 30 codes faux en tout dans l'heure, liaisons fermées 1 h), `deja-lie` (+`pseudo` : ce compte Discord est déjà lié à un autre compte Minecraft), `deja-lie-a-ce-compte` (+`pseudo`), `compte-deja-lie` (le compte Minecraft est lié à un autre compte Discord) |
+| `delier` | `{discord}` (le joueur lui-même, depuis Discord) | `{"ok": true, …le lien retiré}` | `pas-lie` |
+| `admin-lier` | `{discord, nom, joueur}` (`joueur` = pseudo ou uuid d'un joueur **déjà venu**, en ligne ou non) + `par.admin: true` | `{"ok": true, …, "par": "<par.nom> (Discord)"}` | `admin` (sans `par.admin`), `joueur-inconnu`, `deja-lie` (+`pseudo`), `deja-lie-a-ce-compte`, `compte-deja-lie` (+`discord`, `nomDiscord` : à délier d'abord) |
+| `admin-delier` | `{discord}` ou `{joueur}` + `par.admin: true` | `{"ok": true, …le lien retiré}` | `admin`, `pas-lie` |
+| `stats` | `{uuid}` ou `{pseudo}` ou `{discord}` (lié), `periode?`: `"toujours"` (défaut) ou `"semaine"` | § 14.10 | `inconnu` (jamais venu), `pas-lie` (`discord` non lié), `loupgarou` (participant d'une partie en cours : refusé à tous sauf à lui-même, d'après `par.discord`), `stats-indisponibles` (mode sécurité) |
+| `stats-tous` | `{depuis?: "AAAA-MM-JJ"}` | § 14.10 | `forme` (date), `occupe` (plus de 6 s), `stats-indisponibles` |
+
+**Ce que voit le joueur en jeu** (tout de suite s'il est connecté, sinon à sa prochaine connexion, 3 s après les
+messages d'accueil, précédé de « Pendant ton absence (JJ/MM/AAAA) : ») :
+- `lier` : « ✔ Ton compte est lié à Discord : @nom (nom d'utilisateur Discord). » + « Ce n'est pas toi ?
+  [Ce n'est pas moi → délier] » (clic = `/discord delier`) + « Ce que ça change » (§ 8, adapté à ce qui existe) ;
+- `admin-lier` : « 🔗 Un admin (nom (Discord)) a lié ton compte au compte Discord @nom. » + les mêmes lignes ;
+- `delier` : « 🔗 Ton compte n'est plus lié à Discord (@nom) : tu l'as délié depuis Discord. » ;
+- `admin-delier` et `leqg discord delier` : « 🔗 Un admin (nom) a délié ton compte de Discord (@nom). ».
+Les noms venus de Discord sont insérés sans interprétation (`Placeholder.unparsed`) ; à l'enregistrement, les
+caractères de contrôle et d'orientation sont retirés et le nom coupé à 40 caractères.
+
+**Le MP du bot** (§ 11 bis, point 8) au joueur lié ou délié par un admin est le travail du bot.
+
+### 14.9 L2 : événements `lien` et `delien` (salon de l'équipe SEULEMENT)
+
+| type | donnees |
+|---|---|
+| `lien` | `uuid`, `joueur` (pseudo), `discord`, `nomDiscord`, `admin` (true si fait par un admin), `par` (si admin : « nom (Discord) »), **`equipe: true`** |
+| `delien` | `uuid`, `joueur`, `discord`, `nomDiscord`, `origine` (`jeu` : `/discord delier` ; `discord` : op `delier` ; `admin` : op `admin-delier` ou `leqg discord delier`), `par` (si admin : « nom (Discord) », « Pseudo (jeu) » ou « console »), **`equipe: true`** |
+
+**Règle pour le bot : tout événement qui porte `equipe: true` va dans 🔨・Modération, jamais dans 📡 (salon public).**
+Le bot L1 ignore déjà les types inconnus sans bruit (`textes.js`, `envoisPourEvenement` : `default`) : la 2.5.1 ne
+fait donc rien fuiter dans le salon public avec un bot pas encore à jour. **Aucune commande n'est journalisée** :
+ni `/discord …`, ni `leqg discord …` ; seuls le geste et son auteur (pour une action d'admin) sont notés.
+
+### 14.10 L2 : `stats` et `stats-tous`
+
+Clés des stats de Minecraft : celles du fichier du jeu, mises à plat **`catégorie/clé`** sans `minecraft:` :
+`custom/deaths`, `custom/play_time` (en ticks), `custom/walk_one_cm`, `mined/diamond_ore`, `used/cobblestone`,
+`broken/…`, `crafted/…`, `picked_up/…`, `dropped/…`, `killed/zombie`, `killed_by/creeper`. Valeurs non nulles
+seulement. Les 78 stats sans sous-type ont leur identifiant de Minecraft (`custom/open_chest` = `CHEST_OPENED`,
+`custom/drop` = `DROP_COUNT`, `custom/play_time` = `PLAY_ONE_MINUTE`… : la table est figée par un test JUnit,
+`cles-vanilla-26.3.txt`).
+
+Compteurs du QG (`leqg`), en nombres (secondes pour les durées) :
+`sessions`, `plus-longue-session` (s, plus grande), `chat.messages` (proximité), `chat.global`, `chat.prives`,
+`chat.censures` (seulement si `stats.compter-insultes: true`), `radio.transmissions`, `radio.secondes`,
+`radio.frequence.<n>` (hors loup-garou), `survie.morts.<cause>` (`chute`, `lave`, `feu`, `noyade`, `vide`, `faim`,
+`explosion`, `joueur`, ou la créature : `creeper`, `zombie`…), `survie.temps-nether`, `survie.temps-end`,
+`survie.temps-nuit-reelle` (entre 0 h et 6 h à Paris), `survie.immobile`, `survie.biomes` (nombre de biomes
+différents), `survie.distance-max-spawn`, `survie.y-max` (plus grandes), `survie.y-min` (plus petite),
+`mj.<jeu>.parties|victoires|eliminations|elimine|abandons` (`spleef`, `bedwars`, `buildbattle` ; jamais `essai`),
+`bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
+`lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
+partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1.
+
+`stats` répond :
+```json
+{ "uuid": "…", "pseudo": "Adou", "enLigne": true, "premiereVenue": ms, "derniereVenue": ms,
+  "chiffresDe": ms,                      // en ligne : maintenant ; hors ligne : date du fichier de Minecraft
+  "discord": "…", "nomDiscord": "…",     // si lié
+  "survie": {"custom/deaths": 4, …}, "minijeux": {…}, "leqg": {…},
+  "derniereMort": {"cause": "chute", "t": ms},   // jamais la position (réservée à la fiche des admins, L4)
+  "periode": "toujours|semaine",
+  "semaine": { "depuis": {"date": "2026-11-29", "t": ms} | null, "complet": false?, "survie": {…}, "minijeux": {…}, "leqg": {…} } }
+```
+`semaine` = différence avec l'instantané d'il y a 7 jours (le plus proche avant) ; `depuis: null` et `complet: false`
+s'il n'y en a pas encore (différence depuis le début). Les compteurs « plus grande / plus petite valeur » n'ont pas de
+différence : ils sont omis de `semaine.leqg`.
+
+`stats-tous {depuis}` répond `{ "t": ms, "depuis": {"date", "t"} | null, "joueurs": [ {uuid, pseudo, discord?,
+survie, minijeux, leqg, difference?: {survie, minijeux, leqg}} ] }` : tous les joueurs connus (fichier de stats de
+Minecraft ou compteurs), liés ou non. Pour le bilan du dimanche : `depuis` = le dimanche précédent ; l'instantané de
+cette date (ou le plus proche avant) sert de base. Les joueurs en ligne sont photographiés un par tick (quelques
+millisecondes chacun), le reste est lu hors du thread principal : ~150 ms en tout sur le banc.
+
+### 14.11 L2 : la survie séparée des mini-jeux, telle que codée (≠ conception § 5.1)
+
+Le coffre de survie (`core.espace.Capture`, étape 12) **remet déjà les 78 stats sans sous-type** (`custom/…` : morts,
+sauts, distances, temps de jeu) à leur valeur du départ quand le joueur revient en survie. Donc :
+- `custom/…` : après un retour, Minecraft n'a que la survie ; pendant un séjour, la survie est la photo du départ.
+  Ce qui a été fait aux mini-jeux est relevé **juste avant** la remise (`StatsService.avantRemise`, appelé par
+  `Passage.finir` et le retour à la connexion d'`EspaceService`) et va dans `minijeux` ;
+- stats à sous-type (`mined/…`, `used/…`, `killed/…`…) : pas remises ; survie = Minecraft − ce qui a été fait aux
+  mini-jeux.
+Relevés : au départ (`EspaceChangeEvent` DEPART), à la déconnexion aux mini-jeux (la tranche est close : un joueur
+parti pour la semaine ne fausse pas le bilan), avant la remise au retour (y compris à la connexion après un
+plantage), puis au retour. Une différence négative (plantage : Minecraft relit des stats plus anciennes) compte 0 :
+on perd au pire des stats de mini-jeux, jamais de la survie. Fichiers : `plugins/LEQG/stats/isolation/<uuid>.json`,
+écrits dans l'ordre par un fil à part. Avant la 2.5.1, les blocs et objets des mini-jeux sont restés mêlés à la
+survie (impossible à démêler après coup). Les vraies morts n'arrivent jamais aux mini-jeux (une mort y est une
+élimination) : `custom/deaths` aux mini-jeux vient surtout des bancs.
+
+Fichier des stats de Minecraft : `world/players/stats/<uuid>.json` ; **Paper 26.3 donne `world/dimensions/…` comme
+dossier de la surface** : le plugin remonte jusqu'au dossier qui contient `players/` (vérifié D9-4).
+
+Compteurs : écrits chaque minute et à chaque déconnexion (`plugins/LEQG/stats/compteurs/<uuid>.json`) ; un
+plantage perd au plus la dernière minute. Instantanés : `stats/instantanes/AAAA-MM-JJ.json.gz`, à 20 h (Paris) ou à
+la première minute après si le serveur était éteint (`t` = l'heure réelle), gardés `stats.instantanes-jours`.
+

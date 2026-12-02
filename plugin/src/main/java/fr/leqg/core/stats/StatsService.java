@@ -643,6 +643,13 @@ public final class StatsService implements Listener {
                     if (nom == null) {
                         nom = compteurs.pseudoDe(id);
                     }
+                    if (nom == null) {
+                        try {
+                            nom = Bukkit.getOfflinePlayer(id).getName(); // cache des joueurs, sans requête vers Mojang
+                        } catch (Throwable ex) {
+                            nom = null;
+                        }
+                    }
                     b.addProperty("pseudo", nom == null ? "" : nom);
                     b.remove("textes");
                     joueurs.add(id.toString(), b);

@@ -211,6 +211,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** (soir, plus tard) — **Discord L2 côté plugin, 2.5.1** sur la branche locale `leqg32/discord-l2`
+  (/home/user/wt-dc2, **rien de publié, rien poussé**) : liaison des comptes (`/discord lier|delier` en jeu, code à
+  usage unique ; ops `lier`, `delier`, `admin-lier`, `admin-delier`, `liens` ; événements `lien`/`delien` marqués
+  `equipe: true` pour le salon de l'équipe seulement ; avis au joueur en jeu, à la connexion s'il était absent) et stats
+  (`fr.leqg.core.stats` : compteurs du QG, survie séparée des mini-jeux, instantanés à 20 h ; ops `stats`,
+  `stats-tous`). Contrat pour le bot : `docs/dev/DISCORD.md` § 14.8-14.11. **Découverte** : le coffre de survie remet
+  déjà les stats sans sous-type (morts, sauts…) au retour des mini-jeux ; seules les stats à sous-type (blocs, objets,
+  créatures) sont à retirer. Paper 26.3 : le fichier des stats est dans `world/players/stats` (le dossier « monde »
+  de Bukkit est `world/dimensions/…`). **Reste** : contre-vérification, le bot (L2 : `/minecraft`, `/stat`), publier
+  avec l'accord du propriétaire.
 - **02/12/2026** — Accord du propriétaire : **bot Minecraft L1 poussé** sur `base-bot-roles-perso` (90844af, 61 tests OK).
   Reste : le propriétaire installe la 2.5.0, réserve le 3e port, remplit le `.env` (MC_*) ; essai final ensemble, puis L2.
 - **02/12/2026** (midi) — **2.5.0 publiée** (pack `2b8ad60d…`) : module `discord` (désactivé par défaut), L1 contre-vérifiée

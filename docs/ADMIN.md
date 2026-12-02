@@ -244,7 +244,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
 | `leqg lg [etat\|arreter\|nettoyer]` | Le Loup-Garou (§ 10) : où en est la partie (avec les rôles, sauf si tu joues), l'arrêter, retirer les objets du jeu oubliés et les tombes de décor d'une partie finie. |
 | `leqg coffre <joueur> [liste\|voir <session> [ender]\|rendre <session>\|liberer]` | Les coffres de survie d'un joueur (§ 9) : la liste, une copie en lecture seule, rendre un coffre choisi, sortir de quarantaine. Marche aussi en mode sécurité. |
-| `leqg discord [diag\|secret [nouveau]\|debloquer]` | Le lien avec le bot Discord (§ 11) : est-il allumé, le bot passe-t-il, requêtes refusées ; où est le mot de passe du bot (jamais affiché en entier) ; en fabriquer un nouveau ; lever le blocage d'une adresse. |
+| `leqg discord [diag\|secret [nouveau]\|debloquer\|liens\|delier <pseudo>]` | Le lien avec le bot Discord (§ 11) : est-il allumé, le bot passe-t-il, requêtes refusées, comptes liés et stats ; où est le mot de passe du bot (jamais affiché en entier) ; en fabriquer un nouveau ; lever le blocage d'une adresse (et des liaisons après trop de codes faux) ; qui est lié à qui ; délier un joueur (il est prévenu en jeu). |
 | `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, sons de la radio (« Sons de la radio : « clic » (60 ms) au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une voix normale) »). `test` te joue les sons du talkie-walkie (en jeu) : ton clic d'appui et le son de début, puis, une seconde après, le son de fin et ton clic de fin — ce qu'entendent ceux qui t'écoutent. |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
@@ -1113,7 +1113,7 @@ zone (`zone.rayon-par-defaut: 500`), les heures du jour de jeu (cloche à 6 000,
 compositions des modes simple, normal et max. Les choix du propriétaire : à 6 joueurs, 1 loup, Voyante, Salvateur,
 Sorcière, Chasseur et Villageois ; à 7, 2 loups, Voyante, Sorcière, Chasseur et 2 Villageois. `leqg reload` le relit.
 
-## 11. Le lien avec Discord (depuis la 2.5.0)
+## 11. Le lien avec Discord (depuis la 2.5.0 ; comptes liés et stats depuis la 2.5.1)
 
 ### Ce que c'est
 Le bot Discord du QG (« le QG ») peut poster dans un salon du Discord (catégorie 📼 Journal, visible par tous en
@@ -1135,6 +1135,8 @@ Minestrator](DEPLOIEMENT-MINESTRATOR.md), § 14, « Passer de la 2.4.1 à la 2.5
 - `api.adresses-autorisees` : facultatif, l'IP du VPS du bot (`["203.0.113.10"]`) ; vide = toutes. Ne la remplis
   que si `leqg discord diag` montre bien cette IP comme « IP vue ».
 - `carte.lien` : facultatif, l'adresse publique de la carte (`http://IP:PORT`), donnée au bot pour ses liens.
+- `liaison.duree-code` (2.5.1) : durée d'un code de liaison (`10m`) ; `stats.compter-insultes` (2.5.1) : `false` ;
+  `stats.instantanes-jours` (2.5.1) : `60`.
 
 `leqg reload` relit le fichier : si tu as allumé ou éteint le lien, ou changé le port, il ferme et rouvre l'API (la
 console le dit : « API ouverte sur le port … », « Port changé (… → …) : API rouverte … »). Si le port ne s'ouvre pas
@@ -1162,8 +1164,53 @@ vérifier que le bot a le bon). Copie toute la ligne du fichier dans le `.env` d
 - `Au démarrage : arrêt brutal constaté (dernière activité à …)` : le serveur s'était arrêté sans passer par un arrêt
   normal (plantage, ou arrêt forcé) ; le bot l'a dit dans le salon.
 
+### Lier les comptes Discord et Minecraft (depuis la 2.5.1)
+- **Le joueur lui-même** : en jeu, `/discord lier` lui donne un code de 6 caractères (cliquable pour le copier),
+  valable 10 minutes et une seule fois ; il le tape sur le Discord du QG (`/minecraft lier code:…`). En jeu, il voit
+  aussitôt « ✔ Ton compte est lié à Discord : @son_nom », un lien « Ce n'est pas moi → délier » et ce que la liaison
+  change. `/discord delier` (en jeu) ou `/minecraft delier` (sur Discord) délie. `/discord` seul dit où il en est
+  (et donne le lien d'invitation de `config.yml`, `discord:`).
+- Un compte Discord ↔ un seul compte Minecraft, et inversement. Un nouveau code annule le précédent.
+- Sécurité : 5 codes faux par compte Discord et par heure ; **30 codes faux en tout dans l'heure ferment les
+  liaisons pendant 1 h** (`leqg discord diag` le dit ; `leqg discord debloquer` les rouvre). Le seul vrai risque est
+  qu'un joueur donne son code : le message lui dit de ne le donner à personne, même pas à un admin.
+- **Les administrateurs Discord** peuvent lier ou délier un compte eux-mêmes, sans code, même pour un joueur hors
+  ligne (s'il est déjà venu sur le serveur) : le joueur reçoit un message privé du bot, et un message en jeu (tout de
+  suite, ou à sa prochaine connexion : « Pendant ton absence (date) : un admin (nom) a lié ton compte … »).
+- `leqg discord liens` : qui est lié à qui (pseudo ↔ @nom Discord, depuis quand, par qui). `leqg discord delier
+  <pseudo>` : délie (le joueur est prévenu en jeu).
+- Chaque liaison ou déliaison est envoyée au bot comme événement « équipe » : il la met dans le salon de modération
+  de l'équipe, **jamais** dans le salon public des logs. Aucune commande n'est écrite pour autant (ni `/discord`, ni
+  `leqg discord`).
+- `discord.yml`, `liaison.duree-code` : la durée d'un code (2 à 60 minutes, `10m` par défaut).
+
+### Les stats (depuis la 2.5.1)
+Elles tournent **même lien Discord éteint** (pour avoir de l'historique), et ne démarrent pas en mode sécurité.
+- **Celles de Minecraft** (morts, blocs cassés et posés, distances, créatures tuées, temps de jeu…), **la survie
+  séparée des mini-jeux** : ce qui est fait aux mini-jeux ne compte pas dans la survie (relevés à chaque passage
+  survie ↔ mini-jeux, à la déconnexion aux mini-jeux, et même après un plantage). Elles sont comptées depuis la 2.5.1 :
+  ce qui avait été fait aux mini-jeux avant (blocs, objets) reste mêlé à la survie.
+- **Celles du QG** : messages écrits (le nombre, jamais le contenu), messages privés (le nombre), messages radio et
+  leur durée, parties, victoires, éliminations et abandons de mini-jeux (jamais les parties d'essai), lits cassés au
+  BedWars, parties et rôles de loup-garou (comptés **à la fin** de la partie seulement), sessions, causes de mort en
+  survie, temps au Nether et dans l'End, plus profond et plus haut, biomes visités, temps de jeu entre minuit et 6 h,
+  temps immobile. **Rien sur le vocal de proximité.** Les mots censurés ne sont comptés que si tu mets
+  `stats.compter-insultes: true` dans `discord.yml` (préviens alors les joueurs).
+- Un **relevé par jour à 20 h** (heure de Paris) dans `plugins/LEQG/stats/instantanes/` (des nombres seulement), gardé
+  `stats.instantanes-jours` jours (60 par défaut) : il sert aux chiffres « de la semaine » du bilan du dimanche.
+- Sur Discord, `/stat` : ses stats, ou celles d'un autre (stats générales, visibles par tous) ; **jamais de
+  position ni d'inventaire**. Pendant une partie de loup-garou, les stats d'un participant ne sont données qu'à
+  lui-même.
+- Rien ne coûte au jeu : les fichiers sont lus et écrits hors du fil principal ; lire les stats d'un joueur
+  connecté prend quelques millisecondes (`leqg discord diag` : « dernière photo des stats en … ms »).
+- Fichiers : `plugins/LEQG/stats/compteurs/<uuid>.json` (compteurs du QG), `stats/isolation/<uuid>.json` (relevés
+  survie / mini-jeux), `stats/instantanes/AAAA-MM-JJ.json.gz`. Un fichier abîmé est mis de côté (`.illisible`) avec
+  un avertissement, les autres continuent.
+
 ### Les fichiers
-Dans `plugins/LEQG/discord/` (écrits par le plugin, à ne pas modifier) : `secret.txt`, `evenements.jsonl` (le journal
+Dans `plugins/LEQG/discord/` (écrits par le plugin, à ne pas modifier) : `liens.yml` (comptes liés ; l'ancienne
+version en `liens.yml.bak` ; un fichier illisible est mis de côté en `liens-illisible-<date>.yml` et la copie
+`.bak` relue), `avis.json` (messages qui attendent un joueur hors ligne), `secret.txt`, `evenements.jsonl` (le journal
 des événements, une ligne par événement), `journal.txt` (son identifiant), `etat.yml` (la dernière version vue, pour
 annoncer les mises à jour), `battement` (réécrit toutes les 30 s) et `arret-propre` (écrit à l'arrêt) : c'est avec
 eux que LEQG voit, au démarrage, si le serveur avait planté. Une sauvegarde SmartBackup restaurée remet le journal en
