@@ -211,6 +211,8 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** — Accord du propriétaire : **bot Minecraft L1 poussé** sur `base-bot-roles-perso` (90844af, 61 tests OK).
+  Reste : le propriétaire installe la 2.5.0, réserve le 3e port, remplit le `.env` (MC_*) ; essai final ensemble, puis L2.
 - **02/12/2026** (midi) — **2.5.0 publiée** (pack `2b8ad60d…`) : module `discord` (désactivé par défaut), L1 contre-vérifiée
   (attaques 55/55, maj-guide-250 42/42, B1-B12 et modération avec le module actif). **Bot** : branche locale `minecraft`
   de `/home/user/bot-leqg` (worktree `/home/user/wt-bot`, b1fd9c5 + 90844af, 61 tests, banc 39/39) **en attente de
