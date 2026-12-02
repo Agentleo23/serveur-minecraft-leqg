@@ -3,7 +3,8 @@
 Ce fichier s'adresse à **la discussion Claude qui contrôle l'ordinateur (Mac) du propriétaire**. Le travail est
 partagé en deux :
 
-- **Toi** (contrôle de l'ordinateur) : tout ce qui se fait **à l'écran**, c'est-à-dire le panneau web Minestrator,
+- **Toi** (contrôle de l'ordinateur) : tout ce qui se fait **à l'écran** : le panneau web Minestrator, le Manager
+  Infomaniak (VPS), le Terminal du Mac (clé SSH, connexion au VPS),
   le VPS du bot (Terminal) et Discord. **Tu ne modifies pas de code** et tu ne pousses rien sur GitHub.
 - **L'autre discussion** (dans le cloud, sans écran) : tout le **code** (plugin LEQG, bot Discord), les tests et les
   publications. Si quelque chose ne marche pas à cause du code, **arrête-toi** et donne ton rapport (dernière section)
@@ -74,10 +75,37 @@ chaque étape qui coupe le serveur.
 5. Tape `leqg discord secret` : la console montre le chemin du fichier et les 4 premiers caractères. Note ces 4
    caractères.
 
-## Étape 4 : régler le bot sur le VPS
+## Étape 4 : connecter le Mac au VPS (clé SSH)
 
-1. Demande au propriétaire comment il se connecte à son VPS (souvent dans Terminal : `ssh <utilisateur>@<adresse>`).
-   Laisse-le taper lui-même tout mot de passe.
+Le Mac n'est **pas encore** connecté au VPS. Le VPS est chez **Infomaniak**, et le propriétaire est déjà connecté à
+son compte Infomaniak dans le navigateur.
+
+1. Dans le Terminal du Mac, regarde si une clé existe déjà : `ls ~/.ssh/id_ed25519.pub`. Si le fichier n'existe pas,
+   crée une clé avec `ssh-keygen -t ed25519 -C "mac-leqg" -f ~/.ssh/id_ed25519`. Le propriétaire choisit s'il met une
+   phrase de passe ; Entrée = sans phrase de passe.
+2. La **clé privée** (`~/.ssh/id_ed25519`, sans `.pub`) ne quitte **jamais** le Mac : ne l'affiche pas, ne la copie
+   nulle part. Seule la **clé publique** (`cat ~/.ssh/id_ed25519.pub`, une ligne qui commence par `ssh-ed25519`) se
+   copie.
+3. Dans le **Manager Infomaniak**, ouvre le VPS du bot et note :
+   - son **adresse IP** ;
+   - le **nom d'utilisateur** SSH (souvent `ubuntu` ou `debian` sur les VPS Infomaniak).
+
+   Puis ajoute la clé publique, de l'une de ces deux façons :
+   - **si le Manager propose de gérer les clés SSH** du VPS, colle la clé publique là. Si le Manager impose une
+     réinstallation pour ajouter une clé, **refuse** : ça effacerait le bot ;
+   - **sinon**, ouvre la **console web** du VPS dans le Manager (le propriétaire se connecte si on le lui demande), puis
+     ajoute la clé à la fin du fichier `~/.ssh/authorized_keys` de cet utilisateur. Par exemple :
+     `mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo '<clé publique>' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`.
+     Utilise `>>` (ajouter) et **jamais** `>` (remplacer), pour ne pas effacer d'autres clés.
+4. Sur le Mac, teste la connexion : `ssh <utilisateur>@<IP du VPS>` (réponds `yes` à la première question).
+5. **Ne change rien d'autre sur le VPS** : pas le pare-feu, pas `sshd_config`, pas les mots de passe, pas les mises à
+   jour du système.
+6. Si aucune des deux façons ne marche, arrête-toi et explique au propriétaire ce que montre le Manager. Il peut aussi
+   faire l'étape 5 depuis la console web du Manager, sans clé.
+
+## Étape 5 : régler le bot sur le VPS
+
+1. Connecte-toi : `ssh <utilisateur>@<IP du VPS>`.
 2. Trouve le dossier du bot : souvent `~/bot-leqg` ; sinon, `pm2 info bot-leqg` donne le dossier.
 3. Vérifie que le bot a bien reçu la mise à jour : `git log --oneline -1` doit montrer **`90844af`** (ou un commit
    plus récent) et `ls src/features/minecraft` doit lister `api.js`.
@@ -99,7 +127,7 @@ chaque étape qui coupe le serveur.
    - `[minecraft] surveillance du serveur … toutes les 10 s` ;
    - puis `[minecraft] premier contact …`.
 
-## Étape 5 : vérifier
+## Étape 6 : vérifier
 
 1. Dans la console Minestrator, tape `leqg discord diag` : la réponse doit contenir `✔ Dernière requête du bot il y a
    … s`. Note l'« IP vue » qui y est affichée et donne-la au propriétaire. Ne l'écris dans aucun fichier.
@@ -124,6 +152,7 @@ RAPPORT ORDINATEUR — lien Discord
 - 3e port réservé : oui/non (numéro : …)
 - discord.yml : actif true / port … ; « API ouverte » : oui/non
 - 4 premiers caractères du secret : … (identiques dans .env : oui/non)
+- Clé SSH : créée/déjà là ; ajoutée par : Manager / console web ; connexion ssh depuis le Mac : oui/non
 - Bot à jour (commit) : … ; logs « premier contact » : oui/non
 - leqg discord diag : « Dernière requête du bot » oui/non ; IP vue = celle du VPS ? oui/non/je ne sais pas
 - Salon 📡・serveur-minecraft dans 📼 Journal : oui/non ; message épinglé : oui/non
