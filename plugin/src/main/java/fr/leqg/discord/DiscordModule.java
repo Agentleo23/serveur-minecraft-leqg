@@ -263,8 +263,10 @@ public final class DiscordModule implements Module {
         }
         JournalEvenements j = journal;
         OperationsDiscord ops = new OperationsDiscord(() -> etatPublie, j, d -> dernierDepuis = d);
-        ApiDiscord a = new ApiDiscord(reglages.port(), cles, reglages.adresses(), ops, antiForceBrute, debut,
-                System::currentTimeMillis, l -> plugin.getLogger().warning(l));
+        // les nonces déjà vus sont perdus quand l'API est rouverte (port changé par leqg reload) : on refuse alors
+        // toute requête datée d'avant la réouverture, pour qu'aucune ne puisse être rejouée
+        ApiDiscord a = new ApiDiscord(reglages.port(), cles, reglages.adresses(), ops, antiForceBrute,
+                Math.max(debut, System.currentTimeMillis()), System::currentTimeMillis, l -> plugin.getLogger().warning(l));
         try {
             a.ouvrir();
             api = a;
@@ -569,9 +571,14 @@ public final class DiscordModule implements Module {
                     d.info(l);
                 }
             }
-            for (Map.Entry<String, Long> b : a.antiForceBrute().bloquees(maintenant)) {
+            List<Map.Entry<String, Long>> bloquees = a.antiForceBrute().bloquees(maintenant);
+            for (Map.Entry<String, Long> b : bloquees.subList(0, Math.min(10, bloquees.size()))) {
                 d.warn("Adresse " + b.getKey() + " ignorée jusqu'à " + heure(b.getValue()) + " (trop d'échecs ;"
                         + " leqg discord debloquer)");
+            }
+            if (bloquees.size() > 10) {
+                d.warn("… et " + TextUtil.count(bloquees.size() - 10, "autre adresse ignorée", "autres adresses ignorées")
+                        + " (leqg discord debloquer)");
             }
         }
         JournalEvenements j = journal;

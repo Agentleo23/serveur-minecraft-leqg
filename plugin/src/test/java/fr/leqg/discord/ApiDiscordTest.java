@@ -198,6 +198,61 @@ class ApiDiscordTest {
     }
 
     @Test
+    void uneAdresseNePrendPasToutesLesPlaces() throws Exception {
+        java.net.InetAddress autre = java.net.InetAddress.getByName("127.0.0.2");
+        java.util.List<Socket> lentes = new java.util.ArrayList<>();
+        try {
+            for (int i = 0; i < ServeurHttp.MAX_PAR_ADRESSE; i++) {
+                Socket s = new Socket(java.net.InetAddress.getLoopbackAddress(), api.port(), autre, 0);
+                s.getOutputStream().write("POST /leqg/v1 HTTP/1.1\r\n".getBytes(StandardCharsets.UTF_8));
+                lentes.add(s);
+            }
+            Thread.sleep(300);
+            // la suivante de la même adresse est fermée tout de suite (pas au bout de 5 s)
+            long t0 = System.currentTimeMillis();
+            try (Socket s = new Socket(java.net.InetAddress.getLoopbackAddress(), api.port(), autre, 0)) {
+                s.setSoTimeout(3_000);
+                assertEquals(-1, s.getInputStream().read());
+            }
+            assertTrue(System.currentTimeMillis() - t0 < 2_000);
+            assertTrue(api.refus().getOrDefault("trop", 0L) >= 1);
+            // une autre adresse (le bot) passe toujours
+            assertEquals("2.5.0", appeler("{\"op\":\"etat\"}").get("version").getAsString());
+        } finally {
+            for (Socket s : lentes) {
+                s.close();
+            }
+        }
+    }
+
+    @Test
+    void connexionsTropLentesCompteesCommeEchecs() throws Exception {
+        for (int i = 0; i < AntiForceBrute.MAX_ECHECS; i++) {
+            api.rejet(ServeurHttp.Rejet.DELAI, "127.0.0.2");
+        }
+        assertTrue(api.antiForceBrute().bloquee("127.0.0.2", horloge.get()));
+        assertEquals(1, journalServeur.size());
+        // les autres refus (trop de connexions, forme) ne bloquent pas
+        for (int i = 0; i < 3 * AntiForceBrute.MAX_ECHECS; i++) {
+            api.rejet(ServeurHttp.Rejet.TROP, "127.0.0.3");
+            api.rejet(ServeurHttp.Rejet.FORME, "127.0.0.3");
+        }
+        assertTrue(!api.antiForceBrute().bloquee("127.0.0.3", horloge.get()));
+    }
+
+    @Test
+    void beaucoupDAdressesBloqueesNeNoientPasLaConsole() {
+        for (int a = 1; a <= 30; a++) {
+            for (int i = 0; i < AntiForceBrute.MAX_ECHECS; i++) {
+                api.rejet(ServeurHttp.Rejet.DELAI, "127.0.5." + a);
+            }
+        }
+        assertEquals(30, api.antiForceBrute().bloquees(horloge.get()).size());
+        assertEquals(ApiDiscord.MAX_LIGNES_BLOCAGE + 1, journalServeur.size(), String.join("\n", journalServeur));
+        assertTrue(journalServeur.get(ApiDiscord.MAX_LIGNES_BLOCAGE).contains("leqg discord diag"));
+    }
+
+    @Test
     void adressesAutorisees() throws Exception {
         api.adresses(Set.of("203.0.113.10"));
         assertEquals(404, post(requete(cles, horloge.get(), "{\"op\":\"etat\"}").corps()).statut());

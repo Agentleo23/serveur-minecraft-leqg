@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 /**
  * Le tout petit serveur HTTP/1.1 de l'API Discord (DISCORD.md § 2.3), écrit à la main sur un {@link ServerSocket}
@@ -24,6 +24,8 @@ import java.util.function.Consumer;
  *
  * <ul>
  *   <li>Une seule requête par connexion ({@code Connection: close}).</li>
+ *   <li>Au plus {@value #MAX_PAR_ADRESSE} connexions à la fois par adresse IP (le bot n'en ouvre qu'une) : une seule
+ *       adresse qui envoie lentement ne peut pas prendre toutes les places.</li>
  *   <li>Ligne de requête et en-têtes : 8 Kio au plus ; corps : {@value #MAX_CORPS} octets au plus, avec
  *       {@code Content-Length} (pas de « chunked »).</li>
  *   <li>Tout ce qui ne va pas (méthode, chemin, forme, taille, adresse refusée) : {@code 404} sans corps ni en-tête
@@ -37,6 +39,7 @@ final class ServeurHttp {
     static final int MAX_ENTETES = 8 * 1024;
     static final int MAX_EN_MEME_TEMPS = 16;
     static final int DELAI_MS = 5_000;
+    static final int MAX_PAR_ADRESSE = 4;
 
     /** Une réponse : 200 + corps JSON, ou 404 sans corps (corps null). */
     record Reponse(byte[] corps) {
@@ -60,13 +63,15 @@ final class ServeurHttp {
     private final String chemin;
     private final Gestionnaire gestionnaire;
     private final Filtre filtre;
-    private final Consumer<Rejet> surRejet;
+    private final BiConsumer<Rejet, String> surRejet;
+    private final ConcurrentHashMap<String, Integer> parAdresse = new ConcurrentHashMap<>();
     private final Semaphore places = new Semaphore(MAX_EN_MEME_TEMPS);
     private final Set<Socket> ouvertes = ConcurrentHashMap.newKeySet();
     private volatile ServerSocket ecoute;
     private Thread accepteur;
 
-    ServeurHttp(int port, String chemin, Gestionnaire gestionnaire, Filtre filtre, Consumer<Rejet> surRejet) {
+    /** @param surRejet appelé pour chaque connexion refusée, avec l'adresse IP (compteurs, anti-force brute) */
+    ServeurHttp(int port, String chemin, Gestionnaire gestionnaire, Filtre filtre, BiConsumer<Rejet, String> surRejet) {
         this.port = port;
         this.chemin = chemin;
         this.gestionnaire = gestionnaire;
@@ -141,12 +146,18 @@ final class ServeurHttp {
             String ip = c.getInetAddress().getHostAddress();
             Rejet r = filtre.verifier(ip);
             if (r != null) {
-                surRejet.accept(r);
+                surRejet.accept(r, ip);
                 repondre404PuisFermer(c);
                 continue;
             }
+            if (!prendrePlaceAdresse(ip)) {
+                surRejet.accept(Rejet.TROP, ip);
+                fermerSansErreur(c);
+                continue;
+            }
             if (!places.tryAcquire()) {
-                surRejet.accept(Rejet.TROP);
+                rendrePlaceAdresse(ip);
+                surRejet.accept(Rejet.TROP, ip);
                 fermerSansErreur(c);
                 continue;
             }
@@ -159,14 +170,34 @@ final class ServeurHttp {
                         ouvertes.remove(c);
                         fermerSansErreur(c);
                         places.release();
+                        rendrePlaceAdresse(ip);
                     }
                 });
             } catch (RuntimeException | Error e) {
                 ouvertes.remove(c);
                 fermerSansErreur(c);
                 places.release();
+                rendrePlaceAdresse(ip);
             }
         }
+    }
+
+    /** Une place de plus pour cette adresse, si elle en a encore. */
+    private boolean prendrePlaceAdresse(String ip) {
+        boolean[] ok = {false};
+        parAdresse.compute(ip, (k, n) -> {
+            int v = n == null ? 0 : n;
+            if (v >= MAX_PAR_ADRESSE) {
+                return n;
+            }
+            ok[0] = true;
+            return v + 1;
+        });
+        return ok[0];
+    }
+
+    private void rendrePlaceAdresse(String ip) {
+        parAdresse.computeIfPresent(ip, (k, n) -> n <= 1 ? null : n - 1);
     }
 
     private void servir(Socket c, String ip) {
@@ -177,7 +208,7 @@ final class ServeurHttp {
             InputStream in = new java.io.BufferedInputStream(c.getInputStream(), 4096);
             byte[] entetes = lireEntetes(in, limite);
             if (entetes == null) {
-                surRejet.accept(Rejet.FORME);
+                surRejet.accept(Rejet.FORME, ip);
                 ecrire404(c);
                 return;
             }
@@ -186,7 +217,7 @@ final class ServeurHttp {
             String[] premiere = lignes[0].split(" ");
             if (premiere.length != 3 || !premiere[0].equals("POST") || !premiere[1].equals(chemin)
                     || !premiere[2].startsWith("HTTP/1.")) {
-                surRejet.accept(Rejet.FORME);
+                surRejet.accept(Rejet.FORME, ip);
                 ecrire404(c);
                 return;
             }
@@ -214,7 +245,7 @@ final class ServeurHttp {
                 }
             }
             if (longueur < 0 || longueur > MAX_CORPS) {
-                surRejet.accept(Rejet.FORME);
+                surRejet.accept(Rejet.FORME, ip);
                 ecrire404(c);
                 return;
             }
@@ -226,7 +257,7 @@ final class ServeurHttp {
                 ecrire200(c, rep.corps());
             }
         } catch (SocketTimeoutException | DelaiDepasse e) {
-            surRejet.accept(Rejet.DELAI);
+            surRejet.accept(Rejet.DELAI, ip);
         } catch (IOException | RuntimeException e) {
             // connexion coupée ou requête impossible : rien à répondre
         }

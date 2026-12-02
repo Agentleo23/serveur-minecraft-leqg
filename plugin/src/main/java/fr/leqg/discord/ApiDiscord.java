@@ -63,7 +63,7 @@ final class ApiDiscord {
         this.antiRejeu = new AntiRejeu(debutModule);
         this.horloge = horloge;
         this.journalServeur = journalServeur;
-        this.http = new ServeurHttp(port, CHEMIN, this::traiter, this::filtrer, r -> compter(nomRejet(r)));
+        this.http = new ServeurHttp(port, CHEMIN, this::traiter, this::filtrer, this::rejet);
     }
 
     void ouvrir() throws IOException {
@@ -196,10 +196,43 @@ final class ApiDiscord {
         return new ServeurHttp.Reponse(env.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Une connexion refusée par le serveur HTTP. Une connexion trop lente (5 s sans requête complète) compte aussi
+     * comme un échec pour l'anti-force brute : le bot n'envoie jamais lentement, et une adresse qui garde des
+     * connexions ouvertes pour occuper les places finit ignorée 10 minutes.
+     */
+    void rejet(ServeurHttp.Rejet r, String ipBrute) {
+        compter(nomRejet(r));
+        if (r == ServeurHttp.Rejet.DELAI) {
+            String norme = ReglagesDiscord.normaliser(ipBrute);
+            echec(norme == null ? ipBrute : norme, horloge.getAsLong());
+        }
+    }
+
+    /** Au plus autant de lignes « adresse ignorée » par tranche de 10 minutes dans le journal du serveur. */
+    static final int MAX_LIGNES_BLOCAGE = 5;
+    private long debutTrancheLignes;
+    private int lignesTranche;
+
     private void echec(String ip, long maintenant) {
         if (antiForceBrute.echec(ip, maintenant)) {
+            // une attaque depuis beaucoup d'adresses ne doit pas noyer la console : 5 lignes, puis une seule de résumé
+            synchronized (this) {
+                if (maintenant - debutTrancheLignes > AntiForceBrute.BLOCAGE_MS) {
+                    debutTrancheLignes = maintenant;
+                    lignesTranche = 0;
+                }
+                lignesTranche++;
+                if (lignesTranche > MAX_LIGNES_BLOCAGE) {
+                    if (lignesTranche == MAX_LIGNES_BLOCAGE + 1) {
+                        journalServeur.accept("[Discord] D'autres adresses ratent aussi leurs requêtes : elles sont ignorées"
+                                + " 10 minutes sans plus l'écrire ici (liste : leqg discord diag).");
+                    }
+                    return;
+                }
+            }
             journalServeur.accept("[Discord] L'adresse " + ip + " a raté " + AntiForceBrute.MAX_ECHECS + " requêtes en une"
-                    + " minute (mauvais mot de passe ?) : elle est ignorée 10 minutes.");
+                    + " minute (mauvais mot de passe ou connexions trop lentes ?) : elle est ignorée 10 minutes.");
         }
     }
 
