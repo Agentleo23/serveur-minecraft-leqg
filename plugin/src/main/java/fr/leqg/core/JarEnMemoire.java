@@ -301,7 +301,7 @@ public final class JarEnMemoire {
      * Compare deux versions « 2.4.1 », « 2.10.0 », « 2.4.1-test » nombre par nombre (le suffixe après « - » ne compte
      * pas) : négatif si {@code a} est plus ancienne que {@code b}.
      */
-    static int comparerVersions(String a, String b) {
+    public static int comparerVersions(String a, String b) {
         String[] x = a.split("-", 2)[0].split("\\.");
         String[] y = b.split("-", 2)[0].split("\\.");
         for (int i = 0; i < Math.max(x.length, y.length); i++) {

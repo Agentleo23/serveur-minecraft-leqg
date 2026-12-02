@@ -262,6 +262,9 @@ public final class RestartCountdown implements Listener {
                     + " au démarrage suivant, le serveur sera encore en maintenance jusqu'à sa fin.");
         }
         announce(previous >= 0 ? text("changement", DEF_CHANGEMENT) : text("annonce", DEF_ANNONCE), totalSeconds);
+        fr.leqg.core.event.EvenementsServeur.signaler("arret-prevu", "secondes", totalSeconds, "fin", endMillis,
+                "action", motAction(plan.end()), "maintenance", plan.avecMaintenance() ? plan.maintenance() : null,
+                "raison", reason, "par", requestedBy, "remplace", previous >= 0 ? Boolean.TRUE : null);
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
         update(totalSeconds);
         return previous;
@@ -277,6 +280,7 @@ public final class RestartCountdown implements Listener {
         stopTimer();
         plugin.getLogger().info("Compte à rebours annulé par " + by + " (il restait " + RestartTime.format(left) + ").");
         plugin.msg().broadcast(text("annule", DEF_ANNULE), Msg.p("quoi", annule.quoi()), Msg.p("annule", annule.annule()));
+        fr.leqg.core.event.EvenementsServeur.signaler("arret-annule", "action", motAction(annule.end()), "par", by);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.clearTitle();
         }
@@ -295,10 +299,29 @@ public final class RestartCountdown implements Listener {
         stopTimer();
         plugin.getLogger().info("Compte à rebours retiré par " + by + " (il restait " + RestartTime.format(left) + ") : "
                 + par + ".");
+        fr.leqg.core.event.EvenementsServeur.signaler("arret-annule", "action", motAction(plan.end()), "par", by,
+                "remplacePar", par);
         for (Player p : Bukkit.getOnlinePlayers()) {
             p.clearTitle();
         }
         return true;
+    }
+
+    /** Mot stable pour le journal des événements (module Discord) : « redemarrage », « arret », « maintenance ». */
+    public static String motAction(End end) {
+        return switch (end) {
+            case ARRET -> "arret";
+            case MAINTENANCE -> "maintenance";
+            default -> "redemarrage";
+        };
+    }
+
+    /**
+     * Le compte à rebours est arrivé au bout et arrête le serveur : la fin choisie (pour l'événement « arret » du
+     * journal), sinon null (arrêt depuis la console, le panneau, ou rien en cours).
+     */
+    public @Nullable Plan arretEnCours() {
+        return finishing ? plan : null;
     }
 
     /** Arrêt du plugin (pas du compte à rebours lui-même) : minuteur et barre retirés. */

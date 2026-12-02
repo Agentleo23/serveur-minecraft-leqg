@@ -17,6 +17,9 @@ import java.util.Set;
  * un avertissement). Seuls restent les fichiers que le plugin livre encore : ceux de « La Brume » (brume.yml,
  * chapitres.yml, pnj.yml…) ne sont plus lus, donc plus jamais comparés ni remplacés (ils restent tels quels dans
  * plugins/LEQG).</p>
+ *
+ * <p>moderation.yml (2.4.1) et discord.yml (2.5.0) n'ont encore jamais changé depuis leur première version publiée :
+ * ils n'ont pas d'entrée ici (le fichier de suivi suffit).</p>
  */
 final class PublishedConfigs {
 

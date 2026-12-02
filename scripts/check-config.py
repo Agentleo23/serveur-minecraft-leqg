@@ -412,7 +412,8 @@ def main() -> int:
 
     # ── réglages livrés par le plugin (plugins/LEQG/*.yml, suivis par ConfigUpdates) ──
     res = ROOT / "plugin" / "src" / "main" / "resources"
-    livres = ("chat.yml", "config.yml", "loupgarou.yml", "minijeux.yml", "moderation.yml", "survie.yml", "voix.yml")
+    livres = ("chat.yml", "config.yml", "discord.yml", "loupgarou.yml", "minijeux.yml", "moderation.yml", "survie.yml",
+              "voix.yml")
     for name in livres if res.is_dir() else ():  # (copie partielle du dépôt dans les tests : rien à vérifier)
         f = res / name
         if not r.check(f.exists(), f"plugin : {name} livré", f"plugin : {name} manquant dans les ressources"):
@@ -425,6 +426,15 @@ def main() -> int:
             except yaml.YAMLError as e:
                 r.error(f"plugin : YAML invalide {name} : {e}")
                 continue
+            if name == "discord.yml" and isinstance(data, dict):
+                # dépôt public : le modèle livré est désactivé et ne contient ni port, ni adresse, ni mot de passe
+                api = data.get("api") or {}
+                carte = data.get("carte") or {}
+                r.check(data.get("actif") is False and api.get("port") == 0 and api.get("adresses-autorisees") == []
+                        and carte.get("lien") == "" and "secret" not in data,
+                        "plugin : discord.yml livré désactivé, sans port, adresse ni mot de passe",
+                        "plugin : discord.yml doit être livré avec actif: false, api.port: 0, adresses-autorisees: [],"
+                        " carte.lien vide et sans secret")
             if name == "loupgarou.yml" and isinstance(data, dict):
                 comp = data.get("compositions") or {}
                 modes_ok = all(isinstance(comp.get(m), dict) and sorted(int(k) for k in comp[m]) == list(range(4, 13))

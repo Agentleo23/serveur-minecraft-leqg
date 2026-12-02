@@ -20,6 +20,7 @@ import fr.leqg.core.command.DiagSubcommands;
 import fr.leqg.core.espace.EspaceCommandes;
 import fr.leqg.core.espace.EspaceService;
 import fr.leqg.core.moderation.Moderation;
+import fr.leqg.discord.DiscordModule;
 import fr.leqg.loupgarou.LoupGarouModule;
 import fr.leqg.minijeux.MiniJeuxModule;
 import fr.leqg.social.ChatModule;
@@ -48,7 +49,8 @@ import java.util.logging.Level;
 /**
  * Point d'entrée du plugin LEQG (édition « LEQG — Survie »).
  *
- * <p>Ordre d'activation des modules : survie → chat → voice → minijeux → loupgarou. Un module en erreur n'empêche pas les
+ * <p>Ordre d'activation des modules : survie → chat → voice → minijeux → loupgarou → discord (seul à démarrer aussi
+ * en mode sécurité). Un module en erreur n'empêche pas les
  * autres. Le service des espaces (coffres de survie des mini-jeux, {@link EspaceService}) démarre avant eux, même en
  * mode sécurité : les affaires de survie reviennent toujours.</p>
  */
@@ -78,6 +80,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private VoiceModule voiceModule;
     private MiniJeuxModule miniJeuxModule;
     private LoupGarouModule loupGarouModule;
+    private DiscordModule discordModule;
     private volatile fr.leqg.social.CalqueJeu calqueJeu = fr.leqg.social.CalqueJeu.AUCUN;
 
     private final List<Module> modules = new ArrayList<>();
@@ -146,16 +149,20 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         modules.add(voiceModule);
         modules.add(miniJeuxModule); // il prend la main sur le tableau des joueurs aux mini-jeux
         modules.add(loupGarouModule); // le Loup-Garou se pose sur la survie (après les autres)
+        this.discordModule = new DiscordModule(this);
+        modules.add(discordModule); // en dernier : il note les événements des autres (et s'arrête en premier)
 
         for (Module module : modules) {
-            if (state.isLoadFailed()) {
+            if (state.isLoadFailed() && !module.demarreEnModeSecurite()) {
                 // mode sécurité : sans état fiable, aucun module ne démarre (rien ne doit écraser data.yml)
                 moduleStatus.put(module.id(), false);
                 moduleErrors.put(module.id(), "non démarré : data.yml illisible (mode sécurité)");
                 continue;
             }
             try {
-                module.load(state.moduleSection(module.id()));
+                if (!state.isLoadFailed()) {
+                    module.load(state.moduleSection(module.id()));
+                }
                 module.enable();
                 moduleStatus.put(module.id(), true);
                 getLogger().info("Module '" + module.id() + "' activé.");
@@ -422,6 +429,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public VoiceModule voice() { return voiceModule; }
     public MiniJeuxModule miniJeux() { return miniJeuxModule; }
     public LoupGarouModule loupGarou() { return loupGarouModule; }
+    public DiscordModule discord() { return discordModule; }
 
     public boolean isModuleActive(String id) {
         return Boolean.TRUE.equals(moduleStatus.get(id));

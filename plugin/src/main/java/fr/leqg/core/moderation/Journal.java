@@ -167,6 +167,9 @@ public final class Journal {
         }
         sanctions.computeIfAbsent(id, k -> new ArrayList<>()).add(s);
         ecrire();
+        // pour le salon de modération de l'équipe sur Discord (jamais le salon public des logs)
+        fr.leqg.core.event.EvenementsServeur.signaler("sanction", "sanction", type.cle(), "joueur", pseudos.get(id),
+                "uuid", id.toString(), "par", s.par(), "raison", s.raison(), "fin", fin > 0 ? fin : null);
         return s;
     }
 

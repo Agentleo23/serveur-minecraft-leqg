@@ -242,7 +242,8 @@ public final class DiagSubcommands {
         }
     }
 
-    private static String format(Diagnostics.Line line) {
+    /** Une ligne de diagnostic en MiniMessage (balise <t> = le texte). */
+    public static String format(Diagnostics.Line line) {
         return switch (line.level()) {
             case OK -> " <green>✔</green> <white><t>";
             case INFO -> line.text().startsWith("══") ? "<gold><bold><t>" : " <gray>ℹ <t>";
@@ -309,6 +310,19 @@ public final class DiagSubcommands {
         }
         for (String nouveauJar : plugin.lignesNouveauJar()) {
             d.info(nouveauJar);
+        }
+        if (plugin.discord() != null) {
+            try {
+                Diagnostics.Line l = plugin.discord().resume();
+                switch (l.level()) {
+                    case OK -> d.ok(l.text());
+                    case INFO -> d.info(l.text());
+                    case WARN -> d.warn(l.text());
+                    case ERROR -> d.error(l.text());
+                }
+            } catch (Throwable t) {
+                d.error("Discord : le diagnostic a planté : " + t.getClass().getSimpleName());
+            }
         }
         if (plugin.countdown() != null && plugin.countdown().end() == fr.leqg.core.admin.RestartCountdown.End.ARRET) {
             d.info("Fin de leqg redemarrer : arrêt (config.yml, redemarrage.fin: arret). Minestrator relance tout seul"

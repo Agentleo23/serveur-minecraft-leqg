@@ -1,0 +1,118 @@
+{
+  "description": "Vecteurs communs du protocole LEQG ↔ bot Discord v1 (docs/dev/DISCORD.md § 2.3). SECRET DE TEST uniquement. Produits par tools/dev/discord/vecteurs.js ; joués par JUnit (EnveloppeTest) et node --test.",
+  "secret": "EBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8",
+  "infoRequete": "leqg-discord-v1 requete",
+  "infoReponse": "leqg-discord-v1 reponse",
+  "cleRequete": "6683b6bc7a4f361d9ed3298f2e55a8b190554ff18873dc25cfd190fca589b1a6",
+  "cleReponse": "eb40993114797ef6b01a8215cfb1dfa231456e7158e46d323987a502f6c5d476",
+  "requetes": [
+    {
+      "t": 1764612345678,
+      "nonce": "oKGio6Slpqeoqaqr",
+      "clair": "{\"op\":\"etat\",\"args\":{}}",
+      "aad": "leqg1|1764612345678|oKGio6Slpqeoqaqr",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "t": 1764612355678,
+      "nonce": "sLGys7S1tre4ubq7",
+      "clair": "{\"op\":\"evenements\",\"args\":{\"depuis\":41}}",
+      "aad": "leqg1|1764612355678|sLGys7S1tre4ubq7",
+      "enveloppe": "{\"v\":1,\"t\":1764612355678,\"n\":\"sLGys7S1tre4ubq7\",\"c\":\"Z_ECeKRfqy5gYQowrk4rbV3IH7Eb5fdk49iri9HTojeiMG295NsCcZ8zk_gEwUS1Id1mcZ82vw0\"}"
+    },
+    {
+      "t": 1764612365678,
+      "nonce": "wMHCw8TFxsfIycrL",
+      "clair": "{\"op\":\"etat\",\"args\":{},\"par\":{\"discord\":\"123456789012345678\",\"nom\":\"léo_été ⚒ 🎮\",\"admin\":true}}",
+      "aad": "leqg1|1764612365678|wMHCw8TFxsfIycrL",
+      "enveloppe": "{\"v\":1,\"t\":1764612365678,\"n\":\"wMHCw8TFxsfIycrL\",\"c\":\"XBGFwSlBh3umdwXGaP8DUn34HTKOwK87UNUr8stp00s2UCLiW2uuqj0X9DAX7evUyraLcpdjGZUIjYlEwb3QYQR0Lv27yIrVXVsM4OB0eXYUyt0LjmsNpIY892Z6VusWLgDmuacEwIi3G3FnHBMXHw7-zhQPhQM\"}"
+    }
+  ],
+  "reponses": [
+    {
+      "tRequete": 1764612345678,
+      "nRequete": "oKGio6Slpqeoqaqr",
+      "t": 1764612345700,
+      "nonce": "QEFCQ0RFRkdISUpL",
+      "clair": "{\"version\":\"2.5.0\",\"joueurs\":[{\"pseudo\":\"Adou_\",\"uuid\":\"0b0f4b0e-0000-4000-8000-000000000001\",\"espace\":\"survie\"}],\"maintenant\":1764612345700}",
+      "aad": "leqg1|rep|1764612345678|oKGio6Slpqeoqaqr",
+      "enveloppe": "{\"v\":1,\"t\":1764612345700,\"n\":\"QEFCQ0RFRkdISUpL\",\"c\":\"AWvLxfrrkFkza0hbo67YQL-B74H91WtKh7ZPGFSyxnv5NtE5dmNkTKo6eIeenFPyTUdzTJNhsSre_jr3EMrt3liQtX1iDV6LkHlRO3KcjkStuJi_1mS9UP7IEHr13k5XHWoHIO0bnq41Nkb5H2EPm1QO8sl4uAHnOWRfLIG4HzdZYcaaoJPKy70f5ctXNgKcxz4rwgj7sYJ6nFWTeQ\"}"
+    },
+    {
+      "tRequete": 1764612355678,
+      "nRequete": "sLGys7S1tre4ubq7",
+      "t": 1764612355701,
+      "nonce": "UFFSU1RVVldYWVpb",
+      "clair": "{\"journal\":\"aB3dE6gH9jK1\",\"dernier\":42,\"evenements\":[{\"n\":42,\"t\":1764612300000,\"type\":\"maintenance\",\"donnees\":{\"raison\":\"nouvelle carte « Festival »\",\"par\":\"Léo\"}}]}",
+      "aad": "leqg1|rep|1764612355678|sLGys7S1tre4ubq7",
+      "enveloppe": "{\"v\":1,\"t\":1764612355701,\"n\":\"UFFSU1RVVldYWVpb\",\"c\":\"_Qwg_pmvQb3jdGHsYaSKqniNFYT8As_qaZ2P8z9on4ucvR0jAAGFU21sUc4vdYlqUJB_eGlR_FNGwSdc1HjOcu_EODQ8PQBnW04bM9OTThFOLFE8Ou0L0yhNqtVF9UPNCcW5Q7ugyi5RU2UIvWXNb2B8lCKt4md7QykDJNMQR8w1zjGKD8Vcjomknp_r4ZGaIcPgwI_WE9B8pd5Tj9OmGZVntHdtcBU23T4BUjKGt0bP5ia_cZ6Y9Q\"}"
+    }
+  ],
+  "refusees": [
+    {
+      "note": "dernier octet du tag modifié",
+      "raison": "SECRET",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I5\"}"
+    },
+    {
+      "note": "premier octet du texte chiffré modifié",
+      "raison": "SECRET",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"tRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "note": "heure modifiée (données associées)",
+      "raison": "SECRET",
+      "enveloppe": "{\"v\":1,\"t\":1764612345679,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "note": "nonce d'une autre requête",
+      "raison": "SECRET",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"sLGys7S1tre4ubq7\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "note": "autre secret",
+      "raison": "SECRET",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"LzBc9UFZvavaHd3CRa3Wzh2HyzESgEzMgASNlUMomnOXZzK-AE7p\"}"
+    },
+    {
+      "note": "réponse présentée comme une requête (autre clé)",
+      "raison": "SECRET",
+      "enveloppe": "{\"v\":1,\"t\":1764612345700,\"n\":\"QEFCQ0RFRkdISUpL\",\"c\":\"AWvLxfrrkFkza0hbo67YQL-B74H91WtKh7ZPGFSyxnv5NtE5dmNkTKo6eIeenFPyTUdzTJNhsSre_jr3EMrt3liQtX1iDV6LkHlRO3KcjkStuJi_1mS9UP7IEHr13k5XHWoHIO0bnq41Nkb5H2EPm1QO8sl4uAHnOWRfLIG4HzdZYcaaoJPKy70f5ctXNgKcxz4rwgj7sYJ6nFWTeQ\"}"
+    },
+    {
+      "note": "version 2",
+      "raison": "FORME",
+      "enveloppe": "{\"v\":2,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "note": "nonce de 11 octets",
+      "raison": "FORME",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqao\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "note": "texte chiffré trop court",
+      "raison": "FORME",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"AQIDBAUGBwgJCgsMDQ4P\"}"
+    },
+    {
+      "note": "heure en texte",
+      "raison": "FORME",
+      "enveloppe": "{\"v\":1,\"t\":\"1764612345678\",\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"NRhPmc2qplOfpHQNhw7TZleOhkwTTUFNwtzGYJJ-TptPTvIWj9I4\"}"
+    },
+    {
+      "note": "base64 invalide",
+      "raison": "FORME",
+      "enveloppe": "{\"v\":1,\"t\":1764612345678,\"n\":\"oKGio6Slpqeoqaqr\",\"c\":\"***\"}"
+    },
+    {
+      "note": "pas du JSON",
+      "raison": "FORME",
+      "enveloppe": "GET / HTTP/1.1"
+    },
+    {
+      "note": "tableau JSON",
+      "raison": "FORME",
+      "enveloppe": "[1,2,3]"
+    }
+  ]
+}

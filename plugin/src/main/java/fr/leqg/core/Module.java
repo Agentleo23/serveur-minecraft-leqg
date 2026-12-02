@@ -22,6 +22,14 @@ public interface Module {
     default void load(ConfigurationSection data) {
     }
 
+    /**
+     * Le module démarre-t-il aussi en mode sécurité (data.yml illisible) ? Seulement un module qui ne touche ni à
+     * data.yml ni aux joueurs (le module Discord, qui ne fait que lire et annoncer). Par défaut : non.
+     */
+    default boolean demarreEnModeSecurite() {
+        return false;
+    }
+
     /** Active le module : listeners, tâches planifiées, commandes, sous-commandes /leqg. */
     void enable() throws Exception;
 

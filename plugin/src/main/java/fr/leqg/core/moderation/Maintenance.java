@@ -140,6 +140,7 @@ public final class Maintenance {
         sansDepartJusqua = 0;
         plugin.getLogger().info("Maintenance " + (deja ? "mise à jour" : "activée") + " par " + auteur + " : "
                 + descriptionCourte() + ".");
+        signalerDebut(auteur, deja);
         if (deja) {
             plugin.msg().broadcast("<gold>⚒ Maintenance mise à jour :</gold> <gray><d>.", Msg.p("d", descriptionCourte()));
             if (compte == null) {
@@ -174,6 +175,13 @@ public final class Maintenance {
         // le compte à rebours qui a appelé fait partir les joueurs lui-même : la ronde de surveiller() attend un peu
         sansDepartJusqua = System.currentTimeMillis() + SANS_DEPART_MS;
         plugin.getLogger().info("Maintenance activée par " + auteur + " : " + descriptionCourte() + ".");
+        signalerDebut(auteur, false);
+    }
+
+    /** Événement « maintenance » du journal (module Discord) : fin prévue (ms, 0 = indéterminée), raison, auteur. */
+    private void signalerDebut(String auteur, boolean miseAJour) {
+        fr.leqg.core.event.EvenementsServeur.signaler("maintenance", "fin", etat.fin(), "raison", etat.raison(),
+                "par", auteur, "miseAJour", miseAJour ? Boolean.TRUE : null);
     }
 
     /** Lève la maintenance (annonce à tous). @return false si elle n'était pas active */
@@ -183,6 +191,7 @@ public final class Maintenance {
             return false;
         }
         plugin.getLogger().info("Maintenance levée par " + auteur + " : tout le monde peut de nouveau entrer.");
+        fr.leqg.core.event.EvenementsServeur.signaler("maintenance-fin", "par", auteur);
         plugin.msg().broadcast("<green>✔ La maintenance est terminée : le QG est rouvert à tout le monde !");
         return true;
     }
@@ -389,6 +398,7 @@ public final class Maintenance {
             arreterCompte();
             etat.desactiver();
             plugin.getLogger().info("Fin prévue de la maintenance atteinte : le serveur est rouvert.");
+            fr.leqg.core.event.EvenementsServeur.signaler("maintenance-fin", "prevue", Boolean.TRUE);
             plugin.msg().broadcast("<green>✔ Fin de la maintenance : le QG est rouvert à tout le monde !");
             return;
         }

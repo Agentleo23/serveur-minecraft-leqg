@@ -103,6 +103,19 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
             s.sendMessage("mondes " + String.join(" ", noms));
             return;
         }
+        if (sub.equals("figer")) {
+            // mjtest figer <secondes> : bloque le thread principal (banc Discord D4 : serveur « figé »), au tick suivant
+            int sec = args.length >= 2 ? Integer.parseInt(args[1]) : 40;
+            Bukkit.getScheduler().runTask(this, () -> {
+                try {
+                    Thread.sleep(sec * 1000L);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            s.sendMessage("figer " + sec);
+            return;
+        }
         if (sub.equals("memoire")) {
             // mjtest memoire : le tas Java utilisé après un ramasse-miettes (Mo), et le maximum (sceptique 2.4.1)
             Runtime rt = Runtime.getRuntime();
