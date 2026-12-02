@@ -282,17 +282,23 @@ final class OperationsLiaison {
         return ok(l);
     }
 
+    /**
+     * Le lien d'un joueur désigné par son UUID ou son pseudo. Le pseudo ACTUEL (celui que le serveur connaît) passe
+     * avant celui retenu dans le lien : si un joueur lié a changé de pseudo et qu'un autre a pris l'ancien, c'est bien
+     * le joueur qui porte ce pseudo aujourd'hui qui est désigné (le pseudo d'un lien n'est mis à jour qu'à la
+     * connexion). Le pseudo retenu ne sert qu'en dernier recours (joueur inconnu du serveur).
+     */
     private @Nullable Liens.Lien trouverLien(String qui) {
-        Liens.Lien l = liens.parPseudo(qui);
-        if (l != null) {
-            return l;
-        }
         try {
             return liens.parUuid(UUID.fromString(qui));
         } catch (IllegalArgumentException e) {
-            Joueur j = joueurs.trouver(qui);
-            return j == null ? null : liens.parUuid(j.uuid());
+            // un pseudo
         }
+        Joueur j = joueurs.trouver(qui);
+        if (j != null) {
+            return liens.parUuid(j.uuid());
+        }
+        return liens.parPseudo(qui);
     }
 
     // ════════════════════════════════════════════════════════════

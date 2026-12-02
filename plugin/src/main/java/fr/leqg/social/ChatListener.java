@@ -212,7 +212,10 @@ final class ChatListener implements Listener {
                 s.commands().pub());
         if (pc != null) {
             // stats du QG : le nombre de messages privés envoyés, jamais leur contenu ni leur destinataire
-            fr.leqg.core.stats.Compteurs.ajouter(event.getPlayer().getUniqueId(), "chat.prives", 1);
+            // (/me est public : ce n'est pas un message privé)
+            if (pc.type() != PrivateCommand.Type.PUBLIC) {
+                fr.leqg.core.stats.Compteurs.ajouter(event.getPlayer().getUniqueId(), "chat.prives", 1);
+            }
             if (!plugin.spy().spies().isEmpty()) {
                 module.copyPrivateToSpies(event.getPlayer(), pc);
             }

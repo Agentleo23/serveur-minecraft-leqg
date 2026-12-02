@@ -209,6 +209,20 @@ class OperationsLiaisonTest {
     }
 
     @Test
+    void pseudoChangeDesigneLeJoueurDAujourdhui() {
+        // Bob, lié, s'appelait « Adou » (son lien garde ce pseudo tant qu'il ne revient pas) ; le vrai Adou d'aujourd'hui
+        // n'est pas lié : « delier Adou » ne doit pas délier Bob
+        liens.lier(new Liens.Lien(bob, "Adou", DB, "bob", maintenant, ""));
+        assertEquals("pas-lie", ops.adminDelier(args("joueur", "Adou"), ADMIN).get("erreur").getAsString());
+        assertNull(ops.delierParAdminEnJeu("Adou", "console"));
+        assertEquals(bob, liens.parDiscord(DB).uuid(), "Bob reste lié");
+        // un joueur que le serveur ne connaît plus : le pseudo retenu dans le lien sert encore
+        UUID vieux = UUID.fromString("33333333-3333-3333-3333-333333333333");
+        liens.lier(new Liens.Lien(vieux, "Ancien", DA, "ancien", maintenant, ""));
+        assertEquals(vieux, ops.delierParAdminEnJeu("Ancien", "console").uuid());
+    }
+
+    @Test
     void listeDesLiens() {
         ops.adminLier(args("discord", DA, "nom", "adou", "joueur", "Adou"), ADMIN);
         JsonObject r = ops.listeLiens();

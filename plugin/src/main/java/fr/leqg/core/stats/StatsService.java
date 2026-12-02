@@ -588,7 +588,17 @@ public final class StatsService implements Listener {
             return;
         }
         LocalDate d = Instantanes.creneau(maintenant);
-        prendreTout().thenAccept(tout -> executer(() -> {
+        // levé AVANT de lancer : le fil des stats peut finir (et le baisser) avant que cette méthode ne rende la main
+        instantaneEnCours = true;
+        CompletableFuture<Tout> tous;
+        try {
+            tous = prendreTout();
+        } catch (RuntimeException e) {
+            instantaneEnCours = false;
+            avert("instantané du " + d + " non pris : " + e.getMessage());
+            return;
+        }
+        tous.thenAccept(tout -> executer(() -> {
             try {
                 JsonObject o = new JsonObject();
                 o.addProperty("date", d.toString());
@@ -609,7 +619,6 @@ public final class StatsService implements Listener {
             instantaneEnCours = false;
             return null;
         });
-        instantaneEnCours = true;
     }
 
     /** Les stats de tous les joueurs connus, à l'instant {@code t}. */
