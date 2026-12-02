@@ -131,6 +131,20 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
         try {
             switch (sub) {
                 case "remplir" -> remplir(p, s);
+                case "stat" -> {
+                    // mjtest stat <joueur> <STATISTIC> <n> [sous-type] : ajoute n à une statistique de Minecraft
+                    // (banc Discord D8 : morts « aux mini-jeux » et en survie, sans dépendre d'un vrai combat)
+                    org.bukkit.Statistic st = org.bukkit.Statistic.valueOf(args[2].toUpperCase(Locale.ROOT));
+                    int n = Integer.parseInt(args[3]);
+                    if (args.length >= 5 && st.getType() == org.bukkit.Statistic.Type.ENTITY) {
+                        p.incrementStatistic(st, org.bukkit.entity.EntityType.valueOf(args[4].toUpperCase(Locale.ROOT)), n);
+                    } else if (args.length >= 5) {
+                        p.incrementStatistic(st, org.bukkit.Material.valueOf(args[4].toUpperCase(Locale.ROOT)), n);
+                    } else {
+                        p.incrementStatistic(st, n);
+                    }
+                    s.sendMessage("stat " + st + " = " + (args.length >= 5 ? "?" : p.getStatistic(st)) + " (" + p.getWorld().getName() + ")");
+                }
                 case "etat" -> {
                     String name = args.length >= 3 ? args[2] : "etat";
                     File f = new File(getDataFolder(), name + ".json");

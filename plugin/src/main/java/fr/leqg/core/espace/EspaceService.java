@@ -431,6 +431,9 @@ public final class EspaceService implements Listener {
                 target = Bukkit.getWorlds().getFirst().getSpawnLocation();
             }
             target.getChunk();
+            if (plugin.stats() != null) {
+                plugin.stats().avantRemise(p); // stats des mini-jeux relevées avant la remise de la survie
+            }
             Capture.vider(p);
             passage.teleporter(p, target);
             Capture.remettre(p, c, plugin.getLogger());

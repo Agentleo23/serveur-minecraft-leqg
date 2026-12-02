@@ -107,6 +107,7 @@ public final class StatsService implements Listener {
         compteurs.charger();
         chargerIsolations();
         Compteurs.brancher(compteurs);
+        candidatsStats = candidatsStats();
         dossierStatsMonde = chercherDossierStatsMonde();
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -194,29 +195,82 @@ public final class StatsService implements Listener {
     //  Stats de Minecraft
     // ════════════════════════════════════════════════════════════
 
-    /** Le dossier {@code <monde>/players/stats} (Paper 26.3), ou {@code <monde>/stats} (anciens mondes). */
-    private @Nullable Path chercherDossierStatsMonde() {
+    /**
+     * Le dossier {@code <monde>/players/stats} (Paper 26.3 ; {@code <monde>/stats} dans les anciens mondes). Le dossier
+     * du monde principal n'est pas toujours celui que donne Bukkit (Paper 26.3 range la surface dans
+     * {@code world/dimensions/…}) : on remonte jusqu'au dossier qui contient {@code players/}.
+     */
+    private volatile List<Path> candidatsStats = List.of();
+
+    /** Les dossiers où chercher (thread principal, au démarrage). */
+    private List<Path> candidatsStats() {
+        List<Path> candidats = new ArrayList<>();
         try {
             World w = Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().getFirst();
-            File monde = w != null ? w.getWorldFolder() : new File(Bukkit.getWorldContainer(), "world");
-            Path a = monde.toPath().resolve("players").resolve("stats");
-            Path b = monde.toPath().resolve("stats");
-            return Files.isDirectory(b) && !Files.isDirectory(a) ? b : a;
+            if (w != null) {
+                Path racineMondes = Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
+                Path d = w.getWorldFolder().toPath().toAbsolutePath().normalize();
+                for (int i = 0; i < 5 && d != null && d.startsWith(racineMondes) && !d.equals(racineMondes); i++,
+                        d = d.getParent()) {
+                    candidats.add(d);
+                }
+                candidats.add(Bukkit.getWorldContainer().toPath().toAbsolutePath().resolve(w.getName()));
+            }
+            candidats.add(Bukkit.getWorldContainer().toPath().toAbsolutePath().resolve("world"));
+        } catch (Throwable t) {
+            // rien de plus
+        }
+        return List.copyOf(candidats);
+    }
+
+    /** Cherche le dossier des stats parmi les candidats (sans Bukkit : n'importe quel fil). */
+    private @Nullable Path chercherDossierStatsMonde() {
+        try {
+            List<Path> candidats = candidatsStats;
+            for (Path c : candidats) {
+                if (Files.isDirectory(c.resolve("players").resolve("stats"))) {
+                    return c.resolve("players").resolve("stats");
+                }
+            }
+            for (Path c : candidats) {
+                if (Files.isDirectory(c.resolve("stats")) && Files.exists(c.resolve("level.dat"))) {
+                    return c.resolve("stats");
+                }
+            }
+            for (Path c : candidats) {
+                if (Files.exists(c.resolve("level.dat"))) {
+                    return c.resolve("players").resolve("stats"); // pas encore de joueur
+                }
+            }
+            return null;
         } catch (Throwable t) {
             return null;
         }
     }
 
+    /** Le dossier des stats de Minecraft (recherché de nouveau s'il n'existe pas encore). */
+    private @Nullable Path dossierStats() {
+        Path d = dossierStatsMonde;
+        if (d == null || !Files.isDirectory(d)) {
+            Path n = chercherDossierStatsMonde();
+            if (n != null) {
+                dossierStatsMonde = n;
+                d = n;
+            }
+        }
+        return d;
+    }
+
     /** Le fichier de stats de Minecraft d'un joueur (peut ne pas exister). */
     public @Nullable Path fichierStats(UUID id) {
-        Path d = dossierStatsMonde;
+        Path d = dossierStats();
         return d == null ? null : d.resolve(id + ".json");
     }
 
     /** Les joueurs qui ont un fichier de stats (tous ceux venus depuis la création du monde). HORS thread principal. */
     public Set<UUID> joueursConnus() {
         Set<UUID> out = new TreeSet<>(compteurs.joueurs());
-        Path d = dossierStatsMonde;
+        Path d = dossierStats();
         if (d != null && Files.isDirectory(d)) {
             try (DirectoryStream<Path> ds = Files.newDirectoryStream(d, "*.json")) {
                 for (Path f : ds) {
@@ -333,7 +387,9 @@ public final class StatsService implements Listener {
                     UUID id = UUID.fromString(n.substring(0, n.length() - 5));
                     JsonObject o = JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject();
                     Map<String, Long> depart = o.has("depart") ? depuisJson(o.get("depart")) : null;
-                    isolations.put(id, new Isolation(depart, depuisJson(o.get("horsSurvie"))));
+                    Map<String, Long> releve = o.has("releve") ? depuisJson(o.get("releve")) : depart;
+                    isolations.put(id, new Isolation(depart, depart == null ? null : releve,
+                            depuisJson(o.get("horsSurvie"))));
                 } catch (IllegalArgumentException | IOException | IllegalStateException e) {
                     avert("stats/isolation/" + n + " illisible (" + e.getMessage() + ") : ignoré");
                 }
@@ -348,6 +404,9 @@ public final class StatsService implements Listener {
         JsonObject o = new JsonObject();
         if (iso.depart() != null) {
             o.add("depart", enJson(iso.depart()));
+        }
+        if (iso.releve() != null) {
+            o.add("releve", enJson(iso.releve()));
         }
         o.add("horsSurvie", enJson(iso.horsSurvie()));
         o.addProperty("maj", System.currentTimeMillis());
@@ -370,11 +429,27 @@ public final class StatsService implements Listener {
             Isolation iso = isolation(id);
             if (event.to() == Espace.MINIJEUX && event.from() == Espace.SURVIE) {
                 majIsolation(id, iso.partir(photo(p)));
-            } else if (event.to() == Espace.SURVIE && iso.depart() != null) {
+            } else if (event.to() == Espace.SURVIE && iso.enSejour()) {
                 majIsolation(id, iso.revenir(photo(p)));
             }
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "[Stats] passage de " + event.getPlayer().getName(), t);
+        }
+    }
+
+    /**
+     * Appelé par le retour en survie (core.espace) juste AVANT que le coffre remette l'état de survie : il remet les
+     * stats sans sous-type à leur valeur de départ, ce relevé garde donc ce qui a été fait aux mini-jeux (morts,
+     * sauts…). Thread principal ; ne lève jamais d'exception.
+     */
+    public void avantRemise(Player p) {
+        try {
+            Isolation iso = isolation(p.getUniqueId());
+            if (iso.enSejour()) {
+                majIsolation(p.getUniqueId(), iso.relever(photo(p)));
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "[Stats] relevé avant le retour de " + p.getName(), t);
         }
     }
 
@@ -399,11 +474,12 @@ public final class StatsService implements Listener {
             Compteurs.max(id, "plus-longue-session", (System.currentTimeMillis() - debut) / 1000);
         }
         derniersReleves.remove(id);
+        executer(compteurs::sauver); // ses compteurs sur le disque tout de suite (pas seulement chaque minute)
         try {
             Isolation iso = isolation(id);
-            if (iso.depart() != null) {
-                // déconnexion aux mini-jeux : la différence est close maintenant (§ 5.1, cas limite 2)
-                majIsolation(id, iso.cloturer(photo(p)));
+            if (iso.enSejour()) {
+                // déconnexion aux mini-jeux : la tranche est close maintenant (§ 5.1, cas limite 2)
+                majIsolation(id, iso.relever(photo(p)));
             }
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "[Stats] déconnexion de " + p.getName(), t);

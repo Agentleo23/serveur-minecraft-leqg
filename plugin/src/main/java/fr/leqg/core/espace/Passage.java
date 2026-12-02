@@ -628,6 +628,10 @@ public final class Passage {
         String session = c.session();
         Espace from = Espaces.of(p);
         try {
+            // 2 bis. stats : ce qui a été fait aux mini-jeux, relevé avant que le coffre remette celles de la survie
+            if (plugin.stats() != null) {
+                plugin.stats().avantRemise(p);
+            }
             // 3. plus rien des mini-jeux
             Capture.vider(p);
             etape(p, PassageHooks.Etape.RETOUR_VIDE);

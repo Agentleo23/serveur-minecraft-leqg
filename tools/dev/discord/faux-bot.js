@@ -3,7 +3,8 @@
 // vrai serveur de test, et joue les scénarios D de docs/dev/DISCORD.md § 10.2 (détail : docs/dev/TESTING.md, « Discord »).
 //
 //   LEQG_TEST_CACHE=<cache> PORT=26301 RCON=26302 API=26303 [MJTEST=<MiniJeuxTest.jar>] \
-//     node tools/dev/discord/faux-bot.js <dossier-du-serveur> <LEQG.jar> <D1|D2|D3|D4|D5|D10|DS|DJ|tout|preparer|surveiller>
+//     node tools/dev/discord/faux-bot.js <dossier-du-serveur> <LEQG.jar> <D1|…|D5|D7|D8|D9|D10|DS|DJ|tout|preparer|surveiller>
+// D7 (liaison), D8 (stats survie / mini-jeux) et D9 (op stats) : 2.5.1, avec MiniJeuxTest.jar (MJTEST, « mjtest stat »).
 //
 // « preparer » : serveur neuf (--fresh --prod --no-via), discord.yml réglé (actif: true, api.port = API), leqg reload.
 // Chaque scénario part du serveur tel qu'il est (préparé et allumé), et le laisse allumé.
@@ -26,6 +27,9 @@ const API = Number(process.env.API || 26303);
 const OUTILS = path.resolve(__dirname, '..');
 const DISCORD_YML = path.join(DIR, 'plugins/LEQG/discord.yml');
 const SECRET = path.join(DIR, 'plugins/LEQG/discord/secret.txt');
+// la version du plugin essayé (tirée du nom du jar, ou VERSION=…)
+const VERSION = process.env.VERSION || ((/LEQG-([0-9][0-9A-Za-z.-]*)\.jar$/.exec(path.basename(JAR || '')) || [])[1]) || '2.5.1';
+const TEST = VERSION.replace(/^(\d+)\.(\d+)\.(\d+).*$/, (x, a, b, c2) => `${a}.${b}.${Number(c2) + 1}-test`);
 
 let ok = 0;
 let ko = 0;
@@ -147,7 +151,7 @@ async function D1() {
   console.log('▶ D1 — état et événements au démarrage');
   const e = await api('etat');
   const r = e.reponse || {};
-  verifier('D1-1 etat : version 2.5.0, Minecraft 26.3', r.version === '2.5.0' && r.minecraft === '26.3', court(r));
+  verifier(`D1-1 etat : version ${VERSION}, Minecraft 26.3`, r.version === VERSION && r.minecraft === '26.3', court(r));
   verifier('D1-2 etat : dernier tick il y a moins de 3 s', Math.abs(r.maintenant - r.dernierTick) < 3000, court(r));
   verifier('D1-3 etat : joueurs, maintenance, mode sécurité', Array.isArray(r.joueurs) && r.maintenance
     && r.maintenance.active === false && r.modeSecurite === false && typeof r.tps === 'number', court(r));
@@ -177,7 +181,7 @@ async function D1() {
     && arret.t >= tAvantStop, court(arret));
   const dem = apres.evenements.find((x) => x.type === 'demarrage') || {};
   verifier('D1-12 demarrage : version, Minecraft, durée, pas après un plantage', dem.donnees && dem.donnees.version
-    === '2.5.0' && dem.donnees.minecraft === '26.3' && dem.donnees.duree > 0 && !dem.donnees.apresPlantage, court(dem));
+    === VERSION && dem.donnees.minecraft === '26.3' && dem.donnees.duree > 0 && !dem.donnees.apresPlantage, court(dem));
   verifier('D1-13 même journal, numéros qui se suivent', apres.journal === avant.journal
     && apres.evenements[0] && apres.evenements[0].n === avant.dernier + 1, court(apres));
   verifier('D1-14 le secret n\'est jamais écrit dans le journal du serveur', !lignesLog().includes(secret)
@@ -190,8 +194,8 @@ async function D1() {
   demarrer();
   const maj = await evenements(apres.dernier);
   const m = maj.evenements.find((x) => x.type === 'mise-a-jour');
-  verifier('D1-15 mise-a-jour 2.4.1 → 2.5.0 après le demarrage', m && m.donnees.de === '2.4.1'
-    && m.donnees.vers === '2.5.0' && maj.evenements.map((x) => x.type).join() === 'arret,demarrage,mise-a-jour',
+  verifier(`D1-15 mise-a-jour 2.4.1 → ${VERSION} après le demarrage`, m && m.donnees.de === '2.4.1'
+    && m.donnees.vers === VERSION && maj.evenements.map((x) => x.type).join() === 'arret,demarrage,mise-a-jour',
   court(maj));
 
   // leqg reload : port changé → API rouverte sur le nouveau port
@@ -416,8 +420,8 @@ async function D10() {
   r = await c.appeler({ port: API, cles: k, op: 'console', args: { commande: 'op Pirate' } });
   verifier('D10-5 op inconnue : « inconnue », rien d\'exécuté', r.statut === 200 && r.reponse.erreur === 'inconnue'
     && !/Pirate/.test(lignesLog()), court(r));
-  r = await c.appeler({ port: API, cles: k, op: 'lier', args: { code: 'ABC123' } });
-  verifier('D10-6 op prévue plus tard (lier) : « inconnue » en 2.5.0', r.statut === 200 && r.reponse.erreur === 'inconnue');
+  r = await c.appeler({ port: API, cles: k, op: 'inventaire', args: { uuid: 'x' } });
+  verifier('D10-6 op prévue plus tard (inventaire) : « inconnue »', r.statut === 200 && r.reponse.erreur === 'inconnue');
   r = await c.poster({ port: API, corps: Buffer.alloc(70 * 1024, 0x41) });
   verifier('D10-7 corps géant (70 Kio) : 404', r.statut === 404 || r.erreur === 'EPIPE' || r.erreur === 'ECONNRESET', court(r));
   r = await c.poster({ port: API, methode: 'GET', chemin: '/' });
@@ -524,22 +528,22 @@ async function DS() {
 async function DJ() {
   console.log('▶ DJ — nouveau LEQG.jar posé à chaud, puis redémarrage (jusqu\'à 6 min)');
   const avant = await evenements(0);
-  const nouveau = path.join(path.dirname(path.resolve(DIR)), 'LEQG-2.5.1-test.jar');
-  execFileSync('python3', [path.join(OUTILS, 'jar-autre-version.py'), JAR, nouveau, '2.5.1-test']);
+  const nouveau = path.join(path.dirname(path.resolve(DIR)), `LEQG-${TEST}.jar`);
+  execFileSync('python3', [path.join(OUTILS, 'jar-autre-version.py'), JAR, nouveau, TEST]);
   fs.copyFileSync(nouveau, path.join(DIR, 'plugins/LEQG.jar')); // serveur allumé (2.4.1 et plus)
   const vu = await attendre(async () => {
     const p = await evenements(avant.dernier);
     return p.evenements && p.evenements.find((x) => x.type === 'jar-en-attente') ? p : null;
   }, 330000, 5000);
   const j = vu && vu.evenements.find((x) => x.type === 'jar-en-attente');
-  verifier('DJ-1 jar-en-attente (≤ 5 min) : 2.5.1-test, dans plugins, actuelle 2.5.0', j && j.donnees.version === '2.5.1-test'
-    && j.donnees.ou === 'plugins' && j.donnees.actuelle === '2.5.0' && !j.donnees.plusAncienne, court(vu));
+  verifier(`DJ-1 jar-en-attente (≤ 5 min) : ${TEST}, dans plugins, actuelle ${VERSION}`, j && j.donnees.version === TEST
+    && j.donnees.ou === 'plugins' && j.donnees.actuelle === VERSION && !j.donnees.plusAncienne, court(vu));
   const e = (await attendre(async () => {
     const x = (await api('etat')).reponse;
     return x && x.jarEnAttente ? x : null;
   }, 3000, 300)) || {};
-  verifier('DJ-2 etat : jarEnAttente (≤ 1 s après)', e.jarEnAttente && e.jarEnAttente.version === '2.5.1-test', court(e));
-  verifier('DJ-3 l\'API (chargée en mémoire) répond toujours', e.version === '2.5.0');
+  verifier('DJ-2 etat : jarEnAttente (≤ 1 s après)', e.jarEnAttente && e.jarEnAttente.version === TEST, court(e));
+  verifier('DJ-3 l\'API (chargée en mémoire) répond toujours', e.version === VERSION);
   rcon('leqg redemarrer 1m redemarrer mise à jour');
   await attendre(() => !vivant(), 120000, 1000);
   demarrer([], nouveau);
@@ -548,9 +552,298 @@ async function DJ() {
   verifier('DJ-4 au retour : arret-prevu, arret, demarrage, mise-a-jour', types.join()
     === 'arret-prevu,arret,demarrage,mise-a-jour', JSON.stringify(types));
   const m = (ev.evenements || []).find((x) => x.type === 'mise-a-jour');
-  verifier('DJ-5 mise-a-jour 2.5.0 → 2.5.1-test, même journal', m && m.donnees.de === '2.5.0'
-    && m.donnees.vers === '2.5.1-test' && ev.journal === avant.journal, court(m));
+  verifier(`DJ-5 mise-a-jour ${VERSION} → ${TEST}, même journal`, m && m.donnees.de === VERSION
+    && m.donnees.vers === TEST && ev.journal === avant.journal, court(m));
   verifier('DJ-6 plus de jarEnAttente', !(await api('etat')).reponse.jarEnAttente);
+}
+
+// ── D7 : liaison des comptes (L2) ──
+
+const DLIA = '100000000000000071';
+const DBOB = '100000000000000072';
+const ADMIN = { discord: '100000000000000079', nom: 'leo_admin', admin: true };
+
+/** Un joueur qui garde ses messages (texte brut) ; b.attendreMessage(re, ms). */
+async function joueurQuiLit(nom) {
+  const b = await joueur(nom);
+  b.messages = [];
+  b.on('messagestr', (m) => b.messages.push(m));
+  b.attendreMessage = (re, ms = 8000) => attendre(() => b.messages.find((m) => re.test(m)) || null, ms, 200);
+  return b;
+}
+async function codeEnJeu(b) {
+  b.messages.length = 0;
+  b.chat('/discord lier');
+  const m = await b.attendreMessage(/Ton code : ([A-Z0-9]{3}-[A-Z0-9]{3})/);
+  return m ? /Ton code : ([A-Z0-9]{3}-[A-Z0-9]{3})/.exec(m)[1] : null;
+}
+
+async function D7() {
+  console.log('▶ D7 — liaison des comptes (codes, admins, joueur hors ligne, avis en jeu, équipe seulement)');
+  const avant = await evenements(0);
+  // Bob passe une fois puis s'en va (il sera lié hors ligne par un admin)
+  const bob0 = await joueur('Bob');
+  await dormir(1500);
+  bob0.quit();
+  await dormir(1500);
+  const lia = await joueurQuiLit('Lia');
+  await dormir(1000);
+  const e0 = (await api('etat')).reponse || {};
+  verifier('D7-1 etat annonce les ops de la L2', Array.isArray(e0.ops) && ['lier', 'stats', 'stats-tous', 'admin-lier']
+    .every((x) => e0.ops.includes(x)), court(e0.ops));
+  const code = await codeEnJeu(lia);
+  verifier('D7-2 /discord lier donne un code K7M-Q2P (alphabet sans confusion)', code && /^[A-HJ-KM-NP-Z2-9]{3}-[A-HJ-KM-NP-Z2-9]{3}$/
+    .test(code), code);
+  verifier('D7-3 le message dit de ne le donner à personne, et combien de temps il marche', lia.messages.some((m) =>
+    /Ne le donne à personne/.test(m)) && lia.messages.some((m) => /10 minutes, une seule fois/.test(m)),
+  JSON.stringify(lia.messages));
+  let r = await api('lier', { code: code.toLowerCase(), discord: DLIA, nom: 'lia_discord' }, { par: { discord: DLIA, nom: 'lia_discord' } });
+  verifier('D7-4 lier (minuscules et tiret acceptés) : ok, pseudo Lia', r.reponse && r.reponse.ok === true
+    && r.reponse.pseudo === 'Lia', court(r));
+  const msgLie = await lia.attendreMessage(/Ton compte est lié à Discord : @lia_discord/);
+  verifier('D7-5 en jeu : « Ton compte est lié à Discord : @lia_discord » + « ce n\'est pas moi » + ce que ça change',
+    msgLie && lia.messages.some((m) => /Ce n'est pas moi/.test(m)) && lia.messages.some((m) => /Ce que ça change/.test(m)),
+    JSON.stringify(lia.messages.slice(-8)));
+  r = await api('lier', { code, discord: DBOB, nom: 'autre' });
+  verifier('D7-6 le même code une 2e fois : refusé (« code »)', r.reponse && r.reponse.erreur === 'code', court(r));
+  lia.messages.length = 0;
+  lia.chat('/discord lier');
+  verifier('D7-7 /discord lier déjà lié : « délie d\'abord »', await lia.attendreMessage(/déjà lié à @lia_discord/));
+  // 5 codes faux pour un même compte Discord : même le bon code est refusé ensuite
+  for (let i = 0; i < 5; i++) await api('lier', { code: 'AAAAAA', discord: '100000000000000073', nom: 'x' });
+  r = await api('lier', { code: 'BBBBBB', discord: '100000000000000073', nom: 'x' });
+  verifier('D7-8 5 codes faux : « trop-d-essais » avec l\'heure où réessayer', r.reponse && r.reponse.erreur === 'trop-d-essais'
+    && r.reponse.reessayerA > Date.now(), court(r));
+  // liens
+  r = await api('liens');
+  verifier('D7-9 liens : Lia ↔ lia_discord', r.reponse && r.reponse.liens.length === 1 && r.reponse.liens[0].discord === DLIA
+    && r.reponse.liens[0].pseudo === 'Lia' && r.reponse.maj > 0, court(r));
+  // délier depuis Discord
+  lia.messages.length = 0;
+  r = await api('delier', { discord: DLIA }, { par: { discord: DLIA, nom: 'lia_discord' } });
+  verifier('D7-10 delier depuis Discord : ok', r.reponse && r.reponse.ok, court(r));
+  verifier('D7-11 en jeu : « tu l\'as délié depuis Discord »', await lia.attendreMessage(/délié depuis Discord/));
+  r = await api('delier', { discord: DLIA });
+  verifier('D7-12 délier deux fois : « pas-lie »', r.reponse && r.reponse.erreur === 'pas-lie');
+  // admin : lier un joueur HORS LIGNE (déjà venu), sans code
+  r = await api('admin-lier', { discord: DBOB, nom: 'bob_d', joueur: 'Bob' }, { par: { discord: DLIA, nom: 'lia', admin: false } });
+  verifier('D7-13 admin-lier sans par.admin : refusé (« admin »)', r.reponse && r.reponse.erreur === 'admin', court(r));
+  r = await api('admin-lier', { discord: DBOB, nom: 'bob_d', joueur: 'Personne' }, { par: ADMIN });
+  verifier('D7-14 admin-lier d\'un joueur jamais venu : « joueur-inconnu »', r.reponse && r.reponse.erreur === 'joueur-inconnu', court(r));
+  r = await api('admin-lier', { discord: DBOB, nom: 'bob_d', joueur: 'bob' }, { par: ADMIN });
+  verifier('D7-15 admin-lier de Bob hors ligne : ok, par « leo_admin (Discord) »', r.reponse && r.reponse.ok
+    && r.reponse.pseudo === 'Bob' && r.reponse.par === 'leo_admin (Discord)', court(r));
+  r = await api('admin-lier', { discord: '100000000000000074', nom: 'x', joueur: 'Bob' }, { par: ADMIN });
+  verifier('D7-16 Bob déjà lié : « compte-deja-lie » (avec le compte Discord)', r.reponse && r.reponse.erreur === 'compte-deja-lie'
+    && r.reponse.discord === DBOB, court(r));
+  const bob = await joueurQuiLit('Bob');
+  const avisBob = await bob.attendreMessage(/Pendant ton absence .*Un admin \(leo_admin \(Discord\)\) a lié ton compte au compte Discord @bob_d/, 10000);
+  verifier('D7-17 Bob à sa connexion : « Pendant ton absence … un admin a lié ton compte »', avisBob, JSON.stringify(bob.messages));
+  // console : délier Bob (il est en ligne : prévenu tout de suite)
+  bob.messages.length = 0;
+  const dl = rcon('leqg discord delier Bob');
+  verifier('D7-18 leqg discord delier Bob (console)', /n'est plus lié à @bob_d/.test(dl), dl);
+  verifier('D7-19 Bob prévenu en jeu : « Un admin (console) a délié ton compte »', await bob.attendreMessage(/Un admin \(console\) a délié ton compte/));
+  // de nouveau avec un code, pour la suite (D8, D9)
+  const code2 = await codeEnJeu(lia);
+  r = await api('lier', { code: code2, discord: DLIA, nom: 'lia_discord' });
+  verifier('D7-20 Lia relie son compte', r.reponse && r.reponse.ok, court(r));
+  const liste = rcon('leqg discord liens');
+  verifier('D7-21 leqg discord liens : 1 compte, Lia ↔ @lia_discord', /1 compte/.test(liste) && /Lia ↔ @lia_discord/.test(liste), liste);
+  // événements : lien / delien pour l'équipe seulement
+  const ev = await evenements(avant.dernier);
+  const l = ev.evenements.filter((x) => x.type === 'lien' || x.type === 'delien');
+  verifier('D7-22 événements lien, delien, lien (admin), delien (admin), lien', l.map((x) => x.type + (x.donnees.admin ? '+admin'
+    : '') + (x.donnees.origine ? ':' + x.donnees.origine : '')).join() === 'lien,delien:discord,lien+admin,delien:admin,lien',
+  JSON.stringify(l.map((x) => [x.type, x.donnees.origine, x.donnees.admin])));
+  verifier('D7-23 tous marqués « equipe » (jamais le salon public), avec joueur, uuid, compte Discord', l.every((x) =>
+    x.donnees.equipe === true && x.donnees.joueur && x.donnees.uuid && x.donnees.discord && x.donnees.nomDiscord), court(l));
+  verifier('D7-24 aucune commande dans le journal (ni /discord, ni leqg discord)', ev.evenements.every((x) =>
+    ['lien', 'delien'].includes(x.type)) && !JSON.stringify(ev).includes('/discord'), JSON.stringify(ev.evenements.map((x) => x.type)));
+  // 30 codes faux en tout : liaisons fermées une heure
+  for (let i = 0; i < 30; i++) await api('lier', { code: 'CCCCCC', discord: String(200000000000000000n + BigInt(i)), nom: 'x' });
+  r = await api('lier', { code: 'CCCCCC', discord: '300000000000000000', nom: 'x' });
+  verifier('D7-25 30 codes faux en tout : « bloque »', r.reponse && r.reponse.erreur === 'bloque', court(r));
+  bob.messages.length = 0;
+  bob.chat('/discord lier');
+  verifier('D7-26 en jeu : « les liaisons sont fermées pour un moment »', await bob.attendreMessage(/liaisons sont fermées/));
+  verifier('D7-27 leqg discord diag le signale', /Liaisons fermées jusqu'à/.test(rcon('leqg discord diag')));
+  rcon('leqg discord debloquer');
+  const c3 = await codeEnJeu(bob);
+  r = await api('lier', { code: c3, discord: DBOB, nom: 'bob_d' });
+  verifier('D7-28 leqg discord debloquer : de nouveau possible', r.reponse && r.reponse.ok, court(r));
+  // relu après un redémarrage
+  lia.quit();
+  bob.quit();
+  arreter();
+  demarrer();
+  r = await api('liens');
+  verifier('D7-29 après un redémarrage : les 2 liens sont toujours là', r.reponse && r.reponse.liens.length === 2, court(r));
+  const yml = fs.readFileSync(path.join(DIR, 'plugins/LEQG/discord/liens.yml'), 'utf8');
+  verifier('D7-30 liens.yml lisible (uuid, discord, nom-discord, pseudo)', /nom-discord: lia_discord/.test(yml) && /pseudo: Bob/.test(yml));
+}
+
+// ── D8 : stats de survie séparées des mini-jeux (EspaceChangeEvent, déconnexion, plantage) ──
+
+async function statsDe(pseudo, extra = {}) {
+  const r = await api('stats', { pseudo, ...extra });
+  return r.reponse || {};
+}
+const n = (o, k) => (o && o[k]) || 0;
+/** Attend que le joueur soit dans cet espace (d'après etat, publié chaque seconde). */
+async function espace(pseudo, quoi, ms = 15000) {
+  return attendre(async () => {
+    const e = (await api('etat')).reponse;
+    const j = e && e.joueurs.find((x) => x.pseudo === pseudo);
+    return j && j.espace === quoi ? j : null;
+  }, ms, 300);
+}
+
+// un nom neuf à chaque série (les stats de Minecraft d'un joueur ne repartent jamais de zéro)
+const ISA = process.env.ISA || ('Isa' + String(Date.now() % 100000));
+
+async function D8() {
+  console.log('▶ D8 — stats : survie et mini-jeux séparées (passages, déconnexion, plantage)');
+  const isa = await joueurQuiLit(ISA);
+  await dormir(1500);
+  rcon(`mjtest stat ${ISA} DEATHS 1`);
+  rcon(`mjtest stat ${ISA} MINE_BLOCK 5 STONE`);
+  let s = await statsDe(ISA);
+  verifier('D8-1 en survie : 1 mort, 5 pierres, rien aux mini-jeux', n(s.survie, 'custom/deaths') === 1
+    && n(s.survie, 'mined/stone') === 5 && !n(s.minijeux, 'custom/deaths') && s.enLigne === true, court(s));
+  isa.chat('/minijeux');
+  verifier('D8-2 Isa part aux mini-jeux', await espace(ISA, 'minijeux'));
+  await dormir(1000);
+  rcon(`mjtest stat ${ISA} DEATHS 3`);
+  rcon(`mjtest stat ${ISA} MINE_BLOCK 20 SNOW_BLOCK`);
+  s = await statsDe(ISA);
+  verifier('D8-3 aux mini-jeux : survie 1 mort ; mini-jeux 3 morts, 20 blocs de neige', n(s.survie, 'custom/deaths') === 1
+    && n(s.minijeux, 'custom/deaths') === 3 && n(s.minijeux, 'mined/snow_block') === 20 && !n(s.survie, 'mined/snow_block'),
+  court({ survie: s.survie && s.survie['custom/deaths'], mj: s.minijeux }));
+  isa.chat('/survie');
+  await espace(ISA, 'survie');
+  await dormir(1000);
+  rcon(`mjtest stat ${ISA} DEATHS 1`);
+  s = await statsDe(ISA);
+  verifier('D8-4 de retour : survie 2 morts, mini-jeux 3', n(s.survie, 'custom/deaths') === 2 && n(s.minijeux, 'custom/deaths') === 3,
+    court({ s: s.survie && s.survie['custom/deaths'], m: s.minijeux }));
+  // déconnexion en plein mini-jeu
+  isa.chat('/minijeux');
+  await espace(ISA, 'minijeux');
+  await dormir(1000);
+  rcon(`mjtest stat ${ISA} DEATHS 2`);
+  isa.quit();
+  await dormir(2500);
+  s = await statsDe(ISA);
+  verifier('D8-5 parti aux mini-jeux (hors ligne, lu dans le fichier) : survie 2, mini-jeux 5', s.enLigne === false
+    && n(s.survie, 'custom/deaths') === 2 && n(s.minijeux, 'custom/deaths') === 5, court({ e: s.enLigne, s: s.survie, m: s.minijeux }));
+  const isa2 = await joueurQuiLit(ISA);
+  await espace(ISA, 'survie');
+  await dormir(2000);
+  s = await statsDe(ISA);
+  verifier('D8-6 revenu (retour en survie à la connexion) : survie 2, mini-jeux 5', n(s.survie, 'custom/deaths') === 2
+    && n(s.minijeux, 'custom/deaths') === 5, court({ s: s.survie && s.survie['custom/deaths'], m: s.minijeux }));
+  // plantage pendant un mini-jeu
+  isa2.chat('/minijeux');
+  await espace(ISA, 'minijeux');
+  await dormir(1000);
+  rcon(`mjtest stat ${ISA} DEATHS 4`);
+  const iso = path.join(DIR, 'plugins/LEQG/stats/isolation');
+  const fIso = fs.readdirSync(iso).map((f) => JSON.parse(fs.readFileSync(path.join(iso, f), 'utf8')))
+    .filter((x) => x.depart).sort((a, b) => b.maj - a.maj)[0];
+  verifier('D8-7 la photo du départ est sur le disque avant le plantage (2 morts de survie, 3+2 aux mini-jeux)', fIso
+    && fIso.depart['custom/deaths'] === 2 && fIso.horsSurvie['custom/deaths'] === 5 && fIso.horsSurvie['mined/snow_block'] === 20,
+  court(fIso));
+  tuer();
+  await attendre(() => !vivant(), 20000, 500);
+  demarrer();
+  const isa3 = await joueurQuiLit(ISA);
+  await espace(ISA, 'survie');
+  await dormir(2000);
+  s = await statsDe(ISA);
+  verifier('D8-8 après le plantage : la survie n\'a pas bougé (2 morts), mini-jeux ≥ 5', n(s.survie, 'custom/deaths') === 2
+    && n(s.minijeux, 'custom/deaths') >= 5, court({ s: s.survie && s.survie['custom/deaths'], m: s.minijeux }));
+  // compteurs du QG
+  isa3.chat('bonjour tout le monde');
+  isa3.chat('!coucou');
+  await dormir(1500);
+  s = await statsDe(ISA);
+  verifier('D8-9 compteurs du QG : messages (nombre seulement), sessions (écrites à chaque départ ; le plantage perd au plus la dernière minute)', n(s.leqg, 'chat.messages') >= 1
+    && n(s.leqg, 'chat.global') >= 1 && n(s.leqg, 'sessions') >= 2 && !JSON.stringify(s).includes('bonjour'), court(s.leqg));
+  isa3.quit();
+  await dormir(1500);
+  const cpt = path.join(DIR, 'plugins/LEQG/stats/compteurs');
+  verifier('D8-10 compteurs écrits dans stats/compteurs/<uuid>.json', fs.existsSync(cpt) && fs.readdirSync(cpt).some((f) => f.endsWith('.json')));
+}
+
+// ── D9 : l'op stats (par pseudo, compte Discord, uuid ; semaine ; stats-tous ; rien ne coûte au jeu) ──
+
+async function D9() {
+  console.log('▶ D9 — stats et stats-tous (périodes, instantanés, joueurs hors ligne, TPS)');
+  const lia = await joueurQuiLit('Lia');
+  await dormir(1000);
+  let r = await api('stats', { discord: DLIA }, { par: { discord: DLIA, nom: 'lia_discord' } });
+  const s = r.reponse || {};
+  verifier('D9-1 stats par compte Discord : Lia, en ligne, lien, chiffres du moment', s.pseudo === 'Lia' && s.enLigne === true
+    && s.discord === DLIA && s.nomDiscord === 'lia_discord' && Math.abs(s.chiffresDe - Date.now()) < 5000 && s.survie
+    && s.survie['custom/play_time'] > 0 && s.premiereVenue > 0, court(s));
+  verifier('D9-2 jamais de position (ni dernière mort avec coordonnées)', !/"x"|"z"|world\|/.test(JSON.stringify(s)), court(s));
+  r = await api('stats', { uuid: s.uuid });
+  verifier('D9-3 stats par uuid', r.reponse && r.reponse.pseudo === 'Lia');
+  r = await api('stats', { pseudo: 'Bob' });
+  verifier('D9-4 Bob hors ligne : lu dans le fichier (chiffresDe = date du fichier)', r.reponse && r.reponse.enLigne === false
+    && r.reponse.chiffresDe > 0 && r.reponse.chiffresDe <= Date.now() && r.reponse.survie, court(r.reponse));
+  r = await api('stats', { pseudo: 'Personne' });
+  verifier('D9-5 joueur jamais venu : « inconnu »', r.reponse && r.reponse.erreur === 'inconnu', court(r));
+  r = await api('stats', { discord: '100000000000000099' });
+  verifier('D9-6 compte Discord pas lié : « pas-lie »', r.reponse && r.reponse.erreur === 'pas-lie', court(r));
+  r = await api('stats', { pseudo: 'Lia', periode: 'mois' });
+  verifier('D9-7 période inconnue : « forme »', r.reponse && r.reponse.erreur === 'forme');
+  // instantané : pris une minute après le démarrage (celui du dernier 20 h manquait)
+  const inst = path.join(DIR, 'plugins/LEQG/stats/instantanes');
+  const pris = await attendre(() => fs.existsSync(inst) && fs.readdirSync(inst).some((f) => f.endsWith('.json.gz')), 90000, 2000);
+  verifier('D9-8 instantané du jour écrit (stats/instantanes/AAAA-MM-JJ.json.gz)', pris);
+  const fichier = pris ? fs.readdirSync(inst).find((f) => f.endsWith('.json.gz')) : null;
+  const contenu = fichier ? JSON.parse(require('node:zlib').gunzipSync(fs.readFileSync(path.join(inst, fichier))).toString()) : {};
+  verifier('D9-9 l\'instantané ne contient que des nombres (aucune position, aucun inventaire)', contenu.joueurs
+    && Object.values(contenu.joueurs).every((j) => ['survie', 'minijeux', 'leqg'].every((k) => Object.values(j[k] || {})
+      .every((v) => typeof v === 'number'))) && !/"x"|inventaire/.test(JSON.stringify(contenu)), court(contenu));
+  // un instantané « d'il y a 8 jours » (copie de celui du jour) : la semaine se compte à partir de lui
+  if (fichier) {
+    const d = new Date(Date.parse(fichier.slice(0, 10) + 'T12:00:00Z') - 8 * 86400000).toISOString().slice(0, 10);
+    fs.copyFileSync(path.join(inst, fichier), path.join(inst, d + '.json.gz'));
+  }
+  rcon('mjtest stat Lia JUMP 7');
+  r = await api('stats', { pseudo: 'Lia', periode: 'semaine' });
+  const sem = r.reponse && r.reponse.semaine;
+  verifier('D9-10 période « semaine » : différence avec l\'instantané (7 sauts de plus)', sem && sem.depuis
+    && n(sem.survie, 'custom/jump') >= 7, court(sem));
+  const dateInst = fichier ? fichier.slice(0, 10) : '2026-01-01';
+  const t0 = Date.now();
+  r = await api('stats-tous', { depuis: dateInst });
+  const tous = r.reponse || {};
+  verifier(`D9-11 stats-tous {depuis} : tous les joueurs connus (Lia, Bob, Isa), différence et lien Discord (${Date.now() - t0} ms)`,
+    Array.isArray(tous.joueurs) && ['Lia', 'Bob', ISA].every((p) => tous.joueurs.some((j) => j.pseudo === p))
+    && tous.depuis && tous.depuis.date === dateInst && tous.joueurs.find((j) => j.pseudo === 'Lia').discord === DLIA
+    && tous.joueurs.every((j) => j.difference), court(tous));
+  verifier('D9-12 Isa : survie et mini-jeux séparés dans stats-tous aussi', (() => {
+    const i = tous.joueurs && tous.joueurs.find((j) => j.pseudo === ISA);
+    return i && n(i.survie, 'custom/deaths') === 2 && n(i.minijeux, 'custom/deaths') >= 5;
+  })(), court(tous.joueurs && tous.joueurs.find((j) => j.pseudo === ISA)));
+  r = await api('stats-tous', { depuis: 'hier' });
+  verifier('D9-13 stats-tous avec une date mal écrite : « forme »', r.reponse && r.reponse.erreur === 'forme');
+  // rien ne coûte au jeu : 40 requêtes stats et stats-tous d'affilée
+  for (let i = 0; i < 20; i++) {
+    await api('stats', { pseudo: 'Lia' });
+    await api('stats-tous', {});
+  }
+  const e = (await api('etat')).reponse;
+  const dd = rcon('leqg discord diag');
+  const ms = /photo des stats en ([\d,]+) ms/.exec(dd);
+  verifier(`D9-14 le jeu tourne (dernier tick frais, TPS ${e.tps}) ; photo des stats d'un joueur en ${ms ? ms[1] : '?'} ms`,
+    e.maintenant - e.dernierTick < 3000 && e.tps > 18 && ms && parseFloat(ms[1].replace(',', '.')) < 25, dd);
+  verifier('D9-15 leqg discord diag : liaison et stats', /Liaison : 2 comptes liés/.test(dd) && /Stats : \d+ joueurs? compté/.test(dd), dd);
+  lia.quit();
 }
 
 async function surveiller() {
@@ -571,11 +864,11 @@ async function surveiller() {
 }
 
 (async () => {
-  const scenarios = { D1, D2, D3, D4, D5, D10, DS, DJ };
+  const scenarios = { D1, D2, D3, D4, D5, D7, D8, D9, D10, DS, DJ };
   try {
     if (QUOI === 'surveiller') return await surveiller();
     if (QUOI === 'preparer' || QUOI === 'tout') await preparer();
-    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D10', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
+    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D7', 'D8', 'D9', 'D10', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
     for (const s of liste) {
       if (!scenarios[s]) throw new Error('scénario inconnu : ' + s);
       await scenarios[s]();
