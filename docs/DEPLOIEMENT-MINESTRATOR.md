@@ -604,14 +604,20 @@ Rien à installer chez tes amis, ta survie n'est pas touchée, rien de nouveau �
 1. **Installe la 2.5.1 avec la façon simple** du haut de ce § 14 : serveur allumé, remplace `plugins/LEQG.jar` (et
    `leqg-pack.txt`), `leqg diag` dit « Nouvelle version de LEQG posée (2.5.1) … », puis
    `leqg redemarrer 15m mise à jour`.
-2. Au redémarrage, la console écrit `[LEQG] LEQG 2.5.1 prêt (édition Survie) — modules actifs : …, discord.` et
-   `leqg diag` finit par **`Tout est en ordre ✔`**.
+2. Au redémarrage, la console écrit `[LEQG] LEQG 2.5.1 prêt (édition Survie) — modules actifs : …, discord.`
    - Si tu n'avais **jamais touché** à `discord.yml` (lien Discord pas encore allumé), il est mis à jour tout seul
-     (copie de l'ancien dans `plugins/LEQG/anciens/`).
-   - Si tu l'avais **allumé** (`actif: true`, ton port), il est **gardé tel quel** : la console le signale par un
-     avertissement et le nouveau modèle t'attend dans `plugins/LEQG/modeles/discord.yml`. **Tu n'as rien à faire** :
-     les nouveaux réglages ont leur valeur par défaut (code de liaison valable 10 minutes, relevés des stats gardés
-     60 jours, mots censurés pas comptés).
+     (la console : `discord.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, copie de
+     l'ancien dans `plugins/LEQG/anciens/`) et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu l'avais **allumé** (`actif: true`, ton port), il est **gardé tel quel** et tout marche (les nouveaux
+     réglages ont leur valeur par défaut : code de liaison valable 10 minutes, relevés des stats gardés 60 jours, mots
+     censurés pas comptés). Mais `leqg diag` garde un avertissement : `⚠ discord.yml : tu l'as modifié, donc le
+     plugin n'y touche pas, mais il en apporte une version plus récente…`. Pour le faire disparaître (2 minutes) :
+     onglet **Fichiers**, ouvre `plugins/LEQG/discord.yml` et **note ton port** (ligne `port:`, et
+     `adresses-autorisees` / `lien` si tu les avais remplis) ; **supprime** `plugins/LEQG/discord.yml` ; dans la
+     console : `leqg reload` (la console : `discord.yml absent : fichier par défaut (commenté) recréé` et `Module
+     désactivé` : le bot ne passe plus pendant quelques secondes) ; rouvre le nouveau `plugins/LEQG/discord.yml`,
+     remets `actif: true` et ton port (et tes autres lignes), enregistre, puis de nouveau `leqg reload` (la console :
+     `API ouverte sur le port …`). `leqg diag` n'a plus cet avertissement, et le bot continue de passer (même mot de passe).
 
 C'est tout. Ce qui change :
 - en jeu, **`/discord lier`** donne à chaque joueur un code à taper sur le Discord du QG (`/minecraft lier`) pour

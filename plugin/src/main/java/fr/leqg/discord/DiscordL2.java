@@ -602,7 +602,7 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
             return;
         }
         sauverAvis();
-        // après les messages d'accueil
+        // après les messages d'accueil (10 s)
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!p.isOnline()) {
                 avis.put(p.getUniqueId(), l);
@@ -613,7 +613,7 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
                 montrer(p, o.get("avis").getAsString(), o.get("nomDiscord").getAsString(), o.get("par").getAsString(),
                         o.get("t").getAsLong());
             }
-        }, 60L);
+        }, 200L); // après l'accueil du module survie et l'annonce des mini-jeux (140 ticks)
     }
 
     // ════════════════════════════════════════════════════════════

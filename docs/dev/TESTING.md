@@ -1910,7 +1910,19 @@ touché, gardé s'il a été allumé).
 
 Résultats du 02/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 2.5.1) :
 
-RESULTATS_L2
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 764/764 (46 de plus que la 2.5.0 : codes, liens, ops de liaison et `OperationsDiscord`, isolation, stats du jeu, compteurs, instantanés, réglages, `discord.yml` 2.5.0 → 2.5.1) |
+| Tests Python · `check-config.py` · `client.test.js` · vecteurs | 127 OK (2 sautés) · 69 · 6/6 · inchangés, identiques à la copie du bot |
+| `faux-bot.js` D7 seul | 30/30 |
+| `faux-bot.js` D8 + D9 (machine calme) | 25/25 ; photo des stats d'un joueur en 1,6 à 3,6 ms, `stats-tous` en ~150 ms, TPS 19,4-19,7 |
+| `faux-bot.js` P + D1-D5, D7-D10, DS, DJ (serveur neuf), **en même temps** que B et M | 135/136 : seul D9-14 raté, TPS 14,5 et photo en 20,8 ms pendant que 4 serveurs tournaient sur la machine (repassé seul : 2,4 ms, TPS 19,7) |
+| `minijeux-banc.js tout` (B1-B12), module actif + faux bot qui interroge | 137/137 (faux bot : 17 démarrages dont 14 après plantage, mode sécurité) |
+| `moderation.js tout` (M1-M11), module actif + faux bot | 60/60 |
+| `spleef-banc.js S1` (vraie partie à 3) | 45/45 ; compteurs `mj.spleef.parties` 1 chacun, `victoires` 1, `elimine` 2 |
+| Mise à jour 2.5.0 → 2.5.1 (façon simple du guide § 14 : jar posé serveur allumé, `leqg redemarrer 1m`) | `discord.yml` jamais touché : remplacé (copie dans `anciens/`), « Tout est en ordre ✔ » au redémarrage suivant (au 1er, seulement un ⚠ TPS dû à la machine chargée) ; `discord.yml` allumé : gardé tel quel, modèle dans `modeles/`, ⚠ « tu l'as modifié… », l'API répond (mêmes mot de passe et port, `ops` de la L2) ; supprimer `discord.yml` + `leqg reload` + remettre `actif`/`port` + `leqg reload` : l'avertissement disparaît, l'API répond |
+| Vrai client 26.3 (`lang:fr_fr`, captures `l2-cap/`) | `/discord lier` : « 🔗 Ton code : 5M5-MXP (clique pour le copier) », « Sur le Discord du QG, tape : /minecraft lier code:5M5MXP », « Il marche 10 minutes, une seule fois. Ne le donne à personne, même pas à un admin. » ; après `lier` : « ✔ Ton compte est lié à Discord : @leqg_test (nom d'utilisateur Discord). », « Ce n'est pas toi ? [Ce n'est pas moi → délier] » (rouge, souligné), « Ce que ça change » ; `/discord` : « Ton compte est lié à @leqg_test depuis le 02/12/2026. » ; hors ligne, `admin-delier` puis `admin-lier` : à la connexion, après l'accueil, « Pendant ton absence (02/12/2026) : … a délié ton compte … » et « … a lié ton compte au compte Discord @leqg_test2. » (au premier essai ces avis passaient avant « Bon retour au QG » : envoyés maintenant 10 s après la connexion) |
+
 
 ## Ce qu'on ne peut pas tester ici
 

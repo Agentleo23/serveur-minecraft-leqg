@@ -1096,7 +1096,7 @@ Erreurs communes : `forme` (argument manquant ou mal formé), `occupe`, `securit
 | `stats` | `{uuid}` ou `{pseudo}` ou `{discord}` (lié), `periode?`: `"toujours"` (défaut) ou `"semaine"` | § 14.10 | `inconnu` (jamais venu), `pas-lie` (`discord` non lié), `loupgarou` (participant d'une partie en cours : refusé à tous sauf à lui-même, d'après `par.discord`), `stats-indisponibles` (mode sécurité) |
 | `stats-tous` | `{depuis?: "AAAA-MM-JJ"}` | § 14.10 | `forme` (date), `occupe` (plus de 6 s), `stats-indisponibles` |
 
-**Ce que voit le joueur en jeu** (tout de suite s'il est connecté, sinon à sa prochaine connexion, 3 s après les
+**Ce que voit le joueur en jeu** (tout de suite s'il est connecté, sinon à sa prochaine connexion, 10 s après les
 messages d'accueil, précédé de « Pendant ton absence (JJ/MM/AAAA) : ») :
 - `lier` : « ✔ Ton compte est lié à Discord : @nom (nom d'utilisateur Discord). » + « Ce n'est pas toi ?
   [Ce n'est pas moi → délier] » (clic = `/discord delier`) + « Ce que ça change » (§ 8, adapté à ce qui existe) ;
