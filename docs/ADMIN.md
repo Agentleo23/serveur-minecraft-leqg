@@ -1155,7 +1155,7 @@ vérifier que le bot a le bon). Copie toute la ligne du fichier dans le `.env` d
   pour nous (404) », « trop lentes ») viennent en général de robots qui essaient tous les ports d'Internet : rien à
   faire, ils ne reçoivent qu'une réponse vide.
 - `L'horloge du VPS a 75 s d'écart` : les requêtes de plus de 60 s d'écart sont refusées ; remets le VPS à l'heure.
-- `Adresse … ignorée jusqu'à …` : 20 essais ratés en une minute depuis cette adresse ; elle est ignorée 10 minutes
+- `Adresse … ignorée jusqu'à …` : 20 essais ratés (ou connexions trop lentes) en une minute depuis cette adresse ; elle est ignorée 10 minutes
   (une ligne dans la console). `leqg discord debloquer` lève le blocage tout de suite (par exemple après avoir corrigé
   le mot de passe du bot).
 - `Journal : 37 événements gardés, dernier n° 412 — 0 événement en attente du bot`.

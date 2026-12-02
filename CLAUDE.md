@@ -211,6 +211,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** (soir) — **Contre-vérification sceptique de Discord L1** (plugin `leqg31/discord`, bot `minecraft`,
+  rien poussé). Réparé : une seule IP qui envoie lentement bloquait le bot (4 connexions max par IP, lenteur = échec),
+  console noyée par une attaque depuis beaucoup d'adresses (5 lignes / 10 min), rejeu possible après `leqg reload`
+  avec changement de port ; bot : fausse alerte « horloge » au redémarrage (alerte à la 3e). Bancs au vert (tableau
+  dans `docs/dev/TESTING.md`, « Contre-vérification sceptique de la L1 ») dont la mise à jour 2.4.1 → 2.5.0 rejouée
+  (`maj-guide-250.js` 42/42). **Reste** : IP vue derrière le port dédié Minestrator, essai sur le vrai Discord,
+  publier (build-pack) et fusionner le bot, avec l'accord du propriétaire.
 - **02/12/2026** (plus tard) — **Discord L1 côté plugin, 2.5.0** sur la branche locale `leqg31/discord`
   (/home/user/wt-dc, **rien de publié, rien poussé**) : module `fr.leqg.discord` désactivé par défaut (`discord.yml`),
   API chiffrée `POST /leqg/v1` (serveur HTTP maison, AES-256-GCM + HKDF, anti-rejeu, anti-force brute, filtre IP),

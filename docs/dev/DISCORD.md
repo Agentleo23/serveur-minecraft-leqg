@@ -988,7 +988,8 @@ conception ci-dessus ; changements notés « ≠ conception ».
 - `POST /leqg/v1` sur `0.0.0.0:<api.port>`. **≠ conception** : pas `com.sun.net.httpserver`, mais un petit serveur
   HTTP/1.1 écrit sur `ServerSocket` (`ServeurHttp`) : délai de lecture **total** de 5 s par connexion (un
   `HttpServer` du JDK n'en a pas sans propriété système globale à la JVM), 16 connexions traitées à la fois (la 17e
-  est fermée tout de suite, sans file d'attente), en-têtes ≤ 8 Kio, corps ≤ 64 Kio avec `Content-Length` (pas de
+  est fermée tout de suite, sans file d'attente), **4 connexions à la fois au plus par adresse IP** (la suivante est
+  fermée tout de suite : une seule adresse qui envoie lentement ne prend pas toutes les places), en-têtes ≤ 8 Kio, corps ≤ 64 Kio avec `Content-Length` (pas de
   `chunked`), une requête par connexion (`Connection: close`). Plus besoin du module `jdk.httpserver`.
 - Le bot doit donc ouvrir **une connexion par requête** (pas de keep-alive ; `agent: false` en Node).
 - Adresse non autorisée ou bloquée : `404` écrit tout de suite, sans lire la requête. Méthode, chemin, forme,
@@ -998,14 +999,17 @@ conception ci-dessus ; changements notés « ≠ conception ».
 | Cas | Réponse | Compte pour l'anti-force brute |
 |---|---|---|
 | Enveloppe illisible, mauvais secret, message modifié | `404` vide | oui |
-| `t` à plus de 60 s, ou `t` antérieur au démarrage du module | `200` chiffré `{"erreur":"horloge","maintenant":…}` | oui |
+| `t` à plus de 60 s, ou `t` antérieur au démarrage du module (ou à la réouverture de l'API par `leqg reload`) | `200` chiffré `{"erreur":"horloge","maintenant":…}` | oui |
 | Nonce déjà vu (rejeu) | `404` vide | non |
 | Plus de 10 000 nonces en 120 s | `200` chiffré `{"erreur":"occupe"}` | non |
 | Texte clair sans `op` texte | `200` chiffré `{"erreur":"forme"}` | oui |
 | `op` de la liste à venir (`liens`, `lier`, `delier`, `stats`, `stats-tous`, `inventaire`, `fiche`) | `200` chiffré `{"erreur":"inconnue"}` | **non** (un bot plus récent ne se fait pas bloquer) |
 | Toute autre `op` | `200` chiffré `{"erreur":"inconnue"}` | oui |
 
-Anti-force brute : 20 échecs en une minute par IP → IP ignorée 10 min (une ligne dans la console, une fois) ;
+| Connexion qui n'a pas fini d'envoyer sa requête en 5 s | fermée sans réponse | **oui** (le bot n'envoie jamais lentement) |
+
+Anti-force brute : 20 échecs en une minute par IP → IP ignorée 10 min (une ligne dans la console, une fois ; au plus
+5 lignes par 10 minutes, puis une seule ligne de résumé : `leqg discord diag` liste les 10 premières adresses) ;
 `leqg discord debloquer` lève les blocages. Le corps de la réponse est l'enveloppe (§ 2.3), `Content-Type:
 application/json`.
 

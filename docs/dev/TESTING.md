@@ -1845,6 +1845,43 @@ Résultats du 02/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 
 | `moderation.js tout` (M1-M11), **module actif** + faux bot | 59/60 puis 60/60 : M3 cherchait « v2.4.1 » écrit en dur dans le MOTD (corrigé en `v2.x.y`) ; le faux bot a reçu 11 `maintenance`, 9 `maintenance-fin`, 24 `sanction`, 4 `arret`, 5 `demarrage` |
 
 
+### Contre-vérification sceptique de la L1 (02/12/2026)
+
+Nouveaux outils : `tools/dev/discord/attaques.js` (attaques en plus de D10, sur un serveur préparé par
+`faux-bot.js preparer`) et `tools/dev/bot/maj-guide-250.js` (mise à jour 2.4.1 → 2.5.0 rejouée selon le guide § 14).
+
+```bash
+API=26303 RCON=26302 BOT_API=<bot-leqg>/src/features/minecraft/api.js node tools/dev/discord/attaques.js <dossier> tools/dev/discord/client.js
+LEQG_TEST_CACHE=<cache> PORT=… RCON=… API=… node tools/dev/bot/maj-guide-250.js <dossier> <LEQG-2.4.1.jar> <LEQG-2.5.0.jar> \
+  <leqg-pack.txt de la 2.4.1> <MiniJeuxTest.jar> <bot-leqg>/src/features/minecraft/api.js
+```
+
+Trouvé et réparé (commit « une adresse ne peut plus occuper toutes les places de l'API ») :
+- **une seule adresse qui envoie lentement bloquait le bot à 100 %** (A4 : 0 requête du bot sur 30 pendant 30 s) →
+  4 connexions à la fois au plus par adresse, et une connexion trop lente compte comme un échec (A4 : 30/30) ;
+- une attaque depuis 800 adresses écrivait **800 lignes** dans la console → 5 lignes par 10 minutes puis un résumé
+  (A5 : 4 lignes + 1) ; `leqg discord diag` n'en liste que 10 ;
+- une requête captée juste avant un `leqg reload` qui change le port pouvait être **rejouée** après (A8 : 200 avec
+  l'état) → requêtes datées d'avant la réouverture refusées (« horloge »).
+Côté bot (branche `minecraft`) : une seule réponse « horloge » (redémarrage du serveur avec un VPS un peu en retard)
+postait une fausse alerte dans 🤖・Logs-bot → alerte à la 3e de suite.
+
+| Banc (plugin réparé) | Résultat |
+|---|---|
+| JUnit | 719/719 (3 de plus) |
+| Tests Python · `check-config.py` · `client.test.js` · vecteurs | 127 OK (2 sautés) · 69 · 6/6 · 2 copies à jour (et identiques à celle du bot) |
+| `attaques.js` (A1-A10) | 55/55 (avant réparation : 48/49 sans A8, A8 5/6) ; aucun JSON piégé (60 000 `[`, nombres géants, binaire, UTF-8 invalide…), aucune méthode, aucun chemin ni début TLS/SSH ne donne autre chose qu'un 404 vide ; flot de 219 000 requêtes à mauvais secret depuis 800 adresses : pire dernier tick 198 ms, mspt 0,4-0,6 ; flot de requêtes valides : mspt 0,4 ; secret dans aucun journal ni dans la console, aucune pile d'exception |
+| Port déjà pris au démarrage | « le port … ne s'ouvre pas … Le reste de LEQG marche normalement », LEQG prêt avec tous ses modules, `leqg diag` le dit |
+| `faux-bot.js tout` (P, D1-D5, D10, DS, DJ) | 86/86 |
+| `maj-guide-250.js` (2.4.1 → 2.5.0, `LEQG.jar` remplacé serveur allumé, `leqg redemarrer`, puis activation) | 42/42 : `discord.yml` créé désactivé, **aucun port de plus** tant qu'il l'est, « Tout est en ordre ✔ » avant et après l'activation, lignes de la console du guide, secret en 600 jamais affiché, le client du vrai bot passe, survie identique (NBT, coffre de l'Ender, progrès) ; à l'activation le journal est vide (ni « demarrage » ni « mise-a-jour » : le module n'a jamais tourné avant) |
+| `maj-a-chaud.js sur-place` (2.5.0 → 2.5.1-test, module éteint) | 39/39 |
+| `minijeux-banc.js tout`, module actif + faux bot | 137/137 (faux bot : 17 démarrages dont 14 après plantage, mode sécurité) |
+| `moderation.js tout`, module actif + faux bot | 60/60 (24 sanctions, 5 maintenances) |
+| Tous les journaux d'événements des bancs | seulement les types prévus ; aucun champ de commande ni de chat (une raison de sanction « spam dans le chat » est la raison écrite par l'admin) |
+| Bot : `npm test` | 61/61 (2 de plus : « horloge » isolée, serveur éteint 8 h = un seul message) |
+| Bot : `banc-minecraft.js tout` contre le plugin réparé | 39/39 |
+| Croisement des deux clients Node (référence et bot) sur 2 000 tirages | identiques octet pour octet |
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
