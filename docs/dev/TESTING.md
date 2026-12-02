@@ -1823,6 +1823,7 @@ port), `leqg reload`. `surveiller` : la boucle du bot (etat + evenements toutes 
 | D4 | `mjtest figer 40` (thread principal bloqué) : l'API répond tout le temps, `maintenant − dernierTick` dépasse 30 s (« figé »), puis redevient frais |
 | D5 | `leqg maintenance 15m rester …` → `maintenance` (fin, raison telle quelle avec `[clic](…)` et `@everyone`, par), `etat` ; `maintenance off` → `maintenance-fin` (par) ; maintenance de 20 s → `maintenance-fin` « prévue » ; `ban` / `unban` d'un absent → deux `sanction` ; **aucune commande journalisée** (`leqg info`, `list`, `say`, `leqg diag`, `time set`) |
 | D10 | mauvais secret, message modifié, rejeu → 404 vides ; horloge +2 min → « horloge » chiffré ; op `console` → « inconnue », rien d'exécuté ; op `lier` (à venir) → « inconnue » ; corps de 70 Kio, `GET /`, autre chemin → 404 sans rien qui trahisse LEQG ; connexion lente fermée à ~5 s ; 16 connexions lentes : la suivante est fermée, le bot repasse 5 s après ; `adresses-autorisees` (refusée / acceptée sans rouvrir le port) ; 20 échecs depuis 127.0.0.2 → ignorée même avec le bon secret, 127.0.0.1 passe, une seule ligne en console, `leqg discord diag` compte tout, `leqg discord debloquer` ; `secret nouveau` (dit où, jamais le secret ; l'ancien ne marche plus) ; aucun événement ajouté par les attaques ; TPS normal |
+| DJ | nouveau `LEQG.jar` (2.5.1-test, `jar-autre-version.py`) posé **serveur allumé** : `jar-en-attente` en moins de 5 min, `etat.jarEnAttente`, l'API (en mémoire) répond toujours ; `leqg redemarrer 1m …` : au retour `arret-prevu`, `arret`, `demarrage`, `mise-a-jour` 2.5.0 → 2.5.1-test, même journal |
 | DS | data.yml et data.yml.bak illisibles : le module démarre quand même, `etat.modeSecurite`, événements `arret`, `demarrage`, `mode-securite` ; data.yml rendu → normal |
 
 **Non-interférence** : les bancs existants rejoués avec le module **actif** (discord.yml : `actif: true`, un port), et
@@ -1830,7 +1831,19 @@ le faux bot en `surveiller` qui interroge le serveur toutes les 10 s pendant tou
 <dossier> <jeu> <rcon> <api> <jar> [MiniJeuxTest.jar]` : serveur neuf `--prod`, discord.yml réglé, MiniJeuxTest.jar et
 `jeux.essai.visible: true` pour B), puis `RCON=… API=… node tools/dev/discord/faux-bot.js <dossier> - surveiller`.
 
-RÉSULTATS_DISCORD
+Résultats du 02/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 2.5.0) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 716/716 (dont 35 du module discord et des événements) |
+| Tests Python · `check-config.py` | 127 OK (2 sautés) · 69 contrôles |
+| `node --test tools/dev/discord/client.test.js` · `vecteurs.js --verifier` | 6/6 · 2 copies à jour |
+| `faux-bot.js tout` (P, D1, D2, D3, D4, D5, D10, DS) | 80/80 (une 1re série avait trouvé des défauts **du banc** : `server.pid` est celui de `timeout`, pas de Java, pour le `kill -9` ; l'état publié chaque seconde lu trop tôt ; `ban` d'un joueur jamais venu : réparés) |
+| `faux-bot.js DJ` | 6/6 |
+| `faux-bot.js D10` seul, machine calme | 24/24, TPS 19,9 pendant les attaques (pendant les séries en parallèle des autres bancs, la machine chargée descendait à ~10 TPS : sans lien avec l'API, le jeu tourne à 19,9 seul) |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`), **module actif** + faux bot qui interroge toutes les 10 s | 137/137 ; le faux bot a vu 17 démarrages dont 14 après plantage (B7, B8), 2 arrêts, le mode sécurité (B10), jamais de faux « figé » |
+| `moderation.js tout` (M1-M11), **module actif** + faux bot | 59/60 puis 60/60 : M3 cherchait « v2.4.1 » écrit en dur dans le MOTD (corrigé en `v2.x.y`) ; le faux bot a reçu 11 `maintenance`, 9 `maintenance-fin`, 24 `sanction`, 4 `arret`, 5 `demarrage` |
+
 
 ## Ce qu'on ne peut pas tester ici
 

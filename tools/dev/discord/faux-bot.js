@@ -3,7 +3,7 @@
 // vrai serveur de test, et joue les scénarios D de docs/dev/DISCORD.md § 10.2 (détail : docs/dev/TESTING.md, « Discord »).
 //
 //   LEQG_TEST_CACHE=<cache> PORT=26301 RCON=26302 API=26303 [MJTEST=<MiniJeuxTest.jar>] \
-//     node tools/dev/discord/faux-bot.js <dossier-du-serveur> <LEQG.jar> <D1|D2|D3|D4|D5|D10|DS|tout|preparer|surveiller>
+//     node tools/dev/discord/faux-bot.js <dossier-du-serveur> <LEQG.jar> <D1|D2|D3|D4|D5|D10|DS|DJ|tout|preparer|surveiller>
 //
 // « preparer » : serveur neuf (--fresh --prod --no-via), discord.yml réglé (actif: true, api.port = API), leqg reload.
 // Chaque scénario part du serveur tel qu'il est (préparé et allumé), et le laisse allumé.
@@ -17,7 +17,7 @@ const c = require('./client.js');
 
 const [DIR, JAR, QUOI = 'tout'] = process.argv.slice(2);
 if (!DIR || !JAR) {
-  console.error('usage : faux-bot.js <dossier> <LEQG.jar> <D1|D2|D3|D4|D5|D10|DS|tout|preparer|surveiller>');
+  console.error('usage : faux-bot.js <dossier> <LEQG.jar> <D1|D2|D3|D4|D5|D10|DS|DJ|tout|preparer|surveiller>');
   process.exit(2);
 }
 const PORT = Number(process.env.PORT || 26301);
@@ -48,8 +48,8 @@ function rcon(cmd) {
   return execFileSync('python3', [path.join(OUTILS, 'rcon.py'), '--port', String(RCON), '--password', 'test', cmd],
     { encoding: 'utf8', timeout: 30000 });
 }
-function demarrer(options = []) {
-  const out = execFileSync(path.join(OUTILS, 'start-test-server.sh'), [DIR, String(PORT), String(RCON), JAR, '--prod',
+function demarrer(options = [], jar = JAR) {
+  const out = execFileSync(path.join(OUTILS, 'start-test-server.sh'), [DIR, String(PORT), String(RCON), jar, '--prod',
     ...options], { encoding: 'utf8', timeout: 400000, env: process.env });
   if (!out.includes('READY')) throw new Error('le serveur ne démarre pas :\n' + out);
 }
@@ -519,6 +519,40 @@ async function DS() {
   }, 5000, 500)) !== null);
 }
 
+// ── DJ : nouvelle version posée serveur allumé (JarEnMemoire), puis redémarrage ──
+
+async function DJ() {
+  console.log('▶ DJ — nouveau LEQG.jar posé à chaud, puis redémarrage (jusqu\'à 6 min)');
+  const avant = await evenements(0);
+  const nouveau = path.join(path.dirname(path.resolve(DIR)), 'LEQG-2.5.1-test.jar');
+  execFileSync('python3', [path.join(OUTILS, 'jar-autre-version.py'), JAR, nouveau, '2.5.1-test']);
+  fs.copyFileSync(nouveau, path.join(DIR, 'plugins/LEQG.jar')); // serveur allumé (2.4.1 et plus)
+  const vu = await attendre(async () => {
+    const p = await evenements(avant.dernier);
+    return p.evenements && p.evenements.find((x) => x.type === 'jar-en-attente') ? p : null;
+  }, 330000, 5000);
+  const j = vu && vu.evenements.find((x) => x.type === 'jar-en-attente');
+  verifier('DJ-1 jar-en-attente (≤ 5 min) : 2.5.1-test, dans plugins, actuelle 2.5.0', j && j.donnees.version === '2.5.1-test'
+    && j.donnees.ou === 'plugins' && j.donnees.actuelle === '2.5.0' && !j.donnees.plusAncienne, court(vu));
+  const e = (await attendre(async () => {
+    const x = (await api('etat')).reponse;
+    return x && x.jarEnAttente ? x : null;
+  }, 3000, 300)) || {};
+  verifier('DJ-2 etat : jarEnAttente (≤ 1 s après)', e.jarEnAttente && e.jarEnAttente.version === '2.5.1-test', court(e));
+  verifier('DJ-3 l\'API (chargée en mémoire) répond toujours', e.version === '2.5.0');
+  rcon('leqg redemarrer 1m redemarrer mise à jour');
+  await attendre(() => !vivant(), 120000, 1000);
+  demarrer([], nouveau);
+  const ev = await evenements(vu ? vu.dernier : avant.dernier);
+  const types = ev.evenements ? ev.evenements.map((x) => x.type) : [];
+  verifier('DJ-4 au retour : arret-prevu, arret, demarrage, mise-a-jour', types.join()
+    === 'arret-prevu,arret,demarrage,mise-a-jour', JSON.stringify(types));
+  const m = (ev.evenements || []).find((x) => x.type === 'mise-a-jour');
+  verifier('DJ-5 mise-a-jour 2.5.0 → 2.5.1-test, même journal', m && m.donnees.de === '2.5.0'
+    && m.donnees.vers === '2.5.1-test' && ev.journal === avant.journal, court(m));
+  verifier('DJ-6 plus de jarEnAttente', !(await api('etat')).reponse.jarEnAttente);
+}
+
 async function surveiller() {
   let depuis = 0;
   for (;;) {
@@ -537,11 +571,11 @@ async function surveiller() {
 }
 
 (async () => {
-  const scenarios = { D1, D2, D3, D4, D5, D10, DS };
+  const scenarios = { D1, D2, D3, D4, D5, D10, DS, DJ };
   try {
     if (QUOI === 'surveiller') return await surveiller();
     if (QUOI === 'preparer' || QUOI === 'tout') await preparer();
-    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D10', 'DS'] : QUOI === 'preparer' ? [] : QUOI.split(',');
+    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D10', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
     for (const s of liste) {
       if (!scenarios[s]) throw new Error('scénario inconnu : ' + s);
       await scenarios[s]();

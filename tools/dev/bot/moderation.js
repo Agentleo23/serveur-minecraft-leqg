@@ -151,7 +151,7 @@ S.M3 = async () => {
   if (!/Maintenance active|maintenance active/i.test(rcon('maintenance'))) rcon('maintenance 2h test du banc');
   const p = await ping();
   const motd = plat(p.description);
-  check(/En maintenance/.test(motd) && /retour dans/.test(motd) && /v2\.4\.1/.test(motd),
+  check(/En maintenance/.test(motd) && /retour dans/.test(motd) && /v2\.\d+\.\d+/.test(motd),
     'M3 liste des serveurs : « En maintenance », « retour dans … » et la version de LEQG', motd);
   check(p.version && /Maintenance/.test(p.version.name) && p.version.protocol === -1,
     'M3 texte rouge « ⚒ Maintenance » à la place du nombre de joueurs (protocole -1)', JSON.stringify(p.version));

@@ -211,6 +211,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** (plus tard) — **Discord L1 côté plugin, 2.5.0** sur la branche locale `leqg31/discord`
+  (/home/user/wt-dc, **rien de publié, rien poussé**) : module `fr.leqg.discord` désactivé par défaut (`discord.yml`),
+  API chiffrée `POST /leqg/v1` (serveur HTTP maison, AES-256-GCM + HKDF, anti-rejeu, anti-force brute, filtre IP),
+  ops `etat` et `evenements`, journal `discord/evenements.jsonl`, plantage vu après coup, `leqg discord diag|secret
+  [nouveau]|debloquer` ; contrat pour le bot : `docs/dev/DISCORD.md` § 14 ; client de référence et vecteurs communs
+  dans `tools/dev/discord/`. Bancs : JUnit 716, faux bot D1-D5/D10/DS 80/80, DJ 6/6, B1-B12 137/137 et `moderation.js`
+  60/60 avec le module actif. Compteurs LEQG et instantanés reportés en L2 (2.5.1). **Reste** : contre-vérification,
+  le bot (branche `minecraft` de bot-leqg), puis publier avec l'accord du propriétaire.
 - **02/12/2026** — **2.4.1 publiée** (pack `7b45b002…`, commit 12570bf) : BedWars (lit à découvert, 3 cartes, vote),
   mise à jour à chaud (`plugins/update/` + `leqg redemarrer`), maintenance persistante avec choix (rester / redémarrer /
   arrêter), kick / ban / warn et écrans LEQG. Liens donnés au propriétaire. **Suite : Discord L1** (logs du serveur,
