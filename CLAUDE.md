@@ -211,6 +211,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** — **2.4.1 publiée** (pack `7b45b002…`, commit 12570bf) : BedWars (lit à découvert, 3 cartes, vote),
+  mise à jour à chaud (`plugins/update/` + `leqg redemarrer`), maintenance persistante avec choix (rester / redémarrer /
+  arrêter), kick / ban / warn et écrans LEQG. Liens donnés au propriétaire. **Suite : Discord L1** (logs du serveur,
+  `docs/dev/DISCORD.md` § 10 et § 11 bis) : plugin **2.5.0** (module `discord`, branche locale `leqg31/discord`), bot sur
+  la branche locale `minecraft` de `bot-leqg` (jamais poussée sur `base-bot-roles-perso` sans accord). Le « Loup-garou
+  tranquille » prendra le numéro suivant.
 - **01/12/2026** (nuit, plus tard) — **Contre-vérification de la 2.4.1 complète** sur `leqg30/integration` (rien de
   publié). Fusion vérifiée branche par branche (code Java intact). Réparé : `maintenance 1h redemarrer` (commande
   courte) faisait une maintenance immédiate avec « redemarrer » pour raison → passe à `leqg maintenance` ; « rester »
