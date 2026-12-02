@@ -457,10 +457,38 @@ public final class Partie implements Presence.Inscrite {
                 cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : bilan", t);
             }
         }
+        compterFin(issue);
         try {
             cadre.partieFinie(this, resultat);
         } catch (Throwable t) {
             cadre.plugin().getLogger().log(Level.WARNING, "Fin de partie " + id, t);
+        }
+    }
+
+    // ── stats du QG (docs/dev/DISCORD.md § 5.2) : seulement les participants de CETTE partie, jamais en essai ──
+
+    /** Ajoute {@code n} au compteur {@code mj.<jeu>.<quoi>} d'un participant de cette partie. */
+    private void compter(UUID id, String quoi, long n) {
+        if (participants.containsKey(id) && !"essai".equals(type.id())) {
+            fr.leqg.core.stats.Compteurs.ajouter(id, "mj." + type.id() + "." + quoi, n);
+        }
+    }
+
+    /** Fin de la partie : une partie jouée pour chaque participant, une victoire pour chaque gagnant. */
+    private void compterFin(Cycle.Issue issue) {
+        if (issue != Cycle.Issue.GAGNANT && issue != Cycle.Issue.TEMPS) {
+            return; // annulée, arrêtée, désertée : pas une vraie partie
+        }
+        try {
+            for (Participant part : participants.values()) {
+                compter(part.id(), "parties", 1);
+                // les gagnants sont des pseudos : comparés aux participants de cette partie seulement
+                if (resultat.gagnants().contains(part.nom())) {
+                    compter(part.id(), "victoires", 1);
+                }
+            }
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.FINE, "Jeu " + type.id() + " : stats", t);
         }
     }
 
@@ -563,10 +591,12 @@ public final class Partie implements Presence.Inscrite {
             return;
         }
         part.eliminer(rangs.elimination(tours));
+        compter(part.id(), "elimine", 1);
         if (killer != null) {
             Participant k = participants.get(killer.getUniqueId());
             if (k != null) {
                 k.ajouterElimination();
+                compter(k.id(), "eliminations", 1);
             }
         }
         remettreAZero(p, GameMode.SPECTATOR);
@@ -609,6 +639,7 @@ public final class Partie implements Presence.Inscrite {
         part.partir(rangs.depart());
         departs.remove(part.id());
         if (wasAlive && cycle.etat() == Cycle.Etat.EN_COURS) {
+            compter(part.id(), "abandons", 1);
             String text = "<gray><white>" + Msg.mini().escapeTags(part.nom()) + "</white> abandonne. "
                     + Classement.enVie(vivants()) + ".";
             for (Player x : joueursDansLArene()) {

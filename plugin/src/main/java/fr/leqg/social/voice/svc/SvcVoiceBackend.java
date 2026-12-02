@@ -444,6 +444,24 @@ final class SvcVoiceBackend implements VoiceBackend {
         }
     }
 
+    /**
+     * Stats du QG : un message radio de plus, sa durée et sa fréquence (jamais ce qui est dit). Pas pendant une partie
+     * de Loup-Garou : la fréquence de la meute ne doit rien trahir.
+     */
+    private static void compterTransmission(TransmissionTracker.Ended ended) {
+        try {
+            fr.leqg.LeqgPlugin pl = fr.leqg.LeqgPlugin.get();
+            if (pl != null && pl.calqueJeu().statut(ended.sender()) != fr.leqg.social.CalqueJeu.Statut.AUCUN) {
+                return;
+            }
+            fr.leqg.core.stats.Compteurs.ajouter(ended.sender(), "radio.transmissions", 1);
+            fr.leqg.core.stats.Compteurs.ajouter(ended.sender(), "radio.secondes", Math.round(ended.durationMs() / 1000.0));
+            fr.leqg.core.stats.Compteurs.ajouter(ended.sender(), "radio.frequence." + ended.frequency(), 1);
+        } catch (Throwable t) {
+            // une stat ne doit jamais gêner la radio
+        }
+    }
+
     /** Termine la transmission en cours de {@code sender} (s'il y en a une). Tout thread. */
     private void endTransmission(UUID sender) {
         TransmissionTracker.Ended ended = ctx.transmissions().end(sender);
@@ -458,6 +476,7 @@ final class SvcVoiceBackend implements VoiceBackend {
      * fermeture s'ils sont remis.
      */
     private void finish(VoicechatServerApi a, TransmissionTracker.Ended ended) {
+        compterTransmission(ended);
         RadioCodec codec = codecs.get(ended.sender());
         List<UUID> last = lastReceivers.remove(ended.sender());
         if (a != null && codec != null && !ended.receivers().isEmpty()) {

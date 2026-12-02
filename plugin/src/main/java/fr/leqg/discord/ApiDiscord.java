@@ -152,6 +152,7 @@ final class ApiDiscord {
         }
         String op;
         JsonObject args;
+        JsonObject par;
         try {
             JsonElement el = JsonParser.parseString(o.clair());
             JsonObject req = el.getAsJsonObject();
@@ -161,6 +162,7 @@ final class ApiDiscord {
             }
             op = p.getAsString();
             args = req.get("args") instanceof JsonObject a ? a : new JsonObject();
+            par = req.get("par") instanceof JsonObject pa ? pa : null;
         } catch (RuntimeException e) {
             compter("forme");
             echec(ip, maintenant);
@@ -170,7 +172,7 @@ final class ApiDiscord {
         }
         OperationsDiscord.Resultat res;
         try {
-            res = operations.traiter(op, args, maintenant);
+            res = operations.traiter(op, args, par, maintenant);
         } catch (RuntimeException e) {
             JsonObject r = new JsonObject();
             r.addProperty("erreur", "interne");

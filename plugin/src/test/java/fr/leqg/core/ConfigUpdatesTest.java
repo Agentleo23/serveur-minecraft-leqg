@@ -411,7 +411,7 @@ class ConfigUpdatesTest {
             }
         }
         // les versions des packs publiés : seulement les fichiers encore livrés (ceux de « La Brume » en sont retirés)
-        assertEquals(Set.of("chat.yml", "config.yml", "minijeux.yml", "survie.yml", "voix.yml"),
+        assertEquals(Set.of("chat.yml", "config.yml", "discord.yml", "minijeux.yml", "survie.yml", "voix.yml"),
                 PublishedConfigs.HASHES.keySet());
         for (String f : PublishedConfigs.HASHES.keySet()) {
             assertTrue(shipped.contains(f), "version publiée d'un fichier qui n'est plus livré : " + f);
@@ -506,6 +506,35 @@ class ConfigUpdatesTest {
         assertTrue(now.contains("\n  fin: redemarrage\n"), "la 2.4.1 : fin: redemarrage");
         assertTrue(now.contains("bouton\n  #                 « Arrêter » du panneau") || now.contains("« Arrêter »"),
                 "le commentaire dit comment faire un vrai arrêt");
+    }
+
+    @Test
+    void miseAJourDepuisLa250_discordJamaisModifieEstRemplace() throws Exception {
+        // la 2.5.1 : liaison des comptes (liaison.duree-code) et stats (stats.compter-insultes, stats.instantanes-jours)
+        assertUpdatedFrom("2.5.0", List.of("discord.yml"));
+        String old = new String(published("2.5.0", "discord.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("discord.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("duree-code"));
+        assertTrue(now.contains("duree-code: 10m") && now.contains("compter-insultes: false")
+                && now.contains("instantanes-jours: 60") && now.contains("\nactif: false\n"));
+    }
+
+    @Test
+    void discord250ActiveParLAdminNestJamaisRemplace() throws Exception {
+        // l'admin a allumé le module en 2.5.0 (actif: true, son port) : son fichier reste tel quel, avec un modèle à côté
+        String f = "discord.yml";
+        byte[] old = published("2.5.0", f);
+        byte[] mine = new String(old, StandardCharsets.UTF_8).replace("actif: false", "actif: true")
+                .replace("  port: 0", "  port: 26310").getBytes(StandardCharsets.UTF_8);
+        Path sub = Files.createDirectories(dir.resolve("discord-250-active"));
+        Files.write(sub.resolve(f), mine);
+        Files.writeString(sub.resolve(ConfigUpdates.RECORD_FILE),
+                ConfigUpdates.formatRecord(Map.of(f, ConfigUpdates.sha256(old))), StandardCharsets.UTF_8);
+        ConfigUpdates u = new ConfigUpdates(sub.toFile(), logger, "plugins/LEQG", PublishedConfigs.HASHES,
+                () -> LocalDateTime.of(2026, 12, 3, 10, 0, 0));
+        ConfigUpdates.Result r = u.check(f, mine, shipped(f), true);
+        assertFalse(r.state() == ConfigUpdates.State.UPDATED);
+        assertArrayEquals(mine, Files.readAllBytes(sub.resolve(f)), "le fichier de l'admin reste tel quel");
     }
 
     @Test

@@ -17,8 +17,18 @@ import java.util.function.Consumer;
  * @param port      le port de l'API (0 = pas réglé)
  * @param adresses  adresses IP autorisées (vide = toutes), sous leur forme normalisée
  * @param carteLien adresse publique de la carte squaremap (vide = aucune)
+ * @param dureeCodeMs     validité d'un code de liaison (liaison.duree-code, 2 à 60 min, 10 min par défaut)
+ * @param compterInsultes compter les mots remplacés par le filtre du chat (stats.compter-insultes, faux par défaut)
+ * @param instantanesJours jours d'instantanés des stats gardés (stats.instantanes-jours, 7 à 3650, 60 par défaut)
  */
-public record ReglagesDiscord(boolean actif, int port, Set<String> adresses, String carteLien) {
+public record ReglagesDiscord(boolean actif, int port, Set<String> adresses, String carteLien, long dureeCodeMs,
+                              boolean compterInsultes, int instantanesJours) {
+
+    public static final long DUREE_CODE_DEFAUT = 10 * 60_000L;
+
+    public ReglagesDiscord(boolean actif, int port, Set<String> adresses, String carteLien) {
+        this(actif, port, adresses, carteLien, DUREE_CODE_DEFAUT, false, 60);
+    }
 
     public static ReglagesDiscord defauts() {
         return new ReglagesDiscord(false, 0, Set.of(), "");
@@ -80,7 +90,33 @@ public record ReglagesDiscord(boolean actif, int port, Set<String> adresses, Str
         } else if (c != null) {
             avert.accept("discord.yml : carte.lien doit être un texte : ignoré");
         }
-        return new ReglagesDiscord(actif, port, Set.copyOf(adresses), carte);
+        long duree = DUREE_CODE_DEFAUT;
+        Object d = cfg.get("liaison.duree-code");
+        if (d != null) {
+            long min = fr.leqg.social.Durations.parseMinutes(String.valueOf(d));
+            if (min < 2 || min > 60) {
+                avert.accept("discord.yml : liaison.duree-code doit être une durée de 2 à 60 minutes (« " + d + " ») : 10m utilisé");
+            } else {
+                duree = min * 60_000L;
+            }
+        }
+        boolean insultes = false;
+        Object ci = cfg.get("stats.compter-insultes");
+        if (ci instanceof Boolean b) {
+            insultes = b;
+        } else if (ci != null) {
+            avert.accept("discord.yml : stats.compter-insultes doit valoir true ou false (« " + ci + " ») : false utilisé");
+        }
+        int jours = 60;
+        Object j = cfg.get("stats.instantanes-jours");
+        if (j instanceof Number n && n.doubleValue() == Math.rint(n.doubleValue()) && n.longValue() >= 7
+                && n.longValue() <= 3650) {
+            jours = n.intValue();
+        } else if (j != null) {
+            avert.accept("discord.yml : stats.instantanes-jours doit être un nombre de jours de 7 à 3650 (« " + j
+                    + " ») : 60 utilisé");
+        }
+        return new ReglagesDiscord(actif, port, Set.copyOf(adresses), carte, duree, insultes, jours);
     }
 
     /**

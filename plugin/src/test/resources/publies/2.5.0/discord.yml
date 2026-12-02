@@ -1,0 +1,24 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — lien avec le bot Discord « le QG »
+#  Le bot interroge le serveur (chiffré) pour poster dans le salon des logs : démarré, arrêté, redémarrage prévu,
+#  maintenance, nouvelle version, plantage. Aucune commande n'est journalisée, et rien ne peut être commandé depuis
+#  Discord. Guide : docs/ADMIN.md, « Discord » ; installation : guide Minestrator, § 14.
+#  Après modification :  /leqg reload
+#  Le mot de passe partagé avec le bot n'est PAS ici : il est dans plugins/LEQG/discord/secret.txt
+#  (« leqg discord secret » dit où il est ; « leqg discord secret nouveau » en fabrique un autre).
+# ═══════════════════════════════════════════════════════════════
+
+# true = le serveur répond au bot sur le port ci-dessous ; false = rien n'est ouvert, rien n'est noté.
+actif: false
+
+api:
+  # Le 3e port dédié Minestrator (onglet Accès), le même que MC_API_PORT dans le .env du bot. 0 = pas encore réglé.
+  port: 0
+  # Facultatif : seule(s) cette ou ces adresses IP peuvent parler au serveur (l'IP du VPS du bot), par exemple
+  # adresses-autorisees: ["203.0.113.10"]. Vide = toutes (le chiffrement protège de toute façon).
+  # Ne la remplis que si « leqg discord diag » montre bien l'IP de ton VPS comme « IP vue ».
+  adresses-autorisees: []
+
+carte:
+  # Adresse publique de la carte squaremap (ex. http://IP:PORT), donnée au bot pour ses liens. Vide = pas de lien.
+  lien: ""

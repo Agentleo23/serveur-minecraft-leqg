@@ -537,6 +537,11 @@ final class PartieBedWars extends Jeu {
         Equipe e = vies.equipe(id);
         Vies.Issue issue = vies.mourir(id, tueur == null ? null : tueur.getUniqueId(), now,
                 reglages.reapparitionSec() * 1000L);
+        // stats du QG : participants de cette partie seulement (tueur vérifié juste au-dessus)
+        fr.leqg.core.stats.Compteurs.ajouter(id, "bedwars.morts", 1);
+        if (tueur != null) {
+            fr.leqg.core.stats.Compteurs.ajouter(tueur.getUniqueId(), "bedwars.kills", 1);
+        }
         // le tueur récupère les ressources de sa victime
         if (tueur != null && enJeu(tueur)) {
             butin(p, tueur);
@@ -829,6 +834,7 @@ final class PartieBedWars extends Jeu {
 
     /** Le lit d'une équipe vient d'être cassé par un joueur. */
     private void litDetruit(Equipe e, Player par) {
+        fr.leqg.core.stats.Compteurs.ajouter(par.getUniqueId(), "bedwars.lits-detruits", 1);
         String phrase = "<white><bold>Le lit de l'équipe " + e.nomEnCouleur() + "</bold> <white>a été détruit par "
                 + nomEnCouleur(par) + "<white> !";
         annoncer(phrase);

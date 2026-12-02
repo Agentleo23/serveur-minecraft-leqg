@@ -982,6 +982,7 @@ public final class LoupGarouModule implements Module {
             aux("<gray> • <white><n></white> était <r><e>", Msg.p("n", h.nom()),
                     Msg.p("r", h.role() == null ? "sans rôle" : h.role().article()), Msg.p("e", h.vivant() ? "" : " ☠"));
         }
+        compterFin(v);
         // les rôles n'entrent dans le journal du serveur qu'à la fin
         plugin.getLogger().info("[loupgarou] Fin de la partie " + partie.id() + " : " + v.texte() + ". Rôles : "
                 + String.join(", ", roles) + ".");
@@ -992,6 +993,40 @@ public final class LoupGarouModule implements Module {
             }
         }
         terminer();
+    }
+
+    /**
+     * Stats du QG (docs/dev/DISCORD.md § 5.2), seulement à la fin : pendant la partie, rien ne bouge (un chiffre qui
+     * change en direct trahirait un loup). Une partie arrêtée par un admin ne compte pas.
+     */
+    private void compterFin(PartieLG.Vainqueur v) {
+        if (v == PartieLG.Vainqueur.ARRET) {
+            return;
+        }
+        try {
+            for (Habitant h : partie.habitants()) {
+                if (h.role() == null) {
+                    continue;
+                }
+                java.util.UUID id = h.id();
+                fr.leqg.core.stats.Compteurs.ajouter(id, "lg.parties", 1);
+                fr.leqg.core.stats.Compteurs.ajouter(id, "lg.role." + h.role().name().toLowerCase(java.util.Locale.ROOT), 1);
+                boolean gagne = (v == PartieLG.Vainqueur.VILLAGE && h.camp() == fr.leqg.loupgarou.coeur.Camp.VILLAGE)
+                        || (v == PartieLG.Vainqueur.LOUPS && h.camp() == fr.leqg.loupgarou.coeur.Camp.LOUPS);
+                if (gagne) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.victoires", 1);
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.victoires." + (h.camp() == fr.leqg.loupgarou.coeur.Camp.LOUPS
+                            ? "loups" : "village"), 1);
+                }
+                if (h.vivant()) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.survies", 1);
+                } else if (h.causeMort() != null) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.morts." + h.causeMort().name().toLowerCase(java.util.Locale.ROOT), 1);
+                }
+            }
+        } catch (Throwable t) {
+            plugin.getLogger().log(java.util.logging.Level.FINE, "[loupgarou] stats", t);
+        }
     }
 
     /** Défait tout ce que la partie a posé, puis l'archive. */

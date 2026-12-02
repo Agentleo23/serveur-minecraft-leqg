@@ -72,6 +72,8 @@ public final class DiscordModule implements Module {
     private long debut;
     private final List<BukkitTask> taches = new ArrayList<>();
     private final BiConsumer<String, Map<String, Object>> recepteur = this::noter;
+    /** Livraison L2 (2.5.1) : liaison des comptes et stats. */
+    private @Nullable DiscordL2 l2;
 
     /** L'état publié chaque seconde par le thread principal, lu par les fils de l'API (jamais modifié ensuite). */
     private volatile JsonObject etatPublie = new JsonObject();
@@ -100,6 +102,8 @@ public final class DiscordModule implements Module {
     @Override
     public void enable() {
         lireReglages();
+        l2 = new DiscordL2(plugin, dossier(), reglages.dureeCodeMs());
+        l2.enregistrerCommande();
         plugin.adminCommand().register(new Commande());
         if (reglages.actif()) {
             demarrer(true);
@@ -110,6 +114,9 @@ public final class DiscordModule implements Module {
     public void disable() {
         if (demarre) {
             arreter(true);
+        }
+        if (l2 != null) {
+            l2.fermer();
         }
     }
 
@@ -151,6 +158,14 @@ public final class DiscordModule implements Module {
             plugin.getLogger().warning("⚠ " + w);
         }
         plugin.configFiles().setValueWarnings("discord.yml", List.copyOf(avertissements));
+        // les stats tournent même module éteint : leurs réglages s'appliquent toujours
+        fr.leqg.core.stats.Compteurs.compterInsultes(reglages.compterInsultes());
+        if (plugin.stats() != null) {
+            plugin.stats().reglages(reglages.instantanesJours());
+        }
+        if (l2 != null) {
+            l2.dureeCode(reglages.dureeCodeMs());
+        }
     }
 
     private Path dossier() {
@@ -177,6 +192,9 @@ public final class DiscordModule implements Module {
         }
         journal.ouvrir();
         EvenementsServeur.brancher(recepteur);
+        if (l2 != null) {
+            l2.demarrer();
+        }
 
         arretBrutal = constaterArret();
         ecrireBattement();
@@ -232,6 +250,9 @@ public final class DiscordModule implements Module {
                     "serveur", Bukkit.isStopping());
         }
         EvenementsServeur.debrancher(recepteur);
+        if (l2 != null) {
+            l2.arreter();
+        }
         if (journal != null) {
             journal.fermer();
         }
@@ -262,7 +283,7 @@ public final class DiscordModule implements Module {
             return;
         }
         JournalEvenements j = journal;
-        OperationsDiscord ops = new OperationsDiscord(() -> etatPublie, j, d -> dernierDepuis = d);
+        OperationsDiscord ops = new OperationsDiscord(() -> etatPublie, j, d -> dernierDepuis = d, l2);
         // les nonces déjà vus sont perdus quand l'API est rouverte (port changé par leqg reload) : on refuse alors
         // toute requête datée d'avant la réouverture, pour qu'aucune ne puisse être rejouée
         ApiDiscord a = new ApiDiscord(reglages.port(), cles, reglages.adresses(), ops, antiForceBrute,
@@ -457,6 +478,9 @@ public final class DiscordModule implements Module {
                 o.addProperty("dernierEvenement", j.dernier());
             }
             etatPublie = o;
+            if (l2 != null) {
+                l2.publier();
+            }
         } catch (Throwable t) {
             plugin.getLogger().log(Level.FINE, "[Discord] publication de l'état", t);
         }
@@ -597,6 +621,27 @@ public final class DiscordModule implements Module {
             d.warn("Au démarrage : arrêt brutal constaté (dernière activité à " + (arretBrutal > 0 ? heure(arretBrutal)
                     : "?") + "), signalé au bot.");
         }
+        if (l2 != null) {
+            for (String[] l : l2.lignesDiag()) {
+                if (l[0].equals("warn")) {
+                    d.warn(l[1]);
+                } else {
+                    d.info(l[1]);
+                }
+            }
+        }
+        fr.leqg.core.stats.StatsService st = plugin.stats();
+        if (st != null) {
+            long di = st.dernierInstantane();
+            d.info("Stats : " + TextUtil.count(st.compteurs().joueurs().size(), "joueur compté", "joueurs comptés")
+                    + ", instantanés gardés : " + st.instantanes().dates().size()
+                    + (di > 0 ? " (dernier à " + heure(di) + ")" : "")
+                    + (st.dureeDernierePhotoMicros() > 0 ? ", dernière photo des stats en "
+                    + String.format(Locale.FRANCE, "%.1f ms", st.dureeDernierePhotoMicros() / 1000.0) : ""));
+            for (String w : st.avertissements()) {
+                d.warn("Stats : " + w);
+            }
+        }
         String[] jar = jarEnAttente;
         if (jar != null) {
             d.info("Nouvelle version posée (" + jar[0] + ", " + ("update".equals(jar[1]) ? "plugins/update" : "plugins")
@@ -648,7 +693,8 @@ public final class DiscordModule implements Module {
 
     private final class Commande extends Subcommand {
         Commande() {
-            super("discord", "<diag|secret [nouveau]|debloquer>", "Lien avec le bot Discord : état, mot de passe du bot");
+            super("discord", "<diag|secret [nouveau]|debloquer|liens|delier <pseudo>>",
+                    "Lien avec le bot Discord : état, mot de passe du bot, comptes liés");
         }
 
         @Override
@@ -662,19 +708,38 @@ public final class DiscordModule implements Module {
                     }
                 }
                 case "secret" -> secret(sender, args.length > 1 && args[1].equalsIgnoreCase("nouveau"));
+                case "liens" -> {
+                    if (l2 != null) {
+                        l2.commandeLiens(sender);
+                    }
+                }
+                case "delier", "délier" -> {
+                    if (args.length < 2) {
+                        plugin.msg().send(sender, "<gray>Usage : <white>leqg discord delier <pseudo></white>");
+                    } else if (l2 != null) {
+                        l2.commandeDelier(sender, args[1]);
+                    }
+                }
                 case "debloquer", "débloquer" -> {
+                    if (l2 != null && l2.codes().bloqueJusqua() > 0) {
+                        plugin.msg().send(sender, "<green>✔ Liaisons des comptes rouvertes.");
+                    }
+                    if (l2 != null) {
+                        l2.codes().debloquer();
+                    }
                     int n = antiForceBrute.toutDebloquer(System.currentTimeMillis());
                     plugin.msg().send(sender, n == 0 ? "<gray>Aucune adresse n'était ignorée."
                             : "<green>✔ <n> de nouveau écoutée.", Msg.p("n", TextUtil.count(n, "adresse", "adresses")));
                 }
-                default -> plugin.msg().send(sender, "<gray>Usage : <white>leqg discord <diag|secret [nouveau]|debloquer>");
+                default -> plugin.msg().send(sender, "<gray>Usage : <white>leqg discord <diag|secret [nouveau]|debloquer|liens"
+                        + "|delier <pseudo>>");
             }
         }
 
         @Override
         public List<String> complete(CommandSender sender, String[] args) {
             if (args.length == 1) {
-                return List.of("diag", "secret", "debloquer");
+                return List.of("diag", "secret", "debloquer", "liens", "delier");
             }
             if (args.length == 2 && args[0].equalsIgnoreCase("secret")) {
                 return List.of("nouveau");

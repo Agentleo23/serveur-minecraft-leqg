@@ -71,6 +71,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private VersionServeur versionServeur;
     private EspaceService espaces;
     private Moderation moderation;
+    private fr.leqg.core.stats.StatsService stats;
     /** Sauvegarde automatique de data.yml et sa période (s), replanifiée par /leqg reload. */
     private BukkitTask autosaveTask;
     private long autosaveSeconds;
@@ -134,6 +135,17 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         this.moderation = new Moderation(this);
         moderation.enable();
 
+        // les stats des joueurs (compteurs du QG, survie séparée des mini-jeux, instantanés) : pas en mode sécurité
+        if (!state.isLoadFailed()) {
+            this.stats = new fr.leqg.core.stats.StatsService(this);
+            try {
+                stats.enable();
+            } catch (Throwable t) {
+                getLogger().log(Level.SEVERE, "Les stats des joueurs n'ont pas pu démarrer (le reste marche)", t);
+                stats = null;
+            }
+        }
+
         // les coffres de survie des mini-jeux : avant les modules et même en mode sécurité
         this.espaces = new EspaceService(this);
         espaces.enable();
@@ -191,6 +203,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public void onDisable() {
         if (espaces != null) {
             espaces.disable(); // d'abord : tout le monde rentre en survie avec ses affaires (avant l'au revoir)
+        }
+        if (stats != null) {
+            stats.disable(); // après les retours en survie (leurs photos de stats sont écrites)
         }
         if (adminMenus != null) {
             adminMenus.closeAll();
@@ -413,6 +428,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public EspaceService espaces() { return espaces; }
     /** Maintenance, sanctions et écrans de déconnexion (null avant le démarrage). */
     public Moderation moderation() { return moderation; }
+    /** Stats des joueurs (null en mode sécurité ou si elles n'ont pas démarré). */
+    public fr.leqg.core.stats.StatsService stats() { return stats; }
 
     /** Le calque d'un jeu posé sur la survie (Loup-Garou) : lu par le chat et le vocal, jamais null. */
     public fr.leqg.social.CalqueJeu calqueJeu() { return calqueJeu; }

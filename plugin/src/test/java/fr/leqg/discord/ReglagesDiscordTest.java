@@ -76,4 +76,26 @@ class ReglagesDiscordTest {
         assertNull(ReglagesDiscord.normaliser("999.1.1.1"));
         assertNull(ReglagesDiscord.normaliser(""));
     }
+
+    @Test
+    void reglagesDeLaLiaisonEtDesStats() {
+        YamlConfiguration y = new YamlConfiguration();
+        y.set("liaison.duree-code", "15m");
+        y.set("stats.compter-insultes", true);
+        y.set("stats.instantanes-jours", 90);
+        List<String> w = new ArrayList<>();
+        ReglagesDiscord r = ReglagesDiscord.lire(y, w::add);
+        assertTrue(w.isEmpty(), w.toString());
+        assertEquals(15 * 60_000L, r.dureeCodeMs());
+        assertTrue(r.compterInsultes());
+        assertEquals(90, r.instantanesJours());
+        y.set("liaison.duree-code", "3h");
+        y.set("stats.compter-insultes", "oui");
+        y.set("stats.instantanes-jours", 2);
+        r = ReglagesDiscord.lire(y, w::add);
+        assertEquals(3, w.size(), w.toString());
+        assertEquals(ReglagesDiscord.DUREE_CODE_DEFAUT, r.dureeCodeMs());
+        assertFalse(r.compterInsultes());
+        assertEquals(60, r.instantanesJours());
+    }
 }

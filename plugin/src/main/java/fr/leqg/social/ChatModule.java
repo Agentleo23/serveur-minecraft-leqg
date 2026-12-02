@@ -507,6 +507,9 @@ public final class ChatModule implements Module {
             return text;
         }
         List<String> entries = r.entries();
+        if (fr.leqg.core.stats.Compteurs.compterInsultes()) {
+            fr.leqg.core.stats.Compteurs.ajouter(senderId, "chat.censures", r.matches().size());
+        }
         boolean block = s.filter().action() == ChatSettings.FilterAction.BLOQUER;
         report(s, senderId, senderName, text, entries, context, block ? "bloqué" : "censuré", true);
         if (block) {
@@ -691,6 +694,7 @@ public final class ChatModule implements Module {
         if (filtered == null) {
             return;
         }
+        fr.leqg.core.stats.Compteurs.ajouter(sender.getUniqueId(), "chat.global", 1);
         Component name = ChatFormats.playerName(sender.getName(), sender.displayName());
         Component message = Component.text(filtered);
         Component line = ChatFormats.global(s, name, message);

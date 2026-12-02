@@ -111,6 +111,8 @@ final class ChatListener implements Listener {
             }
         }
 
+        // stats du QG : le nombre de messages, jamais leur contenu
+        fr.leqg.core.stats.Compteurs.ajouter(id, global ? "chat.global" : "chat.messages", 1);
         if (!global && routing.hearers() == 0) {
             module.nobodyHears(id);
         }
@@ -203,13 +205,17 @@ final class ChatListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPrivateCommandMonitor(PlayerCommandPreprocessEvent event) {
         ChatSettings s = module.settings();
-        if (s == null || plugin.spy().spies().isEmpty()) {
+        if (s == null) {
             return;
         }
         PrivateCommand pc = PrivateCommand.parse(event.getMessage(), s.commands().direct(), s.commands().team(),
                 s.commands().pub());
         if (pc != null) {
-            module.copyPrivateToSpies(event.getPlayer(), pc);
+            // stats du QG : le nombre de messages privés envoyés, jamais leur contenu ni leur destinataire
+            fr.leqg.core.stats.Compteurs.ajouter(event.getPlayer().getUniqueId(), "chat.prives", 1);
+            if (!plugin.spy().spies().isEmpty()) {
+                module.copyPrivateToSpies(event.getPlayer(), pc);
+            }
         }
     }
 

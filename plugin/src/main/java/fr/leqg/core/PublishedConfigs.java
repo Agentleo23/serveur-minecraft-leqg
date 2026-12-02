@@ -18,8 +18,8 @@ import java.util.Set;
  * chapitres.yml, pnj.yml…) ne sont plus lus, donc plus jamais comparés ni remplacés (ils restent tels quels dans
  * plugins/LEQG).</p>
  *
- * <p>moderation.yml (2.4.1) et discord.yml (2.5.0) n'ont encore jamais changé depuis leur première version publiée :
- * ils n'ont pas d'entrée ici (le fichier de suivi suffit).</p>
+ * <p>moderation.yml (2.4.1) n'a encore jamais changé depuis sa première version publiée : il n'a pas d'entrée ici (le
+ * fichier de suivi suffit). discord.yml de la 2.5.0 (pack f905751) a changé en 2.5.1 (liaison, stats).</p>
  */
 final class PublishedConfigs {
 
@@ -31,6 +31,10 @@ final class PublishedConfigs {
                     "47e6e2929c38fc1835a4f28b5b9cf3f9c996d5b02955829e05d1ca9f3ebdf29a", // b27d84b
                     "eb0a9ac7bef4b0bfb8220cc1c406314bd556b90feefb231234027c119d218653", // 83a521b
                     "a4c87d318570f3c787cd92ec88a2802e4b5431310a900670bff56832d0b5f98c" // 30462ac
+            )),
+            Map.entry("discord.yml", Set.of(
+                    // 2.5.0 : logs seulement (la 2.5.1 ajoute liaison.duree-code et stats)
+                    "71e9fa611f5c71e07e15f96454e601de5ed8449211d6b575283ddc400c317dab" // f905751 (2.5.0)
             )),
             Map.entry("config.yml", Set.of(
                     "82b90db7f015e488c1f5955523df11245d5dd08b48df38921d7cc6dc6f692cea", // 9902e76
