@@ -211,6 +211,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **02/12/2026** (nuit) — **Contre-vérification sceptique de la L2** (plugin `leqg32/discord-l2`, bot `minecraft-l2`,
+  rien poussé ni publié). Réparé : délier par pseudo visait le pseudo gardé dans le lien (après un changement de
+  pseudo, le mauvais joueur) ; `/me` compté comme message privé ; instantané de 20 h qui pouvait rester bloqué ;
+  bot : `/minecraft compte` contre la 2.5.0, test de la vraie permission Administrateur, banc `compat-plugin-250.js`.
+  Nouveau banc `sceptique-l2.js` (vraie partie de Loup-Garou, `liens.yml` abîmé, kill -9, 110 joueurs). Tous les
+  bancs au vert (tableau dans `docs/dev/TESTING.md`). **Reste** : essai sur le vrai Discord, publier et fusionner le
+  bot avec l'accord du propriétaire ; lui dire que, s'il a allumé `discord.yml` en 2.5.0, la mise à jour laisse un
+  avertissement à enlever à la main (guide § 14), et que le MP du bot passe malgré `dm_disabled`.
 - **02/12/2026** (soir, plus tard) — **Discord L2 côté plugin, 2.5.1** sur la branche locale `leqg32/discord-l2`
   (/home/user/wt-dc2, **rien de publié, rien poussé**) : liaison des comptes (`/discord lier|delier` en jeu, code à
   usage unique ; ops `lier`, `delier`, `admin-lier`, `admin-delier`, `liens` ; événements `lien`/`delien` marqués

@@ -1924,6 +1924,35 @@ Résultats du 02/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 
 | Vrai client 26.3 (`lang:fr_fr`, captures `l2-cap/`) | `/discord lier` : « 🔗 Ton code : 5M5-MXP (clique pour le copier) », « Sur le Discord du QG, tape : /minecraft lier code:5M5MXP », « Il marche 10 minutes, une seule fois. Ne le donne à personne, même pas à un admin. » ; après `lier` : « ✔ Ton compte est lié à Discord : @leqg_test (nom d'utilisateur Discord). », « Ce n'est pas toi ? [Ce n'est pas moi → délier] » (rouge, souligné), « Ce que ça change » ; `/discord` : « Ton compte est lié à @leqg_test depuis le 02/12/2026. » ; hors ligne, `admin-delier` puis `admin-lier` : à la connexion, après l'accueil, « Pendant ton absence (02/12/2026) : … a délié ton compte … » et « … a lié ton compte au compte Discord @leqg_test2. » (au premier essai ces avis passaient avant « Bon retour au QG » : envoyés maintenant 10 s après la connexion) |
 
 
+## Contre-vérification sceptique de la L2 (2.5.1)
+
+Plugin `leqg32/discord-l2` (après réparations), bot `minecraft-l2`. Nouveau banc : `tools/dev/discord/sceptique-l2.js`
+(X1 vraie partie de Loup-Garou, X2 `liens.yml` puis `.bak` abîmés, X3 `kill -9` juste après des liaisons, X4
+`stats-tous` avec 50 joueurs factices hors ligne et 5 en ligne) ; côté bot : `scripts/compat-plugin-250.js` (bot L2
+contre un vrai plugin 2.5.0).
+
+Réparé : `admin-delier {joueur}` et `leqg discord delier <pseudo>` délient le joueur qui porte ce pseudo **aujourd'hui**
+(avant : celui dont le lien gardait ce pseudo, peut-être un autre après un changement de pseudo) ; `/me` n'est plus
+compté comme message privé ; l'instantané de 20 h ne peut plus rester bloqué (drapeau « en cours » levé avant le
+relevé) ; bot : `/minecraft compte` contre un plugin 2.5.0 dit « pas encore la version 2.5.1 » (au lieu de « tape
+/discord lier »), test des outils admin avec la vraie permission Administrateur.
+
+| Banc | Résultat |
+|---|---|
+| JUnit · Python · `check-config.py` · `client.test.js` · vecteurs | 765/765 · 127 OK (2 sautés) · 69 · 6/6 · identiques (plugin, outils, bot) |
+| `faux-bot.js` P, D1-D5, D7-D10, DS, DJ (3 serveurs en même temps) | 135/136 : D9-14 (TPS 14,6, photo 2,1 ms) dû à la charge ; D7-D9 repassés au calme : 55/55 (D9-14 : TPS 20, photo 3,0 ms) |
+| `attaques.js` | 53/55 en même temps que les autres bancs (A8 : le port « nouveau » était pris par un autre serveur du banc) ; A8, A9 repassés : 5/5 |
+| `minijeux-banc.js tout` (B1-B12), module actif + faux bot | 137/137 ; aucun compteur `mj.essai` |
+| `moderation.js tout`, module actif + faux bot | 60/60 |
+| `bedwars-banc.js W1`, module actif | 54/54 ; `bedwars.kills`, `bedwars.lits-detruits`, `mj.bedwars.parties|victoires|eliminations|elimine`, `bedwars.morts` justes ; rien des mini-jeux dans la survie |
+| `sceptique-l2.js` X1-X4 | X1 13/13, X2 7/7, X3 2/2 (4 liaisons sur 4 gardées), X4 6/6 au calme (110 joueurs, 4 `stats-tous` en parallèle en 2,4 s, 8 Mio, TPS 19,3 → 19,6, photo 2,1 ms) |
+| `maj-a-chaud.js` 2.5.0 → 2.5.1 (sur place) | 39/39 |
+| Guide § 14 (jar posé serveur allumé + `leqg redemarrer`) | `discord.yml` jamais touché : 7/8 (seul ⚠ TPS de la machine chargée) ; `discord.yml` allumé : 8/9 (⚠ « tu l'as modifié », attendu et expliqué par le guide), l'API répond avec les ops de la L2 |
+| Bot `npm test` | 82/82 |
+| Bot L2 `banc-minecraft.js tout` contre la 2.5.1 | 76/76 |
+| Bot L1 de production (`base-bot-roles-perso`) `banc-minecraft.js tout` contre la 2.5.1 | 37/39 : les 2 ratés attendent le texte « 2.5.0 » (le bot affiche bien « 2.5.1 ») ; `lien`/`delien` ignorés (aucun envoi) |
+| Bot L2 contre un plugin 2.5.0 (`compat-plugin-250.js`) | 11/11 : pas d'exception, « pas encore la version 2.5.1 », bot pas bloqué |
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
