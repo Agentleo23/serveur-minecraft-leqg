@@ -214,9 +214,9 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 - **02/12/2026** (fin d'après-midi) — **2.5.1 publiée** (pack `7279b946…`) : liaison Discord↔Minecraft (`/discord lier`,
   code tapé sur Discord, outils admin), compteurs du QG (`fr.leqg.core.stats`), `/stat`. Côté Minestrator : 2.5.0 installée,
   `discord.yml` allumé (3e port pris) par la discussion « ordinateur » ; **le `.env` du bot n'est pas encore rempli** (le Mac
-  n'a pas accès au VPS : clé SSH sur le PC Windows du propriétaire). Bot L2 : branche locale `minecraft-l2` (bundle
-  `/home/user/bot-minecraft-l2.bundle`), **en attente de l'accord** pour `base-bot-roles-perso` ; question ouverte : le MP au
-  joueur lié/délié par un admin passe outre `dm_disabled`.
+  n'a pas accès au VPS : clé SSH sur le PC Windows du propriétaire). Puis (soir) : le propriétaire a rempli le `.env` depuis son PC
+  Windows, **lien en marche** (IP vue = VPS), **2.5.1 installée**. Avec son accord, **bot L2 poussé** sur
+  `base-bot-roles-perso` (3b2529b) ; MP au joueur lié/délié par un admin : **oui** (confirmé, passe outre `dm_disabled`).
 - **02/12/2026** (nuit) — **Contre-vérification sceptique de la L2** (plugin `leqg32/discord-l2`, bot `minecraft-l2`,
   rien poussé ni publié). Réparé : délier par pseudo visait le pseudo gardé dans le lien (après un changement de
   pseudo, le mauvais joueur) ; `/me` compté comme message privé ; instantané de 20 h qui pouvait rester bloqué ;
