@@ -1,6 +1,7 @@
 # LEQG ↔ bot Discord « le QG » — conception
 
-État : **conception, rien n’est codé ; contre-examinée le 01/12/2026 (§ 13)**. Écrite le 01/12/2026 après lecture de `serveur-minecraft-leqg`
+État : **conception contre-examinée le 01/12/2026 (§ 13) ; L1 côté plugin codée en 2.5.0 (branche `leqg31/discord`) :
+le contrat exact (ops, événements, champs) est au § 14, qui fait foi pour le bot**. Écrite le 01/12/2026 après lecture de `serveur-minecraft-leqg`
 (branche `claude/peaceful-wright-kgx9pd`, plugin 2.4.0, chantiers 2.4.1 dans `wt-maj`, `wt-mod`, `wt-bw`) et de
 `bot-leqg` (branche `base-bot-roles-perso`, commit `bd7ce9c`). Destination prévue dans le dépôt : `docs/dev/DISCORD.md`.
 
@@ -149,8 +150,8 @@ dépôt. **Jamais affiché** dans la console ni écrit dans `latest.log` (le pro
 de l'aide ; tout utilisateur du panneau voit la console) : `leqg discord secret` dit seulement **où** est le fichier
 et ses 4 premiers caractères, pour vérifier qu'on a copié le bon. Le propriétaire le recopie dans le `.env` du bot (`MC_SECRET=`). `leqg discord secret nouveau` en fabrique un
 autre (l'ancien cesse aussitôt de marcher). Deux clés dérivées (HKDF-SHA256, sel vide ; Java 25 a l'API `javax.crypto.KDF` « HKDF-SHA256 » en standard, JEP 510 ;
-côté Node `crypto.hkdfSync`) : `info="leqg-discord-v1
-requete"` et `info="leqg-discord-v1 reponse"`.
+côté Node `crypto.hkdfSync`) : `info="leqg-discord-v1 requete"` et `info="leqg-discord-v1 reponse"` (une espace entre
+les deux mots ; vérifié par les vecteurs communs).
 
 **Enveloppe** (JSON, dans les deux sens) :
 ```json
@@ -975,3 +976,94 @@ un port dédié Minestrator ; la présence de `jdk.httpserver` dans leur Java ; 
 (`?world=minecraft_overworld&zoom=&x=&z=`) ; la réponse du port du jeu quand le serveur est éteint (connexion refusée
 ou page d'attente).
 
+
+---
+
+## 14. Ce qui est codé : L1 côté plugin (2.5.0) — le contrat pour le bot
+
+Module `fr.leqg.discord` (branche locale `leqg31/discord`). Ce paragraphe fait foi là où il précise ou change la
+conception ci-dessus ; changements notés « ≠ conception ».
+
+### 14.1 Transport
+- `POST /leqg/v1` sur `0.0.0.0:<api.port>`. **≠ conception** : pas `com.sun.net.httpserver`, mais un petit serveur
+  HTTP/1.1 écrit sur `ServerSocket` (`ServeurHttp`) : délai de lecture **total** de 5 s par connexion (un
+  `HttpServer` du JDK n'en a pas sans propriété système globale à la JVM), 16 connexions traitées à la fois (la 17e
+  est fermée tout de suite, sans file d'attente), en-têtes ≤ 8 Kio, corps ≤ 64 Kio avec `Content-Length` (pas de
+  `chunked`), une requête par connexion (`Connection: close`). Plus besoin du module `jdk.httpserver`.
+- Le bot doit donc ouvrir **une connexion par requête** (pas de keep-alive ; `agent: false` en Node).
+- Adresse non autorisée ou bloquée : `404` écrit tout de suite, sans lire la requête. Méthode, chemin, forme,
+  taille : `404` sans corps (aucun en-tête `Server`). Délai dépassé : connexion fermée sans réponse.
+
+### 14.2 Contrôles et réponses
+| Cas | Réponse | Compte pour l'anti-force brute |
+|---|---|---|
+| Enveloppe illisible, mauvais secret, message modifié | `404` vide | oui |
+| `t` à plus de 60 s, ou `t` antérieur au démarrage du module | `200` chiffré `{"erreur":"horloge","maintenant":…}` | oui |
+| Nonce déjà vu (rejeu) | `404` vide | non |
+| Plus de 10 000 nonces en 120 s | `200` chiffré `{"erreur":"occupe"}` | non |
+| Texte clair sans `op` texte | `200` chiffré `{"erreur":"forme"}` | oui |
+| `op` de la liste à venir (`liens`, `lier`, `delier`, `stats`, `stats-tous`, `inventaire`, `fiche`) | `200` chiffré `{"erreur":"inconnue"}` | **non** (un bot plus récent ne se fait pas bloquer) |
+| Toute autre `op` | `200` chiffré `{"erreur":"inconnue"}` | oui |
+
+Anti-force brute : 20 échecs en une minute par IP → IP ignorée 10 min (une ligne dans la console, une fois) ;
+`leqg discord debloquer` lève les blocages. Le corps de la réponse est l'enveloppe (§ 2.3), `Content-Type:
+application/json`.
+
+### 14.3 `etat`
+```json
+{ "version": "2.5.0", "minecraft": "26.3", "demarreA": 1796202383322, "dernierTick": 1796202434827, "tps": 19.9,
+  "maxJoueurs": 20, "joueurs": [ { "pseudo": "Adou", "uuid": "…", "espace": "survie|minijeux|loupgarou" } ],
+  "maintenance": { "active": true, "fin": 1796206000000, "raison": "…", "par": "Léo" },
+  "compteARebours": { "reste": 840, "fin": …, "action": "redemarrage|arret|maintenance", "raison": "…", "par": "…" },
+  "jarEnAttente": { "version": "2.5.1", "ou": "plugins|update" },
+  "carte": "", "modeSecurite": false, "journal": "ee_wlGUFOGog", "dernierEvenement": 12, "maintenant": 1796202435393 }
+```
+`compteARebours` et `jarEnAttente` sont absents quand il n'y en a pas ; `maintenance.fin` = 0 : durée indéterminée.
+Tout est publié chaque seconde par une tâche du thread principal (`dernierTick` = heure de cette publication) ; le
+fil de l'API ne fait que copier. Figé = `maintenant − dernierTick > 30 000` (l'API répond toujours, vérifié D4).
+
+### 14.4 `evenements {depuis}`
+Réponse : `{ "journal": "<id>", "dernier": 412, "plusAncien": 213, "suite": false, "evenements": [ {n, t, type,
+donnees}, … ] }` (au plus 200 ; `suite: true` = redemander avec le dernier `n` reçu). Le journal garde 14 jours et
+2 000 événements, **et toujours le dernier** (la numérotation ne repart jamais à 1 tant que le fichier existe). Si
+`journal` change ou si `dernier < mc_last_seq` : repartir de `depuis: 0`.
+
+| type | donnees | Salon (bot) |
+|---|---|---|
+| `demarrage` | `version`, `minecraft`, `serveur` (Paper …), `duree` (ms depuis le lancement de Java), `apresPlantage` (true si arrêt brutal), `maintenance` (true si le serveur démarre en maintenance) | 📡 |
+| `demarrage-apres-plantage` | `derniereActivite` (ms, dernier battement ; absent si illisible) — toujours **juste avant** le `demarrage` correspondant : le bot peut n'afficher qu'un message | 📡 |
+| `mise-a-jour` | `de`, `vers` (juste après `demarrage`) | 📡 |
+| `mode-securite` | `detail` | 📡 + 🤖 |
+| `arret` | `prevu` (true si fin d'un compte à rebours), `action` (`redemarrage`/`arret`, si prévu), `maintenance` (true si le serveur repart en maintenance), `serveur` (true : le serveur s'arrête ; false : seul le plugin, `/reload`) | 📡 |
+| `arret-prevu` | `secondes`, `fin` (ms), `action` (`redemarrage`/`arret`/`maintenance`), `maintenance` (durée en s si une maintenance suit ; 0 = indéterminée), `raison`, `par`, `remplace` (true si un compte à rebours en cours est remplacé) | 📡 |
+| `arret-annule` | `action`, `par`, `remplacePar` (quand une maintenance immédiate le remplace : pas d'annonce « annulé » en jeu) | 📡 |
+| `maintenance` | `fin` (ms, 0 = indéterminée), `raison`, `par`, `miseAJour` (true si une maintenance active est prolongée/modifiée) | 📡 |
+| `maintenance-fin` | `par` (levée à la main) ou `prevue: true` (heure de fin atteinte) | 📡 |
+| `jar-en-attente` | `version`, `actuelle`, `ou` (`plugins`/`update`), `plusAncienne` (true : mauvais fichier posé) ; vérifié toutes les 5 min, annoncé une fois par version | 📡 |
+| `sanction` | `sanction` (`avertissement`, `expulsion`, `ban`, `deban`, `mute`, `demute`), `joueur`, `uuid`, `par`, `raison`, `fin` (ms, ban/mute temporaire) | 🔨 Modération (équipe) **seulement**, jamais 📡 |
+
+Non faits en L1 : `diag` (avertissements au démarrage), `lien`/`delien` (L2). **Aucune commande n'est journalisée**
+(vérifié D5-6 : `leqg info`, `list`, `say`, `time set`… n'ajoutent rien). Les textes (`raison`, `par`) sont
+transmis **tels quels** (y compris `@everyone`, `[texte](url)`, `_`) : l'échappement est le travail du bot (§ 2.6).
+
+### 14.5 Plantage après coup, version
+- `discord/battement` réécrit toutes les 30 s (et au démarrage du module), `discord/arret-propre` écrit à l'arrêt du
+  module et **effacé au démarrage** (vérifié D3-6 : deux plantages de suite sont vus).
+- `discord/etat.yml` : `derniere-version` (pour `mise-a-jour`).
+- Module allumé ou éteint par `leqg reload` : ni `demarrage` ni `arret` (vérifié D1-20) ; le marqueur d'arrêt propre
+  est écrit quand il s'éteint.
+
+### 14.6 Pas encore fait (noté pour L2)
+- **Compteurs LEQG et instantanés (§ 5.2, § 5.4)** : pas en L1. Ils touchent une vingtaine de classes des modules
+  social, mini-jeux et loup-garou (et la règle d'or des mini-jeux) : ce n'est ni isolé ni petit, donc pour la 2.5.1
+  avec `stats`, avec ses propres bancs. Conséquence : l'historique des compteurs commencera en 2.5.1 (les stats
+  vanilla de Minecraft, elles, existent déjà depuis le début).
+- Isolation survie/mini-jeux des stats vanilla (§ 5.1) : idem, L2.
+- Événement `diag` au démarrage : facultatif, pas fait.
+
+### 14.7 Client de référence et vecteurs
+`tools/dev/discord/client.js` (Node, sans dépendance) est l'implémentation de référence du client, à reprendre dans
+le bot (`src/features/minecraft/api.js`). `tools/dev/discord/vecteurs-discord-v1.json` (secret de TEST) est la copie
+pour le bot ; elle est identique à `plugin/src/test/resources/vecteurs-discord-v1.json` (JUnit `EnveloppeTest`,
+`node --test tools/dev/discord/client.test.js`, test Python `test_discord_vecteurs`). `node tools/dev/discord/vecteurs.js`
+les refabrique (identiques octet pour octet).

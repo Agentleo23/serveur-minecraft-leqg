@@ -234,7 +234,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg info` | État du serveur : édition et version du plugin, mondes de survie et point d'apparition (« Spawn : world X Y Z »), sommeil, nombre de joueurs qui voient le tableau à droite ou l'ont masqué, joueurs en ligne, déjà venus et muets, modules, date de construction du pack installé. |
 | `leqg diag [section]` | Bilan de santé, qui doit finir par « Tout est en ordre ✔ » (§ 4). |
 | `leqg debug [module] [on\|off]` | Journal détaillé d'un module (§ 4). |
-| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml`, `loupgarou.yml` et `moderation.yml` (§ 5) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » ; si un fichier a une erreur (syntaxe YAML, fichier illisible), la réponse le dit tout de suite : « Configuration rechargée, mais un fichier a un problème : » suivi du fichier, de la ligne fautive et de ce qui est utilisé à la place (les valeurs par défaut). Une partie de mini-jeu déjà commencée garde les réglages de son lancement ; les nouveaux valent pour les parties suivantes. |
+| `leqg reload` | Relit `config.yml`, `survie.yml`, `chat.yml`, `voix.yml`, `minijeux.yml`, `loupgarou.yml`, `moderation.yml` et `discord.yml` (§ 5, § 11) et repose le pourcentage de dormeurs sur les mondes de survie. Réponse : « Configuration rechargée. » ; si un fichier a une erreur (syntaxe YAML, fichier illisible), la réponse le dit tout de suite : « Configuration rechargée, mais un fichier a un problème : » suivi du fichier, de la ligne fautive et de ce qui est utilisé à la place (les valeurs par défaut). Une partie de mini-jeu déjà commencée garde les réglages de son lancement ; les nouveaux valent pour les parties suivantes. |
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg redemarrer <durée> [redemarrer\|arreter\|maintenance [durée]] [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et redémarrage, arrêt ou maintenance (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : en jeu, le menu ; dans la console, où en est le compte à rebours. `leqg redemarrer annuler` : l'annuler. |
 | `leqg maintenance [durée] [rester\|redemarrer\|arreter] [raison]` | La maintenance, en choisissant si le serveur reste allumé, redémarre ou s'arrête (§ 2) ; en jeu sans rien après : le menu. `leqg maintenance off` pour rouvrir. |
@@ -244,6 +244,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg minijeux <info\|jeux\|lancer\|arreter\|envoyer\|renvoyer\|ouvrir\|fermer\|salon regenerer>` | Les mini-jeux (§ 9) : qui est où, les parties et les files, ouvrir ou fermer les départs, envoyer un joueur au salon ou le renvoyer en survie (`renvoyer tous`). |
 | `leqg lg [etat\|arreter\|nettoyer]` | Le Loup-Garou (§ 10) : où en est la partie (avec les rôles, sauf si tu joues), l'arrêter, retirer les objets du jeu oubliés et les tombes de décor d'une partie finie. |
 | `leqg coffre <joueur> [liste\|voir <session> [ender]\|rendre <session>\|liberer]` | Les coffres de survie d'un joueur (§ 9) : la liste, une copie en lecture seule, rendre un coffre choisi, sortir de quarantaine. Marche aussi en mode sécurité. |
+| `leqg discord [diag\|secret [nouveau]\|debloquer]` | Le lien avec le bot Discord (§ 11) : est-il allumé, le bot passe-t-il, requêtes refusées ; où est le mot de passe du bot (jamais affiché en entier) ; en fabriquer un nouveau ; lever le blocage d'une adresse. |
 | `leqg voix [info\|test]` | État du vocal : Simple Voice Chat et sa portée (« Distance vocale 25 blocs, chuchotement 4 blocs »), recette du talkie-walkie en place, joueurs connectés au vocal (avec ou sans le mod), radios allumées, transmissions, sons de la radio (« Sons de la radio : « clic » (60 ms) au début et « clic » (285 ms) à la fin, volume 0.18 (15 dB plus bas qu'une voix normale) »). `test` te joue les sons du talkie-walkie (en jeu) : ton clic d'appui et le son de début, puis, une seconde après, le son de fin et ton clic de fin — ce qu'entendent ceux qui t'écoutent. |
 
 Les commandes de l'ancienne édition « La Brume » n'existent plus, remise à zéro de la partie comprise :
@@ -1111,3 +1112,62 @@ Commenté en français : le mode proposé à la création, le nombre de joueurs 
 zone (`zone.rayon-par-defaut: 500`), les heures du jour de jeu (cloche à 6 000, vote à 9 600, nuit à 13 000…) et les
 compositions des modes simple, normal et max. Les choix du propriétaire : à 6 joueurs, 1 loup, Voyante, Salvateur,
 Sorcière, Chasseur et Villageois ; à 7, 2 loups, Voyante, Sorcière, Chasseur et 2 Villageois. `leqg reload` le relit.
+
+## 11. Le lien avec Discord (depuis la 2.5.0)
+
+### Ce que c'est
+Le bot Discord du QG (« le QG ») peut poster dans un salon du Discord (catégorie 📼 Journal, visible par tous en
+lecture seule) ce qui arrive au serveur : **démarré**, **arrêté**, **redémarrage prévu** (et annulé), **maintenance**
+(et sa fin), **nouvelle version** posée puis installée, **plantage** (vu après coup, au démarrage suivant), serveur
+**figé** ou **injoignable** puis revenu. Les sanctions (expulsion, ban, avertissement) ne vont **jamais** dans ce
+salon public : seulement, si le bot le fait, dans le salon de modération de l'équipe. **Aucune commande n'est
+écrite**, ni celles des joueurs ni les tiennes, et **rien ne peut être commandé depuis Discord** : le bot ne peut que
+lire l'état du serveur et ces événements (liste fermée, une nouvelle version du plugin pour en ajouter).
+
+Comment : c'est le bot qui appelle le serveur, toutes les 10 secondes, sur un **3e port dédié** de Minestrator ;
+les messages sont chiffrés avec un mot de passe long que le plugin crée tout seul. Si le bot est éteint, le serveur
+garde ses événements de côté (14 jours, 2 000 au plus) et le bot les rattrape. Installation pas à pas : [guide
+Minestrator](DEPLOIEMENT-MINESTRATOR.md), § 14, « Passer de la 2.4.1 à la 2.5.0 ».
+
+### Les réglages (`discord.yml`)
+- `actif` : `false` par défaut (rien n'est ouvert, rien n'est noté) ; `true` pour allumer.
+- `api.port` : le 3e port dédié (onglet Accès), le même que `MC_API_PORT` dans le `.env` du bot.
+- `api.adresses-autorisees` : facultatif, l'IP du VPS du bot (`["203.0.113.10"]`) ; vide = toutes. Ne la remplis
+  que si `leqg discord diag` montre bien cette IP comme « IP vue ».
+- `carte.lien` : facultatif, l'adresse publique de la carte (`http://IP:PORT`), donnée au bot pour ses liens.
+
+`leqg reload` relit le fichier : si tu as allumé ou éteint le lien, ou changé le port, il ferme et rouvre l'API (la
+console le dit : « API ouverte sur le port … », « Port changé (… → …) : API rouverte … »). Si le port ne s'ouvre pas
+(déjà pris), la console et `leqg diag` le disent et le reste de LEQG marche normalement.
+
+### Le mot de passe du bot
+Il est dans `plugins/LEQG/discord/secret.txt`, **jamais dans `discord.yml`** (ce fichier peut être partagé pour
+demander de l'aide) et **jamais affiché** : `leqg discord secret` dit où il est et ses 4 premiers caractères (pour
+vérifier que le bot a le bon). Copie toute la ligne du fichier dans le `.env` du bot (`MC_SECRET=`).
+`leqg discord secret nouveau` en fabrique un autre : l'ancien cesse aussitôt de marcher, recopie le nouveau dans le bot.
+
+### `leqg discord diag`
+- `✔ Dernière requête du bot il y a 4 s (etat, IP vue : …, 120 requêtes depuis le démarrage) — horloge du VPS : 0,1 s` :
+  tout va bien. `leqg diag` résume : `✔ Discord : relié, le bot est passé il y a 4 s`.
+- `⚠ Le bot n'est pas encore passé depuis le démarrage` / `le bot ne passe plus` : bot éteint, ou `MC_HOST`,
+  `MC_API_PORT` faux, ou port pas réservé.
+- `Requêtes refusées : mauvais mot de passe 3, …` : `MC_SECRET` n'est pas la bonne ligne. Les autres refus (« pas
+  pour nous (404) », « trop lentes ») viennent en général de robots qui essaient tous les ports d'Internet : rien à
+  faire, ils ne reçoivent qu'une réponse vide.
+- `L'horloge du VPS a 75 s d'écart` : les requêtes de plus de 60 s d'écart sont refusées ; remets le VPS à l'heure.
+- `Adresse … ignorée jusqu'à …` : 20 essais ratés en une minute depuis cette adresse ; elle est ignorée 10 minutes
+  (une ligne dans la console). `leqg discord debloquer` lève le blocage tout de suite (par exemple après avoir corrigé
+  le mot de passe du bot).
+- `Journal : 37 événements gardés, dernier n° 412 — 0 événement en attente du bot`.
+- `Au démarrage : arrêt brutal constaté (dernière activité à …)` : le serveur s'était arrêté sans passer par un arrêt
+  normal (plantage, ou arrêt forcé) ; le bot l'a dit dans le salon.
+
+### Les fichiers
+Dans `plugins/LEQG/discord/` (écrits par le plugin, à ne pas modifier) : `secret.txt`, `evenements.jsonl` (le journal
+des événements, une ligne par événement), `journal.txt` (son identifiant), `etat.yml` (la dernière version vue, pour
+annoncer les mises à jour), `battement` (réécrit toutes les 30 s) et `arret-propre` (écrit à l'arrêt) : c'est avec
+eux que LEQG voit, au démarrage, si le serveur avait planté. Une sauvegarde SmartBackup restaurée remet le journal en
+arrière : le bot s'en rend compte et repart du bon endroit.
+
+Le module marche aussi en **mode sécurité** (data.yml illisible) : il ne fait que lire, et il annonce le mode
+sécurité au bot.

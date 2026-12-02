@@ -597,6 +597,78 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.4.1 à la 2.5.0 (le salon Discord des logs du serveur)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée. La 2.5.0 ajoute le lien avec le bot Discord « le QG » :
+il poste dans un salon du Discord quand le serveur démarre, s'arrête, va redémarrer, passe en maintenance, change de
+version ou a planté. **Aucune commande n'y est écrite** (ni celles des joueurs, ni les tiennes), et **rien ne peut
+être commandé depuis Discord** : le bot ne fait que lire.
+
+#### 1. Installer la 2.5.0 (comme d'habitude)
+
+Ton serveur a la 2.4.1 : la **façon simple** du haut de ce § 14 marche. Serveur allumé, remplace `plugins/LEQG.jar`
+(et `leqg-pack.txt` à la racine), `leqg diag` doit dire « Nouvelle version de LEQG posée (2.5.0) … », puis
+`leqg redemarrer 15m mise à jour`. Au démarrage, la console écrit, entre autres :
+- `[LEQG] discord.yml absent : fichier par défaut (commenté) recréé dans plugins/LEQG/.` ;
+- `[LEQG] LEQG 2.5.0 prêt (édition Survie) — modules actifs : survie, chat, voice, minijeux, loupgarou, discord.`
+
+Tant que tu n'as pas fait la suite, le lien Discord est **éteint** : rien n'est ouvert, rien n'est noté
+(`leqg diag` : `ℹ Discord : module désactivé (discord.yml : actif: false)`), et `leqg diag` finit par
+**`Tout est en ordre ✔`**.
+
+#### 2. Réserver un 3e port dédié
+
+Comme pour le vocal et la carte (§ 6) : onglet **Accès**, **réserve un 3e port dédié** (tu en as 5, tu en utilises
+2). Note son numéro, par exemple `25890` : c'est le port que le bot va appeler.
+
+#### 3. Allumer le lien dans `discord.yml`
+
+Onglet **Fichiers**, ouvre `plugins/LEQG/discord.yml` et change deux lignes :
+
+```yaml
+actif: true
+
+api:
+  port: 25890        # ← TON 3e port dédié
+```
+
+Enregistre, puis dans la console : **`leqg reload`**. La console doit écrire
+`[LEQG] [Discord] Nouveau mot de passe pour le bot créé dans plugins/LEQG/discord/secret.txt …` puis
+`[LEQG] [Discord] API ouverte sur le port 25890 (adresses autorisées : toutes).`
+
+> Si tu lis `le port 25890 ne s'ouvre pas … déjà pris par autre chose ?` : ce n'est pas le bon numéro (ou c'est
+> celui du vocal ou de la carte). Le reste de LEQG marche normalement ; corrige `port:` puis `leqg reload`.
+
+#### 4. Le mot de passe du bot
+
+Tape **`leqg discord secret`** : la console dit **où** est le mot de passe (`plugins/LEQG/discord/secret.txt`) et
+ses **4 premiers caractères**. Il n'est jamais affiché en entier (ni dans la console, ni dans les journaux) : ouvre
+ce fichier dans l'onglet **Fichiers** et **copie toute la ligne**. C'est elle que tu donneras au bot (ci-dessous).
+Ne la donne à personne d'autre. Si elle a fuité : `leqg discord secret nouveau` en fabrique une autre (l'ancienne
+cesse aussitôt de marcher : recopie la nouvelle dans le bot).
+
+#### 5. Le bot se règle à part
+
+Le bot (sur ton VPS) se règle **dans son fichier `.env`**, avec son propre guide pas à pas (INSTALLATION.md du bot) :
+4 lignes, `MC_SECRET=` (la ligne copiée au point 4), `MC_HOST=` (l'adresse du serveur, comme dans Minecraft, sans le
+port), `MC_GAME_PORT=` (le port du jeu) et `MC_API_PORT=` (le 3e port dédié), puis `pm2 restart bot-leqg
+--update-env`. Rien d'autre à ouvrir sur le VPS.
+
+#### 6. Vérifier
+
+Une fois le bot relancé, dans la console : **`leqg discord diag`**. Tu dois lire
+`✔ Dernière requête du bot il y a 4 s (etat, IP vue : …)` ; et `leqg diag` a la ligne
+`✔ Discord : relié, le bot est passé il y a 4 s`.
+
+- `⚠ Le bot n'est pas encore passé` : le bot est éteint, ou `MC_HOST` / `MC_API_PORT` sont faux, ou le port n'est
+  pas réservé dans l'onglet Accès ;
+- `Requêtes refusées : mauvais mot de passe 3` : `MC_SECRET` n'est pas exactement la ligne de `secret.txt` ;
+- `L'horloge du VPS a … d'écart` : remets le VPS à l'heure (`sudo timedatectl set-ntp true`).
+
+Facultatif, une fois que tout marche : `leqg discord diag` montre l'**IP vue** du bot. Si c'est bien l'IP de ton VPS,
+tu peux la mettre dans `discord.yml` (`adresses-autorisees: ["…"]`, puis `leqg reload`) : toute autre adresse est
+alors ignorée. Ne le fais pas si l'IP vue n'est pas celle de ton VPS (tu couperais le bot).
+
 ### Passer de la 2.4.0 à la 2.4.1 (BedWars : le lit à découvert et trois cartes ; la mise à jour sans couper le jeu ; la modération et la maintenance)
 
 Pas de nouveau plugin, rien à installer chez tes amis : tout est dans le nouveau `LEQG.jar`. Ta survie (le monde, les

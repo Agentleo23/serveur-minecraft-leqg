@@ -131,7 +131,7 @@ serveur** avec plein de **petits mini-jeux connus** (Build Battle, BedWars, et d
 | `server/leqg.env`, `server/docker-compose.yml` | Hébergement Docker/Jelastic (image `itzg/minecraft-server:2026.11.1-java25`). |
 | `scripts/` | `build-pack.sh` (construit `dist/leqg-server-pack.zip`, avec la ligne « Pack construit le … depuis le commit … »), `build-mrpack.py` (pack joueur), `compare-packs.py`, `check-config.py`, tests Python (`scripts/tests`). |
 | `dist/` | Ce que l'on télécharge : `leqg-server-pack.zip` (serveur), `LEQG-client.mrpack` (joueurs) et `ressources/leqg-ressources-<12 premiers caractères du SHA-1>.zip` (pack de ressources LEQG : talkie-walkie en 3D ; nom tiré du contenu pour que le lien raw ne soit jamais périmé ; source dans `client/ressources/`, dessiné par `tools/ressources/dessiner_talkie.py`, construit par `scripts/build-ressources.py` ; l'URL et le SHA-1 par défaut sont dans le plugin et `config.yml`, un test vérifie qu'ils correspondent). |
-| `tools/dev/` | Banc de test : `start-test-server.sh`, `stop-test-server.sh`, `rcon.py`, bots mineflayer `tools/dev/bot/*.js`. |
+| `tools/dev/` | Banc de test : `start-test-server.sh`, `stop-test-server.sh`, `rcon.py`, bots mineflayer `tools/dev/bot/*.js`. `tools/dev/discord/` : client de référence du protocole Discord (`client.js`, à reprendre dans le bot), vecteurs communs, faux bot (bancs D). |
 | `docs/` | `DEPLOIEMENT-MINESTRATOR.md` (guide d'installation choisi), `DEPLOIEMENT-JELASTIC.md`, `ADMIN.md` (guide de l'admin), `GUIDE-JOUEUR.md`, `CONCEPT.md`, `REGLEMENT.md`, `dev/SPEC.md`, `dev/TESTING.md` (tout le banc de test, en détail). |
 
 ## 5. Construire, tester, publier

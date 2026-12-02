@@ -1788,6 +1788,50 @@ commit 74b73be, sauf mention) :
 | `lg1-preparation.js` (LG1) | 52/52 |
 | `couleurs-repere.js` | 15/15 |
 
+## Le lien avec Discord : module `discord`, livraison L1 (2.5.0)
+
+Conception : `docs/dev/DISCORD.md` (§ 14 = ce qui est codé, le contrat pour le bot). Pas de bot ni de serveur Discord
+de test (choix du propriétaire) : tout se teste **hors Discord**, avec le client de référence en Node.
+
+**Hors jeu**
+- JUnit `fr.leqg.discord.*` : `EnveloppeTest` (les **vecteurs communs** `vecteurs-discord-v1.json`, fabriqués par le
+  client Node : mêmes clés HKDF, mêmes enveloppes octet pour octet, 13 enveloppes refusées avec la bonne raison),
+  `ProtectionsTest` (fenêtre de 60 s, requête d'avant le démarrage, rejeu, 10 000 nonces, force brute, déblocage),
+  `JournalEvenementsTest` (numérotation après redémarrage, identifiant, fichier perdu, lignes abîmées, purge 14 j /
+  2 000 lignes en gardant le dernier, pages de 200), `ApiDiscordTest` (vrai port : état, événements, 404 muet, horloge,
+  rejeu, ops inconnues et « à venir », routes, méthodes, tailles, connexion lente fermée à 5 s, adresses, force brute,
+  nouveau secret, port libéré), `ReglagesDiscordTest` (discord.yml livré désactivé, lecture tolérante, jamais de
+  résolution DNS), `EvenementsServeurTest` ; `ConfigUpdatesTest` suit `discord.yml`.
+- `node --test tools/dev/discord/client.test.js` : le client de référence rejoue les mêmes vecteurs (et vérifie que
+  les deux copies sont identiques) ; `node tools/dev/discord/vecteurs.js --verifier`.
+- Python : `test_discord_vecteurs` ; `check-config.py` : discord.yml livré désactivé, sans port, adresse ni secret.
+
+**Sur un vrai serveur** : `tools/dev/discord/faux-bot.js` (le faux bot : `client.js`, la boucle du vrai bot) :
+```bash
+LEQG_TEST_CACHE=<cache> PORT=26301 RCON=26302 API=26303 MJTEST=<dossier>/MiniJeuxTest.jar \
+  node tools/dev/discord/faux-bot.js <dossier> plugin/target/LEQG-2.5.0.jar tout   # ou preparer, D1,D3…, surveiller
+```
+`preparer` : serveur neuf `--prod` (+ MiniJeuxTest.jar pour D4 ; ViaVersion pour le bot mineflayer de D5), discord.yml réglé comme le guide (actif,
+port), `leqg reload`. `surveiller` : la boucle du bot (etat + evenements toutes les 10 s), affichée.
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| P | discord.yml livré désactivé, port fermé tant qu'il l'est ; `leqg reload` l'allume ; secret.txt de 32 octets |
+| D1 | `etat` (version, dernier tick, joueurs, maintenance, heure) ; `leqg diag` « Discord : relié » ; `leqg discord diag` (4 premiers caractères seulement, IP vue, horloge) ; arrêt console → `arret` (pas prévu) + `demarrage` (même journal, numéros suivis) ; le secret jamais dans les journaux ; `mise-a-jour` 2.4.1 → 2.5.0 ; `leqg reload` avec port changé (l'ancien fermé, le nouveau ouvert, la console le dit) ; module éteint puis rallumé par `leqg reload` sans faux arrêt ni démarrage |
+| D2 | `leqg redemarrer 1m …` → `arret-prevu` (60 s, action, raison, par, fin) et compte à rebours dans `etat` ; `annuler` → `arret-annule` ; puis jusqu'au bout : le serveur s'arrête à ~60 s, au retour `arret` (prévu, redémarrage) puis `demarrage`, pas de faux plantage |
+| D3 | `kill -9` → injoignable ; au retour `demarrage-apres-plantage` (dernière activité < 35 s avant le kill) + `demarrage` (`apresPlantage`), sans `arret` ; `leqg discord diag` le dit ; un 2e kill aussitôt après le redémarrage est encore vu (marqueur effacé au démarrage) ; un arrêt normal ensuite n'est pas un plantage |
+| D4 | `mjtest figer 40` (thread principal bloqué) : l'API répond tout le temps, `maintenant − dernierTick` dépasse 30 s (« figé »), puis redevient frais |
+| D5 | `leqg maintenance 15m rester …` → `maintenance` (fin, raison telle quelle avec `[clic](…)` et `@everyone`, par), `etat` ; `maintenance off` → `maintenance-fin` (par) ; maintenance de 20 s → `maintenance-fin` « prévue » ; `ban` / `unban` d'un absent → deux `sanction` ; **aucune commande journalisée** (`leqg info`, `list`, `say`, `leqg diag`, `time set`) |
+| D10 | mauvais secret, message modifié, rejeu → 404 vides ; horloge +2 min → « horloge » chiffré ; op `console` → « inconnue », rien d'exécuté ; op `lier` (à venir) → « inconnue » ; corps de 70 Kio, `GET /`, autre chemin → 404 sans rien qui trahisse LEQG ; connexion lente fermée à ~5 s ; 16 connexions lentes : la suivante est fermée, le bot repasse 5 s après ; `adresses-autorisees` (refusée / acceptée sans rouvrir le port) ; 20 échecs depuis 127.0.0.2 → ignorée même avec le bon secret, 127.0.0.1 passe, une seule ligne en console, `leqg discord diag` compte tout, `leqg discord debloquer` ; `secret nouveau` (dit où, jamais le secret ; l'ancien ne marche plus) ; aucun événement ajouté par les attaques ; TPS normal |
+| DS | data.yml et data.yml.bak illisibles : le module démarre quand même, `etat.modeSecurite`, événements `arret`, `demarrage`, `mode-securite` ; data.yml rendu → normal |
+
+**Non-interférence** : les bancs existants rejoués avec le module **actif** (discord.yml : `actif: true`, un port), et
+le faux bot en `surveiller` qui interroge le serveur toutes les 10 s pendant tout le banc (`tools/dev/discord/serveur-actif.sh
+<dossier> <jeu> <rcon> <api> <jar> [MiniJeuxTest.jar]` : serveur neuf `--prod`, discord.yml réglé, MiniJeuxTest.jar et
+`jeux.essai.visible: true` pour B), puis `RCON=… API=… node tools/dev/discord/faux-bot.js <dossier> - surveiller`.
+
+RÉSULTATS_DISCORD
+
 ## Ce qu'on ne peut pas tester ici
 
 - Une vraie coupure de courant (le `kill -9` ne simule qu'un plantage du processus ; l'écriture forcée sur le disque
