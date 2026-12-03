@@ -1120,6 +1120,8 @@ async function D13() {
   verifier('D13-10 aux mini-jeux : monde « minijeux », sa SURVIE (coffre) : position de départ, vie 13,5',
     m.monde === 'minijeux' && m.source === 'coffre-survie' && m.position && m.position.dimension === 'surface'
     && Math.floor(m.position.x) === 100 && m.vie === 13.5 && m.niveau === 37, court(m));
+  verifier('D13-10b aux mini-jeux : le regard de survie aussi (coffre, contre-vérification 2.5.3)', m.position
+    && ['Sud', 'Sud-ouest', 'Ouest', 'Nord-ouest', 'Nord', 'Nord-est', 'Est', 'Sud-est'].includes(m.position.regard), court(m.position));
   ivy.quit();
   await dormir(2500);
   const mhl = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
@@ -1188,8 +1190,18 @@ async function DLG() {
   verifier('DLG-4b la radio du village reste normale (echo_shard, « leqg:talkie_allume »), pas de radio rouge pour un villageois',
     modele(villageois, 'echo_shard') === 'leqg:talkie_allume' && modele(villageois, 'red_dye') === null,
     `${villageois} : ${modele(villageois, 'echo_shard')} / ${modele(villageois, 'red_dye')}`);
+  // stats-tous marque les participants (même déconnectés) : le bot les laisse de côté dans le récap du dimanche
+  const parti = NOMS.find((x) => x !== loup && x !== 'LgAlex');
+  try { G.bots[parti].quit(); } catch { }
+  await dormir(2500);
+  const marques = (r) => new Set(((r.reponse || {}).joueurs || []).filter((j) => j.loupGarou === true).map((j) => j.pseudo));
+  const pendant = marques(await api('stats-tous', {}));
+  verifier(`DLG-7 stats-tous pendant la partie : les 4 participants marqués « loupGarou », ${parti} (déconnecté) compris, ${IVY} non`,
+    NOMS.every((x) => pendant.has(x)) && !pendant.has(IVY) && pendant.size === 4, [...pendant].join(', '));
   rcon('leqg lg arreter');
   await dormir(3000);
+  const apresTous = marques(await api('stats-tous', {}));
+  verifier('DLG-8 stats-tous après la partie : plus personne marqué', apresTous.size === 0, [...apresTous].join(', '));
   const apres = await api('fiche', { pseudo: 'LgBea' }, PAR_ADMIN);
   verifier('DLG-5 après la partie : de nouveau donnée', apres.reponse && apres.reponse.pseudo === 'LgBea', court(apres));
   verifier('DLG-6 après la partie : plus de radio rouge', modele(loup, 'red_dye') === null && !/red_dye/.test(rcon(`data get entity ${loup} Inventory`)));

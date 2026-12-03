@@ -1194,6 +1194,10 @@ Minecraft ou compteurs), liés ou non. Pour le bilan du dimanche : `depuis` = le
 cette date (ou le plus proche avant) sert de base. Les joueurs en ligne sont photographiés un par tick (quelques
 millisecondes chacun), le reste est lu hors du thread principal : ~150 ms en tout sur le banc.
 
+**2.5.3 : champ `loupGarou: true`** sur chaque joueur de `stats-tous` qui participe à une partie de Loup-Garou pas
+finie (vivant, mort ou parti, **même déconnecté** ; absent sinon). Le bot laisse ces joueurs de côté dans le récap du
+dimanche (avant, il ne voyait que les participants connectés, par `etat`). Banc : faux bot DLG-7 et DLG-8.
+
 ### 14.11 L2 : la survie séparée des mini-jeux, telle que codée (≠ conception § 5.1)
 
 Le coffre de survie (`core.espace.Capture`, étape 12) **remet déjà les 78 stats sans sous-type** (`custom/…` : morts,

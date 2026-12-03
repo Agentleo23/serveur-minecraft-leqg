@@ -2037,7 +2037,7 @@ contenu à un seul niveau, dimensions, lien squaremap, effets), `OperationsDisco
 |---|---|
 | D12 (25) | sans `par` / non admin → `admin` ; jamais venu → `inconnu` ; uuid mal écrit → `forme` ; Discord non lié → `pas-lie` ; en ligne (pseudo en minuscules) : épée renommée avec Tranchant V, Butin III, usure [50, 2031] ; boîte de Shulker ouverte ; sac ; livre écrit (titre seulement, jamais les pages) ; élytres [300, 432] ; livre enchanté ; armure, main secondaire, coffre de l'Ender ; par uuid identique ; **aux mini-jeux** : `coffre-survie`, même inventaire de survie alors que le joueur n'a plus son épée sur lui ; parti aux mini-jeux (hors ligne) : toujours le coffre ; hors ligne en survie : `fichier`, même inventaire, même case tenue ; fichier du joueur abîmé → `hors-ligne` avec la raison ; le joueur n'est pas prévenu (même à sa connexion) ; rien dans le journal des événements ni dans celui du serveur |
 | D13 (16) | refus `admin` ; en ligne : surface, X/Z, regard « Sud-ouest », lien squaremap exact, vie 13,5/24, niveau 37, biome, vision nocturne infinie, vitesse niveau 3, connecté depuis, pas de partie ; au Nether : `minecraft_the_nether` ; aux mini-jeux : monde `minijeux`, survie du coffre (position de départ, vie 13,5) ; hors ligne aux mini-jeux puis en survie (`fichier` : position, vie, niveau, effets, lien) ; `carte.lien` vide : pas de lien ; joueur pas prévenu ; rien dans les journaux |
-| DLG (8) | vraie partie de Loup-Garou (4 bots) : `fiche` et `inventaire` d'un participant refusés (`loupgarou`) même à un admin ; joueur hors partie : donné ; radio du loup `red_dye` « leqg:talkie_meute_allume », radio du village `echo_shard` « leqg:talkie_allume », pas de radio rouge pour un villageois ; après `leqg lg arreter` : de nouveau donné, plus de radio rouge |
+| DLG (10) | vraie partie de Loup-Garou (4 bots) : `fiche` et `inventaire` d'un participant refusés (`loupgarou`) même à un admin ; joueur hors partie : donné ; radio du loup `red_dye` « leqg:talkie_meute_allume », radio du village `echo_shard` « leqg:talkie_allume », pas de radio rouge pour un villageois ; `stats-tous` marque `loupGarou: true` les 4 participants, même celui qui vient de se déconnecter, et pas les autres (DLG-7, contre-vérification) ; après `leqg lg arreter` : plus personne marqué (DLG-8), de nouveau donné, plus de radio rouge |
 
 Pièges du banc : `data get entity … Inventory` abrège les composants (`{"minecraft:custom_model_data":...`) : lire le
 modèle par un chemin précis (`Inventory[{id:"minecraft:red_dye"}].components."minecraft:custom_model_data".strings[0]`) ;
@@ -2065,6 +2065,14 @@ Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 
 | `lg4-partie.js` (+ compteurs `lg.devorations`, `lg.premiere-nuit`) | 48/48 |
 | `maj-a-chaud.js` 2.5.2 (jar du pack publié `536ebb87…`) → 2.5.3, `sur-place` | 39/39 ; `config.yml` mis à jour au démarrage de la 2.5.3 |
 | Guide § 14 « Passer de la 2.5.2 à la 2.5.3 » rejoué (2.5.2 neuf → jar et `leqg-pack.txt` remplacés serveur allumé → `leqg diag` → `leqg redemarrer 1m mise à jour` → relance) | « Nouvelle version de LEQG posée (2.5.3) », arrêt « Minestrator le relance tout seul », `config.yml mis à jour…`, nouveau pack `7322700884e6` dans `config.yml`, `Tout est en ordre ✔` |
+
+**Contre-vérification sceptique (03/12, soir)** : `stats-tous` marque `loupGarou: true` les participants d'une
+partie pas finie, même déconnectés (DLG-7/DLG-8) ; regard de survie dans la fiche d'un joueur aux mini-jeux
+(D13-10b) ; `LieuxTest` : refus de l'entrée pour la hauteur (« Trop haut/bas par rapport à ta maison »). Résultats :
+JUnit 782/782 ; `faux-bot.js` préparation + D12, D13, DLG 5 + 25 + 17 + 10 ; `lg1-preparation.js` 55/55 ; banc du bot
+(`banc-minecraft.js M0,M13,M12`, bot `minecraft-l3`) 22/22 ; guide § 14 rejoué (2.5.2 publiée → 2.5.3, `config.yml mis à
+jour…`, pack `7322700884e6`, `Tout est en ordre ✔`). Non rejoués après ces réparations (sans lien avec elles) :
+B1-B12, LG4, maj-a-chaud.
 
 Réparé pendant les bancs : le coffre de survie garde **toutes** les cases « extra » de l'inventaire (3 en 26.3, la
 main secondaire d'abord) ; `survieGardee` exigeait une seule case → `coffre-illisible` pour tout joueur aux mini-jeux

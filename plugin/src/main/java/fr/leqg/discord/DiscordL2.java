@@ -492,6 +492,15 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
             } catch (IllegalArgumentException ex) {
                 // pas un UUID
             }
+            // participant (vivant, mort ou parti, même déconnecté) d'une partie de Loup-Garou pas finie : le bot le
+            // laisse de côté dans le récap du dimanche (sceptique 2.5.3 : « etat » ne montre que les joueurs en ligne)
+            try {
+                if (participantsLG.contains(UUID.fromString(e.getKey()))) {
+                    x.addProperty("loupGarou", true);
+                }
+            } catch (IllegalArgumentException ex) {
+                // pas un UUID
+            }
             x.add("survie", b.get("survie"));
             x.add("minijeux", b.get("minijeux"));
             x.add("leqg", b.get("leqg"));

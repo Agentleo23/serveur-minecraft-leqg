@@ -211,6 +211,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (soir) — **Contre-vérification sceptique de la 2.5.3 et du bot L3/L4** (rien poussé ni publié).
+  Plugin (`leqg34/l4-radio`) : `stats-tous` marque `loupGarou: true` les participants d'une partie pas finie, même
+  déconnectés (le récap du bot ne voyait que les connectés : « Le Traître » pouvait trahir un loup) ; la fiche d'un
+  joueur aux mini-jeux donne aussi son regard de survie ; refus de `/entree` pour la hauteur : « Trop haut/bas par
+  rapport à ta maison » (plus « Trop loin (6 blocs) »). Bot (`minecraft-l3`, /home/user/wt-bot4) : récap sans les
+  participants marqués ; `/inventaire` jamais au-delà de 6 000 caractères (un cas réel faisait 6 082 : refusé par
+  Discord) ; biomes en français dans `/fiche`. Bancs : JUnit 782, npm test 126, faux bot D12 25 + D13 17 + DLG 10,
+  LG1 55/55, banc du bot M0/M13/M12 22/22, guide § 14 rejoué (« Tout est en ordre ✔ »). **À dire au propriétaire** :
+  la radio rouge se voit dans la main d'un loup (voulu par LOUP-GAROU.md § 0 ter : « la tenir en main trahit, comme
+  l'épée » ; avant, les deux radios se ressemblaient) ; possible de la montrer rouge au seul loup s'il préfère.
 - **03/12/2026** (après-midi) — **2.5.3 (plugin, branche locale `leqg34/l4-radio`, /home/user/wt-l4, rien de publié
   ni poussé)** : décisions du propriétaire du 03/12 (DISCORD.md § 11 bis) : ops Discord **`inventaire` et `fiche`** pour
   les **Administrateurs seulement**, joueur **non prévenu**, rien de journalisé ; joueur aux mini-jeux → sa **survie**

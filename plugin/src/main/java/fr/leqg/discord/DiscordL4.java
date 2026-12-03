@@ -392,7 +392,9 @@ final class DiscordL4 {
         o.addProperty("source", "coffre-survie"); // sa survie, telle qu'il l'a laissée en partant
         o.addProperty("chiffresDe", g.coffre().meta().creeLe());
         CoffreSurvie.Lieu l = g.coffre().lieu();
-        o.add("position", position(l.x(), l.y(), l.z(), l.monde(), l.nomMonde()));
+        JsonObject pos = position(l.x(), l.y(), l.z(), l.monde(), l.nomMonde());
+        pos.addProperty("regard", Directions.regard(l.yaw()));
+        o.add("position", pos);
         carte(o, l.monde(), l.x(), l.z());
         CoffreSurvie.Corps k = g.coffre().corps();
         o.addProperty("vie", VuesAdmin.dixieme(k.vie()));
