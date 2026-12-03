@@ -211,6 +211,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (nuit) — **2.5.3 publiée** (pack `ca348acd…`, ressources `7322700884e6`) : ops `inventaire`/`fiche`
+  (admins Discord, joueur non prévenu), radio de la meute rouge. **Bot poussé en production** (017b769, accord permanent) :
+  récap Minecraft du dimanche (L3, aperçu `/minecraft admin apercu-recap`), `/inventaire` et `/fiche` (L4), 126 tests.
+  Suite : L5 (images), loup-garou « tranquille », puis proposer d'autres mini-jeux.
 - **03/12/2026** (soir) — **Contre-vérification sceptique de la 2.5.3 et du bot L3/L4** (rien poussé ni publié).
   Plugin (`leqg34/l4-radio`) : `stats-tous` marque `loupGarou: true` les participants d'une partie pas finie, même
   déconnectés (le récap du bot ne voyait que les connectés : « Le Traître » pouvait trahir un loup) ; la fiche d'un
