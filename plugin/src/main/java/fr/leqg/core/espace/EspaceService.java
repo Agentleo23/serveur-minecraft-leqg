@@ -13,6 +13,7 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
@@ -127,6 +128,72 @@ public final class EspaceService implements Listener {
 
     public Passage passage() {
         return passage;
+    }
+
+    /**
+     * La survie d'un joueur gardée dans son coffre, en lecture seule (fiche et inventaire des admins, Discord L4).
+     *
+     * @param armure      dans l'ordre de Bukkit : pieds, jambes, torse, tête
+     * @param secondaire  la main secondaire (vide possible)
+     */
+    public record SurvieGardee(CoffreSurvie coffre, ItemStack[] rangement, ItemStack[] armure,
+                               ItemStack secondaire, ItemStack[] ender) {
+    }
+
+    /** Pourquoi la survie gardée n'a pas pu être lue. */
+    public static final class CoffreIllisible extends Exception {
+        public CoffreIllisible(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * La survie gardée de ce joueur s'il est aux mini-jeux (en ligne : marqueur posé ; hors ligne : coffre en cours
+     * dont la session est celle du marqueur de son fichier), sinon null (sa survie est sur lui). Thread principal.
+     * Ne change rien : ni le joueur, ni le coffre (au plus la copie principale réécrite depuis la seconde, comme à
+     * toute lecture).
+     *
+     * @throws CoffreIllisible le joueur est aux mini-jeux mais son coffre ne se lit pas (jamais l'inventaire du jeu)
+     */
+    public @Nullable SurvieGardee survieGardee(UUID id) throws CoffreIllisible {
+        Player p = Bukkit.getPlayer(id);
+        String session;
+        if (p != null) {
+            session = Marqueurs.session(p);
+            if (session == null) {
+                if (Espaces.isMiniJeux(p) || Marqueurs.quarantaine(p)) {
+                    throw new CoffreIllisible("aux mini-jeux sans coffre de survie");
+                }
+                return null;
+            }
+        } else {
+            CoffreStore.EnAttente attente = store.enAttente(id);
+            if (attente == null) {
+                return null;
+            }
+            try {
+                session = Marqueurs.session(Bukkit.getOfflinePlayer(id).getPersistentDataContainer());
+            } catch (RuntimeException e) {
+                throw new CoffreIllisible("données du joueur illisibles");
+            }
+            if (!attente.session().equals(session)) {
+                return null; // coffre déjà rendu (ou orphelin) : la survie est dans son fichier
+            }
+        }
+        CoffreStore.Recherche r = store.lireEnCours(id);
+        if (!(r instanceof CoffreStore.Trouve t) || !session.equals(t.coffre().session())) {
+            throw new CoffreIllisible(r instanceof CoffreStore.Illisible i ? i.detail() : "coffre introuvable");
+        }
+        CoffreSurvie c = t.coffre();
+        try {
+            // les cases « extra » de l'inventaire (la main secondaire d'abord ; leur nombre dépend de la version)
+            ItemStack[] sec = Capture.items(c.objets().mainSecondaire());
+            return new SurvieGardee(c, Capture.items(c.objets().rangement(), Capture.RANGEMENT),
+                    Capture.items(c.objets().armure(), Capture.ARMURE), sec.length > 0 ? sec[0] : ItemStack.empty(),
+                    Capture.items(c.objets().coffreEnder(), Capture.ENDER));
+        } catch (RuntimeException e) {
+            throw new CoffreIllisible("objets du coffre illisibles (" + e.getMessage() + ")");
+        }
     }
 
     GardeEspaces garde() {

@@ -180,6 +180,11 @@ public final class StatsService implements Listener {
         this.joursInstantanes = Math.max(7, Math.min(3650, jours));
     }
 
+    /** L'heure de connexion d'un joueur en ligne (thread principal), ou null. */
+    public @Nullable Long connexion(UUID id) {
+        return connexions.get(id);
+    }
+
     public Compteurs compteurs() {
         return compteurs;
     }

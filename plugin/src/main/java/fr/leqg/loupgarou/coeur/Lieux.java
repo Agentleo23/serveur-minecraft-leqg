@@ -91,9 +91,15 @@ public record Lieux(int rayonMaison, int hauteurMaison, int ecartMin, int entree
         if (Double.isInfinite(d)) {
             return "L'entrée doit être dans le même monde que ta maison.";
         }
-        if (d > entreeMax || Math.abs(ici.y() - m.centre().y()) > hauteurMaison + 4) {
+        if (d > entreeMax) {
             return "Trop loin de ta maison (" + Math.round(d) + " blocs) : l'entrée se déclare devant ta porte, à "
                     + entreeMax + " blocs au plus du point de ta maison.";
+        }
+        long ecart = Math.round(Math.abs(ici.y() - m.centre().y()));
+        if (ecart > hauteurMaison + 4) {
+            // pas « trop loin (6 blocs) » quand c'est la hauteur qui ne va pas (sceptique 2.5.3)
+            return "Trop " + (ici.y() > m.centre().y() ? "haut" : "bas") + " par rapport à ta maison (" + ecart
+                    + " blocs d'écart) : l'entrée se déclare devant ta porte, à peu près au même niveau.";
         }
         return null;
     }

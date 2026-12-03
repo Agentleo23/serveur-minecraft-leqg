@@ -982,6 +982,20 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         return List.copyOf(registreContenu.values());
     }
 
+    /** Une partie de mini-jeu vue de l'extérieur (fiche des admins, Discord L4). */
+    public record PartieVue(String partie, String jeu, String nomJeu, String etat, boolean spectateur) {
+    }
+
+    /** La partie de ce joueur (même règle que {@link #partieDe}), ou null. Thread principal. */
+    public @Nullable PartieVue partieVue(UUID id) {
+        Partie p = partieDe(id);
+        if (p == null) {
+            return null;
+        }
+        return new PartieVue(p.id(), p.type().id(), p.type().nom(), p.etat().name().toLowerCase(java.util.Locale.ROOT),
+                p.visiteur(id));
+    }
+
     /** La partie dont ce joueur fait encore partie (en jeu, éliminé ou spectateur) ; jamais une partie qu'il a quittée. */
     @Nullable Partie partieDe(UUID id) {
         return Presence.partieDe(parties, id);

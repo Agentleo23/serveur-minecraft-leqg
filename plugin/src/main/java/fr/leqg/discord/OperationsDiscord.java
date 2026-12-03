@@ -14,21 +14,23 @@ import java.util.function.Supplier;
  * plugin, relue (jamais d'op générique).
  *
  * <p>2.5.0 (livraison L1, les logs) : {@code etat} et {@code evenements}. 2.5.1 (L2, liaison et stats) : {@code liens},
- * {@code lier}, {@code delier}, {@code admin-lier}, {@code admin-delier}, {@code stats}, {@code stats-tous}. Les ops
- * prévues pour plus tard (inventaire, fiche) répondent {@code {"erreur":"inconnue"}} sans compter comme un échec ;
- * toute autre op aussi, mais elle compte comme un échec pour l'anti-force brute.</p>
+ * {@code lier}, {@code delier}, {@code admin-lier}, {@code admin-delier}, {@code stats}, {@code stats-tous}. 2.5.3 (L4, admins) : {@code inventaire}, {@code fiche}.
+ * Toute autre op répond {@code {"erreur":"inconnue"}} et compte comme un échec pour l'anti-force brute.</p>
  *
  * <p>Appelée sur les fils de l'API : ne lit que des copies publiées par le thread principal et le journal (sûr entre
  * threads).</p>
  */
 final class OperationsDiscord {
 
-    /** Ops prévues pour la livraison L4 (pas encore là). */
-    static final Set<String> A_VENIR = Set.of("inventaire", "fiche");
+    /** Ops prévues plus tard (aucune pour l'instant) : elles répondent « inconnue » sans compter comme un échec. */
+    static final Set<String> A_VENIR = Set.of();
 
-    /** Les ops de la livraison L2 (2.5.1), servies par {@link Extensions}. */
+    /**
+     * Les ops servies par {@link Extensions} : L2 (2.5.1) liaison et stats, puis L4 (2.5.3) {@code inventaire} et
+     * {@code fiche} (admins seulement).
+     */
     static final java.util.List<String> L2 = java.util.List.of("liens", "lier", "delier", "admin-lier", "admin-delier",
-            "stats", "stats-tous");
+            "stats", "stats-tous", "inventaire", "fiche");
 
     /** Les ops L2 : liaison des comptes et stats (le module, qui passe par le thread principal quand il le faut). */
     interface Extensions {

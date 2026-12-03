@@ -26,8 +26,8 @@ pack-de-ressources:
   actif: true
   # Adresse du zip et son empreinte SHA-1 : elles vont ensemble (si l'empreinte ne correspond pas au
   # fichier, Minecraft refuse le pack). Celles-ci sont celles du pack de cette version de LEQG.
-  url: "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-746bfa95780a.zip"
-  sha1: "746bfa95780a06e418bac0a3700b2c2da3f7e2fe"
+  url: "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-7322700884e6.zip"
+  sha1: "7322700884e68cdee45bb3f31da6565cec0076e9"
   # true = un joueur qui refuse le pack ne peut pas jouer ; false (conseillé) = chacun choisit
   obligatoire: false
   # Texte affiché sous la question de Minecraft (format MiniMessage)

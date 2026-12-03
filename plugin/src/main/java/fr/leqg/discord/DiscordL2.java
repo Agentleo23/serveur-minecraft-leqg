@@ -143,6 +143,18 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
         return actif;
     }
 
+    /** Les ops de la L4 (inventaire, fiche), branchées par le module. */
+    private volatile @Nullable DiscordL4 l4;
+
+    void l4(@Nullable DiscordL4 l4) {
+        this.l4 = l4;
+    }
+
+    /** Participant d'une partie de Loup-Garou en cours, d'après la liste publiée chaque seconde. */
+    boolean participeAuLoupGarou(UUID id) {
+        return participantsLG.contains(id);
+    }
+
     Liens liens() {
         return liens;
     }
@@ -191,12 +203,14 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
             case "admin-delier" -> surLePrincipal(() -> liaison.adminDelier(args, par), DELAI_PRINCIPAL_MS);
             case "stats" -> stats(args, par, maintenant);
             case "stats-tous" -> statsTous(args, maintenant);
+            case "inventaire" -> l4 == null ? OperationsLiaison.erreur("inconnue") : l4.inventaire(args, par, maintenant);
+            case "fiche" -> l4 == null ? OperationsLiaison.erreur("inconnue") : l4.fiche(args, par, maintenant);
             default -> OperationsLiaison.erreur("inconnue");
         };
     }
 
     /** Exécute sur le thread principal et attend {@code ms} au plus ; {@code {"erreur":"occupe"}} sinon. */
-    private JsonObject surLePrincipal(Callable<JsonObject> c, long ms) {
+    JsonObject surLePrincipal(Callable<JsonObject> c, long ms) {
         if (Bukkit.isPrimaryThread()) {
             try {
                 return c.call();
@@ -474,6 +488,15 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
                 Liens.Lien l = liens.parUuid(UUID.fromString(e.getKey()));
                 if (l != null) {
                     x.addProperty("discord", l.discord());
+                }
+            } catch (IllegalArgumentException ex) {
+                // pas un UUID
+            }
+            // participant (vivant, mort ou parti, même déconnecté) d'une partie de Loup-Garou pas finie : le bot le
+            // laisse de côté dans le récap du dimanche (sceptique 2.5.3 : « etat » ne montre que les joueurs en ligne)
+            try {
+                if (participantsLG.contains(UUID.fromString(e.getKey()))) {
+                    x.addProperty("loupGarou", true);
                 }
             } catch (IllegalArgumentException ex) {
                 // pas un UUID

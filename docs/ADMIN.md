@@ -594,8 +594,8 @@ dans `leqg diag config`). Tu peux les effacer.
   ```yaml
   pack-de-ressources:
     actif: true
-    url: "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-746bfa95780a.zip"
-    sha1: "746bfa95780a06e418bac0a3700b2c2da3f7e2fe"
+    url: "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-7322700884e6.zip"
+    sha1: "7322700884e68cdee45bb3f31da6565cec0076e9"
     obligatoire: false
     message: "<gold>Le pack LEQG ajoute le vrai talkie-walkie en 3D.</gold> <gray>Sans lui, …"
   ```
@@ -1065,7 +1065,8 @@ mort : rien n'est perdu.
 - **le lit ne fait plus passer la nuit, pour tout le serveur** (un message le dit à ceux qui dorment) ;
 - **talkie-walkie normal, `!`, `/g`, `/msg` (dans les deux sens), `/me`, groupes du vocal : coupés** (« 🐺 Pas de
   /msg pendant la partie de Loup-Garou… ») ; à la place, deux radios du jeu sur des canaux réservés : la radio du
-  village (le jour) et la radio des loups. `leqg voix info` (depuis la console, ou par un admin qui ne joue pas) les
+  village (le jour, talkie-walkie normal) et la radio des loups (**rouge** depuis la 2.5.3 : talkie-walkie rouge avec
+  le pack de ressources, colorant rouge sans lui). Chacune s'allume quand on peut parler dedans. `leqg voix info` (depuis la console, ou par un admin qui ne joue pas) les
   montre comme « écoute [village, meute] » ;
 - un **mort du jeu** n'est plus vu ni entendu par les vivants de la partie, ni par ceux qui ne jouent pas ; il parle
   aux autres morts (vocal relayé, chat « ☠ [Au-delà] », qui reste dans le journal du serveur).
@@ -1113,7 +1114,7 @@ zone (`zone.rayon-par-defaut: 500`), les heures du jour de jeu (cloche à 6 000,
 compositions des modes simple, normal et max. Les choix du propriétaire : à 6 joueurs, 1 loup, Voyante, Salvateur,
 Sorcière, Chasseur et Villageois ; à 7, 2 loups, Voyante, Sorcière, Chasseur et 2 Villageois. `leqg reload` le relit.
 
-## 11. Le lien avec Discord (depuis la 2.5.0 ; comptes liés et stats depuis la 2.5.1)
+## 11. Le lien avec Discord (depuis la 2.5.0 ; comptes liés et stats depuis la 2.5.1 ; inventaire et fiche depuis la 2.5.3)
 
 ### Ce que c'est
 Le bot Discord du QG (« le QG ») peut poster dans un salon du Discord (catégorie 📼 Journal, visible par tous en
@@ -1206,6 +1207,23 @@ Elles tournent **même lien Discord éteint** (pour avoir de l'historique), et n
 - Fichiers : `plugins/LEQG/stats/compteurs/<uuid>.json` (compteurs du QG), `stats/isolation/<uuid>.json` (relevés
   survie / mini-jeux), `stats/instantanes/AAAA-MM-JJ.json.gz`. Un fichier abîmé est mis de côté (`.illisible`) avec
   un avertissement, les autres continuent.
+
+### L'inventaire et la fiche d'un joueur (depuis la 2.5.3)
+Ton choix du 03/12/2026 : sur Discord, **seuls les Administrateurs** (la vraie permission Administrateur du serveur
+Discord) peuvent voir **l'inventaire** d'un joueur (inventaire, armure, main secondaire, coffre de l'Ender, avec les
+noms donnés à l'enclume, les enchantements, l'usure, le contenu des boîtes de Shulker et des sacs ; d'un livre écrit,
+le titre seulement) et **sa fiche** (en ligne ou non, depuis quand, survie ou mini-jeux, position et lien vers la
+carte web, biome, vie, faim, niveau, mode de jeu, effets, partie de mini-jeu en cours, dernière mort, mute,
+avertissements). Le bot répond **en privé** (message visible par toi seul), rien n'est posté dans un salon.
+- **Le joueur n'est pas prévenu** et rien n'est écrit nulle part : ni dans le journal du serveur, ni dans le salon
+  des logs, ni dans celui de la modération. C'est un outil d'admin, à utiliser comme `/ecoute` : pour aider ou
+  modérer, pas pour fouiller. Si tu veux être transparent, dis-le une fois à tes amis.
+- Marche aussi pour un joueur **hors ligne** (lu dans son fichier de Minecraft) ; un joueur **aux mini-jeux** : on
+  voit ses affaires et sa position **de survie** (celles gardées dans son coffre de survie), jamais celles du
+  mini-jeu.
+- **Pendant une partie de Loup-Garou**, refusé pour les joueurs de la partie, même à un admin (rien ne doit trahir un
+  rôle) ; de nouveau possible à la fin.
+- Le lien vers la carte n'apparaît que si `carte.lien` est rempli dans `discord.yml` (adresse de ta carte web).
 
 ### Les fichiers
 Dans `plugins/LEQG/discord/` (écrits par le plugin, à ne pas modifier) : `liens.yml` (comptes liés ; l'ancienne

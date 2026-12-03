@@ -38,6 +38,12 @@ public final class RadioItems {
     /** Textes {@code custom_model_data} lus par le pack de ressources (assets/minecraft/items/echo_shard.json). */
     public static final String MODEL_OFF = "leqg:talkie";
     public static final String MODEL_ON = "leqg:talkie_allume";
+    /**
+     * La radio de la meute du Loup-Garou (2.5.3) : un colorant rouge que le pack transforme en talkie-walkie rouge
+     * (assets/minecraft/items/red_dye.json).
+     */
+    public static final String MODEL_MEUTE_OFF = "leqg:talkie_meute";
+    public static final String MODEL_MEUTE_ON = "leqg:talkie_meute_allume";
 
     /** true si c'est un talkie-walkie LEQG (quel que soit son matériau). */
     public boolean isRadio(ItemStack item) {

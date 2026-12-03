@@ -76,16 +76,57 @@ public final class ObjetsLG {
             case POTION_VIE, POTION_MORT -> Material.POTION;
             case ARC -> Material.BOW;
             case COEUR -> Material.HEART_OF_THE_SEA;
-            case RADIO_VILLAGE, RADIO_LOUPS -> Material.ECHO_SHARD;
+            case RADIO_VILLAGE -> Material.ECHO_SHARD;
+            // rouge, avec ou sans le pack de ressources (2.5.3, demande du propriétaire)
+            case RADIO_LOUPS -> Material.RED_DYE;
         };
     }
 
-    /** Texte {@code custom_model_data} : les radios prennent le modèle 3D du talkie-walkie du pack LEQG. */
+    /**
+     * Texte {@code custom_model_data} : les radios prennent le modèle 3D du talkie-walkie du pack LEQG (celle de la
+     * meute, le talkie rouge), éteintes à la création.
+     */
     static String modele(ObjetJeu o) {
+        return modele(o, false);
+    }
+
+    /** Pareil, radio allumée ou éteinte (allumée = son canal marche pour celui qui la porte : {@link CalqueLG#canal}). */
+    static String modele(ObjetJeu o, boolean allumee) {
         return switch (o) {
-            case RADIO_VILLAGE, RADIO_LOUPS -> RadioItems.MODEL_OFF;
+            case RADIO_VILLAGE -> allumee ? RadioItems.MODEL_ON : RadioItems.MODEL_OFF;
+            case RADIO_LOUPS -> allumee ? RadioItems.MODEL_MEUTE_ON : RadioItems.MODEL_MEUTE_OFF;
             default -> "leqg:lg_" + o.cle();
         };
+    }
+
+    /** true pour le matériau d'une radio du jeu (éclat d'écho ou colorant rouge). */
+    static boolean materiauRadio(@Nullable Material m) {
+        return m == Material.ECHO_SHARD || m == Material.RED_DYE;
+    }
+
+    /**
+     * Allume ou éteint l'apparence d'une radio du jeu (le voyant et l'écran du modèle 3D). Ne touche l'objet que s'il
+     * change. Thread principal.
+     *
+     * @return true si l'objet a été changé
+     */
+    public boolean apparence(@Nullable ItemStack item, boolean allumee) {
+        ObjetJeu o = objet(item);
+        if (o != ObjetJeu.RADIO_VILLAGE && o != ObjetJeu.RADIO_LOUPS) {
+            return false;
+        }
+        String voulu = modele(o, allumee);
+        var meta = item.getItemMeta();
+        if (meta != null && meta.hasCustomModelDataComponent()
+                && List.of(voulu).equals(meta.getCustomModelDataComponent().getStrings())) {
+            return false;
+        }
+        item.editMeta(m -> {
+            CustomModelDataComponent model = m.getCustomModelDataComponent();
+            model.setStrings(List.of(voulu));
+            m.setCustomModelDataComponent(model);
+        });
+        return true;
     }
 
     static Component nom(ObjetJeu o) {

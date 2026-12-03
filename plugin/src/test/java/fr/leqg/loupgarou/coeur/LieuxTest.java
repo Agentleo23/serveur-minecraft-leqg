@@ -61,7 +61,9 @@ class LieuxTest {
         Maison m = new Maison(p(0, 64, 0), null);
         assertNull(l.refusEntree(m, p(12, 63, 0)));
         assertTrue(l.refusEntree(m, p(20, 64, 0)).startsWith("Trop loin de ta maison (20 blocs)"));
-        assertNotNull(l.refusEntree(m, p(0, 90, 0)));
+        assertEquals("Trop haut par rapport à ta maison (26 blocs d'écart) : l'entrée se déclare devant ta porte,"
+                + " à peu près au même niveau.", l.refusEntree(m, p(0, 90, 0)));
+        assertTrue(l.refusEntree(m, p(3, 30, 0)).startsWith("Trop bas par rapport à ta maison (34 blocs d'écart)"));
         assertEquals("L'entrée doit être dans le même monde que ta maison.",
                 l.refusEntree(m, new Point("autre", 0, 64, 0)));
         assertFalse(m.complete());

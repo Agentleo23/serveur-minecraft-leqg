@@ -10,7 +10,7 @@ import java.util.Locale;
  * de données (Terralith…), que le jeu ne connaît pas : « terralith:moonlight_grove » donne « Moonlight Grove »
  * (logique pure, testée).
  */
-final class BiomeNames {
+public final class BiomeNames {
 
     private BiomeNames() {
     }
@@ -44,6 +44,11 @@ final class BiomeNames {
             sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
         return sb.isEmpty() ? "Biome inconnu" : sb.toString();
+    }
+
+    /** Le nom lisible (sans traduction du jeu), pour la fiche des admins (Discord). */
+    public static String lisible(String key) {
+        return fallback(key);
     }
 
     /** Le nom du biome, traduit par le jeu du joueur, ou le texte de repli s'il ne le connaît pas. */

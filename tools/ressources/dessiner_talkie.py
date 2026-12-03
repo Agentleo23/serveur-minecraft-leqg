@@ -16,8 +16,10 @@ Fichiers écrits (chemins dans le pack) :
   assets/leqg/models/item/talkie_walkie.json           modèle 3D (blocs « cuboïdes »), talkie éteint
   assets/leqg/models/item/talkie_walkie_allume.json    le même, écran et voyant lumineux (light_emission)
   pack.png                                              icône du pack (64×64) : le talkie allumé sur le ciel LEQG
+  assets/leqg/textures/item/talkie_walkie_meute*.png    la radio de la meute (Loup-Garou) : boîtier rouge
+  assets/leqg/models/item/talkie_walkie_meute*.json     ses deux modèles (éteinte, allumée)
 
-Le reste du pack (pack.mcmeta, assets/minecraft/items/echo_shard.json) est écrit à la main : voir client/README.md.
+Le reste du pack (pack.mcmeta, assets/minecraft/items/echo_shard.json et red_dye.json) est écrit à la main : voir client/README.md.
 
 Repères du modèle (ceux de Minecraft) : 16 unités = 1 bloc ; x vers la droite quand on regarde l'avant du talkie,
 y vers le haut, z vers l'avant (la face « south » est l'avant : grille, écran, touches). La texture fait 64×64
@@ -28,6 +30,7 @@ Nécessite Pillow (PIL).
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
 import json
 import re
@@ -50,6 +53,13 @@ FICHIER_TEXTURE_ALLUME = "assets/leqg/textures/item/talkie_walkie_allume.png"
 FICHIER_MODELE = "assets/leqg/models/item/talkie_walkie.json"
 FICHIER_MODELE_ALLUME = "assets/leqg/models/item/talkie_walkie_allume.json"
 FICHIER_ICONE = "pack.png"
+# La radio de la meute (Loup-Garou, 2.5.3) : le même talkie, boîtier rouge
+MODELE_MEUTE = "leqg:item/talkie_walkie_meute"
+MODELE_MEUTE_ALLUME = "leqg:item/talkie_walkie_meute_allume"
+FICHIER_TEXTURE_MEUTE = "assets/leqg/textures/item/talkie_walkie_meute.png"
+FICHIER_TEXTURE_MEUTE_ALLUME = "assets/leqg/textures/item/talkie_walkie_meute_allume.png"
+FICHIER_MODELE_MEUTE = "assets/leqg/models/item/talkie_walkie_meute.json"
+FICHIER_MODELE_MEUTE_ALLUME = "assets/leqg/models/item/talkie_walkie_meute_allume.json"
 
 # ─────────────────────────────────────────────── Couleurs ───────────────────────────────────────────────
 
@@ -76,6 +86,14 @@ VOYANT_ETEINT_SOMBRE = (50, 24, 25)
 VOYANT_ALLUME = (86, 250, 112)      # voyant allumé : vert vif
 VOYANT_ALLUME_COEUR = (214, 255, 222)
 VOYANT_ALLUME_BORD = (36, 176, 66)
+# Boîtier de la radio de la meute : plastique rouge sang (remplace les cinq tons PLASTIQUE* le temps du dessin)
+PALETTE_MEUTE = {
+    "PLASTIQUE": (142, 26, 30),
+    "PLASTIQUE_CLAIR": (170, 40, 42),
+    "PLASTIQUE_REFLET": (202, 72, 70),
+    "PLASTIQUE_SOMBRE": (104, 18, 22),
+    "PLASTIQUE_NOIR": (54, 10, 12),
+}
 BLEU_LEQG = (142, 197, 252)         # dégradé du préfixe LEQG du chat (#8ec5fc → #e0c3fc)
 MAUVE_LEQG = (224, 195, 252)
 ETIQUETTE = (172, 178, 186)         # étiquette de la batterie
@@ -391,7 +409,27 @@ def dessiner_touche_laterale(t: Toile) -> None:
     t.rect(0, 2, 4, 1, CAOUTCHOUC_SOMBRE)
 
 
-def dessiner_texture(allume: bool) -> Image.Image:
+@contextlib.contextmanager
+def palette(meute: bool):
+    """Le temps du dessin, les tons du boîtier deviennent ceux de la radio de la meute (rouge)."""
+    if not meute:
+        yield
+        return
+    g = globals()
+    avant = {k: g[k] for k in PALETTE_MEUTE}
+    g.update(PALETTE_MEUTE)
+    try:
+        yield
+    finally:
+        g.update(avant)
+
+
+def dessiner_texture(allume: bool, meute: bool = False) -> Image.Image:
+    with palette(meute):
+        return _dessiner_texture(allume)
+
+
+def _dessiner_texture(allume: bool) -> Image.Image:
     verifier_zones()
     image = Image.new("RGBA", (TEX, TEX), PLASTIQUE + (255,))   # fond opaque : rien de transparent
     z = {nom: Toile(image, zone) for nom, zone in ZONES.items()}
@@ -505,8 +543,11 @@ def nombre(v: float):
     return int(v) if float(v).is_integer() else v
 
 
-def modele(allume: bool) -> dict:
-    texture = MODELE_ALLUME if allume else MODELE
+def modele(allume: bool, meute: bool = False) -> dict:
+    if meute:
+        texture = MODELE_MEUTE_ALLUME if allume else MODELE_MEUTE
+    else:
+        texture = MODELE_ALLUME if allume else MODELE
     elements = []
     for e in ELEMENTS:
         faces = {}
@@ -618,6 +659,10 @@ def produire() -> dict[str, bytes]:
         FICHIER_MODELE: json_texte(modele(False)).encode("utf-8"),
         FICHIER_MODELE_ALLUME: json_texte(modele(True)).encode("utf-8"),
         FICHIER_ICONE: png_octets(dessiner_icone(allume)),
+        FICHIER_TEXTURE_MEUTE: png_octets(dessiner_texture(False, True)),
+        FICHIER_TEXTURE_MEUTE_ALLUME: png_octets(dessiner_texture(True, True)),
+        FICHIER_MODELE_MEUTE: json_texte(modele(False, True)).encode("utf-8"),
+        FICHIER_MODELE_MEUTE_ALLUME: json_texte(modele(True, True)).encode("utf-8"),
     }
 
 
@@ -643,12 +688,13 @@ def differences(dossier: Path) -> list[str]:
 
 def apercu(chemin: Path) -> None:
     """Planche agrandie : les deux textures (×6) puis les vues de face, de dos, de profil et de dessus (×4)."""
-    eteint, allume = dessiner_texture(False), dessiner_texture(True)
+    textures = [dessiner_texture(False), dessiner_texture(True), dessiner_texture(False, True),
+                dessiner_texture(True, True)]
     vues = [vue(t, f, echelle=4).crop((58, 0, 198, 256))
-            for t in (eteint, allume) for f in ("south", "north", "west", "east", "up")]
-    planche = Image.new("RGBA", (2 * TEX * 6 + 30, TEX * 6 + 20 + 2 * 256 + 20), (90, 90, 100, 255))
-    planche.paste(eteint.resize((TEX * 6, TEX * 6), Image.NEAREST), (10, 10))
-    planche.paste(allume.resize((TEX * 6, TEX * 6), Image.NEAREST), (TEX * 6 + 20, 10))
+            for t in textures for f in ("south", "north", "west", "east", "up")]
+    planche = Image.new("RGBA", (4 * TEX * 6 + 50, TEX * 6 + 20 + 4 * 256 + 20), (90, 90, 100, 255))
+    for i, t in enumerate(textures):
+        planche.paste(t.resize((TEX * 6, TEX * 6), Image.NEAREST), (10 + i * (TEX * 6 + 10), 10))
     for i, v in enumerate(vues):
         planche.alpha_composite(v, (10 + (i % 5) * 150, TEX * 6 + 20 + (i // 5) * 256))
     planche.save(chemin)

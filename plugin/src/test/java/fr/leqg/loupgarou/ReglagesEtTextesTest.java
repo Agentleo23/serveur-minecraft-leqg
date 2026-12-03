@@ -111,6 +111,23 @@ class ReglagesEtTextesTest {
     }
 
     @Test
+    void radioDeLaMeute_rouge_avecOuSansLePack() {
+        var village = fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_VILLAGE;
+        var meute = fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_LOUPS;
+        // sans le pack : un colorant rouge ; avec : le talkie rouge (red_dye.json du pack de ressources)
+        assertEquals(org.bukkit.Material.RED_DYE, ObjetsLG.materiau(meute));
+        assertEquals(org.bukkit.Material.ECHO_SHARD, ObjetsLG.materiau(village));
+        assertEquals("leqg:talkie_meute", ObjetsLG.modele(meute));
+        assertEquals("leqg:talkie_meute_allume", ObjetsLG.modele(meute, true));
+        assertEquals("leqg:talkie", ObjetsLG.modele(village));
+        assertEquals("leqg:talkie_allume", ObjetsLG.modele(village, true));
+        assertTrue(ObjetsLG.materiauRadio(org.bukkit.Material.RED_DYE));
+        assertTrue(ObjetsLG.materiauRadio(org.bukkit.Material.ECHO_SHARD));
+        assertFalse(ObjetsLG.materiauRadio(org.bukkit.Material.STICK));
+        assertFalse(ObjetsLG.materiauRadio(null));
+    }
+
+    @Test
     void radiosDuJeu_villageLeJourSeulement_meutePourLesLoups() {
         assertEquals(fr.leqg.social.voice.Frequencies.CANAL_VILLAGE,
                 CalqueLG.canal(fr.leqg.loupgarou.coeur.ObjetJeu.RADIO_VILLAGE, true, false));

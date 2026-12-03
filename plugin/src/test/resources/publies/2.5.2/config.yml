@@ -1,0 +1,74 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — configuration générale
+#  Les autres fichiers règlent chaque module : survie.yml (tableau à
+#  droite, liste des joueurs, accueil, sommeil), chat.yml (chat écrit),
+#  voix.yml (vocal et talkie-walkie). Après modification :  /leqg reload
+# ═══════════════════════════════════════════════════════════════
+
+# Préfixe des messages (format MiniMessage : https://docs.advntr.dev/minimessage/format)
+prefix: "<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <dark_gray>»</dark_gray> "
+
+# Sauvegarde automatique de l'état du serveur (data.yml : mutes, réglages des joueurs), en secondes,
+# de 10 à 3600. Le monde, lui, est sauvegardé par Minecraft. Une nouvelle valeur s'applique dès /leqg reload.
+sauvegarde-auto-secondes: 60
+
+# Au revoir affiché aux joueurs encore connectés quand l'admin arrête le serveur (format MiniMessage,
+# <newline> = retour à la ligne). Sans lui, le jeu affiche « Server closed », en anglais.
+# Texte vide ("") ou autre chose qu'un texte : texte par défaut ci-dessous, avec un avertissement dans la
+# console et dans /leqg diag config.
+message-arret: "<gold>Le serveur s'arrête pour le moment.</gold><newline><gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !"
+
+# Pack de ressources LEQG : le vrai talkie-walkie en 3D (sans lui, il ressemble à un éclat d'écho).
+# Proposé à chaque joueur à la connexion : chacun l'accepte ou le refuse, et Minecraft retient sa
+# réponse pour ce serveur. Il s'ajoute au pack de server.properties (par exemple celui de Dungeons
+# and Taverns) sans le remplacer. Un changement s'applique aux joueurs qui se connectent ensuite.
+pack-de-ressources:
+  actif: true
+  # Adresse du zip et son empreinte SHA-1 : elles vont ensemble (si l'empreinte ne correspond pas au
+  # fichier, Minecraft refuse le pack). Celles-ci sont celles du pack de cette version de LEQG.
+  url: "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/leqg-ressources-746bfa95780a.zip"
+  sha1: "746bfa95780a06e418bac0a3700b2c2da3f7e2fe"
+  # true = un joueur qui refuse le pack ne peut pas jouer ; false (conseillé) = chacun choisit
+  obligatoire: false
+  # Texte affiché sous la question de Minecraft (format MiniMessage)
+  message: "<gold>Le pack LEQG ajoute le vrai talkie-walkie en 3D.</gold> <gray>Sans lui, le talkie-walkie ressemble à un éclat d'écho."
+
+# ── Redémarrage programmé : leqg redemarrer <durée> [raison] (console ou en jeu), ou le menu admin ──
+# Exemples : « leqg redemarrer 10m mise à jour », « leqg redemarrer 30s », « leqg redemarrer annuler ».
+redemarrage:
+  # Ce qui se passe à la fin du compte à rebours (après la sauvegarde et le départ des joueurs), quand
+  # l'admin ne choisit pas (leqg redemarrer 10m arreter / 10m maintenance 1h, ou le menu, choisissent) :
+  #   redemarrage : le serveur s'arrête et ton hébergeur le relance tout seul. Le bon choix sur Minestrator, qui
+  #                 relance tout seul un serveur arrêté par le plugin (pour un vrai arrêt, sans relance : bouton
+  #                 « Arrêter » du panneau). Les annonces disent « Redémarrage ». Une nouvelle version de LEQG
+  #                 posée dans plugins/ pendant le compte à rebours est active au redémarrage.
+  #   arret       : pour un hébergeur qui ne relance PAS tout seul (relance-le avec le bouton « Démarrer » du
+  #                 panneau). Les annonces disent « Arrêt ».
+  fin: redemarrage
+  # Moments des annonces, en temps restant : 15m = 15 minutes, 30s = 30 secondes. Seuls ceux qui tombent
+  # avant la fin sont annoncés (en plus de l'annonce du départ). Les 10 dernières secondes s'affichent aussi
+  # en grand au milieu de l'écran, et une barre en haut de l'écran montre le temps qui reste.
+  annonces: [15m, 10m, 5m, 2m, 1m, 30s, 10s, 5s, 4s, 3s, 2s, 1s]
+  # Petit son à chaque annonce et pendant les 10 dernières secondes (true / false).
+  son: true
+  # Textes (format MiniMessage). Balises : <quoi> = ce qui arrive à la fin : « Redémarrage » ou « Arrêt »
+  # (selon « fin », ou le choix de leqg redemarrer), « Maintenance », « Maintenance et redémarrage »…,
+  # <annule> = « annulé », « annulée » ou « annulés » (accordé avec <quoi>),
+  # <temps> = le temps restant (« 10 minutes » ; dans la barre : « 4:32 » ; dans le titre : « 10 »),
+  # <raison> = « Raison : … » si l'admin en a donné une. Texte vide : texte par défaut.
+  textes:
+    annonce: "<gold>⚠ <quoi> du serveur dans <white><temps></white>.</gold><raison>"
+    # quand l'admin relance un compte à rebours alors qu'un autre était en cours
+    changement: "<gold>⚠ Changement : <quoi> du serveur dans <white><temps></white>.</gold><raison>"
+    annule: "<green>✔ <quoi> du serveur <annule> : on continue de jouer !"
+    barre: "<quoi> du serveur dans <temps>"
+    titre: "<red><bold><temps>"
+    sous-titre: "<gold><quoi> du serveur"
+    # message affiché aux joueurs quand ils sont déconnectés à la fin (<newline> = retour à la ligne)
+    depart-arret: "<gold>Le serveur s'arrête pour un moment.</gold><newline><gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !"
+    depart-redemarrage: "<gold>Le serveur redémarre, reviens dans une minute !"
+
+# Lien vers le guide joueur (installation du mod vocal, etc.)
+lien-guide: "https://github.com/Agentleo23/serveur-minecraft-leqg/blob/HEAD/docs/GUIDE-JOUEUR.md"
+# Lien d'invitation Discord LEQG affiché en jeu (laisser vide pour ne rien afficher)
+discord: ""

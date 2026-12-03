@@ -901,6 +901,14 @@ production automatique en 5 minutes) ; on travaille sur une branche à part (`mi
    pour un joueur hors ligne ; le joueur est prévenu (MP du bot et message en jeu à sa prochaine connexion), et
    l'action est notée dans 🔨・Modération (équipe), jamais dans le salon public des logs.
 
+**Décision du 03/12/2026 (fait foi, remplace le § 6.3 et le § 8 sur ce point)** : `/inventaire` et `/fiche` sont
+réservés aux **Administrateurs Discord** (vraie permission Administrateur) ; **le joueur n'est pas prévenu** quand
+un admin regarde (ni message en jeu, ni MP) ; réponses **éphémères** (visibles par l'admin seul), rien de posté dans
+un salon ; aucune commande n'est journalisée (ni dans le journal du serveur, ni dans le salon des logs, ni dans
+🔨・Modération) ; toujours pas de console depuis Discord. Documenté pour l'admin dans `docs/ADMIN.md` § 11.
+Même jour : la **radio de la meute est rouge** (talkie rouge du pack de ressources, colorant rouge sans le pack), celle
+du village ne change pas (2.5.3).
+
 ---
 
 ## 12. Risques et pièges notés
@@ -1075,8 +1083,9 @@ les refabrique (identiques octet pour octet).
 
 Toutes compatibles avec la L1 (même enveloppe, mêmes vecteurs communs, mêmes refus) : un bot L1 continue de marcher.
 `etat` a un champ de plus, **`ops`** : la liste des ops que ce plugin sert (`["etat", "evenements", "liens", "lier",
-"delier", "admin-lier", "admin-delier", "stats", "stats-tous"]`) ; un bot plus récent s'en sert pour savoir ce qu'il
-peut demander. `inventaire` et `fiche` (L4) répondent toujours `{"erreur":"inconnue"}` sans compter comme un échec.
+"delier", "admin-lier", "admin-delier", "stats", "stats-tous"]`, plus `"inventaire"` et `"fiche"` depuis la 2.5.3) ;
+un bot plus récent s'en sert pour savoir ce qu'il peut demander. Avant la 2.5.3, `inventaire` et `fiche` (L4)
+répondent `{"erreur":"inconnue"}` sans compter comme un échec (§ 14.12).
 
 Le champ `par` de la requête (`{discord, nom, admin}`) est lu par les ops de liaison : il n'accorde aucun droit en
 soi (le plugin ne voit pas les rôles Discord) ; c'est au bot de n'envoyer `admin: true` que pour un administrateur
@@ -1139,7 +1148,11 @@ différents), `survie.distance-max-spawn`, `survie.y-max` (plus grandes), `survi
 `mj.<jeu>.parties|victoires|eliminations|elimine|abandons` (`spleef`, `bedwars`, `buildbattle` ; jamais `essai`),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
 `lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
-partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1.
+partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1. Depuis la 2.5.3, pour les trophées du
+dimanche (§ 5.5, n° 34 et 36) : `lg.devorations` (à chaque loup : les villageois dévorés pendant la partie par la
+meute) et `lg.premiere-nuit` (dévoré dès la première nuit). **Pas fait** : `lg.votes-recus` (trophée n° 35) : les
+voix ne sont gardées que pour le vote du jour, il faudrait un compteur par joueur tenu toute la partie (et gardé sur
+disque) ; le bot laisse ce trophée de côté.
 
 `stats` répond :
 ```json
@@ -1181,6 +1194,10 @@ Minecraft ou compteurs), liés ou non. Pour le bilan du dimanche : `depuis` = le
 cette date (ou le plus proche avant) sert de base. Les joueurs en ligne sont photographiés un par tick (quelques
 millisecondes chacun), le reste est lu hors du thread principal : ~150 ms en tout sur le banc.
 
+**2.5.3 : champ `loupGarou: true`** sur chaque joueur de `stats-tous` qui participe à une partie de Loup-Garou pas
+finie (vivant, mort ou parti, **même déconnecté** ; absent sinon). Le bot laisse ces joueurs de côté dans le récap du
+dimanche (avant, il ne voyait que les participants connectés, par `etat`). Banc : faux bot DLG-7 et DLG-8.
+
 ### 14.11 L2 : la survie séparée des mini-jeux, telle que codée (≠ conception § 5.1)
 
 Le coffre de survie (`core.espace.Capture`, étape 12) **remet déjà les 78 stats sans sous-type** (`custom/…` : morts,
@@ -1205,3 +1222,93 @@ Compteurs : écrits chaque minute et à chaque déconnexion (`plugins/LEQG/stats
 plantage perd au plus la dernière minute. Instantanés : `stats/instantanes/AAAA-MM-JJ.json.gz`, à 20 h (Paris) ou à
 la première minute après si le serveur était éteint (`t` = l'heure réelle), gardés `stats.instantanes-jours`.
 
+
+### 14.12 L4 (2.5.3) : `inventaire` et `fiche` (admins Discord seulement)
+
+Décision du 03/12 (§ 11 bis) : réservées aux Administrateurs, le joueur n'est **pas** prévenu, rien n'est journalisé
+(ni événement, ni ligne dans le journal du serveur : le banc D12/D13 le vérifie), réponses éphémères côté bot.
+
+| op | args | Réponse | Erreurs |
+|---|---|---|---|
+| `inventaire` | `{uuid}` ou `{pseudo}` ou `{discord}` (lié) + `par.admin: true` | ci-dessous | `admin` (sans `par.admin: true`), `forme`, `inconnu` (jamais venu), `pas-lie`, `loupgarou` (participant d'une partie en cours, **même pour un admin**), `hors-ligne` (+`detail` : fichier du joueur absent ou illisible), `coffre-illisible` (+`detail` : coffre de survie illisible), `occupe` |
+| `fiche` | idem | ci-dessous | idem |
+
+Un pseudo est cherché d'abord parmi les joueurs en ligne, puis dans le pseudo **actuel** connu du serveur (comme
+`admin-delier`) ; la casse ne compte pas.
+
+**D'où viennent les chiffres** (`source`) :
+- `"joueur"` : en ligne en survie, en direct (thread principal, 2 s au plus) ;
+- `"coffre-survie"` : **aux mini-jeux** (en ligne ou parti de là) : sa **survie**, telle qu'elle est gardée dans son
+  coffre de survie (inventaire, armure, coffre de l'Ender, vie, effets, position de départ) ; jamais ce qu'il a sur lui
+  au mini-jeu. `auxMiniJeux: true`, `chiffresDe` = l'heure du départ ;
+- `"fichier"` : hors ligne en survie : son fichier de Minecraft (`world/players/data/<uuid>.dat`), lu hors du thread
+  principal ; `chiffresDe` = la date du fichier (dernière sauvegarde).
+
+**`inventaire`** répond :
+```json
+{ "uuid": "41467183-…", "pseudo": "Adou", "enLigne": true, "source": "joueur", "auxMiniJeux": false,
+  "chiffresDe": 1796294343134, "tenue": 3,
+  "inventaire": [
+    {"case": 0, "id": "minecraft:netherite_sword", "n": 1, "nom": "Épée de Léo",
+     "enchantements": [["sharpness", 5], ["looting", 3]], "usure": [50, 2031]},
+    {"case": 1, "id": "minecraft:shulker_box", "n": 1, "contenu": [
+       {"case": 0, "id": "minecraft:diamond", "n": 64}, {"case": 26, "id": "minecraft:golden_apple", "n": 3}]},
+    {"case": 3, "id": "minecraft:written_book", "n": 1, "livre": "Carnet"},
+    {"case": 8, "id": "minecraft:echo_shard", "n": 1, "nom": "📻 Talkie-walkie (éteint)", "leqg": "talkie"},
+    {"case": 9, "id": "minecraft:elytra", "n": 1, "usure": [300, 432]},
+    {"case": 12, "id": "minecraft:enchanted_book", "n": 1, "enchantements": [["mending", 1]]} ],
+  "armure": { "pieds": {"id": "minecraft:netherite_boots", "n": 1, "enchantements": [["feather_falling", 4]], "usure": [0, 481]},
+              "jambes": {…}, "torse": {…} },
+  "mainSecondaire": {"id": "minecraft:shield", "n": 1, "usure": [0, 336]},
+  "coffreEnder": [ {"case": 0, "id": "minecraft:diamond_block", "n": 64}, {"case": 13, "id": "minecraft:totem_of_undying", "n": 1} ] }
+```
+- `inventaire` : cases **0-35** (0-8 = barre du bas) ; `coffreEnder` : 0-26 ; seulement les cases pleines.
+  `tenue` = la case de la barre tenue en main (0-8). Une pièce d'armure absente n'apparaît pas dans `armure`
+  (`{}` sans armure) ; `mainSecondaire` vide vaut `null`.
+- Un objet : `id`, `n` ; et seulement s'ils existent : `nom` (nom donné à l'enclume, ou nom d'un objet LEQG ; texte
+  brut, caractères de contrôle retirés, 50 caractères au plus avec « … »), `enchantements` (`[clé sans
+  « minecraft: », niveau]`, enchantements stockés d'un livre enchanté compris), `usure` `[dégâts, maximum]` ou
+  `incassable: true`, `livre` (titre d'un livre écrit, **jamais les pages**), `leqg` (`"talkie"` pour un
+  talkie-walkie LEQG, `"objet"` pour un autre objet LEQG), `contenu` (boîte de Shulker ou sac : ses cases, **un seul
+  niveau** : une boîte dans un sac n'est pas ouverte).
+- Hors ligne, un objet que Minecraft ne sait plus relire devient `{"id": "minecraft:barrier", "nom": "objet
+  illisible"}` (jamais d'échec de toute la réponse pour un objet).
+
+**`fiche`** répond :
+```json
+{ "uuid": "41467183-…", "pseudo": "Adou", "enLigne": true, "connexion": 1796294343134,
+  "derniereVenue": 1796294349789, "premiereVenue": 1796294320769, "monde": "survie", "source": "joueur",
+  "position": {"x": 100.5, "y": 84.0, "z": -199.5, "dimension": "surface", "cle": "minecraft:overworld",
+               "nomMonde": "world", "regard": "Sud-ouest"},
+  "biome": {"cle": "minecraft:badlands", "nom": "Badlands"},
+  "carte": "https://carte.exemple.fr/?world=minecraft_overworld&zoom=4&x=100&z=-200",
+  "vie": 13.5, "vieMax": 24.0, "faim": 15, "saturation": 2.5, "niveau": 37, "armure": 20, "modeDeJeu": "survie",
+  "effets": [{"type": "night_vision", "niveau": 1, "secondes": -1}, {"type": "speed", "niveau": 3, "secondes": 292}],
+  "partieMiniJeu": null, "loupGarou": false,
+  "derniereMort": {"cause": "chute", "nomMonde": "world", "x": 70, "y": 84, "z": -188, "t": 1796290000000},
+  "mute": {"jusqua": 1796297943134, "raison": "spam"}, "avertissements": 1 }
+```
+- `connexion` (depuis quand il est connecté) seulement en ligne ; `chiffresDe` pour `coffre-survie` et `fichier`.
+- `monde` : `"survie"` ou `"minijeux"` ; aux mini-jeux, `position`, vie, effets… sont ceux **de survie** (son départ),
+  `partieMiniJeu` = `{partie, jeu, nomJeu, etat, spectateur}` s'il est dans une partie (sinon `null`).
+- `position.dimension` : `surface`, `nether`, `end` ; `regard` (8 directions) ; `nomMonde` absent hors ligne.
+  `biome` seulement en ligne en survie (`nom` traduit pour les biomes vanilla, lisible pour ceux des datapacks).
+- `carte` : seulement si `carte.lien` est rempli dans `discord.yml`, et seulement pour la surface, le Nether et l'End
+  (les mondes que squaremap rend) : `<lien>/?world=minecraft_overworld|minecraft_the_nether|minecraft_the_end&zoom=4&x=&z=`
+  (noms des mondes vérifiés dans `settings.json` de squaremap 1.4.4).
+- `armure` (points d'armure) seulement en ligne ; `effets` : `niveau` = amplificateur + 1, `secondes` = −1 pour un
+  effet infini ; `modeDeJeu` : `survie`, `creatif`, `aventure`, `spectateur`.
+- `derniereMort` (avec la position : réservée à la fiche), `mute` (s'il est muet en ce moment), `avertissements`
+  (nombre) : quand ils existent.
+- `loupGarou` vaut toujours `false` : un participant d'une partie en cours est refusé avant (`loupgarou`).
+
+**Ce que le bot doit faire** : `/inventaire joueur:` et `/fiche joueur:` (pseudo, ou membre lié) visibles et
+utilisables seulement par les Administrateurs (`default_member_permissions` + vérification de la vraie permission à
+chaque appel), `par.admin: true` seulement pour eux ; réponse éphémère ; ne rien écrire dans un salon ni dans ses
+journaux (pas de position, pas d'objet). Messages d'erreur : `loupgarou` → « Ce joueur est dans une partie de
+Loup-Garou : réessaie après la partie. » ; `hors-ligne` → « Impossible de lire ses affaires tant qu'il n'est pas
+connecté. » ; `coffre-illisible` → « Son coffre de survie est illisible : regarde `leqg coffre` en jeu. »
+
+**Radio rouge (2.5.3, rien à faire côté bot)** : la radio de la meute est un `minecraft:red_dye` avec
+`custom_model_data` `leqg:talkie_meute` / `leqg:talkie_meute_allume` (pack de ressources `leqg-ressources-7322700884e6`) ;
+dans un `inventaire`, elle n'apparaît jamais (refus `loupgarou` pendant la partie, objets retirés à la fin).

@@ -36,7 +36,7 @@ public record ResourcePackSettings(boolean enabled, String url, String sha1, boo
      * jamais un autre contenu (un serveur resté sur une ancienne paire adresse + empreinte continue de marcher).
      * Vérifié par scripts/tests/test_ressources.py (le zip de dist/ressources/ et config.yml).
      */
-    public static final String DEFAULT_SHA1 = "746bfa95780a06e418bac0a3700b2c2da3f7e2fe";
+    public static final String DEFAULT_SHA1 = "7322700884e68cdee45bb3f31da6565cec0076e9";
     public static final String DEFAULT_URL = "https://github.com/Agentleo23/serveur-minecraft-leqg/raw/HEAD/dist/ressources/"
             + "leqg-ressources-" + DEFAULT_SHA1.substring(0, 12) + ".zip";
     public static final String DEFAULT_PROMPT = "<gold>Le pack LEQG ajoute le vrai talkie-walkie en 3D.</gold>"

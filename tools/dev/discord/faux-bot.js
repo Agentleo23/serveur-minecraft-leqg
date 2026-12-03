@@ -6,6 +6,8 @@
 //     node tools/dev/discord/faux-bot.js <dossier-du-serveur> <LEQG.jar> <D1|…|D5|D7|D8|D9|D10|DS|DJ|tout|preparer|surveiller>
 // D7 (liaison), D8 (stats survie / mini-jeux) et D9 (op stats) : 2.5.1, avec MiniJeuxTest.jar (MJTEST, « mjtest stat »).
 // D11 (skin vu en jeu dans stats / stats-tous) : 2.5.2, avec MiniJeuxTest.jar (« mjtest textures »).
+// D12 (inventaire), D13 (fiche), DLG (refus pendant le Loup-Garou, radio rouge) : 2.5.3, avec MiniJeuxTest.jar
+// (« mjtest remplir »).
 //
 // « preparer » : serveur neuf (--fresh --prod --no-via), discord.yml réglé (actif: true, api.port = API), leqg reload.
 // Chaque scénario part du serveur tel qu'il est (préparé et allumé), et le laisse allumé.
@@ -19,7 +21,7 @@ const c = require('./client.js');
 
 const [DIR, JAR, QUOI = 'tout'] = process.argv.slice(2);
 if (!DIR || !JAR) {
-  console.error('usage : faux-bot.js <dossier> <LEQG.jar> <D1|D2|D3|D4|D5|D7|D8|D9|D10|D11|DS|DJ|tout|preparer|surveiller>');
+  console.error('usage : faux-bot.js <dossier> <LEQG.jar> <D1|…|D13|DLG|DS|DJ|tout|preparer|surveiller>');
   process.exit(2);
 }
 const PORT = Number(process.env.PORT || 26301);
@@ -29,7 +31,7 @@ const OUTILS = path.resolve(__dirname, '..');
 const DISCORD_YML = path.join(DIR, 'plugins/LEQG/discord.yml');
 const SECRET = path.join(DIR, 'plugins/LEQG/discord/secret.txt');
 // la version du plugin essayé (tirée du nom du jar, ou VERSION=…)
-const VERSION = process.env.VERSION || ((/LEQG-([0-9][0-9A-Za-z.-]*)\.jar$/.exec(path.basename(JAR || '')) || [])[1]) || '2.5.2';
+const VERSION = process.env.VERSION || ((/LEQG-([0-9][0-9A-Za-z.-]*)\.jar$/.exec(path.basename(JAR || '')) || [])[1]) || '2.5.3';
 const TEST = VERSION.replace(/^(\d+)\.(\d+)\.(\d+).*$/, (x, a, b, c2) => `${a}.${b}.${Number(c2) + 1}-test`);
 
 let ok = 0;
@@ -952,6 +954,261 @@ async function D11() {
   await dormir(1500);
 }
 
+// ── D12 : inventaire (L4, 2.5.3 : admins seulement, survie même aux mini-jeux, hors ligne) ──
+
+const IVY = process.env.IVY || ('Ivy' + String(Date.now() % 100000));
+const PAR_ADMIN = { par: ADMIN };
+const contenu = (x) => JSON.stringify({ i: x.inventaire, a: x.armure, m: x.mainSecondaire, e: x.coffreEnder });
+const caseDe = (liste, n) => (liste || []).find((o) => o.case === n) || {};
+const aEnch = (o, nom, niv) => (o.enchantements || []).some(([k, v]) => k === nom && v === niv);
+/** Ce que le joueur a lu en jeu qui ressemble à un avis de consultation (il ne doit jamais rien lire de tel). */
+const avisConsultation = (b) => b.messages.filter((m) => /consult|👁|ta fiche|admin.*(regard|ouvert|vu)|depuis Discord/i.test(m));
+
+async function D12() {
+  console.log('▶ D12 — inventaire (admins seulement ; survie même aux mini-jeux ; hors ligne ; joueur non prévenu)');
+  rcon('time set 1000'); rcon('difficulty peaceful'); // ni nuit ni monstres (un zombie tuait Ivy)
+  const depuisEv = (await api('evenements', { depuis: 0 })).reponse.dernier;
+  let ivy = await joueurQuiLit(IVY);
+  await dormir(1500);
+  rcon(`mjtest remplir ${IVY}`);
+  await dormir(800);
+  const logAvant = lignesLog().length; // après « remplir » (les commandes de remplissage parlent dans le journal)
+  let r = await api('inventaire', { pseudo: IVY });
+  verifier('D12-1 sans « par » : refusé (« admin »)', r.reponse && r.reponse.erreur === 'admin', court(r));
+  r = await api('inventaire', { pseudo: IVY }, { par: { discord: DLIA, nom: 'lia_discord', admin: false } });
+  verifier('D12-2 par un membre non admin : refusé (« admin »)', r.reponse && r.reponse.erreur === 'admin', court(r));
+  r = await api('inventaire', { pseudo: 'Personne' + IVY.slice(-4) }, PAR_ADMIN);
+  verifier('D12-3 joueur jamais venu : « inconnu »', r.reponse && r.reponse.erreur === 'inconnu', court(r));
+  r = await api('inventaire', { uuid: 'pas-un-uuid' }, PAR_ADMIN);
+  verifier('D12-4 uuid mal écrit : « forme »', r.reponse && r.reponse.erreur === 'forme', court(r));
+  r = await api('inventaire', { discord: '100000000000000099' }, PAR_ADMIN);
+  verifier('D12-5 compte Discord non lié : « pas-lie »', r.reponse && r.reponse.erreur === 'pas-lie', court(r));
+  const enLigne = (await api('inventaire', { pseudo: IVY.toLowerCase() }, PAR_ADMIN)).reponse || {};
+  verifier('D12-6 en ligne (pseudo en minuscules) : source joueur, pas aux mini-jeux', enLigne.source === 'joueur'
+    && enLigne.enLigne === true && enLigne.auxMiniJeux === false && enLigne.pseudo === IVY, court(enLigne));
+  const epee = caseDe(enLigne.inventaire, 0);
+  verifier('D12-7 épée : nom donné à l\'enclume, Tranchant V, Butin III, usure [50, 2031]', epee.id === 'minecraft:netherite_sword'
+    && /Épée de Léo/.test(epee.nom || '') && aEnch(epee, 'sharpness', 5) && aEnch(epee, 'looting', 3)
+    && JSON.stringify(epee.usure) === '[50,2031]', court(epee));
+  const boite = caseDe(enLigne.inventaire, 1);
+  verifier('D12-8 boîte de Shulker ouverte (un niveau) : 64 diamants case 0, 3 pommes d\'or case 26', boite.id === 'minecraft:shulker_box'
+    && caseDe(boite.contenu, 0).id === 'minecraft:diamond' && caseDe(boite.contenu, 0).n === 64
+    && caseDe(boite.contenu, 26).id === 'minecraft:golden_apple', court(boite));
+  const sac = caseDe(enLigne.inventaire, 2);
+  verifier('D12-9 sac : son contenu', sac.id === 'minecraft:bundle' && (sac.contenu || []).some((o) => o.id === 'minecraft:arrow'
+    && o.n === 10), court(sac));
+  const livre = caseDe(enLigne.inventaire, 3);
+  verifier('D12-10 livre écrit : le titre seulement, jamais les pages', livre.livre === 'Carnet'
+    && !JSON.stringify(enLigne).includes('Page une'), court(livre));
+  verifier('D12-11 élytres abîmées : usure [300, 432]', JSON.stringify(caseDe(enLigne.inventaire, 9).usure) === '[300,432]',
+    court(caseDe(enLigne.inventaire, 9)));
+  verifier('D12-12 livre enchanté : Raccommodage (enchantement stocké)', aEnch(caseDe(enLigne.inventaire, 12), 'mending', 1));
+  verifier('D12-13 armure (tête, torse, jambes, pieds) et main secondaire', enLigne.armure && enLigne.armure.tete
+    && enLigne.armure.tete.id === 'minecraft:turtle_helmet' && aEnch(enLigne.armure.tete, 'respiration', 3)
+    && enLigne.armure.torse.id === 'minecraft:diamond_chestplate' && /Jambières/.test(enLigne.armure.jambes.nom || '')
+    && enLigne.armure.pieds.id === 'minecraft:netherite_boots' && enLigne.mainSecondaire
+    && enLigne.mainSecondaire.id === 'minecraft:shield', court({ a: enLigne.armure, m: enLigne.mainSecondaire }));
+  verifier('D12-14 coffre de l\'Ender : 64 blocs de diamant (0), totem (13), 12 émeraudes (26)',
+    caseDe(enLigne.coffreEnder, 0).id === 'minecraft:diamond_block' && caseDe(enLigne.coffreEnder, 13).id === 'minecraft:totem_of_undying'
+    && caseDe(enLigne.coffreEnder, 26).n === 12, court(enLigne.coffreEnder));
+  const parUuid = (await api('inventaire', { uuid: enLigne.uuid }, PAR_ADMIN)).reponse || {};
+  verifier('D12-15 par uuid : le même inventaire', contenu(parUuid) === contenu(enLigne));
+  // aux mini-jeux : la SURVIE (coffre), jamais ce qu'il a sur lui dans le salon
+  ivy.chat('/minijeux');
+  verifier('D12-16 Ivy part aux mini-jeux', await espace(IVY, 'minijeux'));
+  await dormir(1000);
+  const surLui = rcon(`data get entity ${IVY} Inventory`);
+  const mj = (await api('inventaire', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D12-17 aux mini-jeux : source « coffre-survie », auxMiniJeux, le même inventaire de survie',
+    mj.source === 'coffre-survie' && mj.auxMiniJeux === true && mj.enLigne === true && contenu(mj) === contenu(enLigne),
+    court({ s: mj.source, e: mj.erreur }));
+  verifier('D12-18 … alors que sur lui, il n\'a plus son épée (inventaire du salon)', !/netherite_sword/.test(surLui),
+    surLui.slice(0, 160));
+  ivy.quit();
+  await dormir(2500);
+  const mjHL = (await api('inventaire', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D12-19 parti aux mini-jeux (hors ligne) : toujours le coffre de survie', mjHL.source === 'coffre-survie'
+    && mjHL.enLigne === false && contenu(mjHL) === contenu(enLigne), court({ s: mjHL.source, e: mjHL.erreur, d: mjHL.detail }));
+  ivy = await joueurQuiLit(IVY);
+  await espace(IVY, 'survie');
+  await dormir(2000);
+  ivy.quit();
+  await dormir(2500);
+  const hl = (await api('inventaire', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D12-20 hors ligne en survie : lu dans son fichier (world/players/data), le même inventaire', hl.source === 'fichier'
+    && hl.enLigne === false && contenu(hl) === contenu(enLigne) && typeof hl.chiffresDe === 'number',
+  court({ s: hl.source, e: hl.erreur, d: hl.detail, diff: contenu(hl) === contenu(enLigne) ? '' : contenu(hl).slice(0, 300) }));
+  verifier('D12-21 case tenue en main donnée', typeof hl.tenue === 'number' && hl.tenue === enLigne.tenue, `${hl.tenue}/${enLigne.tenue}`);
+  // fichier du joueur abîmé : erreur claire, jamais de plantage
+  const dat = path.join(DIR, 'world/players/data', enLigne.uuid + '.dat');
+  const sauve = fs.readFileSync(dat);
+  fs.writeFileSync(dat, Buffer.from('pas du NBT'));
+  r = await api('inventaire', { pseudo: IVY }, PAR_ADMIN);
+  verifier('D12-22 fichier du joueur illisible : « hors-ligne » (avec la raison)', r.reponse && r.reponse.erreur === 'hors-ligne'
+    && /illisible/.test(r.reponse.detail || ''), court(r));
+  fs.writeFileSync(dat, sauve);
+  // rien n'est dit au joueur ni écrit nulle part
+  ivy = await joueurQuiLit(IVY);
+  await dormir(3000);
+  verifier('D12-23 le joueur n\'est pas prévenu (aucun message de consultation, même à sa connexion)',
+    avisConsultation(ivy).length === 0, avisConsultation(ivy).join(' | '));
+  ivy.quit();
+  await dormir(1500);
+  const ev = (await api('evenements', { depuis: depuisEv })).reponse.evenements;
+  verifier('D12-24 rien dans le journal des événements', ev.every((e) => !/inventaire|fiche|consult/i.test(e.type + JSON.stringify(e.donnees))),
+    ev.map((e) => e.type).join(','));
+  const lignes = lignesLog().slice(logAvant);
+  verifier('D12-25 rien dans le journal du serveur (ni l\'op, ni le contenu)', !/inventaire|Épée de Léo|totem/i.test(lignes),
+    lignes.split('\n').filter((l) => /inventaire|Épée|totem/i.test(l)).slice(0, 3).join(' | '));
+}
+
+// ── D13 : fiche (L4, 2.5.3) ──
+
+async function D13() {
+  console.log('▶ D13 — fiche (position, carte, vie, effets, mini-jeux, hors ligne ; admins seulement)');
+  rcon('time set 1000'); rcon('difficulty peaceful'); // ni nuit ni monstres (un zombie tuait Ivy)
+  const depuisEv = (await api('evenements', { depuis: 0 })).reponse.dernier;
+  rcon('gamerule natural_health_regeneration false'); // la vie reste celle de « remplir » (13,5)
+  reglerDiscordYml([[/^ {2}lien: ".*"$/m, '  lien: "https://carte.exemple.fr"']]);
+  rcon('leqg reload');
+  let ivy = await joueurQuiLit(IVY);
+  await dormir(1500);
+  rcon(`tp ${IVY} 100 90 -200 45 0`);
+  await dormir(4000); // il tombe jusqu'au sol (les dégâts de chute passent avant « remplir », qui fixe la vie)
+  rcon(`mjtest remplir ${IVY}`);
+  await dormir(1000);
+  const logAvant = lignesLog().length;
+  let r = await api('fiche', { pseudo: IVY });
+  verifier('D13-1 sans « par » : refusé (« admin »)', r.reponse && r.reponse.erreur === 'admin', court(r));
+  r = await api('fiche', { pseudo: IVY }, { par: { discord: DLIA, nom: 'lia', admin: false } });
+  verifier('D13-2 non admin : refusé (« admin »)', r.reponse && r.reponse.erreur === 'admin', court(r));
+  const f = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  const p = f.position || {};
+  verifier('D13-3 en ligne : survie, surface, X 100 Z −200, regard Sud-ouest', f.enLigne === true && f.monde === 'survie'
+    && p.dimension === 'surface' && Math.floor(p.x) === 100 && Math.floor(p.z) === -200 && p.regard === 'Sud-ouest', court(f));
+  verifier('D13-4 lien squaremap centré sur lui (carte.lien rempli)',
+    f.carte === 'https://carte.exemple.fr/?world=minecraft_overworld&zoom=4&x=100&z=-200', f.carte);
+  verifier('D13-5 vie 13,5 / 24, niveau 37, survie, biome', f.vie === 13.5 && f.vieMax === 24 && f.niveau === 37
+    && f.modeDeJeu === 'survie' && f.biome && /^minecraft:/.test(f.biome.cle) && typeof f.faim === 'number',
+  court({ vie: f.vie, vieMax: f.vieMax, niveau: f.niveau, mode: f.modeDeJeu, faim: f.faim, biome: f.biome }));
+  verifier('D13-6 effets : vision nocturne infinie, vitesse niveau 3', (f.effets || []).some((e) => e.type === 'night_vision'
+    && e.secondes === -1) && (f.effets || []).some((e) => e.type === 'speed' && e.niveau === 3), court(f.effets));
+  verifier('D13-7 connecté depuis, pas de partie, pas de loup-garou, avertissements', typeof f.connexion === 'number'
+    && f.connexion <= Date.now() && f.partieMiniJeu === null && f.loupGarou === false && f.avertissements === 0, court(f));
+  // une boîte de verre au Nether (ni lave ni feu : il doit pouvoir partir aux mini-jeux ensuite)
+  rcon('execute in minecraft:the_nether run fill 7 68 -23 13 74 -17 minecraft:glass hollow');
+  rcon(`execute in minecraft:the_nether run tp ${IVY} 10 69 -20`);
+  await dormir(1500);
+  const n = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D13-8 au Nether : dimension nether, lien vers le monde du Nether', n.position && n.position.dimension === 'nether'
+    && /world=minecraft_the_nether&zoom=4&x=10&z=-20$/.test(n.carte || ''), court({ p: n.position, c: n.carte }));
+  // retour au même endroit, en tombant de haut comme au début (la physique du bot le pose bien sur le sol)
+  rcon(`execute in minecraft:overworld run tp ${IVY} 100.5 90 -199.5 45 0`);
+  await dormir(5000);
+  rcon(`mjtest remplir ${IVY}`); // la vie exacte (13,5) avant le départ
+  await dormir(1000);
+  // (« attends encore N s » après des dégâts : on réessaie)
+  let parti = null;
+  for (let essai = 0; essai < 5 && !parti; essai++) {
+    ivy.messages.length = 0;
+    ivy.chat('/minijeux');
+    parti = await espace(IVY, 'minijeux', 6000);
+  }
+  verifier('D13-9 Ivy part aux mini-jeux', parti, ivy.messages.slice(-3).join(' | '));
+  await dormir(1000);
+  const m = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D13-10 aux mini-jeux : monde « minijeux », sa SURVIE (coffre) : position de départ, vie 13,5',
+    m.monde === 'minijeux' && m.source === 'coffre-survie' && m.position && m.position.dimension === 'surface'
+    && Math.floor(m.position.x) === 100 && m.vie === 13.5 && m.niveau === 37, court(m));
+  verifier('D13-10b aux mini-jeux : le regard de survie aussi (coffre, contre-vérification 2.5.3)', m.position
+    && ['Sud', 'Sud-ouest', 'Ouest', 'Nord-ouest', 'Nord', 'Nord-est', 'Est', 'Sud-est'].includes(m.position.regard), court(m.position));
+  ivy.quit();
+  await dormir(2500);
+  const mhl = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D13-11 parti aux mini-jeux : hors ligne, monde « minijeux », survie du coffre', mhl.enLigne === false
+    && mhl.monde === 'minijeux' && mhl.source === 'coffre-survie' && typeof mhl.derniereVenue === 'number', court(mhl));
+  ivy = await joueurQuiLit(IVY);
+  await espace(IVY, 'survie');
+  await dormir(2000);
+  ivy.quit();
+  await dormir(2500);
+  const hl = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D13-12 hors ligne en survie : lu dans son fichier (position, vie, niveau, effets, carte)', hl.enLigne === false
+    && hl.source === 'fichier' && hl.position && Math.floor(hl.position.x) === 100 && Math.floor(hl.position.z) === -200
+    && hl.position.dimension === 'surface' && hl.vie === 13.5 && hl.vieMax === 24 && hl.niveau === 37
+    && (hl.effets || []).some((e) => e.type === 'night_vision' && e.secondes === -1) && /x=100&z=-200$/.test(hl.carte || '')
+    && typeof hl.derniereVenue === 'number' && !('connexion' in hl), court(hl));
+  rcon('gamerule natural_health_regeneration true');
+  reglerDiscordYml([[/^ {2}lien: ".*"$/m, '  lien: ""']]);
+  rcon('leqg reload');
+  const sans = (await api('fiche', { pseudo: IVY }, PAR_ADMIN)).reponse || {};
+  verifier('D13-13 carte.lien vide : pas de lien', sans.position && !('carte' in sans), court(sans));
+  ivy = await joueurQuiLit(IVY);
+  await dormir(3000);
+  verifier('D13-14 le joueur n\'est pas prévenu', avisConsultation(ivy).length === 0, avisConsultation(ivy).join(' | '));
+  ivy.quit();
+  await dormir(1500);
+  const ev = (await api('evenements', { depuis: depuisEv })).reponse.evenements;
+  verifier('D13-15 rien dans le journal des événements', ev.every((e) => !/fiche|consult/i.test(e.type + JSON.stringify(e.donnees))),
+    ev.map((e) => e.type).join(','));
+  const lignes = lignesLog().slice(logAvant);
+  // (seules les lignes de la fiche comptent : les « tp » du banc et la ligne de départ aux mini-jeux, qui existe
+  // depuis la 2.2.0, donnent déjà une position)
+  const suspectes = lignes.split('\n').filter((l) => /fiche|carte\.exemple|x=100&|Discord.*(-200|100)/i.test(l));
+  verifier('D13-16 rien de la fiche dans le journal du serveur (ni l\'op, ni le lien, ni la position)', suspectes.length === 0,
+    suspectes.slice(0, 3).join(' | '));
+}
+
+// ── DLG : fiche et inventaire refusés pour un participant d'une partie de Loup-Garou en cours (même un admin) ──
+
+async function DLG() {
+  console.log('▶ DLG — fiche et inventaire pendant une vraie partie de Loup-Garou');
+  process.env.PORT = String(PORT);
+  process.env.RCON = String(RCON);
+  const G = require(path.join(OUTILS, 'bot/lg-lib'));
+  const NOMS = ['LgAlex', 'LgBea', 'LgCam', 'LgDan'];
+  const DEC = { LgAlex: [40, 0], LgBea: [0, 40], LgCam: [-40, 0], LgDan: [0, -40] };
+  rcon('gamerule advance_time false'); rcon('time set 1000'); rcon('difficulty peaceful');
+  for (const x of NOMS) await G.connecter(x);
+  await G.preparerLieux(NOMS, DEC);
+  const { roles } = await G.lancer('LgAlex', NOMS, ['loup-garou', 'voyante', 'villageois', 'villageois']);
+  verifier('DLG-1 la partie est lancée', Object.values(roles).filter(Boolean).length === 4, JSON.stringify(roles));
+  await dormir(2500);
+  const [loup] = G.qui(roles, /Loup/);
+  const [villageois] = G.qui(roles, /Villageois|Voyante/);
+  const modele = (qui, id) => (rcon(`data get entity ${qui} Inventory[{id:"minecraft:${id}"}].components."minecraft:custom_model_data".strings[0]`)
+    .match(/"(leqg:[a-z_]+)"/) || [])[1] || null;
+  for (const op of ['fiche', 'inventaire']) {
+    const a = await api(op, { pseudo: villageois }, PAR_ADMIN);
+    verifier(`DLG-2 ${op} d'un participant, par un admin : refusé (« loupgarou »)`, a.reponse && a.reponse.erreur === 'loupgarou', court(a));
+  }
+  const horsPartie = await api('fiche', { pseudo: IVY }, PAR_ADMIN);
+  verifier('DLG-3 un joueur hors partie (hors ligne) : fiche donnée', horsPartie.reponse && horsPartie.reponse.pseudo === IVY, court(horsPartie));
+  // la radio de la meute : rouge (colorant rouge sans le pack, talkie rouge avec), allumée pour le loup le jour
+  verifier('DLG-4 la radio du loup est rouge (red_dye, « leqg:talkie_meute_allume »)',
+    modele(loup, 'red_dye') === 'leqg:talkie_meute_allume', `${loup} : ${modele(loup, 'red_dye')}`);
+  verifier('DLG-4b la radio du village reste normale (echo_shard, « leqg:talkie_allume »), pas de radio rouge pour un villageois',
+    modele(villageois, 'echo_shard') === 'leqg:talkie_allume' && modele(villageois, 'red_dye') === null,
+    `${villageois} : ${modele(villageois, 'echo_shard')} / ${modele(villageois, 'red_dye')}`);
+  // stats-tous marque les participants (même déconnectés) : le bot les laisse de côté dans le récap du dimanche
+  const parti = NOMS.find((x) => x !== loup && x !== 'LgAlex');
+  try { G.bots[parti].quit(); } catch { }
+  await dormir(2500);
+  const marques = (r) => new Set(((r.reponse || {}).joueurs || []).filter((j) => j.loupGarou === true).map((j) => j.pseudo));
+  const pendant = marques(await api('stats-tous', {}));
+  verifier(`DLG-7 stats-tous pendant la partie : les 4 participants marqués « loupGarou », ${parti} (déconnecté) compris, ${IVY} non`,
+    NOMS.every((x) => pendant.has(x)) && !pendant.has(IVY) && pendant.size === 4, [...pendant].join(', '));
+  rcon('leqg lg arreter');
+  await dormir(3000);
+  const apresTous = marques(await api('stats-tous', {}));
+  verifier('DLG-8 stats-tous après la partie : plus personne marqué', apresTous.size === 0, [...apresTous].join(', '));
+  const apres = await api('fiche', { pseudo: 'LgBea' }, PAR_ADMIN);
+  verifier('DLG-5 après la partie : de nouveau donnée', apres.reponse && apres.reponse.pseudo === 'LgBea', court(apres));
+  verifier('DLG-6 après la partie : plus de radio rouge', modele(loup, 'red_dye') === null && !/red_dye/.test(rcon(`data get entity ${loup} Inventory`)));
+  for (const x of NOMS) { try { G.bots[x].quit(); } catch { } }
+  await dormir(2000);
+}
+
 async function surveiller() {
   let depuis = 0;
   for (;;) {
@@ -970,11 +1227,11 @@ async function surveiller() {
 }
 
 (async () => {
-  const scenarios = { D1, D2, D3, D4, D5, D7, D8, D9, D10, D11, DS, DJ };
+  const scenarios = { D1, D2, D3, D4, D5, D7, D8, D9, D10, D11, D12, D13, DLG, DS, DJ };
   try {
     if (QUOI === 'surveiller') return await surveiller();
     if (QUOI === 'preparer' || QUOI === 'tout') await preparer();
-    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D7', 'D8', 'D9', 'D10', 'D11', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
+    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D7', 'D8', 'D9', 'D10', 'D11', 'D12', 'D13', 'DLG', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
     for (const s of liste) {
       if (!scenarios[s]) throw new Error('scénario inconnu : ' + s);
       await scenarios[s]();

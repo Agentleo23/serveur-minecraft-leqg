@@ -1004,12 +1004,21 @@ public final class LoupGarouModule implements Module {
             return;
         }
         try {
+            // les villageois dévorés pendant la partie (comptés à chaque loup de la meute : trophée du dimanche)
+            long devores = partie.habitants().stream().filter(x -> !x.vivant()
+                    && x.causeMort() == fr.leqg.loupgarou.coeur.Cause.GRIFFE).count();
             for (Habitant h : partie.habitants()) {
                 if (h.role() == null) {
                     continue;
                 }
                 java.util.UUID id = h.id();
                 fr.leqg.core.stats.Compteurs.ajouter(id, "lg.parties", 1);
+                if (h.estLoup() && devores > 0) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.devorations", devores);
+                }
+                if (!h.vivant() && h.causeMort() == fr.leqg.loupgarou.coeur.Cause.GRIFFE && h.mortJour() == 1) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.premiere-nuit", 1);
+                }
                 fr.leqg.core.stats.Compteurs.ajouter(id, "lg.role." + h.role().name().toLowerCase(java.util.Locale.ROOT), 1);
                 boolean gagne = (v == PartieLG.Vainqueur.VILLAGE && h.camp() == fr.leqg.loupgarou.coeur.Camp.VILLAGE)
                         || (v == PartieLG.Vainqueur.LOUPS && h.camp() == fr.leqg.loupgarou.coeur.Camp.LOUPS);
@@ -1297,6 +1306,7 @@ public final class LoupGarouModule implements Module {
                     return;
                 }
                 radioDeNuit();
+                radiosAllumees();
             }
             // l'heure du monde aussi va sur le disque (au plus 1 200 ticks d'écart) : après un plantage, le monde
             // retrouve l'heure qu'il avait (recalerHeure)
@@ -1612,6 +1622,34 @@ public final class LoupGarouModule implements Module {
         deguisements.visibilite(partie);
         ecrire();
         verifierFin();
+    }
+
+    /**
+     * Le voyant et l'écran des radios du jeu (modèle 3D du pack) : allumés quand leur canal marche pour celui qui les
+     * porte ({@link CalqueLG#canal} : la radio du village le jour, celle de la meute pour un loup vivant), éteints
+     * sinon. Chaque seconde ; une case n'est renvoyée au joueur que si elle change.
+     */
+    private void radiosAllumees() {
+        boolean jour = !horloge.phase(partie.horloge()).nuit();
+        for (Habitant h : partie.habitants()) {
+            Player p = Bukkit.getPlayer(h.id());
+            if (p == null) {
+                continue;
+            }
+            boolean vivant = h.vivant() && !h.parti();
+            org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+            org.bukkit.inventory.ItemStack[] c = inv.getContents();
+            for (int i = 0; i < c.length; i++) {
+                org.bukkit.inventory.ItemStack it = c[i];
+                ObjetJeu o = objets.objet(it);
+                if ((o == ObjetJeu.RADIO_VILLAGE || o == ObjetJeu.RADIO_LOUPS) && partie.id().equals(objets.partie(it))) {
+                    boolean allumee = vivant && CalqueLG.canal(o, jour, h.estLoup()) != 0;
+                    if (objets.apparence(it, allumee)) {
+                        inv.setItem(i, it);
+                    }
+                }
+            }
+        }
     }
 
     /** La radio du village se tait la nuit : on le dit à qui la tient en main. */
