@@ -211,6 +211,9 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** — **2.5.2 publiée** (pack `536ebb87…`) : la vraie tête du skin sur la carte `/stat` (champ `skin` dans
+  `stats`/`stats-tous`, skins SkinsRestorer compris, `stats/skins.json`). Bot : branche `minecraft-skin` (abd5375 + 86b2c2d,
+  92 tests), poussée en copie sur GitHub, **en attente de l'accord** pour `base-bot-roles-perso`.
 - **03/12/2026** — **2.5.2 (plugin, branche locale `leqg33/skin`, /home/user/wt-tete, rien de publié ni poussé)** :
   le propriétaire voit une tête qui n'est pas son skin sur la carte de `/stat` (le bot dessinait une tête tirée de
   l'UUID). `stats` et `stats-tous` donnent maintenant `skin {url, modele}` : la propriété `textures` du profil (celle
