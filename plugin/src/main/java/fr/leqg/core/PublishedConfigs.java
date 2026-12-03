@@ -62,7 +62,9 @@ final class PublishedConfigs {
                     "3d45b9dce93f7eb419996c4b1aad6fb198ad518a614436e3262ab552504abee3", // 57a5f75 (2.2.0), ee83abf (2.2.1)
                     // 2.3.0 à 2.4.0 : BedWars sur la seule carte « QG », 6 joueurs au plus (la 2.4.1 ajoute les cartes
                     // Camping et Festival, le choix et le vote de la carte, et passe à 16 joueurs au plus)
-                    "94da2e7ef2a7c84e282e21f65f9bb6f7d1527e103e545c6dd75798ab859696c0" // 7d61e75 (2.3.0), 0006df6 (2.3.1), ac45ea8 (2.4.0)
+                    "94da2e7ef2a7c84e282e21f65f9bb6f7d1527e103e545c6dd75798ab859696c0", // 7d61e75 (2.3.0), 0006df6 (2.3.1), ac45ea8 (2.4.0)
+                    // 2.4.1 à 2.5.3 : trois cartes de BedWars (la 2.6.0 ajoute le Loup-Garou en rond, jeux.loupgarou)
+                    "6330750ae605fdd51273a24d7877795a667fd9ea6e6fde3260aea9957e5818db" // 12570bf (2.4.1) ... cd2dd72 (2.5.3)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

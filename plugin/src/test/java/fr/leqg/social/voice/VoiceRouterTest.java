@@ -396,4 +396,57 @@ class VoiceRouterTest {
         players.add(at(admin, OVERWORLD, 2, 0));
         assertTrue(route().nearReceivers().isEmpty());
     }
+    // ── salons des mini-jeux (Loup-Garou en rond, 2.6.0) ──
+
+    private static PlayerVoiceState salle(UUID id, UUID world, double x, String salle) {
+        return new PlayerVoiceState(id, "j" + id.getLeastSignificantBits(), world, x, 64, 0, false, 0,
+                FrequencySet.EMPTY, false, false, false, salle);
+    }
+
+    @Test
+    void salon_seulsLesMembresEntendent() {
+        players.add(salle(alice, OVERWORLD, 0, "lg:1/meute"));
+        players.add(salle(bob, OVERWORLD, 500, "lg:1/meute"));    // autre loup, loin : il entend
+        players.add(salle(carol, OVERWORLD, 1, "lg:1/dort/c"));   // dort, tout près : il n'entend pas
+        Route r = route();
+        assertTrue(r.cancel(), "personne d'autre ne l'entend de près");
+        assertEquals(List.of(bob), r.ghostReceivers());
+    }
+
+    @Test
+    void salon_lesMortsEntendentToutLaPartieMaisPasLInverse() {
+        players.add(salle(alice, OVERWORLD, 0, "lg:1/village"));
+        players.add(salle(bob, OVERWORLD, 2, "lg:1/morts"));
+        players.add(salle(carol, OVERWORLD, 2, "lg:2/morts"));    // les morts d'une autre partie : rien
+        assertEquals(List.of(bob), route().ghostReceivers());
+        players.clear();
+        players.add(salle(alice, OVERWORLD, 0, "lg:1/morts"));
+        players.add(salle(bob, OVERWORLD, 2, "lg:1/village"));
+        players.add(salle(carol, OVERWORLD, 2, "lg:1/morts"));
+        assertEquals(List.of(carol), route().ghostReceivers(), "un mort ne parle qu'aux morts");
+        assertTrue(VoiceRouter.entend("lg:1/morts", "lg:1/dort/x"));
+        assertFalse(VoiceRouter.entend("lg:1/meute", "lg:1/morts"));
+        assertFalse(VoiceRouter.entend(null, "lg:1/village"));
+        assertFalse(VoiceRouter.entend("lg:10/morts", "lg:1/village"), "pas de mélange entre parties 1 et 10");
+    }
+
+    @Test
+    void salon_ecouteAdminHorsPartie_etJamaisPourUnAdminQuiJoue() {
+        spy.listenAll(admin);
+        players.add(salle(alice, OVERWORLD, 0, "lg:1/meute"));
+        players.add(at(admin, OVERWORLD, 900, 0));
+        assertEquals(List.of(admin), route().spyReceivers(), "l'écoute (annoncée) entend le salon");
+        players.remove(1);
+        players.add(salle(admin, OVERWORLD, 2, "lg:1/dort/a"));
+        assertTrue(route().spyReceivers().isEmpty(), "un admin qui joue n'écoute pas la meute");
+    }
+
+    @Test
+    void salon_quiNEstPasDansUnSalonNEntendPasLeSalon() {
+        players.add(salle(alice, OVERWORLD, 0, "lg:1/village"));
+        players.add(at(bob, OVERWORLD, 1, 0)); // pas dans la partie
+        Route r = route();
+        assertTrue(r.cancel());
+        assertTrue(r.ghostReceivers().isEmpty());
+    }
 }

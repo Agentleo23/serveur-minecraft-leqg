@@ -63,6 +63,16 @@ final class ChatListener implements Listener {
         ChatInput input = ChatInput.parse(original, s.proximity().globalPrefix(), s.proximity().enabled());
         boolean global = input.global();
         ChatSnapshot.PlayerSnap me = module.snapshot().get(id);
+        // mini-jeu (Loup-Garou en rond) : dans un salon (les loups la nuit, les morts…), on n'écrit qu'à son salon
+        if (me != null && plugin.sallesJeu().salle(id, me.world()) != null) {
+            event.setCancelled(true);
+            module.runSync(() -> {
+                if (!plugin.sallesJeu().ecrire(sender, original)) {
+                    plugin.msg().send(sender, "<gray>Tu ne peux pas écrire en ce moment.");
+                }
+            });
+            return;
+        }
         if (me != null && me.meute() && original.startsWith(CalqueJeu.PREFIXE_MEUTE)
                 && original.length() > CalqueJeu.PREFIXE_MEUTE.length()) {
             // Loup-Garou : « #message » d'un loup vivant ne va qu'à la meute (ni proximité, ni journal avant la fin)
@@ -161,6 +171,16 @@ final class ChatListener implements Listener {
         if (plugin.mutes().isMuted(p.getUniqueId())) {
             event.setCancelled(true);
             module.tellMuted(p.getUniqueId());
+            return;
+        }
+        // Loup-Garou en rond (mini-jeu) : pas de message privé depuis la partie, ni vers un joueur de la partie
+        SallesJeu sallesJeu = plugin.sallesJeu();
+        Player viseJeu = pc.target() == null || pc.target().startsWith("@") ? null
+                : org.bukkit.Bukkit.getPlayerExact(pc.target());
+        if (sallesJeu.salle(p.getUniqueId(), p.getWorld().getName()) != null
+                || (viseJeu != null && sallesJeu.salle(viseJeu.getUniqueId(), viseJeu.getWorld().getName()) != null)) {
+            event.setCancelled(true);
+            module.refusSalle(p, "/" + pc.label());
             return;
         }
         // Loup-Garou (§ 7.4) : pas de message à distance pour un participant, ni vers lui

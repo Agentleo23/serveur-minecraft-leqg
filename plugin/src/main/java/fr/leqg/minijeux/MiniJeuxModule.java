@@ -23,6 +23,9 @@ import fr.leqg.minijeux.jeu.TypeDeJeu;
 import fr.leqg.minijeux.jeux.bedwars.BedWars;
 import fr.leqg.minijeux.jeux.buildbattle.BuildBattle;
 import fr.leqg.minijeux.jeux.buildbattle.EcouteurBuildBattle;
+import fr.leqg.minijeux.jeux.loupgarou.EcouteurLoupGarou;
+import fr.leqg.minijeux.jeux.loupgarou.LoupGarouTranquille;
+import fr.leqg.minijeux.jeux.loupgarou.PartieLoupGarou;
 import fr.leqg.minijeux.jeux.essai.JeuEssai;
 import fr.leqg.minijeux.jeux.spleef.Spleef;
 import fr.leqg.minijeux.monde.Arenes;
@@ -79,6 +82,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private @Nullable World salonWorld;
     private EcouteurJeux listener;
     private EcouteurBuildBattle ecouteurBuildBattle;
+    private EcouteurLoupGarou ecouteurLoupGarou;
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
@@ -147,6 +151,15 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.getServer().getPluginManager().registerEvents(listener, plugin);
             ecouteurBuildBattle = new EcouteurBuildBattle(this::partieDuMonde);
             plugin.getServer().getPluginManager().registerEvents(ecouteurBuildBattle, plugin);
+            ecouteurLoupGarou = new EcouteurLoupGarou(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurLoupGarou, plugin);
+            // le chat des salons du Loup-Garou en rond (les loups la nuit, les morts…)
+            plugin.sallesJeu().ecrivain((p, texte) -> {
+                Partie pa = partieDuMonde(p.getWorld());
+                if (pa != null && pa.jeu() instanceof PartieLoupGarou lg) {
+                    lg.ecrire(p, texte);
+                }
+            });
             plugin.adminCommand().register(new MiniJeuxAdmin(plugin, this));
             task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 5L, 5L);
             generation++;
@@ -192,6 +205,14 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             HandlerList.unregisterAll(ecouteurBuildBattle);
             ecouteurBuildBattle = null;
         }
+        if (ecouteurLoupGarou != null) {
+            HandlerList.unregisterAll(ecouteurLoupGarou);
+            ecouteurLoupGarou = null;
+        }
+        if (plugin.sallesJeu() != null) {
+            plugin.sallesJeu().ecrivain(null);
+            plugin.sallesJeu().retirerSi(s -> true);
+        }
         tableau.retirerTous();
         salon.fermer();
     }
@@ -224,6 +245,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new Spleef(settings.spleef()));
         fresh.enregistrer(new BedWars(settings.bedwars()));
         fresh.enregistrer(new BuildBattle(settings.buildBattle()));
+        fresh.enregistrer(new LoupGarouTranquille(settings.loupGarou()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

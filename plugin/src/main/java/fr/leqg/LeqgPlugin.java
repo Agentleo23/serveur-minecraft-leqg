@@ -83,6 +83,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private LoupGarouModule loupGarouModule;
     private DiscordModule discordModule;
     private volatile fr.leqg.social.CalqueJeu calqueJeu = fr.leqg.social.CalqueJeu.AUCUN;
+    /** Les salons des mini-jeux (Loup-Garou en rond) pour le chat et le vocal. */
+    private final fr.leqg.social.SallesJeu sallesJeu = new fr.leqg.social.SallesJeu();
 
     private final List<Module> modules = new ArrayList<>();
     /** id du module -> true si activé sans erreur. */
@@ -433,6 +435,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     /** Le calque d'un jeu posé sur la survie (Loup-Garou) : lu par le chat et le vocal, jamais null. */
     public fr.leqg.social.CalqueJeu calqueJeu() { return calqueJeu; }
+
+    /** Les salons des mini-jeux (chat et vocal). */
+    public fr.leqg.social.SallesJeu sallesJeu() { return sallesJeu; }
 
     /** Pose (ou retire, avec null) le calque du jeu. */
     public void calqueJeu(fr.leqg.social.CalqueJeu calque) {

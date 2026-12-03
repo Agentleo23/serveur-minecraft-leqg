@@ -5,6 +5,8 @@ import fr.leqg.minijeux.jeux.bedwars.Equipe;
 import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
 import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
 import fr.leqg.minijeux.jeux.buildbattle.Themes;
+import fr.leqg.minijeux.jeux.loupgarou.CompositionsRond;
+import fr.leqg.minijeux.jeux.loupgarou.ReglagesLoupGarou;
 import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -29,19 +31,21 @@ import java.util.function.Consumer;
  * @param spleef              les réglages du Spleef
  * @param bedwars             les réglages du BedWars
  * @param buildBattle         les réglages du Build Battle
+ * @param loupGarou           les réglages du Loup-Garou en rond
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
                                int fileCompletSecondes, int attenteSecondes, int finSecondes, boolean essaiVisible,
                                int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
-                               ReglagesBuildBattle buildBattle) {
+                               ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
 
     static MiniJeuxSettings defaults() {
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
-                ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut());
+                ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
+                ReglagesLoupGarou.defaut());
     }
 
     /** Les réglages du BedWars ({@code jeux.bedwars}), avec des valeurs sûres et un avertissement si besoin. */
@@ -83,6 +87,39 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
         }
         return new ReglagesBedWars(r.bool("jeux.bedwars.visible", d.visible()), min, max, parEquipe, equipes, duree, lits,
                 reap, a, carte, grandeDes, vote);
+    }
+
+    /** Les réglages du Loup-Garou en rond ({@code jeux.loupgarou}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesLoupGarou loupGarou(Reader r, Consumer<String> warn) {
+        ReglagesLoupGarou d = ReglagesLoupGarou.defaut();
+        int min = r.integer("jeux.loupgarou.joueurs-min", d.joueursMin(), CompositionsRond.MIN, CompositionsRond.MAX);
+        int max = r.integer("jeux.loupgarou.joueurs-max", d.joueursMax(), CompositionsRond.MIN, CompositionsRond.MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.loupgarou.joueurs-min (" + min + ") est plus grand que joueurs-max (" + max
+                    + ") : " + max + " utilisé");
+            min = max;
+        }
+        String texte = r.str("jeux.loupgarou.mode", "vote");
+        fr.leqg.loupgarou.coeur.Mode mode = null;
+        if (!texte.strip().equalsIgnoreCase("vote")) {
+            mode = fr.leqg.loupgarou.coeur.Mode.parCle(texte);
+            if (mode == fr.leqg.loupgarou.coeur.Mode.PERSO) {
+                mode = null;
+            }
+            if (mode == null) {
+                warn.accept("minijeux.yml : jeux.loupgarou.mode doit valoir vote, simple, normal ou max (« " + texte
+                        + " ») : vote utilisé");
+            }
+        }
+        return new ReglagesLoupGarou(r.bool("jeux.loupgarou.visible", d.visible()), min, max, mode,
+                r.integer("jeux.loupgarou.vote-du-mode-secondes", d.choixModeSec(), 10, 60),
+                r.integer("jeux.loupgarou.role-secondes", d.roleSec(), 10, 90),
+                r.integer("jeux.loupgarou.loups-secondes", d.loupsSec(), 15, 120),
+                r.integer("jeux.loupgarou.decision-secondes", d.decisionSec(), 10, 90),
+                r.integer("jeux.loupgarou.election-secondes", d.electionSec(), 15, 180),
+                r.integer("jeux.loupgarou.debat-secondes", d.debatSec(), 30, 600),
+                r.integer("jeux.loupgarou.vote-secondes", d.voteSec(), 15, 180),
+                r.integer("jeux.loupgarou.jours-max", d.joursMax(), 3, 30));
     }
 
     static MiniJeuxSettings from(ConfigurationSection c, Consumer<String> warn) {
@@ -138,7 +175,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.integer("jeux.essai.duree-secondes", d.essaiDureeSecondes(), 30, 1800),
                 spleef,
                 bedwars(r, warn),
-                buildBattle);
+                buildBattle,
+                loupGarou(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

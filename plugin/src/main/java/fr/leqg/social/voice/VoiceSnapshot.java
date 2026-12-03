@@ -62,10 +62,19 @@ public record VoiceSnapshot(long createdAtMillis, Map<UUID, PlayerVoiceState> pl
      * @param ghost             mort dans le jeu : sa voix ne va qu'aux autres morts (§ 7.3)
      * @param free              parti du jeu ({@code /lg quitter}) : comme un mort pour la partie, mais ceux qui ne
      *                          jouent pas l'entendent en proximité, normalement
+     * @param salle             salon d'un mini-jeu (Loup-Garou en rond, 2.6.0) : sa voix ne va qu'aux joueurs du même
+     *                          salon (les loups la nuit, les morts…), et personne d'autre ne l'entend ; null : aucun
      */
     public record PlayerVoiceState(UUID id, String name, UUID world, double x, double y, double z,
                                    boolean radioCapable, int transmitFrequency, FrequencySet listening,
-                                   boolean gameLocked, boolean ghost, boolean free) {
+                                   boolean gameLocked, boolean ghost, boolean free, @org.jetbrains.annotations.Nullable String salle) {
+
+        /** Sans salon de mini-jeu. */
+        public PlayerVoiceState(UUID id, String name, UUID world, double x, double y, double z,
+                                boolean radioCapable, int transmitFrequency, FrequencySet listening,
+                                boolean gameLocked, boolean ghost, boolean free) {
+            this(id, name, world, x, y, z, radioCapable, transmitFrequency, listening, gameLocked, ghost, free, null);
+        }
 
         public PlayerVoiceState {
             listening = listening == null ? FrequencySet.EMPTY : listening;

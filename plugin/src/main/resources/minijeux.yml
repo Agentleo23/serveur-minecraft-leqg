@@ -223,6 +223,40 @@ jeux:
       - "Hélicoptère"
       - "Phénix"
 
+  # Le Loup-Garou « en rond » : assis autour du feu de camp, un meneur
+  # automatique annonce la nuit et le jour ; chacun agit dans son menu.
+  # (Rien à voir avec le Loup-Garou en temps réel de la survie, /lg.)
+  loupgarou:
+    # false : le Loup-Garou n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie et joueurs au plus (de 4 à 15).
+    joueurs-min: 5
+    joueurs-max: 15
+    # La composition : vote (les joueurs votent au début de la partie),
+    # simple (1re partie : la Voyante voit le rôle, pas de Maire), normal
+    # (conseillé) ou max (tous les rôles).
+    mode: vote
+    # Durée du vote du mode (de 10 à 60 secondes).
+    vote-du-mode-secondes: 20
+    # Temps de chaque rôle la nuit : Voyante, Salvateur, Sorcière, Cupidon
+    # (de 10 à 90 secondes ; plus court s'il a agi).
+    role-secondes: 25
+    # Temps des loups pour choisir leur victime (de 15 à 120 secondes).
+    loups-secondes: 45
+    # Temps d'une décision après une mort : tir du Chasseur, successeur du
+    # Maire, choix du Bouc émissaire (de 10 à 90 secondes).
+    decision-secondes: 25
+    # Durée de l'élection du Maire, le premier jour (de 15 à 180 secondes).
+    election-secondes: 45
+    # Durée du débat chaque jour, avant le vote (de 30 à 600 secondes ; plus
+    # court si la plupart des vivants se disent prêts).
+    debat-secondes: 120
+    # Durée du vote du village (de 15 à 180 secondes ; plus court si tout le
+    # monde a voté).
+    vote-secondes: 45
+    # Au-delà de ce jour, le village est maudit : personne ne gagne (de 3 à 30).
+    jours-max: 12
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

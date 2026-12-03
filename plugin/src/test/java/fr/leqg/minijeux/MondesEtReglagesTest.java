@@ -176,6 +176,35 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuLoupGarouLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.loupgarou.ReglagesLoupGarou lg = MiniJeuxSettings.from(shipped(), x -> { }).loupGarou();
+        assertEquals(fr.leqg.minijeux.jeux.loupgarou.ReglagesLoupGarou.defaut(), lg, "minijeux.yml livré = valeurs du code");
+        assertTrue(lg.visible());
+        assertEquals(5, lg.joueursMin());
+        assertEquals(15, lg.joueursMax());
+        assertEquals(null, lg.mode(), "les joueurs votent le mode");
+        assertEquals(120, lg.debatSec());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.loupgarou.joueurs-min", 12);
+        c.set("jeux.loupgarou.joueurs-max", 8);
+        c.set("jeux.loupgarou.mode", "perso");
+        c.set("jeux.loupgarou.debat-secondes", 5);
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.loupgarou.ReglagesLoupGarou a = MiniJeuxSettings.from(c, w::add).loupGarou();
+        assertEquals(8, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(null, a.mode(), "perso n'existe pas en rond : vote");
+        assertEquals(30, a.debatSec());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("jeux.loupgarou.joueurs-min (12) est plus grand que joueurs-max (8) : 8 utilisé"), all);
+        assertTrue(all.contains("jeux.loupgarou.mode doit valoir vote, simple, normal ou max (« perso ») : vote utilisé"), all);
+        assertEquals(3, w.size(), all);
+        c.set("jeux.loupgarou.mode", "Max");
+        assertEquals(fr.leqg.loupgarou.coeur.Mode.MAX, MiniJeuxSettings.from(c, x -> { }).loupGarou().mode());
+        c.set("jeux.loupgarou.joueurs-max", 40);
+        assertEquals(15, MiniJeuxSettings.from(c, x -> { }).loupGarou().joueursMax(), "15 places autour du feu");
+    }
+
+    @Test
     void valeursAbimees() {
         MemoryConfiguration c = new MemoryConfiguration();
         c.set("ouvert", "oui");

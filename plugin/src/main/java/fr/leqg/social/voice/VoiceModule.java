@@ -573,9 +573,11 @@ public final class VoiceModule implements Module {
                     }
                 }
             }
+            // mini-jeu (Loup-Garou en rond) : son salon, seulement tant qu'il est dans le monde où il a été posé
+            fr.leqg.social.SallesJeu.Salle salle = plugin.sallesJeu().salle(p.getUniqueId(), loc.getWorld().getName());
             states.add(new PlayerVoiceState(p.getUniqueId(), p.getName(), loc.getWorld().getUID(), loc.getX(), loc.getY(),
                     loc.getZ(), !spectator, transmit, listening, jeu != fr.leqg.social.CalqueJeu.Statut.AUCUN,
-                    jeu.fantome(), jeu == fr.leqg.social.CalqueJeu.Statut.PARTI));
+                    jeu.fantome(), jeu == fr.leqg.social.CalqueJeu.Statut.PARTI, salle == null ? null : salle.nom()));
         }
         ctx.setSnapshot(VoiceSnapshot.of(System.currentTimeMillis(), states));
     }

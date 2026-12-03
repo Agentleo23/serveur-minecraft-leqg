@@ -496,6 +496,17 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa253_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.6.0 : le Loup-Garou en rond (jeux.loupgarou) ; minijeux.yml n'avait pas changé de la 2.4.1 à la 2.5.3
+        assertUpdatedFrom("2.5.3", List.of("minijeux.yml"));
+        String old = new String(published("2.5.3", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("loupgarou:"));
+        assertTrue(old.contains("carte: auto"), "la 2.5.3 avait déjà les trois cartes du BedWars");
+        assertTrue(now.contains("\n  loupgarou:\n") && now.contains("mode: vote") && now.contains("debat-secondes: 120"));
+    }
+
+    @Test
     void miseAJourDepuisLa240_configJamaisModifieEstRemplace() throws Exception {
         // la 2.4.1 : redemarrage.fin passe de « arret » à « redemarrage » (Minestrator relance tout seul un serveur
         // arrêté par le plugin) ; config.yml n'avait pas changé de la 2.1.0 à la 2.4.0

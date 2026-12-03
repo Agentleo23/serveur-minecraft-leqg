@@ -19,6 +19,8 @@ import java.util.UUID;
  *       sur F (règles de dimension / portée / groupes isolés, et « ignorer si proche » contre l'écho) ;</li>
  *   <li><b>écoute admin</b> : chaque admin en mode écoute qui doit entendre cet émetteur, s'il ne l'entend
  *       pas déjà normalement ni par la radio ;</li>
+ *   <li><b>salon d'un mini-jeu</b> ({@link PlayerVoiceState#salle()}) : le paquet est annulé et renvoyé aux seuls
+ *       joueurs du même salon (Loup-Garou en rond : les loups la nuit, les morts) ;</li>
  *   <li><b>mort du Loup-Garou</b> ({@link PlayerVoiceState#ghost()}) : le paquet est annulé (les vivants ne
  *       l'entendent plus) et renvoyé tel quel aux autres morts du jeu, où qu'ils soient, et à l'écoute admin
  *       (§ 7.3 de LOUP-GAROU.md).</li>
@@ -121,6 +123,9 @@ public final class VoiceRouter {
         if (s == null) {
             return Route.NONE; // joueur inconnu de l'instantané (vient d'arriver) : routage SVC normal seulement
         }
+        if (s.salle() != null) {
+            return salleRoute(s, whispering, snapshot, links, spy, settings);
+        }
         if (s.ghost()) {
             return ghostRoute(s, whispering, snapshot, links, spy, settings);
         }
@@ -186,6 +191,50 @@ public final class VoiceRouter {
      * Un mort du jeu parle : personne ne l'entend en proximité, les autres morts et l'écoute le reçoivent. Un parti
      * ({@link PlayerVoiceState#free()}) est entendu en plus, normalement, de ceux qui ne jouent pas et sont à portée.
      */
+    /**
+     * Salon d'un mini-jeu (Loup-Garou en rond) : le paquet est annulé (personne ne l'entend en proximité) et renvoyé
+     * tel quel aux autres joueurs du même salon, et à l'écoute admin (annoncée comme d'habitude).
+     */
+    /**
+     * Ce salon entend-il celui-là ? Le même salon, ou un salon des morts ({@code <partie>/morts}) qui entend tous les
+     * salons de sa partie ({@code <partie>/…}) : les morts écoutent la partie, personne ne les entend.
+     */
+    public static boolean entend(@org.jetbrains.annotations.Nullable String recepteur, String emetteur) {
+        if (recepteur == null) {
+            return false;
+        }
+        if (recepteur.equals(emetteur)) {
+            return true;
+        }
+        if (!recepteur.endsWith(MORTS)) {
+            return false;
+        }
+        String partie = recepteur.substring(0, recepteur.length() - MORTS.length() + 1); // « <partie>/ »
+        return emetteur.startsWith(partie);
+    }
+
+    /** La fin du nom du salon des morts d'une partie. */
+    public static final String MORTS = "/morts";
+
+    private static Route salleRoute(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
+                                    SpyService spy, Settings settings) {
+        List<UUID> membres = null;
+        for (PlayerVoiceState r : snapshot.all()) {
+            if (r.id().equals(s.id()) || !entend(r.salle(), s.salle()) || !links.canReceive(r.id())) {
+                continue;
+            }
+            if (membres == null) {
+                membres = new ArrayList<>(4);
+            }
+            membres.add(r.id());
+        }
+        List<UUID> spies = List.of();
+        if (settings.spyEnabled() && spy != null) {
+            spies = spyReceivers(s, whispering, snapshot, links, spy, settings, List.of(), true);
+        }
+        return new Route(true, 0, List.of(), spies, membres == null ? List.of() : List.copyOf(membres), List.of());
+    }
+
     private static Route ghostRoute(PlayerVoiceState s, boolean whispering, VoiceSnapshot snapshot, Links links,
                                     SpyService spy, Settings settings) {
         List<UUID> ghosts = null;
@@ -234,8 +283,8 @@ public final class VoiceRouter {
                 continue;
             }
             PlayerVoiceState a = snapshot.get(admin);
-            if (a == null || !links.canReceive(admin) || a.gameLocked()) {
-                continue; // admin hors ligne, sans vocal, ou qui joue au Loup-Garou (pas d'écoute pour lui)
+            if (a == null || !links.canReceive(admin) || a.gameLocked() || a.salle() != null) {
+                continue; // admin hors ligne, sans vocal, ou qui joue au Loup-Garou, en survie ou en rond (pas d'écoute pour lui)
             }
             if (!cancelled && hearsNormally(s, a, whispering, links, settings)) {
                 continue; // il l'entend déjà : ne pas doubler la voix

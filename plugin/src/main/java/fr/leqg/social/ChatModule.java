@@ -716,6 +716,12 @@ public final class ChatModule implements Module {
                 + " (chat et vocal de proximité) ou avec la radio du jeu.", Msg.p("q", quoi));
     }
 
+    /** Message privé dans une partie de Loup-Garou en rond (mini-jeu) : refusé. */
+    void refusSalle(Player p, String quoi) {
+        plugin.msg().send(p, "<red>🐺 Pas de <q> pendant une partie de Loup-Garou</red> <gray>: tout se dit autour"
+                + " du feu, dans le chat et le vocal de la partie.", Msg.p("q", quoi));
+    }
+
     /** Message privé vers (ou depuis) un participant du Loup-Garou : refusé (§ 7.4). */
     void refusMessageVivant(Player p, String cible) {
         plugin.msg().send(p, "<red>🐺 <white><n></white> joue au Loup-Garou</red> <gray>: pas de message privé avec"
