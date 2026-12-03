@@ -257,6 +257,38 @@ jeux:
     # Au-delà de ce jour, le village est maudit : personne ne gagne (de 3 à 30).
     jours-max: 12
 
+  # Le TNT Run : des étages de sable posés sur de la TNT ; chaque bloc où
+  # l'on passe tombe juste après (sans explosion). Qui tombe sous le dernier
+  # étage est éliminé de la manche ; le dernier debout la gagne.
+  tntrun:
+    # false : le TNT Run n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut s'entraîner seul) et
+    # joueurs au plus (de 2 à 16 ; les étages grandissent avec eux).
+    joueurs-min: 2
+    joueurs-max: 15
+    # Manches par partie (de 1 à 9 ; la partie s'arrête plus tôt quand le
+    # premier ne peut plus être rattrapé).
+    manches: 3
+    # Durée maximale d'une manche (de 30 à 600 secondes) ; ensuite, ceux
+    # encore debout la gagnent ensemble.
+    duree-manche-secondes: 120
+    # Étages l'un au-dessus de l'autre (de 2 à 4).
+    etages: 4
+    # Temps entre le passage d'un joueur sur un bloc et sa chute (de 150 à
+    # 2000 millisecondes).
+    delai-chute-ms: 500
+    # Au début de chaque manche, le sol tient ce temps-là (de 0 à 10
+    # secondes) : le temps de s'écarter des autres.
+    sol-solide-secondes: 3
+    # Doubles sauts par manche (de 0 à 5) : la plume dans la barre.
+    doubles-sauts: 2
+    # La carte : auto (au hasard, ou d'après le vote), qg, mine ou nuages.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

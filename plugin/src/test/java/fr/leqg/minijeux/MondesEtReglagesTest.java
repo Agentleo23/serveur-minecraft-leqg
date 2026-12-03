@@ -205,6 +205,44 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuTntRunLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.tntrun.ReglagesTntRun t = MiniJeuxSettings.from(shipped(), x -> { }).tntrun();
+        assertEquals(fr.leqg.minijeux.jeux.tntrun.ReglagesTntRun.defaut(), t, "minijeux.yml livré = valeurs du code");
+        assertTrue(t.visible());
+        assertEquals(2, t.joueursMin());
+        assertEquals(15, t.joueursMax());
+        assertEquals(4, t.etages());
+        assertEquals(500, t.delaiMs());
+        assertEquals(null, t.carte(), "carte automatique");
+        assertTrue(t.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.tntrun.joueurs-min", 10);
+        c.set("jeux.tntrun.joueurs-max", 4);
+        c.set("jeux.tntrun.etages", 9);
+        c.set("jeux.tntrun.delai-chute-ms", 10);
+        c.set("jeux.tntrun.carte", "volcan");
+        c.set("jeux.tntrun.doubles-sauts", "deux");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.tntrun.ReglagesTntRun a = MiniJeuxSettings.from(c, w::add).tntrun();
+        assertEquals(4, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(4, a.etages(), "4 étages au plus");
+        assertEquals(150, a.delaiMs());
+        assertEquals(null, a.carte());
+        assertEquals(2, a.doublesSauts());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("jeux.tntrun.joueurs-min (10) est plus grand que joueurs-max (4) : 4 utilisé"), all);
+        assertTrue(all.contains("jeux.tntrun.carte doit valoir auto, qg, mine ou nuages (« volcan ») : auto utilisé"), all);
+        assertEquals(5, w.size(), all);
+        c.set("jeux.tntrun.carte", "La Mine");
+        fr.leqg.minijeux.jeux.tntrun.ReglagesTntRun b = MiniJeuxSettings.from(c, x -> { }).tntrun();
+        assertEquals(fr.leqg.minijeux.jeux.tntrun.CarteTntRun.MINE, b.carte());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+        c.set("jeux.tntrun.joueurs-min", 1);
+        c.set("jeux.tntrun.joueurs-max", 16);
+        assertEquals(1, MiniJeuxSettings.from(c, x -> { }).tntrun().joueursMin(), "1 : on peut s'entraîner seul");
+    }
+
+    @Test
     void valeursAbimees() {
         MemoryConfiguration c = new MemoryConfiguration();
         c.set("ouvert", "oui");

@@ -1,0 +1,81 @@
+package fr.leqg.minijeux.jeux.tntrun;
+
+import fr.leqg.minijeux.jeu.PlanArene;
+import fr.leqg.minijeux.monde.maquette.Maquette;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+
+/**
+ * Une carte du TNT Run dessinée (logique pure, testée) : la maquette (étages, TNT, murs invisibles et décor autour),
+ * ses étages du bas vers le haut, les points de départ sur l'étage du haut, le point des spectateurs et l'heure.
+ *
+ * @param carte       laquelle des cartes
+ * @param maquette    tous les blocs
+ * @param etages      du bas (0) vers le haut
+ * @param apparitions un point de départ par joueur, sur l'étage du haut, face au centre
+ * @param spectateurs au-dessus de l'arène
+ * @param rayon       rayon des étages (selon le nombre de joueurs)
+ * @param decor       rayon de tout le décor (chunks à charger)
+ * @param heure       heure de Minecraft dans l'arène (ticks : 6000 midi, 12600 coucher du soleil)
+ */
+public record Arene(CarteTntRun carte, Maquette maquette, List<Etage> etages, List<PlanArene.Point> apparitions,
+                    PlanArene.Point spectateurs, int rayon, int decor, long heure) {
+
+    public Arene {
+        if (etages.isEmpty() || apparitions.isEmpty()) {
+            throw new IllegalArgumentException("au moins un étage et un point de départ");
+        }
+        etages = List.copyOf(etages);
+        apparitions = List.copyOf(apparitions);
+    }
+
+    /** Sous cette hauteur (les pieds), un joueur est tombé sous le dernier étage : éliminé. */
+    public int yElimination() {
+        return etages.getFirst().y() - Plateaux.SOUS_LE_BAS;
+    }
+
+    public Etage haut() {
+        return etages.getLast();
+    }
+
+    /** L'étage dont le dessus est à cette hauteur, ou null. */
+    public @Nullable Etage etageA(int y) {
+        for (Etage e : etages) {
+            if (e.y() == y) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** Un bloc du dessus d'un étage (celui qui tombe quand on passe dessus, avec la TNT dessous). */
+    public boolean sol(int x, int y, int z) {
+        Etage e = etageA(y);
+        return e != null && e.contient(x, z);
+    }
+
+    /**
+     * L'étage où se trouve un joueur dont les pieds sont à cette hauteur : le plus haut dont le dessus est sous ses
+     * pieds (null : sous l'étage du bas).
+     */
+    public @Nullable Etage etageDe(double piedsY) {
+        Etage best = null;
+        for (Etage e : etages) {
+            if (e.y() + 1 <= piedsY + 0.01) {
+                best = e;
+            }
+        }
+        return best;
+    }
+
+    /** Taille de la bordure du monde (loin du décor : on n'en voit jamais les rayures). */
+    public double bordure() {
+        return 2.0 * (decor + 160);
+    }
+
+    /** Chunks à charger autour du centre avant d'y mettre les joueurs. */
+    public int rayonChunks() {
+        return (decor >> 4) + 1;
+    }
+}

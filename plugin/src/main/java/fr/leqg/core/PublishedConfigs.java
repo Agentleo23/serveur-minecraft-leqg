@@ -64,7 +64,9 @@ final class PublishedConfigs {
                     // Camping et Festival, le choix et le vote de la carte, et passe à 16 joueurs au plus)
                     "94da2e7ef2a7c84e282e21f65f9bb6f7d1527e103e545c6dd75798ab859696c0", // 7d61e75 (2.3.0), 0006df6 (2.3.1), ac45ea8 (2.4.0)
                     // 2.4.1 à 2.5.3 : trois cartes de BedWars (la 2.6.0 ajoute le Loup-Garou en rond, jeux.loupgarou)
-                    "6330750ae605fdd51273a24d7877795a667fd9ea6e6fde3260aea9957e5818db" // 12570bf (2.4.1) ... cd2dd72 (2.5.3)
+                    "6330750ae605fdd51273a24d7877795a667fd9ea6e6fde3260aea9957e5818db", // 12570bf (2.4.1) ... cd2dd72 (2.5.3)
+                    // 2.6.0 : Loup-Garou en rond (la 2.7.0 ajoute le TNT Run, jeux.tntrun)
+                    "db7ebe55d8eee07146bcd9df6a03e9cb8a7bfcf45f5168af0437414ae60e0029" // 3d6aa2b (2.6.0)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

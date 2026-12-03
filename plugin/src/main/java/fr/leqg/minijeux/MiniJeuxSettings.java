@@ -8,6 +8,8 @@ import fr.leqg.minijeux.jeux.buildbattle.Themes;
 import fr.leqg.minijeux.jeux.loupgarou.CompositionsRond;
 import fr.leqg.minijeux.jeux.loupgarou.ReglagesLoupGarou;
 import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
+import fr.leqg.minijeux.jeux.tntrun.CarteTntRun;
+import fr.leqg.minijeux.jeux.tntrun.ReglagesTntRun;
 import org.bukkit.configuration.ConfigurationSection;
 
 import java.util.function.Consumer;
@@ -32,12 +34,14 @@ import java.util.function.Consumer;
  * @param bedwars             les réglages du BedWars
  * @param buildBattle         les réglages du Build Battle
  * @param loupGarou           les réglages du Loup-Garou en rond
+ * @param tntrun              les réglages du TNT Run
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
                                int fileCompletSecondes, int attenteSecondes, int finSecondes, boolean essaiVisible,
                                int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
-                               ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou) {
+                               ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
+                               ReglagesTntRun tntrun) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -45,7 +49,37 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
     static MiniJeuxSettings defaults() {
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
-                ReglagesLoupGarou.defaut());
+                ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut());
+    }
+
+    /** Les réglages du TNT Run ({@code jeux.tntrun}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesTntRun tntrun(Reader r, Consumer<String> warn) {
+        ReglagesTntRun d = ReglagesTntRun.defaut();
+        int min = r.integer("jeux.tntrun.joueurs-min", d.joueursMin(), 1, ReglagesTntRun.JOUEURS_MAX);
+        int max = r.integer("jeux.tntrun.joueurs-max", d.joueursMax(), 2, ReglagesTntRun.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.tntrun.joueurs-min (" + min + ") est plus grand que joueurs-max (" + max
+                    + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.tntrun.carte", "auto");
+        CarteTntRun carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteTntRun.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.tntrun.carte doit valoir auto, qg, mine ou nuages (« " + nomCarte
+                        + " ») : auto utilisé");
+            }
+        }
+        return new ReglagesTntRun(r.bool("jeux.tntrun.visible", d.visible()), min, max,
+                r.integer("jeux.tntrun.manches", d.manches(), 1, 9),
+                r.integer("jeux.tntrun.duree-manche-secondes", d.dureeMancheSec(), 30, 600),
+                r.integer("jeux.tntrun.etages", d.etages(), ReglagesTntRun.ETAGES_MIN, ReglagesTntRun.ETAGES_MAX),
+                r.integer("jeux.tntrun.delai-chute-ms", d.delaiMs(), 150, 2000),
+                r.integer("jeux.tntrun.sol-solide-secondes", d.graceSec(), 0, 10),
+                r.integer("jeux.tntrun.doubles-sauts", d.doublesSauts(), 0, 5),
+                carte,
+                r.bool("jeux.tntrun.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du BedWars ({@code jeux.bedwars}), avec des valeurs sûres et un avertissement si besoin. */
@@ -176,7 +210,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 spleef,
                 bedwars(r, warn),
                 buildBattle,
-                loupGarou(r, warn));
+                loupGarou(r, warn),
+                tntrun(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */
