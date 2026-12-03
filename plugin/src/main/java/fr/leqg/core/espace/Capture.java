@@ -155,8 +155,13 @@ final class Capture {
         return Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(copy));
     }
 
+    /** Les objets tels qu'ils ont été gardés, sans vérifier leur nombre (main secondaire : cases « extra » du joueur). */
+    static ItemStack[] items(String base64) {
+        return ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(base64));
+    }
+
     static ItemStack[] items(String base64, int expected) {
-        ItemStack[] out = ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(base64));
+        ItemStack[] out = items(base64);
         if (out.length != expected) {
             throw new IllegalStateException("coffre : " + out.length + " cases au lieu de " + expected);
         }

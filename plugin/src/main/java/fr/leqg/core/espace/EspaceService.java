@@ -186,7 +186,8 @@ public final class EspaceService implements Listener {
         }
         CoffreSurvie c = t.coffre();
         try {
-            ItemStack[] sec = Capture.items(c.objets().mainSecondaire(), 1);
+            // les cases « extra » de l'inventaire (la main secondaire d'abord ; leur nombre dépend de la version)
+            ItemStack[] sec = Capture.items(c.objets().mainSecondaire());
             return new SurvieGardee(c, Capture.items(c.objets().rangement(), Capture.RANGEMENT),
                     Capture.items(c.objets().armure(), Capture.ARMURE), sec.length > 0 ? sec[0] : ItemStack.empty(),
                     Capture.items(c.objets().coffreEnder(), Capture.ENDER));

@@ -49,7 +49,7 @@ const ecoute = (de) => (s) => s.type === 3 && s.channelId === nameUuid('leqg-eco
 
 /** Tient en main l'objet du jeu de cette clé (radio-village, radio-loups…), d'après le serveur. */
 async function tenirObjet (b, cle) {
-  const items = b.inventory.items().filter((i) => i.name === 'echo_shard' || i.name === 'iron_sword');
+  const items = b.inventory.items().filter((i) => i.name === 'echo_shard' || i.name === 'red_dye' || i.name === 'iron_sword');
   for (const it of items) {
     await b.equip(it, 'hand');
     await sleep(400);

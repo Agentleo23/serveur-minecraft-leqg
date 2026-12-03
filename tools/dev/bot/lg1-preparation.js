@@ -164,10 +164,22 @@ async function chezSoi (nom, dx = 0, dz = 0) {
   const voyante = NOMS.find((n) => /Voyante/.test(roleDe[n]));
   const villageois = NOMS.find((n) => /Villageois/.test(roleDe[n]));
   check(/Tu es le seul loup/.test(depuis(bots[loup], avant[loup])), 'LG1-27 le loup (seul) le sait', loup);
-  check(JSON.stringify(objets(bots[loup])) === JSON.stringify(['echo_shard', 'echo_shard', 'iron_sword']), 'LG1-28 le loup reçoit ses griffes, la radio du village et celle des loups', objets(bots[loup]).join(','));
+  check(JSON.stringify(objets(bots[loup])) === JSON.stringify(['echo_shard', 'iron_sword', 'red_dye']), 'LG1-28 le loup reçoit ses griffes, la radio du village et celle des loups (rouge)', objets(bots[loup]).join(','));
   check(JSON.stringify(objets(bots[sorciere])) === JSON.stringify(['echo_shard', 'potion', 'potion']), 'LG1-29 la Sorcière reçoit ses deux potions et la radio', objets(bots[sorciere]).join(','));
   check(objets(bots[voyante]).includes('spyglass'), 'LG1-30 la Voyante reçoit sa longue-vue', objets(bots[voyante]).join(','));
   check(JSON.stringify(objets(bots[villageois])) === JSON.stringify(['echo_shard']), 'LG1-31 le villageois reçoit seulement la radio du village', objets(bots[villageois]).join(','));
+  // 2.5.3 : la radio de la meute est rouge (colorant rouge, talkie rouge du pack) ; le voyant s'allume quand le canal
+  // marche (le jour : les deux radios du loup ; celle du village pour tous)
+  // (« data get … Inventory » abrège les composants : on lit le modèle de chaque radio directement)
+  const modele = (n, id) => (L.rcon(`data get entity ${n} Inventory[{id:"minecraft:${id}"}].components."minecraft:custom_model_data".strings[0]`)
+    .match(/"(leqg:[a-z_]+)"/) || [])[1] || null;
+  await waitFor(() => modele(loup, 'red_dye') === 'leqg:talkie_meute_allume' && modele(villageois, 'echo_shard') === 'leqg:talkie_allume', 5000);
+  check(modele(loup, 'red_dye') === 'leqg:talkie_meute_allume',
+    'LG1-31b radio des loups : colorant rouge, modèle « leqg:talkie_meute_allume » (talkie rouge allumé)', String(modele(loup, 'red_dye')));
+  check(modele(loup, 'echo_shard') === 'leqg:talkie_allume' && modele(villageois, 'echo_shard') === 'leqg:talkie_allume'
+    && modele(villageois, 'red_dye') === null,
+  'LG1-31c radio du village : talkie normal allumé le jour ; le villageois n\'a pas de radio rouge',
+  `${modele(loup, 'echo_shard')} / ${modele(villageois, 'echo_shard')} / ${modele(villageois, 'red_dye')}`);
   const lg = log();
   check(!/Tu es (un|la|le) /.test(lg) && !/Rôles :/.test(lg), 'LG1-32 aucun rôle dans le journal du serveur avant la fin');
   const partieYml = fs.readFileSync(path.join(DIR, 'plugins/LEQG/loupgarou/partie.yml'), 'utf8');
@@ -229,9 +241,19 @@ async function chezSoi (nom, dx = 0, dz = 0) {
   check(/jour 1/.test(r) && /6 vivants/.test(r), 'LG1-49 /leqg lg etat (console) : jour 1, 6 vivants', r.trim().slice(0, 200));
   r = L.rcon('leqg diag');
   check(/Loup-Garou : jour 1/.test(r) && /Mairie : /.test(r), 'LG1-50 leqg diag : ligne du Loup-Garou', '');
+  // 2.5.3 : la nuit, la radio du village s'éteint (le village dort), celle de la meute reste allumée
+  const loup2 = NOMS.find((n) => objets(bots[n]).includes('red_dye'));
+  const vill2 = NOMS.find((n) => !objets(bots[n]).includes('red_dye') && objets(bots[n]).includes('echo_shard'));
+  L.rcon('time set 18000');
+  const modele2 = (n, id) => (L.rcon(`data get entity ${n} Inventory[{id:"minecraft:${id}"}].components."minecraft:custom_model_data".strings[0]`)
+    .match(/"(leqg:[a-z_]+)"/) || [])[1] || null;
+  await waitFor(() => modele2(vill2, 'echo_shard') === 'leqg:talkie', 6000, 500);
+  const nuit = [modele2(vill2, 'echo_shard'), modele2(loup2, 'echo_shard'), modele2(loup2, 'red_dye')];
+  check(nuit[0] === 'leqg:talkie' && nuit[1] === 'leqg:talkie' && nuit[2] === 'leqg:talkie_meute_allume',
+    'LG1-50b la nuit : radio du village éteinte (villageois et loup), radio rouge de la meute allumée', nuit.join(' / '));
   L.rcon('leqg lg arreter');
   await sleep(1500);
-  check(NOMS.every((n) => !objets(bots[n]).some((x) => ['echo_shard', 'iron_sword', 'spyglass', 'bow', 'potion', 'shield', 'heart_of_the_sea'].includes(x))), 'LG1-51 deuxième fin : plus aucun objet du jeu');
+  check(NOMS.every((n) => !objets(bots[n]).some((x) => ['echo_shard', 'red_dye', 'iron_sword', 'spyglass', 'bow', 'potion', 'shield', 'heart_of_the_sea'].includes(x))), 'LG1-51 deuxième fin : plus aucun objet du jeu');
   const erreurs = require('./lg-lib').erreurs(DIR);
   check(erreurs.length === 0, 'LG1-52 aucune erreur dans le journal', erreurs.slice(0, 2).join(' | '));
   for (const n of NOMS) bots[n].quit();

@@ -5,13 +5,14 @@ Lancer :  python3 -m unittest discover -s scripts/tests -v
 
 Vérifie : zip reproductible (deux constructions → même SHA-1, entrées triées, date et droits fixes), tous les JSON
 valides, tous les modèles et textures référencés présents, format du pack accepté par Minecraft 26.3, repli de
-l'éclat d'écho sur le modèle vanilla, zip publié (dist/ressources/leqg-ressources-<SHA-1>.zip) à jour et annoncé par le
+l'éclat d'écho et du colorant rouge (radio de la meute, 2.5.3) sur leur modèle vanilla, texture de la meute bien
+rouge, zip publié (dist/ressources/leqg-ressources-<SHA-1>.zip) à jour et annoncé par le
 plugin (config.yml et ResourcePackSettings.java : même adresse, même SHA-1), chaque zip publié nommé d'après son
 propre SHA-1, textures et modèles à jour par rapport à tools/ressources/dessiner_talkie.py (si Pillow est installé).
 
 Avec la variable LEQG_CLIENT_JAR (chemin du jar du client 26.3, par exemple
 <client>/mc/versions/fabric-26.3-0.20.1/fabric-26.3-0.20.1.jar), compare aussi au jeu lui-même : format des packs
-de ressources (version.json) et définition vanilla de l'éclat d'écho.
+de ressources (version.json) et définitions vanilla de l'éclat d'écho et du colorant rouge.
 """
 from __future__ import annotations
 

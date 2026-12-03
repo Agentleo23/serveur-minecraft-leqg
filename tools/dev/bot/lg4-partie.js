@@ -226,6 +226,14 @@ async function voterTous (votes) {
   check(/Les loups ont gagné/.test(aube), 'LG4-40 il ne reste qu\'un loup : les loups gagnent', aube.slice(-200));
   await sleep(1500);
   check(tombes() === 0 && Q.every((n) => G.objetsJeu(bot(n)).length === 0), 'LG4-41 fin : tombes et objets retirés');
+  // compteurs du QG pour le récap du dimanche (2.5.3) : dévorations de la meute, dévoré dès la première nuit
+  const cpt = (n) => { try { return JSON.parse(require('fs').readFileSync(require('path').join(DIR, 'plugins/LEQG/stats/compteurs', bot(n).player.uuid + '.json'), 'utf8')) } catch (e) { return {} } };
+  const tout = (o) => JSON.stringify(o);
+  await waitFor(() => /lg\.devorations/.test(tout(cpt(l2))), 75000, 2000); // fichiers écrits chaque minute
+  check(/"lg\.devorations":\s*\d/.test(tout(cpt(l2))) && /"lg\.premiere-nuit":\s*1/.test(tout(cpt(v2)))
+    && !/"lg\.premiere-nuit"/.test(tout(cpt(cup))) && !/"lg\.devorations"/.test(tout(cpt(v2))),
+  'LG4-41b compteurs : lg.devorations pour le loup, lg.premiere-nuit pour le dévoré de la 1re nuit (pas pour l\'empoisonné)',
+  `${l2}: ${tout(cpt(l2)).slice(0, 200)} / ${v2}: ${tout(cpt(v2)).slice(0, 200)}`);
 
   // ════════ Partie 3 : la Petite Fille tend l'oreille ════════
   await G.temps(1000, 1500);

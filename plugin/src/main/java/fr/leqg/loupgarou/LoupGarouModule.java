@@ -1004,12 +1004,21 @@ public final class LoupGarouModule implements Module {
             return;
         }
         try {
+            // les villageois dévorés pendant la partie (comptés à chaque loup de la meute : trophée du dimanche)
+            long devores = partie.habitants().stream().filter(x -> !x.vivant()
+                    && x.causeMort() == fr.leqg.loupgarou.coeur.Cause.GRIFFE).count();
             for (Habitant h : partie.habitants()) {
                 if (h.role() == null) {
                     continue;
                 }
                 java.util.UUID id = h.id();
                 fr.leqg.core.stats.Compteurs.ajouter(id, "lg.parties", 1);
+                if (h.estLoup() && devores > 0) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.devorations", devores);
+                }
+                if (!h.vivant() && h.causeMort() == fr.leqg.loupgarou.coeur.Cause.GRIFFE && h.mortJour() == 1) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "lg.premiere-nuit", 1);
+                }
                 fr.leqg.core.stats.Compteurs.ajouter(id, "lg.role." + h.role().name().toLowerCase(java.util.Locale.ROOT), 1);
                 boolean gagne = (v == PartieLG.Vainqueur.VILLAGE && h.camp() == fr.leqg.loupgarou.coeur.Camp.VILLAGE)
                         || (v == PartieLG.Vainqueur.LOUPS && h.camp() == fr.leqg.loupgarou.coeur.Camp.LOUPS);

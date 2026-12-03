@@ -14,7 +14,8 @@ let SOL = 64;
 const depuis = (b, n) => b.inbox.slice(n).join(' | ');
 async function cmd (b, c, ms = 900) { const n = b.inbox.length; b.chat(c); await sleep(ms); return depuis(b, n); }
 const objets = (b) => b.inventory.items().map((i) => i.name).sort();
-const OBJETS_JEU = ['echo_shard', 'iron_sword', 'spyglass', 'bow', 'potion', 'shield', 'heart_of_the_sea'];
+// la radio de la meute est un colorant rouge depuis la 2.5.3 (talkie rouge avec le pack de ressources)
+const OBJETS_JEU = ['echo_shard', 'red_dye', 'iron_sword', 'spyglass', 'bow', 'potion', 'shield', 'heart_of_the_sea'];
 const objetsJeu = (b) => objets(b).filter((x) => OBJETS_JEU.includes(x));
 
 async function connecter (nom) {
