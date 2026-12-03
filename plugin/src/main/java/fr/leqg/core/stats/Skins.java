@@ -145,6 +145,23 @@ public final class Skins {
         }
     }
 
+    /**
+     * Vrai si la propriété {@code textures} est bien lisible ({@code {"textures":{…}}}) mais sans {@code SKIN} : le
+     * joueur a le skin par défaut. Faux si elle est abîmée (on ne sait rien : on ne touche à rien).
+     */
+    static boolean sansSkin(@Nullable String base64) {
+        if (base64 == null || base64.isBlank() || base64.length() > TAILLE_MAX) {
+            return false;
+        }
+        try {
+            byte[] json = Base64.getMimeDecoder().decode(base64.strip());
+            JsonElement racine = JsonParser.parseString(new String(json, StandardCharsets.UTF_8));
+            return racine instanceof JsonObject o && o.get("textures") instanceof JsonObject t && !t.has("SKIN");
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Table des skins
     // ════════════════════════════════════════════════════════════
@@ -163,6 +180,12 @@ public final class Skins {
         derniereBrute.put(id, texturesBase64);
         Skin s = depuisTextures(texturesBase64);
         if (s == null) {
+            // textures lisibles mais sans SKIN : le joueur a le skin par défaut (compte sans skin, ou « /skin clear »
+            // de SkinsRestorer) ; l'ancien skin gardé n'est plus le bon, on l'oublie (le bot dessine alors son repli)
+            if (sansSkin(texturesBase64) && skins.remove(id) != null) {
+                sale.set(true);
+                return true;
+            }
             return false;
         }
         Skin avant = skins.put(id, s);

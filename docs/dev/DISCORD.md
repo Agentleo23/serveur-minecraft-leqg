@@ -1165,7 +1165,9 @@ vu. Règle d'hôte (le bot applique la même) : seulement `textures.minecraft.ne
 `/texture/<hex de 1 à 128>`, sans port, identifiant, paramètres ni fragment ; sinon pas de champ (et le skin déjà
 gardé reste). **Pas de champ** si le skin est inconnu (joueur jamais vu avec des textures depuis la 2.5.2, serveur
 hors ligne, `skins.json` abîmé : mis de côté en `skins.json.illisible`, avertissement, relu à la prochaine
-connexion). Un profil sans textures n'efface jamais la valeur gardée. Le skin n'entre pas dans les instantanés. Loup-
+connexion). Un profil sans textures n'efface jamais la valeur gardée ; en revanche, des textures lisibles **sans**
+`SKIN` (skin par défaut : compte sans skin, ou `/skin clear` de SkinsRestorer) effacent l'ancien skin gardé (plus de
+champ : le bot passe par son repli). Le skin n'entre pas dans les instantanés. Loup-
 Garou : rien ne change (les stats d'un participant sont déjà refusées pendant la partie). Bot : avec un plugin 2.5.1,
 pas de champ → Mojang par UUID, puis la tête générée.
 

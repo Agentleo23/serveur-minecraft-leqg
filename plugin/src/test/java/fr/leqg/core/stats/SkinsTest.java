@@ -211,4 +211,30 @@ class SkinsTest {
         assertEquals("classic", relu.de(new UUID(3, 11)).modele());
         assertTrue(avert.isEmpty(), avert.toString());
     }
+
+    /** Contre-vérification : « /skin clear » (ou un compte sans skin) donne des textures sans SKIN → l'ancien skin part. */
+    @Test
+    void skinParDefautOublieLAncien() throws Exception {
+        Path f = dir.resolve("skins.json");
+        Skins s = new Skins(f, avert::add);
+        assertTrue(s.noter(a, textures(URL, "slim")));
+        String sansSkin = Base64.getEncoder().encodeToString(
+                "{\"timestamp\":1,\"profileName\":\"Adou\",\"textures\":{}}".getBytes(StandardCharsets.UTF_8));
+        assertTrue(s.noter(a, sansSkin));
+        assertNull(s.de(a));
+        assertTrue(s.sauver());
+        Skins relu = new Skins(f, avert::add);
+        relu.charger();
+        assertNull(relu.de(a));
+        // abîmée, mauvais hôte ou pas de propriété : on ne sait rien, la valeur gardée reste
+        assertTrue(s.noter(b, textures(URL, null)));
+        assertFalse(s.noter(b, "pas du base64 !"));
+        assertFalse(s.noter(b, textures("https://evil.example/texture/" + HEX, null)));
+        assertFalse(s.noter(b, Base64.getEncoder().encodeToString("{\"pas\":\"de textures\"}".getBytes(StandardCharsets.UTF_8))));
+        assertFalse(s.noter(b, null));
+        assertEquals(URL, s.de(b).url());
+        // un joueur jamais vu, skin par défaut : rien à changer
+        assertFalse(s.noter(UUID.randomUUID(), sansSkin));
+        assertTrue(avert.isEmpty());
+    }
 }

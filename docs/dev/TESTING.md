@@ -1960,6 +1960,27 @@ Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 
 Pas vérifié ici : un vrai skin de Mojang ou de SkinsRestorer sur un serveur en ligne (le format de la propriété est le
 même que celui des tests, qui reprennent la forme exacte de Mojang) ; le dessin de la tête côté bot (banc du bot).
 
+### Contre-vérification sceptique de la 2.5.2 (plugin `leqg33/skin` et bot `minecraft-skin`)
+
+Réparé (un test pour chaque, qui échoue sans la réparation) :
+- plugin : des textures lisibles **sans** `SKIN` (skin par défaut : compte sans skin, `/skin clear` de SkinsRestorer)
+  gardaient l'ancien skin pour toujours → il est oublié (`SkinsTest.skinParDefautOublieLAncien`, banc D11-17) ;
+- bot : `urlTexture` acceptait des formes que l'analyseur d'URL corrige en silence (`:443`, `?` ou `#` vides, `./`,
+  `x/../`, barres inverses, retour à la ligne dans l'hôte) alors que le contrat dit « même règle que le plugin » →
+  forme exacte exigée ; une image annoncée trop grosse laissait la connexion ouverte → corps annulé.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 775/775 |
+| `npm test` du bot | 92/92 |
+| `faux-bot.js` préparation + D7, D8, D9, D11 (serveur neuf) | P 5/5, D7 30/30, D8 10/10, D9 15/15, D11 17/17 (D9 lancé seul doit recevoir `ISA=` le pseudo de D8 : le nom est tiré de l'heure à chaque lancement) |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `maj-a-chaud.js` 2.5.1 (jar du pack publié) → 2.5.2, `sur-place` | 39/39 |
+| Guide § 14 rejoué, `discord.yml` jamais touché (2.5.1 neuf → jar et `leqg-pack.txt` remplacés serveur allumé → `leqg redemarrer 1m mise à jour` → relance) | « Nouvelle version de LEQG posée (2.5.2) », puis `Tout est en ordre ✔` |
+| Guide § 14 rejoué, `discord.yml` allumé en 2.5.1 | après la mise à jour : API rouverte sur le même port, seul avertissement « le bot n'est pas encore passé » (déjà là en 2.5.1), aucun sur `discord.yml` |
+| Vraie propriété `textures` de Mojang (Notch, 64×32) | décodée pareil par `Skins.depuisTextures` et par le bot (`http` → `https`) ; le bot télécharge la vraie image en ≈ 0,4 s ; visage de la carte identique pixel pour pixel à l'image décodée à part (calque entièrement opaque d'un 64×32 ignoré, comme en jeu) |
+| `textures.minecraft.net` qui ne répond jamais | la carte part en ≈ 5,1 s avec la tête de repli |
+
 ## Contre-vérification sceptique de la L2 (2.5.1)
 
 Plugin `leqg32/discord-l2` (après réparations), bot `minecraft-l2`. Nouveau banc : `tools/dev/discord/sceptique-l2.js`

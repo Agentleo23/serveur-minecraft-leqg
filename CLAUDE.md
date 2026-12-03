@@ -218,7 +218,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   seulement `textures.minecraft.net`. Aucun fichier de réglages ne change. Contrat : `docs/dev/DISCORD.md` § 14.10 ;
   guide § 14 « Passer de la 2.5.1 à la 2.5.2 ». Bancs : JUnit 774, D11 16/16, D7 35/35, B1-B12 137/137,
   `maj-a-chaud.js` 2.5.1 → 2.5.2 39/39. **Reste** : le bot (tête dessinée depuis l'URL, repli Mojang puis tête
-  générée), publier les deux avec l'accord du propriétaire.
+  générée), publier les deux avec l'accord du propriétaire. Puis **contre-vérification sceptique** (bot `minecraft-skin`
+  dans /home/user/wt-bot3) : skin par défaut (`/skin clear`) oublié au lieu de garder l'ancien ; bot : adresse vérifiée à
+  la lettre comme le plugin, connexion fermée pour une image trop grosse. Bancs dans `docs/dev/TESTING.md`
+  (« Contre-vérification sceptique de la 2.5.2 »). Rien de poussé ni publié.
 - **02/12/2026** (fin d'après-midi) — **2.5.1 publiée** (pack `7279b946…`) : liaison Discord↔Minecraft (`/discord lier`,
   code tapé sur Discord, outils admin), compteurs du QG (`fr.leqg.core.stats`), `/stat`. Côté Minestrator : 2.5.0 installée,
   `discord.yml` allumé (3e port pris) par la discussion « ordinateur » ; **le `.env` du bot n'est pas encore rempli** (le Mac

@@ -941,6 +941,13 @@ async function D11() {
   s = await statsDe(ZED);
   verifier('D11-16 puis le skin revient dès qu\'il est vu', s.skin && s.skin.url === URL2 && s.skin.modele === 'slim',
     court(s.skin));
+  // contre-vérification : « /skin clear » de SkinsRestorer (ou un compte sans skin) = textures lisibles sans SKIN
+  const parDefaut = Buffer.from(JSON.stringify({ timestamp: Date.now(), profileId: '0', profileName: ZED, textures: {} }))
+    .toString('base64');
+  rcon(`mjtest textures ${ZED} ${parDefaut}`);
+  s = await statsDe(ZED);
+  verifier('D11-17 skin par défaut (textures sans SKIN, comme /skin clear) : l\'ancien skin est oublié', s.pseudo === ZED
+    && !('skin' in s), court(s));
   zed.quit();
   await dormir(1500);
 }
