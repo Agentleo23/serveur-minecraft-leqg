@@ -1,0 +1,34 @@
+# Fabrication des 12 nouveaux mini-jeux (décision du 04/12/2026)
+
+Le propriétaire a accepté les 12 jeux de `propositions-2026-12.md`. On les fait **un par un, sans s'arrêter**, et
+on prend le temps de faire de **belles cartes** et un jeu qui marche vraiment.
+
+| Ordre | Jeu | Version | Clé du jeu | Branche locale |
+|---|---|---|---|---|
+| 1 | TNT Run | 2.7.0 | `tntrun` | `leqg36/tntrun` |
+| 2 | Meurtre au QG (Murder Mystery) | 2.8.0 | `meurtre` | `leqg37/meurtre` |
+| 3 | Block Party | 2.9.0 | `blockparty` | `leqg38/blockparty` |
+| 4 | Cache-cache déguisé | 2.10.0 | `cachecache` | `leqg39/cachecache` |
+| 5 | Sky Wars | 2.11.0 | `skywars` | `leqg40/skywars` |
+| 6 | Dessine et devine | 2.12.0 | `dessine` | `leqg41/dessine` |
+| 7 | Capture du drapeau | 2.13.0 | `drapeau` | `leqg42/drapeau` |
+| 8 | Défense du QG (Zombies) | 2.14.0 | `defense` | `leqg43/defense` |
+| 9 | Death Run | 2.15.0 | `deathrun` | `leqg44/deathrun` |
+| 10 | Le Mur | 2.16.0 | `lemur` | `leqg45/lemur` |
+| 11 | Parkour et Dropper | 2.17.0 | `parkour` | `leqg46/parkour` |
+| 12 | Manhunt | 2.18.0 | `manhunt` | `leqg47/manhunt` |
+
+## Les étapes pour chaque jeu (un workflow)
+
+1. **Construire.** On part du dernier commit publié, avec le cadre des mini-jeux existant ; on respecte la règle
+   d'or du journal (`Presence`, `dansLArene`, `quitterLesParties`). On fait le jeu complet : au moins deux cartes
+   générées par le code, sur le thème du QG ; les stats `mj.<clé>.*` ; les réglages dans `minijeux.yml` (en passant
+   par ConfigUpdates/PublishedConfigs) ; les docs (GUIDE-JOUEUR, ADMIN, guide § 14 « Passer de … à … », TESTING,
+   journal) ; JUnit et un banc de bots.
+2. **Directeur artistique.** Il regarde les cartes au vrai client (portablemc + Xvfb), prend des captures et dresse
+   une liste précise de retouches.
+3. **Embellir.** On applique les retouches, puis on les vérifie au vrai client.
+4. **Sceptique.** Il cherche les bugs (survie jamais touchée, kill -9, déconnexions, deux parties à la fois…), les
+   répare, et relance B1-B12 et les bancs du jeu.
+5. **Publier** (session principale). On fusionne dans `claude/peaceful-wright-kgx9pd`, puis `build-pack`, un essai
+   rapide (`leqg diag`), le commit du zip et le push. On donne au propriétaire les liens du pack et du guide § 14.

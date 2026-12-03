@@ -211,6 +211,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** — **Décision du propriétaire : les 12 mini-jeux proposés** (`docs/dev/minijeux/propositions-2026-12.md`),
+  **un par un, sans s'arrêter**, en commençant par **TNT Run**, puis dans l'ordre de la liste : Meurtre au QG, Block Party,
+  Cache-cache déguisé, Sky Wars, Dessine et devine, Capture du drapeau, Défense du QG, Death Run, Le Mur, Parkour et
+  Dropper, Manhunt. « Prends vraiment ton temps », « un vrai truc qui fonctionne », **de belles cartes bien faites**.
+  Méthode : un workflow par jeu (construire → directeur artistique au vrai client → embellir → sceptique), puis publier
+  (une version par jeu : 2.7.0 TNT Run, 2.8.0 Meurtre au QG, …) et donner les liens. Script réutilisable :
+  `docs/dev/minijeux/workflow-jeu.md` décrit la marche à suivre si la session change.
 - **03/12/2026** (nuit, plus tard) — **2.6.0 publiée** (pack `7d3b7259…`) : Loup-Garou « en rond » aux mini-jeux (meneur
   automatique, contre-vérifié : 6 réparations, lg-rond-banc 201/201). **Bot L5 poussé** (adc71f5) : `/inventaire` en image
   (textures téléchargées chez Mojang sur le VPS, en cache), vue du ciel squaremap dans `/fiche`. Propositions de mini-jeux :
