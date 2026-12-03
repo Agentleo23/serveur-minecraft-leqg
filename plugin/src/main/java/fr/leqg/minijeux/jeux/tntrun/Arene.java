@@ -58,6 +58,18 @@ public record Arene(CarteTntRun carte, Maquette maquette, List<Etage> etages, Li
         return etages.getFirst().y() - Plateaux.SOUS_LE_BAS;
     }
 
+    /**
+     * Plus haut que ça au-dessus du sol de l'étage du haut (les pieds), le double saut ne part plus : sinon, en
+     * enchaînant les doubles sauts en l'air (jusqu'à cinq dans les réglages), on passait par-dessus le mur invisible
+     * ({@link Plateaux#MUR_AU_DESSUS}) pour aller se poser sur le décor, où le sol ne tombe jamais.
+     */
+    public static final double SAUT_PLAFOND = 2.0;
+
+    /** Le double saut peut-il partir d'ici (pieds à cette hauteur) ? Jamais au-dessus de l'étage du haut + 2 blocs. */
+    public boolean sautPermis(double piedsY) {
+        return piedsY <= haut().y() + 1 + SAUT_PLAFOND;
+    }
+
     public Etage haut() {
         return etages.getLast();
     }

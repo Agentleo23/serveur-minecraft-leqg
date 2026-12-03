@@ -91,6 +91,8 @@ final class PartieTntRun extends Jeu {
     private Classement.@Nullable Resultat resultat;
     private @Nullable BukkitTask tache;
     private boolean compte;
+    /** Les plumes et le droit de « voler » ont été retirés à la fin de la partie. */
+    private boolean objetsRetires;
 
     /** Qui a fait tomber chaque bloc prévu (pour ses statistiques). */
     private final Map<Effondrement.Bloc, UUID> auteurs = new HashMap<>();
@@ -204,7 +206,16 @@ final class PartieTntRun extends Jeu {
     // ════════════════════════════════════════════════════════════
 
     private void chaqueTick() {
-        if (partie.nettoyee() || partie.etat() != Cycle.Etat.EN_COURS) {
+        if (partie.nettoyee()) {
+            return;
+        }
+        if (partie.etat() != Cycle.Etat.EN_COURS) {
+            if (partie.etat() == Cycle.Etat.FIN && !objetsRetires) {
+                // fin au temps, ou partie arrêtée par un admin : plus de plume ni de « vol » permis pendant les
+                // résultats (sinon, au sol avec un double saut en réserve, on pouvait voler dans l'arène)
+                objetsRetires = true;
+                retirerLesObjets();
+            }
             return;
         }
         ticks++;
@@ -236,8 +247,9 @@ final class PartieTntRun extends Jeu {
                     continue;
                 }
                 if (!tient) {
-                    for (Effondrement.Bloc b : Effondrement.sousLesPieds(l.getX(), l.getY(), l.getZ())) {
-                        if (arene.sol(b.x(), b.y(), b.z()) && effondrement.marcher(now, b)) {
+                    for (Effondrement.Bloc b : effondrement.porteurs(l.getX(), l.getY(), l.getZ(), p.isOnGround(),
+                            x -> arene.sol(x.x(), x.y(), x.z()))) {
+                        if (effondrement.marcher(now, b)) {
                             auteurs.put(b, part.id());
                             blocsManche.merge(part.id(), 1, Integer::sum);
                         }
@@ -329,6 +341,9 @@ final class PartieTntRun extends Jeu {
         }
         if (n <= 0) {
             return false;
+        }
+        if (!arene.sautPermis(p.getLocation().getY())) {
+            return false; // déjà haut au-dessus de l'étage du haut : pas un saut de plus (la plume est gardée)
         }
         sauts.put(p.getUniqueId(), n - 1);
         sautsFaits.merge(p.getUniqueId(), 1, Integer::sum);
@@ -529,12 +544,16 @@ final class PartieTntRun extends Jeu {
 
     @Override
     public Classement.@Nullable Resultat fin() {
+        if (partie.presents() == 0) {
+            // tout le monde est parti : partie désertée (le cadre s'en occupe) ; rien n'est compté
+            return null;
+        }
         if (phase == Phase.FINIE) {
             compte = true;
             return resultat;
         }
         // plus qu'un joueur (les autres sont partis) : il gagne la partie
-        if (!solo() && partie.presents() <= 1) {
+        if (!solo() && partie.presents() == 1) {
             phase = Phase.FINIE;
             partie.entracte(true);
             effondrement.vider();

@@ -18,6 +18,8 @@
 //      pas de double saut tant que le sol tient, puis deux doubles sauts et plus rien (la plume disparaît) ; au temps,
 //      les deux encore debout gagnent ensemble
 //   T7 trois immobiles, une manche : jamais plusieurs gagnants d'un coup (départage au tick près, ou manche nulle)
+//   T8-T10 contre-vérification sceptique : tricheries (bord accroupi, double saut par-dessus le mur, vol pendant les
+//      résultats), départs au mauvais moment (désertion, résultats, compte à rebours), deux parties et reload
 // Usage : node tntrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <T1 T2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -575,6 +577,196 @@ S.T7 = async () => {
     fs.writeFileSync(cfg, orig);
     rcon('leqg reload');
   }
+};
+
+// ── Contre-vérification sceptique (avant publication de la 2.7.0) ──
+
+/** Garde un joueur debout tant que {@code drapeau.done} est faux (garderDebout lancé en arrière-plan). */
+function garder (name, arena, opts = {}) {
+  const drapeau = { done: false };
+  drapeau.p = garderDebout(name, arena, () => drapeau.done, { max: 120000, ...opts });
+  return drapeau;
+}
+const fin = async (d) => { d.done = true; await d.p; };
+/** Deux colonnes voisines (x, z) et (x+1, z) encore pleines de l'étage du haut, loin du centre. */
+function bordLibre (arena) {
+  for (const z of [0, -1, 1, -2, 2]) {
+    for (const x of [-9, -8, -10, 8, 9, -7]) {
+      if (plein(arena, x, HAUT, z) && plein(arena, x + 1, HAUT, z) && plein(arena, x - 1, HAUT, z)) return { x, z };
+    }
+  }
+  return null;
+}
+
+// T8 tricherie : (a) accroupi au bord d'un trou, sur un bloc qu'on ne touche que de 0,0005 : le bloc tombe quand même
+// (avant : il ne tombait jamais, on pouvait attendre là toute la manche) ; (b) le double saut ne part pas quand on est
+// déjà haut au-dessus de l'étage du haut (avant : en enchaînant les doubles sauts, on passait par-dessus le mur
+// invisible) ; (c) partie arrêtée par l'admin en pleine manche : plus de « vol » permis ni de plume pendant les
+// résultats (avant : un joueur au sol avec un double saut en réserve pouvait voler dans l'arène)
+S.T8 = async () => {
+  const names = ['Bord1', 'Bord2'];
+  const { bots, avant } = await preparer(names);
+  const [a, b] = bots;
+  for (const x of bots) await depart(x);
+  const arena = await lancer(bots, 'qg', 81);
+  check(await attendrePlume(names), 'T8 partie lancée');
+  check(await waitFor(() => titresBarres(a).some((t) => /TNT Run · Manche 1 sur 3/.test(t)), 6000, 50), 'T8 le sol tombe');
+  const gA = garder('Bord1', arena, { rayon: 3 });
+  const gB = garder('Bord2', arena, { rayon: 5, depart: 9 });
+  await sleep(1500);
+  // (b) le plafond du double saut
+  await fin(gB);
+  const c = bordLibre(arena);
+  check(c, 'T8 deux colonnes pleines trouvées sur l\'étage du haut', JSON.stringify(c));
+  rcon(`execute in ${arena} run tp Bord2 ${c.x + 0.5} ${HAUT + 6} ${c.z + 0.5}`);
+  await sleep(60);
+  const avantPlafond = plumes('Bord2');
+  b.activateItem();
+  await sleep(500);
+  check(avantPlafond === 2 && plumes('Bord2') === 2, 'T8 déjà haut au-dessus de l\'étage du haut : pas de double saut (plume gardée)', `${avantPlafond} → ${plumes('Bord2')}`);
+  const gB2 = garder('Bord2', arena, { rayon: 5, depart: 3 });
+  await sleep(800);
+  await fin(gB2);
+  const yb = pos('Bord2').y;
+  b.activateItem();
+  check(await waitFor(() => plumes('Bord2') === 1, 1500, 50), 'T8 près du sol : le double saut part', `${yb} ${plumes('Bord2')}`);
+  const gB3 = garder('Bord2', arena, { rayon: 5, depart: 17 });
+  // (a) accroupi au bord d'un trou
+  await fin(gA);
+  const e = bordLibre(arena) || c;
+  rcon(`execute in ${arena} run setblock ${e.x + 1} ${HAUT} ${e.z} minecraft:air`, `execute in ${arena} run setblock ${e.x + 1} ${HAUT - 1} ${e.z} minecraft:air`);
+  a.setControlState('sneak', true);
+  rcon(`execute in ${arena} run tp Bord1 ${e.x + 1.2995} ${HAUT + 1} ${e.z + 0.5}`);
+  const tombeBord = await waitFor(() => { const p = pos('Bord1'); return p && p.y < HAUT - 1; }, 4000, 100);
+  check(tombeBord && !plein(arena, e.x, HAUT, e.z), 'T8 accroupi au bord d\'un trou : le bloc qui le porte tombe quand même',
+    `${JSON.stringify(pos('Bord1'))} bloc ${plein(arena, e.x, HAUT, e.z) ? 'encore là' : 'tombé'}`);
+  a.setControlState('sneak', false);
+  const gA2 = garder('Bord1', arena, { rayon: 3, depart: 5 });
+  await sleep(1500);
+  // (c) partie arrêtée par l'admin : on arrête de téléporter, Bord2 reste au sol avec un double saut en réserve
+  await fin(gA2); await fin(gB3);
+  await waitFor(() => mayfly('Bord2'), 2000, 100);
+  const volAvant = mayfly('Bord2');
+  const t0 = a.inbox.length;
+  const id = arena.replace(/^leqg:/, '');
+  rcon(`leqg minijeux arreter tout`);
+  check(await saidSoon(a, /partie arrêtée/, t0, 4000), 'T8 partie arrêtée par l\'admin', `${id} ${a.inbox.slice(t0).join(' | ')}`);
+  await sleep(1000);
+  check(volAvant && !mayfly('Bord2') && plumes('Bord2') === 0, 'T8 pendant les résultats : plus de vol permis, plus de plume',
+    `vol avant ${volAvant}, après ${mayfly('Bord2')}, ${plumes('Bord2')} plumes`);
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+  for (const x of bots) await retour(x);
+  for (const n of names) comparerSurvie(n, avant[n], 'T8');
+  for (const x of bots) await quit(x);
+};
+
+// T9 partir au mauvais moment : (a) entraînement seul abandonné par une déconnexion en pleine manche : partie
+// désertée, aucune stat mj.tntrun.* comptée (avant : les blocs tombés étaient comptés) ; (b) /survie du gagnant de la
+// manche 1 pendant les résultats : l'autre gagne par forfait ; (c) déconnexion pendant le compte à rebours de la manche
+// 2 : forfait aussi ; survie identique pour tous
+S.T9 = async () => {
+  // (a)
+  {
+    const { bots, avant } = await preparer(['Deserte1']);
+    const [a] = bots;
+    const u = uuidOf('Deserte1');
+    const s0 = await compteurs(u);
+    await depart(a);
+    a.chat('/qg rejoindre tntrun');
+    await sleep(1200);
+    rcon('leqg minijeux lancer tntrun 91 qg');
+    await waitFor(() => /^leqg:partie_tntrun_/.test(dim('Deserte1') || ''), 25000, 400);
+    const arena = dim('Deserte1');
+    check(await attendrePlume(['Deserte1']), 'T9 entraînement lancé');
+    await waitFor(() => titresBarres(a).some((t) => /TNT Run · Entraînement/.test(t)), 6000, 50);
+    const g = garder('Deserte1', arena, { rayon: 4 });
+    await sleep(3000);
+    await fin(g);
+    await quit(a);
+    await waitFor(() => arenaDirs().length === 0, 20000, 500);
+    await sleep(3000);
+    const s1 = await compteurs(u);
+    await sleep(4000);
+    const s2 = await compteurs(u);
+    check((s2['mj.tntrun.blocs'] || 0) === (s0['mj.tntrun.blocs'] || 0) && (s2['mj.tntrun.parties'] || 0) === (s0['mj.tntrun.parties'] || 0),
+      'T9 entraînement déserté : aucune stat mj.tntrun.* comptée', `${JSON.stringify(s0)} → ${JSON.stringify(s1)} → ${JSON.stringify(s2)}`);
+    const again = await join('Deserte1');
+    await sleep(1500);
+    check(dim('Deserte1') === 'minecraft:overworld', 'T9 Deserte1 en survie à la connexion');
+    comparerSurvie('Deserte1', avant.Deserte1, 'T9');
+    await quit(again);
+  }
+  // (b) et (c)
+  for (const [k, quand] of [['b', 'resultats'], ['c', 'depart']]) {
+    const names = [`Fin${k}1`, `Fin${k}2`];
+    const { bots, avant } = await preparer(names);
+    const [a, b] = bots;
+    for (const x of bots) await depart(x);
+    const arena = await lancer(bots, 'mine', 92);
+    check(await attendrePlume(names), `T9${k} partie lancée`);
+    await waitFor(() => titresBarres(a).some((t) => /TNT Run · Manche 1 sur 3/.test(t)), 6000, 50);
+    const g = garder(names[1], arena, { rayon: 4 });
+    await sleep(800);
+    const t0 = a.inbox.length;
+    rcon(`execute in ${arena} run tp ${names[0]} 0.5 60 0.5`);
+    check(await saidSoon(a, new RegExp(`${names[1]} gagne la manche 1 sur 3`), t0, 6000), `T9${k} ${names[1]} gagne la manche 1`, a.inbox.slice(t0).join(' | '));
+    await fin(g);
+    const t1 = a.inbox.length;
+    let partie = b;
+    if (quand === 'resultats') {
+      await retour(b);
+      check(dim(names[1]) === 'minecraft:overworld', `T9${k} /survie de ${names[1]} pendant les résultats : en survie`);
+    } else {
+      await waitFor(() => titresBarres(a).some((t) => /Manche 2 sur 3 : prépare-toi/.test(t)), 8000, 50);
+      await quit(b);
+      partie = null;
+    }
+    check(await saidSoon(a, new RegExp(`TNT Run : ${names[0]} gagne !`), t1, 6000), `T9${k} ${names[0]} gagne par forfait`, a.inbox.slice(t1).join(' | '));
+    await waitFor(() => dim(names[0]) === 'leqg:minijeux', 20000, 500);
+    check(dim(names[0]) === 'leqg:minijeux', `T9${k} ${names[0]} revient au salon`);
+    await retour(a);
+    if (!partie) {
+      bots[1] = await join(names[1]);
+      await sleep(1500);
+    }
+    for (const n of names) comparerSurvie(n, avant[n], `T9${k}`);
+    for (const x of bots) await quit(x);
+  }
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'T9 arènes supprimées');
+  check(pending().length === 0, 'T9 coffres rendus, plus aucun en cours', pending().join(', '));
+};
+
+// T10 deux parties de TNT Run en même temps (deux arènes), et « leqg reload » en pleine partie : chaque arène a son
+// sol, chaque partie finit avec le bon gagnant, la survie de tous est identique
+S.T10 = async () => {
+  const names = ['Duo1', 'Duo2', 'Duo3', 'Duo4'];
+  const { bots, avant } = await preparer(names);
+  const [a, b, c, d] = bots;
+  for (const x of bots) await depart(x);
+  const arena1 = await lancer([a, b], 'qg', 101);
+  const arena2 = await lancer([c, d], 'nuages', 102);
+  check(arena1 && arena2 && arena1 !== arena2, 'T10 deux arènes', `${arena1} ${arena2}`);
+  check(await attendrePlume(names), 'T10 les deux parties lancées');
+  await waitFor(() => titresBarres(a).some((t) => /TNT Run · Manche 1/.test(t)) && titresBarres(c).some((t) => /TNT Run · Manche 1/.test(t)), 8000, 50);
+  const g1 = garder('Duo1', arena1, { rayon: 4 });
+  const g2 = garder('Duo4', arena2, { rayon: 4 });
+  await sleep(1000);
+  rcon('leqg reload');
+  await sleep(1500);
+  const ta = a.inbox.length; const tc = c.inbox.length;
+  rcon(`execute in ${arena1} run tp Duo2 0.5 60 0.5`, `execute in ${arena2} run tp Duo3 0.5 60 0.5`);
+  check(await saidSoon(a, /Duo1 gagne la manche 1 sur 3/, ta, 6000), 'T10 arène 1 : Duo1 gagne la manche 1 (après le reload)', a.inbox.slice(ta).join(' | '));
+  check(await saidSoon(c, /Duo4 gagne la manche 1 sur 3/, tc, 6000), 'T10 arène 2 : Duo4 gagne la manche 1', c.inbox.slice(tc).join(' | '));
+  check(!said(a, /Duo4|Duo3/, ta) && !said(c, /Duo1|Duo2/, tc), 'T10 chaque partie ne parle que de ses joueurs');
+  await fin(g1); await fin(g2);
+  rcon('leqg minijeux arreter tout');
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
+  for (const x of bots) await retour(x);
+  for (const n of names) comparerSurvie(n, avant[n], 'T10');
+  for (const x of bots) await quit(x);
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'T10 arènes supprimées');
 };
 
 (async () => {

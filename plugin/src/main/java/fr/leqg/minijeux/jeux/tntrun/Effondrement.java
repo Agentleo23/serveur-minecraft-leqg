@@ -22,6 +22,12 @@ final class Effondrement {
 
     /** Demi-largeur de la boîte d'un joueur (0,3), un peu moins pour ne pas compter un bloc qu'il touche à peine. */
     static final double DEMI = 0.299;
+    /**
+     * La vraie demi-largeur de la boîte d'un joueur, un rien plus large : au bord d'un trou, accroupi, un joueur peut
+     * tenir sur un bloc qu'il ne touche que de moins d'un millième de bloc ({@link #DEMI} ne le voit pas). C'est avec
+     * cette largeur qu'on cherche ce qui le porte quand aucun bloc de {@link #DEMI} n'est encore là.
+     */
+    static final double DEMI_LARGE = 0.3 + 1e-3;
 
     private final long delaiMs;
     /** Les blocs qui vont tomber, dans l'ordre où ils tomberont (même délai pour tous). */
@@ -39,15 +45,47 @@ final class Effondrement {
      * blocs ne sont pas le dessus d'un étage : l'appelant les ignore.
      */
     static List<Bloc> sousLesPieds(double x, double y, double z) {
+        return sousLesPieds(x, y, z, DEMI);
+    }
+
+    /** Les blocs sous une boîte de cette demi-largeur ({@link #DEMI}, ou {@link #DEMI_LARGE} au bord d'un trou). */
+    static List<Bloc> sousLesPieds(double x, double y, double z, double demi) {
         int by = (int) Math.floor(y - 0.05);
-        int x0 = (int) Math.floor(x - DEMI);
-        int x1 = (int) Math.floor(x + DEMI);
-        int z0 = (int) Math.floor(z - DEMI);
-        int z1 = (int) Math.floor(z + DEMI);
+        int x0 = (int) Math.floor(x - demi);
+        int x1 = (int) Math.floor(x + demi);
+        int z0 = (int) Math.floor(z - demi);
+        int z1 = (int) Math.floor(z + demi);
         List<Bloc> out = new ArrayList<>(4);
         for (int bx = x0; bx <= x1; bx++) {
             for (int bz = z0; bz <= z1; bz++) {
                 out.add(new Bloc(bx, by, bz));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Les blocs qui portent un joueur (pieds en x, y, z) et qu'il fait tomber : ceux sous sa boîte ; si aucun n'est un
+     * bloc du sol encore là alors qu'il est au sol (accroupi au bord d'un trou, à moins d'un millième de bloc du
+     * vide), ceux sous sa boîte réelle. Sans ça, un joueur accroupi au bon endroit ne tombait jamais.
+     *
+     * @param sol    ce qui est un bloc du dessus d'un étage
+     * @param auSol  le joueur est posé sur quelque chose
+     */
+    List<Bloc> porteurs(double x, double y, double z, boolean auSol, java.util.function.Predicate<Bloc> sol) {
+        List<Bloc> out = new ArrayList<>(4);
+        for (Bloc b : sousLesPieds(x, y, z)) {
+            if (sol.test(b)) {
+                out.add(b);
+            }
+        }
+        if (!auSol || out.stream().anyMatch(b -> !tombes.contains(b))) {
+            return out;
+        }
+        out.clear();
+        for (Bloc b : sousLesPieds(x, y, z, DEMI_LARGE)) {
+            if (sol.test(b) && !tombes.contains(b)) {
+                out.add(b);
             }
         }
         return out;

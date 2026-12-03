@@ -72,6 +72,48 @@ class TntRunTest {
     }
 
     @Test
+    void accroupiAuBordDUnTrouLeBlocQuiLePorteTombeQuandMeme() {
+        // contre-vérification : le bloc (3, 100, 0) est tombé ; le joueur, accroupi, tient sur le bord de (2, 100, 0)
+        // qu'il ne touche que de 0,0005 bloc (pieds en x = 3,2995). Avant, seul (3, 100, 0) était sous ses pieds
+        // (déjà tombé) : (2, 100, 0) ne tombait jamais et il pouvait attendre là toute la manche.
+        Effondrement e = new Effondrement(500);
+        Effondrement.Bloc trou = new Effondrement.Bloc(3, 100, 0);
+        Effondrement.Bloc bord = new Effondrement.Bloc(2, 100, 0);
+        e.marcher(0, trou);
+        e.tomber(500);
+        java.util.function.Predicate<Effondrement.Bloc> sol = b -> b.y() == 100;
+        assertEquals(List.of(trou), Effondrement.sousLesPieds(3.2995, 101.0, 0.5), "la boîte un peu étroite ne voit que le trou");
+        List<Effondrement.Bloc> porteurs = e.porteurs(3.2995, 101.0, 0.5, true, sol);
+        assertEquals(List.of(bord), porteurs, "au sol au bord du trou : le bloc qui le porte");
+        assertTrue(e.marcher(600, porteurs.getFirst()));
+        assertEquals(List.of(bord), e.tomber(1100), "et il tombe");
+        // en l'air au-dessus du trou : rien (on ne fait pas tomber le voisin d'un joueur qui saute)
+        assertTrue(new Effondrement(500).porteurs(3.2995, 101.0, 0.5, false, sol).contains(trou));
+        Effondrement e2 = new Effondrement(500);
+        e2.marcher(0, trou);
+        e2.tomber(500);
+        assertTrue(e2.porteurs(3.2995, 101.0, 0.5, false, sol).stream().noneMatch(bord::equals), "en l'air : pas le voisin");
+        // un pied qui dépasse à peine sur un bloc encore là : seul le bloc sous lui compte, comme avant
+        assertEquals(List.of(new Effondrement.Bloc(4, 100, 4)),
+                new Effondrement(500).porteurs(4.7, 101.0, 4.5, true, sol));
+    }
+
+    @Test
+    void leDoubleSautNeFaitPasPasserParDessusLeMurInvisible() {
+        // contre-vérification : en enchaînant les doubles sauts en l'air (jusqu'à cinq dans les réglages), on passait
+        // par-dessus le mur invisible pour se poser sur le décor, où le sol ne tombe jamais
+        for (Arene a : TOUTES) {
+            int haut = a.haut().y();
+            assertTrue(a.sautPermis(haut + 1), quoi(a) + " : debout sur l'étage du haut");
+            assertTrue(a.sautPermis(haut + 1 + 1.25), quoi(a) + " : au sommet d'un saut normal");
+            assertTrue(a.sautPermis(a.etages().getFirst().y() - 3), quoi(a) + " : en tombant sous l'étage du bas");
+            assertFalse(a.sautPermis(haut + 1 + Arene.SAUT_PLAFOND + 0.5), quoi(a) + " : déjà haut : refusé");
+            // un double saut monte de 4,7 blocs : depuis le plafond, on reste bien sous le haut du mur
+            assertTrue(haut + 1 + Arene.SAUT_PLAFOND + 4.8 < haut + Plateaux.MUR_AU_DESSUS + 1, quoi(a));
+        }
+    }
+
+    @Test
     void rienNeTombeAvecUnDelaiNul() {
         Effondrement e = new Effondrement(-5);
         Effondrement.Bloc b = new Effondrement.Bloc(0, 0, 0);
