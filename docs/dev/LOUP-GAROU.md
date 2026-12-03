@@ -1,5 +1,9 @@
 # Loup-Garou de LEQG : la partie en temps réel dans la survie (2.4.0)
 
+> **2.6.0 : il existe aussi un Loup-Garou « tranquille », en rond, aux mini-jeux** (meneur automatique, assis autour
+> d'un feu de camp). C'est un autre jeu, décrit au § 17 ; il reprend le cœur des règles (`fr.leqg.loupgarou.coeur`)
+> sans toucher au Loup-Garou de survie décrit ici.
+
 > Conception de référence pour les développeurs. Rien n'est encore codé. Ce document fusionne trois conceptions indépendantes : « plaisir », « technique » et « équité ». Chaque fois qu'elles se contredisaient, le choix retenu est expliqué (repère **Tranché**).
 >
 > Le code de départ est la 2.3.1 (commit `732b860`, `/home/user/wt-skin`), lu sans rien modifier. Les modules concernés sont `core.espace`, `core.admin.Menu`, `survie.Sidebars`, `SurvieModule`, `CouleursRepere`, `social.ProximityRouter`, `social.voice.VoiceRouter`, `VoiceContext`, `svc/SvcVoiceBackend` et `minijeux` (`MiniJeuxPorte`, `EcouteurJeux.attaquant`).
@@ -887,3 +891,82 @@ qui fait la même chose quand le loup le veut. Le chat écrit de la meute est pe
 - Thiercelieux ou Loup-Garou pour une nuit : https://www.play-in.com/article/171-loups-garous_de_thiercelieux_ou_pour_une_nuit_lequel_choisir
 - Fiches des extensions : https://investcollect.com/jeux-de-societe/33018-loups-garous-de-thiercelieux-extension-nouvelle-lune-3558380085997.html et https://www.ludum.fr/jeux-d-ambiance-en-famille/les-loups-garous-de-thiercelieux-personnages-extension-3430
 - Pages non lues : regles2jeux.fr (bloqué par le réseau) et fr.vikidia.org (403).
+
+---
+
+## 17. Le Loup-Garou tranquille : le jeu en rond des mini-jeux (2.6.0)
+
+Demande du propriétaire (journal du 30/11, point 5) : le Loup-Garou classique, « en rond, meneur automatique », dans
+les mini-jeux. C'est un **mini-jeu comme les autres** (`/minijeux`, salon `leqg:minijeux`, arène jetable, coffre de
+survie, `Presence` et règle d'or) : il ne touche jamais à la survie, ni au Loup-Garou de survie (`/lg`).
+
+### 17.1 Ce que voient les joueurs
+
+- **L'arène** (`CarteVillage`, dessinée hors du thread principal) : une île ronde, une clairière, un **feu de camp**
+  au centre (cercle de pavés), une **souche par joueur** tout autour (rayon 4,5 à 7 blocs selon le nombre, chacun
+  tourné vers le feu, un lampadaire en sapin à côté), puis un petit village du QG : sept maisons à colombages tournées
+  vers le feu (la première est la mairie, avec sa cloche et la bannière bleu ciel), un puits, un mât radio rouge et
+  blanc avec sa lampe, des cerisiers, des azalées et des fleurs. Les morts et les visiteurs regardent d'au-dessus du
+  cercle.
+- **Chacun reste assis à sa place** (`EcouteurLoupGarou` : on peut tourner la tête, pas se déplacer ni sauter), en
+  aventure, sans faim ni dégâts.
+- **Le meneur** annonce chaque étape par un **titre**, une ligne de **chat** (« 🔥 … ») et la **barre du haut** (étape
+  et temps restant, bleue la nuit, jaune le jour, rouge pendant le vote) ; le tableau de droite donne le jour, l'étape,
+  ton rôle et le Maire ; la ligne au-dessus de la barre d'objets dit ce que tu as à faire (« Choisissez votre
+  victime », « 💤 Tu dors… »). Les messages privés du meneur commencent par « 🔒 ».
+- **Les actions passent par un menu** (le livre de la barre, clic droit ; il s'ouvre tout seul quand c'est ton tour) :
+  une tête par place autour du feu (la case = le numéro de la place), et en bas ta carte de rôle, les boutons de
+  l'étape (voter blanc, je suis prêt, potion de vie, ne rien faire, passer, valider, espionner) et l'horloge. Les
+  voix du vote sont visibles sur les têtes ; les loups voient les voix de la meute.
+- **La nuit** : chacun voit la nuit (heure propre au joueur) ; ceux qui dorment sont **aveuglés** ; les loups ont les
+  yeux ouverts et voient les pseudos des autres loups **en rouge** (équipe du tableau de chaque loup).
+- **Le chat et le vocal** passent par des **salons** (`fr.leqg.social.SallesJeu`, nom `lg:<partie>/<salon>`) tant que
+  la partie tourne : le jour, la table entière (« [Village] ») ; la nuit, les loups entre eux (« 🐺 [Meute] »), ceux qui
+  dorment n'entendent et ne disent rien ; **les morts** (et les visiteurs) entendent et lisent tout, mais seuls les
+  morts les entendent (« ☠ [Morts] »). `/msg` et les autres messages privés sont refusés depuis la partie et vers
+  elle. À la fin, tout le monde se reparle. Le vocal suit le même routage (`VoiceRouter.salleRoute` : paquet annulé,
+  relayé tel quel aux membres du salon). L'écoute admin (annoncée comme toujours) entend et lit les salons, sauf un
+  admin qui joue. Le chat des salons reste dans le journal du serveur, comme tout le chat écrit ; **le vocal n'est
+  jamais enregistré**.
+
+### 17.2 Le déroulement (`Meneur`, logique pure testée)
+
+1. **Choix du mode** (`jeux.loupgarou.mode: vote`) : chacun vote Simple, Normal ou Max dans son menu (20 s ; à égalité,
+   Normal). Ou mode imposé par l'admin (`simple`, `normal`, `max`).
+2. **Distribution** : les compositions du mode en temps réel de 4 à 12 joueurs (`Compositions.defaut()`), prolongées
+   jusqu'à 15 (`CompositionsRond` : des villageois en plus, le Villageois-Villageois en Max, un 4e loup à 15). Chacun
+   reçoit son rôle en titre et en message privé ; les loups apprennent les noms des autres loups.
+3. **La nuit** : Cupidon (1re nuit) → Voyante → Salvateur → **les loups** (vote de la meute ; la Petite Fille a les
+   yeux ouverts et peut espionner : 20 % repérée, elle devient la victime, sinon 50 % un nom de loup) → Sorcière
+   (potion de vie sur la victime, ou de mort sur un joueur, ou rien ; sans potion, l'étape dure quand même quelques
+   secondes pour ne rien trahir). Un rôle qui a agi raccourcit son étape.
+4. **L'aube** (`Aube.resoudre`) : les morts sont annoncés avec leur rôle, puis les **décisions** (tir du Chasseur,
+   successeur du Maire, choix du Bouc Émissaire) : le mort qui décide garde sa place jusqu'à sa décision.
+5. **Le jour** : élection du Maire le premier jour (Normal et Max), **débat** avec un minuteur (`debat-secondes`,
+   raccourci à 5 s quand plus de la moitié des vivants se disent prêts), **vote** (blanc permis ; clos 2 s après la
+   dernière voix), second tour entre ex aequo, Maire qui tranche, Bouc Émissaire sacrifié, Idiot du village gracié.
+6. **La victoire** est vérifiée à chaque étape (jamais pendant une décision). Au-delà de `jours-max`, le village est
+   maudit (égalité). À la fin, les rôles de tous sont révélés.
+
+Un joueur qui part (déconnexion, `/survie`, `/qg quitter`) **meurt dans le jeu** (cause « abandon ») et ses décisions
+tombent ; il retrouve sa survie comme d'habitude (coffre de survie). S'il reste moins de 4 joueurs au départ, la
+partie s'arrête tout de suite. Une partie dure en général **10 à 20 minutes** (5 à 15 joueurs) ; `dureeMax` n'est qu'un
+filet de sécurité.
+
+### 17.3 Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| `minijeux/jeux/loupgarou/LoupGarouTranquille` | le type de jeu (`id` = `loupgarou`, icône feu de camp, 5 à 15 joueurs) |
+| `…/Meneur` | le meneur automatique (étapes, actions, résultat), sans Bukkit |
+| `…/PartieLoupGarou` | le lien avec Minecraft : places, nuit, aveuglement, salons, équipe de la meute, barre, menus, chat |
+| `…/MenuLoupGarou` | le menu (têtes et boutons) |
+| `…/EcouteurLoupGarou` | chacun reste à sa place |
+| `…/CarteVillage`, `CompositionsRond`, `ReglagesLoupGarou`, `TextesRond` | la carte, les compositions, les réglages, les textes |
+| `social/SallesJeu` | les salons des mini-jeux (chat et vocal), lus par `ChatListener` et `VoiceModule` |
+
+Réglages : `minijeux.yml`, section `jeux.loupgarou` (voir `ADMIN.md`). Stats : `mj.loupgarou.parties|victoires|
+elimine|abandons` et `mj.loupgarou.role.<rôle>`, à part des `lg.*` de la survie. Bancs : JUnit (`MeneurTest`,
+`CarteEtCompositionsTest`, `VoiceRouterTest`, réglages) et `tools/dev/bot/lg-rond-banc.js` (R1 à R4, voir
+`TESTING.md`).
+

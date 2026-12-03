@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (nuit, plus tard) — **2.6.0 (plugin, branche locale `leqg35/lg-tranquille`, /home/user/wt-lgt, rien de
+  publié ni poussé)** : le **Loup-Garou « tranquille »** aux mini-jeux (jeu `loupgarou`, `fr.leqg.minijeux.jeux.loupgarou`,
+  conception `docs/dev/LOUP-GAROU.md` § 17) : en rond autour d'un feu de camp dans un village du QG, meneur automatique
+  (`Meneur`, pur), titres + chat + bossbar, menus (livre), dormeurs aveuglés, loups en rouge, salles de chat et de vocal
+  (`fr.leqg.social.SallesJeu`, `VoiceRouter.entend`), `/msg` refusé, modes simple/normal/max (ou vote), 5 à 15 joueurs,
+  stats `mj.loupgarou.*` ; réglages `minijeux.yml` `jeux.loupgarou` (remplacé tout seul s'il n'a pas été modifié).
+  Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.5.3 à la 2.6.0 », TESTING. Bancs : JUnit 802,
+  `lg-rond-banc.js` R1 75, R2 35, R3 25, R4 10, B1-B12 137/137, LG1 55/55, guide § 14 rejoué (« Tout est en ordre ✔ »),
+  vrai client (arène, menus, nuit). **Reste** : contre-vérification sceptique, publier avec l'accord du propriétaire.
 - **03/12/2026** (nuit) — **2.5.3 publiée** (pack `ca348acd…`, ressources `7322700884e6`) : ops `inventaire`/`fiche`
   (admins Discord, joueur non prévenu), radio de la meute rouge. **Bot poussé en production** (017b769, accord permanent) :
   récap Minecraft du dimanche (L3, aperçu `/minecraft admin apercu-recap`), `/inventaire` et `/fiche` (L4), 126 tests.

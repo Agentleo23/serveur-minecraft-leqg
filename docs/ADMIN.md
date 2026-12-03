@@ -538,6 +538,16 @@ dans `leqg diag config`). Tu peux les effacer.
     secondes) ; `false` : il est tiré au sort directement.
   - `vote-secondes` (20) : le temps pour noter chaque construction (8 à 90) ; on passe à la suivante 3 secondes après
     que tout le monde a voté.
+- `jeux.loupgarou` : le Loup-Garou « tranquille » en rond (§ 9, depuis la 2.6.0).
+  - `visible` (true), `joueurs-min` (5) et `joueurs-max` (15) : de 4 à 15 (4 seulement pour une partie d'essai ; les
+    vraies règles commencent à 5).
+  - `mode` (vote) : `vote` (les joueurs votent au début : Simple, Normal ou Max), ou `simple`, `normal`, `max` pour
+    l'imposer. `perso` n'existe pas en rond (il est remplacé par `vote`, avec un avertissement).
+  - `vote-du-mode-secondes` (20, de 10 à 60), `role-secondes` (25 : le temps d'un rôle la nuit, Voyante, Salvateur,
+    Sorcière, Cupidon… de 10 à 90), `loups-secondes` (45 : les loups choisissent leur victime, 15 à 120),
+    `decision-secondes` (25 : Chasseur, Maire qui tranche, 10 à 90), `election-secondes` (45 : élection du Maire, 15 à
+    180), `debat-secondes` (120 : le débat du jour, 30 à 600), `vote-secondes` (45 : le vote du village, 15 à 180).
+  - `jours-max` (12, de 3 à 30) : au-delà, la partie s'arrête sans gagnant (elle ne finit jamais en boucle).
   - `entites-max` (20) : animaux des œufs, supports d'armure, cadres, véhicules… au plus sur une parcelle (0 à 60).
   - `themes` : la liste des thèmes (au moins 3, 28 caractères au plus chacun ; sans `<` ni `>`). Ajoute les tiens,
     enlève ceux qui ne te plaisent pas, puis `leqg reload`. Les thèmes des 12 dernières parties ne sont pas reproposés
@@ -981,6 +991,31 @@ l'inventaire de survie tel qu'il était, même après une déconnexion ou un pla
 construis, puis tu notes ta propre construction (« Entraînement terminé »). Pour une partie de démonstration plus
 courte, baisse `construction-secondes` (60 au moins) et fais `leqg reload`. Le journal du serveur suit chaque étape
 (« thème « Château », construction (5 min) », « vote de la parcelle 2 sur 4 », « résultats : 1re Alice 23, … »).
+
+### Le Loup-Garou « tranquille » (en rond)
+De 5 à 15 joueurs (réglable : `jeux.loupgarou` dans `minijeux.yml`), 10 à 20 minutes. C'est le jeu classique, **assis
+en rond autour d'un feu de camp**, dans un petit village du QG dessiné à chaque partie (mairie et cloche, puits, mât de
+la radio, maisons, lanternes). Rien à voir avec le Loup-Garou en temps réel de la survie (§ 10, `/lg`) : celui-ci ne
+touche jamais au monde de survie, et les deux ne partagent que les rôles et leurs règles.
+- **Le meneur est automatique** : il annonce chaque étape par un titre, dans le chat (lignes 🔥) et dans la barre de
+  boss (avec le temps qui reste). Les informations secrètes (ton rôle, ce que voit la Voyante…) arrivent en privé
+  (lignes 🔒). Chaque action passe par un **menu** (le livre de la barre, ouvert tout seul quand c'est son tour) : une
+  tête par joueur, à sa place autour du feu.
+- **Les joueurs restent assis** (on peut tourner la tête, pas se lever). Les morts passent spectateurs.
+- **La nuit** : ceux qui dorment sont aveuglés ; les loups se voient (pseudos rouges) ; la Petite Fille peut espionner.
+- **Chat et vocal** : salles de la partie (Simple Voice Chat). Le jour, toute la table ; la nuit, les loups entre eux,
+  les dormeurs ne parlent ni n'entendent ; les morts entendent tout et ne sont entendus que des morts. Les messages
+  privés (`/msg`, `/tell`, `/r`…) sont refusés pendant la partie, vers ou depuis un joueur de la partie. Le chat de la
+  partie va dans le journal du serveur comme tout le chat ; **ton mode écoute** (`/ecoute`) entend aussi la partie,
+  mais un admin assis à la table entend seulement ce que son rôle lui permet (pas de triche).
+- **Partir** (`/qg quitter`, `/survie`, déconnexion) : c'est un abandon, le joueur meurt dans le jeu (rôle révélé),
+  la partie continue (et se termine tout de suite si un camp a gagné).
+- **Le journal** suit la partie : « distribution… », chaque mort et son rôle, la fin (« le village gagne », « les loups
+  gagnent », « les amoureux gagnent »). Les stats vont dans `mj.loupgarou.*` (parties, victoires) et
+  `mj.loupgarou.role.<rôle>` (rôles tirés) : jamais dans les stats de survie.
+
+**Essayer** : il faut au moins 4 joueurs (`joueurs-min: 4`). Pour une partie plus courte, baisse les temps
+(`debat-secondes: 30`…), puis `leqg reload`.
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

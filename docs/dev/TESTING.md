@@ -2077,3 +2077,58 @@ B1-B12, LG4, maj-a-chaud.
 Réparé pendant les bancs : le coffre de survie garde **toutes** les cases « extra » de l'inventaire (3 en 26.3, la
 main secondaire d'abord) ; `survieGardee` exigeait une seule case → `coffre-illisible` pour tout joueur aux mini-jeux
 (D12-17).
+
+## Le Loup-Garou « tranquille » en rond, aux mini-jeux (2.6.0)
+
+Conception : `docs/dev/LOUP-GAROU.md` § 17. Jeu `loupgarou` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.loupgarou`) ;
+la logique des rôles est celle du Loup-Garou en temps réel (`fr.leqg.loupgarou.coeur`), le meneur automatique
+(`Meneur`) est pur (sans Bukkit) et parle au jeu par l'interface `Meneur.Sortie`.
+
+**Hors jeu** : `MeneurTest` (parties entières jouées par le meneur seul, de 4 à 15 joueurs dans les trois modes : le
+village gagne s'il trouve les loups, les loups gagnent si le village se trompe ; vote du mode et trop peu de joueurs ;
+la nuit, les loups se parlent et les autres dorment ; un joueur qui part meurt et la partie continue, le dernier loup
+qui part fait gagner le village ; le Chasseur tire avant de rejoindre les morts ; seul le camp gagnant est compté
+vainqueur ; une partie « prise à son temps » dure de 8 à 25 minutes ; `LGR_TRACE=1` affiche la trace), `CarteEtCompositionsTest` (compositions de 4 à 15 sans erreur ; une souche sous chaque place, rien à
+hauteur de tête, chaque place tournée vers le feu et à 2 blocs au moins des autres ; même graine = même carte ; durée
+maximale large), `VoiceRouterTest` (salles `lg:<partie>/village|meute|morts|dort/<uuid>` : les morts entendent toutes
+les salles de leur partie, personne n'entend un dormeur, l'écoute admin saute un admin assis à la table),
+`MondesEtReglagesTest` (`jeux.loupgarou` livré et abîmé : valeurs bornées, `perso` → `vote` avec un avertissement),
+`ConfigUpdatesTest` (`minijeux.yml` 2.5.3 jamais modifié → remplacé).
+
+**Sur un vrai serveur** : `tools/dev/bot/lg-rond-banc.js <port> <rcon> <dossier> <dossier-de-travail> tout` (serveur
+`--prod` avec `MiniJeuxTest.jar` dans `plugins/` ; le dossier de travail contient le `tone.opus` des faux clients
+vocaux). Les bots jouent **uniquement par les menus** (clic droit sur le livre, clic sur une tête ou un bouton),
+guidés par leur ligne d'action. Avant chaque partie, le banc règle `minijeux.yml` (mode, temps courts) et fait
+`leqg reload`.
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| R1 (6 bots, mode voté) | arène : feu de camp, chacun sur une souche, tourné vers le feu, en aventure, livre en main ; titre du menu ; vote du mode dans le menu (Normal) ; rôle en privé ; places bloquées (on ne se lève pas) ; la nuit : les dormeurs aveuglés ne lisent pas la meute, leur chat ne part pas ; `/msg` refusé ; Maire élu ; débat lu de tous ; « Le village gagne ! », rôles révélés, retour au salon, arène supprimée, stats `mj.loupgarou.*` ; survie identique (relevé et copie NBT) |
+| R2 (6 bots, `mode: simple`) | le village se trompe : « Les loups gagnent ! » ; un mort est spectateur, son chat ne va qu'aux morts, il lit le village ; pas de Maire en Simple ; survie identique |
+| R3 (6 bots, `mode: normal`) | un joueur se déconnecte en pleine partie (il revient en survie avec ses affaires), un autre rentre par `/survie` ; la partie continue sans eux jusqu'au bout ; survie identique pour tous |
+| R4 (7 bots, faux clients Simple Voice Chat) | la nuit, un loup n'est entendu que de l'autre loup, un dormeur de personne ; le jour, tout le monde s'entend ; un mort n'est entendu que des morts ; arrêt par l'admin (`leqg minijeux arreter tout`), retour au salon |
+
+Pièges du banc : le point 401 du monde du banc était dans l'océan (les bots se noyaient) : les bots attendent sur la
+terre ferme vers (301, 321), tronçons forcés ; en paisible, la saturation remonte toute seule : le banc la remplit
+(effet) puis l'enlève avant la photo « avant » ; les emojis 🔒/🔥 arrivent abîmés chez mineflayer (ViaBackwards) : le
+banc ne s'y fie pas ; le titre d'une fenêtre est un composant JSON chez mineflayer ; les têtes du menu n'ont un
+profil que si le joueur a des textures (sinon Paper interroge Mojang : erreurs 429 dans le journal).
+
+**Vrai client 26.3** (portablemc + Xvfb, `lang:fr_fr`, pack de ressources refusé, 4 bots qui ne jouent pas) : file
+d'attente puis « la partie commence dans 30 s (5 joueurs) » ; l'arène : le feu de camp au centre, les souches, les
+maisons, le mât rayé de la radio, la bossbar « Loup-Garou — Choix du mode — 0:18 », le tableau de droite (temps,
+joueurs en vie, étape, « Ton rôle : Voyante ») ; le menu du mode (trois choix + horloge) ; « Nuit 1 / Le village
+s'endort… » puis l'écran noir et « ≈ Tu dors… » ; le menu de la Voyante ouvert tout seul (cinq têtes, carte de rôle,
+horloge) ; le jour : « Élection du Maire », chacun debout sur sa souche, tourné vers le feu. Captures :
+`<scratchpad>/cap-lgr/arene-jour.png`, `menu-mode.png`, `menu-voyante.png`, `nuit.png`.
+
+Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs `--prod`, plugin 2.6.0, jusqu'à 3 serveurs en même temps) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 802/802 |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 |
+| `lg-rond-banc.js tout` | 152/153 : la seule erreur, R1 « stats » lues trop tôt (les compteurs sont écrits chaque minute, pas par `leqg save`) : le banc attend maintenant jusqu'à 75 s et vérifie que `mj.loupgarou.parties` a bien augmenté de 1 ; R1 relancé seul : 75/75. Détail : R1 75, R2 35, R3 25, R4 10 (+ 8 vérifications communes) |
+| `minijeux-banc.js tout` (B1-B12) | 137/137 |
+| `lg1-preparation.js` (Loup-Garou en temps réel, rien cassé) | 55/55 |
+| Guide § 14 « Passer de la 2.5.3 à la 2.6.0 » rejoué (2.5.3 du pack publié `cd2dd72` neuf → `LEQG.jar` écrasé et `leqg-pack.txt` remplacés serveur allumé → `leqg diag` → `leqg redemarrer 1m mise à jour` → relance) | « Nouvelle version de LEQG posée (2.6.0) », arrêt « Minestrator le relance tout seul », `minijeux.yml mis à jour…` (copie dans `anciens/`), « 5 jeux (spleef, bedwars, buildbattle, loupgarou, essai) », `Tout est en ordre ✔` (après la minute de démarrage : ⚠ TPS tant que la machine était chargée) |

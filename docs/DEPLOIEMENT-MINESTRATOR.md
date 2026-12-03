@@ -597,6 +597,30 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.5.3 à la 2.6.0 (le Loup-Garou « tranquille », en rond, aux mini-jeux)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.6.0) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.6.0 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.loupgarou`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (5 à 15 joueurs, mode voté). Pour faire disparaître l'avertissement :
+     copie la partie `loupgarou:` de `plugins/LEQG/modeles/minijeux.yml` dans le tien (sous `jeux:`, juste avant
+     `essai:`, avec les mêmes espaces au début des lignes), enregistre, puis `leqg reload`.
+
+C'est tout. Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, **Loup-Garou** : le jeu
+classique, assis en rond autour d'un feu de camp, avec un **meneur automatique** (personne n'a besoin d'être meneur).
+De 5 à 15 joueurs, 10 à 20 minutes. Tout se fait avec un menu (le livre de la barre) ; la nuit, ceux qui dorment ont
+l'écran noir et n'entendent rien, les loups se parlent entre eux ; les morts entendent tout mais seuls les morts les
+entendent. Les `/msg` sont refusés pendant la partie. Le Loup-Garou en temps réel de la survie (`/lg`) ne change pas.
+Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi : `ADMIN.md` § 9.
+
 ### Passer de la 2.5.2 à la 2.5.3 (la radio des loups en rouge, et la fiche des joueurs pour les admins Discord)
 
 Rien à installer chez tes amis (le pack de ressources se met à jour tout seul à leur prochaine connexion), ta survie

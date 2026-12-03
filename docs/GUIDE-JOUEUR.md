@@ -382,6 +382,38 @@ de lilas, avec une lanterne à chaque coin.
   est effacée avec tout ce qu'il y avait dessus (coffres, cadres, animaux…). Ta survie revient telle qu'elle était.
 - **Partir** : `/qg quitter` ou `/survie`, c'est un abandon ; s'il ne reste qu'un joueur, il gagne.
 
+### 🐺 Le Loup-Garou « tranquille » (5 à 15 joueurs, en rond)
+
+Le Loup-Garou de Thiercelieux **classique**, comme autour d'une table, mais avec un **meneur automatique** : pas
+besoin que quelqu'un reste meneur. (Rien à voir avec le Loup-Garou en temps réel de ta survie, plus bas : celui-ci se
+joue aux mini-jeux, en 10 à 20 minutes.)
+- **Rejoindre** : au salon, boussole → Loup-Garou (ou `/qg rejoindre loupgarou`). Dès que vous êtes cinq, la partie
+  démarre après le compte à rebours. Tu arrives **assis sur une souche, autour d'un feu de camp**, au milieu d'un
+  petit village du QG (la mairie et sa cloche, le puits, le mât de la radio). Tu peux tourner la tête, mais **tu
+  restes à ta place** jusqu'à la fin.
+- **Ton menu** : le **livre** de ta barre (clic droit). Il s'ouvre tout seul quand c'est à toi d'agir. Une tête par
+  joueur, à sa place autour du feu : tu cliques sur la tête de celui que tu choisis. En bas : **ta carte de rôle** (à
+  garder secrète !), les boutons de l'étape (voter blanc, « je suis prêt à voter », potions de la Sorcière, passer…)
+  et le temps qui reste. La ligne au-dessus de ta barre te dit toujours quoi faire.
+- **Le mode** : au début, chacun vote dans son menu : **Simple** (première partie : peu de rôles, la Voyante voit le
+  rôle, pas de Maire), **Normal** (conseillé) ou **Max** (tous les rôles). L'admin peut aussi choisir le mode pour
+  tout le monde.
+- **La nuit** : tout le monde s'endort (écran noir), sauf ceux dont c'est le tour : Cupidon (la 1re nuit), la
+  Voyante, le Salvateur, **les loups** (ils se voient : leurs pseudos sont en rouge, et ils se parlent), la Petite
+  Fille (elle ne dort pas : elle peut espionner les loups, à ses risques), puis la Sorcière.
+- **Le jour** : le meneur annonce les morts et leur rôle. Le premier jour, on élit un **Maire** (sa voix compte
+  double). Puis **on débat** (2 minutes ; quand la plupart se disent prêts dans le menu, on vote plus tôt) et **on vote**
+  pour éliminer quelqu'un (les voix s'affichent sur les têtes ; vote blanc possible ; en cas d'égalité, le Maire
+  tranche ou on refait un tour).
+- **Qui parle à qui** (chat et vocal) : le jour, toute la table ; la nuit, **les loups entre eux seulement**, et ceux
+  qui dorment ne disent rien et n'entendent rien ; **les morts** deviennent spectateurs, entendent tout, mais **seuls
+  les morts les entendent** (pas un mot aux vivants !). Pas de `/msg` pendant la partie. À la fin, tout le monde se
+  reparle. Comme partout, le vocal n'est jamais enregistré.
+- **Gagner** : le village gagne quand tous les loups sont morts ; les loups, quand ils sont aussi nombreux que les
+  autres. (Et les amoureux de Cupidon, s'ils restent seuls tous les deux.) À la fin, tous les rôles sont révélés.
+- **Partir** : `/qg quitter` ou `/survie` (ou une déconnexion), c'est un abandon : tu meurs dans le jeu, la partie
+  continue sans toi, et tu retrouves ta survie avec tes affaires.
+
 D'autres jeux (TNT Run, Block Party, Parkour…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
 fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 

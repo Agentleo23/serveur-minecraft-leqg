@@ -233,8 +233,9 @@ final class MenuLoupGarou implements MenuDeJeu {
         }
         lore.removeIf(String::isEmpty);
         ItemStack it = objet(Material.PLAYER_HEAD, nom, coche, lore.toArray(new String[0]));
+        // la tête du skin, seulement si le profil a déjà sa texture (jamais de recherche auprès de Mojang à chaque dessin)
         Player online = Bukkit.getPlayer(h.id());
-        if (online != null) {
+        if (online != null && online.getPlayerProfile().hasTextures()) {
             it.editMeta(SkullMeta.class, sm -> sm.setPlayerProfile(online.getPlayerProfile()));
         }
         return it;

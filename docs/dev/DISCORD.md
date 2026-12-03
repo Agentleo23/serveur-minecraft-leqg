@@ -480,7 +480,7 @@ appellent `plugin.compteurs()` ; un module coupé (mode sécurité) n'appelle ri
 | `radio.frequence-preferee` | fréquence la plus utilisée | `social.voice.RadioState` / `Frequencies` |
 | `radio.fabriques` | talkies fabriqués | `RadioListener` (craft) |
 | `vocal.secondes-parle` | temps où le joueur parle en proximité (**jamais le contenu**) — **seulement si le propriétaire l'accepte** (nouveau type de mesure sur le vocal, à annoncer aux joueurs) ; réglage `stats.compter-temps-vocal: false` par défaut | `social.voice.SpeakerTracker` |
-| `mj.<jeu>.parties`, `mj.<jeu>.victoires`, `mj.<jeu>.podiums` | par jeu (spleef, bedwars, buildbattle) | `minijeux.jeu.Partie#terminer(Resultat)` (méthode **privée** : y ajouter l'appel ; `gagnants()` donne des **pseudos**, à convertir en UUID avec les joueurs de la partie au moment de la fin) |
+| `mj.<jeu>.parties`, `mj.<jeu>.victoires`, `mj.<jeu>.podiums` | par jeu (spleef, bedwars, buildbattle, loupgarou en 2.6.0) | `minijeux.jeu.Partie#terminer(Resultat)` (méthode **privée** : y ajouter l'appel ; `gagnants()` donne des **pseudos**, à convertir en UUID avec les joueurs de la partie au moment de la fin) |
 | `mj.<jeu>.eliminations`, `mj.<jeu>.elimine` | qui élimine qui | `Partie#mortelle(p, cause, killer)` (il n'y a pas de `eliminer`) |
 | `mj.<jeu>.abandons` | parties quittées | `Partie#abandon(...)` (privée ; pas de `quitter`) |
 | `bedwars.lits-detruits`, `bedwars.kills-finaux`, `bedwars.lit-perdu` | | `jeux.bedwars.Vies` / `BaseQG` / `PartieBedWars` |
@@ -1145,7 +1145,9 @@ Compteurs du QG (`leqg`), en nombres (secondes pour les durées) :
 `explosion`, `joueur`, ou la créature : `creeper`, `zombie`…), `survie.temps-nether`, `survie.temps-end`,
 `survie.temps-nuit-reelle` (entre 0 h et 6 h à Paris), `survie.immobile`, `survie.biomes` (nombre de biomes
 différents), `survie.distance-max-spawn`, `survie.y-max` (plus grandes), `survie.y-min` (plus petite),
-`mj.<jeu>.parties|victoires|eliminations|elimine|abandons` (`spleef`, `bedwars`, `buildbattle` ; jamais `essai`),
+`mj.<jeu>.parties|victoires|eliminations|elimine|abandons` (`spleef`, `bedwars`, `buildbattle`, et depuis la 2.6.0
+`loupgarou`, le Loup-Garou en rond des mini-jeux ; jamais `essai`), `mj.loupgarou.role.<role>` (2.6.0 : le rôle reçu à
+chaque partie en rond ; à part des `lg.*` du Loup-Garou de survie),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
 `lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
 partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1. Depuis la 2.5.3, pour les trophées du
