@@ -55,6 +55,13 @@ final class MenuLoupGarou implements MenuDeJeu {
     private final Inventory inventory;
     /** Le menu a été ouvert pour agir (pas seulement pour voir son rôle). */
     private boolean action;
+    /** L'étape et l'action pour lesquelles le menu a été dessiné (un clic sur un menu périmé est ignoré). */
+    private int tourDessine = -1;
+    private Meneur.Action actionDessinee = Meneur.Action.AUCUNE;
+    /** Quand le menu (déjà affiché) a changé d'étape ou d'action : un clic juste après visait encore l'ancien. */
+    private long changeLe;
+    /** Après un changement du menu ouvert, les clics sont ignorés pendant ce temps (ms). */
+    static final long GRACE_MS = 300;
 
     MenuLoupGarou(PartieLoupGarou jeu, UUID viewer) {
         this.jeu = jeu;
@@ -87,6 +94,11 @@ final class MenuLoupGarou implements MenuDeJeu {
             return;
         }
         Meneur.Action a = m.action(viewer);
+        if (tourDessine != -1 && (tourDessine != m.tour() || actionDessinee != a)) {
+            changeLe = System.currentTimeMillis();
+        }
+        tourDessine = m.tour();
+        actionDessinee = a;
         if (a != Meneur.Action.AUCUNE) {
             action = true;
         }
@@ -320,6 +332,11 @@ final class MenuLoupGarou implements MenuDeJeu {
         }
         long now = System.currentTimeMillis();
         Meneur.Action a = m.action(viewer);
+        if (perime(tourDessine, actionDessinee, changeLe, m.tour(), a, now)) {
+            // le clic part au tick suivant : l'étape a pu changer entre-temps (« Prêt » devenu « vote blanc »…)
+            dessiner();
+            return;
+        }
         String err;
         boolean fermer = false;
         if (a == Meneur.Action.MODE) {
@@ -400,11 +417,21 @@ final class MenuLoupGarou implements MenuDeJeu {
             return;
         }
         p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
-        if (fermer) {
+        // une autre décision attend encore ce joueur (le Chasseur qui était aussi Maire) : le menu reste ouvert
+        if (fermer && m.action(viewer) == Meneur.Action.AUCUNE) {
             p.closeInventory();
         } else {
             dessiner();
         }
+    }
+
+    /**
+     * Un menu dessiné à une autre étape, ou pour une autre action, ne doit pas agir ; ni un clic arrivé juste après que
+     * le menu ouvert a changé (le joueur visait encore l'ancien : le clic part au tick suivant, après le redessin).
+     */
+    static boolean perime(int tourDessine, Meneur.Action actionDessinee, long changeLe, int tour, Meneur.Action action,
+                          long now) {
+        return tourDessine != tour || actionDessinee != action || now - changeLe < GRACE_MS;
     }
 
     /** Le joueur assis à cette place. */

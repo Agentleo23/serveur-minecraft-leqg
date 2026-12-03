@@ -177,8 +177,18 @@ final class ChatListener implements Listener {
         SallesJeu sallesJeu = plugin.sallesJeu();
         Player viseJeu = pc.target() == null || pc.target().startsWith("@") ? null
                 : org.bukkit.Bukkit.getPlayerExact(pc.target());
-        if (sallesJeu.salle(p.getUniqueId(), p.getWorld().getName()) != null
-                || (viseJeu != null && sallesJeu.salle(viseJeu.getUniqueId(), viseJeu.getWorld().getName()) != null)) {
+        boolean viseUnJoueurDeLaPartie = viseJeu != null
+                && sallesJeu.salle(viseJeu.getUniqueId(), viseJeu.getWorld().getName()) != null;
+        if (pc.target() != null && pc.target().startsWith("@")) {
+            // un sélecteur (/msg @a…, réservé aux ops) : refusé dès qu'il peut toucher un joueur de la partie
+            for (Player o : org.bukkit.Bukkit.getOnlinePlayers()) {
+                if (sallesJeu.salle(o.getUniqueId(), o.getWorld().getName()) != null) {
+                    viseUnJoueurDeLaPartie = true;
+                    break;
+                }
+            }
+        }
+        if (sallesJeu.salle(p.getUniqueId(), p.getWorld().getName()) != null || viseUnJoueurDeLaPartie) {
             event.setCancelled(true);
             module.refusSalle(p, "/" + pc.label());
             return;

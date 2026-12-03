@@ -437,4 +437,66 @@ class MeneurTest {
         maudit.arreter(PartieLG.Vainqueur.MAUDIT, now);
         assertTrue(maudit.resultat().gagnants().isEmpty());
     }
+    // ── contre-vérification sceptique de la 2.6.0 ──
+
+    @Test
+    void lesRolesNeSontComptesQuALaFin() {
+        // pendant la partie, rien à compter : /stat montrerait sinon « mj.loupgarou.role.loup-garou » monter en direct
+        Meneur m = meneur(Mode.NORMAL, 7, 5);
+        m.demarrer(now);
+        assertTrue(m.rolesACompter().isEmpty(), "avant la distribution");
+        now += Meneur.DISTRIBUTION_MS + 1;
+        m.tick(now);
+        assertTrue(m.etape().nuit(), m.etape().name());
+        assertTrue(m.rolesACompter().isEmpty(), "pendant la nuit, aucun rôle compté");
+        jouer(m, (mm, votant) -> premier(mm, h -> h.estLoup()), (mm, h) -> true);
+        Map<UUID, Role> roles = m.rolesACompter();
+        assertEquals(7, roles.size(), "à la fin, le rôle de chacun");
+        for (Habitant h : m.partie().habitants()) {
+            assertEquals(h.role(), roles.get(h.id()));
+        }
+        // une partie qui n'a pas pu commencer (trop peu de joueurs) ne compte pas
+        Meneur court = new Meneur(reglages(Mode.NORMAL), journal, id -> true, 1, joueurs(3));
+        court.demarrer(now);
+        assertEquals(Meneur.Etape.FIN, court.etape());
+        assertTrue(court.rolesACompter().isEmpty());
+    }
+
+    @Test
+    void leTourChangeAChaqueEtape() {
+        // un menu dessiné à une étape ne doit pas agir à la suivante (le clic part au tick suivant)
+        Meneur m = meneur(Mode.NORMAL, 6, 8);
+        m.demarrer(now);
+        int t0 = m.tour();
+        now += Meneur.DISTRIBUTION_MS + 1;
+        m.tick(now);
+        assertTrue(m.tour() > t0);
+        Set<Integer> vus = new HashSet<>();
+        Meneur.Etape avant = m.etape();
+        vus.add(m.tour());
+        for (int i = 0; i < 400 && !m.termine(); i++) {
+            now += 500;
+            int t = m.tour();
+            m.tick(now);
+            if (m.etape() != avant) {
+                assertTrue(m.tour() > t, avant + " → " + m.etape());
+                assertTrue(vus.add(m.tour()));
+                avant = m.etape();
+            }
+        }
+        assertTrue(MenuLoupGarou.perime(3, Meneur.Action.DEBAT, 0, 4, Meneur.Action.VOTE, 10_000),
+                "« Prêt » cliqué pendant le débat, arrivé au vote : ignoré (pas de vote blanc)");
+        assertTrue(MenuLoupGarou.perime(3, Meneur.Action.DEBAT, 0, 3, Meneur.Action.AUCUNE, 10_000));
+        assertTrue(MenuLoupGarou.perime(4, Meneur.Action.VOTE, 9_900, 4, Meneur.Action.VOTE, 10_000),
+                "juste après le redessin du menu ouvert : ignoré");
+        assertFalse(MenuLoupGarou.perime(4, Meneur.Action.VOTE, 9_000, 4, Meneur.Action.VOTE, 10_000));
+    }
+
+    @Test
+    void leJournalDuServeurAttendLaFinPourLaMeuteEtLesMorts() {
+        assertTrue(PartieLoupGarou.journalTout("lg:7/village", "lg:7/"));
+        assertFalse(PartieLoupGarou.journalTout("lg:7/meute", "lg:7/"));
+        assertFalse(PartieLoupGarou.journalTout("lg:7/morts", "lg:7/"));
+        assertFalse(PartieLoupGarou.journalTout("lg:8/village", "lg:7/"), "le village d'une autre partie");
+    }
 }

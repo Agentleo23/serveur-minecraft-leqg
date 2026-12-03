@@ -2107,6 +2107,10 @@ guidés par leur ligne d'action. Avant chaque partie, le banc règle `minijeux.y
 | R2 (6 bots, `mode: simple`) | le village se trompe : « Les loups gagnent ! » ; un mort est spectateur, son chat ne va qu'aux morts, il lit le village ; pas de Maire en Simple ; survie identique |
 | R3 (6 bots, `mode: normal`) | un joueur se déconnecte en pleine partie (il revient en survie avec ses affaires), un autre rentre par `/survie` ; la partie continue sans eux jusqu'au bout ; survie identique pour tous |
 | R4 (7 bots, faux clients Simple Voice Chat) | la nuit, un loup n'est entendu que de l'autre loup, un dormeur de personne ; le jour, tout le monde s'entend ; un mort n'est entendu que des morts ; arrêt par l'admin (`leqg minijeux arreter tout`), retour au salon |
+| R5 (6 bots + un op resté en survie ; contre-vérification sceptique) | `/msg @a` de l'op refusé tant qu'une partie tourne ; aucun `mj.loupgarou.role.*` dans les stats pendant la partie (70 s après la distribution, compteurs écrits) ; `save-all` puis `kill -9` en pleine nuit (dormeurs aveuglés, fichier du joueur = l'arène) : au redémarrage, tous en survie, survie identique (hors `XpSeed`/`LEAVE_GAME`), pas aveuglés, pas de livre, arène supprimée, aucun rôle compté, `leqg diag` sans orphelin ni erreur |
+
+R1 vérifie aussi que le chat de la meute n'entre dans `logs/latest.log` qu'à la fin de la partie. `LGR_JAR` (le jar à
+relancer après le kill -9 de R5) ; `LEQG_VOICE_PORT` pour `start-test-server.sh` (port UDP du vocal, sinon port + 1000).
 
 Pièges du banc : le point 401 du monde du banc était dans l'océan (les bots se noyaient) : les bots attendent sur la
 terre ferme vers (301, 321), tronçons forcés ; en paisible, la saturation remonte toute seule : le banc la remplit
@@ -2132,3 +2136,29 @@ Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs `--prod`, plugin 2.6.0,
 | `minijeux-banc.js tout` (B1-B12) | 137/137 |
 | `lg1-preparation.js` (Loup-Garou en temps réel, rien cassé) | 55/55 |
 | Guide § 14 « Passer de la 2.5.3 à la 2.6.0 » rejoué (2.5.3 du pack publié `cd2dd72` neuf → `LEQG.jar` écrasé et `leqg-pack.txt` remplacés serveur allumé → `leqg diag` → `leqg redemarrer 1m mise à jour` → relance) | « Nouvelle version de LEQG posée (2.6.0) », arrêt « Minestrator le relance tout seul », `minijeux.yml mis à jour…` (copie dans `anciens/`), « 5 jeux (spleef, bedwars, buildbattle, loupgarou, essai) », `Tout est en ordre ✔` (après la minute de démarrage : ⚠ TPS tant que la machine était chargée) |
+
+### Contre-vérification sceptique de la 2.6.0 (03/12/2026)
+
+Relecture du code (`Meneur`, `PartieLoupGarou`, `MenuLoupGarou`, `SallesJeu`, chat et vocal) et attaques des cas
+limites. Réparé, chacun avec son test :
+
+| Problème trouvé | Réparation | Test |
+|---|---|---|
+| Les rôles (`mj.loupgarou.role.<rôle>`) étaient comptés **dès la distribution** : `/stat @ami` (ou `stats-tous`) montrait le compteur `role.loup-garou` monter en pleine partie | comptés à la fin seulement (`Meneur.rolesACompter`, en même temps que parties et victoires) ; partie arrêtée ou plantée : rien | `MeneurTest.lesRolesNeSontComptesQuALaFin`, R5, R1 |
+| Le chat de la **meute et des morts** entrait tout de suite dans le journal du serveur (l'admin qui joue le voyait dans la console) | gardé et écrit à la fin de la partie, comme le Loup-Garou en temps réel ; le village reste écrit tout de suite | `MeneurTest.leJournalDuServeurAttendLaFinPourLaMeuteEtLesMorts`, R1 |
+| Les **groupes du vocal** restaient ouverts dans un salon : un ami en survie, dans le même groupe, pouvait parler à l'oreille d'un dormeur ou d'un vivant | un salon ferme les groupes (`gameLocked`), avec le message habituel | `VoiceRouterTest.unSalonDeMiniJeuFermeLesGroupesDuVocal` |
+| `/msg @a …` (sélecteur, ops) passait vers les joueurs de la partie | refusé dès qu'un joueur en ligne est dans un salon | R5 |
+| Un clic part au tick suivant : « Prêt » cliqué à la fin du débat pouvait devenir un **vote blanc** (même case), un clic sur un menu redessiné visait l'ancien | clic ignoré si l'étape (`Meneur.tour`) ou l'action a changé, ou dans les 300 ms qui suivent un redessin du menu ouvert | `MeneurTest.leTourChangeAChaqueEtape` |
+| Le Chasseur qui était aussi Maire : après son tir, le menu se fermait alors que la désignation du successeur l'attendait | le menu reste ouvert tant qu'une décision attend | (relu ; le meneur est couvert par `MeneurTest`) |
+
+Résultats (Paper 26.3 build 264, serveurs `--prod` sur les ports 28300-28360, deux serveurs en même temps) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 806/806 |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 |
+| `lg-rond-banc.js tout` | **201/201** : R1 77, R2 35, R3 33, R4 10, R5 46 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `lg1-preparation.js` | 55/55 |
+
+Pas rejoué : le vrai client (aucun affichage n'a changé), le guide § 14 (aucun fichier de réglages n'a changé).

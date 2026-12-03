@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: start-test-server.sh <dir> <game-port> <rcon-port> <path/to/LEQG.jar> [options]
 # Starts a throwaway Paper 26.3 test server (offline mode, RCON password "test") in the background.
-# The voice chat UDP port is game-port+1000. Logs: <dir>/server.log (the previous run's log: <dir>/server.log.prev).
+# The voice chat UDP port is game-port+1000 (or $LEQG_VOICE_PORT). Logs: <dir>/server.log (the previous run's log: <dir>/server.log.prev).
 # Prints "READY port=… rcon=… pid=…" once THIS run has logged "Done (" and its RCON answers (exit 0); otherwise
 # "SERVER DIED" or "TIMEOUT waiting for server" with the end of the log (exit 1).
 # Options:
@@ -54,7 +54,8 @@ else
 sed -i "s/^view-distance=.*/view-distance=$VIEW/; s/^simulation-distance=.*/simulation-distance=$SIM/" "$DIR/server.properties"
 fi
 VC="$DIR/plugins/voicechat/voicechat-server.properties"
-if [ -f "$VC" ]; then sed -i "s/^port=.*/port=$((PORT+1000))/" "$VC"; else echo "port=$((PORT+1000))" > "$VC"; fi
+VPORT=${LEQG_VOICE_PORT:-$((PORT+1000))}
+if [ -f "$VC" ]; then sed -i "s/^port=.*/port=$VPORT/" "$VC"; else echo "port=$VPORT" > "$VC"; fi
 if [ -f "$DIR/server.pid" ] && kill -0 "$(cat "$DIR/server.pid")" 2>/dev/null; then echo "already running (pid $(cat "$DIR/server.pid"))"; exit 0; fi
 cd "$DIR"
 XMX="${LEQG_TEST_XMX:-2G}"

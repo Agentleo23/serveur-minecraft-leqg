@@ -926,8 +926,11 @@ survie, `Presence` et règle d'or) : il ne touche jamais à la survie, ni au Lou
   morts les entendent (« ☠ [Morts] »). `/msg` et les autres messages privés sont refusés depuis la partie et vers
   elle. À la fin, tout le monde se reparle. Le vocal suit le même routage (`VoiceRouter.salleRoute` : paquet annulé,
   relayé tel quel aux membres du salon). L'écoute admin (annoncée comme toujours) entend et lit les salons, sauf un
-  admin qui joue. Le chat des salons reste dans le journal du serveur, comme tout le chat écrit ; **le vocal n'est
-  jamais enregistré**.
+  admin qui joue. Le chat des salons reste dans le journal du serveur, comme tout le chat écrit, mais celui de la meute
+  et des morts n'y entre qu'à la fin de la partie (comme le Loup-Garou en temps réel) ; **le vocal n'est jamais
+  enregistré**. Un joueur dans un salon a les groupes du vocal fermés (`PlayerVoiceState.gameLocked`), comme dans le
+  jeu en temps réel. Un clic venu d'un menu dessiné à une autre étape (ou juste avant un redessin) est ignoré
+  (`Meneur.tour`, `MenuLoupGarou.perime`).
 
 ### 17.2 Le déroulement (`Meneur`, logique pure testée)
 
@@ -966,7 +969,8 @@ filet de sécurité.
 | `social/SallesJeu` | les salons des mini-jeux (chat et vocal), lus par `ChatListener` et `VoiceModule` |
 
 Réglages : `minijeux.yml`, section `jeux.loupgarou` (voir `ADMIN.md`). Stats : `mj.loupgarou.parties|victoires|
-elimine|abandons` et `mj.loupgarou.role.<rôle>`, à part des `lg.*` de la survie. Bancs : JUnit (`MeneurTest`,
-`CarteEtCompositionsTest`, `VoiceRouterTest`, réglages) et `tools/dev/bot/lg-rond-banc.js` (R1 à R4, voir
+elimine|abandons` et `mj.loupgarou.role.<rôle>` (à la fin seulement, `Meneur.rolesACompter` : un compteur qui
+bouge pendant la partie trahirait un rôle dans `/stat`), à part des `lg.*` de la survie. Bancs : JUnit (`MeneurTest`,
+`CarteEtCompositionsTest`, `VoiceRouterTest`, réglages) et `tools/dev/bot/lg-rond-banc.js` (R1 à R5, voir
 `TESTING.md`).
 

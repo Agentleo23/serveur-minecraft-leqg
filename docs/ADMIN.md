@@ -1006,13 +1006,16 @@ touche jamais au monde de survie, et les deux ne partagent que les rôles et leu
 - **Chat et vocal** : salles de la partie (Simple Voice Chat). Le jour, toute la table ; la nuit, les loups entre eux,
   les dormeurs ne parlent ni n'entendent ; les morts entendent tout et ne sont entendus que des morts. Les messages
   privés (`/msg`, `/tell`, `/r`…) sont refusés pendant la partie, vers ou depuis un joueur de la partie. Le chat de la
-  partie va dans le journal du serveur comme tout le chat ; **ton mode écoute** (`/ecoute`) entend aussi la partie,
+  partie va dans le journal du serveur comme tout le chat (celui des loups et des morts seulement **à la fin** de la
+  partie : il trahirait les loups si tu jetais un œil à la console en jouant) ; les groupes du vocal sont fermés
+  pendant la partie ; **ton mode écoute** (`/ecoute`) entend aussi la partie,
   mais un admin assis à la table entend seulement ce que son rôle lui permet (pas de triche).
 - **Partir** (`/qg quitter`, `/survie`, déconnexion) : c'est un abandon, le joueur meurt dans le jeu (rôle révélé),
   la partie continue (et se termine tout de suite si un camp a gagné).
 - **Le journal** suit la partie : « distribution… », chaque mort et son rôle, la fin (« le village gagne », « les loups
   gagnent », « les amoureux gagnent »). Les stats vont dans `mj.loupgarou.*` (parties, victoires) et
-  `mj.loupgarou.role.<rôle>` (rôles tirés) : jamais dans les stats de survie.
+  `mj.loupgarou.role.<rôle>` (rôles tirés, comptés **à la fin** seulement : une partie arrêtée ou plantée ne compte
+  pas) : jamais dans les stats de survie.
 
 **Essayer** : il faut au moins 4 joueurs (`joueurs-min: 4`). Pour une partie plus courte, baisse les temps
 (`debat-secondes: 30`…), puis `leqg reload`.

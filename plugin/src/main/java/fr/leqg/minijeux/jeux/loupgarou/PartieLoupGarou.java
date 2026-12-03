@@ -77,6 +77,9 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
     private @Nullable Meneur.Etape derniere;
     private long dernierAffichage;
     private boolean fini;
+    private boolean rolesComptes;
+    /** Le chat écrit de la meute et des morts : dans le journal du serveur, mais seulement à la fin (il trahirait les loups). */
+    private final List<String> journalSecret = new ArrayList<>();
 
     PartieLoupGarou(Partie partie, ReglagesLoupGarou reglages) {
         super(partie);
@@ -165,6 +168,7 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
         if (m == null || !m.termine()) {
             return null;
         }
+        compterRoles(m); // en même temps que les parties et les victoires du cadre
         return m.resultat();
     }
 
@@ -173,6 +177,7 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
         Meneur m = meneur;
         if (m != null) {
             m.arreter(PartieLG.Vainqueur.MAUDIT, System.currentTimeMillis());
+            compterRoles(m);
         }
         return Classement.Resultat.sansGagnant("Temps écoulé : le village est maudit");
     }
@@ -265,6 +270,11 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
     @Override
     public void finir() {
         fini = true;
+        Meneur m = meneur;
+        if (m != null) {
+            compterRoles(m);
+        }
+        viderJournal();
         for (Participant part : partie.participants()) {
             Player p = Bukkit.getPlayer(part.id());
             if (p != null) {
@@ -287,6 +297,7 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
     @Override
     public void nettoyer() {
         fini = true;
+        viderJournal();
         retirerSalles();
         for (UUID id : new ArrayList<>(barreVue)) {
             Player pl = Bukkit.getPlayer(id);
@@ -332,9 +343,6 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
         Meneur.Etape e = m.etape();
         boolean change = e != derniere;
         derniere = e;
-        if (change && e == Meneur.Etape.DISTRIBUTION) {
-            compterRoles(m);
-        }
         LeqgPlugin l = leqg();
         SallesJeu salles = l == null ? null : l.sallesJeu();
         String monde = partie.world().getName();
@@ -388,13 +396,18 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
         }
     }
 
-    /** Les rôles joués (stats des mini-jeux, à part de la survie : {@code mj.loupgarou.role.<rôle>}). */
+    /**
+     * Les rôles joués (stats des mini-jeux, à part de la survie : {@code mj.loupgarou.role.<rôle>}), une seule fois et
+     * seulement à la fin de la partie : pendant, un compteur qui bouge dans {@code /stat} trahirait un loup.
+     */
     private void compterRoles(Meneur m) {
+        if (rolesComptes) {
+            return;
+        }
+        rolesComptes = true;
         try {
-            for (Habitant h : m.partie().habitants()) {
-                if (h.role() != null) {
-                    fr.leqg.core.stats.Compteurs.ajouter(h.id(), "mj." + LoupGarouTranquille.ID + ".role." + h.role().cle(), 1);
-                }
+            for (Map.Entry<UUID, Role> e : m.rolesACompter().entrySet()) {
+                fr.leqg.core.stats.Compteurs.ajouter(e.getKey(), "mj." + LoupGarouTranquille.ID + ".role." + e.getValue().cle(), 1);
             }
         } catch (Throwable t) {
             partie.cadre().plugin().getLogger().log(java.util.logging.Level.FINE, "Loup-Garou : stats des rôles", t);
@@ -628,9 +641,30 @@ public final class PartieLoupGarou extends Jeu implements Meneur.Sortie {
                 a.sendMessage(Msg.mm("<dark_aqua>👂 [Écoute]</dark_aqua> <gray>(Loup-Garou)</gray> ").append(ligne));
             }
         }
-        // comme tout le chat écrit : dans le journal du serveur
-        partie.cadre().plugin().getLogger().info("[Loup-Garou " + partie.id() + "] " + Msg.plain(Msg.mm(s.etiquette()))
-                + " " + p.getName() + " : " + t);
+        // comme tout le chat écrit : dans le journal du serveur ; la meute et les morts seulement à la fin
+        String journal = "[Loup-Garou " + partie.id() + "] " + Msg.plain(Msg.mm(s.etiquette())) + " " + p.getName() + " : " + t;
+        if (journalTout(s.nom(), prefixeSalle)) {
+            partie.cadre().plugin().getLogger().info(journal);
+        } else {
+            journalSecret.add(journal);
+        }
+    }
+
+    /** Le chat de ce salon va-t-il tout de suite dans le journal du serveur ? Oui pour le village ; la meute et les morts, à la fin. */
+    static boolean journalTout(String salle, String prefixe) {
+        return salle.equals(prefixe + "village");
+    }
+
+    private void viderJournal() {
+        if (journalSecret.isEmpty()) {
+            return;
+        }
+        partie.cadre().plugin().getLogger().info("[Loup-Garou " + partie.id() + "] Le chat de la meute et des morts,"
+                + " gardé jusqu'à la fin :");
+        for (String l : journalSecret) {
+            partie.cadre().plugin().getLogger().info(l);
+        }
+        journalSecret.clear();
     }
 
     // ════════════════════════════════════════════════════════════

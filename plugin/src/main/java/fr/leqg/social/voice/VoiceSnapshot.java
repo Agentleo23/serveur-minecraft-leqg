@@ -59,6 +59,7 @@ public record VoiceSnapshot(long createdAtMillis, Map<UUID, PlayerVoiceState> pl
      * @param transmitFrequency fréquence sur laquelle il ÉMET (radio allumée tenue en main), 0 sinon
      * @param listening         fréquences qu'il ÉCOUTE (radios allumées n'importe où dans l'inventaire)
      * @param gameLocked        il joue au Loup-Garou : groupes du vocal et écoute admin fermés, talkie normal ignoré
+     *                          (vrai aussi dans un salon de mini-jeu)
      * @param ghost             mort dans le jeu : sa voix ne va qu'aux autres morts (§ 7.3)
      * @param free              parti du jeu ({@code /lg quitter}) : comme un mort pour la partie, mais ceux qui ne
      *                          jouent pas l'entendent en proximité, normalement
@@ -82,7 +83,9 @@ public record VoiceSnapshot(long createdAtMillis, Map<UUID, PlayerVoiceState> pl
                 transmitFrequency = 0;
             }
             ghost = ghost || free;
-            gameLocked = gameLocked || ghost;
+            // un salon de mini-jeu (Loup-Garou en rond) ferme aussi les groupes du vocal : sinon un groupe ferait
+            // entendre un dormeur, ou ferait parler un joueur resté en survie à l'oreille d'un vivant de la partie
+            gameLocked = gameLocked || ghost || salle != null;
         }
 
         /** Participant (vivant ou mort) du jeu, sans « parti ». */

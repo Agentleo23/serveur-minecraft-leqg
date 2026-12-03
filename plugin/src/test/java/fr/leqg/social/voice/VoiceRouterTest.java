@@ -449,4 +449,13 @@ class VoiceRouterTest {
         assertTrue(r.cancel());
         assertTrue(r.ghostReceivers().isEmpty());
     }
+
+    @Test
+    void unSalonDeMiniJeuFermeLesGroupesDuVocal() {
+        // contre-vérification 2.6.0 : sans cela, un groupe du vocal ferait parler un ami resté en survie à l'oreille
+        // d'un dormeur, ou d'un vivant de la partie
+        assertTrue(salle(alice, OVERWORLD, 0, "lg:1/dort/a").gameLocked());
+        assertTrue(salle(alice, OVERWORLD, 0, "lg:1/village").gameLocked());
+        assertFalse(salle(alice, OVERWORLD, 0, null).gameLocked());
+    }
 }

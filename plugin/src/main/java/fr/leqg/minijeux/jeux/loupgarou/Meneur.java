@@ -131,6 +131,8 @@ public final class Meneur {
     private final List<UUID> ordre;
 
     private Etape etape = Etape.CHOIX_DU_MODE;
+    /** Numéro de l'étape en cours (augmente à chaque étape) : un menu dessiné à une autre étape est périmé. */
+    private int tour;
     private long debut;
     private long fin;
     private boolean commence;
@@ -215,6 +217,30 @@ public final class Meneur {
 
     public boolean termine() {
         return termine;
+    }
+
+    /** Numéro de l'étape en cours : il change à chaque étape (un clic venu d'un menu d'une autre étape est ignoré). */
+    public int tour() {
+        return tour;
+    }
+
+    /**
+     * Les rôles à compter dans les stats ({@code mj.loupgarou.role.<rôle>}) : seulement une fois la partie finie pour de
+     * bon. Jamais pendant (un chiffre qui bouge dans {@code /stat} trahirait un rôle) ; une partie arrêtée ou qui n'a
+     * pas pu commencer ne compte pas.
+     */
+    public Map<UUID, Role> rolesACompter() {
+        PartieLG.Vainqueur v = p.vainqueur();
+        if (etape != Etape.FIN || v == null || v == PartieLG.Vainqueur.ARRET) {
+            return Map.of();
+        }
+        Map<UUID, Role> out = new LinkedHashMap<>();
+        for (Habitant h : p.habitants()) {
+            if (h.role() != null) {
+                out.put(h.id(), h.role());
+            }
+        }
+        return out;
     }
 
     public @Nullable Habitant habitant(UUID id) {
@@ -502,6 +528,7 @@ public final class Meneur {
 
     private void entrer(Etape e, long now, long duree) {
         etape = e;
+        tour++;
         debut = now;
         fin = now + Math.max(0, duree);
         agi = false;

@@ -211,6 +211,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique de la 2.6.0** (même branche
+  `leqg35/lg-tranquille`, rien de publié ni poussé). Réparé : rôles comptés dès la distribution (visibles dans `/stat`
+  en pleine partie) → comptés à la fin ; chat de la meute et des morts écrit tout de suite dans la console → à la fin ;
+  groupes du vocal ouverts dans un salon → fermés ; `/msg @a` d'un op passait → refusé ; clic de menu arrivé après un
+  changement d'étape (« Prêt » devenu vote blanc) → ignoré ; menu du Chasseur-Maire fermé avant le successeur → reste
+  ouvert. Bancs : JUnit 806, `lg-rond-banc.js tout` 201/201 (nouveau R5 : sélecteur, stats, kill -9 la nuit),
+  B1-B12 137/137, LG1 55/55. **Reste** : publier avec l'accord du propriétaire.
 - **03/12/2026** (nuit, plus tard) — **2.6.0 (plugin, branche locale `leqg35/lg-tranquille`, /home/user/wt-lgt, rien de
   publié ni poussé)** : le **Loup-Garou « tranquille »** aux mini-jeux (jeu `loupgarou`, `fr.leqg.minijeux.jeux.loupgarou`,
   conception `docs/dev/LOUP-GAROU.md` § 17) : en rond autour d'un feu de camp dans un village du QG, meneur automatique

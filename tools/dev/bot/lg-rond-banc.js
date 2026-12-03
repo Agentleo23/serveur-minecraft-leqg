@@ -14,6 +14,11 @@
 //   R4 7 bots, vocal (faux clients Simple Voice Chat) : la nuit, un loup est entendu de l'autre loup et de personne
 //      d'autre, celui qui dort n'est entendu de personne ; le jour, tout le monde s'entend ; un mort n'est entendu que
 //      des morts ; arrêt par l'admin, retour au salon
+//   R5 (contre-vérification sceptique) 6 bots + un op resté en survie : /msg @a de l'op refusé (sélecteur), aucun rôle
+//      dans les stats pendant la partie (même après l'écriture des compteurs), kill -9 en pleine nuit : tout le monde
+//      revient en survie avec ses affaires, pas aveuglé, arène supprimée, et toujours aucun rôle compté
+//   (R1 vérifie aussi que le chat de la meute n'entre dans logs/latest.log qu'à la fin de la partie)
+// Variable LGR_JAR : le LEQG.jar à relancer après le kill -9 de R5.
 // Usage : node lg-rond-banc.js <port> <rcon> <dossier-serveur> <dossier-de-travail (tone.opus)> <R1 R2 … | tout>
 // Le serveur doit tourner (--prod) avec MiniJeuxTest.jar dans plugins/ (tools/dev/bot/minijeux-test/build.sh).
 const fs = require('fs');
@@ -53,14 +58,15 @@ const etat = (n, tag) => {
   return o;
 };
 const TICKING = ['PLAY_ONE_MINUTE', 'TOTAL_WORLD_TIME', 'TIME_SINCE_REST', 'TIME_SINCE_DEATH'];
-function etatDiff (a, b, { margin = 400, pos: tol = 0.001 } = {}) {
+function etatDiff (a, b, { margin = 400, pos: tol = 0.001, ignore = [] } = {}) {
   const out = [];
   const r = rcon(`mjtest comparer ${b.__joueur} ${a.__tag} ${b.__tag}`);
   if (!/objets identiques/.test(r)) out.push(r.trim().split('\n').pop());
   for (const k of Object.keys(a)) {
-    if (k === 'inventaire' || k === 'ender' || k.startsWith('__')) continue;
+    if (k === 'inventaire' || k === 'ender' || k.startsWith('__') || ignore.includes(k)) continue;
     if (k === 'statistiques') {
       for (const s of Object.keys(a.statistiques)) {
+        if (ignore.includes(s)) continue;
         const x = a.statistiques[s]; const y = b.statistiques[s];
         if (TICKING.includes(s)) { if (!(y >= x && y - x <= margin)) out.push(`${s} ${x} → ${y}`); } else if (x !== y) out.push(`${s} ${x} → ${y}`);
       }
@@ -76,6 +82,21 @@ const block = (world, x, y, z, id) => /Test passed/.test(rcon(`execute in ${worl
 const arenaDirs = () => { const d = path.join(DIR, 'world/dimensions/leqg'); return fs.existsSync(d) ? fs.readdirSync(d).filter((x) => x.startsWith('partie_loupgarou')) : []; };
 const uuidOf = (name) => { const m = rcon(`data get entity ${name} UUID`).match(/\[I; (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/); if (!m) return null; const h = (n) => (Number(n) >>> 0).toString(16).padStart(8, '0'); const s = h(m[1]) + h(m[2]) + h(m[3]) + h(m[4]); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; };
 const SOL = 100;
+const journal = () => { try { return fs.readFileSync(path.join(DIR, 'logs/latest.log'), 'utf8'); } catch (e) { return ''; } };
+function kill9 () {
+  const pid = fs.readFileSync(path.join(DIR, 'server.pid'), 'utf8').trim();
+  const kids = spawnSync('pgrep', ['-P', pid], { encoding: 'utf8' }).stdout.trim().split(/\s+/).filter(Boolean);
+  for (const k of kids) spawnSync('kill', ['-9', k]);
+  spawnSync('kill', ['-9', pid]);
+  for (let i = 0; i < 100; i++) {
+    if (![pid, ...kids].some((x) => spawnSync('kill', ['-0', x]).status === 0)) return;
+    spawnSync('sleep', ['0.2']);
+  }
+}
+function demarrer () {
+  const r = spawnSync(path.join(TOOLS, 'start-test-server.sh'), [DIR, PORT, RCONP, process.env.LGR_JAR, '--prod'], { encoding: 'utf8', env: process.env });
+  if (!/READY/.test(r.stdout)) { console.log(r.stdout, r.stderr); throw new Error('serveur non redémarré'); }
+}
 
 // ── connexion, survie, départ ──
 
@@ -116,10 +137,10 @@ async function preparer (names) {
   for (const n of names) avant[n] = { etat: etat(n, `${n}-avant`), nbt: nbt(n, `${n}-avant`) };
   return { bots, avant };
 }
-function comparerSurvie (n, avant, label, marge = 2400, margeNbt = 1200) {
-  const d1 = etatDiff(avant.etat, etat(n, `${n}-${label}`), { margin: marge });
+function comparerSurvie (n, avant, label, marge = 2400, margeNbt = 1200, ign = { etat: [], nbt: [] }) {
+  const d1 = etatDiff(avant.etat, etat(n, `${n}-${label}`), { margin: marge, ignore: ign.etat });
   check(d1.length === 0, `${label} ${n} : relevé de survie identique`, d1.join(' | '));
-  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`), [], margeNbt);
+  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`), ign.nbt, margeNbt);
   check(d2.length === 0, `${label} ${n} : copie NBT de survie identique`, d2.join(' | '));
   check(!has(n, 'minecraft:book'), `${label} ${n} : pas de livre du jeu en survie`);
   check(!aveugle(n), `${label} ${n} : pas aveuglé en survie`);
@@ -322,6 +343,7 @@ S.R1 = async () => {
   check(said(loups[0], /\[Meute\].*on mange qui ce soir/, k0[loup]), 'R1 le loup lit son message de meute');
   check(bots.filter((b) => b !== loups[0]).every((b) => !said(b, /on mange qui ce soir/, k0[b.username])), 'R1 personne d\'autre ne lit la meute');
   check(bots.every((b) => !said(b, /je fais semblant de dormir/, k0[b.username])), 'R1 celui qui dort ne peut pas écrire');
+  check(!/on mange qui ce soir/.test(journal()), 'R1 le chat de la meute n\'est pas dans le journal du serveur pendant la partie');
   const k1 = dormeur.inbox.length;
   dormeur.chat(`/msg ${loup} je sais que c'est toi`);
   await sleep(1200);
@@ -342,6 +364,7 @@ S.R1 = async () => {
   ctx.stop = true;
   check(fini && said(bots[0], /Le village gagne/), 'R1 « Le village gagne ! »', bots[0].inbox.filter((m) => /gagne|maudit/.test(m)).join(' | '));
   check(said(bots[0], /Les rôles/) && said(bots[0], new RegExp(`${loup}.*Loup-Garou`)), 'R1 les rôles de tous sont révélés à la fin');
+  check(await waitFor(() => /\[Meute\].*on mange qui ce soir/.test(journal()), 40000, 500), 'R1 à la fin, le chat de la meute entre dans le journal du serveur');
   check(await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 40000, 800), 'R1 tout le monde revient au salon');
   check(names.every((n) => !aveugle(n)), 'R1 plus personne n\'est aveuglé au salon');
   check(await waitFor(() => arenaDirs().length === 0, 20000, 800), 'R1 arène supprimée', arenaDirs().join(','));
@@ -496,6 +519,63 @@ S.R4 = async () => {
   for (const k of names) svc[k].close();
   for (const b of bots) await retour(b);
   for (const b of bots) await quit(b);
+};
+
+S.R5 = async () => {
+  reglerMode('normal');
+  const names = ['Sc1', 'Sc2', 'Sc3', 'Sc4', 'Sc5', 'Sc6'];
+  const { bots, avant } = await preparer(names);
+  const espion = await join('Espion');
+  await settle('Espion');
+  rcon('op Espion');
+  for (const b of bots) check(await depart(b), `R5 ${b.username} aux mini-jeux`);
+  await lancer(bots, 5151);
+  // le village vote blanc : la partie dure (les loups mangent un joueur par nuit)
+  const ctx = pilote(bots, 6, strategie(bots, { victime: (pas) => pas[0], cible: () => null }));
+  check(await waitFor(() => bots.every((b) => role(b)), 60000, 500), 'R5 rôles distribués');
+  const t0 = Date.now();
+  // un op resté en survie : /msg avec un sélecteur
+  const ke = espion.inbox.length;
+  const kb = Object.fromEntries(bots.map((b) => [b.username, b.inbox.length]));
+  espion.chat('/msg @a coucou du selecteur');
+  await sleep(1500);
+  check(said(espion, /Pas de \/msg pendant une partie de Loup-Garou/, ke), 'R5 /msg @a refusé tant qu\'une partie tourne', espion.inbox.slice(ke).join(' | '));
+  check(bots.every((b) => !said(b, /coucou du selecteur/, kb[b.username])), 'R5 personne à la table ne reçoit le /msg @a');
+  // les compteurs sont écrits chaque minute : 70 s après la distribution, toujours aucun rôle
+  await waitFor(() => Date.now() - t0 > 70000, 80000, 1000);
+  check(!fin(bots), 'R5 la partie tourne toujours');
+  const avecRole = names.filter((n) => /mj\.loupgarou\.role\./.test(stats(n)));
+  check(avecRole.length === 0, 'R5 aucun rôle dans les stats pendant la partie', avecRole.join(','));
+  // kill -9 en pleine nuit, un dormeur aveuglé
+  const loupB = bots.find(estLoup);
+  check(await waitFor(() => !ctx.vivants.has(loupB.username) || categorie(loupB) === 'LOUPS' || names.some((n) => aveugle(n)), 150000, 300), 'R5 la nuit tombe');
+  const aveugles = names.filter((n) => aveugle(n));
+  check(aveugles.length > 0, 'R5 quelqu\'un dort (aveuglé) au moment du kill -9', aveugles.join(','));
+  ctx.stop = true;
+  // le pire cas : le fichier du joueur sur le disque est celui de l'arène (livre, aveuglement), pas sa survie
+  rcon('save-all flush');
+  await sleep(3000);
+  kill9();
+  for (const b of [...bots, espion]) { try { b.end(); } catch (e) { /* déjà coupé */ } }
+  await sleep(2000);
+  demarrer();
+  await sleep(3000);
+  rcon('gamerule advance_time false', 'time set 1000', 'difficulty peaceful');
+  const revenus = [];
+  for (const n of names) revenus.push(await join(n));
+  await sleep(3000);
+  for (const n of names) check(dim(n) === 'minecraft:overworld', `R5 ${n} après le kill -9 : en survie`, dim(n));
+  // un joueur tout neuf a XpSeed = 0 en mémoire jusqu'à la relecture de son fichier (TESTING.md, pièges du banc) ; après
+  // un kill -9, la déconnexion n'est pas comptée
+  for (const n of names) comparerSurvie(n, avant[n], 'R5', 4000, 2000, { etat: ['LEAVE_GAME', 'enchantSeed'], nbt: ['XpSeed'] });
+  check(await waitFor(() => arenaDirs().length === 0, 30000, 800), 'R5 arène supprimée après le kill -9', arenaDirs().join(','));
+  rcon('leqg save');
+  await sleep(2000);
+  const apres = names.filter((n) => /mj\.loupgarou\.role\./.test(stats(n)));
+  check(apres.length === 0, 'R5 une partie plantée ne compte aucun rôle', apres.join(','));
+  const diag = rcon('leqg diag');
+  check(!/orphelin|✘/.test(diag), 'R5 leqg diag : aucun coffre orphelin, aucune erreur', diag.split('\n').filter((l) => /⚠|✘/.test(l)).join(' | '));
+  for (const b of revenus) await quit(b);
 };
 
 (async () => {
