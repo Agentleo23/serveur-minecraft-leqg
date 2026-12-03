@@ -4,7 +4,7 @@ package fr.leqg.survie;
  * Direction du regard d'un joueur en français, à partir de son lacet (« yaw ») Minecraft : 0 = sud (+Z),
  * 90 = ouest (−X), 180 ou −180 = nord (−Z), −90 ou 270 = est (+X). Huit directions de 45° (logique pure, testée).
  */
-final class Directions {
+public final class Directions {
 
     /** Dans l'ordre des lacets croissants à partir du sud (0°), par pas de 45°. */
     private static final String[] NAMES = {"Sud", "Sud-ouest", "Ouest", "Nord-ouest", "Nord", "Nord-est", "Est", "Sud-est"};
@@ -23,6 +23,11 @@ final class Directions {
             y += 360.0;
         }
         return (int) Math.floor((y + 22.5) / 45.0) % 8;
+    }
+
+    /** La direction du regard en français (« Nord-est »), pour la fiche des admins (Discord). */
+    public static String regard(float yaw) {
+        return name(index(yaw));
     }
 
     /** « Nord », « Nord-est »… */

@@ -103,6 +103,7 @@ public final class DiscordModule implements Module {
     public void enable() {
         lireReglages();
         l2 = new DiscordL2(plugin, dossier(), reglages.dureeCodeMs());
+        l2.l4(new DiscordL4(plugin, l2, () -> reglages.carteLien()));
         l2.enregistrerCommande();
         plugin.adminCommand().register(new Commande());
         if (reglages.actif()) {
