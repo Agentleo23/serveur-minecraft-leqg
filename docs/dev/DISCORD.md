@@ -1148,6 +1148,9 @@ différents), `survie.distance-max-spawn`, `survie.y-max` (plus grandes), `survi
 `mj.<jeu>.parties|victoires|eliminations|elimine|abandons` (`spleef`, `bedwars`, `buildbattle`, et depuis la 2.6.0
 `loupgarou`, le Loup-Garou en rond des mini-jeux ; jamais `essai`), `mj.loupgarou.role.<role>` (2.6.0 : le rôle reçu à
 chaque partie en rond, compté **à la fin** de la partie seulement ; à part des `lg.*` du Loup-Garou de survie),
+depuis la 2.7.0 `tntrun` aussi, avec `mj.tntrun.manches` (manches gagnées), `mj.tntrun.blocs` (blocs que le joueur a
+fait tomber), `mj.tntrun.doubles-sauts` et `mj.tntrun.plus-longue-manche` (s, plus grande) : comptés **à la fin** d'une
+partie jouée jusqu'au bout (pas pour un entraînement seul ni une partie arrêtée),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
 `lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
 partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1. Depuis la 2.5.3, pour les trophées du

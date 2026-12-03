@@ -597,6 +597,29 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.6.0 à la 2.7.0 (le TNT Run aux mini-jeux)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.7.0) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.7.0 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.tntrun`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (2 à 15 joueurs, 3 manches, carte au vote). Pour faire disparaître
+     l'avertissement : copie la partie `tntrun:` de `plugins/LEQG/modeles/minijeux.yml` dans le tien (sous `jeux:`,
+     juste avant `essai:`, avec les mêmes espaces au début des lignes), enregistre, puis `leqg reload`.
+
+C'est tout. Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, **TNT Run** : des étages de
+sable posés sur de la TNT, chaque bloc où tu passes tombe derrière toi (sans explosion), il faut courir sans s'arrêter ;
+le dernier debout gagne la manche. Deux doubles sauts par manche (la plume). Trois cartes au vote : **le QG**, **la
+Mine** et **les Nuages**. De 2 à 15 joueurs, quelques minutes. Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ;
+pour toi : `ADMIN.md` § 9.
+
 ### Passer de la 2.5.3 à la 2.6.0 (le Loup-Garou « tranquille », en rond, aux mini-jeux)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).

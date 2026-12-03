@@ -1,0 +1,526 @@
+// Banc du TNT Run (2.7.0), sur la fondation des mini-jeux (voir minijeux-banc.js et spleef-banc.js) :
+//   T1 partie complète à quatre bots sur « Le QG » : file, arène, attente immobile, plume (2 doubles sauts) ; le sol
+//      tient au début de la manche ; ensuite, rester immobile ne sauve pas (anti-camping : on traverse les quatre
+//      étages) ; le sable et la TNT dessous disparaissent sans explosion (aucune TNT allumée, aucun dégât) ; double
+//      saut à la plume (clic droit) et en appuyant deux fois sur Espace (vol annulé, bond) ; éliminations ; manche
+//      gagnée par le dernier debout ; manche 2 : étages remis à neuf, tous sur l'étage du haut ; 2 à 0 : partie
+//      gagnée ; bilan ; retour au salon ; revanche proposée ; stats mj.tntrun.* ; en survie : état identique (copie
+//      NBT et relevé), aucune plume, aucune tombe
+//   T2 entraînement seul sur « La Mine » (lancé par l'admin) : carte annoncée, on tombe tout en bas en restant
+//      immobile, « Entraînement terminé. », bilan, salon, état identique
+//   T3 abandons : déconnexion en pleine manche puis reconnexion (survie identique), /survie du suivant : le dernier
+//      gagne par forfait
+//   T4 kill -9 pendant une partie sur « Les Nuages » (après une sauvegarde) : au redémarrage, l'arène restée sur le
+//      disque est supprimée et chacun retrouve sa survie à la connexion
+//   T5 les trois cartes : chacune se crée sans état de bloc inconnu, annonce son nom, le bon sol sous les pieds ; un
+//      joueur du salon regarde (/qg regarder) depuis le point des spectateurs
+//   T6 réglages changés à chaud (sol solide 10 s, une manche de 30 s) : la barre de boss « Le sol tient encore… »,
+//      deux doubles sauts puis plus rien (la plume disparaît) ; au temps, les deux encore debout gagnent ensemble
+// Usage : node tntrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <T1 T2 … | tout>
+// Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
+// (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
+const fs = require('fs');
+const path = require('path');
+const { execFileSync, spawnSync } = require('child_process');
+
+const PORT = process.argv[2] || '25681';
+const RCONP = process.argv[3] || '25781';
+const DIR = process.argv[4];
+const JAR = process.argv[5];
+const WANT = process.argv.slice(6);
+process.env.PORT = PORT;
+process.env.RCON = RCONP;
+const L = require('./bot-lib');
+const { sleep, waitFor } = L;
+const check = (cond, name, detail = '') => L.check(name, !!cond, detail);
+const TOOLS = path.join(__dirname, '..');
+const OUT = path.join(DIR, 'banc-tntrun');
+fs.mkdirSync(OUT, { recursive: true });
+
+/** Le dessus de l'étage du haut avec 4 étages (Plateaux.Y_BAS + 3 × Plateaux.ECART). */
+const HAUT = 124;
+const ETAGES = [100, 108, 116, 124];
+
+const rcon = (...c) => { try { return L.rcon(...c); } catch (e) { return String(e.stdout || e.message); } };
+const COFFRES = path.join(DIR, 'plugins/LEQG/minijeux/coffres');
+const pending = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
+const dim = (n) => { const m = rcon(`data get entity ${n} Dimension`).match(/"([a-z0-9_:]+)"/); return m ? m[1] : null; };
+const mode = (n) => { const m = rcon(`data get entity ${n} playerGameType`).match(/: (\d+)$/m); return m ? Number(m[1]) : -1; };
+const pos = (n) => L.serverPos(n);
+const nbt = (n, tag) => { const f = path.join(OUT, `${tag}.json`); execFileSync('python3', [path.join(TOOLS, 'minijeux-nbt.py'), 'dump', '--port', RCONP, '--dir', DIR, n, f]); return f; };
+const nbtDiff = (a, b, ignore = [], marge = 600) => {
+  const r = spawnSync('python3', [path.join(TOOLS, 'minijeux-nbt.py'), 'diff', a, b, '--ignore-defaut', '--tolerance', '1e-6', '--marge', String(marge), '--ignore', ...ignore], { encoding: 'utf8' });
+  return r.stdout.trim().split('\n').filter((l) => l && !/différence/.test(l));
+};
+const etat = (n, tag) => {
+  rcon(`mjtest etat ${n} ${tag}`);
+  const o = JSON.parse(fs.readFileSync(path.join(DIR, 'plugins/MiniJeuxTest', `${tag}.json`), 'utf8'));
+  o.__tag = tag; o.__joueur = n;
+  return o;
+};
+const TICKING = ['PLAY_ONE_MINUTE', 'TOTAL_WORLD_TIME', 'TIME_SINCE_REST', 'TIME_SINCE_DEATH'];
+function etatDiff (a, b, { margin = 400, pos: tol = 0.001 } = {}) {
+  const out = [];
+  const r = rcon(`mjtest comparer ${b.__joueur} ${a.__tag} ${b.__tag}`);
+  if (!/objets identiques/.test(r)) out.push(r.trim().split('\n').pop());
+  for (const k of Object.keys(a)) {
+    if (k === 'inventaire' || k === 'ender' || k.startsWith('__')) continue;
+    if (k === 'statistiques') {
+      for (const s of Object.keys(a.statistiques)) {
+        const x = a.statistiques[s]; const y = b.statistiques[s];
+        if (TICKING.includes(s)) { if (!(y >= x && y - x <= margin)) out.push(`${s} ${x} → ${y}`); } else if (x !== y) out.push(`${s} ${x} → ${y}`);
+      }
+    } else if (['x', 'y', 'z'].includes(k)) {
+      if (Math.abs(a[k] - b[k]) > tol) out.push(`${k} ${a[k]} → ${b[k]}`);
+    } else if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push(`${k} ${JSON.stringify(a[k]).slice(0, 120)} → ${JSON.stringify(b[k]).slice(0, 120)}`);
+  }
+  return out;
+}
+const hasItem = (n, id) => /Test passed/.test(rcon(`execute if data entity ${n} Inventory[{id:"${id}"}]`));
+const plumes = (n) => { const m = rcon(`data get entity ${n} Inventory[{id:"minecraft:feather"}].count`).match(/: (\d+)$/m); return m ? Number(m[1]) : 0; };
+const said = (bot, re, since = 0) => bot.inbox.slice(since).some((m) => re.test(m));
+const saidSoon = (bot, re, since = 0, ms = 4000) => waitFor(() => said(bot, re, since), ms, 100);
+const logText = () => fs.readFileSync(path.join(DIR, 'server.log'), 'utf8');
+const block = (world, x, y, z, id) => /Test passed/.test(rcon(`execute in ${world} if block ${x} ${y} ${z} ${id}`));
+const plein = (world, x, y, z) => /Test passed/.test(rcon(`execute in ${world} unless block ${x} ${y} ${z} minecraft:air`));
+const arenaDirs = () => { const d = path.join(DIR, 'world/dimensions/leqg'); return fs.existsSync(d) ? fs.readdirSync(d).filter((x) => x.startsWith('partie_')) : []; };
+const mayfly = (n) => /1b/.test(rcon(`data get entity ${n} abilities.mayfly`));
+
+async function join (name) {
+  const bot = L.createBot(name);
+  bot.barres = {};
+  bot.on('bossBarCreated', (b) => { bot.barres[b.entityUUID] = b; });
+  bot.on('bossBarUpdated', (b) => { bot.barres[b.entityUUID] = b; });
+  bot.on('bossBarDeleted', (b) => { delete bot.barres[b.entityUUID]; });
+  await L.waitSpawn(bot, 60000);
+  await sleep(1500);
+  return bot;
+}
+const titresBarres = (bot) => Object.values(bot.barres).map((b) => { try { return b.title.toString(); } catch (e) { return String(b.title); } });
+async function quit (bot) { try { bot.quit(); } catch (e) { /* déjà parti */ } await sleep(1200); }
+const SPOT = {};
+async function settle (name, ms = 1500) {
+  if (SPOT[name] === undefined) SPOT[name] = Object.keys(SPOT).length;
+  const i = SPOT[name];
+  const x = 301.5 + (i % 8) * 2; const z = 301.5 + Math.floor(i / 8) * 2;
+  rcon(`effect clear ${name}`, `gamemode survival ${name}`, `execute in minecraft:overworld run tp ${name} ${x} 121 ${z} 0 0`);
+  await sleep(ms);
+}
+async function depart (bot, wait = 8000) {
+  const t = bot.inbox.length;
+  bot.chat('/minijeux');
+  const ok = await waitFor(() => dim(bot.username) === 'leqg:minijeux', wait, 250);
+  if (!ok) console.log(`   (départ de ${bot.username} raté : ${bot.inbox.slice(t).join(' | ')})`);
+  await sleep(500);
+  return ok;
+}
+async function retour (bot) {
+  bot.chat('/survie');
+  const ok = await waitFor(() => dim(bot.username) === 'minecraft:overworld', 6000, 200);
+  await sleep(800);
+  return ok;
+}
+/** Lance une partie de TNT Run sur cette carte avec les joueurs de la file ; le nom du monde de l'arène. */
+async function lancer (bots, carte, graine = 7) {
+  for (const b of bots) b.chat('/qg rejoindre tntrun');
+  await sleep(1200);
+  rcon(`leqg minijeux lancer tntrun ${graine} ${carte}`);
+  const names = bots.map((b) => b.username);
+  await waitFor(() => names.every((n) => /^leqg:partie_tntrun_/.test(dim(n) || '')), 25000, 400);
+  return dim(names[0]);
+}
+/** Attend le départ d'une manche (la plume dans la barre). */
+async function attendrePlume (names, ms = 25000) {
+  return waitFor(() => names.every((n) => hasItem(n, 'minecraft:feather')), ms, 300);
+}
+/**
+ * Garde un joueur debout : le téléporte toutes les {@code pas} ms sur un bloc encore là de l'étage du haut (en rond,
+ * à {@code rayon} blocs du centre), jusqu'à ce que {@code fini()} soit vrai.
+ */
+async function garderDebout (name, arena, fini, { rayon = 5, pas = 350, max = 60000, depart = 0 } = {}) {
+  const fin = Date.now() + max;
+  let i = depart;
+  while (!fini() && Date.now() < fin) {
+    for (let k = 0; k < 40; k++) {
+      const a = (i++ * 0.37) % (2 * Math.PI);
+      const r = rayon + (i % 3);
+      const x = Math.floor(Math.cos(a) * r);
+      const z = Math.floor(Math.sin(a) * r);
+      if (plein(arena, x, HAUT, z)) {
+        rcon(`execute in ${arena} run tp ${name} ${x + 0.5} ${HAUT + 1} ${z + 0.5}`);
+        break;
+      }
+    }
+    await sleep(pas);
+  }
+}
+function stopServer () { spawnSync(path.join(TOOLS, 'stop-test-server.sh'), [DIR, RCONP], { stdio: 'inherit' }); }
+function kill9 () {
+  const pid = fs.readFileSync(path.join(DIR, 'server.pid'), 'utf8').trim();
+  const kids = spawnSync('pgrep', ['-P', pid], { encoding: 'utf8' }).stdout.trim().split(/\s+/).filter(Boolean);
+  for (const k of kids) spawnSync('kill', ['-9', k]);
+  spawnSync('kill', ['-9', pid]);
+  for (let i = 0; i < 100; i++) {
+    if (![pid, ...kids].some((p) => spawnSync('kill', ['-0', p]).status === 0)) return;
+    spawnSync('sleep', ['0.2']);
+  }
+}
+function start () {
+  const r = spawnSync(path.join(TOOLS, 'start-test-server.sh'), [DIR, PORT, RCONP, JAR, '--prod'], { encoding: 'utf8', env: process.env });
+  if (!/READY/.test(r.stdout)) { console.log(r.stdout, r.stderr); throw new Error('serveur non redémarré'); }
+}
+const uuidOf = (name) => { const m = rcon(`data get entity ${name} UUID`).match(/\[I; (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/); if (!m) return null; const h = (n) => (Number(n) >>> 0).toString(16).padStart(8, '0'); const s = h(m[1]) + h(m[2]) + h(m[3]) + h(m[4]); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; };
+/** Les compteurs mj.tntrun.* d'un joueur (écrits en arrière-plan : on attend qu'ils contiennent {@code cle}). */
+async function compteurs (uuid, cle = null, min = 1) {
+  rcon('leqg save');
+  const f = path.join(DIR, 'plugins/LEQG/stats/compteurs', `${uuid}.json`);
+  const lire = () => {
+    if (!fs.existsSync(f)) return {};
+    const out = {};
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/"(mj\.tntrun\.[a-z.-]+)"\s*:\s*(\d+)/g)) out[m[1]] = Number(m[2]);
+    return out;
+  };
+  await sleep(1500);
+  // les compteurs sont écrits en arrière-plan (et chaque minute) : attendre que la clé atteigne la valeur voulue
+  if (cle) await waitFor(() => (lire()[cle] || 0) >= min, 75000, 1000);
+  return lire();
+}
+
+/** Prépare des joueurs en survie, avec leur état « avant » (copie NBT et relevé). */
+async function preparer (names, riche = []) {
+  const bots = [];
+  for (const n of names) bots.push(await join(n));
+  for (const n of names) await settle(n, 300);
+  for (const n of riche) rcon(`mjtest remplir ${n}`);
+  for (const n of names) if (!riche.includes(n)) rcon(`give ${n} minecraft:oak_log 9`, `give ${n} minecraft:bread 3`, `give ${n} minecraft:feather 5`);
+  await sleep(1500);
+  const avant = {};
+  for (const n of names) avant[n] = { etat: etat(n, `${n}-avant`), nbt: nbt(n, `${n}-avant`) };
+  return { bots, avant };
+}
+function comparerSurvie (n, avant, label, marge = 1200, margeNbt = 600) {
+  const d1 = etatDiff(avant.etat, etat(n, `${n}-${label}`), { margin: marge });
+  check(d1.length === 0, `${label} ${n} : relevé de survie identique`, d1.join(' | '));
+  const d2 = nbtDiff(avant.nbt, nbt(n, `${n}-${label}`), [], margeNbt);
+  check(d2.length === 0, `${label} ${n} : copie NBT de survie identique`, d2.join(' | '));
+  check(!/Test passed/.test(rcon(`execute if data entity ${n} Inventory[{components:{"minecraft:item_name":"Double saut"}}]`))
+    && !/Test passed/.test(rcon(`execute if data entity ${n} Inventory[{id:"minecraft:feather",components:{"minecraft:custom_data":{}}}]`)),
+  `${label} ${n} : pas de plume du TNT Run en survie`);
+}
+/** Le joueur tombe-t-il (pieds sous l'étage du haut) dans le temps donné ? */
+const tombe = (n, ms) => waitFor(() => { const p = pos(n); return p && p.y < HAUT - 1; }, ms, 150);
+
+const S = {};
+
+S.T1 = async () => {
+  const names = ['Tnt1', 'Tnt2', 'Tnt3', 'Tnt4'];
+  const { bots, avant } = await preparer(names, ['Tnt1']);
+  const [a, b, c, d] = bots;
+  const uA = uuidOf('Tnt1'); const uB = uuidOf('Tnt2');
+  const s0 = await compteurs(uA); const sb0 = await compteurs(uB);
+  for (const x of bots) await depart(x);
+  check(names.every((n) => dim(n) === 'leqg:minijeux'), 'T1 quatre joueurs au salon');
+  const tq = a.inbox.length;
+  const arena = await lancer(bots, 'qg', 41);
+  check(said(a, /Tu es dans la file de TNT Run/, tq), 'T1 file d\'attente du TNT Run', a.inbox.slice(tq).join(' | '));
+  check(/^leqg:partie_tntrun_\d+$/.test(arena || ''), 'T1 arène du TNT Run créée', arena);
+  await sleep(1500);
+  check(names.every((n) => mode(n) === 2), 'T1 en aventure dans l\'arène');
+  check(names.every((n) => { const p = pos(n); return p && Math.abs(p.y - (HAUT + 1)) < 0.6; }), 'T1 tous sur l\'étage du haut',
+    names.map((n) => (pos(n) || {}).y).join(' '));
+  check(names.every((n) => !hasItem(n, 'minecraft:feather')), 'T1 pas de plume avant le départ');
+  const p0 = pos('Tnt1');
+  a.setControlState('forward', true); await sleep(1500); a.clearControlStates();
+  const p1 = pos('Tnt1');
+  check(p0 && p1 && Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.2, 'T1 immobile pendant le compte à rebours', `${p0} → ${p1}`);
+  const tStart = a.inbox.length;
+  check(await attendrePlume(names), 'T1 « C\'est parti » : une plume chacun');
+  const tDepart = Date.now();
+  check(await saidSoon(a, /TNT Run : manche 1 sur 3\. Carte : Le QG\./, tStart), 'T1 règles et carte annoncées', a.inbox.slice(tStart).join(' | '));
+  check(said(a, /2 doubles sauts par manche/, tStart), 'T1 la plume expliquée (2 doubles sauts)');
+  check(names.every((n) => plumes(n) === 2), 'T1 la plume : deux exemplaires (deux doubles sauts)', names.map(plumes).join(' '));
+  const pD = pos('Tnt4');
+  const sous = { x: Math.floor(pD.x), z: Math.floor(pD.z) };
+  check(block(arena, sous.x, HAUT - 1, sous.z, 'minecraft:tnt'), 'T1 de la TNT sous le sable');
+  // double saut en appuyant deux fois sur Espace (le client demande à voler ; le vol devient un bond), puis à la
+  // plume (clic droit), pendant que le sol tient encore (3 s)
+  check(mayfly('Tnt3'), 'T1 au sol avec des doubles sauts : le jeu permet le « vol » (double Espace)');
+  const y3 = pos('Tnt3').y;
+  c._client.write('abilities', { flags: 2 });
+  const monte3 = await waitFor(() => { const p = pos('Tnt3'); return p && p.y > y3 + 1.0; }, 1500, 40);
+  check(monte3, 'T1 double Espace : un bond', `${y3} → ${(pos('Tnt3') || {}).y}`);
+  const y0 = pos('Tnt2').y;
+  b.activateItem();
+  const monte = await waitFor(() => { const p = pos('Tnt2'); return p && p.y > y0 + 1.0; }, 1500, 40);
+  check(monte, 'T1 double saut à la plume : un bond', `${y0} → ${(pos('Tnt2') || {}).y}`);
+  check(plumes('Tnt2') === 1, 'T1 la plume : plus qu\'un exemplaire', String(plumes('Tnt2')));
+  check(plumes('Tnt3') === 1 && !/flying: 1b/.test(rcon('data get entity Tnt3 abilities')), 'T1 double Espace : un double saut de moins, pas de vol',
+    `${plumes('Tnt3')} ${rcon('data get entity Tnt3 abilities').trim().slice(-120)}`);
+  check(Math.abs(pos('Tnt4').y - (HAUT + 1)) < 0.1 && plein(arena, sous.x, HAUT, sous.z), 'T1 le sol tient au début de la manche');
+  check(titresBarres(d).some((t) => /Le sol tient encore/.test(t)), 'T1 barre de boss : « Le sol tient encore… »', titresBarres(d).join(' | '));
+  // après le délai : rester immobile ne sauve pas, le sol tombe (sans explosion)
+  const t1 = a.inbox.length;
+  const keep = { done: false };
+  const garde = garderDebout('Tnt1', arena, () => keep.done, { rayon: 4 });
+  check(await tombe('Tnt4', 6000), 'T1 immobile : le bloc sous les pieds tombe quand même (anti-camping)', `${Date.now() - tDepart} ms`);
+  await sleep(300);
+  check(!plein(arena, sous.x, HAUT, sous.z) && !plein(arena, sous.x, HAUT - 1, sous.z), 'T1 le sable et la TNT dessous ont disparu');
+  check(!/Test passed/.test(rcon(`execute in ${arena} if entity @e[type=minecraft:tnt]`)), 'T1 aucune TNT allumée');
+  const morts = await waitFor(() => ['Tnt2', 'Tnt3', 'Tnt4'].every((n) => mode(n) === 3), 25000, 300);
+  check(morts, 'T1 les trois immobiles traversent les étages : éliminés (spectateurs)', ['Tnt2', 'Tnt3', 'Tnt4'].map(mode).join(' '));
+  check(said(a, /Tnt4 est tombé sous le dernier étage\./, t1), 'T1 élimination annoncée', a.inbox.slice(t1).join(' | '));
+  check(names.every((n) => Number((rcon(`data get entity ${n} Health`).match(/: ([\d.]+)f/) || [])[1]) >= 20),
+    'T1 aucun dégât (chute ni explosion)', names.map((n) => (rcon(`data get entity ${n} Health`).match(/: ([\d.]+)f/) || [])[1]).join(' '));
+  await saidSoon(a, /Tnt1 gagne la manche 1 sur 3/, t1, 5000);
+  keep.done = true;
+  await garde;
+  check(said(a, /Tnt1 gagne la manche 1 sur 3\. Points : Tnt1 1, Tnt\d 0, Tnt\d 0, Tnt\d 0\./, t1), 'T1 Tnt1 gagne la manche 1', a.inbox.slice(t1).join(' | '));
+  check(!hasItem('Tnt1', 'minecraft:feather'), 'T1 fin de manche : plus de plume');
+  // manche 2 : étages remis à neuf, tout le monde sur l'étage du haut
+  await waitFor(() => names.every((n) => mode(n) === 2), 9000, 300);
+  check(names.every((n) => mode(n) === 2), 'T1 manche 2 : les éliminés reviennent en jeu');
+  await sleep(500);
+  check(names.every((n) => { const p = pos(n); return p && Math.abs(p.y - (HAUT + 1)) < 0.6; }), 'T1 manche 2 : tous sur l\'étage du haut');
+  check(plein(arena, sous.x, HAUT, sous.z) && block(arena, sous.x, HAUT - 1, sous.z, 'minecraft:tnt'), 'T1 manche 2 : étages remis à neuf (sable et TNT)');
+  const ok100 = [0, 1, 2, 3].every((i) => plein(arena, 0, ETAGES[i], 0));
+  check(ok100, 'T1 manche 2 : les quatre étages pleins au milieu');
+  check(await attendrePlume(names, 9000), 'T1 manche 2 : nouvelles plumes');
+  check(names.every((n) => plumes(n) === 2), 'T1 manche 2 : deux doubles sauts chacun', names.map(plumes).join(' '));
+  const t2 = a.inbox.length;
+  const keep2 = { done: false };
+  const garde2 = garderDebout('Tnt1', arena, () => keep2.done, { rayon: 6, depart: 17 });
+  await waitFor(() => said(a, /TNT Run : Tnt1 gagne !/, t2), 30000, 300);
+  keep2.done = true;
+  await garde2;
+  check(said(a, /Tnt1 gagne la manche 2 sur 3\. Points : Tnt1 2, Tnt\d 0, Tnt\d 0, Tnt\d 0\./, t2), 'T1 Tnt1 gagne la manche 2', a.inbox.slice(t2).join(' | '));
+  check(said(a, /TNT Run : Tnt1 gagne !/, t2), 'T1 2 à 0 : partie gagnée sans troisième manche', a.inbox.slice(t2).join(' | '));
+  check(said(a, /Tu as fait tomber \d+ blocs? et gagné 2 manches\./, t2), 'T1 bilan de Tnt1', a.inbox.slice(t2).join(' | '));
+  check(said(b, /Tu as fait tomber \d+ blocs?, fait 1 double saut et gagné 0 manche\./, t2), 'T1 bilan de Tnt2 (1 double saut)', b.inbox.slice(t2).join(' | '));
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 15000, 500);
+  check(names.every((n) => dim(n) === 'leqg:minijeux'), 'T1 fin de partie : retour au salon');
+  check(names.every((n) => hasItem(n, 'minecraft:compass') && !hasItem(n, 'minecraft:feather')), 'T1 au salon : la boussole, plus de plume');
+  const tr = a.inbox.length - 30;
+  check(await saidSoon(a, /Une revanche \? \[Rejouer au TNT Run\]/, Math.max(0, tr), 5000), 'T1 au salon : la revanche est proposée', a.inbox.slice(-5).join(' | '));
+  check(!mayfly('Tnt1') && !mayfly('Tnt2'), 'T1 au salon : plus de « vol » (double saut)');
+  await sleep(2000);
+  check(arenaDirs().length === 0, 'T1 arène supprimée du disque', arenaDirs().join(', '));
+  const s1 = await compteurs(uA, 'mj.tntrun.parties', (s0['mj.tntrun.parties'] || 0) + 1);
+  const sb1 = await compteurs(uB, 'mj.tntrun.parties', (sb0['mj.tntrun.parties'] || 0) + 1);
+  const dl = (s, t, k) => (t[k] || 0) - (s[k] || 0);
+  check(dl(s0, s1, 'mj.tntrun.parties') === 1 && dl(s0, s1, 'mj.tntrun.victoires') === 1 && dl(s0, s1, 'mj.tntrun.manches') === 2,
+    'T1 stats de Tnt1 : 1 partie, 1 victoire, 2 manches', JSON.stringify(s1));
+  check(dl(s0, s1, 'mj.tntrun.blocs') > 0 && (s1['mj.tntrun.plus-longue-manche'] || 0) >= 5, 'T1 stats de Tnt1 : blocs tombés, plus longue manche', JSON.stringify(s1));
+  check(dl(sb0, sb1, 'mj.tntrun.doubles-sauts') === 1 && dl(sb0, sb1, 'mj.tntrun.victoires') === 0, 'T1 stats de Tnt2 : 1 double saut, 0 victoire', JSON.stringify(sb1));
+  for (const x of bots) await retour(x);
+  check(names.every((n) => dim(n) === 'minecraft:overworld'), 'T1 /survie : tous en survie');
+  for (const n of names) comparerSurvie(n, avant[n], 'T1', 2400, 1500);
+  check(names.every((n) => !mayfly(n)), 'T1 en survie : pas de vol');
+  check(!/Graves.*Tnt|tombe de Tnt/i.test(logText()), 'T1 GravesX : aucune tombe');
+  check(!/TNT Run : .*état.* de bloc inconnu/.test(logText()), 'T1 aucun état de bloc inconnu dans la carte');
+  check(!/TNT Run : erreur/.test(logText()), 'T1 aucune erreur du jeu dans la console');
+  check(pending().length === 0, 'T1 plus aucun coffre en cours');
+  for (const x of bots) await quit(x);
+};
+
+S.T2 = async () => {
+  const { bots, avant } = await preparer(['Seul1']);
+  const [a] = bots;
+  await depart(a);
+  const tq = a.inbox.length;
+  a.chat('/qg rejoindre tntrun');
+  await sleep(1000);
+  check(said(a, /Il manque encore 1 joueur\./, tq), 'T2 seul dans la file : il manque 1 joueur', a.inbox.slice(tq).join(' | '));
+  rcon('leqg minijeux lancer tntrun 5 mine');
+  await waitFor(() => /^leqg:partie_tntrun_/.test(dim('Seul1') || ''), 25000, 400);
+  const arena = dim('Seul1');
+  check(/^leqg:partie_tntrun_/.test(arena || ''), 'T2 partie lancée par l\'admin avec un seul joueur', arena);
+  const t0 = a.inbox.length;
+  check(await attendrePlume(['Seul1']), 'T2 entraînement : la plume (pas d\'annulation faute de joueurs)');
+  check(await saidSoon(a, /TNT Run : entraînement\. Carte : La Mine\./, t0), 'T2 entraînement annoncé, carte « La Mine »', a.inbox.slice(t0).join(' | '));
+  const p = pos('Seul1');
+  check(['sand', 'sandstone', 'smooth_sandstone'].some((id) => block(arena, Math.floor(p.x), HAUT, Math.floor(p.z), `minecraft:${id}`)),
+    'T2 du sable sous les pieds (étage du haut de la Mine)');
+  check(await waitFor(() => mode('Seul1') === 3 || dim('Seul1') === 'leqg:minijeux', 20000, 200), 'T2 immobile : tombé sous le dernier étage');
+  await sleep(1500);
+  check(said(a, /TNT Run : Entraînement terminé\./, t0), 'T2 « Entraînement terminé. »', a.inbox.slice(t0).join(' | '));
+  check(said(a, /Entraînement : tu as tenu \d+:\d\d et fait tomber [4-9] blocs\./, t0), 'T2 bilan de l\'entraînement (au moins un bloc par étage)', a.inbox.slice(t0).join(' | '));
+  await waitFor(() => dim('Seul1') === 'leqg:minijeux', 15000, 500);
+  check(dim('Seul1') === 'leqg:minijeux', 'T2 retour au salon');
+  await sleep(3000);
+  check(!said(a, /Une revanche/, t0), 'T2 entraînement : pas de revanche proposée');
+  await retour(a);
+  comparerSurvie('Seul1', avant.Seul1, 'T2');
+  await quit(a);
+};
+
+S.T3 = async () => {
+  const names = ['Fuite1', 'Fuite2', 'Fuite3'];
+  const { bots, avant } = await preparer(names, ['Fuite3']);
+  let [a, b, c] = bots;
+  for (const x of bots) await depart(x);
+  const arena = await lancer(bots, 'nuages', 13);
+  check(await attendrePlume(names), 'T3 partie lancée');
+  await sleep(3500); // après le sol solide : ça tombe sous les pieds
+  const t = a.inbox.length;
+  await quit(c);
+  await sleep(2000);
+  check(said(a, /Fuite3 abandonne\. 2 joueurs en vie\./, t), 'T3 déconnexion en pleine manche : abandon annoncé', a.inbox.slice(t).join(' | '));
+  c = await join('Fuite3');
+  await sleep(1500);
+  check(dim('Fuite3') === 'minecraft:overworld', 'T3 reconnexion : Fuite3 en survie', dim('Fuite3'));
+  comparerSurvie('Fuite3', avant.Fuite3, 'T3');
+  check(!mayfly('Fuite3'), 'T3 reconnexion : pas de vol en survie');
+  const t2 = a.inbox.length;
+  const ok = dim('Fuite1') === arena && dim('Fuite2') === arena;
+  check(ok, 'T3 la partie continue pour les deux autres');
+  await retour(b);
+  await sleep(2000);
+  check(said(a, /TNT Run : Fuite1 gagne !/, t2), 'T3 /survie de Fuite2 : Fuite1 gagne par forfait', a.inbox.slice(t2).join(' | '));
+  comparerSurvie('Fuite2', avant.Fuite2, 'T3');
+  await waitFor(() => dim('Fuite1') === 'leqg:minijeux', 15000, 500);
+  check(dim('Fuite1') === 'leqg:minijeux', 'T3 Fuite1 au salon');
+  await retour(a);
+  comparerSurvie('Fuite1', avant.Fuite1, 'T3');
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'T3 arène supprimée');
+  for (const x of [a, b, c]) await quit(x);
+};
+
+S.T4 = async () => {
+  const names = ['Crash1', 'Crash2'];
+  const { bots, avant } = await preparer(names, names);
+  for (const x of bots) await depart(x);
+  const arena = await lancer(bots, 'nuages', 21);
+  check(await attendrePlume(names), 'T4 partie lancée');
+  bots[0].activateItem(); // un double saut en l'air au moment du plantage
+  await sleep(4000);
+  rcon('save-all flush');
+  await sleep(2500);
+  const dirs = arenaDirs();
+  kill9();
+  check(dirs.length === 1, 'T4 arène sur le disque au moment du plantage', `${arena} ${dirs.join(', ')}`);
+  start();
+  check(arenaDirs().length === 0, 'T4 redémarrage : arène restée sur le disque supprimée', arenaDirs().join(', '));
+  check(/ancienne arène supprimée/.test(logText()), 'T4 « 1 ancienne arène supprimée » dans la console');
+  const again = [];
+  for (const n of names) again.push(await join(n));
+  await sleep(1500);
+  for (const n of names) {
+    check(dim(n) === 'minecraft:overworld', `T4 ${n} en survie à la connexion`);
+    comparerSurvie(n, avant[n], 'T4');
+    check(!mayfly(n), `T4 ${n} : pas de vol en survie`);
+  }
+  check(pending().length === 0, 'T4 coffres rendus, plus aucun en cours');
+  for (const x of again) await quit(x);
+};
+
+S.T5 = async () => {
+  const names = ['Carte1', 'Carte2'];
+  const { bots, avant } = await preparer(names);
+  const v = await join('Regard1');
+  await settle('Regard1', 300);
+  for (const x of [...bots, v]) await depart(x);
+  const sols = {
+    qg: ['light_blue_concrete_powder', 'light_blue_concrete', 'white_concrete_powder'],
+    mine: ['sand', 'sandstone', 'smooth_sandstone'],
+    nuages: ['white_concrete_powder', 'white_concrete', 'light_blue_concrete_powder']
+  };
+  const noms = { qg: 'Le QG', mine: 'La Mine', nuages: 'Les Nuages' };
+  for (const carte of ['qg', 'mine', 'nuages']) {
+    const l0 = logText().length;
+    const t = bots[0].inbox.length;
+    const arena = await lancer(bots, carte, 100 + carte.length);
+    check(/^leqg:partie_tntrun_/.test(arena || ''), `T5 ${carte} : arène créée`, arena);
+    check(await attendrePlume(names), `T5 ${carte} : partie lancée`);
+    check(said(bots[0], new RegExp(`Carte : ${noms[carte]}\\.`), t), `T5 ${carte} : carte annoncée`, bots[0].inbox.slice(t).join(' | '));
+    const p = pos('Carte1');
+    const x = Math.floor(p.x); const z = Math.floor(p.z);
+    const sol = sols[carte].find((id) => block(arena, x, HAUT, z, `minecraft:${id}`));
+    check(sol, `T5 ${carte} : le bon sol sous les pieds`, sol || rcon(`execute in ${arena} run data get block ${x} ${HAUT} ${z}`).trim());
+    check(block(arena, x, HAUT - 1, z, 'minecraft:tnt'), `T5 ${carte} : de la TNT dessous`);
+    const lg = logText().slice(l0);
+    check(!/état(s)? de bloc inconnu/.test(lg), `T5 ${carte} : aucun état de bloc inconnu`, (lg.match(/.*inconnu.*/g) || []).join(' || ').slice(0, 400));
+    // un joueur du salon regarde : au point des spectateurs, en spectateur, avec la barre de boss
+    v.chat('/qg regarder');
+    await waitFor(() => dim('Regard1') === arena && mode('Regard1') === 3, 8000, 250);
+    const s = pos('Regard1');
+    check(dim('Regard1') === arena && mode('Regard1') === 3 && s && s.y > HAUT + 8, `T5 ${carte} : /qg regarder, au-dessus de l'arène`, `${dim('Regard1')} ${s}`);
+    await sleep(1500);
+    check(titresBarres(v).some((x) => /TNT Run|Le sol tient/.test(x)), `T5 ${carte} : le spectateur voit la barre de boss`, titresBarres(v).join(' | '));
+    rcon('leqg minijeux arreter tout');
+    await waitFor(() => [...names, 'Regard1'].every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+    check([...names, 'Regard1'].every((n) => dim(n) === 'leqg:minijeux'), `T5 ${carte} : partie arrêtée, tous au salon`);
+    await sleep(1200);
+    check(Object.keys(v.barres).length === 0 && Object.keys(bots[0].barres).length === 0, `T5 ${carte} : plus de barre de boss au salon`,
+      titresBarres(v).join(' | '));
+  }
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'T5 arènes supprimées', arenaDirs().join(', '));
+  for (const x of [...bots, v]) await retour(x);
+  for (const n of names) comparerSurvie(n, avant[n], 'T5');
+  for (const x of [...bots, v]) await quit(x);
+};
+
+S.T6 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  const tnt = orig.slice(orig.indexOf('\n  tntrun:'));
+  const tnt2 = tnt.replace(/sol-solide-secondes: \d+/, 'sol-solide-secondes: 10').replace(/duree-manche-secondes: \d+/, 'duree-manche-secondes: 30')
+    .replace(/\n {4}manches: \d+/, '\n    manches: 1');
+  fs.writeFileSync(cfg, orig.replace(tnt, tnt2));
+  rcon('leqg reload');
+  try {
+    const names = ['Temps1', 'Temps2'];
+    const { bots, avant } = await preparer(names);
+    const [a, b] = bots;
+    for (const x of bots) await depart(x);
+    const arena = await lancer(bots, 'qg', 61);
+    check(await attendrePlume(names), 'T6 partie lancée');
+    const t0 = a.inbox.length;
+    await sleep(600);
+    check(titresBarres(a).some((t) => /Le sol tient encore (9|10) secondes/.test(t)), 'T6 barre de boss : « Le sol tient encore 10 secondes » (réglage changé à chaud)', titresBarres(a).join(' | '));
+    const sauts = [];
+    for (let i = 0; i < 3; i++) {
+      await waitFor(() => a.entity && a.entity.onGround, 3000, 50);
+      await sleep(250);
+      const y0 = pos('Temps1').y;
+      a.activateItem();
+      sauts.push(await waitFor(() => { const p = pos('Temps1'); return p && p.y > y0 + 1.2; }, 1200, 50));
+      await sleep(1600);
+    }
+    check(sauts[0] && sauts[1] && !sauts[2], 'T6 deux doubles sauts, pas un de plus', sauts.join(' '));
+    check(!hasItem('Temps1', 'minecraft:feather'), 'T6 la plume a disparu après le dernier double saut');
+    check(!mayfly('Temps1'), 'T6 plus de double Espace non plus');
+    // les deux restent debout jusqu'au bout de la manche (30 s) : ils la gagnent ensemble
+    const k = { done: false };
+    const g1 = garderDebout('Temps1', arena, () => k.done, { rayon: 3, pas: 400, max: 40000 });
+    const g2 = garderDebout('Temps2', arena, () => k.done, { rayon: 7, pas: 400, max: 40000, depart: 9 });
+    await waitFor(() => said(a, /TNT Run : (Égalité|.*gagnent)/, t0) || said(a, /Temps1 et Temps2/, t0), 40000, 300);
+    k.done = true;
+    await g1; await g2;
+    check(said(a, /temps écoulé : Temps[12] et Temps[12] gagnent la manche 1 sur 1/, t0), 'T6 au temps : les deux debout gagnent la manche ensemble', a.inbox.slice(t0).join(' | '));
+    await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+    for (const x of bots) await retour(x);
+    for (const n of names) comparerSurvie(n, avant[n], 'T6');
+    for (const x of bots) await quit(x);
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
+};
+
+(async () => {
+  rcon('time set day', 'weather clear', 'gamerule spawn_monsters false', 'gamerule advance_time false',
+    'execute in minecraft:overworld run kill @e[type=!minecraft:player,type=!minecraft:item]',
+    'execute in minecraft:overworld run forceload add 296 296 324 324');
+  await sleep(3000);
+  rcon('execute in minecraft:overworld run fill 298 120 298 322 120 322 minecraft:smooth_stone',
+    'execute in minecraft:overworld run fill 298 121 298 322 126 322 minecraft:air');
+  const list = WANT.includes('tout') ? Object.keys(S) : WANT;
+  for (const k of list) {
+    console.log(`\n═════ ${k} ═════`);
+    try { await S[k](); } catch (e) { check(false, `${k} : exception`, e.stack); }
+  }
+  const failed = L.summary();
+  process.exit(failed ? 1 : 0);
+})();

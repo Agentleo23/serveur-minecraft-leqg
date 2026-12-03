@@ -12,6 +12,7 @@
 // Usage (le banc démarre et arrête lui-même le serveur ; aucun serveur ne doit tourner dans <dossier>) :
 //   python3 tools/dev/jar-autre-version.py plugin/target/LEQG-2.4.1.jar /tmp/nouveau.jar 2.4.2-test
 //   LEQG_TEST_CACHE=<cache> PORT=25881 RCON=25981 node tools/dev/bot/maj-a-chaud.js <dossier> <avant.jar> <nouveau.jar> sur-place|remplacer
+// YML=a.yml,b.yml : vérifie que ces fichiers de réglages, jamais modifiés, sont mis à jour au démarrage suivant.
 // ANCIEN=1 : le jar « avant » est une version qui ne charge pas tout au démarrage (2.4.0) : les erreurs à l'arrêt sont
 // comptées et affichées (pour la doc) au lieu de faire échouer le banc ; tout le reste est vérifié pareil.
 const L = require('./bot-lib');
@@ -194,6 +195,11 @@ const AFFAIRES = { MajSurvie: 11, MajMj1: 12, MajMj2: 13, LgAlex: 14, LgBea: 15,
   const diag2 = L.rcon('leqg diag');
   check(!/Nouvelle version de LEQG posée/.test(diag2), 'M15 leqg diag : plus de « nouvelle version posée »');
   check(diag2.includes(`plugin LEQG ${V_NOUVEAU}`), 'M15 leqg diag : version ' + V_NOUVEAU);
+  check(/Tout est en ordre ✔/.test(diag2), 'M15 leqg diag : « Tout est en ordre ✔ »', diag2.split('\n').slice(-4).join(' | '));
+  // YML=minijeux.yml,config.yml : ces fichiers de réglages (jamais modifiés) doivent être mis à jour au démarrage
+  for (const f of (process.env.YML || '').split(',').filter(Boolean)) {
+    check(j2.includes(`${f} mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`), `M15 ${f} mis à jour tout seul`);
+  }
   for (const n of Object.keys(AFFAIRES)) await connecter(n);
   await sleep(2500);
   for (const n of MJ) {
