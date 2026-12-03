@@ -343,6 +343,16 @@ final class DessinMine {
                 }
             }
         }
+        // la paroi s'arrondit : là où elle passe devant le panneau (sur les côtés), on la creuse en alcôve
+        for (int x = px1 - 1; x <= px2 + 1; x++) {
+            for (int y = py1 - 1; y <= py2 + 5; y++) {
+                for (int z = zp + 1; z <= zp + 10; z++) {
+                    if (c.q(x, y, z) >= 1) {
+                        m.effacer(x, y, z);
+                    }
+                }
+            }
+        }
         String[] lettres = {"pearlescent_froglight[axis=y]", "ochre_froglight[axis=y]",
                 "pearlescent_froglight[axis=y]", "ochre_froglight[axis=y]"};
         Pieces.mot(m, mot, x0, yBase, zp + 1, e, i -> lettres[i % lettres.length]);

@@ -56,7 +56,7 @@ final class DessinNuages {
         Plateaux.poser(m, etages, motifs, false);
         m.relier();
         List<PlanArene.Point> spawns = Plateaux.apparitions(etages.getLast(), joueurs, r);
-        PlanArene.Point spect = new PlanArene.Point(0.5, top + 17, r + 17.5, 180f, 36f);
+        PlanArene.Point spect = new PlanArene.Point(0.5, top + 11, r + 37.5, 180f, 14f);
         return new Arene(CarteTntRun.NUAGES, m, etages, spawns, spect, r, decor, 12300);
     }
 
@@ -102,7 +102,7 @@ final class DessinNuages {
                 return c[0] + "_concrete";
             }
             if (b.lisse(x + 97 * k, z - 53 * k, 3.5) > 0.8) {
-                return (k == 0 ? "light_blue" : "white") + "_concrete_powder";
+                return k == 0 ? "white_concrete" : "white_concrete_powder";
             }
             return c[0] + "_concrete_powder";
         };
@@ -207,7 +207,8 @@ final class DessinNuages {
             if (cz < -(r + 30) && Math.abs(cx) < r + 40) {
                 continue; // devant l'arc-en-ciel
             }
-            int base = top + 6 + (int) (b.hasard(i, 9, 1) * 16);
+            // pas trop haut : vus de côté, éclairés ; vus d'en dessous, ils paraîtraient gris d'orage
+            int base = top - 3 + (int) (b.hasard(i, 9, 1) * 10);
             Pieces.amas(b, cx, cz, base, 0.8 + b.hasard(i, 10, 1) * 0.4, 5200 + i)
                     .poser(m, (x, z) -> Plateaux.pres(union, x, z, 3));
         }

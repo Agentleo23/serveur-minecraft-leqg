@@ -62,7 +62,7 @@ final class DessinQG {
         Plateaux.poser(m, etages, motifs, false);
         m.relier();
         List<PlanArene.Point> spawns = Plateaux.apparitions(etages.getLast(), joueurs, r);
-        PlanArene.Point spect = new PlanArene.Point(0.5, top + 16, r + 15.5, 180f, 38f);
+        PlanArene.Point spect = new PlanArene.Point(0.5, top + 12, r + 33.5, 180f, 14f);
         return new Arene(CarteTntRun.QG, m, etages, spawns, spect, r, decor, 6000);
     }
 
@@ -217,7 +217,7 @@ final class DessinQG {
     }
 
     // ════════════════════════════════════════════════════════════
-    //  Les quatre tours et les chaînes qui portent les étages
+    //  Les quatre tours, avec une lanterne à chaque étage
     // ════════════════════════════════════════════════════════════
 
     static void tours(Maquette m, Bruit b, int r, List<Etage> etages) {
@@ -285,37 +285,15 @@ final class DessinQG {
                 }
             }
             m.poser(tx, haut + 1, tz, "lantern[hanging=false,waterlogged=false]");
-            // les chaînes : de la tour vers chaque étage, jusqu'au bord de la colonne de jeu (en marches de un bloc :
-            // une chaîne ne se pose pas en biais)
+            // à chaque étage, une console de quartz sur le flanc tourné vers l'arène, et une lanterne pendue dessous
+            int sx = -Integer.signum(tx);
+            int sz = -Integer.signum(tz);
             for (Etage e : etages) {
-                int x = tx;
-                int z = tz;
-                int sx = -Integer.signum(tx);
-                int sz = -Integer.signum(tz);
-                boolean tourX = true;
-                int lx = 0;
-                int lz = 0;
-                boolean lanterne = false;
-                while (Math.hypot(x + 0.5, z + 0.5) >= r + 3.5) {
-                    if (tourX) {
-                        x += sx;
-                    } else {
-                        z += sz;
-                    }
-                    if (Math.abs(x - tx) > 2 || Math.abs(z - tz) > 2) {
-                        m.poserSiVide(x, e.y() + 2, z, Etats.chaine("iron_chain", tourX ? 'x' : 'z'));
-                    }
-                    tourX = !tourX;
-                    if (!lanterne && Math.hypot(x + 0.5, z + 0.5) < r + 7) {
-                        lanterne = true;
-                        lx = x;
-                        lz = z;
-                    }
-                }
-                // une lanterne pendue au bout de la chaîne
-                if (lanterne) {
-                    Pieces.lanternePendue(m, lx, e.y() + 2, lz, 1, false);
-                }
+                int y = e.y() + 3;
+                m.poser(tx + 2 * sx, y, tz + 2 * sz, "smooth_quartz");
+                m.poser(tx + 3 * sx, y, tz + 3 * sz, Etats.dalle("smooth_quartz_slab", "top"));
+                m.poser(tx + 2 * sx, y - 1, tz + 2 * sz, Etats.escalier("quartz_stairs", sx > 0 ? "west" : "east", true));
+                Pieces.lanternePendue(m, tx + 3 * sx, y, tz + 3 * sz, 1, false);
             }
         }
     }
@@ -325,12 +303,12 @@ final class DessinQG {
     // ════════════════════════════════════════════════════════════
 
     static void enseigne(Maquette m, Bruit b, int r, int top) {
-        int e = 2;
+        int e = 3;
         String mot = "LEQG";
         int w = Pieces.largeur(mot, e);
-        int z = -(r + 30);
+        int z = -(r + 38);
         int x0 = -w / 2;
-        int yBase = top - 6;
+        int yBase = top + 5; // au-dessus des toits des tours du fond : aucune lettre n'est cachée
         int hauteur = Police.HAUTEUR * e;
         Pinceau p = new Pinceau(m);
         // le panneau bleu nuit, bordé de quartz, avec des étoiles
@@ -352,8 +330,8 @@ final class DessinQG {
         }
         p.boite(px1 - 1, py2 + 1, z - 1, px2 + 1, py2 + 1, z - 2, "smooth_quartz");
         p.boite(px1 - 1, py1 - 1, z - 1, px2 + 1, py1 - 1, z - 2, "smooth_quartz");
-        // les lettres, du bleu ciel au violet (comme le dégradé de l'icône), en relief devant le panneau
-        String[] lettres = {"light_blue_concrete", "cyan_terracotta", "magenta_concrete", "purple_concrete"};
+        // les lettres, du blanc au magenta, claires sur le bleu nuit, en relief devant le panneau
+        String[] lettres = {"white_concrete", "light_blue_concrete", "pink_concrete", "magenta_concrete"};
         Pieces.mot(m, mot, x0, yBase, z, e, i -> lettres[Math.min(i, lettres.length - 1)]);
         Pieces.mot(m, mot, x0, yBase, z - 1, e, i -> "sea_lantern");
         // un nuage sous le panneau, et deux autres sur les côtés
