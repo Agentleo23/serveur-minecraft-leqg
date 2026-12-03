@@ -91,6 +91,14 @@ final class Effondrement {
         return out;
     }
 
+    /**
+     * Le joueur est-il posé sur un bloc ? Ce que dit son client, ou des pieds pile sur le dessus d'un bloc (à un
+     * millième près) : un client trafiqué qui se dit toujours « en l'air » ne garde pas son bloc au bord d'un trou.
+     */
+    static boolean pose(boolean auSolSelonLeClient, double piedsY) {
+        return auSolSelonLeClient || piedsY - Math.floor(piedsY) < 1e-3;
+    }
+
     /** Un joueur pose le pied sur ce bloc : il tombera dans {@code delaiMs} ; true si c'est la première fois. */
     boolean marcher(long now, Bloc b) {
         if (tombes.contains(b)) {

@@ -137,9 +137,15 @@ final class PartieTntRun extends Jeu {
         }
     }
 
-    /** Seul dans la partie (lancée par un admin, ou « joueurs-min: 1 ») : un entraînement, une manche. */
+    /**
+     * Seul au départ (lancée par un admin, ou « joueurs-min: 1 ») : un entraînement, une manche. Fixé au départ : avec
+     * « joueurs-min: 1 », une partie à deux dont l'un part pendant le compte à rebours est un entraînement pour l'autre
+     * (avant, la partie finissait dès le départ : « personne ne gagne la manche 1 sur 3 », sans qu'il ait pu jouer).
+     */
+    private @Nullable Boolean soloAuDepart;
+
     private boolean solo() {
-        return partie.participants().size() == 1;
+        return soloAuDepart != null ? soloAuDepart : partie.presents() <= 1;
     }
 
     // ════════════════════════════════════════════════════════════
@@ -168,6 +174,7 @@ final class PartieTntRun extends Jeu {
 
     @Override
     public void demarrer() {
+        soloAuDepart = partie.presents() <= 1;
         long now = System.currentTimeMillis();
         commencerManche(now);
         tache = Bukkit.getScheduler().runTaskTimer(partie.cadre().plugin(), this::chaqueTick, 1L, 1L);
@@ -247,7 +254,10 @@ final class PartieTntRun extends Jeu {
                     continue;
                 }
                 if (!tient) {
-                    for (Effondrement.Bloc b : effondrement.porteurs(l.getX(), l.getY(), l.getZ(), p.isOnGround(),
+                    // posé sur un bloc : ce que dit le client, ou des pieds pile sur le dessus d'un bloc (un client
+                    // trafiqué qui se dit « en l'air » ne garde pas son bloc au bord d'un trou)
+                    boolean pose = Effondrement.pose(p.isOnGround(), l.getY());
+                    for (Effondrement.Bloc b : effondrement.porteurs(l.getX(), l.getY(), l.getZ(), pose,
                             x -> arene.sol(x.x(), x.y(), x.z()))) {
                         if (effondrement.marcher(now, b)) {
                             auteurs.put(b, part.id());
@@ -514,8 +524,9 @@ final class PartieTntRun extends Jeu {
         int[] n = {0};
         for (Etage e : arene.etages()) {
             e.masque().pourChaque((x, z) -> {
-                n[0] += remettre(w, x, e.y(), z);
+                // la TNT d'abord : le sable n'est jamais posé au-dessus du vide
                 n[0] += remettre(w, x, e.y() - 1, z);
+                n[0] += remettre(w, x, e.y(), z);
             });
             restants[e.numero()] = totaux[e.numero()];
         }
@@ -868,8 +879,10 @@ final class PartieTntRun extends Jeu {
         String sautsTexte = ds == 0 ? "" : ", fait " + TextUtil.count(ds, "double saut", "doubles sauts");
         if (solo()) {
             long held = tenuMs >= 0 ? tenuMs : debutManche < 0 ? 0 : System.currentTimeMillis() - debutManche;
-            return "<gray>Entraînement : tu as tenu <white>" + minutes(held / 1000) + "</white> et fait tomber <white>"
-                    + b + "</white>" + sautsTexte + ".";
+            return "<gray>Entraînement : tu as tenu <white>" + minutes(held / 1000) + "</white>"
+                    + (ds == 0 ? " et fait tomber <white>" + b + "</white>."
+                    : ", fait tomber <white>" + b + "</white> et fait " + TextUtil.count(ds, "double saut",
+                    "doubles sauts") + ".");
         }
         return "<gray>Tu as fait tomber <white>" + b + "</white>" + sautsTexte + " et gagné <white>"
                 + TextUtil.count(p.score(), "manche", "manches") + "</white>.";
@@ -971,9 +984,37 @@ final class PartieTntRun extends Jeu {
 
     /** Points de chacun : « Alice 2, Bob 1, Chloé 0 ». */
     private String points() {
-        List<String> parts = new ArrayList<>();
+        List<Map.Entry<String, Integer>> l = new ArrayList<>();
         for (Participant p : classement()) {
-            parts.add(Msg.mini().escapeTags(p.nom()) + " " + p.score());
+            l.add(Map.entry(Msg.mini().escapeTags(p.nom()), p.score()));
+        }
+        return textePoints(l);
+    }
+
+    /** Au-delà de ce nombre de joueurs, ceux à zéro point ne sont plus nommés un par un. */
+    static final int POINTS_DETAILLES = 6;
+
+    /**
+     * « Alice 2, Bob 1, Chloé 0 » (du premier au dernier) ; à plus de {@link #POINTS_DETAILLES} joueurs, seuls ceux qui
+     * ont des points sont nommés (« Alice 1, les autres 0 », « 0 pour tout le monde ») : à quinze, la ligne prenait
+     * trois lignes du chat.
+     */
+    static String textePoints(List<Map.Entry<String, Integer>> classement) {
+        List<String> parts = new ArrayList<>();
+        boolean resume = classement.size() > POINTS_DETAILLES;
+        int zeros = 0;
+        for (Map.Entry<String, Integer> e : classement) {
+            if (resume && e.getValue() == 0) {
+                zeros++;
+                continue;
+            }
+            parts.add(e.getKey() + " " + e.getValue());
+        }
+        if (resume && parts.isEmpty()) {
+            return "0 pour tout le monde";
+        }
+        if (resume && zeros > 0) {
+            parts.add(zeros == 1 ? "l'autre 0" : "les autres 0");
         }
         return String.join(", ", parts);
     }

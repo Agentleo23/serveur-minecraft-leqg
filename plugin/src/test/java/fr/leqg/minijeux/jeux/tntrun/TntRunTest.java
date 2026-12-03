@@ -99,6 +99,51 @@ class TntRunTest {
     }
 
     @Test
+    void unClientQuiSeDitEnLAirAuBordDUnTrouFaitQuandMemeTomberSonBloc() {
+        // contre-vérification : « au sol » venait seulement du client ; un client trafiqué (toujours « en l'air »)
+        // gardait son bloc au bord d'un trou, accroupi. Des pieds pile sur le dessus d'un bloc comptent comme posés.
+        assertTrue(Effondrement.pose(false, 101.0));
+        assertTrue(Effondrement.pose(false, 101.0004));
+        assertTrue(Effondrement.pose(true, 101.42));
+        assertFalse(Effondrement.pose(false, 101.42), "en plein saut : pas posé");
+        assertFalse(Effondrement.pose(false, 100.998), "juste sous le dessus : pas posé");
+        Effondrement e = new Effondrement(500);
+        Effondrement.Bloc trou = new Effondrement.Bloc(3, 100, 0);
+        e.marcher(0, trou);
+        e.tomber(500);
+        assertEquals(List.of(new Effondrement.Bloc(2, 100, 0)),
+                e.porteurs(3.2995, 101.0, 0.5, Effondrement.pose(false, 101.0), b -> b.y() == 100));
+    }
+
+    @Test
+    void lesPointsRestentCourtsAQuinze() {
+        // contre-vérification (15 joueurs) : « Points : Max4 1, Max1 0, Max3 0, … » remplissait trois lignes du chat
+        java.util.function.IntFunction<List<java.util.Map.Entry<String, Integer>>> joueurs = n -> {
+            List<java.util.Map.Entry<String, Integer>> l = new java.util.ArrayList<>();
+            for (int i = 1; i <= n; i++) {
+                l.add(java.util.Map.entry("J" + i, i == 1 ? 2 : i == 2 ? 1 : 0));
+            }
+            return l;
+        };
+        assertEquals("J1 2, J2 1, J3 0, J4 0", PartieTntRun.textePoints(joueurs.apply(4)), "à quatre : tout le monde");
+        assertEquals("J1 2, J2 1, J3 0, J4 0, J5 0, J6 0", PartieTntRun.textePoints(joueurs.apply(6)));
+        assertEquals("J1 2, J2 1, les autres 0", PartieTntRun.textePoints(joueurs.apply(15)));
+        List<java.util.Map.Entry<String, Integer>> sept = new java.util.ArrayList<>(joueurs.apply(7));
+        sept.replaceAll(e -> e.getKey().equals("J2") ? java.util.Map.entry("J2", 0) : e);
+        assertEquals("J1 2, les autres 0", PartieTntRun.textePoints(sept));
+        List<java.util.Map.Entry<String, Integer>> rien = new java.util.ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            rien.add(java.util.Map.entry("J" + i, 0));
+        }
+        assertEquals("0 pour tout le monde", PartieTntRun.textePoints(rien));
+        List<java.util.Map.Entry<String, Integer>> unSeul = new java.util.ArrayList<>(rien);
+        for (int i = 0; i < 7; i++) {
+            unSeul.set(i, java.util.Map.entry("J" + (i + 1), 1));
+        }
+        assertEquals("J1 1, J2 1, J3 1, J4 1, J5 1, J6 1, J7 1, l'autre 0", PartieTntRun.textePoints(unSeul));
+    }
+
+    @Test
     void leDoubleSautNeFaitPasPasserParDessusLeMurInvisible() {
         // contre-vérification : en enchaînant les doubles sauts en l'air (jusqu'à cinq dans les réglages), on passait
         // par-dessus le mur invisible pour se poser sur le décor, où le sol ne tombe jamais

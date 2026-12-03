@@ -20,6 +20,8 @@
 //   T7 trois immobiles, une manche : jamais plusieurs gagnants d'un coup (départage au tick près, ou manche nulle)
 //   T8-T10 contre-vérification sceptique : tricheries (bord accroupi, double saut par-dessus le mur, vol pendant les
 //      résultats), départs au mauvais moment (désertion, résultats, compte à rebours), deux parties et reload
+//   T12 le maximum de joueurs (15) : points de départ distincts, plumes, manche jugée, aucune erreur
+//   T11 « joueurs-min: 1 » : l'autre part pendant le compte à rebours : un entraînement, pas une partie finie d'office
 // Usage : node tntrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <T1 T2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -722,6 +724,8 @@ S.T9 = async () => {
       partie = null;
     }
     check(await saidSoon(a, new RegExp(`TNT Run : ${names[0]} gagne !`), t1, 6000), `T9${k} ${names[0]} gagne par forfait`, a.inbox.slice(t1).join(' | '));
+    check(said(a, new RegExp(`${names[1]} abandonne\\.`), t1) && !said(a, /abandonne\. \d+ joueurs? en vie/, t1),
+      `T9${k} entre deux manches : « ${names[1]} abandonne. », sans « 0 joueur en vie »`, a.inbox.slice(t1).join(' | '));
     await waitFor(() => dim(names[0]) === 'leqg:minijeux', 20000, 500);
     check(dim(names[0]) === 'leqg:minijeux', `T9${k} ${names[0]} revient au salon`);
     await retour(a);
@@ -744,17 +748,23 @@ S.T10 = async () => {
   const { bots, avant } = await preparer(names);
   const [a, b, c, d] = bots;
   for (const x of bots) await depart(x);
+  // chacun est gardé debout dès le départ de sa partie (immobile, il tomberait de lui-même avant le reload)
   const arena1 = await lancer([a, b], 'qg', 101);
+  check(await attendrePlume(['Duo1', 'Duo2']), 'T10 partie 1 lancée');
+  const g1 = garder('Duo1', arena1, { rayon: 4 });
+  const g3 = garder('Duo2', arena1, { rayon: 7, depart: 11 });
   const arena2 = await lancer([c, d], 'nuages', 102);
   check(arena1 && arena2 && arena1 !== arena2, 'T10 deux arènes', `${arena1} ${arena2}`);
-  check(await attendrePlume(names), 'T10 les deux parties lancées');
-  await waitFor(() => titresBarres(a).some((t) => /TNT Run · Manche 1/.test(t)) && titresBarres(c).some((t) => /TNT Run · Manche 1/.test(t)), 8000, 50);
-  const g1 = garder('Duo1', arena1, { rayon: 4 });
+  check(await attendrePlume(['Duo3', 'Duo4']), 'T10 partie 2 lancée');
   const g2 = garder('Duo4', arena2, { rayon: 4 });
+  const g4 = garder('Duo3', arena2, { rayon: 7, depart: 11 });
+  await waitFor(() => titresBarres(a).some((t) => /TNT Run · Manche 1/.test(t)) && titresBarres(c).some((t) => /TNT Run · Manche 1/.test(t)), 8000, 50);
   await sleep(1000);
   rcon('leqg reload');
   await sleep(1500);
+  await fin(g3); await fin(g4);
   const ta = a.inbox.length; const tc = c.inbox.length;
+  check(!said(a, /gagne la manche \d/, 0) && !said(c, /gagne la manche \d/, 0), 'T10 personne n\'est encore tombé au moment du reload');
   rcon(`execute in ${arena1} run tp Duo2 0.5 60 0.5`, `execute in ${arena2} run tp Duo3 0.5 60 0.5`);
   check(await saidSoon(a, /Duo1 gagne la manche 1 sur 3/, ta, 6000), 'T10 arène 1 : Duo1 gagne la manche 1 (après le reload)', a.inbox.slice(ta).join(' | '));
   check(await saidSoon(c, /Duo4 gagne la manche 1 sur 3/, tc, 6000), 'T10 arène 2 : Duo4 gagne la manche 1', c.inbox.slice(tc).join(' | '));
@@ -767,6 +777,93 @@ S.T10 = async () => {
   for (const x of bots) await quit(x);
   await sleep(3000);
   check(arenaDirs().length === 0, 'T10 arènes supprimées');
+};
+
+// T11 « joueurs-min: 1 » : deux joueurs lancent une partie, l'un se déconnecte pendant le compte à rebours dans
+// l'arène : l'autre fait un entraînement (une manche, « Entraînement terminé. »). Avant : la partie, pas « seule »
+// (deux participants), finissait dès le départ (« personne ne gagne la manche 1 sur 3 », puis « Personne n'a gagné de
+// manche ») sans qu'on ait pu jouer
+S.T11 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  const tnt = orig.slice(orig.indexOf('\n  tntrun:'));
+  fs.writeFileSync(cfg, orig.replace(tnt, tnt.replace(/joueurs-min: \d+/, 'joueurs-min: 1')));
+  rcon('leqg reload');
+  try {
+    const names = ['Seul1', 'Seul2'];
+    const { bots, avant } = await preparer(names);
+    const [a, b] = bots;
+    const u = uuidOf('Seul1');
+    const s0 = await compteurs(u);
+    for (const x of bots) await depart(x);
+    for (const x of bots) x.chat('/qg rejoindre tntrun');
+    await sleep(1200);
+    rcon('leqg minijeux lancer tntrun 111 qg');
+    await waitFor(() => names.every((n) => /^leqg:partie_tntrun_/.test(dim(n) || '')), 25000, 300);
+    const arena = dim('Seul1');
+    check(/^leqg:partie_tntrun_/.test(arena || ''), 'T11 les deux dans l\'arène (compte à rebours)', arena);
+    const t0 = a.inbox.length;
+    await quit(b);
+    check(await attendrePlume(['Seul1']), 'T11 la partie part quand même pour Seul1');
+    await sleep(800);
+    check(!said(a, /Seul1 gagne/, t0), 'T11 pas de victoire par forfait au départ', a.inbox.slice(t0).join(' | '));
+    check(said(a, /TNT Run : entraînement\./, t0) || titresBarres(a).some((t) => /Entraînement|Le sol tient/.test(t)),
+      'T11 c\'est un entraînement', `${a.inbox.slice(t0).join(' | ')} / ${titresBarres(a).join(' | ')}`);
+    // il se laisse tomber : « Entraînement terminé. »
+    const t1 = a.inbox.length;
+    rcon(`execute in ${arena} run tp Seul1 0.5 60 0.5`);
+    check(await saidSoon(a, /TNT Run : Entraînement terminé\./, t1, 8000), 'T11 « Entraînement terminé. »', a.inbox.slice(t1).join(' | '));
+    await waitFor(() => dim('Seul1') === 'leqg:minijeux', 20000, 500);
+    const s1 = await compteurs(u, 'mj.tntrun.parties', (s0['mj.tntrun.parties'] || 0) + 1);
+    check((s1['mj.tntrun.victoires'] || 0) === (s0['mj.tntrun.victoires'] || 0), 'T11 aucune victoire comptée',
+      `${JSON.stringify(s0)} → ${JSON.stringify(s1)}`);
+    await retour(a);
+    bots[1] = await join('Seul2');
+    await sleep(1500);
+    check(dim('Seul2') === 'minecraft:overworld', 'T11 Seul2 en survie à la connexion');
+    for (const n of names) comparerSurvie(n, avant[n], 'T11');
+    for (const x of bots) await quit(x);
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
+};
+
+// T12 le maximum de joueurs (15, joueurs-max par défaut) sur « Les Nuages » : tous entrent, chacun sur son propre point
+// de départ de l'étage du haut, avec sa plume ; immobiles, tout le monde finit par tomber : une manche jugée sans
+// erreur (un seul gagnant ou manche nulle), puis la partie est arrêtée ; aucune erreur du jeu dans le journal ;
+// survie identique pour tous
+S.T12 = async () => {
+  const names = Array.from({ length: 15 }, (_, i) => `Max${i + 1}`);
+  const { bots, avant } = await preparer(names);
+  const a = bots[0];
+  const log0 = logText().length;
+  for (const x of bots) await depart(x, 12000);
+  for (const b of bots) b.chat('/qg rejoindre tntrun');
+  await sleep(1500);
+  rcon('leqg minijeux lancer tntrun 121 nuages');
+  await waitFor(() => names.every((n) => /^leqg:partie_tntrun_/.test(dim(n) || '')), 40000, 500);
+  const arena = dim(names[0]);
+  check(names.every((n) => dim(n) === arena), 'T12 les 15 dans la même arène', arena);
+  check(await attendrePlume(names, 40000), 'T12 les 15 ont leur plume');
+  const ps = names.map((n) => pos(n));
+  const cles = new Set(ps.map((p) => p && `${Math.floor(p.x)},${Math.floor(p.z)}`));
+  check(ps.every((p) => p && Math.abs(p.y - (HAUT + 1)) < 0.01) && cles.size === 15, 'T12 chacun sur son point de l\'étage du haut',
+    ps.map((p) => p && `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`).join(' '));
+  const t0 = a.inbox.length;
+  const fini = await saidSoon(a, /(gagne la manche 1 sur 3|manche 1 sur 3 nulle|personne ne gagne la manche 1)/, t0, 90000);
+  const gagnants = a.inbox.slice(t0).filter((m) => /gagnent la manche/.test(m));
+  check(fini && gagnants.length === 0 && !said(a, /Points : [^.]*0, [^.]*0, /, t0) && said(a, /(les autres 0|0 pour tout le monde)\./, t0), 'T12 la manche 1 est jugée (un gagnant ou personne, jamais plusieurs), points courts (« les autres 0 »)', a.inbox.slice(t0).filter((m) => /manche|Ordre/.test(m)).join(' | '));
+  rcon('leqg minijeux arreter tout');
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
+  const log = logText().slice(log0);
+  check(!/TNT Run : erreur|Exception|\tat fr\.leqg/.test(log), 'T12 aucune erreur dans le journal', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+  for (const x of bots) await retour(x);
+  // à quinze, l'aller-retour dure plusieurs minutes : les compteurs de temps avancent d'autant
+  for (const n of names) comparerSurvie(n, avant[n], 'T12', 6000, 6000);
+  for (const x of bots) await quit(x);
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'T12 arène supprimée');
 };
 
 (async () => {

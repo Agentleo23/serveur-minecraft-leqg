@@ -655,8 +655,7 @@ public final class Partie implements Presence.Inscrite {
         departs.remove(part.id());
         if (wasAlive && cycle.etat() == Cycle.Etat.EN_COURS) {
             compter(part.id(), "abandons", 1);
-            String text = "<gray><white>" + Msg.mini().escapeTags(part.nom()) + "</white> abandonne. "
-                    + Classement.enVie(vivants()) + ".";
+            String text = texteAbandon(part.nom(), entracte, vivants());
             for (Player x : joueursDansLArene()) {
                 if (!x.getUniqueId().equals(part.id())) {
                     cadre.msg().send(x, text);
@@ -668,6 +667,15 @@ public final class Partie implements Presence.Inscrite {
                 cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : abandon", t);
             }
         }
+    }
+
+    /**
+     * « Alice abandonne. 2 joueurs en vie. » ; entre deux manches, sans le compte (tout le monde est debout ou
+     * spectateur : « 0 joueur en vie » ne voulait rien dire).
+     */
+    static String texteAbandon(String nom, boolean entreDeuxManches, int vivants) {
+        return "<gray><white>" + Msg.mini().escapeTags(nom) + "</white> abandonne."
+                + (entreDeuxManches ? "" : " " + Classement.enVie(vivants) + ".");
     }
 
     /** Un joueur du salon vient regarder (spectateur dans l'arène). */
