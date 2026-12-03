@@ -110,7 +110,8 @@ final class DessinMine {
         m.relier();
         List<PlanArene.Point> spawns = Plateaux.apparitions(etages.getLast(), joueurs, r);
         // les spectateurs : au sud, à hauteur des étages, devant la fenêtre de l'échafaudage ; l'enseigne dans l'axe
-        PlanArene.Point spect = new PlanArene.Point(0.5, Math.max(Plateaux.Y_BAS + 6, top - 4), r + 21.5, 180f, 8f);
+        // (à peine au-dessus de l'étage du haut : il ne cache ni l'enseigne ni les étages du dessous)
+        PlanArene.Point spect = new PlanArene.Point(0.5, Math.max(Plateaux.Y_BAS + 6, top + 2), r + 21.5, 180f, 12f);
         // la limite des spectateurs : un peu en deçà de la paroi la plus proche (on ne passe plus à travers)
         Arene.Limite limite = new Arene.Limite(0.5, cy + 0.5, 0.5, c.rh() * PAROI_MIN - 2, c.ry() * PAROI_MIN - 2);
         return new Arene(CarteTntRun.MINE, m, etages, spawns, spect, r, decor, 18000, limite);
@@ -376,10 +377,11 @@ final class DessinMine {
             }
             m.poser(x, top + 5, z, Etats.lanterne("lantern", false));
         }
-        // deux anneaux de poutres (en haut, et sous l'étage du bas), sauf la fenêtre du sud
+        // deux anneaux de poutres (en haut, et sous l'étage du bas), sauf la fenêtre du sud ; en haut, rien non plus au
+        // nord (la poutre passait devant l'enseigne)
         for (int y : new int[]{etages.getFirst().y() - 1, top + 4}) {
             for (int k = 0; k < POTEAUX; k++) {
-                if (fenetre(k)) {
+                if (fenetre(k) || (y > top && k == 4)) {
                     continue;
                 }
                 int[] a = pts[k];
@@ -447,10 +449,10 @@ final class DessinMine {
         String mot = "LEQG";
         int w = Pieces.largeur(mot, e);
         int x0 = -w / 2;
-        int yBase = top - 4;
+        int yBase = top; // au-dessus du plan de l'étage du haut : vu des spectateurs, l'étage ne cache pas les lettres
         int h = Police.HAUTEUR * e;
         // le panneau : devant la paroi du nord, en planches de sapin cerclées de rondins ; on remplit jusqu'à la roche
-        int zp = -(int) Math.round(c.rh() * 0.78);
+        int zp = -(int) Math.round(c.rh() * 0.70); // assez avant : en haut, la voûte se resserre
         int px1 = x0 - 3;
         int px2 = x0 + w + 2;
         int py1 = yBase - 3;
@@ -474,6 +476,18 @@ final class DessinMine {
                 for (int z = zp + 1; z <= zp + 10; z++) {
                     if (c.q(x, y, z) >= 1) {
                         m.effacer(x, y, z);
+                    }
+                }
+            }
+        }
+        // l'alcôve ne s'ouvre jamais sur le vide : là où la roche est mince, on referme autour d'elle
+        for (int x = px1 - 2; x <= px2 + 2; x++) {
+            for (int y = py1 - 2; y <= py2 + 6; y++) {
+                for (int z = zp - 1; z <= zp + 11; z++) {
+                    boolean creuse = x >= px1 - 1 && x <= px2 + 1 && y >= py1 - 1 && y <= py2 + 5 && z >= zp + 1
+                            && z <= zp + 10;
+                    if (!creuse && z != zp && c.q(x, y, z) >= 1) {
+                        m.poserSiVide(x, y, z, "cobbled_deepslate");
                     }
                 }
             }

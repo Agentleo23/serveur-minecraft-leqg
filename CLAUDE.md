@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (plus tard) — **TNT Run : les 28 retouches du directeur artistique faites** (même branche
+  `leqg36/tntrun`, rien de publié ni poussé) : manche jugée au tick près (`IssueManche` : plus jamais plusieurs gagnants
+  quand tout le monde tombe ; manche nulle si tous tombent ensemble ; pas de point sans bloc tombé ; « Personne n'a
+  gagné de manche »), « Le sol tombe ! », double saut refusé pendant que le sol tient, ordre de chute en fin de manche,
+  nouvelles dans la barre d'action, salon en cercle (cadre commun), titre « Fini ! » pour un long résultat ; cartes : QG
+  aux quatre couleurs franches + décor lointain + panneau « QG » au sud, Mine éclairée et ouverte au sud (enseigne
+  entière au-dessus de l'étage du haut, limite des spectateurs), Nuages à la mer basse. Revu au vrai client (captures
+  avant/après). Bancs : JUnit 836, `tntrun-banc.js tout` 176/176 (nouveau T7), B1-B12 137/137. **Reste** : sceptique,
+  publier avec l'accord du propriétaire.
 - **04/12/2026** — **2.7.0 (plugin, branche locale `leqg36/tntrun`, /home/user/wt-jeu, rien de publié ni poussé)** : le
   **TNT Run** aux mini-jeux (jeu `tntrun`, `fr.leqg.minijeux.jeux.tntrun`) : étages de sable posés sur la TNT, chaque bloc
   où l'on passe tombe 0,5 s après (sans explosion), anti-camping, sol solide 3 s au début de chaque manche, 3 manches,

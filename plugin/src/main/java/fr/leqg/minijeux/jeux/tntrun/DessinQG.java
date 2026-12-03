@@ -459,7 +459,8 @@ final class DessinQG {
         }
         // une montgolfière aux couleurs du QG, à l'est
         Pieces.montgolfiere(m, r + 46, top - 10, 18, 5.5, new String[]{"light_blue_wool", "white_wool", "pink_wool"});
-        dirigeable(m, -(r + 34), top + 30, -(r + 44));
+        // à l'ouest, assez haut et à l'écart de l'enseigne : vu des spectateurs, il ne la double pas
+        dirigeable(m, -(r + 56), top + 22, 4);
     }
 
     /** Une petite maison du QG : murs blancs, toit lilas, porte, fenêtres, lanterne. */

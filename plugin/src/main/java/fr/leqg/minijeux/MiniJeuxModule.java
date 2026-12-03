@@ -597,6 +597,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         p.setAllowFlight(false);
         if (!salonWorldContains(p)) {
             p.teleport(autourDe(at));
+        } else if (p.getLocation().distanceSquared(at) < 1.0) {
+            // arrivé de la survie sur le point d'arrivée : on ne s'empile pas sur le même bloc que les autres
+            p.teleport(autourDe(at));
         }
         ObjetsSalon.donner(p);
         tempsEtMeteo(p);
@@ -610,7 +613,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private int rondeSalon;
 
     /**
-     * Une place libre en cercle autour du point d'arrivée (au retour d'une partie, tout le monde n'arrive pas sur le
+     * Une place libre en cercle (3 ou 4 blocs) autour du point d'arrivée (au retour d'une partie, tout le monde n'arrive pas sur le
      * même bloc) ; le point d'arrivée lui-même si la place n'est pas libre (mur, fontaine…).
      */
     private Location autourDe(Location at) {
@@ -619,7 +622,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             return at;
         }
         double a = (i % 9) * (2 * Math.PI / 8) + (i / 9 % 2) * (Math.PI / 8);
-        double r = 2.0 + (i / 9 % 2);
+        double r = 3.0 + (i / 9 % 2);
         Location l = at.clone().add(Math.round(Math.cos(a) * r), 0, Math.round(Math.sin(a) * r));
         org.bukkit.block.Block pieds = l.getBlock();
         if (!pieds.isPassable() || pieds.isLiquid() || !pieds.getRelative(0, 1, 0).isPassable()

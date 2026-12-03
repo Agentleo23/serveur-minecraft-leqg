@@ -389,6 +389,11 @@ final class PartieTntRun extends Jeu {
     /** La manche est finie : points, annonce, puis la suivante (ou la fin de la partie). */
     private void finirManche(long now, boolean temps) {
         partie.entracte(true);
+        // la dernière nouvelle (« X est tombé · 2 joueurs en vie ») ne reste pas affichée pendant les résultats
+        flash = null;
+        for (Player pl : partie.joueursDansLArene()) {
+            partie.cadre().msg().actionBar(pl, 0, "");
+        }
         for (Participant p : partie.participants()) {
             if (p.enVie()) {
                 tenir(p.id(), now);

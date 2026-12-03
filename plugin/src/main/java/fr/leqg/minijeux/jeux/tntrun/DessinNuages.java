@@ -212,11 +212,12 @@ final class DessinNuages {
                 {"magenta_wool", "pink_wool", "white_wool"},
                 {"purple_wool", "yellow_wool"},
         };
-        double[] angles = {Math.toRadians(65), Math.toRadians(205), Math.toRadians(320)};
+        // la bleue à l'est-nord-est : au sud-est, elle cachait les étages aux spectateurs
+        double[] angles = {Math.toRadians(345), Math.toRadians(205), Math.toRadians(320)};
         int[] hauteurs = {top - 2, top + 4, Plateaux.Y_BAS - 6};
         for (int i = 0; i < 3; i++) {
             double d = r + 19 + i * 3;
-            int x = (int) Math.round(Math.cos(angles[i]) * d) + (i == 0 ? 10 : 0); // la bleue, reculée : elle cachait les étages
+            int x = (int) Math.round(Math.cos(angles[i]) * d);
             int z = (int) Math.round(Math.sin(angles[i]) * d);
             Pieces.montgolfiere(m, x, hauteurs[i], z, 5.5 - i * 0.5, bandes[i]);
         }

@@ -2219,12 +2219,32 @@ Captures finales : `<scratchpad>/tntrun/qg-ensemble.png`, `qg-joueur.png`, `qg-j
 lointains du décor (le L de l'enseigne du QG, l'arc-en-ciel des Nuages) ; ils arrivent dès qu'il s'est approché du
 centre (ce qui est le cas de tout joueur éliminé). Les captures « ensemble » ont été prises après un aller-retour.
 
+**Retouches du directeur artistique (second passage, 28 points)** : un directeur artistique a joué les trois cartes
+au vrai client (captures « avant » dans `<scratchpad>/tntrun/da/`) ; tout a été repris, puis revu au vrai client
+(captures « après » dans `<scratchpad>/tntrun/apres/`, planches `avant-apres-qg.png`, `avant-apres-mine.png`,
+`avant-apres-nuages.png`, `avant-apres-vote.png`). Vu au vrai client après les retouches : infobulle du menu (« Cartes :
+le QG, la Mine et les Nuages (au vote) »), « Pas de préférence : la carte sera tirée au sort parmi les trois. », plume
+sans nom qui s'affiche, « Attends que le sol tombe ! » (double saut refusé pendant que le sol tient, plume gardée),
+« Le sol tombe ! », « Ami4 est tombé · 2 joueurs en vie », « Éliminé ! », « Manche 1 : Ami1 ! » puis « Ordre de
+chute : … » et « Manche 2 sur 3 : c'est reparti ! », « Ami1 gagne ! » sans nouvelle périmée dans la barre d'action, salon
+en cercle (à l'arrivée de la survie et au retour d'une partie, chacun face au centre). Le QG : quatre couleurs franches
+(bleu ciel, jaune, rose, violet), bandes de couleur sur les tours, enseigne entière au-dessus des toits, îles au loin,
+dirigeable à l'ouest (au nord-ouest, il doublait l'enseigne). La Mine : éclairée (lichen, fissures, géodes), fenêtre
+ouverte au sud, enseigne remontée et avancée (l'étage du haut cachait le milieu des lettres) et alcôve refermée (elle
+s'ouvrait sur le ciel), plus de poutre du haut au nord, spectateurs juste au-dessus de l'étage du haut. Les Nuages : mer
+basse, étoiles et bord bleu à l'étage du haut, montgolfière bleue à l'est-nord-est (au sud-est, elle cachait les
+étages). Captures de jeu prises avec `ffmpeg -f x11grab` (2 à 4 images par seconde) : `import` est trop lent pour un
+titre de 1,6 s.
+
 Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs `--prod`, plugin 2.7.0) :
 
 | Banc | Résultat |
 |---|---|
 | JUnit (tout le plugin) | 827/827 |
+| JUnit après les retouches du directeur artistique | 836/836 |
 | Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 |
 | `tntrun-banc.js tout` (jar final, après les retouches des cartes) | 155/157 : les deux erreurs, « plus aucun coffre en cours » (T1, T4), venaient des deux joueurs des captures au vrai client, partis du serveur en étant aux mini-jeux (leur coffre attendait leur retour, comme prévu) ; après leur reconnexion (rentrés en survie, coffres rendus), T1 + T4 relancés : 78/78. Détail : T1 63, T2 13, T3 17, T4 15, T5 37, T6 12 = **157/157**. Premier passage (avant les retouches) : 155/157, les deux erreurs étaient les stats lues trop tôt (le banc attend maintenant) |
 | `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, jar d'avant les retouches des cartes : seul le décor a changé depuis) | 137/137 |
+| `tntrun-banc.js tout` après les retouches du directeur artistique (jar final) | **176/176** : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 13. Premier passage : 171/176, les cinq erreurs venaient du banc (le chemin du dossier contenait « tntrun », pris pour une tombe de joueur ; l'annonce de la carte lue avant d'arriver ; le point des spectateurs de la Mine est maintenant sous la voûte, sur la corniche du sud) |
+| `minijeux-banc.js tout` (B1-B12) après les retouches (salon en cercle, titre court, tableau, menu) | 137/137 |
 | Mise à jour 2.6.0 → 2.7.0 comme au guide § 14 (`maj-a-chaud.js`, jar 2.6.0 du pack publié `3d6aa2b`, `LEQG.jar` écrasé sur place serveur allumé, avec une partie de Spleef et une de Loup-Garou en cours, `YML=minijeux.yml`) | 40/41 : « Nouvelle version de LEQG posée (2.7.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)` (copie dans `anciens/`), « 6 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, essai) », survie de chacun intacte. La seule erreur : le `leqg diag` lancé juste après la relance disait « 1 avertissement » (la machine faisait tourner un autre serveur et ses bots en même temps : TPS, comme à la 2.6.0) ; relancé sur le même dossier : `Tout est en ordre ✔` |
