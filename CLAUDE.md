@@ -211,6 +211,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (plus tard) — Le propriétaire : « continue sans t'arrêter jusqu'à la fin de ce qui est prévu ». Accord
+  **permanent** pour pousser chaque étape du bot sur `base-bot-roles-perso` une fois testée et contre-vérifiée. Décisions :
+  `/inventaire` et `/fiche` réservés aux admins Discord, **le joueur n'est PAS prévenu** (choix explicite) ; **radio de la
+  meute rouge**. Loup-garou en temps réel : pas encore testé par eux. En cours : L3 (récap du dimanche), L4 + radio rouge
+  (plugin 2.5.3, `leqg34/l4-radio`, bot `minecraft-l3`). Ensuite : L5 (images), loup-garou « tranquille », puis
+  **proposer** d'autres mini-jeux (ne commencer que ceux qu'il accepte).
 - **03/12/2026** — **2.5.2 publiée** (pack `536ebb87…`) : la vraie tête du skin sur la carte `/stat` (champ `skin` dans
   `stats`/`stats-tous`, skins SkinsRestorer compris, `stats/skins.json`). Bot : branche `minecraft-skin` (abd5375 + 86b2c2d,
   92 tests), **poussée en production** avec l'accord du propriétaire (a8be22c, fusion avec les nouveaux graphismes 511c501 de l'autre discussion).
