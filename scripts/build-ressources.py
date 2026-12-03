@@ -52,6 +52,11 @@ DROITS_ZIP = 0o100644 << 16
 DEFINITION_ECLAT = "assets/minecraft/items/echo_shard.json"
 MODELE_VANILLA_ECLAT = "minecraft:item/echo_shard"
 CAS_TALKIE = {"leqg:talkie": "leqg:item/talkie_walkie", "leqg:talkie_allume": "leqg:item/talkie_walkie_allume"}
+# 2.5.3 : la radio de la meute (Loup-Garou) est un colorant rouge, qui doit lui aussi garder son apparence vanilla
+DEFINITION_MEUTE = "assets/minecraft/items/red_dye.json"
+MODELE_VANILLA_MEUTE = "minecraft:item/red_dye"
+CAS_MEUTE = {"leqg:talkie_meute": "leqg:item/talkie_walkie_meute",
+             "leqg:talkie_meute_allume": "leqg:item/talkie_walkie_meute_allume"}
 
 FACES = {"north", "south", "east", "west", "up", "down"}
 CONTEXTES = {"thirdperson_righthand", "thirdperson_lefthand", "firstperson_righthand", "firstperson_lefthand",
@@ -265,8 +270,9 @@ def verifier_sources(source: Path = SOURCE) -> list[str]:
         erreurs.append("pack.mcmeta manquant")
     if "pack.png" not in presents:
         erreurs.append("pack.png manquant")
-    if DEFINITION_ECLAT not in presents:
-        erreurs.append(f"{DEFINITION_ECLAT} manquant")
+    for definition in (DEFINITION_ECLAT, DEFINITION_MEUTE):
+        if definition not in presents:
+            erreurs.append(f"{definition} manquant")
     contenus: dict[str, object] = {}
     for n in noms:
         donnees = (source / n).read_bytes()
@@ -299,11 +305,16 @@ def verifier_sources(source: Path = SOURCE) -> list[str]:
     eclat = contenus.get(DEFINITION_ECLAT)
     if isinstance(eclat, dict):
         verifier_eclat(eclat, erreurs)
+    meute = contenus.get(DEFINITION_MEUTE)
+    if isinstance(meute, dict):
+        verifier_eclat(meute, erreurs, DEFINITION_MEUTE, CAS_MEUTE, MODELE_VANILLA_MEUTE)
     return erreurs
 
 
-def verifier_eclat(definition: dict, erreurs: list[str]) -> None:
-    """L'éclat d'écho : le talkie-walkie pour nos deux textes custom_model_data, le modèle vanilla sinon."""
+def verifier_eclat(definition: dict, erreurs: list[str], DEFINITION_ECLAT: str = DEFINITION_ECLAT,
+                   CAS_TALKIE: dict = CAS_TALKIE, MODELE_VANILLA_ECLAT: str = MODELE_VANILLA_ECLAT) -> None:
+    """L'éclat d'écho (ou le colorant rouge de la meute) : le talkie-walkie pour nos deux textes custom_model_data,
+    le modèle vanilla sinon."""
     m = definition.get("model")
     if not isinstance(m, dict) or m.get("type") not in ("select", "minecraft:select") \
             or m.get("property") not in ("custom_model_data", "minecraft:custom_model_data"):

@@ -773,8 +773,14 @@ final class GardeLG implements Listener {
             return;
         }
         Block b = event.getClickedBlock();
-        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && rangeUnObjet(b.getType())) {
+        if (event.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && (rangeUnObjet(b.getType())
+                || (i.getType() == Material.RED_DYE && org.bukkit.Tag.ALL_SIGNS.isTagged(b.getType())))) {
+            // la radio de la meute est un colorant rouge : elle ne teint pas un panneau
             event.setUseInteractedBlock(Event.Result.DENY);
+        }
+        if (i.getType() == Material.RED_DYE && (event.getAction() == Action.RIGHT_CLICK_BLOCK
+                || event.getAction() == Action.RIGHT_CLICK_AIR)) {
+            event.setUseItemInHand(Event.Result.DENY);
         }
         if (event.getHand() == EquipmentSlot.HAND || event.getHand() == EquipmentSlot.OFF_HAND) {
             m.jeu().utiliser(event, i);

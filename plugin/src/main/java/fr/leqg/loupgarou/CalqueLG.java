@@ -111,7 +111,7 @@ final class CalqueLG implements CalqueJeu {
     }
 
     private ObjetJeu objetRadio(ItemStack i, PartieLG p) {
-        if (i == null || i.getType() != Material.ECHO_SHARD) {
+        if (i == null || !ObjetsLG.materiauRadio(i.getType())) {
             return null;
         }
         ObjetJeu o = m.objets().objet(i);

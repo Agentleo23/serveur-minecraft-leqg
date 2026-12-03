@@ -119,10 +119,41 @@ class SourcesDuPack(unittest.TestCase):
         self.assertEqual({c["when"]: c["model"]["model"] for c in m["cases"]},
                          {"leqg:talkie": "leqg:item/talkie_walkie",
                           "leqg:talkie_allume": "leqg:item/talkie_walkie_allume"})
-        # Rien d'autre que l'éclat d'écho n'est modifié dans Minecraft
+        # Rien d'autre que l'éclat d'écho et le colorant rouge (radio de la meute, 2.5.3) n'est modifié dans Minecraft
         self.assertEqual(sorted(p.relative_to(SOURCE).as_posix()
                                 for p in (SOURCE / "assets" / "minecraft").rglob("*") if p.is_file()),
-                         ["assets/minecraft/items/echo_shard.json"])
+                         ["assets/minecraft/items/echo_shard.json", "assets/minecraft/items/red_dye.json"])
+
+    def test_radio_de_la_meute_repli_sur_le_colorant_rouge_vanilla(self):
+        m = lire_json(SOURCE / "assets/minecraft/items/red_dye.json")["model"]
+        self.assertEqual(m["type"], "minecraft:select")
+        self.assertEqual(m["property"], "minecraft:custom_model_data")
+        self.assertEqual(m.get("index", 0), 0)
+        self.assertEqual(m["fallback"], {"type": "minecraft:model", "model": "minecraft:item/red_dye"})
+        self.assertEqual({c["when"]: c["model"]["model"] for c in m["cases"]},
+                         {"leqg:talkie_meute": "leqg:item/talkie_walkie_meute",
+                          "leqg:talkie_meute_allume": "leqg:item/talkie_walkie_meute_allume"})
+        # même modèle 3D que le talkie, seule la texture change (boîtier rouge)
+        for suffixe in ("", "_allume"):
+            normal = lire_json(SOURCE / f"assets/leqg/models/item/talkie_walkie{suffixe}.json")
+            rouge = lire_json(SOURCE / f"assets/leqg/models/item/talkie_walkie_meute{suffixe}.json")
+            self.assertEqual(normal["elements"], rouge["elements"])
+            self.assertEqual(rouge["textures"]["talkie"], f"leqg:item/talkie_walkie_meute{suffixe}")
+        # le texte custom_model_data écrit par le plugin est celui du pack
+        java = (ROOT / "plugin/src/main/java/fr/leqg/social/voice/RadioItems.java").read_text(encoding="utf-8")
+        self.assertIn('MODEL_MEUTE_OFF = "leqg:talkie_meute"', java)
+        self.assertIn('MODEL_MEUTE_ON = "leqg:talkie_meute_allume"', java)
+
+    @unittest.skipIf(dessin is None, "Pillow absent")
+    def test_radio_de_la_meute_est_rouge(self):
+        from PIL import Image
+        for suffixe in ("", "_allume"):
+            with Image.open(SOURCE / f"assets/leqg/textures/item/talkie_walkie_meute{suffixe}.png") as im:
+                r, g, b, _ = im.convert("RGBA").getpixel((63, 63))   # coin du plastique du boîtier
+            self.assertTrue(r > 120 and g < 60 and b < 60, (r, g, b))
+            with Image.open(SOURCE / f"assets/leqg/textures/item/talkie_walkie{suffixe}.png") as im:
+                r2, g2, b2, _ = im.convert("RGBA").getpixel((63, 63))
+            self.assertTrue(abs(r2 - g2) < 30, "le talkie du village reste gris")
 
     def test_modele_allume_lumineux(self):
         eteint = lire_json(SOURCE / "assets/leqg/models/item/talkie_walkie.json")
@@ -269,6 +300,12 @@ class CompareAuVraiClient(unittest.TestCase):
         notre = lire_json(SOURCE / "assets/minecraft/items/echo_shard.json")
         self.assertEqual(vanilla["model"], notre["model"]["fallback"])
         self.assertIn("assets/minecraft/models/item/echo_shard.json", self.jar.namelist())
+
+    def test_colorant_rouge_vanilla_identique_au_repli(self):
+        vanilla = json.loads(self.jar.read("assets/minecraft/items/red_dye.json"))
+        notre = lire_json(SOURCE / "assets/minecraft/items/red_dye.json")
+        self.assertEqual(vanilla["model"], notre["model"]["fallback"])
+        self.assertIn("assets/minecraft/models/item/red_dye.json", self.jar.namelist())
 
 
 if __name__ == "__main__":

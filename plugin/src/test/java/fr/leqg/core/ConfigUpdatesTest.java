@@ -509,6 +509,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa252_configJamaisModifieEstRemplace() throws Exception {
+        // la 2.5.3 : nouveau pack de ressources (radio rouge de la meute) ; config.yml n'avait pas changé de la 2.4.1
+        // à la 2.5.2
+        assertUpdatedFrom("2.5.2", List.of("config.yml"));
+        String old = new String(published("2.5.2", "config.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("config.yml"), StandardCharsets.UTF_8);
+        assertTrue(old.contains("leqg-ressources-746bfa95780a.zip"));
+        assertTrue(now.contains("leqg-ressources-" + ResourcePackSettings.DEFAULT_SHA1.substring(0, 12) + ".zip"));
+        assertFalse(now.contains("746bfa95780a"));
+    }
+
+    @Test
     void miseAJourDepuisLa250_discordJamaisModifieEstRemplace() throws Exception {
         // la 2.5.1 : liaison des comptes (liaison.duree-code) et stats (stats.compter-insultes, stats.instantanes-jours)
         assertUpdatedFrom("2.5.0", List.of("discord.yml"));

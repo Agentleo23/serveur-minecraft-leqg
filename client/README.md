@@ -29,10 +29,16 @@ change qu'un objet : l'éclat d'écho. Un éclat d'écho qui porte le texte `leq
 en 3D (antenne, voyant, bouton rotatif, grille de haut-parleur, écran, touches, bouton d'appel, batterie et clip) ;
 tous les autres éclats d'écho gardent le modèle de Minecraft. Un joueur qui refuse le pack voit l'éclat d'écho normal.
 
+Depuis la 2.5.3, il change aussi le **colorant rouge** : la radio de la meute du Loup-Garou (un colorant rouge qui porte
+`leqg:talkie_meute` ou `leqg:talkie_meute_allume`) devient le même talkie-walkie, au boîtier **rouge** ; les autres
+colorants rouges gardent le modèle de Minecraft. Sans le pack, la radio de la meute reste un colorant rouge (nom en
+rouge « Radio des loups ») : rouge dans les deux cas.
+
 | Fichier | Fait comment |
 |---|---|
 | `pack.mcmeta` | À la main : description et format (97 = Minecraft 26.3). |
 | `assets/minecraft/items/echo_shard.json` | À la main : choix du modèle d'après `custom_model_data`, repli sur le modèle vanilla. |
+| `assets/minecraft/items/red_dye.json` | À la main : pareil pour la radio de la meute (talkie rouge), repli sur le colorant rouge vanilla. |
 | `assets/leqg/models/item/talkie_walkie*.json` | Générés par `tools/ressources/dessiner_talkie.py` (blocs du modèle et positions d'affichage). |
 | `assets/leqg/textures/item/talkie_walkie*.png` | Générés par le même script (64×64, dessinés pixel par pixel en Python). |
 | `pack.png` | Généré par le même script : le talkie allumé sur le ciel de l'icône du serveur. |
