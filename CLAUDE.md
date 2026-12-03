@@ -211,6 +211,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** — **2.5.2 (plugin, branche locale `leqg33/skin`, /home/user/wt-tete, rien de publié ni poussé)** :
+  le propriétaire voit une tête qui n'est pas son skin sur la carte de `/stat` (le bot dessinait une tête tirée de
+  l'UUID). `stats` et `stats-tous` donnent maintenant `skin {url, modele}` : la propriété `textures` du profil (celle
+  que SkinsRestorer remplace), gardée par joueur dans `plugins/LEQG/stats/skins.json` (`fr.leqg.core.stats.Skins`),
+  seulement `textures.minecraft.net`. Aucun fichier de réglages ne change. Contrat : `docs/dev/DISCORD.md` § 14.10 ;
+  guide § 14 « Passer de la 2.5.1 à la 2.5.2 ». Bancs : JUnit 774, D11 16/16, D7 35/35, B1-B12 137/137,
+  `maj-a-chaud.js` 2.5.1 → 2.5.2 39/39. **Reste** : le bot (tête dessinée depuis l'URL, repli Mojang puis tête
+  générée), publier les deux avec l'accord du propriétaire.
 - **02/12/2026** (fin d'après-midi) — **2.5.1 publiée** (pack `7279b946…`) : liaison Discord↔Minecraft (`/discord lier`,
   code tapé sur Discord, outils admin), compteurs du QG (`fr.leqg.core.stats`), `/stat`. Côté Minestrator : 2.5.0 installée,
   `discord.yml` allumé (3e port pris) par la discussion « ordinateur » ; **le `.env` du bot n'est pas encore rempli** (le Mac

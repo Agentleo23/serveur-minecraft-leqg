@@ -5,6 +5,7 @@
 //   LEQG_TEST_CACHE=<cache> PORT=26301 RCON=26302 API=26303 [MJTEST=<MiniJeuxTest.jar>] \
 //     node tools/dev/discord/faux-bot.js <dossier-du-serveur> <LEQG.jar> <D1|…|D5|D7|D8|D9|D10|DS|DJ|tout|preparer|surveiller>
 // D7 (liaison), D8 (stats survie / mini-jeux) et D9 (op stats) : 2.5.1, avec MiniJeuxTest.jar (MJTEST, « mjtest stat »).
+// D11 (skin vu en jeu dans stats / stats-tous) : 2.5.2, avec MiniJeuxTest.jar (« mjtest textures »).
 //
 // « preparer » : serveur neuf (--fresh --prod --no-via), discord.yml réglé (actif: true, api.port = API), leqg reload.
 // Chaque scénario part du serveur tel qu'il est (préparé et allumé), et le laisse allumé.
@@ -18,7 +19,7 @@ const c = require('./client.js');
 
 const [DIR, JAR, QUOI = 'tout'] = process.argv.slice(2);
 if (!DIR || !JAR) {
-  console.error('usage : faux-bot.js <dossier> <LEQG.jar> <D1|D2|D3|D4|D5|D10|DS|DJ|tout|preparer|surveiller>');
+  console.error('usage : faux-bot.js <dossier> <LEQG.jar> <D1|D2|D3|D4|D5|D7|D8|D9|D10|D11|DS|DJ|tout|preparer|surveiller>');
   process.exit(2);
 }
 const PORT = Number(process.env.PORT || 26301);
@@ -28,7 +29,7 @@ const OUTILS = path.resolve(__dirname, '..');
 const DISCORD_YML = path.join(DIR, 'plugins/LEQG/discord.yml');
 const SECRET = path.join(DIR, 'plugins/LEQG/discord/secret.txt');
 // la version du plugin essayé (tirée du nom du jar, ou VERSION=…)
-const VERSION = process.env.VERSION || ((/LEQG-([0-9][0-9A-Za-z.-]*)\.jar$/.exec(path.basename(JAR || '')) || [])[1]) || '2.5.1';
+const VERSION = process.env.VERSION || ((/LEQG-([0-9][0-9A-Za-z.-]*)\.jar$/.exec(path.basename(JAR || '')) || [])[1]) || '2.5.2';
 const TEST = VERSION.replace(/^(\d+)\.(\d+)\.(\d+).*$/, (x, a, b, c2) => `${a}.${b}.${Number(c2) + 1}-test`);
 
 let ok = 0;
@@ -637,7 +638,7 @@ async function D7() {
   verifier('D7-16 Bob déjà lié : « compte-deja-lie » (avec le compte Discord)', r.reponse && r.reponse.erreur === 'compte-deja-lie'
     && r.reponse.discord === DBOB, court(r));
   const bob = await joueurQuiLit('Bob');
-  const avisBob = await bob.attendreMessage(/Pendant ton absence .*Un admin \(leo_admin \(Discord\)\) a lié ton compte au compte Discord @bob_d/, 10000);
+  const avisBob = await bob.attendreMessage(/Pendant ton absence .*Un admin \(leo_admin \(Discord\)\) a lié ton compte au compte Discord @bob_d/, 20000); // envoyé 10 s après la connexion : marge pour une machine chargée
   verifier('D7-17 Bob à sa connexion : « Pendant ton absence … un admin a lié ton compte »', avisBob, JSON.stringify(bob.messages));
   // console : délier Bob (il est en ligne : prévenu tout de suite)
   bob.messages.length = 0;
@@ -846,6 +847,104 @@ async function D9() {
   lia.quit();
 }
 
+// ── D11 : le skin vu en jeu dans stats et stats-tous (2.5.2) ──
+
+const HEX1 = '1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b';
+const HEX2 = '31f477eb1a7beee631c2ca64d06f8f68fa93a3386d04452ab27f43acdf1b60cb';
+const URL1 = 'https://textures.minecraft.net/texture/' + HEX1;
+const URL2 = 'https://textures.minecraft.net/texture/' + HEX2;
+/** Une propriété « textures » comme celle de Mojang ou de SkinsRestorer (base64 d'un JSON). */
+function textures(url, modele) {
+  const skin = { url };
+  if (modele) skin.metadata = { model: modele };
+  return Buffer.from(JSON.stringify({ timestamp: Date.now(), profileId: '0', profileName: 'x', textures: { SKIN: skin } }))
+    .toString('base64');
+}
+const ZED = process.env.ZED || ('Zed' + String(Date.now() % 100000));
+const YAN = process.env.YAN || ('Yan' + String(Date.now() % 100000));
+
+async function D11() {
+  console.log('▶ D11 — skin vu en jeu (propriété textures) dans stats et stats-tous');
+  const skinsJson = path.join(DIR, 'plugins/LEQG/stats/skins.json');
+  let zed = await joueur(ZED);
+  const yan = await joueur(YAN);
+  await dormir(1500);
+  let s = await statsDe(ZED);
+  verifier('D11-1 joueur sans textures (bot hors ligne) : pas de champ skin', s.pseudo === ZED && !('skin' in s), court(s));
+  let r = rcon(`mjtest textures ${ZED} ${textures('http://textures.minecraft.net/texture/' + HEX1, 'slim')}`);
+  verifier('D11-2 textures posées sur le profil (comme SkinsRestorer)', /posees/.test(r), r);
+  s = await statsDe(ZED);
+  verifier('D11-3 stats : skin {url en https, modele slim}, relu tout de suite', s.skin && s.skin.url === URL1
+    && s.skin.modele === 'slim' && Object.keys(s.skin).length === 2, court(s.skin));
+  let t = (await api('stats-tous', {})).reponse || {};
+  let z = t.joueurs && t.joueurs.find((j) => j.pseudo === ZED);
+  let y = t.joueurs && t.joueurs.find((j) => j.pseudo === YAN);
+  verifier('D11-4 stats-tous : même skin pour lui, pas de champ pour un joueur sans textures', z && z.skin
+    && z.skin.url === URL1 && z.skin.modele === 'slim' && y && !('skin' in y), court([z, y]));
+  verifier('D11-5 rien du skin dans les instantanés (bilan seulement)', (() => {
+    const inst = path.join(DIR, 'plugins/LEQG/stats/instantanes');
+    if (!fs.existsSync(inst)) return true;
+    return fs.readdirSync(inst).filter((f) => f.endsWith('.json.gz')).every((f) => !/textures\.minecraft/.test(
+      require('node:zlib').gunzipSync(fs.readFileSync(path.join(inst, f))).toString()));
+  })());
+  rcon(`mjtest textures ${ZED} ${textures('https://evil.example/texture/' + HEX2, 'classic')}`);
+  s = await statsDe(ZED);
+  verifier('D11-6 hôte refusé (evil.example) : le skin connu reste', s.skin && s.skin.url === URL1, court(s.skin));
+  rcon(`mjtest textures ${ZED} ${textures(URL2)}`);
+  s = await statsDe(ZED);
+  verifier('D11-7 nouveau skin (sans metadata) : classic', s.skin && s.skin.url === URL2 && s.skin.modele === 'classic',
+    court(s.skin));
+  rcon(`mjtest textures ${ZED} aucune`);
+  s = await statsDe(ZED);
+  verifier('D11-8 textures retirées du profil : la dernière valeur vue reste', s.skin && s.skin.url === URL2, court(s.skin));
+  // vu sans aucune demande de stats : relu chaque minute, écrit sur le disque
+  rcon(`mjtest textures ${ZED} ${textures(URL1, 'slim')}`);
+  const surDisque = await attendre(() => {
+    try {
+      const j = JSON.parse(fs.readFileSync(skinsJson, 'utf8'));
+      const x = j.joueurs && Object.values(j.joueurs).find((v) => v.url === URL1 && v.modele === 'slim');
+      return x || null;
+    } catch { return null; }
+  }, 150000, 2000);
+  verifier('D11-9 skin changé en jeu vu sans demande (chaque minute) et écrit dans stats/skins.json', surDisque);
+  zed.quit();
+  yan.quit();
+  await dormir(2000);
+  s = await statsDe(ZED);
+  verifier('D11-10 hors ligne : le dernier skin vu est gardé', s.enLigne === false && s.skin && s.skin.url === URL1
+    && s.skin.modele === 'slim', court(s));
+  arreter();
+  demarrer();
+  s = await statsDe(ZED);
+  verifier('D11-11 après un redémarrage : toujours là (relu de skins.json)', s.skin && s.skin.url === URL1, court(s.skin));
+  s = await statsDe(YAN);
+  verifier('D11-12 joueur jamais vu avec des textures : pas de champ', s.pseudo === YAN && !('skin' in s), court(s));
+  zed = await joueur(ZED);
+  await dormir(4000);
+  s = await statsDe(ZED);
+  verifier('D11-13 reconnecté sans textures (hors ligne) : le skin gardé reste', s.enLigne === true && s.skin
+    && s.skin.url === URL1, court(s.skin));
+  zed.quit();
+  await dormir(1500);
+  // fichier abîmé : mis de côté, avertissement, le reste marche
+  arreter();
+  fs.writeFileSync(skinsJson, '{ abîmé');
+  demarrer();
+  const log = lignesLog();
+  verifier('D11-14 skins.json abîmé : avertissement et mis de côté (.illisible)', /skins\.json illisible/.test(log)
+    && fs.existsSync(skinsJson + '.illisible'), log.split('\n').filter((l) => /skins/.test(l)).join('\n'));
+  s = await statsDe(ZED);
+  verifier('D11-15 après le fichier abîmé : stats répond, sans skin (relu à la prochaine connexion)', s.pseudo === ZED
+    && !('skin' in s), court(s));
+  zed = await joueur(ZED);
+  rcon(`mjtest textures ${ZED} ${textures(URL2, 'slim')}`);
+  s = await statsDe(ZED);
+  verifier('D11-16 puis le skin revient dès qu\'il est vu', s.skin && s.skin.url === URL2 && s.skin.modele === 'slim',
+    court(s.skin));
+  zed.quit();
+  await dormir(1500);
+}
+
 async function surveiller() {
   let depuis = 0;
   for (;;) {
@@ -864,11 +963,11 @@ async function surveiller() {
 }
 
 (async () => {
-  const scenarios = { D1, D2, D3, D4, D5, D7, D8, D9, D10, DS, DJ };
+  const scenarios = { D1, D2, D3, D4, D5, D7, D8, D9, D10, D11, DS, DJ };
   try {
     if (QUOI === 'surveiller') return await surveiller();
     if (QUOI === 'preparer' || QUOI === 'tout') await preparer();
-    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D7', 'D8', 'D9', 'D10', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
+    const liste = QUOI === 'tout' ? ['D1', 'D2', 'D3', 'D4', 'D5', 'D7', 'D8', 'D9', 'D10', 'D11', 'DS', 'DJ'] : QUOI === 'preparer' ? [] : QUOI.split(',');
     for (const s of liste) {
       if (!scenarios[s]) throw new Error('scénario inconnu : ' + s);
       await scenarios[s]();

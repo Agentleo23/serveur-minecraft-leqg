@@ -812,8 +812,8 @@ Option : ouvrir `/fiche` à `isTeamStaff` (comme `/dossier`) si le propriétaire
 |---|---|---|---|
 | **L1 — logs** | **2.5.0** : module `discord` (API chiffrée, `etat`, `evenements`, journal d'événements : démarrage, arrêt, mise à jour, maintenance, sanctions, plantage après coup), `discord.yml`, `leqg discord diag/secret` ; **compteurs LEQG et instantanés dès cette version** (pour avoir de l'historique au moment du récap) ; isolation des stats survie/mini-jeux | `features/minecraft/api.js`, `ping.js`, `surveillance.js` ; salon 📡 créé par le bot + message d’état épinglé ; réglages dans `.env` (`MC_*`) | faux bot Node contre le serveur de test ; faux plugin Node contre le bot |
 | **L2 — liaison + /stat** | 2.5.1 : `lier`, `delier`, `liens`, `stats` ; `/discord` | `/minecraft …`, `/stat` (texte + carte HUD) | idem + vrai client pour le message en jeu |
-| **L3 — récap du dimanche** | (rien, ou 2.5.2 si des compteurs manquent) | `recap.js`, trophées Minecraft, 2 lignes dans `weeklyStats.js` | `/mc-admin apercu-recap` + test hors ligne sur des instantanés figés |
-| **L4 — /inventaire + fiche admin** | 2.5.2 : `inventaire`, `fiche`, notifications de transparence | `/inventaire` (texte), `/fiche`, `/mc-admin …` | banc + vrai client (message « 👁 ») |
+| **L3 — récap du dimanche** | (rien, ou 2.5.3 si des compteurs manquent) | `recap.js`, trophées Minecraft, 2 lignes dans `weeklyStats.js` | `/mc-admin apercu-recap` + test hors ligne sur des instantanés figés |
+| **L4 — /inventaire + fiche admin** | 2.5.3 (la 2.5.2 a servi au champ `skin`, § 14.10) : `inventaire`, `fiche`, notifications de transparence | `/inventaire` (texte), `/fiche`, `/mc-admin …` | banc + vrai client (message « 👁 ») |
 | **L5 — images (facultatif)** | — | inventaire en image (textures téléchargées sur le VPS), « vue du ciel » squaremap | à la main sur un serveur Discord de test |
 
 **Numéros de version (contre-examen)** : le journal du 30/11 réservait **2.5.0** au « Loup-garou tranquille aux
@@ -1151,6 +1151,24 @@ partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1
   "periode": "toujours|semaine",
   "semaine": { "depuis": {"date": "2026-11-29", "t": ms} | null, "complet": false?, "survie": {…}, "minijeux": {…}, "leqg": {…} } }
 ```
+**2.5.2 : champ facultatif `skin`** dans la réponse de `stats` et dans chaque joueur de `stats-tous` :
+```json
+"skin": { "url": "https://textures.minecraft.net/texture/<hex>", "modele": "classic" | "slim" }
+```
+Source : la propriété `textures` du profil du joueur connecté (base64 d'un JSON → `textures.SKIN.url`,
+`textures.SKIN.metadata.model` = `slim`, sinon `classic`). C'est celle que **SkinsRestorer** remplace : elle donne
+le skin vu en jeu, même un `/skin set` que Mojang ne connaît pas. Relue à la connexion (et 3 s après, SkinsRestorer
+pouvant la poser juste après), chaque minute, à la déconnexion, et à chaque `stats` (joueur en ligne) ou
+`stats-tous` (tous les joueurs en ligne). La dernière valeur vue est gardée par joueur dans
+`plugins/LEQG/stats/skins.json` (écrit chaque minute et à la déconnexion) : un joueur hors ligne a son dernier skin
+vu. Règle d'hôte (le bot applique la même) : seulement `textures.minecraft.net`, `http` devient `https`, chemin
+`/texture/<hex de 1 à 128>`, sans port, identifiant, paramètres ni fragment ; sinon pas de champ (et le skin déjà
+gardé reste). **Pas de champ** si le skin est inconnu (joueur jamais vu avec des textures depuis la 2.5.2, serveur
+hors ligne, `skins.json` abîmé : mis de côté en `skins.json.illisible`, avertissement, relu à la prochaine
+connexion). Un profil sans textures n'efface jamais la valeur gardée. Le skin n'entre pas dans les instantanés. Loup-
+Garou : rien ne change (les stats d'un participant sont déjà refusées pendant la partie). Bot : avec un plugin 2.5.1,
+pas de champ → Mojang par UUID, puis la tête générée.
+
 `semaine` = différence avec l'instantané d'il y a 7 jours (le plus proche avant) ; `depuis: null` et `complet: false`
 s'il n'y en a pas encore (différence depuis le début). Les compteurs « plus grande / plus petite valeur » n'ont pas de
 différence : ils sont omis de `semaine.leqg`.

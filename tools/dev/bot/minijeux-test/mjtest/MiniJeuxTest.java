@@ -145,6 +145,22 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     }
                     s.sendMessage("stat " + st + " = " + (args.length >= 5 ? "?" : p.getStatistic(st)) + " (" + p.getWorld().getName() + ")");
                 }
+                case "textures" -> {
+                    // mjtest textures <joueur> <base64|aucune> : pose (ou retire) la propriété « textures » du profil,
+                    // comme SkinsRestorer (banc du skin, 2.5.2 : un bot hors ligne n'a pas de textures)
+                    com.destroystokyo.paper.profile.PlayerProfile pr = p.getPlayerProfile();
+                    if (args[2].equalsIgnoreCase("aucune")) {
+                        pr.removeProperty("textures");
+                    } else {
+                        pr.setProperty(new com.destroystokyo.paper.profile.ProfileProperty("textures", args[2]));
+                    }
+                    p.setPlayerProfile(pr);
+                    boolean a = false;
+                    for (var x : p.getPlayerProfile().getProperties()) {
+                        a |= x.getName().equals("textures");
+                    }
+                    s.sendMessage("textures " + (a ? "posees" : "absentes"));
+                }
                 case "etat" -> {
                     String name = args.length >= 3 ? args[2] : "etat";
                     File f = new File(getDataFolder(), name + ".json");

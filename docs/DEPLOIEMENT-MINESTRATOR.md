@@ -597,6 +597,23 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.5.1 à la 2.5.2 (la vraie tête de chacun sur la carte de /stat)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée, **aucun fichier de réglages ne change** (ni
+`discord.yml`, ni les autres) : rien à refaire si ton lien Discord est allumé.
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.5.2) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.5.2 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+
+C'est tout. Ce qui change : le serveur garde le **skin que chacun a vraiment en jeu** (y compris un skin posé avec
+`/skin set` de SkinsRestorer, que Mojang ne connaît pas) et le donne au bot avec les stats. Sur la carte image de
+`/stat`, la tête à côté du pseudo est donc la vraie tête du joueur. Un joueur qui ne s'est pas encore connecté
+depuis la mise à jour a sa tête Mojang (ou une tête dessinée en attendant) : sa vraie tête arrive dès sa prochaine
+connexion. Un skin changé en jeu est vu dans la minute.
+
 ### Passer de la 2.5.0 à la 2.5.1 (lier son compte Discord, et les stats)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée, rien de nouveau à régler.

@@ -656,6 +656,8 @@ plugin de TEST écrit à part de LEQG (oracle indépendant), `tools/dev/bot/mini
 - `mjtest halte <ETAPE> [n]` : `Runtime.halt(137)` (comme `kill -9`) quand un passage atteint cette étape
   (`PassageHooks.Etape` : `DEPART_COFFRE_ECRIT`, `DEPART_MARQUEUR`, `DEPART_VIDE`, `DEPART_TELEPORTE`, `RETOUR_VIDE`,
   `RETOUR_TELEPORTE`, `RETOUR_REMIS`, `RETOUR_SAUVE`, `RETOUR_ARCHIVE`) ;
+- `mjtest textures <joueur> <base64|aucune>` (2.5.2) : pose ou retire la propriété `textures` du profil, comme
+  SkinsRestorer (banc D11) ; `mjtest stat <joueur> <STATISTIC> <n> [sous-type]` (2.5.1, bancs D8-D9) ;
 - `mjtest perle|monture|bateau|descendre|laisse|feu|eteindre|degats|planer|chute|lit|reveil <joueur>` : les situations
   qui doivent empêcher un départ.
 
@@ -1923,6 +1925,40 @@ Résultats du 02/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 
 | Mise à jour 2.5.0 → 2.5.1 (façon simple du guide § 14 : jar posé serveur allumé, `leqg redemarrer 1m`) | `discord.yml` jamais touché : remplacé (copie dans `anciens/`), « Tout est en ordre ✔ » au redémarrage suivant (au 1er, seulement un ⚠ TPS dû à la machine chargée) ; `discord.yml` allumé : gardé tel quel, modèle dans `modeles/`, ⚠ « tu l'as modifié… », l'API répond (mêmes mot de passe et port, `ops` de la L2) ; supprimer `discord.yml` + `leqg reload` + remettre `actif`/`port` + `leqg reload` : l'avertissement disparaît, l'API répond |
 | Vrai client 26.3 (`lang:fr_fr`, captures `l2-cap/`) | `/discord lier` : « 🔗 Ton code : 5M5-MXP (clique pour le copier) », « Sur le Discord du QG, tape : /minecraft lier code:5M5MXP », « Il marche 10 minutes, une seule fois. Ne le donne à personne, même pas à un admin. » ; après `lier` : « ✔ Ton compte est lié à Discord : @leqg_test (nom d'utilisateur Discord). », « Ce n'est pas toi ? [Ce n'est pas moi → délier] » (rouge, souligné), « Ce que ça change » ; `/discord` : « Ton compte est lié à @leqg_test depuis le 02/12/2026. » ; hors ligne, `admin-delier` puis `admin-lier` : à la connexion, après l'accueil, « Pendant ton absence (02/12/2026) : … a délié ton compte … » et « … a lié ton compte au compte Discord @leqg_test2. » (au premier essai ces avis passaient avant « Bon retour au QG » : envoyés maintenant 10 s après la connexion) |
 
+
+## La vraie tête du skin dans les stats (2.5.2)
+
+Contrat : `docs/dev/DISCORD.md` § 14.10 (champ `skin {url, modele}` de `stats` et `stats-tous`). Le serveur du banc
+est hors ligne : les bots n'ont pas de textures. Le plugin de test pose donc la propriété comme SkinsRestorer :
+`mjtest textures <joueur> <base64|aucune>` (`Player#setPlayerProfile`).
+
+**Hors jeu (JUnit, `SkinsTest`)** : décodage d'une vraie propriété (base64 → JSON → `textures.SKIN.url`, metadata
+`slim` / absent → `classic`), base64 coupé ou sans `=`, règle d'hôte (seulement `textures.minecraft.net`, `http` →
+`https`, refus d'un autre hôte, d'un hôte qui finit pareil, d'un port, d'un identifiant, de paramètres, d'un fragment,
+de `..`, d'un hex vide, non hex ou de plus de 128 caractères, de `ftp:`, `file:`), propriété abîmée ou trop grande,
+valeur gardée hors ligne et relue, profil sans textures qui n'efface rien, fichier abîmé mis de côté, entrées
+douteuses ignorées à la lecture, 8 fils.
+
+**Sur un vrai serveur** (`faux-bot.js D11`, avec `MJTEST`) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| D11 | bot sans textures : pas de champ ; textures posées (adresse en `http`) : `stats` rend `{url en https, modele slim}` tout de suite ; `stats-tous` pareil, et pas de champ pour un joueur sans textures ; rien du skin dans les instantanés ; hôte refusé : le skin connu reste ; nouveau skin sans metadata : `classic` ; textures retirées : la dernière valeur reste ; skin changé sans demande de stats : vu dans la minute et écrit dans `stats/skins.json` ; hors ligne : gardé ; après un redémarrage : relu ; joueur jamais vu avec des textures : pas de champ ; reconnecté sans textures : gardé ; `skins.json` abîmé : avertissement, `.illisible`, `stats` répond sans skin, puis le skin revient dès qu'il est vu |
+
+Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 2.5.2, jusqu'à 3 serveurs en même temps) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 774/774 (9 de plus : `SkinsTest`) |
+| Tests Python · `check-config.py` · `client.test.js` | 127 OK (2 sautés) · 69 · 6/6 |
+| `faux-bot.js` préparation + D7, D8, D9, D11 (même serveur) | 75/76 : seul D7-17 raté (l'avis « Pendant ton absence » part 10 s après la connexion, le banc attendait 10 s sur une machine chargée ; délai du banc porté à 20 s) ; D11 16/16, D8 + D9 sans raté |
+| `faux-bot.js` préparation + D7 (serveur neuf, délai de 20 s) | 35/35 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `maj-a-chaud.js` 2.5.1 (jar du pack publié) → 2.5.2, `sur-place` | 39/39 ; au démarrage de la 2.5.2, aucun fichier de réglages mis à jour |
+| 2.5.1 avec `discord.yml` allumé → 2.5.2 | API rouverte sur le même port, aucun avertissement sur `discord.yml` (aucun fichier de réglages ne change : pas de nouvelle empreinte dans `PublishedConfigs`) ; `leqg diag` : seulement « le bot n'est pas encore passé » et le TPS de la machine chargée |
+
+Pas vérifié ici : un vrai skin de Mojang ou de SkinsRestorer sur un serveur en ligne (le format de la propriété est le
+même que celui des tests, qui reprennent la forme exacte de Mojang) ; le dessin de la tête côté bot (banc du bot).
 
 ## Contre-vérification sceptique de la L2 (2.5.1)
 

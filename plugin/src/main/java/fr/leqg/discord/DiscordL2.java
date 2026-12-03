@@ -280,6 +280,9 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
             if (p == null && !o.hasPlayedBefore()) {
                 return OperationsLiaison.erreur("inconnu");
             }
+            if (p != null) {
+                s.noterSkin(p); // le skin vu en jeu maintenant (SkinsRestorer a pu le changer)
+            }
             String nom = p != null ? p.getName() : s.pseudo(id);
             r[0] = new Releve(id, nom == null ? "" : nom, p != null, p != null ? s.photo(p) : null, o.getFirstPlayed(),
                     p != null ? maintenant : o.getLastSeen());
@@ -343,12 +346,24 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
                 o.add("derniereMort", dm);
             }
         }
+        ajouterSkin(o, s, rel.uuid());
         o.addProperty("periode", semaine ? "semaine" : "toujours");
         if (semaine) {
             LocalDate depuis = Instantanes.creneau(maintenant).minusDays(7);
             o.add("semaine", differenceDepuis(s, rel.uuid(), b, depuis));
         }
         return o;
+    }
+
+    /**
+     * Le champ facultatif {@code skin {url, modele}} (2.5.2) : le dernier skin vu en jeu, pour que le bot dessine la
+     * vraie tête du joueur. Absent s'il est inconnu.
+     */
+    static void ajouterSkin(JsonObject o, StatsService s, UUID id) {
+        fr.leqg.core.stats.Skins.Skin skin = s.skins().de(id);
+        if (skin != null) {
+            o.add("skin", skin.enJson());
+        }
     }
 
     /** La différence entre le bilan d'un joueur et l'instantané de cette date (ou le plus proche avant). */
@@ -401,6 +416,9 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 try {
+                    for (Player p : Bukkit.getOnlinePlayers()) {
+                        s.noterSkin(p);
+                    }
                     lance.complete(s.prendreTout());
                 } catch (Throwable t) {
                     lance.completeExceptionally(t);
@@ -463,6 +481,11 @@ final class DiscordL2 implements Listener, OperationsDiscord.Extensions, Operati
             x.add("survie", b.get("survie"));
             x.add("minijeux", b.get("minijeux"));
             x.add("leqg", b.get("leqg"));
+            try {
+                ajouterSkin(x, s, UUID.fromString(e.getKey()));
+            } catch (IllegalArgumentException ex) {
+                // pas un UUID
+            }
             if (depuis != null) {
                 JsonObject a = anciens.get(e.getKey()) instanceof JsonObject aa ? aa : null;
                 x.add("difference", StatsService.difference(b, a, s.compteurs().nonAdditives(UUID.fromString(e.getKey()))));

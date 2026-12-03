@@ -7,6 +7,7 @@ import fr.leqg.LeqgPlugin;
 import fr.leqg.core.espace.Espace;
 import fr.leqg.core.espace.Espaces;
 import fr.leqg.core.event.EspaceChangeEvent;
+import com.destroystokyo.paper.profile.ProfileProperty;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -69,6 +70,7 @@ public final class StatsService implements Listener {
 
     private final LeqgPlugin plugin;
     private final Path racine;
+    private final Skins skins;
     private final Compteurs compteurs;
     private final Instantanes instantanes;
     private final Map<UUID, Isolation> isolations = new ConcurrentHashMap<>();
@@ -91,6 +93,7 @@ public final class StatsService implements Listener {
         this.racine = plugin.getDataFolder().toPath().resolve("stats");
         this.compteurs = new Compteurs(racine.resolve("compteurs"), this::avert);
         this.instantanes = new Instantanes(racine.resolve("instantanes"));
+        this.skins = new Skins(racine.resolve("skins.json"), this::avert);
     }
 
     private void avert(String w) {
@@ -105,6 +108,7 @@ public final class StatsService implements Listener {
             return t;
         });
         compteurs.charger();
+        skins.charger();
         chargerIsolations();
         Compteurs.brancher(compteurs);
         candidatsStats = candidatsStats();
@@ -112,9 +116,13 @@ public final class StatsService implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         for (Player p : Bukkit.getOnlinePlayers()) {
             connexions.put(p.getUniqueId(), System.currentTimeMillis());
+            noterSkin(p);
         }
         taches.add(Bukkit.getScheduler().runTaskTimer(plugin, this::chaqueMinute, MINUTE_TICKS, MINUTE_TICKS));
-        taches.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> executer(compteurs::sauver), 1200L, 1200L));
+        taches.add(Bukkit.getScheduler().runTaskTimer(plugin, () -> executer(() -> {
+            compteurs.sauver();
+            skins.sauver();
+        }), 1200L, 1200L));
         // instantané : vérifié chaque minute (le premier une minute après le démarrage, quand tout est chargé)
         taches.add(Bukkit.getScheduler().runTaskTimer(plugin, this::verifierInstantane, 1200L, 1200L));
         demarre = true;
@@ -144,6 +152,7 @@ public final class StatsService implements Listener {
             }
         }
         compteurs.sauver();
+        skins.sauver();
         Compteurs.brancher(null);
     }
 
@@ -177,6 +186,30 @@ public final class StatsService implements Listener {
 
     public Instantanes instantanes() {
         return instantanes;
+    }
+
+    /** Le dernier skin vu de chaque joueur (2.5.2, pour la tête sur la carte de /stat du bot). */
+    public Skins skins() {
+        return skins;
+    }
+
+    /**
+     * Relit la propriété {@code textures} du profil d'un joueur connecté (THREAD PRINCIPAL) : celle que SkinsRestorer
+     * remplace, donc le skin vu en jeu. Sans textures (serveur hors ligne), la valeur gardée reste.
+     */
+    public void noterSkin(Player p) {
+        try {
+            String brute = null;
+            for (ProfileProperty pp : p.getPlayerProfile().getProperties()) {
+                if ("textures".equals(pp.getName())) {
+                    brute = pp.getValue();
+                    break;
+                }
+            }
+            skins.noter(p.getUniqueId(), brute);
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.FINE, "[Stats] skin de " + p.getName(), t);
+        }
     }
 
     public List<String> avertissements() {
@@ -463,6 +496,13 @@ public final class StatsService implements Listener {
         connexions.put(p.getUniqueId(), System.currentTimeMillis());
         Compteurs.pseudo(p.getUniqueId(), p.getName());
         Compteurs.ajouter(p.getUniqueId(), "sessions", 1);
+        noterSkin(p);
+        // SkinsRestorer peut poser le skin juste après la connexion : relu 3 s plus tard
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) {
+                noterSkin(p);
+            }
+        }, 60L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -474,7 +514,12 @@ public final class StatsService implements Listener {
             Compteurs.max(id, "plus-longue-session", (System.currentTimeMillis() - debut) / 1000);
         }
         derniersReleves.remove(id);
-        executer(compteurs::sauver); // ses compteurs sur le disque tout de suite (pas seulement chaque minute)
+        noterSkin(p);
+        skins.oublierBrute(id);
+        executer(() -> { // ses compteurs (et son skin) sur le disque tout de suite (pas seulement chaque minute)
+            compteurs.sauver();
+            skins.sauver();
+        });
         try {
             Isolation iso = isolation(id);
             if (iso.enSejour()) {
@@ -536,6 +581,7 @@ public final class StatsService implements Listener {
     private void chaqueMinute() {
         int heureParis = Instant.now().atZone(Instantanes.PARIS).getHour();
         for (Player p : Bukkit.getOnlinePlayers()) {
+            noterSkin(p); // un /skin set en cours de partie est vu dans la minute
             try {
                 UUID id = p.getUniqueId();
                 if (Espaces.of(p) != Espace.SURVIE) {
