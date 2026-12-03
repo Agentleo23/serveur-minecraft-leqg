@@ -32,3 +32,5 @@ on prend le temps de faire de **belles cartes** et un jeu qui marche vraiment.
    répare, et relance B1-B12 et les bancs du jeu.
 5. **Publier** (session principale). On fusionne dans `claude/peaceful-wright-kgx9pd`, puis `build-pack`, un essai
    rapide (`leqg diag`), le commit du zip et le push. On donne au propriétaire les liens du pack et du guide § 14.
+
+Le script du workflow est dans `workflow-jeu.js`. Ses arguments : cle, nom, version, precedente, branche, worktree, ports, cartes, spec.
