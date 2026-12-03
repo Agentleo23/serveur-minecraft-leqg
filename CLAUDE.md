@@ -211,6 +211,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (nuit, plus tard) — **2.6.0 publiée** (pack `7d3b7259…`) : Loup-Garou « en rond » aux mini-jeux (meneur
+  automatique, contre-vérifié : 6 réparations, lg-rond-banc 201/201). **Bot L5 poussé** (adc71f5) : `/inventaire` en image
+  (textures téléchargées chez Mojang sur le VPS, en cache), vue du ciel squaremap dans `/fiche`. Propositions de mini-jeux :
+  `docs/dev/minijeux/propositions-2026-12.md`, **à présenter au propriétaire ; ne commencer que ceux qu'il choisit**.
 - **03/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique de la 2.6.0** (même branche
   `leqg35/lg-tranquille`, rien de publié ni poussé). Réparé : rôles comptés dès la distribution (visibles dans `/stat`
   en pleine partie) → comptés à la fin ; chat de la meute et des morts écrit tout de suite dans la console → à la fin ;
