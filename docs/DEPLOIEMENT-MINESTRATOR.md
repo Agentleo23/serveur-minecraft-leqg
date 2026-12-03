@@ -597,6 +597,35 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.5.2 à la 2.5.3 (la radio des loups en rouge, et la fiche des joueurs pour les admins Discord)
+
+Rien à installer chez tes amis (le pack de ressources se met à jour tout seul à leur prochaine connexion), ta survie
+n'est pas touchée.
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.5.3) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.5.3 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/config.yml`, il est mis à jour tout seul (la console :
+     `config.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il propose le nouveau
+     pack de ressources (`leqg-ressources-7322700884e6.zip`).
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Tout marche, mais
+     tes amis gardent l'ancien pack : la radio des loups s'affiche alors comme un simple **colorant rouge** au lieu du
+     talkie rouge. Pour avoir le talkie rouge : ouvre `plugins/LEQG/config.yml`, dans la partie `pack-de-ressources`
+     remplace la ligne `url:` et la ligne `sha1:` par celles de `plugins/LEQG/modeles/config.yml`, enregistre, puis
+     `leqg reload`.
+
+C'est tout. Ce qui change :
+- au **Loup-Garou**, la **radio de la meute est rouge** (un talkie-walkie rouge, ou un colorant rouge pour qui a
+  refusé le pack de ressources) ; la radio du village ne change pas. Les deux radios s'allument quand on peut parler
+  dedans (la radio du village le jour, celle de la meute pour les loups) ;
+- côté Discord, quand le bot sera à jour : les **Administrateurs** du Discord peuvent voir **l'inventaire** et **la
+  fiche** d'un joueur (où il est, sa vie, ses effets…), en ligne ou non. Personne d'autre ne peut, rien n'est posté
+  dans un salon, et **le joueur n'est pas prévenu** (ton choix du 03/12). Pendant une partie de Loup-Garou, c'est
+  refusé pour les joueurs de la partie, même à un admin (rien ne doit trahir un rôle). Un joueur aux mini-jeux : on
+  voit ses affaires **de survie** (celles gardées pendant qu'il joue), pas celles du mini-jeu.
+
 ### Passer de la 2.5.1 à la 2.5.2 (la vraie tête de chacun sur la carte de /stat)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée, **aucun fichier de réglages ne change** (ni

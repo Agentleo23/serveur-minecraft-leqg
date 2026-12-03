@@ -2018,3 +2018,54 @@ relevé) ; bot : `/minecraft compte` contre un plugin 2.5.0 dit « pas encore la
   avec de faux clients vocaux (`social-e2e.js`, `voice-e2e.js`). Le son que joue le vrai client, lui, s'écoute
   dans un fichier WAV (« Avec un vrai client »).
 - Les écrans du panneau de Minestrator et son vrai réseau.
+
+## Inventaire et fiche pour les admins Discord, radio rouge de la meute (2.5.3)
+
+Contrat : `docs/dev/DISCORD.md` § 14.12 (ops `inventaire` et `fiche`, admins seulement, joueur non prévenu, rien de
+journalisé). Radio de la meute : `minecraft:red_dye`, modèles `leqg:talkie_meute` / `leqg:talkie_meute_allume`
+(pack `leqg-ressources-7322700884e6`).
+
+**Hors jeu** : `NbtEtVuesAdminTest` (lecteur NBT du fichier d'un joueur hors ligne : gzip, découpage d'un objet tel
+quel + `DataVersion`, fichier tronqué ou trop imbriqué ; forme JSON : nettoyage des noms, enchantements, usure,
+contenu à un seul niveau, dimensions, lien squaremap, effets), `OperationsDiscordTest` (ops servies), `ConfigUpdatesTest`
+(`config.yml` 2.5.2 jamais modifié → remplacé), `ReglagesEtTextesTest` (radio de la meute rouge, avec ou sans pack),
+`test_ressources.py` (définition `red_dye.json`, repli vanilla, texture bien rouge, comparaison au vrai client).
+
+**Sur un vrai serveur** (`faux-bot.js D12,D13,DLG`, avec `MJTEST` : `mjtest remplir` donne l'état riche) :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| D12 (25) | sans `par` / non admin → `admin` ; jamais venu → `inconnu` ; uuid mal écrit → `forme` ; Discord non lié → `pas-lie` ; en ligne (pseudo en minuscules) : épée renommée avec Tranchant V, Butin III, usure [50, 2031] ; boîte de Shulker ouverte ; sac ; livre écrit (titre seulement, jamais les pages) ; élytres [300, 432] ; livre enchanté ; armure, main secondaire, coffre de l'Ender ; par uuid identique ; **aux mini-jeux** : `coffre-survie`, même inventaire de survie alors que le joueur n'a plus son épée sur lui ; parti aux mini-jeux (hors ligne) : toujours le coffre ; hors ligne en survie : `fichier`, même inventaire, même case tenue ; fichier du joueur abîmé → `hors-ligne` avec la raison ; le joueur n'est pas prévenu (même à sa connexion) ; rien dans le journal des événements ni dans celui du serveur |
+| D13 (16) | refus `admin` ; en ligne : surface, X/Z, regard « Sud-ouest », lien squaremap exact, vie 13,5/24, niveau 37, biome, vision nocturne infinie, vitesse niveau 3, connecté depuis, pas de partie ; au Nether : `minecraft_the_nether` ; aux mini-jeux : monde `minijeux`, survie du coffre (position de départ, vie 13,5) ; hors ligne aux mini-jeux puis en survie (`fichier` : position, vie, niveau, effets, lien) ; `carte.lien` vide : pas de lien ; joueur pas prévenu ; rien dans les journaux |
+| DLG (8) | vraie partie de Loup-Garou (4 bots) : `fiche` et `inventaire` d'un participant refusés (`loupgarou`) même à un admin ; joueur hors partie : donné ; radio du loup `red_dye` « leqg:talkie_meute_allume », radio du village `echo_shard` « leqg:talkie_allume », pas de radio rouge pour un villageois ; après `leqg lg arreter` : de nouveau donné, plus de radio rouge |
+
+Pièges du banc : `data get entity … Inventory` abrège les composants (`{"minecraft:custom_model_data":...`) : lire le
+modèle par un chemin précis (`Inventory[{id:"minecraft:red_dye"}].components."minecraft:custom_model_data".strings[0]`) ;
+la nuit, un zombie tuait le joueur du banc (D12/D13 : jour et paisible) ; `gamerule natural_health_regeneration`
+(nom en 26.3) coupée pendant D13 pour garder la vie exacte ; « attends encore N s » après des dégâts : D13 réessaie le
+départ aux mini-jeux.
+
+Noms des mondes de squaremap 1.4.4 (Paper 26.3) vérifiés dans `plugins/squaremap/web/tiles/settings.json` d'un banc :
+`minecraft_overworld`, `minecraft_the_nether`, `minecraft_the_end` (paramètre `world=` du lien).
+
+**Vrai client 26.3** (portablemc + Xvfb, pack de ressources servi en local, adresse changée dans `config.yml`) : question
+du pack, Oui ; barre et main : radio du village éteinte (écran noir) et allumée (écran vert « LEQG », voyant vert),
+radio de la meute **rouge** éteinte et allumée, colorant rouge vanilla à côté (ce que voit un joueur sans le pack).
+Captures : `<scratchpad>/l4/cap/mains.png` et `barre-zoom.png`.
+
+Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs neufs `--prod`, plugin 2.5.3, jusqu'à 3 serveurs en même temps) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 782/782 |
+| Tests Python · `check-config.py` | 130 OK (3 sautés ; avec `LEQG_CLIENT_JAR` : OK) · 69 |
+| `faux-bot.js` préparation + D7, D8, D9, D11, D12, D13, DLG (même serveur) | 121/121 (P 5, D7 30, D8 10, D9 15, D11 17, D12 25, D13 16, DLG 8) |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `lg1-preparation.js` (radios distribuées, modèles le jour et la nuit) | 55/55 (un premier passage : LG1-6 refusé, « Trop loin de ta maison (6 blocs) » : refus pour la hauteur, bot mal posé sur une machine chargée ; voir les limites) |
+| `lg4-partie.js` (+ compteurs `lg.devorations`, `lg.premiere-nuit`) | 48/48 |
+| `maj-a-chaud.js` 2.5.2 (jar du pack publié `536ebb87…`) → 2.5.3, `sur-place` | 39/39 ; `config.yml` mis à jour au démarrage de la 2.5.3 |
+| Guide § 14 « Passer de la 2.5.2 à la 2.5.3 » rejoué (2.5.2 neuf → jar et `leqg-pack.txt` remplacés serveur allumé → `leqg diag` → `leqg redemarrer 1m mise à jour` → relance) | « Nouvelle version de LEQG posée (2.5.3) », arrêt « Minestrator le relance tout seul », `config.yml mis à jour…`, nouveau pack `7322700884e6` dans `config.yml`, `Tout est en ordre ✔` |
+
+Réparé pendant les bancs : le coffre de survie garde **toutes** les cases « extra » de l'inventaire (3 en 26.3, la
+main secondaire d'abord) ; `survieGardee` exigeait une seule case → `coffre-illisible` pour tout joueur aux mini-jeux
+(D12-17).

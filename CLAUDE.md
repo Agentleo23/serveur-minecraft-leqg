@@ -211,6 +211,17 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **03/12/2026** (après-midi) — **2.5.3 (plugin, branche locale `leqg34/l4-radio`, /home/user/wt-l4, rien de publié
+  ni poussé)** : décisions du propriétaire du 03/12 (DISCORD.md § 11 bis) : ops Discord **`inventaire` et `fiche`** pour
+  les **Administrateurs seulement**, joueur **non prévenu**, rien de journalisé ; joueur aux mini-jeux → sa **survie**
+  (coffre), hors ligne → son fichier `world/players/data/<uuid>.dat` (lecteur NBT `fr.leqg.discord.Nbt`), refus
+  `loupgarou` pendant une partie même pour un admin (contrat § 14.12). **Radio de la meute rouge** (`red_dye`,
+  `leqg:talkie_meute[_allume]`, pack `leqg-ressources-7322700884e6`), radios allumées selon leur canal ; vue au vrai
+  client. Compteurs du récap : `lg.devorations`, `lg.premiere-nuit` (`lg.votes-recus` pas fait). Réparé en route : le
+  coffre de survie garde 3 cases « extra » (main secondaire d'abord). Bancs : JUnit 782, faux bot 121/121 (D12 25, D13 16,
+  DLG 8), B1-B12 137/137, LG1 55/55, LG4 48/48, maj-a-chaud 2.5.2 → 2.5.3 39/39, guide § 14 rejoué (« Tout est en ordre
+  ✔ »). **Reste** : le bot (`/inventaire`, `/fiche`, éphémères, admins), publier avec l'accord du propriétaire, et lui
+  dire que le **Loup-Garou en temps réel n'a pas encore été testé par lui** (à essayer avec les amis).
 - **03/12/2026** — **2.5.2 publiée** (pack `536ebb87…`) : la vraie tête du skin sur la carte `/stat` (champ `skin` dans
   `stats`/`stats-tous`, skins SkinsRestorer compris, `stats/skins.json`). Bot : branche `minecraft-skin` (abd5375 + 86b2c2d,
   92 tests), **poussée en production** avec l'accord du propriétaire (a8be22c, fusion avec les nouveaux graphismes 511c501 de l'autre discussion).

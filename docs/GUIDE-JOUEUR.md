@@ -417,8 +417,10 @@ Le premier jour, on élit le Maire (sa voix compte double).
 jusqu'à leur proie et la frappent avec leurs griffes (aucun dégât : elle est « griffée »). Les rôles de nuit sortent
 agir sur place. Rester dehors, c'est risqué.
 
-**Les radios** 📻 : tout le monde reçoit la **radio du village** (elle marche **le jour seulement** : la nuit, le
-village dort) ; les loups ont en plus la **radio des loups** (jour et nuit, seuls les loups l'entendent). Tiens la
+**Les radios** 📻 : tout le monde reçoit la **radio du village**, un talkie-walkie normal (elle marche **le jour
+seulement** : la nuit, le village dort) ; les loups ont en plus la **radio des loups**, un talkie-walkie **rouge**
+(jour et nuit, seuls les loups l'entendent ; sans le pack LEQG, c'est un colorant rouge). Une radio dont l'écran est
+allumé marche en ce moment ; éteinte, elle se tait (la radio du village la nuit). Tiens la
 radio en main pour parler, comme le talkie-walkie ; ailleurs dans ton inventaire, tu écoutes. Attention : celui qui
 parle dans sa radio s'entend aussi autour de lui. Les loups peuvent aussi s'écrire : un message qui commence par
 **`#`** ne va qu'aux autres loups. **Pendant toute la partie**, le talkie-walkie normal, `!`, `/g`, `/msg` et les
