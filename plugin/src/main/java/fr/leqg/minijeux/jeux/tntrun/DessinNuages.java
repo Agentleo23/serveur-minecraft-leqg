@@ -18,8 +18,13 @@ import java.util.List;
  */
 final class DessinNuages {
 
-    /** Le dessus de la mer de nuages. */
-    static final int MER = Plateaux.Y_BAS - 24;
+    /** Le haut de la mer de nuages : bien plus bas que l'étage du bas (la dernière chute fait peur). */
+    static final int MER = Plateaux.Y_BAS - 38;
+    /** Le centre de l'arc-en-ciel (ses pieds se perdent dans deux gros nuages). */
+    static final int ARC = Plateaux.Y_BAS - 24;
+    /** La mer de nuages serrée s'étend jusqu'ici ; au-delà, des bancs épars jusqu'à {@link #LOIN}. */
+    static final int MER_RAYON = 90;
+    static final int LOIN = 120;
 
     private static final String[][] COULEURS = {
             {"white", "blanc", "#f4f4f4", "light_gray"},
@@ -46,9 +51,10 @@ final class DessinNuages {
             motifs.add(motif(b, c, mq, k));
         }
         int top = etages.getLast().y();
-        int decor = r + 62;
+        int decor = Math.max(r + 62, LOIN + 4);
         Masque union = Plateaux.union(etages);
         mer(m, b, r, decor);
+        petitsNuages(m, b, r, union0(etages));
         iles(m, b, r, top);
         montgolfieres(m, r, top);
         arcEnCiel(m, r);
@@ -98,40 +104,85 @@ final class DessinNuages {
         return (x, z) -> {
             boolean auBord = !mq.contient(x + 1, z) || !mq.contient(x - 1, z) || !mq.contient(x, z + 1)
                     || !mq.contient(x, z - 1);
+            if (k == 0) {
+                // l'étage du haut : un bord bleu ciel bien franc et des étoiles dorées (il ne se confond plus avec la
+                // mer de nuages)
+                if (auBord) {
+                    return "light_blue_concrete";
+                }
+                return etoile(x, z) ? "yellow_concrete_powder" : "white_concrete_powder";
+            }
             if (auBord) {
                 return c[0] + "_concrete";
             }
             if (b.lisse(x + 97 * k, z - 53 * k, 3.5) > 0.8) {
-                return k == 0 ? "white_concrete" : "white_concrete_powder";
+                return "white_concrete_powder";
             }
             return c[0] + "_concrete_powder";
         };
+    }
+
+    /** Des petites étoiles en croix, en quinconce. */
+    static boolean etoile(int x, int z) {
+        int ligne = Math.floorDiv(z + 3, 7);
+        int cx = 7 * Math.floorDiv(x + 3 - (ligne % 2 == 0 ? 0 : 3), 7) + (ligne % 2 == 0 ? 0 : 3);
+        int cz = 7 * ligne;
+        if (Math.abs(cx) <= 1 && Math.abs(cz) <= 1) {
+            return false; // pas d'étoile pile au milieu
+        }
+        return Math.abs(x - cx) + Math.abs(z - cz) <= 1;
+    }
+
+    private static Masque union0(List<Etage> etages) {
+        return Plateaux.union(etages);
     }
 
     // ════════════════════════════════════════════════════════════
     //  Le décor
     // ════════════════════════════════════════════════════════════
 
-    /** La mer de nuages, loin sous l'étage du bas : des amas serrés, à fond plat, sur tout le décor. */
+    /**
+     * La mer de nuages, loin sous l'étage du bas : des amas serrés jusqu'à {@link #MER_RAYON} blocs du centre, puis des
+     * bancs épars, plus bas, jusqu'à {@link #LOIN} blocs, qui se perdent dans la brume de l'horizon.
+     */
     static void mer(Maquette m, Bruit b, int r, int decor) {
         int k = 0;
-        for (int x = -decor; x <= decor; x += 13) {
-            for (int z = -decor; z <= decor; z += 13) {
+        for (int x = -LOIN; x <= LOIN; x += 13) {
+            for (int z = -LOIN; z <= LOIN; z += 13) {
                 double cx = x + (b.hasard(x, 1, z) - 0.5) * 8;
                 double cz = z + (b.hasard(x, 2, z) - 0.5) * 8;
-                if (Math.hypot(cx, cz) > decor - 6) {
+                double d = Math.hypot(cx, cz);
+                if (d > LOIN - 6) {
                     continue;
                 }
-                int base = MER - 6 + (int) (b.hasard(x, 3, z) * 4);
-                Pieces.amas(b, cx, cz, base, 0.85 + b.hasard(x, 4, z) * 0.4, 9100 + k++).poser(m, (xx, zz) -> false);
+                boolean loin = d > MER_RAYON;
+                if (loin && b.hasard(x, 5, z) > 0.4) {
+                    continue; // au loin : des bancs, pas une nappe
+                }
+                int base = loin ? MER - 16 + (int) (b.hasard(x, 3, z) * 6) : MER - 7 + (int) (b.hasard(x, 3, z) * 3);
+                double e = loin ? 0.7 + b.hasard(x, 4, z) * 0.5 : 0.85 + b.hasard(x, 4, z) * 0.4;
+                Pieces.nuage(m, Pieces.amas(b, cx, cz, base, e, 9100 + k++), (xx, zz) -> false, 0, false, true);
             }
+        }
+    }
+
+    /** Quelques petits nuages entre l'étage du bas et la mer, loin de la colonne de jeu. */
+    static void petitsNuages(Maquette m, Bruit b, int r, Masque union) {
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 2 * i + 0.9;
+            double d = r + 18 + b.hasard(i, 11, 2) * 8;
+            int base = Plateaux.Y_BAS - 10 + (int) (b.hasard(i, 12, 2) * 4);
+            Pieces.nuage(m, Pieces.amas(b, Math.cos(a) * d, Math.sin(a) * d, base, 0.45, 6100 + i),
+                    (x, z) -> Plateaux.pres(union, x, z, 6), 2, true, true);
         }
     }
 
     /** Trois îles qui flottent autour de l'arène, avec un cerisier, des fleurs et des lampadaires. */
     static void iles(Maquette m, Bruit b, int r, int top) {
-        double[] angles = {Math.toRadians(25), Math.toRadians(155), Math.toRadians(270)};
-        int[] hauteurs = {top - 6, Plateaux.Y_BAS - 3, top + 3};
+        // l'île du nord est décalée vers l'est et plus basse : pile derrière l'arène, à la hauteur de l'étage du
+        // haut, on la prenait pour un étage de plus
+        double[] angles = {Math.toRadians(25), Math.toRadians(155), Math.toRadians(295)};
+        int[] hauteurs = {top - 6, Plateaux.Y_BAS - 3, top - 7};
         for (int i = 0; i < angles.length; i++) {
             double d = r + 27;
             int cx = (int) Math.round(Math.cos(angles[i]) * d);
@@ -165,7 +216,7 @@ final class DessinNuages {
         int[] hauteurs = {top - 2, top + 4, Plateaux.Y_BAS - 6};
         for (int i = 0; i < 3; i++) {
             double d = r + 19 + i * 3;
-            int x = (int) Math.round(Math.cos(angles[i]) * d);
+            int x = (int) Math.round(Math.cos(angles[i]) * d) + (i == 0 ? 10 : 0); // la bleue, reculée : elle cachait les étages
             int z = (int) Math.round(Math.sin(angles[i]) * d);
             Pieces.montgolfiere(m, x, hauteurs[i], z, 5.5 - i * 0.5, bandes[i]);
         }
@@ -175,7 +226,7 @@ final class DessinNuages {
     static void arcEnCiel(Maquette m, int r) {
         String[] couleurs = {"red", "orange", "yellow", "lime", "light_blue", "blue", "purple"};
         int z = -(r + 44);
-        int cy = MER;
+        int cy = ARC;
         double rayon = r + 34;
         for (int x = -(int) rayon - 8; x <= rayon + 8; x++) {
             for (int y = cy; y <= cy + rayon + 8; y++) {
@@ -192,8 +243,9 @@ final class DessinNuages {
         Pinceau p = new Pinceau(m);
         for (int s : new int[]{-1, 1}) {
             double fx = s * (rayon + 3.5);
-            Pieces.amas(new Bruit(s * 77L), fx, z, cy - 4, 1.2, 4400 + s).poser(m, (xx, zz) -> false);
-            p.boule((int) fx, cy + 2, z, 6, 4, 4, "white_wool", true);
+            Pieces.nuage(m, Pieces.amas(new Bruit(s * 77L), fx, z, cy - 4, 1.2, 4400 + s), (xx, zz) -> false, 0, false,
+                    true);
+            p.boule((int) fx, cy + 2, z, 6, 4, 4, "snow_block", true);
         }
     }
 
@@ -209,8 +261,9 @@ final class DessinNuages {
             }
             // pas trop haut : vus de côté, éclairés ; vus d'en dessous, ils paraîtraient gris d'orage
             int base = top - 3 + (int) (b.hasard(i, 9, 1) * 10);
-            Pieces.amas(b, cx, cz, base, 0.8 + b.hasard(i, 10, 1) * 0.4, 5200 + i)
-                    .poser(m, (x, z) -> Plateaux.pres(union, x, z, 3));
+            // minces (deux blocs) et éclairés dessous : vus d'en dessous, ils ne paraissent plus gris d'orage
+            Pieces.nuage(m, Pieces.amas(b, cx, cz, base, 0.8 + b.hasard(i, 10, 1) * 0.4, 5200 + i),
+                    (x, z) -> Plateaux.pres(union, x, z, 3), 2, true, true);
         }
     }
 }

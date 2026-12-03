@@ -18,9 +18,22 @@ import java.util.List;
  * @param rayon       rayon des étages (selon le nombre de joueurs)
  * @param decor       rayon de tout le décor (chunks à charger)
  * @param heure       heure de Minecraft dans l'arène (ticks : 6000 midi, 12600 coucher du soleil)
+ * @param limite      où les spectateurs peuvent aller (null : partout dans la bordure) ; au-delà, ils reviennent au
+ *                    point des spectateurs (dans la Mine, on ne traverse pas la paroi)
  */
 public record Arene(CarteTntRun carte, Maquette maquette, List<Etage> etages, List<PlanArene.Point> apparitions,
-                    PlanArene.Point spectateurs, int rayon, int decor, long heure) {
+                    PlanArene.Point spectateurs, int rayon, int decor, long heure, @Nullable Limite limite) {
+
+    /** Un ellipsoïde : le centre, le demi-axe horizontal et le demi-axe vertical. */
+    public record Limite(double x, double y, double z, double horizontal, double vertical) {
+
+        public boolean dedans(double px, double py, double pz) {
+            double dx = (px - x) / horizontal;
+            double dy = (py - y) / vertical;
+            double dz = (pz - z) / horizontal;
+            return dx * dx + dy * dy + dz * dz <= 1.0;
+        }
+    }
 
     public Arene {
         if (etages.isEmpty() || apparitions.isEmpty()) {
@@ -28,6 +41,16 @@ public record Arene(CarteTntRun carte, Maquette maquette, List<Etage> etages, Li
         }
         etages = List.copyOf(etages);
         apparitions = List.copyOf(apparitions);
+    }
+
+    public Arene(CarteTntRun carte, Maquette maquette, List<Etage> etages, List<PlanArene.Point> apparitions,
+                 PlanArene.Point spectateurs, int rayon, int decor, long heure) {
+        this(carte, maquette, etages, apparitions, spectateurs, rayon, decor, heure, null);
+    }
+
+    /** Un spectateur à cet endroit est-il sorti de là où il peut aller ? */
+    public boolean horsLimite(double x, double y, double z) {
+        return limite != null && !limite.dedans(x, y, z);
     }
 
     /** Sous cette hauteur (les pieds), un joueur est tombé sous le dernier étage : éliminé. */

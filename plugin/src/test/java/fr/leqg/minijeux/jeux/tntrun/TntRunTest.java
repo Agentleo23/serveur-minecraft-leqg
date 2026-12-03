@@ -284,7 +284,14 @@ class TntRunTest {
             int z = (int) Math.floor(s.z());
             assertNull(etat(a.maquette(), x, y, z), quoi(a));
             assertNull(etat(a.maquette(), x, y + 1, z), quoi(a));
-            assertTrue(y > a.haut().y() + 5, quoi(a));
+            if (a.carte() == CarteTntRun.MINE) {
+                // la Mine : de côté, à hauteur des étages, devant la fenêtre de l'échafaudage, dans la caverne
+                assertTrue(y > a.etages().getFirst().y() && z > a.rayon() + 10, quoi(a));
+                assertFalse(a.horsLimite(s.x(), s.y(), s.z()), quoi(a) + " : le point des spectateurs dans la limite");
+            } else {
+                assertTrue(y > a.haut().y() + 5, quoi(a));
+                assertFalse(a.horsLimite(s.x(), s.y(), s.z()), quoi(a));
+            }
         }
     }
 
@@ -328,7 +335,7 @@ class TntRunTest {
         assertTrue(roche, "un plafond de roche au-dessus de la Mine");
         // 2 étages : on garde les étages du haut (le bleu ciel du QG reste en haut)
         Arene deux = CarteTntRun.QG.dessiner(3, 2, 1);
-        assertEquals(List.of("lilas", "bleu ciel"), deux.etages().stream().map(Etage::nom).toList());
+        assertEquals(List.of("jaune", "bleu ciel"), deux.etages().stream().map(Etage::nom).toList());
         // le QG écrit « QG » en blanc sur l'étage du haut
         int[] blanc = {0};
         qg.haut().masque().pourChaque((x, z) -> {
@@ -356,5 +363,225 @@ class TntRunTest {
         assertEquals("2 min", PartieTntRun.minutesTexte(120));
         assertEquals("45 s", PartieTntRun.minutesTexte(45));
         assertEquals("1 min 30 s", PartieTntRun.minutesTexte(90));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Qui gagne une manche (départage au tick près)
+    // ════════════════════════════════════════════════════════════
+
+    private static final java.util.UUID A = new java.util.UUID(0, 1);
+    private static final java.util.UUID B = new java.util.UUID(0, 2);
+    private static final java.util.UUID C = new java.util.UUID(0, 3);
+
+    private static IssueManche.Coureur debout(java.util.UUID id, int blocs) {
+        return new IssueManche.Coureur(id, true, 0, blocs);
+    }
+
+    private static IssueManche.Coureur tombe(java.util.UUID id, long tick, int blocs) {
+        return new IssueManche.Coureur(id, false, tick, blocs);
+    }
+
+    @Test
+    void leDernierDeboutGagne() {
+        IssueManche.Issue i = IssueManche.juger(List.of(tombe(A, 100, 8), debout(B, 12), tombe(C, 140, 9)));
+        assertEquals(List.of(B), i.gagnants());
+        assertFalse(i.nulle());
+        assertEquals(List.of(A, C), i.ordre());
+    }
+
+    @Test
+    void ceuxTombesEnDernierGagnentAuTickPres() {
+        // plus personne debout : le dernier tombé gagne, même un tick plus tard
+        IssueManche.Issue i = IssueManche.juger(List.of(tombe(A, 100, 8), tombe(B, 141, 12), tombe(C, 140, 9)));
+        assertEquals(List.of(B), i.gagnants());
+        // au même tick : égalité entre ces deux-là seulement
+        i = IssueManche.juger(List.of(tombe(A, 100, 8), tombe(B, 140, 12), tombe(C, 140, 9)));
+        assertEquals(Set.of(B, C), Set.copyOf(i.gagnants()));
+        assertFalse(i.nulle());
+    }
+
+    @Test
+    void toutLeMondeTombeEnsembleMancheNulle() {
+        // des joueurs qui n'ont pas bougé traversent les étages au même rythme : personne ne marque
+        IssueManche.Issue i = IssueManche.juger(List.of(tombe(A, 200, 8), tombe(B, 200, 8), tombe(C, 200, 8)));
+        assertTrue(i.gagnants().isEmpty());
+        assertTrue(i.nulle());
+    }
+
+    @Test
+    void sansBlocTombeOnNeMarqueJamais() {
+        IssueManche.Issue i = IssueManche.juger(List.of(tombe(A, 100, 8), debout(B, 0)));
+        assertTrue(i.gagnants().isEmpty());
+        assertTrue(i.nulle());
+        i = IssueManche.juger(List.of(tombe(A, 100, 8), tombe(B, 120, 0), tombe(C, 120, 3)));
+        assertEquals(List.of(C), i.gagnants());
+        // au temps, ceux encore debout gagnent ensemble
+        i = IssueManche.juger(List.of(debout(A, 30), debout(B, 31), tombe(C, 50, 2)));
+        assertEquals(Set.of(A, B), Set.copyOf(i.gagnants()));
+        assertTrue(IssueManche.juger(List.of()).gagnants().isEmpty());
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les retouches des cartes
+    // ════════════════════════════════════════════════════════════
+
+    @Test
+    void lesEtagesDuQGOntQuatreCouleursFranches() {
+        Arene qg = CarteTntRun.QG.dessiner(6, 4, 1);
+        assertEquals(List.of("violet", "rose", "jaune", "bleu ciel"), qg.etages().stream().map(Etage::nom).toList());
+        assertEquals(4, qg.etages().stream().map(Etage::couleur).distinct().count());
+        // aucun étage ne porte la couleur d'un autre étage (le cœur du lilas était rose)
+        for (Etage e : qg.etages()) {
+            String propre = DessinQG.couleurDe(e);
+            Set<String> autres = new HashSet<>();
+            qg.etages().stream().filter(o -> o != e).forEach(o -> autres.add(DessinQG.couleurDe(o)));
+            e.masque().pourChaque((x, z) -> {
+                String s = etat(qg.maquette(), x, e.y(), z);
+                for (String a : autres) {
+                    assertFalse(s.startsWith(a + "_concrete"), e.nom() + " : " + s + " en " + x + "," + z);
+                }
+                assertTrue(s.startsWith(propre + "_") || s.startsWith("white_"), e.nom() + " : " + s);
+            });
+            // une bande de la couleur de l'étage autour des tours, à sa hauteur
+            int[] bande = {0};
+            for (int x = -qg.decor(); x <= qg.decor(); x++) {
+                for (int z = -qg.decor(); z <= qg.decor(); z++) {
+                    if ((propre + "_concrete").equals(etat(qg.maquette(), x, e.y(), z)) && !e.contient(x, z)) {
+                        bande[0]++;
+                    }
+                }
+            }
+            assertTrue(bande[0] >= 4 * 12, e.nom() + " : bandes des tours " + bande[0]);
+        }
+    }
+
+    @Test
+    void laMineEstEclaireeEtOuverteAuSud() {
+        Arene mine = CarteTntRun.MINE.dessiner(6, 4, 1);
+        Map<String, Integer> n = new HashMap<>();
+        mine.maquette().pourChaque((x, y, z, s) -> n.merge(Maquette.id(s).replace("minecraft:", ""), 1, Integer::sum));
+        assertTrue(n.getOrDefault("glow_lichen", 0) > 400, "du lichen luisant : " + n.get("glow_lichen"));
+        assertTrue(n.getOrDefault("rail", 0) > 150, "la voie de wagonnets : " + n.get("rail"));
+        assertTrue(n.getOrDefault("amethyst_cluster", 0) > 10, "des cristaux : " + n.get("amethyst_cluster"));
+        assertTrue(n.getOrDefault("sea_pickle", 0) > 5, "des cornichons de mer : " + n.get("sea_pickle"));
+        assertTrue(n.getOrDefault("shroomlight", 0) + n.getOrDefault("ochre_froglight", 0) > 100,
+                "des fissures de lumière et l'enseigne");
+        assertEquals(0, n.getOrDefault("sea_lantern", 0), "plus de blocs pâles sous l'eau");
+        // six poteaux, aucun dans le lac (ils sont posés sur des socles de roche)
+        int rs = mine.rayon() + 7;
+        int[][] pts = DessinMine.poteaux(rs);
+        assertEquals(6, pts.length);
+        for (int[] p : pts) {
+            assertFalse("water[level=0]".equals(etat(mine.maquette(), p[0], DessinMine.LAC, p[1])));
+        }
+        // la fenêtre du sud : rien entre les poteaux du sud, du bas au haut de l'échafaudage, sur 10 blocs
+        int top = mine.haut().y();
+        for (int x = -5; x <= 4; x++) {
+            for (int y = mine.etages().getFirst().y() - 2; y <= top + 6; y++) {
+                for (int z = mine.rayon() + 3; z <= rs + 2; z++) {
+                    String s = etat(mine.maquette(), x, y, z);
+                    assertTrue(s == null || s.startsWith("barrier") || s.startsWith("light["),
+                            "fenêtre du sud en " + x + "," + y + "," + z + " : " + s);
+                }
+            }
+        }
+        // la voie : chaque rail a deux voisins (un cercle continu)
+        List<int[]> voie = DessinMine.cercle(30.4);
+        for (int i = 0; i < voie.size(); i++) {
+            int[] a = voie.get(i);
+            int[] b = voie.get((i + 1) % voie.size());
+            assertEquals(1, Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]), "voie continue en " + i);
+        }
+        assertEquals(voie.size(), voie.stream().map(v -> v[0] + "," + v[1]).distinct().count());
+        // l'enseigne : lettres de lumière dorée sur pierre noire
+        assertTrue(n.getOrDefault("polished_blackstone", 0) > 300);
+    }
+
+    @Test
+    void lesSpectateursDeLaMineNeTraversentPasLaParoi() {
+        for (int j : new int[]{1, 6, 16}) {
+            Arene mine = CarteTntRun.MINE.dessiner(j, 4, 7);
+            assertNotNull(mine.limite());
+            // tout point dans la limite est dans la caverne (pas dans la roche, pas derrière la paroi)
+            Arene.Limite l = mine.limite();
+            for (int k = 0; k < 400; k++) {
+                double a = k * 0.7;
+                double b = (k % 20) / 20.0 * Math.PI - Math.PI / 2;
+                double x = l.x() + Math.cos(a) * Math.cos(b) * l.horizontal() * 0.99;
+                double z = l.z() + Math.sin(a) * Math.cos(b) * l.horizontal() * 0.99;
+                double y = l.y() + Math.sin(b) * l.vertical() * 0.99;
+                String s = etat(mine.maquette(), (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+                assertTrue(s == null || !s.matches(".*(stone|deepslate|tuff|andesite|calcite|amethyst_block|_ore).*")
+                        || s.contains("brick") || s.contains("cobble") || s.contains("blackstone"),
+                        "dans la roche : " + s); // seulement l'enseigne, les socles et la corniche, faits de main d'homme
+            }
+            assertTrue(mine.horsLimite(0.5, mine.limite().y(), mine.limite().horizontal() + 5));
+        }
+        assertNull(CarteTntRun.QG.dessiner(4, 4, 1).limite());
+    }
+
+    @Test
+    void lesNuagesOntUneMerBasseEtGrandeSansGris() {
+        Arene a = CarteTntRun.NUAGES.dessiner(6, 4, 3);
+        int[] hautMer = {Integer.MIN_VALUE};
+        int[] loin = {0};
+        Map<String, Integer> n = new HashMap<>();
+        a.maquette().pourChaque((x, y, z, s) -> {
+            String id = Maquette.id(s).replace("minecraft:", "");
+            n.merge(id, 1, Integer::sum);
+            if ((id.equals("snow_block") || id.equals("white_concrete")) && Math.hypot(x, z) < 40
+                    && y < Plateaux.Y_BAS - 15) {
+                hautMer[0] = Math.max(hautMer[0], y);
+            }
+            if (Math.hypot(x, z) > 100 && (id.equals("snow_block") || id.equals("pink_wool"))) {
+                loin[0]++;
+            }
+        });
+        assertTrue(hautMer[0] <= 84, "la mer de nuages bien sous l'étage du bas : " + hautMer[0]);
+        assertTrue(loin[0] > 200, "des bancs de nuages au loin : " + loin[0]);
+        assertEquals(0, n.getOrDefault("light_gray_wool", 0), "plus de dessous gris");
+        assertTrue(n.getOrDefault("pink_wool", 0) > 200, "le côté du soleil rosé");
+        // l'étage du haut : bord bleu ciel et étoiles dorées
+        Etage haut = a.haut();
+        int[] bleu = {0};
+        int[] or = {0};
+        haut.masque().pourChaque((x, z) -> {
+            String s = etat(a.maquette(), x, haut.y(), z);
+            bleu[0] += "light_blue_concrete".equals(s) ? 1 : 0;
+            or[0] += "yellow_concrete_powder".equals(s) ? 1 : 0;
+            assertFalse(s.startsWith("light_gray"), s);
+        });
+        assertTrue(bleu[0] > 40 && or[0] > 20, bleu[0] + " " + or[0]);
+    }
+
+    @Test
+    void leQGAUnDecorLointainEtUnPanneauAuSud() {
+        Arene a = CarteTntRun.QG.dessiner(6, 4, 2);
+        Map<String, Integer> n = new HashMap<>();
+        int[] loin = {0};
+        a.maquette().pourChaque((x, y, z, s) -> {
+            n.merge(Maquette.id(s).replace("minecraft:", ""), 1, Integer::sum);
+            if (Math.hypot(x, z) > a.rayon() + 50) {
+                loin[0]++;
+            }
+        });
+        assertTrue(loin[0] > 3000, "des îles au loin : " + loin[0]);
+        assertTrue(n.getOrDefault("spruce_door", 0) >= 4, "deux maisons");
+        assertTrue(n.getOrDefault("rail", 0) == 0);
+        // le panneau « QG » du sud se voit depuis les étages, sans cacher les étages aux spectateurs
+        int z = a.rayon() + 24;
+        int lettres = 0;
+        for (int x = -30; x <= 30; x++) {
+            for (int y = Plateaux.Y_BAS; y < Plateaux.Y_BAS + 30; y++) {
+                if ("white_concrete".equals(etat(a.maquette(), x, y, z))) {
+                    lettres++;
+                }
+                if (y > Plateaux.Y_BAS + 23) {
+                    String s = etat(a.maquette(), x, y, z + 1);
+                    assertTrue(s == null || !s.equals("blue_concrete"), "panneau trop haut en " + x + "," + y);
+                }
+            }
+        }
+        assertTrue(lettres > 30, "le Q en blanc : " + lettres);
     }
 }

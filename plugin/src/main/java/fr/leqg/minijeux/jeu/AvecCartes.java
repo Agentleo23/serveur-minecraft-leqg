@@ -37,4 +37,17 @@ public interface AvecCartes {
      * @return la carte retenue par le vote ou l'admin (null : aucune, la carte des réglages)
      */
     @Nullable Choix preparerCarte(long graine, Map<UUID, String> votes, @Nullable String impose);
+
+    /**
+     * Ce que veut dire « Pas de préférence » pour ce jeu (menu de vote et chat), en lignes courtes pour le menu. Par
+     * défaut (BedWars) : la carte dépend du nombre de joueurs.
+     */
+    default List<String> textePasDePreference() {
+        return List.of("La carte dépend du nombre de joueurs :", "la grande carte quand on est nombreux.");
+    }
+
+    /** La même chose dans le chat, après « Pas de préférence : » (« la carte sera choisie selon le nombre de joueurs. »). */
+    default String phrasePasDePreference() {
+        return "la carte sera choisie selon le nombre de joueurs.";
+    }
 }

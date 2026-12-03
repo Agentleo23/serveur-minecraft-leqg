@@ -421,8 +421,9 @@ où tu poses le pied tombe une demi-seconde après** (sans explosion : on ne se 
 t'arrêter** : rester immobile ne sauve pas, le bloc sous tes pieds tombe quand même.
 - **Rejoindre** : au salon, boussole → TNT Run (ou `/qg rejoindre tntrun`). Dès que vous êtes deux, la partie démarre
   après le compte à rebours. Tout le monde attend immobile sur l'étage du haut.
-- **Le départ** : au signal, **le sol tient encore 3 secondes** (la barre en haut de l'écran te le dit) : le temps de
-  t'écarter des autres. Ensuite, ça tombe.
+- **Le départ** : au signal, **le sol tient encore 3 secondes** (la barre en haut de l'écran te le dit, en jaune) : le
+  temps de t'écarter des autres. Pendant ce temps, pas de double saut (il ne part pas et ne compte pas). Puis
+  « **Le sol tombe !** » s'affiche, avec un petit sifflement de mèche, et la barre passe au rouge.
 - **Tomber** : un trou te fait descendre à l'étage du dessous ; tu continues à courir. Tu n'es **éliminé de la manche**
   que si tu passes sous le **dernier étage** : tu deviens spectateur et tu regardes la fin. La ligne au-dessus de ta
   barre te dit à quel étage tu es (chaque étage a sa couleur) ; le tableau à droite montre ce qu'il reste de chaque
@@ -430,18 +431,24 @@ t'arrêter** : rester immobile ne sauve pas, le bloc sous tes pieds tombe quand 
 - **La plume : 2 doubles sauts par manche.** Appuie **deux fois sur Espace** (ou clic droit avec la plume) : un bond en
   avant, pour sauter par-dessus un trou ou rattraper un bloc. Une plume = un double saut : quand il n'y en a plus, la
   plume disparaît.
-- **Les manches** : le **dernier debout gagne la manche** (un point). Entre deux manches, les étages se reconstruisent
-  et tout le monde revient en haut. Il y a **3 manches** (la partie s'arrête plus tôt si le premier ne peut plus être
+- **Les manches** : le **dernier debout gagne la manche** (un point). Si les derniers tombent ensemble, c'est celui
+  qui tombe le plus tard qui gagne (au vingtième de seconde près) ; si **tout le monde tombe au même instant** (des
+  joueurs qui n'ont pas bougé, par exemple), personne ne tient : **manche nulle**. Pour marquer un point, il faut
+  avoir fait tomber au moins un bloc. Qui tombe s'affiche au-dessus de la barre, et l'**ordre de chute** est dit dans
+  le chat à la fin de la manche. Entre deux manches, les étages se reconstruisent et tout le monde revient en haut. Il y a **3 manches** (la partie s'arrête plus tôt si le premier ne peut plus être
   rattrapé) ; une manche dure au plus 2 minutes : au bout, ceux encore debout la gagnent ensemble.
 - **Trois cartes**, au vote dans le menu (comme au BedWars) :
-  - **Le QG** : des étages aux couleurs du QG (bleu ciel avec « QG » écrit en blanc, lilas en fleur, rose, violet),
-    tenus par des chaînes à quatre tours blanches aux toits lilas ; tout en bas, le jardin du QG flotte sur une île
-    (fontaine, cerisiers, le mât de la radio) ; au nord, l'enseigne « LEQG » en lettres géantes sur un nuage.
-  - **La Mine** : au fond d'une immense caverne, des étages de sable, de sable rouge, de gravier et de terre battue,
-    entourés d'un échafaudage de mine avec ses lanternes ; des filons de minerai, de l'améthyste, des stalactites, un
-    lac souterrain, et « LEQG » qui brille sur la paroi.
-  - **Les Nuages** : au coucher du soleil, des étages en forme de nuages (blanc, jaune, orange, rose) au-dessus d'une
-    mer de nuages, entre des îles fleuries, trois montgolfières et un arc-en-ciel.
+  - **Le QG** : des étages aux couleurs du QG (bleu ciel avec « QG » écrit en blanc, jaune en fleur, rose, violet),
+    entre quatre tours blanches aux toits lilas ; sur les tours, une bande de la couleur de chaque étage, à sa
+    hauteur : tu vois tout de suite où tu es. Tout en bas, le jardin du QG flotte sur une île (fontaine, cerisiers,
+    le mât de la radio) ; au nord, l'enseigne « LEQG » sur un nuage, au sud un panneau « QG » ; au loin, des petites
+    îles (maisons du QG, éolienne, ponton), une montgolfière et un dirigeable LEQG.
+  - **La Mine** : au fond d'une immense caverne éclairée (lichen luisant, cristaux d'améthyste, fissures de lumière,
+    lanternes pendues à la voûte, une voie de wagonnets qui en fait le tour), des étages de sable, de sable rouge, de
+    gravier et de terre battue entre six poteaux de mine et leurs braseros ; un lac souterrain, et « LEQG » en lettres
+    de lumière dorée sur la paroi.
+  - **Les Nuages** : au coucher du soleil, des étages en forme de nuages (blanc aux étoiles dorées, jaune, orange,
+    rose) loin au-dessus d'une immense mer de nuages, entre des îles fleuries, trois montgolfières et un arc-en-ciel.
 - **À la fin** : ton bilan (« Tu as fait tomber 84 blocs, fait 2 doubles sauts et gagné 1 manche. »), retour au salon,
   et une **revanche** est proposée dans le chat : un clic sur **[Rejouer au TNT Run]** te remet dans la file.
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie, c'est un abandon. S'il ne reste qu'un joueur, il gagne.

@@ -2176,7 +2176,7 @@ pas en plein saut ; les blocs sous les pieds au bord d'un bloc ; lecture, choix 
 réglages ; taille des étages selon le nombre de joueurs ; pour les trois cartes et plusieurs graines : aucun état de
 bloc inconnu de Minecraft, étages dans l'ordre et d'un seul tenant, colonne de jeu vide au-dessus de chaque étage, mur
 invisible autour, apparitions sur l'étage du haut et écartées, spectateurs dans l'air au-dessus, décor riche (au
-moins 30 matières, plus de 20 000 blocs), caractère propre à chaque carte, dessin en moins de 8 s),
+moins 30 matières, plus de 20 000 blocs), caractère propre à chaque carte, dessin en moins de 8 s ; depuis les retouches du directeur artistique (28 tests) : qui gagne une manche (`IssueManche` : le dernier debout, ceux tombés au dernier tick, manche nulle si tout le monde tombe au même tick, jamais de point sans bloc tombé, ordre de chute), quatre couleurs franches aux étages du QG, décor lointain et panneau « QG » au sud, Mine éclairée et ouverte au sud, spectateurs de la Mine qui ne traversent pas la paroi, mer de nuages basse et grande, sans gris),
 `MondesEtReglagesTest` (`jeux.tntrun` livré et abîmé : valeurs bornées, carte inconnue → `auto`),
 `ConfigUpdatesTest` (`minijeux.yml` 2.6.0 jamais modifié → remplacé ; empreinte 2.6.0 dans `PublishedConfigs`).
 
@@ -2187,12 +2187,13 @@ Espace) ou par la plume (clic droit).
 
 | Scénario | Ce qui est vérifié |
 |---|---|
-| T1 (4 bots, « Le QG ») | file, arène, attente immobile, plume ; le sol tient au début de la manche ; ensuite rester immobile ne sauve pas (on traverse les quatre étages) ; sable et TNT disparaissent sans explosion (aucune TNT allumée, aucun dégât) ; double saut à la plume et au double Espace (vol annulé, bond) ; éliminations ; manche gagnée par le dernier debout ; manche 2 : étages remis à neuf ; 2 à 0 : partie gagnée ; bilan ; salon ; revanche proposée ; stats `mj.tntrun.*` ; survie identique (copie NBT et relevé), aucune plume, aucune tombe |
+| T1 (4 bots, « Le QG ») | file, arène, attente immobile, plume ; le sol tient au début de la manche (double saut refusé pendant ce temps, « Attends que le sol tombe ! », plume gardée ; barre « TNT Run · Manche 1 sur 3 ») ; ensuite rester immobile ne sauve pas (on traverse les quatre étages) ; sable et TNT disparaissent sans explosion (aucune TNT allumée, aucun dégât) ; double saut à la plume et au double Espace (vol annulé, bond) ; éliminations ; pas de ligne de chat à chaque chute (la ligne d'action l'annonce), « Ordre de chute : … » à la fin de la manche ; manche gagnée par le dernier debout ; « Manche 2 sur 3 : c'est reparti ! » sans répéter les règles ; manche 2 : étages remis à neuf ; 2 à 0 : partie gagnée ; bilan ; salon ; revanche proposée ; stats `mj.tntrun.*` ; survie identique (copie NBT et relevé), aucune plume, aucune tombe |
 | T2 (1 bot, « La Mine ») | entraînement lancé par l'admin : carte annoncée, chute jusqu'en bas en restant immobile, « Entraînement terminé. », bilan, salon, pas de revanche, survie identique |
 | T3 (3 bots) | déconnexion en pleine manche puis reconnexion (survie identique), `/survie` du suivant : le dernier gagne par forfait |
 | T4 (2 bots, « Les Nuages ») | `save-all` puis `kill -9` en pleine partie : au redémarrage, l'arène restée sur le disque est supprimée, chacun retrouve sa survie à la connexion |
 | T5 | les trois cartes : chacune se crée sans état de bloc inconnu, annonce son nom, le bon sol sous les pieds ; un joueur du salon regarde (`/qg regarder`) depuis le point des spectateurs |
-| T6 | réglages changés à chaud (sol solide 10 s, une manche de 30 s) : barre de boss « Le sol tient encore… » ; deux doubles sauts puis plus rien (la plume disparaît) ; au temps, les deux encore debout gagnent ensemble |
+| T6 | réglages changés à chaud (sol solide 10 s, une manche de 30 s) : barre de boss « Le sol tient encore… » ; deux doubles sauts puis plus rien (la plume disparaît) ; au temps, les deux encore debout gagnent ensemble ; un double saut pendant que le sol tient est refusé et ne compte pas |
+| T7 (3 bots immobiles, 1 manche) | jamais plusieurs gagnants à la fois quand tout le monde tombe : un seul (le dernier tombé, au tick près) ou manche nulle ; si personne n'a de point : « Personne n'a gagné de manche » ; « Ordre de chute » |
 
 Pièges du banc : les compteurs sont écrits en arrière-plan (et chaque minute) : le banc attend jusqu'à 75 s que
 `mj.tntrun.parties` ait augmenté de 1 avant de lire les autres ; un bot « riche » (`mjtest remplir`) a plus de 20 de

@@ -144,6 +144,16 @@ public final class TntRun implements TypeDeJeu, AvecCartes {
     }
 
     @Override
+    public List<String> textePasDePreference() {
+        return List.of("La carte sera tirée au sort", "parmi les trois.");
+    }
+
+    @Override
+    public String phrasePasDePreference() {
+        return "la carte sera tirée au sort parmi les trois.";
+    }
+
+    @Override
     public boolean voteOuvert() {
         return reglages.voteOuvert();
     }

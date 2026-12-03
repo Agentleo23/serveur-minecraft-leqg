@@ -15,7 +15,9 @@
 //   T5 les trois cartes : chacune se crée sans état de bloc inconnu, annonce son nom, le bon sol sous les pieds ; un
 //      joueur du salon regarde (/qg regarder) depuis le point des spectateurs
 //   T6 réglages changés à chaud (sol solide 10 s, une manche de 30 s) : la barre de boss « Le sol tient encore… »,
-//      deux doubles sauts puis plus rien (la plume disparaît) ; au temps, les deux encore debout gagnent ensemble
+//      pas de double saut tant que le sol tient, puis deux doubles sauts et plus rien (la plume disparaît) ; au temps,
+//      les deux encore debout gagnent ensemble
+//   T7 trois immobiles, une manche : jamais plusieurs gagnants d'un coup (départage au tick près, ou manche nulle)
 // Usage : node tntrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <T1 T2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -242,8 +244,20 @@ S.T1 = async () => {
   const pD = pos('Tnt4');
   const sous = { x: Math.floor(pD.x), z: Math.floor(pD.z) };
   check(block(arena, sous.x, HAUT - 1, sous.z, 'minecraft:tnt'), 'T1 de la TNT sous le sable');
+  // pendant que le sol tient (3 s), le double saut ne part pas et n'est pas décompté
+  const yg = pos('Tnt2').y;
+  b.activateItem();
+  const monteG = await waitFor(() => { const p = pos('Tnt2'); return p && p.y > yg + 1.0; }, 900, 40);
+  check(!monteG && plumes('Tnt2') === 2, 'T1 pendant que le sol tient : pas de double saut (pas décompté)', `${yg} → ${(pos('Tnt2') || {}).y}, ${plumes('Tnt2')} plumes`);
+  check(Math.abs(pos('Tnt4').y - (HAUT + 1)) < 0.1 && plein(arena, sous.x, HAUT, sous.z), 'T1 le sol tient au début de la manche');
+  check(titresBarres(d).some((t) => /Le sol tient encore/.test(t)), 'T1 barre de boss : « Le sol tient encore… »', titresBarres(d).join(' | '));
+  // fin du délai : la barre passe au rouge (« TNT Run · Manche 1 sur 3 »), puis les doubles sauts marchent
+  check(await waitFor(() => titresBarres(d).some((t) => /TNT Run · Manche 1 sur 3/.test(t)), 4000, 50), 'T1 fin du délai : la barre de boss annonce la manche', titresBarres(d).join(' | '));
+  const t1 = a.inbox.length;
+  const keep = { done: false };
+  const garde = garderDebout('Tnt1', arena, () => keep.done, { rayon: 4 });
   // double saut en appuyant deux fois sur Espace (le client demande à voler ; le vol devient un bond), puis à la
-  // plume (clic droit), pendant que le sol tient encore (3 s)
+  // plume (clic droit)
   check(mayfly('Tnt3'), 'T1 au sol avec des doubles sauts : le jeu permet le « vol » (double Espace)');
   const y3 = pos('Tnt3').y;
   c._client.write('abilities', { flags: 2 });
@@ -256,25 +270,21 @@ S.T1 = async () => {
   check(plumes('Tnt2') === 1, 'T1 la plume : plus qu\'un exemplaire', String(plumes('Tnt2')));
   check(plumes('Tnt3') === 1 && !/flying: 1b/.test(rcon('data get entity Tnt3 abilities')), 'T1 double Espace : un double saut de moins, pas de vol',
     `${plumes('Tnt3')} ${rcon('data get entity Tnt3 abilities').trim().slice(-120)}`);
-  check(Math.abs(pos('Tnt4').y - (HAUT + 1)) < 0.1 && plein(arena, sous.x, HAUT, sous.z), 'T1 le sol tient au début de la manche');
-  check(titresBarres(d).some((t) => /Le sol tient encore/.test(t)), 'T1 barre de boss : « Le sol tient encore… »', titresBarres(d).join(' | '));
   // après le délai : rester immobile ne sauve pas, le sol tombe (sans explosion)
-  const t1 = a.inbox.length;
-  const keep = { done: false };
-  const garde = garderDebout('Tnt1', arena, () => keep.done, { rayon: 4 });
   check(await tombe('Tnt4', 6000), 'T1 immobile : le bloc sous les pieds tombe quand même (anti-camping)', `${Date.now() - tDepart} ms`);
   await sleep(300);
   check(!plein(arena, sous.x, HAUT, sous.z) && !plein(arena, sous.x, HAUT - 1, sous.z), 'T1 le sable et la TNT dessous ont disparu');
   check(!/Test passed/.test(rcon(`execute in ${arena} if entity @e[type=minecraft:tnt]`)), 'T1 aucune TNT allumée');
   const morts = await waitFor(() => ['Tnt2', 'Tnt3', 'Tnt4'].every((n) => mode(n) === 3), 25000, 300);
   check(morts, 'T1 les trois immobiles traversent les étages : éliminés (spectateurs)', ['Tnt2', 'Tnt3', 'Tnt4'].map(mode).join(' '));
-  check(said(a, /Tnt4 est tombé sous le dernier étage\./, t1), 'T1 élimination annoncée', a.inbox.slice(t1).join(' | '));
+  check(!said(a, /est tombé sous le dernier étage/, t1), 'T1 pas une ligne de chat par chute', a.inbox.slice(t1).join(' | '));
   check(names.every((n) => Number((rcon(`data get entity ${n} Health`).match(/: ([\d.]+)f/) || [])[1]) >= 20),
     'T1 aucun dégât (chute ni explosion)', names.map((n) => (rcon(`data get entity ${n} Health`).match(/: ([\d.]+)f/) || [])[1]).join(' '));
   await saidSoon(a, /Tnt1 gagne la manche 1 sur 3/, t1, 5000);
   keep.done = true;
   await garde;
   check(said(a, /Tnt1 gagne la manche 1 sur 3\. Points : Tnt1 1, Tnt\d 0, Tnt\d 0, Tnt\d 0\./, t1), 'T1 Tnt1 gagne la manche 1', a.inbox.slice(t1).join(' | '));
+  check(said(a, /Ordre de chute : (Tnt[234], ){2}Tnt[234]\./, t1) && said(a, /Ordre de chute : .*Tnt4/, t1), 'T1 l\'ordre de chute dit à la fin de la manche', a.inbox.slice(t1).join(' | '));
   check(!hasItem('Tnt1', 'minecraft:feather'), 'T1 fin de manche : plus de plume');
   // manche 2 : étages remis à neuf, tout le monde sur l'étage du haut
   await waitFor(() => names.every((n) => mode(n) === 2), 9000, 300);
@@ -285,6 +295,8 @@ S.T1 = async () => {
   const ok100 = [0, 1, 2, 3].every((i) => plein(arena, 0, ETAGES[i], 0));
   check(ok100, 'T1 manche 2 : les quatre étages pleins au milieu');
   check(await attendrePlume(names, 9000), 'T1 manche 2 : nouvelles plumes');
+  check(await saidSoon(a, /TNT Run : Manche 2 sur 3 : c'est reparti !/, t1, 3000), 'T1 manche 2 : une seule ligne « c\'est reparti »', a.inbox.slice(t1).join(' | '));
+  check(!said(a, /doubles sauts par manche/, t1), 'T1 manche 2 : les règles ne sont pas redites');
   check(names.every((n) => plumes(n) === 2), 'T1 manche 2 : deux doubles sauts chacun', names.map(plumes).join(' '));
   const t2 = a.inbox.length;
   const keep2 = { done: false };
@@ -315,7 +327,7 @@ S.T1 = async () => {
   check(names.every((n) => dim(n) === 'minecraft:overworld'), 'T1 /survie : tous en survie');
   for (const n of names) comparerSurvie(n, avant[n], 'T1', 2400, 1500);
   check(names.every((n) => !mayfly(n)), 'T1 en survie : pas de vol');
-  check(!/Graves.*Tnt|tombe de Tnt/i.test(logText()), 'T1 GravesX : aucune tombe');
+  check(!/Graves.*\bTnt\d|tombe de Tnt\d/i.test(logText()), 'T1 GravesX : aucune tombe');
   check(!/TNT Run : .*état.* de bloc inconnu/.test(logText()), 'T1 aucun état de bloc inconnu dans la carte');
   check(!/TNT Run : erreur/.test(logText()), 'T1 aucune erreur du jeu dans la console');
   check(pending().length === 0, 'T1 plus aucun coffre en cours');
@@ -432,6 +444,8 @@ S.T5 = async () => {
     const arena = await lancer(bots, carte, 100 + carte.length);
     check(/^leqg:partie_tntrun_/.test(arena || ''), `T5 ${carte} : arène créée`, arena);
     check(await attendrePlume(names), `T5 ${carte} : partie lancée`);
+    // l'annonce suit la plume dans le même tick : elle peut arriver juste après
+    await waitFor(() => said(bots[0], new RegExp(`Carte : ${noms[carte]}\\.`), t), 4000, 200);
     check(said(bots[0], new RegExp(`Carte : ${noms[carte]}\\.`), t), `T5 ${carte} : carte annoncée`, bots[0].inbox.slice(t).join(' | '));
     const p = pos('Carte1');
     const x = Math.floor(p.x); const z = Math.floor(p.z);
@@ -444,7 +458,10 @@ S.T5 = async () => {
     v.chat('/qg regarder');
     await waitFor(() => dim('Regard1') === arena && mode('Regard1') === 3, 8000, 250);
     const s = pos('Regard1');
-    check(dim('Regard1') === arena && mode('Regard1') === 3 && s && s.y > HAUT + 8, `T5 ${carte} : /qg regarder, au-dessus de l'arène`, `${dim('Regard1')} ${s}`);
+    // QG et Nuages : dans l'air au-dessus ; la Mine (fermée par sa voûte) : sur la corniche au sud, au-dessus du
+    // premier étage, face à la fenêtre ouverte de l'échafaudage
+    const bienPlace = s && (carte === 'mine' ? s.y > ETAGES[0] && s.z > 20 : s.y > HAUT + 8);
+    check(dim('Regard1') === arena && mode('Regard1') === 3 && bienPlace, `T5 ${carte} : /qg regarder, au point des spectateurs`, `${dim('Regard1')} ${s}`);
     await sleep(1500);
     check(titresBarres(v).some((x) => /TNT Run|Le sol tient/.test(x)), `T5 ${carte} : le spectateur voit la barre de boss`, titresBarres(v).join(' | '));
     rcon('leqg minijeux arreter tout');
@@ -479,15 +496,31 @@ S.T6 = async () => {
     const t0 = a.inbox.length;
     await sleep(600);
     check(titresBarres(a).some((t) => /Le sol tient encore (9|10) secondes/.test(t)), 'T6 barre de boss : « Le sol tient encore 10 secondes » (réglage changé à chaud)', titresBarres(a).join(' | '));
+    // pendant le délai : refusé, pas décompté
+    await waitFor(() => a.entity && a.entity.onGround, 3000, 50);
+    const yg = pos('Temps1').y;
+    a.activateItem();
+    const monteG = await waitFor(() => { const p = pos('Temps1'); return p && p.y > yg + 1.2; }, 900, 50);
+    check(!monteG && plumes('Temps1') === 2, 'T6 le sol tient : le double saut ne part pas', `${plumes('Temps1')} plumes`);
+    await waitFor(() => titresBarres(a).some((t) => /TNT Run · Manche 1 sur 1/.test(t)), 12000, 100);
+    // Temps2 reste debout ; Temps1 est remis sur un bloc plein avant chaque essai (le sol tombe maintenant)
+    const k0 = { done: false };
+    const g0 = garderDebout('Temps2', arena, () => k0.done, { rayon: 7, pas: 400, max: 20000, depart: 9 });
     const sauts = [];
     for (let i = 0; i < 3; i++) {
-      await waitFor(() => a.entity && a.entity.onGround, 3000, 50);
-      await sleep(250);
+      for (let j = 0; j < 40; j++) {
+        const ang = (i * 13 + j) * 0.37; const x = Math.floor(Math.cos(ang) * 3); const z = Math.floor(Math.sin(ang) * 3);
+        if (plein(arena, x, HAUT, z)) { rcon(`execute in ${arena} run tp Temps1 ${x + 0.5} ${HAUT + 1} ${z + 0.5}`); break; }
+      }
+      await sleep(150);
+      await waitFor(() => a.entity && a.entity.onGround, 2000, 30);
       const y0 = pos('Temps1').y;
       a.activateItem();
-      sauts.push(await waitFor(() => { const p = pos('Temps1'); return p && p.y > y0 + 1.2; }, 1200, 50));
-      await sleep(1600);
+      sauts.push(await waitFor(() => { const p = pos('Temps1'); return p && p.y > y0 + 1.2; }, 1000, 40));
+      await sleep(700);
     }
+    k0.done = true;
+    await g0;
     check(sauts[0] && sauts[1] && !sauts[2], 'T6 deux doubles sauts, pas un de plus', sauts.join(' '));
     check(!hasItem('Temps1', 'minecraft:feather'), 'T6 la plume a disparu après le dernier double saut');
     check(!mayfly('Temps1'), 'T6 plus de double Espace non plus');
@@ -502,6 +535,41 @@ S.T6 = async () => {
     await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
     for (const x of bots) await retour(x);
     for (const n of names) comparerSurvie(n, avant[n], 'T6');
+    for (const x of bots) await quit(x);
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
+};
+
+// T7 trois joueurs immobiles (une manche) : ils traversent les étages au même rythme ; jamais plusieurs gagnants
+// d'un coup (départage au tick près, sinon « personne ne tient : manche nulle ») ; personne ne marque sans avoir
+// fait tomber de bloc ; s'il n'y a aucun point, la partie finit sans gagnant
+S.T7 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  const tnt = orig.slice(orig.indexOf('\n  tntrun:'));
+  fs.writeFileSync(cfg, orig.replace(tnt, tnt.replace(/\n {4}manches: \d+/, '\n    manches: 1')));
+  rcon('leqg reload');
+  try {
+    const names = ['Immo1', 'Immo2', 'Immo3'];
+    const { bots, avant } = await preparer(names);
+    const [a] = bots;
+    for (const x of bots) await depart(x);
+    await lancer(bots, 'qg', 71);
+    check(await attendrePlume(names), 'T7 partie lancée');
+    const t0 = a.inbox.length;
+    await waitFor(() => said(a, /TNT Run : (personne ne tient|Immo\d gagne|.*gagnent|personne ne gagne)/, t0), 40000, 300);
+    const ligne = a.inbox.slice(t0).find((m) => /TNT Run : (personne|Immo|.*gagnent)/.test(m)) || '';
+    check(/personne ne tient : manche 1 sur 1 nulle|Immo\d gagne la manche 1 sur 1/.test(ligne) && !/gagnent/.test(ligne),
+      'T7 immobiles : jamais plusieurs gagnants ensemble', ligne);
+    if (/nulle/.test(ligne)) {
+      check(await saidSoon(a, /TNT Run : Personne n'a gagné de manche\./, t0, 6000), 'T7 aucune manche gagnée : partie sans gagnant', a.inbox.slice(t0).join(' | '));
+    }
+    check(said(a, /Ordre de chute : Immo\d, Immo\d, Immo\d\./, t0), 'T7 l\'ordre de chute', a.inbox.slice(t0).join(' | '));
+    await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+    for (const x of bots) await retour(x);
+    for (const n of names) comparerSurvie(n, avant[n], 'T7');
     for (const x of bots) await quit(x);
   } finally {
     fs.writeFileSync(cfg, orig);

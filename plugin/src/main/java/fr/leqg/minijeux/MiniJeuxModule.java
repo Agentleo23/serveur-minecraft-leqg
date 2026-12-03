@@ -596,7 +596,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         p.setGameMode(GameMode.ADVENTURE);
         p.setAllowFlight(false);
         if (!salonWorldContains(p)) {
-            p.teleport(at);
+            p.teleport(autourDe(at));
         }
         ObjetsSalon.donner(p);
         tempsEtMeteo(p);
@@ -604,6 +604,32 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         p.sendPlayerListHeaderAndFooter(Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— mini-jeux</gray>\n"),
                 Msg.mm("\n<gray>/minijeux : choisir un jeu · /survie : retour en survie</gray>\n\n"
                         + VersionServeur.ligneTab(plugin.getPluginMeta().getVersion(), Bukkit.getMinecraftVersion())));
+    }
+
+    /** Tour de la ronde des retours au salon (chacun à une place différente). */
+    private int rondeSalon;
+
+    /**
+     * Une place libre en cercle autour du point d'arrivée (au retour d'une partie, tout le monde n'arrive pas sur le
+     * même bloc) ; le point d'arrivée lui-même si la place n'est pas libre (mur, fontaine…).
+     */
+    private Location autourDe(Location at) {
+        int i = rondeSalon++ & 0xFFFF;
+        if (i % 9 == 0) {
+            return at;
+        }
+        double a = (i % 9) * (2 * Math.PI / 8) + (i / 9 % 2) * (Math.PI / 8);
+        double r = 2.0 + (i / 9 % 2);
+        Location l = at.clone().add(Math.round(Math.cos(a) * r), 0, Math.round(Math.sin(a) * r));
+        org.bukkit.block.Block pieds = l.getBlock();
+        if (!pieds.isPassable() || pieds.isLiquid() || !pieds.getRelative(0, 1, 0).isPassable()
+                || !pieds.getRelative(0, -1, 0).getType().isSolid()) {
+            return at;
+        }
+        // face au centre du salon
+        l.setYaw((float) Math.toDegrees(Math.atan2(l.getX() - at.getX(), at.getZ() - l.getZ())));
+        l.setPitch(0f);
+        return l;
     }
 
     private void tempsEtMeteo(Player p) {
@@ -722,7 +748,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fr.leqg.minijeux.jeu.AvecCartes.Choix c = carte == null ? null : ac.carte(carte);
         if (c == null) {
             v.remove(p.getUniqueId());
-            plugin.msg().send(p, "<gray>Pas de préférence : la carte sera choisie selon le nombre de joueurs.</gray>");
+            plugin.msg().send(p, "<gray>Pas de préférence : " + Msg.mini().escapeTags(ac.phrasePasDePreference())
+                    + "</gray>");
             return;
         }
         v.put(p.getUniqueId(), c.id());

@@ -98,6 +98,22 @@ final class PartieTntRun extends Jeu {
     private final Map<UUID, Integer> sauts = new HashMap<>();
     private final Map<UUID, Integer> sautsFaits = new HashMap<>();
     private final Map<UUID, Long> plusLongue = new HashMap<>();
+    /** Ticks depuis le début de la partie (pour départager les chutes au tick près). */
+    private long ticks;
+    /** Le tick où chacun est passé sous le dernier étage, dans cette manche. */
+    private final Map<UUID, Long> chutes = new HashMap<>();
+    /** Blocs que chacun a fait tomber dans cette manche (qui n'en a fait tomber aucun ne marque pas de point). */
+    private final Map<UUID, Integer> blocsManche = new HashMap<>();
+    /** La fin du délai de grâce a été annoncée (« Le sol tombe ! »). */
+    private boolean solAnnonce;
+    /** Une courte nouvelle dans la barre d'action (« Ami4 est tombé · 3 joueurs en vie »), jusqu'à {@link #flashJusqua}. */
+    private @Nullable String flash;
+    private long flashJusqua;
+    /** Une nouvelle pour un seul joueur dans sa barre d'action (« Attends que le sol tombe ! »). */
+    private final Map<UUID, Nouvelle> perso = new HashMap<>();
+
+    private record Nouvelle(String texte, long jusqua) {
+    }
     private final int[] restants;
     private final int[] totaux;
     private final Map<String, BlockData> etats = new HashMap<>();
@@ -176,6 +192,10 @@ final class PartieTntRun extends Jeu {
         tientJusqua = now + reglages.graceSec() * 1000L;
         effondrement.vider();
         auteurs.clear();
+        chutes.clear();
+        blocsManche.clear();
+        solAnnonce = false;
+        flash = null;
         donnerLesPlumes();
     }
 
@@ -187,12 +207,19 @@ final class PartieTntRun extends Jeu {
         if (partie.nettoyee() || partie.etat() != Cycle.Etat.EN_COURS) {
             return;
         }
+        ticks++;
         try {
             if (phase != Phase.MANCHE || partie.enEntracte()) {
                 return;
             }
             long now = System.currentTimeMillis();
             boolean tient = now < tientJusqua;
+            if (!tient && !solAnnonce) {
+                solAnnonce = true;
+                annoncerLaChute(now);
+            }
+            List<Player> tombes = new ArrayList<>();
+            int yElim = arene.yElimination();
             for (Participant part : partie.participants()) {
                 if (!part.enVie()) {
                     continue;
@@ -201,11 +228,18 @@ final class PartieTntRun extends Jeu {
                 if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
                     continue;
                 }
+                Location l = p.getLocation();
+                if (l.getY() < yElim) {
+                    // tombé sous le dernier étage : noté à ce tick-ci (départage au tick près), éliminé juste après
+                    chutes.putIfAbsent(part.id(), ticks);
+                    tombes.add(p);
+                    continue;
+                }
                 if (!tient) {
-                    Location l = p.getLocation();
                     for (Effondrement.Bloc b : Effondrement.sousLesPieds(l.getX(), l.getY(), l.getZ())) {
                         if (arene.sol(b.x(), b.y(), b.z()) && effondrement.marcher(now, b)) {
                             auteurs.put(b, part.id());
+                            blocsManche.merge(part.id(), 1, Integer::sum);
                         }
                     }
                 }
@@ -218,9 +252,33 @@ final class PartieTntRun extends Jeu {
             for (Effondrement.Bloc b : effondrement.tomber(now)) {
                 tomber(b);
             }
+            for (Player p : tombes) {
+                partie.eliminer(p, null, null); // pas de ligne dans le chat : une nouvelle dans la barre d'action
+            }
         } catch (Throwable t) {
             partie.cadre().plugin().getLogger().log(Level.WARNING, "TNT Run : erreur pendant la manche", t);
         }
+    }
+
+    /** Fin du délai de grâce : le sol commence à tomber (sous-titre rouge, petit son, barre de boss rouge). */
+    private void annoncerLaChute(long now) {
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().title(p, "", "<red>Le sol tombe !", 0, 25, 8);
+            p.playSound(p.getLocation(), Sound.ENTITY_TNT_PRIMED, 0.35f, 1.4f);
+        }
+        afficher(now);
+        dernierAffichage = now;
+    }
+
+    /** Une chute sous le dernier étage (ou un coup mortel) : éliminé sans ligne dans le chat (l'ordre est dit à la fin). */
+    @Override
+    public boolean mort(Player p, String cause, @Nullable Player killer) {
+        Participant part = partie.participant(p.getUniqueId());
+        if (part != null && phase == Phase.MANCHE) {
+            chutes.putIfAbsent(part.id(), ticks);
+        }
+        partie.eliminer(p, null, killer);
+        return true;
     }
 
     /** Le bloc et la TNT dessous disparaissent (sans physique) ; un peu de poussière qui tombe. */
@@ -262,6 +320,13 @@ final class PartieTntRun extends Jeu {
         int n = sauts.getOrDefault(p.getUniqueId(), 0);
         p.setFlying(false);
         p.setAllowFlight(false);
+        if (System.currentTimeMillis() < tientJusqua) {
+            // le sol tient encore : le double saut ne part pas (et n'est pas décompté)
+            perso.put(p.getUniqueId(), new Nouvelle("<yellow>Attends que le sol tombe !",
+                    System.currentTimeMillis() + 1_500));
+            partie.cadre().msg().actionBar(p, "<yellow>Attends que le sol tombe !");
+            return false;
+        }
         if (n <= 0) {
             return false;
         }
@@ -338,32 +403,60 @@ final class PartieTntRun extends Jeu {
             phase = Phase.FINIE;
             return;
         }
-        List<Participant> winners = Manches.gagnants(partie.participants());
+        List<IssueManche.Coureur> coureurs = new ArrayList<>();
+        for (Participant p : partie.participants()) {
+            if (p.statut() == Participant.Statut.PARTI) {
+                continue;
+            }
+            coureurs.add(new IssueManche.Coureur(p.id(), p.enVie(), chutes.getOrDefault(p.id(), ticks),
+                    blocsManche.getOrDefault(p.id(), 0)));
+        }
+        IssueManche.Issue issue = IssueManche.juger(coureurs);
+        List<Participant> winners = new ArrayList<>();
+        for (UUID id : issue.gagnants()) {
+            Participant p = partie.participant(id);
+            if (p != null) {
+                winners.add(p);
+            }
+        }
         winners.forEach(p -> p.ajouterScore(1));
         manchesJouees = manche;
         List<String> names = winners.stream().map(Participant::nom).toList();
         String who = Msg.mini().escapeTags(Classement.liste(names));
         String line;
         if (names.isEmpty()) {
-            line = "personne ne gagne la " + mancheTexte();
+            line = issue.nulle() && issue.ordre().size() > 1 && coureurs.stream().noneMatch(IssueManche.Coureur::debout)
+                    ? "personne ne tient : " + mancheTexte() + " nulle" : "personne ne gagne la " + mancheTexte();
         } else if (temps) {
             line = "temps écoulé : " + who + (names.size() > 1 ? " gagnent" : " gagne") + " la " + mancheTexte();
         } else {
             line = who + (names.size() > 1 ? " gagnent" : " gagne") + " la " + mancheTexte();
         }
         annoncer("<red>TNT Run</red> <gray>: <white>" + line + "</white>. Points : " + points() + ".");
+        if (!issue.ordre().isEmpty()) {
+            List<String> ordre = new ArrayList<>();
+            for (UUID id : issue.ordre()) {
+                Participant p = partie.participant(id);
+                if (p != null) {
+                    ordre.add(Msg.mini().escapeTags(p.nom()));
+                }
+            }
+            annoncer("<gray>Ordre de chute : <white>" + String.join("</white>, <white>", ordre) + "</white>.");
+        }
         List<Integer> pts = partie.participants().stream().filter(p -> p.statut() != Participant.Statut.PARTI)
                 .map(Participant::score).toList();
         if (Manches.jouee(pts, manchesJouees, reglages.manches())) {
-            resultat = Classement.meilleurScore(partie.participants());
+            resultat = resultatFinal();
             phase = Phase.FINIE;
             return;
         }
-        String title = names.isEmpty() ? "<gold>Manche " + manche + " : personne !"
+        String title = names.isEmpty() ? (issue.nulle() ? "<gold>Manche " + manche + " nulle"
+                : "<gold>Manche " + manche + " : personne !")
                 : names.size() > 1 ? "<gold>Manche " + manche + " : égalité !" : "<gold>Manche " + manche + " : " + who + " !";
+        String sous = names.isEmpty() && issue.nulle() ? "Personne ne tient — les étages se reconstruisent…"
+                : (temps ? "Temps écoulé — " : "") + "Les étages se reconstruisent…";
         for (Player p : partie.joueursDansLArene()) {
-            partie.cadre().msg().title(p, title, "<gray>" + (temps ? "Temps écoulé — " : "")
-                    + "Les étages se reconstruisent…", 5, 50, 10);
+            partie.cadre().msg().title(p, title, "<gray>" + sous, 5, 50, 10);
             boolean won = names.contains(p.getName());
             p.playSound(p.getLocation(), won ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.2f);
         }
@@ -388,6 +481,7 @@ final class PartieTntRun extends Jeu {
     private void partir(long now) {
         partie.entracte(false);
         commencerManche(now);
+        annoncer("<red>TNT Run</red> <gray>: <white>" + mancheTexteMaj() + "</white> : c'est reparti !");
         for (Player p : partie.joueursDansLArene()) {
             partie.cadre().msg().title(p, "<green>C'est parti !", "<gray>" + mancheTexteMaj(), 0, 20, 10);
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
@@ -440,7 +534,7 @@ final class PartieTntRun extends Jeu {
             partie.entracte(true);
             effondrement.vider();
             retirerLesObjets();
-            resultat = Classement.meilleurScore(partie.participants());
+            resultat = Classement.meilleurScore(partie.participants()); // par forfait
             compte = true;
             return resultat;
         }
@@ -453,7 +547,7 @@ final class PartieTntRun extends Jeu {
         if (solo()) {
             return Classement.Resultat.sansGagnant("Entraînement terminé");
         }
-        return Classement.meilleurScore(partie.participants());
+        return resultatFinal();
     }
 
     @Override
@@ -461,6 +555,15 @@ final class PartieTntRun extends Jeu {
         Player pl = Bukkit.getPlayer(p.id());
         if (phase == Phase.MANCHE) {
             tenir(p.id(), System.currentTimeMillis());
+            if (p.statut() == Participant.Statut.ELIMINE) {
+                chutes.putIfAbsent(p.id(), ticks);
+            }
+            if (!solo() && p.statut() != Participant.Statut.PARTI) {
+                flash = "<red>" + Msg.mini().escapeTags(p.nom()) + "</red> <gray>est tombé · <white>"
+                        + Classement.enVie(partie.vivants());
+                flashJusqua = System.currentTimeMillis() + 2_000;
+                dernierAffichage = 0; // la nouvelle tout de suite
+            }
         }
         if (p.statut() == Participant.Statut.PARTI) {
             // un joueur parti : on ne touche qu'à ce que le jeu lui montre (barre, heure), jamais à son état
@@ -479,12 +582,25 @@ final class PartieTntRun extends Jeu {
         partie.cadre().msg().title(pl, "<red>Éliminé !", "<gray>Regarde la fin de la manche", 0, 40, 10);
     }
 
+    /** Le résultat de la partie : le plus de manches gagnées ; personne si aucune manche n'a été gagnée. */
+    private Classement.Resultat resultatFinal() {
+        boolean point = partie.participants().stream()
+                .anyMatch(p -> p.statut() != Participant.Statut.PARTI && p.score() > 0);
+        return point ? Classement.meilleurScore(partie.participants())
+                : Classement.Resultat.sansGagnant("Personne n'a gagné de manche");
+    }
+
     /** Le temps tenu dans cette manche (pour la statistique « plus longue manche »). */
     private void tenir(UUID id, long now) {
         if (debutManche < 0) {
             return;
         }
         plusLongue.merge(id, Math.max(0, now - debutManche), Math::max);
+    }
+
+    @Override
+    public boolean spectateurHorsLimite(Location l) {
+        return arene.horsLimite(l.getX(), l.getY(), l.getZ());
     }
 
     @Override
@@ -550,7 +666,11 @@ final class PartieTntRun extends Jeu {
     static ItemStack plume(int n) {
         ItemStack it = ItemStack.of(Material.FEATHER, Math.max(1, Math.min(64, n)));
         it.setData(DataComponentTypes.ITEM_NAME, Msg.mm("<white>Double saut"));
+        // un nom affiché vide : en main, le nom de l'objet ne s'affiche plus au-dessus de la barre (il cachait la
+        // ligne « Étage … · Doubles sauts ») ; le nom passe en tête de la description
+        it.setData(DataComponentTypes.CUSTOM_NAME, Component.empty());
         it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
+                Msg.mm("<!i><white>Double saut"),
                 Msg.mm("<!i><gray>Appuie deux fois sur Espace,"), Msg.mm("<!i><gray>ou clic droit avec la plume."),
                 Msg.mm("<!i><gray>Une plume = un double saut."))));
         it.editMeta(meta -> meta.getPersistentDataContainer().set(Keys.of(OBJET), PersistentDataType.STRING, "plume"));
@@ -618,7 +738,9 @@ final class PartieTntRun extends Jeu {
             }
             Participant part = partie.participant(p.getUniqueId());
             if (phase == Phase.MANCHE && part != null && part.enVie() && p.getGameMode() != GameMode.SPECTATOR) {
-                partie.cadre().msg().actionBar(p, barreAction(p));
+                partie.cadre().msg().actionBar(p, barreAction(p, now));
+            } else if (phase == Phase.MANCHE && flash != null && now < flashJusqua) {
+                partie.cadre().msg().actionBar(p, flash);
             }
         }
         // ceux qui ne sont plus dans l'arène ne voient plus la barre
@@ -634,7 +756,17 @@ final class PartieTntRun extends Jeu {
     }
 
     /** « Étage bleu ciel · Doubles sauts ✦✦ ». */
-    private String barreAction(Player p) {
+    private String barreAction(Player p, long now) {
+        Nouvelle n0 = perso.get(p.getUniqueId());
+        if (n0 != null) {
+            if (now < n0.jusqua()) {
+                return n0.texte();
+            }
+            perso.remove(p.getUniqueId());
+        }
+        if (flash != null && now < flashJusqua) {
+            return flash;
+        }
         Etage e = arene.etageDe(p.getLocation().getY());
         StringBuilder sb = new StringBuilder();
         if (e != null) {

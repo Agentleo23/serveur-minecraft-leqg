@@ -52,6 +52,21 @@ final class Pieces {
         });
     }
 
+    /**
+     * Le même mot, mais lisible depuis le nord (on le lit en regardant vers le sud) : {@code x0} reste le bord ouest.
+     */
+    static void motVersLeNord(Maquette m, String mot, int x0, int yBase, int z, int echelle, IntFunction<String> matiere) {
+        int w = largeur(mot, echelle);
+        Police.pourChaqueBloc(mot, (c, l, i) -> {
+            for (int a = 0; a < echelle; a++) {
+                for (int b = 0; b < echelle; b++) {
+                    m.poser(x0 + w - 1 - (c * echelle + a), yBase + (Police.HAUTEUR - 1 - l) * echelle + b, z,
+                            matiere.apply(i));
+                }
+            }
+        });
+    }
+
     /** Largeur d'un mot en lettres géantes. */
     static int largeur(String mot, int echelle) {
         return Police.largeur(mot) * echelle;
@@ -111,5 +126,66 @@ final class Pieces {
         m.poser(x, y + 5, z, "magma_block");
         m.poser(x, y + 4, z, Etats.lanterne("lantern", true));
         m.poser(x, y + 6, z, "iron_chain[axis=y,waterlogged=false]");
+    }
+
+    /**
+     * Pose un nuage avec des blocs bien blancs (sommets en béton blanc et neige, plus de dessous gris) : sous le ciel du
+     * soir ou vus d'en dessous, la laine paraissait grise.
+     *
+     * @param epaisseurMax au plus ce nombre de blocs pleins (0 : sans limite) ; les nuages hauts restent minces
+     * @param lumiere      une lumière invisible sous le nuage, tous les quatre blocs : son dessous n'est jamais sombre
+     * @param soleil       le bord ouest (côté du soleil couchant) rosé
+     * @return le nombre de blocs posés
+     */
+    static int nuage(Maquette m, Nuage n, Nuage.Exclusion ex, int epaisseurMax, boolean lumiere, boolean soleil) {
+        int[] bt = n.bornes();
+        int poses = 0;
+        for (int x = bt[0]; x <= bt[2]; x++) {
+            for (int z = bt[1]; z <= bt[3]; z++) {
+                double[] c = n.hauteurs(x, z);
+                if (c == null || ex.exclue(x, z)) {
+                    continue;
+                }
+                int bas = (int) c[0];
+                double haut = c[1];
+                int plein = (int) Math.floor(haut);
+                int couches = (int) Math.round((haut - plein) * 8);
+                if (couches >= 8) {
+                    plein++;
+                    couches = 0;
+                }
+                plein = Math.max(plein, bas + 1);
+                if (epaisseurMax > 0 && plein - bas > epaisseurMax) {
+                    bas = plein - epaisseurMax;
+                }
+                boolean ouest1 = soleil && n.hauteurs(x - 1, z) == null;
+                boolean ouest2 = soleil && !ouest1 && n.hauteurs(x - 2, z) == null && Math.floorMod(x * 31 + z * 17, 2) == 0;
+                for (int y = bas; y < plein; y++) {
+                    if (!m.vide(x, y, z)) {
+                        continue;
+                    }
+                    String bloc;
+                    if (ouest1) {
+                        bloc = y == bas && plein - bas >= 2 ? "orange_terracotta" : "pink_wool";
+                    } else if (ouest2) {
+                        bloc = "pink_wool";
+                    } else if (y == plein - 1) {
+                        bloc = Math.floorMod(x * 7 + z * 13 + y, 5) < 2 ? "white_concrete" : "snow_block";
+                    } else {
+                        bloc = "snow_block";
+                    }
+                    m.poser(x, y, z, bloc);
+                    poses++;
+                }
+                if (couches > 0 && m.vide(x, plein, z)) {
+                    m.poser(x, plein, z, "snow[layers=" + couches + "]");
+                    poses++;
+                }
+                if (lumiere && Math.floorMod(x, 4) == 0 && Math.floorMod(z, 4) == 0 && m.vide(x, bas - 1, z)) {
+                    m.poser(x, bas - 1, z, "light[level=12]");
+                }
+            }
+        }
+        return poses;
     }
 }
