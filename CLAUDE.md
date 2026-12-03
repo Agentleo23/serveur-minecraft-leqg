@@ -211,6 +211,17 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** — **2.7.0 (plugin, branche locale `leqg36/tntrun`, /home/user/wt-jeu, rien de publié ni poussé)** : le
+  **TNT Run** aux mini-jeux (jeu `tntrun`, `fr.leqg.minijeux.jeux.tntrun`) : étages de sable posés sur la TNT, chaque bloc
+  où l'on passe tombe 0,5 s après (sans explosion), anti-camping, sol solide 3 s au début de chaque manche, 3 manches,
+  2 doubles sauts par manche (plume ou double Espace), barre de boss, tableau, bilan, revanche proposée, entraînement
+  seul ; **trois cartes dessinées par le code** au vote : **le QG** (étages aux couleurs du QG, quatre tours, jardin,
+  enseigne LEQG), **la Mine** (caverne, minerais, lac, échafaudage) et **les Nuages** (coucher de soleil, montgolfières,
+  arc-en-ciel) ; stats `mj.tntrun.*` ; réglages `minijeux.yml` `jeux.tntrun` (remplacé tout seul s'il n'a pas été
+  modifié). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.6.0 à la 2.7.0 », DISCORD (stats), TESTING.
+  Bancs : JUnit 827, `tntrun-banc.js tout` 157/157, B1-B12 137/137, mise à jour 2.6.0 → 2.7.0 rejouée
+  (`maj-a-chaud.js`, « Tout est en ordre ✔ »), vrai client (les trois cartes, retouchées après les captures).
+  **Reste** : directeur artistique, sceptique, publier avec l'accord du propriétaire ; puis Meurtre au QG (2.8.0).
 - **04/12/2026** — **Décision du propriétaire : les 12 mini-jeux proposés** (`docs/dev/minijeux/propositions-2026-12.md`),
   **un par un, sans s'arrêter**, en commençant par **TNT Run**, puis dans l'ordre de la liste : Meurtre au QG, Block Party,
   Cache-cache déguisé, Sky Wars, Dessine et devine, Capture du drapeau, Défense du QG, Death Run, Le Mur, Parkour et
