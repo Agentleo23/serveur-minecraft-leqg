@@ -28,6 +28,8 @@ import fr.leqg.minijeux.jeux.blockparty.BlockParty;
 import fr.leqg.minijeux.jeux.blockparty.EcouteurBlockParty;
 import fr.leqg.minijeux.jeux.cachecache.CacheCache;
 import fr.leqg.minijeux.jeux.cachecache.EcouteurCacheCache;
+import fr.leqg.minijeux.jeux.skywars.EcouteurSkyWars;
+import fr.leqg.minijeux.jeux.skywars.SkyWars;
 import fr.leqg.minijeux.jeux.tntrun.EcouteurTntRun;
 import fr.leqg.minijeux.jeux.tntrun.TntRun;
 import fr.leqg.minijeux.jeux.meurtre.EcouteurMeurtre;
@@ -96,6 +98,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private EcouteurMeurtre ecouteurMeurtre;
     private EcouteurBlockParty ecouteurBlockParty;
     private EcouteurCacheCache ecouteurCacheCache;
+    private EcouteurSkyWars ecouteurSkyWars;
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
@@ -174,6 +177,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.getServer().getPluginManager().registerEvents(ecouteurBlockParty, plugin);
             ecouteurCacheCache = new EcouteurCacheCache(this::partieDuMonde);
             plugin.getServer().getPluginManager().registerEvents(ecouteurCacheCache, plugin);
+            ecouteurSkyWars = new EcouteurSkyWars(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurSkyWars, plugin);
             // le chat des salons du Loup-Garou en rond (les loups la nuit, les morts…) et des morts du Meurtre au QG
             plugin.sallesJeu().ecrivain((p, texte) -> {
                 Partie pa = partieDuMonde(p.getWorld());
@@ -248,6 +253,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             HandlerList.unregisterAll(ecouteurCacheCache);
             ecouteurCacheCache = null;
         }
+        if (ecouteurSkyWars != null) {
+            HandlerList.unregisterAll(ecouteurSkyWars);
+            ecouteurSkyWars = null;
+        }
         if (plugin.sallesJeu() != null) {
             plugin.sallesJeu().ecrivain(null);
             plugin.sallesJeu().retirerSi(s -> true);
@@ -289,6 +298,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new Meurtre(settings.meurtre()));
         fresh.enregistrer(new BlockParty(settings.blockparty()));
         fresh.enregistrer(new CacheCache(settings.cachecache()));
+        fresh.enregistrer(new SkyWars(settings.skywars()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

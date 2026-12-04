@@ -405,6 +405,34 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  skywars:
+    # false : le Sky Wars n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut visiter la carte seul) et
+    # joueurs au plus (de 2 à 24 ; 12 îles au plus : 12 chacun pour soi,
+    # 24 par deux).
+    joueurs-min: 2
+    joueurs-max: 12
+    # 1 : chacun pour soi ; 2 : par deux (les équipes se forment dans
+    # l'ordre d'arrivée dans la file).
+    joueurs-par-equipe: 1
+    # Durée maximale d'une partie (de 3 à 30 minutes) : à la fin, ceux
+    # qui sont encore en vie sont à égalité.
+    duree-minutes: 10
+    # Les coffres se remplissent une fois, à ce moment de la partie
+    # (en secondes ; 0 : jamais).
+    remplissage-secondes: 210
+    # La bordure commence à rétrécir vers l'île du centre à ce moment
+    # (en secondes ; 0 : jamais), et met ce temps pour y arriver.
+    bordure-secondes: 360
+    bordure-duree-secondes: 150
+    # La carte : auto (au hasard parmi celles qui ont assez d'îles, ou
+    # d'après le vote), archipel (12 îles), volcans ou glaces (8 îles).
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

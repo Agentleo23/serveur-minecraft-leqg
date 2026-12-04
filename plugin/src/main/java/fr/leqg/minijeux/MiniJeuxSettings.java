@@ -5,6 +5,8 @@ import fr.leqg.minijeux.jeux.blockparty.CarteBlockParty;
 import fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty;
 import fr.leqg.minijeux.jeux.cachecache.CarteCacheCache;
 import fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache;
+import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
+import fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
 import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
 import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
@@ -44,6 +46,7 @@ import java.util.function.Consumer;
  * @param meurtre             les réglages du Meurtre au QG
  * @param blockparty         les réglages du Block Party
  * @param cachecache         les réglages du Cache-cache déguisé
+ * @param skywars            les réglages du Sky Wars
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -51,7 +54,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
                                ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
                                ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
-                               ReglagesBlockParty blockparty, ReglagesCacheCache cachecache) {
+                               ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
+                               ReglagesSkyWars skywars) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -60,7 +64,42 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
-                ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut());
+                ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut());
+    }
+
+    /** Les réglages du Sky Wars ({@code jeux.skywars}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesSkyWars skywars(Reader r, Consumer<String> warn) {
+        ReglagesSkyWars d = ReglagesSkyWars.defaut();
+        int min = r.integer("jeux.skywars.joueurs-min", d.joueursMin(), 1, ReglagesSkyWars.JOUEURS_MAX);
+        int max = r.integer("jeux.skywars.joueurs-max", d.joueursMax(), 2, ReglagesSkyWars.JOUEURS_MAX);
+        int parEquipe = r.integer("jeux.skywars.joueurs-par-equipe", d.joueursParEquipe(), 1, 2);
+        if (max > ReglagesSkyWars.ILES_MAX * parEquipe) {
+            warn.accept("minijeux.yml : jeux.skywars.joueurs-max (" + max + ") : au plus "
+                    + ReglagesSkyWars.ILES_MAX * parEquipe + (parEquipe == 1 ? " chacun pour soi (12 îles)"
+                    : " par deux (12 îles)") + ", " + ReglagesSkyWars.ILES_MAX * parEquipe + " utilisé");
+            max = ReglagesSkyWars.ILES_MAX * parEquipe;
+        }
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.skywars.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.skywars.carte", "auto");
+        CarteSkyWars carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteSkyWars.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.skywars.carte doit valoir auto, archipel, volcans ou glaces (« "
+                        + nomCarte + " ») : auto utilisé");
+            }
+        }
+        return new ReglagesSkyWars(r.bool("jeux.skywars.visible", d.visible()), min, max, parEquipe,
+                r.integer("jeux.skywars.duree-minutes", d.dureeMaxMin(), 3, 30),
+                r.integer("jeux.skywars.remplissage-secondes", d.remplissageSec(), 0, 1800),
+                r.integer("jeux.skywars.bordure-secondes", d.bordureSec(), 0, 1800),
+                r.integer("jeux.skywars.bordure-duree-secondes", d.bordureDureeSec(), 10, 900),
+                carte,
+                r.bool("jeux.skywars.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du Cache-cache déguisé ({@code jeux.cachecache}), avec des valeurs sûres et un avertissement. */
@@ -343,7 +382,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 tntrun(r, warn),
                 meurtre(r, warn),
                 blockparty(r, warn),
-                cachecache(r, warn));
+                cachecache(r, warn),
+                skywars(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

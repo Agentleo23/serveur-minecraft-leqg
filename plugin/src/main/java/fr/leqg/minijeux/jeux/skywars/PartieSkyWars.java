@@ -1,0 +1,1059 @@
+package fr.leqg.minijeux.jeux.skywars;
+
+import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
+import fr.leqg.core.espace.Espaces;
+import fr.leqg.minijeux.jeu.Classement;
+import fr.leqg.minijeux.jeu.Cycle;
+import fr.leqg.minijeux.jeu.Jeu;
+import fr.leqg.minijeux.jeu.Participant;
+import fr.leqg.minijeux.jeu.Partie;
+import fr.leqg.minijeux.jeu.PlanArene;
+import fr.leqg.minijeux.jeux.bedwars.Terrain;
+import net.kyori.adventure.bossbar.BossBar;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Chest;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockFormEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.potion.PotionType;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.UUID;
+import java.util.logging.Level;
+
+/**
+ * Une partie de Sky Wars (thread principal). Le cadre s'occupe de l'arène, du compte à rebours (joueurs gelés dans
+ * leur cage), des spectateurs et de la fin ; ici : les cages, les coffres (remplis au départ, puis une fois en cours de
+ * partie), les blocs posés (seuls ceux-là se cassent), les seaux, les morts (pas de réapparition, l'inventaire tombe
+ * sur place), la bordure qui rétrécit, le tableau et la barre de boss. Règle d'or : on ne touche un joueur que si la
+ * partie le voit dans son arène ({@link Partie#dansLArene}).
+ */
+final class PartieSkyWars extends Jeu {
+
+    /** Qui a frappé un joueur dans ces dernières millisecondes est compté s'il tombe dans le vide. */
+    static final long DERNIER_COUP_MS = 10_000;
+    /** On prévient avant le remplissage des coffres. */
+    static final long AVANT_REMPLISSAGE_MS = 30_000;
+    /** Dégâts de la bordure (par seconde) pour qui reste dehors. */
+    static final double DEGATS_BORDURE = 2.0;
+
+    private final ReglagesSkyWars reglages;
+    private final PlanSkyWars carte;
+    private final Terrain terrain;
+    private final Calendrier calendrier;
+    private final int parEquipe;
+    private final Map<UUID, Integer> groupeDe = new LinkedHashMap<>();
+    private final Set<Integer> groupesTombes = new HashSet<>();
+    private final Map<UUID, long[]> dernierCoup = new HashMap<>();
+    private final Map<UUID, UUID> dernierCoupDe = new HashMap<>();
+    private final Set<String> coffresDeLaCarte = new HashSet<>();
+    private final Set<String> ouverts = new HashSet<>();
+    private final Map<UUID, Integer> coffresOuverts = new HashMap<>();
+    private final Set<UUID> morts = new HashSet<>();
+    private final List<Block> cages = new ArrayList<>();
+    private final Set<UUID> barreVue = new HashSet<>();
+    private final Set<UUID> heureVue = new HashSet<>();
+    private final BossBar barre = BossBar.bossBar(Msg.mm("<gold>Sky Wars"), 1f, BossBar.Color.YELLOW,
+            BossBar.Overlay.PROGRESS);
+    /** Un seul groupe (un joueur, ou une équipe) au départ : un entraînement, qui ne se gagne pas. */
+    private boolean solo = true;
+    private long debut = -1;
+    private int remplissages;
+    private boolean averti;
+    private boolean remplissageFait;
+    private boolean bordureLancee;
+    private long dernierBord;
+    private @Nullable UUID coupDeBordure;
+
+    PartieSkyWars(Partie partie, ReglagesSkyWars reglages, PlanSkyWars carte) {
+        super(partie);
+        this.reglages = reglages;
+        this.carte = carte;
+        this.parEquipe = reglages.joueursParEquipe();
+        this.terrain = new Terrain(carte.yPoseMin(), carte.yPoseMax(), 0.5, 0.5, carte.bordureDepart() / 2, List.of());
+        this.calendrier = reglages.calendrier();
+        for (PlanSkyWars.Coffre c : carte.coffres()) {
+            coffresDeLaCarte.add(cle(c.x(), c.y(), c.z()));
+        }
+    }
+
+    private static String cle(int x, int y, int z) {
+        return x + "," + y + "," + z;
+    }
+
+    /** Chaque participant dans son groupe (une fois : les participants n'existent qu'après la création du jeu). */
+    private void inscrire() {
+        for (Participant p : partie.participants()) {
+            groupeDe.putIfAbsent(p.id(), Groupes.groupe(p.numero(), parEquipe));
+        }
+    }
+
+    /** Les groupes qui ont encore quelqu'un (en vie ou éliminé, pas parti). */
+    private Set<Integer> groupesPresents() {
+        Set<Integer> out = new HashSet<>();
+        for (Participant p : partie.participants()) {
+            if (p.statut() != Participant.Statut.PARTI) {
+                Integer g = groupeDe.get(p.id());
+                if (g != null) {
+                    out.add(g);
+                }
+            }
+        }
+        return out;
+    }
+
+    private Set<Integer> groupesEnVie() {
+        List<UUID> vivants = new ArrayList<>();
+        for (Participant p : partie.participants()) {
+            if (p.enVie()) {
+                vivants.add(p.id());
+            }
+        }
+        return Groupes.enVie(groupeDe, vivants);
+    }
+
+    /** L'île de départ d'un groupe. */
+    private int ileDe(int groupe) {
+        int groupes = Math.min(carte.iles().size(), Groupes.nombre(partie.participants().size(), parEquipe));
+        return Groupes.ile(groupe, groupes, carte.iles().size());
+    }
+
+    private boolean enJeu(Player p) {
+        Participant part = partie.participant(p.getUniqueId());
+        return part != null && part.enVie() && partie.etat() == Cycle.Etat.EN_COURS && !partie.enEntracte()
+                && partie.dansLArene(p);
+    }
+
+    private boolean parDeux() {
+        return parEquipe >= 2;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Préparation : règles du monde, coffres, cages
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void preparer() {
+        inscrire();
+        solo = groupesPresents().size() <= 1;
+        World w = partie.world();
+        if (partie.cadre().tempsDuMonde()) {
+            w.setTime(carte.heure());
+        }
+        if (Espaces.isMiniJeux(w)) {
+            // la barre de repérage dirait où sont les autres ; le feu et la lave brûlent (un seau de lave est une arme)
+            w.setGameRule(org.bukkit.GameRules.LOCATOR_BAR, false);
+            w.setGameRule(org.bukkit.GameRules.FIRE_DAMAGE, true);
+            // toute la carte reste chargée : les coffres gardent leur contenu même loin des joueurs
+            int r = carte.decor() + 2;
+            for (int cx = (-r) >> 4; cx <= r >> 4; cx++) {
+                for (int cz = (-r) >> 4; cz <= r >> 4; cz++) {
+                    w.addPluginChunkTicket(cx, cz, partie.cadre().plugin());
+                }
+            }
+            WorldBorder b = w.getWorldBorder();
+            b.setDamageAmount(0); // la bordure fait mal par le jeu (une élimination annoncée), pas par Minecraft
+            b.setDamageBuffer(0);
+            b.setWarningDistance(4);
+        }
+        remplirLesCoffres(true);
+        poserLesCages();
+    }
+
+    /** Une cage de verre (3 × 3, du plancher au toit) autour de chaque place de départ occupée. */
+    private void poserLesCages() {
+        World w = partie.world();
+        for (Participant part : partie.participants()) {
+            if (part.statut() == Participant.Statut.PARTI) {
+                continue;
+            }
+            Integer g = groupeDe.get(part.id());
+            Material verre = Material.matchMaterial(Groupes.Couleur.de(g == null ? 0 : g).verre() + "_stained_glass");
+            if (verre == null) {
+                verre = Material.GLASS;
+            }
+            PlanArene.Point pt = partie.plan().apparition(part.numero());
+            int x = (int) Math.floor(pt.x());
+            int y = (int) Math.floor(pt.y());
+            int z = (int) Math.floor(pt.z());
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    boolean bord = dx != 0 || dz != 0;
+                    for (int dy = -1; dy <= 2; dy++) {
+                        if (!bord && (dy == 0 || dy == 1)) {
+                            continue; // la place du joueur
+                        }
+                        Block b = w.getBlockAt(x + dx, y + dy, z + dz);
+                        if (b.getType().isAir()) {
+                            b.setType(verre, false);
+                            cages.add(b);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void ouvrirLesCages() {
+        for (Block b : cages) {
+            if (b.getType().name().endsWith("STAINED_GLASS") || b.getType() == Material.GLASS) {
+                b.setType(Material.AIR, false);
+            }
+        }
+        cages.clear();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les coffres
+    // ════════════════════════════════════════════════════════════
+
+    /** Remplit tous les coffres de la carte : le butin de départ ({@code premier}), ou le remplissage de mi-partie. */
+    private void remplirLesCoffres(boolean premier) {
+        SplittableRandom r = new SplittableRandom(partie.graine() ^ (premier ? 0x51C0FFEEL : 0x2EF111L));
+        World w = partie.world();
+        // les îles de départ : le même noyau partout
+        List<Butin.Objet> noyau = Butin.noyau(r);
+        Map<Integer, Integer> occupants = new HashMap<>();
+        for (Participant p : partie.participants()) {
+            Integer g = groupeDe.get(p.id());
+            if (g != null) {
+                occupants.merge(ileDe(g), 1, Integer::sum);
+            }
+        }
+        for (PlanSkyWars.IleDepart ile : carte.iles()) {
+            List<PlanSkyWars.Coffre> k = carte.coffresDeLIle(ile.numero());
+            if (k.isEmpty()) {
+                continue;
+            }
+            List<List<Butin.Objet>> contenus = premier
+                    ? Butin.ile(r, noyau, k.size(), Math.max(1, occupants.getOrDefault(ile.numero(), 1)))
+                    : Butin.remplissage(Butin.Sorte.ILE, r, k.size());
+            for (int i = 0; i < k.size(); i++) {
+                poserDans(w, k.get(i), contenus.get(i), r);
+            }
+        }
+        for (Butin.Sorte s : new Butin.Sorte[]{Butin.Sorte.MILIEU, Butin.Sorte.CENTRE}) {
+            List<PlanSkyWars.Coffre> k = carte.coffres(s);
+            if (k.isEmpty()) {
+                continue;
+            }
+            List<List<Butin.Objet>> contenus = premier
+                    ? (s == Butin.Sorte.MILIEU ? Butin.milieu(r, k.size()) : Butin.centre(r, k.size()))
+                    : Butin.remplissage(s, r, k.size());
+            for (int i = 0; i < k.size(); i++) {
+                poserDans(w, k.get(i), contenus.get(i), r);
+            }
+        }
+        remplissages++;
+    }
+
+    /** Vide un coffre de la carte et y range ces objets (le coffre est reposé s'il le faut, pour exister vraiment). */
+    private void poserDans(World w, PlanSkyWars.Coffre c, List<Butin.Objet> objets, SplittableRandom r) {
+        try {
+            Block b = w.getBlockAt(c.x(), c.y(), c.z());
+            if (b.getType() != Material.CHEST) {
+                String etat = carte.maquette().etat(c.x(), c.y(), c.z());
+                b.setBlockData(Bukkit.createBlockData(etat == null ? "minecraft:chest" : "minecraft:"
+                        + (etat.startsWith("minecraft:") ? etat.substring(10) : etat)), false);
+            }
+            BlockState st = b.getState(false);
+            if (!(st instanceof Chest chest)) {
+                return;
+            }
+            Inventory inv = chest.getBlockInventory();
+            inv.clear();
+            for (Map.Entry<Integer, Butin.Objet> e : Butin.ranger(objets, r).entrySet()) {
+                ItemStack it = objet(e.getValue());
+                if (it != null) {
+                    inv.setItem(e.getKey(), it);
+                }
+            }
+        } catch (RuntimeException e) {
+            partie.cadre().plugin().getLogger().log(Level.WARNING, "[skywars] coffre " + c, e);
+        }
+    }
+
+    /** L'objet de Minecraft d'un objet du butin (null s'il n'existe pas). */
+    static @Nullable ItemStack objet(Butin.Objet o) {
+        Material m = Material.matchMaterial(o.id());
+        if (m == null || !m.isItem()) {
+            return null;
+        }
+        ItemStack it = ItemStack.of(m, Math.max(1, Math.min(o.nombre(), m.getMaxStackSize())));
+        for (String e : o.enchantements()) {
+            String[] p = e.split(":");
+            Enchantment ench = io.papermc.paper.registry.RegistryAccess.registryAccess()
+                    .getRegistry(io.papermc.paper.registry.RegistryKey.ENCHANTMENT).get(NamespacedKey.minecraft(p[0]));
+            if (ench != null) {
+                it.addUnsafeEnchantment(ench, p.length > 1 ? Integer.parseInt(p[1]) : 1);
+            }
+        }
+        if (o.potion() != null) {
+            PotionType t = switch (o.potion()) {
+                case "swiftness" -> PotionType.SWIFTNESS;
+                case "healing" -> PotionType.HEALING;
+                case "strength" -> PotionType.STRENGTH;
+                case "regeneration" -> PotionType.REGENERATION;
+                default -> null;
+            };
+            if (t != null) {
+                it.editMeta(PotionMeta.class, pm -> pm.setBasePotionType(t));
+            }
+        }
+        return it;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le départ
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void demarrer() {
+        inscrire();
+        debut = System.currentTimeMillis();
+        // l'autre est parti pendant le compte à rebours : un entraînement
+        solo = groupesPresents().size() <= 1;
+        ouvrirLesCages();
+        boolean temps = partie.cadre().tempsDuMonde();
+        for (Player p : partie.joueursDansLArene()) {
+            if (!temps && heureVue.add(p.getUniqueId())) {
+                p.setPlayerTime(carte.heure(), false);
+            }
+        }
+        String nom = "<gold>Sky Wars</gold> <gray>: ";
+        if (solo) {
+            annoncer(nom + "entraînement sur <aqua>" + carte.carte().nom() + "</aqua>. Ouvre les coffres, construis des"
+                    + " ponts, visite les îles : si tu tombes, tu reviens sur ton île. La partie dure "
+                    + TextUtil.count(reglages.dureeMaxMin(), "minute", "minutes") + " au plus : <white>/qg quitter</white>"
+                    + " pour arrêter.");
+        } else {
+            annoncer(nom + "carte <aqua>" + carte.carte().nom() + "</aqua>. Les trois coffres de ton île te donnent de"
+                    + " quoi faire un pont, une arme et un peu d'armure ; les îles du milieu et le centre ont mieux. Pas de"
+                    + " réapparition : " + (parDeux() ? "la dernière équipe debout gagne." : "le dernier debout gagne."));
+            List<String> suite = new ArrayList<>();
+            if (calendrier.remplissageMs() > 0) {
+                suite.add("les coffres se remplissent à " + Calendrier.minutes(calendrier.remplissageMs()));
+            }
+            if (calendrier.bordureMs() > 0) {
+                suite.add("la bordure rétrécit vers le centre à " + Calendrier.minutes(calendrier.bordureMs()));
+            }
+            if (!suite.isEmpty()) {
+                annoncer("<gray>Au programme : " + Classement.liste(suite) + ".");
+            }
+            if (parDeux()) {
+                for (int g : groupesPresents()) {
+                    List<String> noms = new ArrayList<>();
+                    for (UUID id : Groupes.membres(groupeDe, g)) {
+                        Participant part = partie.participant(id);
+                        if (part != null && part.statut() != Participant.Statut.PARTI) {
+                            noms.add(Msg.mini().escapeTags(part.nom()));
+                        }
+                    }
+                    annoncer("<gray>Équipe " + Groupes.Couleur.de(g).enCouleur() + " : <white>" + Classement.liste(noms)
+                            + "</white>.");
+                }
+            }
+        }
+        for (Player p : partie.joueursDansLArene()) {
+            Integer g = groupeDe.get(p.getUniqueId());
+            if (g == null || partie.participant(p.getUniqueId()) == null) {
+                continue;
+            }
+            if (solo) {
+                partie.cadre().msg().title(p, "<gold>Sky Wars", "<gray>Entraînement", 0, 40, 10);
+            } else if (parDeux()) {
+                Groupes.Couleur c = Groupes.Couleur.de(g);
+                partie.cadre().msg().title(p, "<" + c.balise() + ">Équipe " + c.nom(), "<gray>Soyez la dernière équipe"
+                        + " debout !", 0, 40, 10);
+            } else {
+                partie.cadre().msg().title(p, "<gold>Sky Wars", "<gray>Sois le dernier debout !", 0, 40, 10);
+            }
+        }
+        couleursDesPseudos();
+        afficherBarre(debut);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  La boucle (tous les 5 ticks)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void tick(long now) {
+        if (debut < 0) {
+            return;
+        }
+        long joue = now - debut;
+        long rem = calendrier.remplissageMs();
+        if (rem > 0 && !averti && joue >= rem - AVANT_REMPLISSAGE_MS && joue < rem) {
+            averti = true;
+            annoncer("<gold>Les coffres se remplissent dans 30 secondes.");
+        }
+        if (rem > 0 && !remplissageFait && joue >= rem) {
+            remplissageFait = true;
+            remplirLesCoffres(false);
+            ouverts.clear();
+            annoncer("<gold><bold>Les coffres se remplissent !</bold></gold> <gray>Tous les coffres de la carte ont un"
+                    + " nouveau butin.");
+            for (Player p : partie.joueursDansLArene()) {
+                partie.cadre().msg().title(p, "<gold>Coffres remplis !", "<gray>Va vite les piller", 5, 40, 10);
+                p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.8f, 1f);
+                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.5f, 1.4f);
+            }
+        }
+        if (calendrier.bordureMs() > 0 && !bordureLancee && joue >= calendrier.bordureMs()) {
+            bordureLancee = true;
+            if (Espaces.isMiniJeux(partie.world())) {
+                long ticks = Math.max(20, (calendrier.bordureFinMs() - calendrier.bordureMs()) / 50);
+                partie.world().getWorldBorder().changeSize(carte.bordureFin(), ticks);
+            }
+            annoncer("<red><bold>La bordure rétrécit !</bold></red> <gray>Elle se resserre autour de l'île du centre en "
+                    + Calendrier.minutes(calendrier.bordureFinMs() - calendrier.bordureMs()) + " ; dehors, elle fait"
+                    + " mal.");
+            for (Player p : partie.joueursDansLArene()) {
+                partie.cadre().msg().title(p, "<red>La bordure rétrécit !", "<gray>Rejoins le centre", 5, 50, 10);
+                p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.5f, 1f);
+            }
+        }
+        if (now - dernierBord >= 1000) {
+            dernierBord = now;
+            bordure();
+        }
+        couleursDesPseudos();
+        afficherBarre(now);
+    }
+
+    /** La bordure fait mal à qui reste dehors (une fois par seconde). */
+    private void bordure() {
+        if (!bordureLancee || !Espaces.isMiniJeux(partie.world())) {
+            return;
+        }
+        WorldBorder b = partie.world().getWorldBorder();
+        double demi = b.getSize() / 2;
+        Location c = b.getCenter();
+        for (Player p : partie.joueursDansLArene()) {
+            if (!enJeu(p) || p.getGameMode() == GameMode.SPECTATOR) {
+                continue;
+            }
+            Location l = p.getLocation();
+            if (Math.abs(l.getX() - c.getX()) <= demi && Math.abs(l.getZ() - c.getZ()) <= demi) {
+                continue;
+            }
+            partie.cadre().msg().actionBar(p, "<red>Tu es hors de la bordure : rejoins le centre !");
+            // les dégâts sont faits ici (pas par un événement de dégâts : le cadre éliminerait tout de suite)
+            if (p.getHealth() - DEGATS_BORDURE > 0.01) {
+                p.setHealth(p.getHealth() - DEGATS_BORDURE);
+                p.playHurtAnimation(0);
+                p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.8f, 1f);
+                continue;
+            }
+            coupDeBordure = p.getUniqueId();
+            try {
+                partie.mortelle(p, "a été rattrapé par la bordure", null);
+            } finally {
+                coupDeBordure = null;
+            }
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Morts : pas de réapparition (sauf à l'entraînement)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public boolean mort(Player p, String cause, @Nullable Player killer) {
+        UUID id = p.getUniqueId();
+        if (!partie.dansLArene(p)) {
+            return false;
+        }
+        boolean vide = cause.contains("vide") || p.getLocation().getY() < carte.sol() - 20;
+        if (solo) {
+            // entraînement : retour sur son île, avec ses affaires
+            Participant part = partie.participant(id);
+            PlanArene.Point pt = partie.plan().apparition(part == null ? 0 : part.numero());
+            p.setFallDistance(0);
+            p.setFireTicks(0);
+            org.bukkit.attribute.AttributeInstance max = p.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+            p.setHealth(max == null ? 20 : max.getValue());
+            p.teleport(new Location(partie.world(), pt.x(), carte.sol() + 1.0, pt.z(), pt.yaw(), 0f));
+            partie.cadre().msg().title(p, "<yellow>Oups !", "<gray>Retour sur ton île (entraînement)", 0, 30, 10);
+            p.playSound(p.getLocation(), Sound.ENTITY_ENDERMAN_TELEPORT, 0.6f, 1.2f);
+            return true;
+        }
+        long now = System.currentTimeMillis();
+        boolean bord = id.equals(coupDeBordure);
+        Player tueur = killer;
+        if (tueur == null || tueur.getUniqueId().equals(id)) {
+            tueur = null;
+            long[] coup = dernierCoup.get(id);
+            UUID par = dernierCoupDe.get(id);
+            if (coup != null && par != null && now - coup[0] <= DERNIER_COUP_MS) {
+                tueur = Bukkit.getPlayer(par);
+            }
+        }
+        if (tueur != null && (!partie.dansLArene(tueur) || partie.participant(tueur.getUniqueId()) == null
+                || coequipiers(tueur.getUniqueId(), id))) {
+            tueur = null;
+        }
+        dernierCoup.remove(id);
+        dernierCoupDe.remove(id);
+        String pourquoi;
+        if (bord) {
+            pourquoi = "a été rattrapé par la bordure";
+        } else if (vide) {
+            pourquoi = tueur != null ? "a été poussé dans le vide" : "est tombé dans le vide";
+        } else if (tueur != null) {
+            pourquoi = "a été tué";
+        } else {
+            EntityDamageEvent der = p.getLastDamageCause();
+            EntityDamageEvent.DamageCause dc = der == null ? null : der.getCause();
+            pourquoi = dc == null ? "est mort" : switch (dc) {
+                case LAVA -> "a fini dans la lave";
+                case FIRE, FIRE_TICK -> "a brûlé";
+                case FALL -> "s'est écrasé";
+                case STARVATION -> "est mort de faim";
+                default -> "est mort";
+            };
+        }
+        if (!vide) {
+            lacherInventaire(p);
+            partie.world().strikeLightningEffect(p.getLocation());
+        }
+        morts.add(id);
+        partie.eliminer(p, pourquoi, tueur);
+        if (tueur != null) {
+            tueur.playSound(tueur.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.2f);
+        }
+        return true;
+    }
+
+    /** Les affaires de la victime tombent là où elle est morte (pas dans le vide : elles sont perdues). */
+    private void lacherInventaire(Player p) {
+        Location l = p.getLocation();
+        List<ItemStack> tout = new ArrayList<>();
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it != null && !it.getType().isAir()) {
+                tout.add(it.clone());
+            }
+        }
+        ItemStack curseur = p.getItemOnCursor();
+        if (!curseur.getType().isAir()) {
+            tout.add(curseur.clone());
+        }
+        p.getInventory().clear();
+        p.setItemOnCursor(null);
+        for (ItemStack it : tout) {
+            partie.world().dropItemNaturally(l, it);
+        }
+    }
+
+    private boolean coequipiers(UUID a, UUID b) {
+        if (!parDeux() || a.equals(b)) {
+            return false;
+        }
+        Integer ga = groupeDe.get(a);
+        return ga != null && ga.equals(groupeDe.get(b));
+    }
+
+    /**
+     * Retire les perles de l'Ender encore en vol de ce joueur (ou de tous, si null) : une perle qui retomberait dans
+     * l'arène après son départ le ramènerait du salon dans l'arène (c'est le même espace).
+     */
+    private void retirerPerles(@Nullable UUID de) {
+        for (org.bukkit.entity.EnderPearl perle : partie.world().getEntitiesByClass(org.bukkit.entity.EnderPearl.class)) {
+            if (de == null || (perle.getShooter() instanceof Player s && s.getUniqueId().equals(de))) {
+                perle.remove();
+            }
+        }
+    }
+
+    @Override
+    public void elimine(Participant p, @Nullable Player killer) {
+        retirerPerles(p.id());
+        Player pl = Bukkit.getPlayer(p.id());
+        if (p.statut() == Participant.Statut.PARTI && pl != null) {
+            // parti : on ne retire que ce que le jeu lui montrait (barre, heure, couleurs), jamais son état
+            pl.hideBossBar(barre);
+            barreVue.remove(p.id());
+            if (heureVue.remove(p.id())) {
+                pl.resetPlayerTime();
+            }
+            retirerEquipes(pl);
+        }
+        Integer g = groupeDe.get(p.id());
+        if (g != null && parDeux() && !solo && !groupesEnVie().contains(g) && groupesTombes.add(g)) {
+            annoncer("<gray>L'équipe " + Groupes.Couleur.de(g).enCouleur() + " <gray>est éliminée !");
+            for (Player x : partie.joueursDansLArene()) {
+                x.playSound(x.getLocation(), Sound.ENTITY_WITHER_DEATH, 0.3f, 1.4f);
+            }
+        }
+    }
+
+    @Override
+    public Classement.@Nullable Resultat fin() {
+        if (solo || debut < 0) {
+            return null;
+        }
+        Set<Integer> restent = groupesEnVie();
+        if (restent.size() > 1) {
+            return null;
+        }
+        if (restent.isEmpty()) {
+            return Classement.Resultat.aucun();
+        }
+        return gagnants(List.copyOf(restent), false);
+    }
+
+    @Override
+    public Classement.Resultat finAuTemps() {
+        if (solo) {
+            return Classement.Resultat.sansGagnant("Entraînement terminé");
+        }
+        List<Integer> restent = new ArrayList<>(groupesEnVie());
+        if (restent.isEmpty()) {
+            return Classement.Resultat.aucun();
+        }
+        return gagnants(restent, restent.size() > 1);
+    }
+
+    /** Le résultat pour ces groupes : leurs joueurs (pas ceux partis), avec la phrase des équipes par deux. */
+    private Classement.Resultat gagnants(List<Integer> groupes, boolean egalite) {
+        List<String> noms = new ArrayList<>();
+        List<String> equipes = new ArrayList<>();
+        for (int g : groupes) {
+            for (UUID id : Groupes.membres(groupeDe, g)) {
+                Participant part = partie.participant(id);
+                if (part != null && part.statut() != Participant.Statut.PARTI) {
+                    noms.add(part.nom());
+                }
+            }
+            equipes.add(Groupes.Couleur.de(g).nom());
+        }
+        if (!parDeux()) {
+            return noms.isEmpty() ? Classement.Resultat.aucun() : new Classement.Resultat(noms, egalite);
+        }
+        String phrase = egalite ? "Égalité entre les équipes " + Classement.liste(equipes) + " !"
+                : "L'équipe " + equipes.getFirst() + " gagne !";
+        return Classement.Resultat.equipe(noms, egalite, phrase);
+    }
+
+    @Override
+    public String chute() {
+        return "est tombé dans le vide";
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les gestes des joueurs
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void evenement(Player p, Event e) {
+        switch (e) {
+            case BlockPlaceEvent b -> poser(p, b);
+            case BlockBreakEvent b -> casser(p, b);
+            case EntityDamageByEntityEvent d -> coup(p, d);
+            case PlayerInteractEvent i -> ouvrir(p, i);
+            case PlayerItemConsumeEvent c -> {
+                if (c.getItem().getType() == Material.POTION) {
+                    c.setReplacement(ItemStack.empty()); // pas de fiole vide qui traîne
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    private void refus(Player p, Terrain.Pose pose) {
+        partie.cadre().msg().actionBar(p, switch (pose) {
+            case TROP_HAUT -> "<red>Tu ne peux pas construire plus haut.";
+            case TROP_BAS -> "<red>Tu ne peux pas construire plus bas.";
+            case BORD -> "<red>C'est le bord de la carte.";
+            default -> "<red>Pas ici.";
+        });
+    }
+
+    private void poser(Player p, BlockPlaceEvent e) {
+        Block b = e.getBlockPlaced();
+        if (!enJeu(p)) {
+            e.setCancelled(true);
+            return;
+        }
+        Terrain.Pose pose = terrain.peutPoser(b.getX(), b.getY(), b.getZ());
+        if (pose != Terrain.Pose.OK) {
+            e.setCancelled(true);
+            refus(p, pose);
+            return;
+        }
+        if (b.getType() == Material.TNT) {
+            e.setCancelled(true); // pas de TNT dans le Sky Wars (elle ne vient jamais des coffres)
+            return;
+        }
+        terrain.pose(b.getX(), b.getY(), b.getZ());
+    }
+
+    private void casser(Player p, BlockBreakEvent e) {
+        Block b = e.getBlock();
+        e.setExpToDrop(0);
+        if (!terrain.retire(b.getX(), b.getY(), b.getZ())) {
+            e.setCancelled(true);
+            partie.cadre().msg().actionBar(p, "<gray>Tu ne peux casser que les blocs posés par les joueurs.");
+            return;
+        }
+        // le bloc revient dans la main de celui qui le casse (pas de butin de bloc dans les arènes, d'habitude)
+        Material m = b.getType();
+        if (m.isItem() && !m.isAir() && enJeu(p)) {
+            Location l = b.getLocation().add(0.5, 0.3, 0.5);
+            for (ItemStack reste : p.getInventory().addItem(ItemStack.of(m)).values()) {
+                partie.world().dropItem(l, reste);
+            }
+        }
+    }
+
+    /** Un coup entre joueurs : pas entre coéquipiers ; on retient qui a frappé (pour le vide). */
+    private void coup(Player attaquant, EntityDamageByEntityEvent e) {
+        if (!(e.getEntity() instanceof Player victime) || victime.getUniqueId().equals(attaquant.getUniqueId())) {
+            return;
+        }
+        if (coequipiers(attaquant.getUniqueId(), victime.getUniqueId())) {
+            e.setCancelled(true);
+            return;
+        }
+        dernierCoup.put(victime.getUniqueId(), new long[]{System.currentTimeMillis()});
+        dernierCoupDe.put(victime.getUniqueId(), attaquant.getUniqueId());
+    }
+
+    /** Un coffre de la carte ouvert pour la première fois (depuis le dernier remplissage) : compté. */
+    private void ouvrir(Player p, PlayerInteractEvent e) {
+        Block b = e.getClickedBlock();
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || b == null || b.getType() != Material.CHEST
+                || !coffresDeLaCarte.contains(cle(b.getX(), b.getY(), b.getZ()))) {
+            return;
+        }
+        if (ouverts.add(p.getUniqueId() + ":" + cle(b.getX(), b.getY(), b.getZ()))) {
+            coffresOuverts.merge(p.getUniqueId(), 1, Integer::sum);
+        }
+    }
+
+    // ── appelés par l'écouteur du Sky Wars ──
+
+    /** Un seau vidé : seulement là où l'on peut poser un bloc (la source compte comme un bloc posé). */
+    void vider(PlayerBucketEmptyEvent e) {
+        Player p = e.getPlayer();
+        Block b = e.getBlock();
+        if (!enJeu(p)) {
+            e.setCancelled(true);
+            return;
+        }
+        Terrain.Pose pose = terrain.peutPoser(b.getX(), b.getY(), b.getZ());
+        if (pose != Terrain.Pose.OK) {
+            e.setCancelled(true);
+            refus(p, pose);
+            return;
+        }
+        terrain.pose(b.getX(), b.getY(), b.getZ());
+    }
+
+    /** Un seau rempli : seulement l'eau ou la lave posée par un joueur (jamais la lave du volcan). */
+    void remplir(PlayerBucketFillEvent e) {
+        Block b = e.getBlockClicked();
+        if (!enJeu(e.getPlayer()) || !terrain.retire(b.getX(), b.getY(), b.getZ())) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** L'eau et la lave posées coulent, mais pas jusqu'au fond du vide ni au-delà du bord. */
+    void couler(BlockFromToEvent e) {
+        Block to = e.getToBlock();
+        if (to.getY() < carte.yPoseMin() || terrain.peutPoser(to.getX(), to.getY(), to.getZ()) == Terrain.Pose.BORD) {
+            e.setCancelled(true);
+        }
+    }
+
+    /** La pierre ou l'obsidienne née de l'eau et de la lave se casse, comme un bloc posé. */
+    void former(BlockFormEvent e) {
+        Block b = e.getBlock();
+        Material m = e.getNewState().getType();
+        if (m == Material.COBBLESTONE || m == Material.STONE || m == Material.OBSIDIAN || m == Material.BASALT) {
+            terrain.pose(b.getX(), b.getY(), b.getZ());
+        }
+    }
+
+    /** Une téléportation (perle, chorus) d'un joueur de cette arène : seulement pour un joueur en jeu, dans l'arène. */
+    boolean teleportationPermise(Player p, @Nullable Location vers) {
+        return enJeu(p) && vers != null && vers.getWorld() != null
+                && vers.getWorld().getUID().equals(partie.world().getUID());
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Tableau, barre de boss, couleurs
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public @Nullable String ligneVivants(int vivants) {
+        if (parDeux() && !solo) {
+            return "<green>●</green> <white>" + TextUtil.count(groupesEnVie().size(), "équipe en vie", "équipes en vie");
+        }
+        return super.ligneVivants(vivants);
+    }
+
+    @Override
+    public List<String> lignes(Player viewer) {
+        List<String> out = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        long joue = debut < 0 ? 0 : now - debut;
+        out.add("");
+        if (calendrier.bordureEnMouvement(joue)) {
+            out.add("<red>Bordure :</red> <white>" + Calendrier.minutes(calendrier.bordureFinMs() - joue));
+        } else {
+            Calendrier.Etape e = calendrier.prochaine(joue);
+            if (e != null && e.sorte() != Calendrier.Sorte.FIN) {
+                out.add("<#e0c3fc>" + e.sorte().court() + " :</#e0c3fc> <white>" + Calendrier.minutes(e.aMs() - joue));
+            }
+        }
+        Participant part = partie.participant(viewer.getUniqueId());
+        if (part != null) {
+            out.add("<gray>Éliminations : <white>" + part.eliminations());
+            Integer g = groupeDe.get(viewer.getUniqueId());
+            if (parDeux() && g != null) {
+                out.add("<gray>Équipe : " + Groupes.Couleur.de(g).enCouleur());
+            }
+        }
+        out.add("<gray>Carte : <white>" + carte.carte().nom());
+        return out;
+    }
+
+    /** La barre de boss : le prochain événement et le temps qu'il reste avant. */
+    private void afficherBarre(long now) {
+        long joue = debut < 0 ? 0 : now - debut;
+        String nom;
+        float progres;
+        BossBar.Color couleur;
+        if (calendrier.bordureEnMouvement(joue)) {
+            long reste = calendrier.bordureFinMs() - joue;
+            nom = "<red>La bordure rétrécit : <white>" + Calendrier.minutes(reste);
+            progres = (float) reste / Math.max(1, calendrier.bordureFinMs() - calendrier.bordureMs());
+            couleur = BossBar.Color.RED;
+        } else {
+            Calendrier.Etape e = calendrier.prochaine(joue);
+            Calendrier.Etape avant = calendrier.precedente(joue);
+            if (e == null) {
+                nom = "<gold>Partie terminée";
+                progres = 1f;
+                couleur = BossBar.Color.YELLOW;
+            } else {
+                long depuis = avant == null ? 0 : (avant.sorte() == Calendrier.Sorte.BORDURE ? calendrier.bordureFinMs()
+                        : avant.aMs());
+                long reste = e.aMs() - joue;
+                nom = switch (e.sorte()) {
+                    case REMPLISSAGE -> "<gold>Remplissage des coffres dans <white>" + Calendrier.minutes(reste);
+                    case BORDURE -> "<yellow>La bordure rétrécit dans <white>" + Calendrier.minutes(reste);
+                    case FIN -> "<gray>Fin de la partie dans <white>" + Calendrier.minutes(reste);
+                };
+                progres = (float) reste / Math.max(1, e.aMs() - depuis);
+                couleur = e.sorte() == Calendrier.Sorte.REMPLISSAGE ? BossBar.Color.YELLOW
+                        : e.sorte() == Calendrier.Sorte.BORDURE ? BossBar.Color.PINK : BossBar.Color.WHITE;
+            }
+        }
+        barre.name(Msg.mm(nom));
+        barre.progress(Math.max(0f, Math.min(1f, progres)));
+        barre.color(couleur);
+        for (Player p : partie.joueursDansLArene()) {
+            if (barreVue.add(p.getUniqueId())) {
+                p.showBossBar(barre);
+            }
+            if (!partie.cadre().tempsDuMonde() && heureVue.add(p.getUniqueId())) {
+                p.setPlayerTime(carte.heure(), false);
+            }
+        }
+        for (UUID id : new ArrayList<>(barreVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl == null || !partie.dansLArene(pl)) {
+                if (pl != null) {
+                    pl.hideBossBar(barre);
+                    if (heureVue.remove(id)) {
+                        pl.resetPlayerTime();
+                    }
+                }
+                barreVue.remove(id);
+            }
+        }
+    }
+
+    @Override
+    public @Nullable String bilan(Player viewer) {
+        UUID id = viewer.getUniqueId();
+        Participant part = partie.participant(id);
+        if (part == null) {
+            return null;
+        }
+        int k = coffresOuverts.getOrDefault(id, 0);
+        if (solo) {
+            return "<gray>Entraînement terminé (" + TextUtil.count(k, "coffre ouvert", "coffres ouverts")
+                    + ") : à toi les vraies parties !";
+        }
+        return "<gray>Tu as éliminé <white>" + TextUtil.count(part.eliminations(), "joueur", "joueurs")
+                + "</white> et ouvert <white>" + TextUtil.count(k, "coffre", "coffres") + "</white>.";
+    }
+
+    /** Par deux : les pseudos à la couleur de leur équipe (dans le tableau à part de chaque joueur de l'arène). */
+    private void couleursDesPseudos() {
+        if (!parDeux() || solo) {
+            return;
+        }
+        for (Player viewer : partie.joueursDansLArene()) {
+            Scoreboard sb = partie.cadre().tableau().scoreboard(viewer.getUniqueId());
+            if (sb == null) {
+                continue;
+            }
+            for (int g : groupesPresents()) {
+                Groupes.Couleur c = Groupes.Couleur.de(g);
+                String nom = "sw_" + c.name().toLowerCase(java.util.Locale.ROOT);
+                Team t = sb.getTeam(nom);
+                if (t == null) {
+                    t = sb.registerNewTeam(nom);
+                    net.kyori.adventure.text.format.TextColor tc = Msg.mm("<" + c.balise() + ">x").color();
+                    net.kyori.adventure.text.format.NamedTextColor proche = tc == null
+                            ? net.kyori.adventure.text.format.NamedTextColor.WHITE
+                            : net.kyori.adventure.text.format.NamedTextColor.nearestTo(tc);
+                    t.color(proche);
+                    t.setAllowFriendlyFire(false);
+                    t.setCanSeeFriendlyInvisibles(true);
+                }
+                for (UUID id : Groupes.membres(groupeDe, g)) {
+                    Participant part = partie.participant(id);
+                    if (part != null && part.statut() != Participant.Statut.PARTI && !t.hasEntry(part.nom())) {
+                        t.addEntry(part.nom());
+                    }
+                }
+            }
+        }
+    }
+
+    /** Retire les équipes du Sky Wars du tableau d'un joueur. */
+    private void retirerEquipes(Player p) {
+        Scoreboard sb = partie.cadre().tableau().scoreboard(p.getUniqueId());
+        if (sb == null) {
+            return;
+        }
+        for (Team t : List.copyOf(sb.getTeams())) {
+            if (t.getName().startsWith("sw_")) {
+                t.unregister();
+            }
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Fin : statistiques, nettoyage
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void finir() {
+        retirerPerles(null); // tout le monde revient au salon : plus aucune perle ne doit retomber dans l'arène
+        for (Participant part : partie.participants()) {
+            Player p = Bukkit.getPlayer(part.id());
+            if (p != null) {
+                retirerEquipes(p);
+            }
+        }
+        for (Player p : partie.joueursDansLArene()) {
+            retirerEquipes(p);
+        }
+        if (Espaces.isMiniJeux(partie.world())) {
+            partie.world().removePluginChunkTickets(partie.cadre().plugin());
+        }
+        Cycle.Issue issue = partie.issue();
+        if (!solo && debut >= 0 && (issue == Cycle.Issue.GAGNANT || issue == Cycle.Issue.TEMPS)) {
+            compterStats();
+        }
+    }
+
+    /** Les statistiques du Sky Wars (une vraie partie jouée jusqu'au bout seulement). */
+    private void compterStats() {
+        try {
+            for (Participant part : partie.participants()) {
+                UUID id = part.id();
+                if (morts.contains(id)) {
+                    fr.leqg.core.stats.Compteurs.ajouter(id, "mj." + SkyWars.ID + ".morts", 1);
+                }
+                fr.leqg.core.stats.Compteurs.ajouter(id, "mj." + SkyWars.ID + ".coffres",
+                        coffresOuverts.getOrDefault(id, 0));
+            }
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Sky Wars : stats", t);
+        }
+    }
+
+    @Override
+    public void nettoyer() {
+        for (UUID id : new ArrayList<>(barreVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl != null) {
+                pl.hideBossBar(barre);
+            }
+        }
+        barreVue.clear();
+        for (UUID id : new ArrayList<>(heureVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl != null) {
+                pl.resetPlayerTime();
+            }
+        }
+        heureVue.clear();
+    }
+
+    private void annoncer(String text) {
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().send(p, text);
+        }
+    }
+
+    // pour les tests et l'écouteur
+    Partie partie() {
+        return partie;
+    }
+
+    Terrain terrain() {
+        return terrain;
+    }
+
+    PlanSkyWars carte() {
+        return carte;
+    }
+
+    int remplissages() {
+        return remplissages;
+    }
+}

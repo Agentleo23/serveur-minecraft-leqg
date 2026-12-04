@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2100_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.11.0 : le Sky Wars (jeux.skywars)
+        assertUpdatedFrom("2.10.0", List.of("minijeux.yml"));
+        String old = new String(published("2.10.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("skywars:"));
+        assertTrue(old.contains("\n  cachecache:\n"), "la 2.10.0 avait déjà le Cache-cache");
+        assertTrue(now.contains("\n  skywars:\n") && now.contains("remplissage-secondes: 210")
+                && now.contains("bordure-secondes: 360") && now.contains("joueurs-par-equipe: 1"));
+    }
+
+    @Test
     void miseAJourDepuisLa290_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.10.0 : le Cache-cache déguisé (jeux.cachecache)
         assertUpdatedFrom("2.9.0", List.of("minijeux.yml"));

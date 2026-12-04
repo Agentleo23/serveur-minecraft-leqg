@@ -280,6 +280,43 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuSkyWarsLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars m = MiniJeuxSettings.from(shipped(), x -> { }).skywars();
+        assertEquals(fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(2, m.joueursMin());
+        assertEquals(12, m.joueursMaxEffectif());
+        assertFalse(m.parDeux());
+        assertEquals(null, m.carte(), "carte automatique");
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.skywars.joueurs-min", 10);
+        c.set("jeux.skywars.joueurs-max", 20);
+        c.set("jeux.skywars.remplissage-secondes", -5);
+        c.set("jeux.skywars.carte", "lune");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars a = MiniJeuxSettings.from(c, w::add).skywars();
+        String all = String.join("\n", w);
+        assertEquals(12, a.joueursMax(), "12 îles : 12 joueurs seuls au plus");
+        assertEquals(10, a.joueursMin());
+        assertEquals(0, a.remplissageSec());
+        assertEquals(null, a.carte());
+        assertTrue(all.contains("jeux.skywars.joueurs-max (20) : au plus 12 chacun pour soi (12 îles), 12 utilisé"), all);
+        assertTrue(all.contains("jeux.skywars.carte doit valoir auto, archipel, volcans ou glaces (« lune »)"), all);
+        assertEquals(3, w.size(), all);
+        c.set("jeux.skywars.joueurs-par-equipe", 2);
+        c.set("jeux.skywars.joueurs-min", 30);
+        c.set("jeux.skywars.carte", "volcans");
+        w.clear();
+        fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars b = MiniJeuxSettings.from(c, w::add).skywars();
+        assertTrue(b.parDeux());
+        assertEquals(20, b.joueursMaxEffectif(), "par deux : 20 joueurs possibles");
+        assertEquals(20, b.joueursMin(), "jamais plus que le maximum");
+        assertEquals(fr.leqg.minijeux.jeux.skywars.CarteSkyWars.VOLCANS, b.carte());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuBlockPartyLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty m = MiniJeuxSettings.from(shipped(), x -> { }).blockparty();
         assertEquals(fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty.defaut(), m,
