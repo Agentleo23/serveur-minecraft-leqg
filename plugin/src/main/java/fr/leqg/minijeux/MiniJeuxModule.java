@@ -30,7 +30,7 @@ import fr.leqg.minijeux.jeux.cachecache.CacheCache;
 import fr.leqg.minijeux.jeux.cachecache.EcouteurCacheCache;
 import fr.leqg.minijeux.jeux.dessine.Dessine;
 import fr.leqg.minijeux.jeux.dessine.EcouteurDessine;
-import fr.leqg.minijeux.jeux.dessine.PartieDessineChat;
+import fr.leqg.minijeux.jeux.dessine.PorteDessine;
 import fr.leqg.minijeux.jeux.skywars.EcouteurSkyWars;
 import fr.leqg.minijeux.jeux.skywars.SkyWars;
 import fr.leqg.minijeux.jeux.tntrun.EcouteurTntRun;
@@ -194,7 +194,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 } else if (pa != null && pa.jeu() instanceof PartieMeurtre mm) {
                     mm.ecrire(p, texte);
                 } else if (pa != null) {
-                    PartieDessineChat.ecrire(pa, p, texte);
+                    PorteDessine.ecrire(pa, p, texte);
                 }
             });
             plugin.adminCommand().register(new MiniJeuxAdmin(plugin, this));

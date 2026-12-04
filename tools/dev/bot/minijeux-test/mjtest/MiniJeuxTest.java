@@ -427,12 +427,42 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     s.sendMessage("cachette " + m.name().toLowerCase(Locale.ROOT) + " " + best.getX() + "," + best.getY()
                             + "," + best.getZ());
                 }
+                case "dessine" -> {
+                    // mjtest dessine <joueur> [peindre <ms> [gomme]] (banc du Dessine et devine) : l'état de la partie
+                    // du monde du joueur (phase, dessinateur, mot, trouveurs, cases peintes, points) ; « peindre » : le
+                    // dessinateur garde le clic droit (le pinceau suit son regard)
+                    Object partie = partieDe(p.getWorld());
+                    if (partie == null) {
+                        s.sendMessage("dessine pas de partie");
+                        return;
+                    }
+                    fr.leqg.minijeux.jeu.Partie pa = (fr.leqg.minijeux.jeu.Partie) partie;
+                    if (args.length >= 4 && args[2].equals("peindre")) {
+                        boolean ok = fr.leqg.minijeux.jeux.dessine.PorteDessine.pinceau(pa, Long.parseLong(args[3]),
+                                args.length >= 5 && args[4].equals("gomme"));
+                        s.sendMessage("dessine peindre " + ok);
+                        return;
+                    }
+                    s.sendMessage("dessine " + fr.leqg.minijeux.jeux.dessine.PorteDessine.etat(pa));
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {
             s.sendMessage("erreur : " + e);
             getLogger().log(java.util.logging.Level.WARNING, "mjtest", e);
         }
+    }
+
+    /** La partie de mini-jeu de ce monde (module des mini-jeux de LEQG, par réflexion), ou null. */
+    private static Object partieDe(org.bukkit.World w) throws Exception {
+        var leqg = Bukkit.getPluginManager().getPlugin("LEQG");
+        if (leqg == null) {
+            return null;
+        }
+        Object module = leqg.getClass().getMethod("miniJeux").invoke(leqg);
+        var m = module.getClass().getDeclaredMethod("partieDuMonde", org.bukkit.World.class);
+        m.setAccessible(true);
+        return m.invoke(module, w);
     }
 
     /** Le nombre d'objets dans la grille d'artisanat 2×2 de l'inventaire du joueur (cases 1 à 4 de son menu). */

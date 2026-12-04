@@ -1359,6 +1359,14 @@ final class PartieDessine extends Jeu {
         return points;
     }
 
+    String trouveursNoms() {
+        List<String> l = new ArrayList<>();
+        for (UUID id : trouveurs) {
+            l.add(nom(id));
+        }
+        return l.isEmpty() ? "-" : String.join(",", l);
+    }
+
     /** Pour le banc : un clic droit gardé pendant {@code ms} (le pinceau suit le regard). */
     void peindrePendant(long ms, boolean avecGomme) {
         gomme = avecGomme;
