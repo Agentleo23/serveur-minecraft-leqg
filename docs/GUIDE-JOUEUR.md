@@ -561,8 +561,8 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   tout de suite (« Touché ! », le nombre de coups qui restent, un son) ; une provocation s'affiche aussi à l'écran.
 - **Devenir un vrai bloc** : mets-toi à côté d'objets pareils et **ne bouge plus pendant 4 secondes** (la barre
   d'expérience se remplit). Tu deviens **un vrai bloc, bien aligné** sur la grille, comme ceux du décor (« ■ Tu es
-  un vrai bloc »). Au moindre pas, tu redeviens un bloc qui bouge (« Tu bouges… »). Ta **vie** montre les coups
-  reçus.
+  un vrai bloc »). Il faut une case vide sur un sol plein : sur un tapis ou une dalle, ça ne marche pas (« Pas
+  ici »). Au moindre pas, tu redeviens un bloc qui bouge (« Tu bouges… »). Ta **vie** montre les coups reçus.
 - **Chercheur** : tu sors avec une **épée**, en tenue rouge. **Frappe tout ce qui te paraît louche** : un objet en
   trop, mal placé, qui bouge… Un cacheur touché redevient un bloc qui bouge et recule un peu ; **4 coups** et il est
   **trouvé**. Un cacheur trouvé **devient chercheur** à son tour.
@@ -577,7 +577,9 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   **meilleur déguisement** avec son temps en vrai bloc, le **Sang-froid** (celui qu'un chercheur a frôlé le plus
   souvent sans le trouver) et qui a trouvé qui ; en cas d'égalité, tous les ex æquo sont cités. Puis ton bilan et tes
   points (le temps tenu caché, les provocations, les cacheurs trouvés) ; retour au salon et une **revanche** proposée
-  (**[Rejouer au Cache-cache déguisé]**). Si l'admin arrête la partie avant la chasse, rien n'est compté.
+  (**[Rejouer au Cache-cache déguisé]**). Si l'admin arrête la partie avant la chasse, ou si tous les chercheurs
+  (ou tous les cacheurs) s'en vont avant la chasse, la partie s'arrête et rien n'est compté. Si le chercheur s'en va
+  alors qu'il reste au moins deux cacheurs, l'un d'eux le remplace (il attend dans la salle, comme lui).
 - **Pas de vraie mort** : personne ne perd de vie pour de bon ; une chute te ramène où tu étais.
 - **Le tableau à droite** : ton rôle, ton déguisement, si tu es un vrai bloc, le nombre de cacheurs et de chercheurs,
   le temps qui reste.

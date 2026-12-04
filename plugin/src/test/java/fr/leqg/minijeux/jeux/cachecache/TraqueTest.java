@@ -325,4 +325,51 @@ class TraqueTest {
         assertEquals("Botte de foin", new Deguisement("foin", "une botte de foin", "hay_block[axis=y]").titre());
         assertEquals("minecraft:barrel", new Deguisement("tonneau", "un tonneau", "barrel[facing=up]").bloc());
     }
+
+    /** Contre-vérification : un camp vide avant la chasse n'est pas une victoire de l'autre camp (partie arrêtée). */
+    @Test
+    void unCampVideAvantLaChasse() {
+        // à deux : le chercheur part pendant le temps pour se cacher
+        Traque t = traque(2, 1);
+        assertFalse(t.injouableAvantLaChasse());
+        UUID ch = unChercheur(t);
+        assertNull(t.partir(ch, 5_000), "un seul cacheur : personne à promouvoir");
+        assertTrue(t.injouableAvantLaChasse(), "plus de chercheur avant la chasse : on ne joue pas");
+        // à trois : le chercheur part pendant le temps pour se cacher ; un cacheur est promu, la partie continue (il
+        // attend avec les chercheurs : la phase reste celle du temps pour se cacher)
+        Traque u = traque(3, 1);
+        UUID elu = u.partir(unChercheur(u), 5_000);
+        assertNotNull(elu);
+        assertTrue(u.chercheur(elu));
+        assertEquals(Traque.Phase.CACHETTE, u.phase());
+        assertFalse(u.injouableAvantLaChasse());
+        // tous les cacheurs partent avant la chasse
+        Traque v = traque(3, 1);
+        for (UUID id : v.listeCacheurs()) {
+            v.partir(id, 1_000);
+        }
+        assertTrue(v.injouableAvantLaChasse());
+        // pendant la chasse, c'est une vraie fin (l'autre camp gagne)
+        Traque w = traque(2, 1);
+        w.avancer(CACHETTE);
+        w.partir(unChercheur(w), CACHETTE + 1_000);
+        assertFalse(w.injouableAvantLaChasse());
+        w.juger(CACHETTE + 1_000);
+        assertTrue(w.cacheursGagnent());
+        // seul : une visite, jamais « injouable »
+        assertFalse(traque(1, 0).injouableAvantLaChasse());
+    }
+
+    /** Contre-vérification : immobile sur une case où l'on ne peut pas se figer (tapis, dalle), on le lui dit. */
+    @Test
+    void coinceSurUneCaseImpossible() {
+        Camouflage c = new Camouflage(4000);
+        c.position(0.5, 64.0625, 0.5, 0, false);
+        assertFalse(c.coince(3999, false), "pas encore");
+        assertTrue(c.coince(4000, false));
+        assertFalse(c.coince(4000, true), "case possible : il va se figer");
+        assertEquals(Camouflage.Changement.SOLIDE, c.position(0.5, 64.0625, 0.5, 4100, true));
+        assertFalse(c.coince(5000, false), "déjà un vrai bloc");
+        assertFalse(new Camouflage(4000).coince(10_000, false), "jamais vu : pas coincé");
+    }
 }

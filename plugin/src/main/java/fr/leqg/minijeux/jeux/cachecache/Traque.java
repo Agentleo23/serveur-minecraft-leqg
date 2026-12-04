@@ -375,6 +375,14 @@ public final class Traque {
         }
     }
 
+    /**
+     * Un camp est déjà vide pendant le temps pour se cacher (les autres sont partis) : la partie ne peut pas se jouer
+     * (elle est arrêtée sans rien compter, pas gagnée par l'autre camp). Jamais en visite seule.
+     */
+    public boolean injouableAvantLaChasse() {
+        return !solo && phase == Phase.CACHETTE && (cacheurs() == 0 || chercheurs() == 0);
+    }
+
     public boolean finie() {
         return phase == Phase.FINIE;
     }

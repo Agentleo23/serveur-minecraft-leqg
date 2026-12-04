@@ -76,6 +76,14 @@ public final class Camouflage {
         solide = false;
     }
 
+    /**
+     * Immobile depuis assez longtemps, mais sur une case où l'on ne peut pas devenir un bloc (un tapis, une dalle, une
+     * case occupée…) : il faut le lui dire, sinon il croit être caché.
+     */
+    public boolean coince(long now, boolean caseLibre) {
+        return !solide && !caseLibre && depuis >= 0 && now - depuis >= solideMs;
+    }
+
     public boolean solide() {
         return solide;
     }

@@ -23,6 +23,9 @@
 //   C6 visite seul (lancée par l'admin) : « Visite de la carte », menu ouvert à l'arrivée, puis par clic droit sur le bloc en main, un vrai bloc,
 //      « Visite terminée », aucune stat
 //   C7 le maximum (15 joueurs) : deux chercheurs, points de départ distincts, arrêt par l'admin, aucune erreur
+//   C8a-C8d contre-vérification sceptique : un camp vide avant la chasse (partie arrêtée, rien compté) ; cacheur promu
+//      pendant le temps pour se cacher (enfermé, aveuglé, sans épée) ; « Pas ici » sur un tapis ; équipe du spectateur
+//      retirée ; deux parties à la fois et leqg reload ; départs pendant les résultats
 // Usage : node cachecache-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <C1 C2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de C4).
@@ -693,6 +696,216 @@ S.C7 = async () => {
   check(arenaDirs().length === 0, 'C7 arène supprimée');
   check(pending().length === 0, 'C7 coffres rendus');
   for (const x of bots) await quit(x);
+};
+
+// ════════════════════════════════════════════════════════════
+//  C8 : contre-vérification sceptique (2.10.0)
+// ════════════════════════════════════════════════════════════
+const idPartie = (arena) => { const m = (arena || '').match(/partie_(cachecache_\d+)$/); return m ? m[1] : null; };
+const finVraie = /Les cacheurs gagnent|Les chercheurs gagnent/;
+
+/** C8a : à deux, le chercheur se déconnecte pendant le temps pour se cacher : partie arrêtée, rien n'est compté. */
+S.C8a = async () => {
+  const remettre = await regler({ 'temps-pour-se-cacher-secondes': 30 });
+  try {
+    const names = ['ScA1', 'ScA2'];
+    const { bots, avant } = await preparer(names);
+    const uu = Object.fromEntries(names.map((n) => [n, uuidOf(n)]));
+    const s0 = {};
+    for (const n of names) s0[n] = await compteurs(uu[n]);
+    for (const x of bots) await depart(x);
+    const r0 = reperes(bots);
+    const l0 = logText().length;
+    await lancer(bots, 'village', 81);
+    const { chercheurs, cacheurs } = await roles(bots, r0);
+    check(chercheurs.length === 1 && cacheurs.length === 1, 'C8a un chercheur, un cacheur');
+    if (chercheurs.length !== 1 || cacheurs.length !== 1) return;
+    const ch = chercheurs[0]; const ca = cacheurs[0];
+    try { ca.closeWindow(ca.currentWindow); } catch (e) { /* rien */ }
+    await sleep(2000);
+    const t = ca.inbox.length; const tt = ca.titres.length;
+    await quit(ch);
+    check(await saidSoon(ca, /Plus aucun chercheur avant la chasse : la partie s'arrête, rien n'est compté\./, t, 6000), 'C8a « Plus aucun chercheur avant la chasse : … rien n\'est compté. »', ca.inbox.slice(t).join(' | '));
+    check(await saidSoon(ca, /partie arrêtée\./, t, 6000), 'C8a la partie est arrêtée', ca.inbox.slice(t).join(' | '));
+    check(await saidSoon(ca, /Partie arrêtée avant la chasse : rien n'est compté\./, t, 4000), 'C8a bilan « rien n\'est compté »');
+    check(!said(ca, finVraie, t) && !ca.titres.slice(tt).some((x) => finVraie.test(x)), 'C8a pas de « Les cacheurs gagnent ! » (pas une vraie partie)', ca.inbox.slice(t).join(' | '));
+    await waitFor(() => dim(ca.username) === 'leqg:minijeux', 25000, 500);
+    propreAuSalon(ca.username, 'C8a');
+    const s1 = await compteurs(uu[ca.username]);
+    check(dl(s0[ca.username], s1, 'mj.cachecache.parties') === 0 && dl(s0[ca.username], s1, 'mj.cachecache.victoires') === 0
+      && dl(s0[ca.username], s1, 'mj.cachecache.victoires.cacheur') === 0 && dl(s0[ca.username], s1, 'mj.cachecache.role.cacheur') === 0,
+    'C8a aucune stat (ni partie, ni victoire)', JSON.stringify(s1));
+    const log = logText().slice(l0);
+    check(/Cache-cache arrêté avant la chasse \(plus aucun chercheur\)/.test(log), 'C8a journal du serveur : arrêté avant la chasse');
+    check(!/Cache-cache : erreur|Exception|\tat fr\.leqg/.test(log), 'C8a aucune erreur', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+    await sleep(3000);
+    check(arenaDirs().length === 0, 'C8a arène supprimée');
+    // le chercheur revient : sa survie, identique
+    const back = await join(ch.username);
+    await waitFor(() => dim(ch.username) === 'minecraft:overworld', 8000, 300);
+    comparerSurvie(ch.username, avant[ch.username], 'C8a', 3000, 2000);
+    await retour(ca);
+    comparerSurvie(ca.username, avant[ca.username], 'C8a', 3000, 2000);
+    check(pending().length === 0, 'C8a coffres rendus');
+    await quit(back); await quit(ca);
+  } finally { await remettre(); }
+};
+
+/**
+ * C8b : à trois (et un spectateur), le chercheur rentre en survie pendant le temps pour se cacher : le cacheur promu
+ * attend dans la salle, aveuglé, sans épée (il ne voit pas où les autres se cachent) ; à la chasse, il sort avec son
+ * épée. Un cacheur sur un tapis : « Pas ici ». Le spectateur reparti au salon revoit les pseudos (équipe retirée).
+ */
+S.C8b = async () => {
+  const remettre = await regler({ 'temps-pour-se-cacher-secondes': 45 });
+  try {
+    const names = ['ScB1', 'ScB2', 'ScB3'];
+    const { bots, avant } = await preparer(names);
+    const v = await join('ScVue');
+    await settle('ScVue', 300);
+    for (const x of [...bots, v]) await depart(x);
+    const r0 = reperes(bots);
+    const arena = await lancer(bots, 'manoir', 82);
+    const { chercheurs, cacheurs } = await roles(bots, r0);
+    check(chercheurs.length === 1 && cacheurs.length === 2, 'C8b un chercheur, deux cacheurs');
+    if (chercheurs.length !== 1 || cacheurs.length !== 2) return;
+    for (const b of cacheurs) { try { b.closeWindow(b.currentWindow); } catch (e) { /* rien */ } }
+    const ch = chercheurs[0];
+    // le spectateur reçoit l'équipe des pseudos cachés
+    v.chat('/qg regarder');
+    await waitFor(() => dim('ScVue') === arena, 8000, 300);
+    check(await waitFor(() => v.teams && v.teams.cc_cache, 5000, 200), 'C8b le spectateur : pseudos cachés pendant la partie');
+    // un cacheur sur un tapis : il ne peut pas devenir un bloc, on le lui dit
+    const tap = cacheurs[0]; const T = tap.username;
+    await waitFor(() => niveau(T) === 1, 8000, 300);
+    const c = caseDe(T);
+    // il bouge d'abord (sinon, posé à 1/16 de bloc au-dessus, il n'a « pas bougé » et reste un vrai bloc)
+    const ailleurs = placeLibre(arena, c) || { x: c.x + 0.5, y: c.y + 3, z: c.z + 0.5 };
+    rcon(`execute in ${arena} run tp ${T} ${ailleurs.x} ${ailleurs.y} ${ailleurs.z}`);
+    await waitFor(() => niveau(T) === 0, 4000, 200);
+    rcon(`execute in ${arena} run setblock ${c.x} ${c.y} ${c.z} minecraft:red_carpet`,
+      `execute in ${arena} run tp ${T} ${c.x + 0.5} ${c.y + 0.0625} ${c.z + 0.5}`);
+    const ta = tap.actionBars.length;
+    check(await barreSoon(tap, /Pas ici : il faut une case vide, sur un sol plein/, ta, 9000), 'C8b sur un tapis : « Pas ici : il faut une case vide, sur un sol plein… »', tap.actionBars.slice(ta).join(' | '));
+    check(niveau(T) === 0, 'C8b sur un tapis : pas un vrai bloc (niveau 0)', String(niveau(T)));
+    const xp = Number((rcon(`data get entity ${T} XpP`).match(/: ([\d.]+)f?$/m) || [])[1]);
+    check(xp < 0.05, 'C8b sur un tapis : la barre d\'expérience ne se remplit pas', String(xp));
+    rcon(`execute in ${arena} run setblock ${c.x} ${c.y} ${c.z} minecraft:air`, `execute in ${arena} run tp ${T} ${c.x + 0.5} ${c.y} ${c.z + 0.5}`);
+    check(await waitFor(() => niveau(T) === 1, 8000, 300), 'C8b le tapis retiré : il devient un vrai bloc');
+    // le chercheur rentre en survie pendant le temps pour se cacher
+    const autre = cacheurs[1];
+    const ti = autre.inbox.length;
+    const tp = cacheurs.map((b) => b.inbox.length);
+    check(await retour(ch), 'C8b le chercheur rentre en survie (/survie) pendant le temps pour se cacher');
+    check(await waitFor(() => cacheurs.some((b, i) => said(b, /Tu es chercheur\./, tp[i])), 6000, 200), 'C8b un cacheur est promu chercheur');
+    const promu = cacheurs.find((b, i) => said(b, /Tu es chercheur\./, tp[i]));
+    if (promu) {
+      const P = promu.username;
+      const resteCacheur = cacheurs.find((b) => b !== promu);
+      await sleep(1000);
+      check(aEffet(P, 'blindness') && aEffet(P, 'slowness'), 'C8b le promu attend aveuglé et ralenti, comme un chercheur', effets(P));
+      const pp = pos(P); const pr = pos(resteCacheur.username);
+      check(pp && pr && pp.y < pr.y - 10, 'C8b le promu est dans la salle d\'attente (sous la carte)', `${pp && pp.y} ${pr && pr.y}`);
+      check(slotId(P, 0) === null && porte(P, 'chest') === 'leather_chestplate', 'C8b le promu : pas d\'épée avant la chasse, la tenue rouge', `${slotId(P, 0)} ${porte(P, 'chest')}`);
+      check(!aEffet(P, 'invisibility') && !hasItem(P, 'minecraft:goat_horn'), 'C8b le promu n\'est plus déguisé (visible, plus de corne)', effets(P));
+      check(said(resteCacheur, new RegExp(`Les chercheurs sont partis : ${P} cherche maintenant\\.`), resteCacheur === autre ? ti : tp[cacheurs.indexOf(resteCacheur)]), 'C8b les autres sont prévenus');
+      // la chasse : il sort, avec son épée
+      check(await waitFor(() => !aEffet(P, 'blindness'), 40000, 500), 'C8b à la chasse, le promu sort de la salle');
+      await sleep(1000);
+      check(slotId(P, 0) === 'iron_sword' && pos(P) && pos(P).y > 55, 'C8b le promu a son épée, sur la carte', `${slotId(P, 0)} ${JSON.stringify(pos(P))}`);
+    }
+    // le spectateur part : il revoit les pseudos (l'équipe est retirée de son tableau)
+    v.chat('/qg quitter');
+    await waitFor(() => dim('ScVue') === 'leqg:minijeux', 8000, 300);
+    check(await waitFor(() => !(v.teams && v.teams.cc_cache), 5000, 200), 'C8b le spectateur reparti au salon : plus d\'équipe « pseudos cachés »');
+    rcon('leqg minijeux arreter tout');
+    await waitFor(() => cacheurs.every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+    for (const b of cacheurs) propreAuSalon(b.username, 'C8b');
+    await sleep(3000);
+    check(arenaDirs().length === 0, 'C8b arène supprimée');
+    comparerSurvie(ch.username, avant[ch.username], 'C8b', 3000, 2000);
+    for (const b of cacheurs) { await retour(b); comparerSurvie(b.username, avant[b.username], 'C8b', 3000, 2000); }
+    await retour(v);
+    check(pending().length === 0, 'C8b coffres rendus (spectateur compris)');
+    for (const x of [...bots, v]) await quit(x);
+  } finally { await remettre(); }
+};
+
+/** C8c : deux parties en même temps, un `leqg reload` au milieu, l'une arrêtée : l'autre continue, intacte. */
+S.C8c = async () => {
+  const names = ['ScC1', 'ScC2', 'ScC3', 'ScC4'];
+  const { bots, avant } = await preparer(names);
+  for (const x of bots) await depart(x);
+  const l0 = logText().length;
+  const A = bots.slice(0, 2); const B = bots.slice(2);
+  const rA = reperes(A);
+  const arenaA = await lancer(A, 'village', 83);
+  const rB = reperes(B);
+  const arenaB = await lancer(B, 'entrepot', 84);
+  check(arenaA && arenaB && arenaA !== arenaB, 'C8c deux arènes distinctes', `${arenaA} ${arenaB}`);
+  const ra = await roles(A, rA); const rb = await roles(B, rB);
+  check(ra.chercheurs.length === 1 && rb.chercheurs.length === 1, 'C8c chaque partie a son chercheur');
+  for (const b of [...ra.cacheurs, ...rb.cacheurs]) { try { b.closeWindow(b.currentWindow); } catch (e) { /* rien */ } }
+  check(said(A[0], /Carte : Le Village du QG\./, rA[A[0].username]) && !said(A[0], /Entrepôt/, rA[A[0].username]), 'C8c les joueurs de A n\'entendent que leur partie');
+  const hA = ra.cacheurs[0].username; const hB = rb.cacheurs[0].username;
+  check(await waitFor(() => niveau(hA) === 1 && niveau(hB) === 1, 10000, 300), 'C8c un vrai bloc dans chaque partie');
+  rcon('leqg reload');
+  await sleep(2500);
+  check(niveau(hA) === 1 && niveau(hB) === 1 && aEffet(hA, 'invisibility') && aEffet(hB, 'invisibility'), 'C8c après leqg reload : les deux parties continuent (cacheurs figés, invisibles)');
+  const id = idPartie(arenaA);
+  check(/1 partie arrêtée/.test(rcon(`leqg minijeux arreter ${id}`)), `C8c arrêt de la seule partie A (${id})`);
+  await waitFor(() => A.every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+  for (const b of A) propreAuSalon(b.username, 'C8c A');
+  check(B.every((b) => dim(b.username) === arenaB) && aEffet(hB, 'invisibility') && niveau(hB) === 1, 'C8c la partie B continue, intacte (cacheur invisible et figé)');
+  check(rb.chercheurs.every((b) => aEffet(b.username, 'blindness')) || rb.chercheurs.every((b) => slotId(b.username, 0) === 'iron_sword'), 'C8c le chercheur de B est toujours dans son état');
+  rcon('leqg minijeux arreter tout');
+  await waitFor(() => B.every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+  for (const b of B) propreAuSalon(b.username, 'C8c B');
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'C8c arènes supprimées');
+  const log = logText().slice(l0);
+  check(!/Cache-cache : erreur|Exception|\tat fr\.leqg/.test(log), 'C8c aucune erreur', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+  for (const x of bots) { await retour(x); comparerSurvie(x.username, avant[x.username], 'C8c', 3000, 2000); }
+  check(pending().length === 0, 'C8c coffres rendus');
+  for (const x of bots) await quit(x);
+};
+
+/** C8d : départs pendant les résultats (déconnexion, /survie) : rien ne casse, la victoire est comptée, survies intactes. */
+S.C8d = async () => {
+  const remettre = await regler({ 'temps-pour-se-cacher-secondes': 10, 'duree-secondes': 60, 'bruit-toutes-les-secondes': 0 });
+  try {
+    const names = ['ScD1', 'ScD2'];
+    const { bots, avant } = await preparer(names);
+    const uu = Object.fromEntries(names.map((n) => [n, uuidOf(n)]));
+    const s0 = {};
+    for (const n of names) s0[n] = await compteurs(uu[n]);
+    for (const x of bots) await depart(x);
+    const r0 = reperes(bots);
+    const l0 = logText().length;
+    await lancer(bots, 'entrepot', 85);
+    const { chercheurs, cacheurs } = await roles(bots, r0);
+    if (chercheurs.length !== 1 || cacheurs.length !== 1) { check(false, 'C8d un chercheur, un cacheur'); return; }
+    const ch = chercheurs[0]; const ca = cacheurs[0];
+    try { ca.closeWindow(ca.currentWindow); } catch (e) { /* rien */ }
+    const t = ca.inbox.length;
+    check(await saidSoon(ca, /Les cacheurs gagnent !/, t, 95000), 'C8d au temps : « Les cacheurs gagnent ! »');
+    await sleep(500);
+    // pendant les résultats : le cacheur se déconnecte, le chercheur rentre en survie
+    await quit(ca);
+    check(await retour(ch), 'C8d le chercheur rentre en survie pendant les résultats');
+    comparerSurvie(ch.username, avant[ch.username], 'C8d', 3000, 2000);
+    await sleep(8000);
+    const log = logText().slice(l0);
+    check(!/Cache-cache : erreur|Exception|\tat fr\.leqg/.test(log), 'C8d aucune erreur', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+    check(arenaDirs().length === 0, 'C8d arène supprimée');
+    const back = await join(ca.username);
+    await waitFor(() => dim(ca.username) === 'minecraft:overworld', 8000, 300);
+    comparerSurvie(ca.username, avant[ca.username], 'C8d', 3000, 2000);
+    const s1 = await compteurs(uu[ca.username], 'mj.cachecache.victoires.cacheur', (s0[ca.username]['mj.cachecache.victoires.cacheur'] || 0) + 1);
+    check(dl(s0[ca.username], s1, 'mj.cachecache.victoires.cacheur') === 1 && dl(s0[ca.username], s1, 'mj.cachecache.survecu') === 1, 'C8d la victoire du cacheur est comptée (parti pendant les résultats)', JSON.stringify(s1));
+    check(pending().length === 0, 'C8d coffres rendus');
+    await quit(back); await quit(ch);
+  } finally { await remettre(); }
 };
 
 (async () => {

@@ -138,6 +138,9 @@ public final class PartieCacheCache extends Jeu {
     private boolean compte;
     private boolean statsComptees;
     private long finA = -1;
+    private boolean arretDemande;
+    /** Ceux qui ont l'équipe « pseudos cachés » dans leur tableau (joueurs et spectateurs), pour la leur retirer. */
+    private final Set<UUID> equipeVue = new HashSet<>();
 
     PartieCacheCache(Partie partie, ReglagesCacheCache reglages, PlanCache carte) {
         super(partie);
@@ -496,8 +499,12 @@ public final class PartieCacheCache extends Jeu {
                     c.vue.teleport(new Location(l.getWorld(), l.getX() - 0.5, l.getY(), l.getZ() - 0.5));
                 }
             }
-            // la barre d'expérience se remplit pendant qu'il reste immobile
-            float prog = c.camouflage.progres(now);
+            // la barre d'expérience se remplit pendant qu'il reste immobile (sur une case où il peut devenir un bloc)
+            float prog = libre || c.camouflage.solide() ? c.camouflage.progres(now) : 0f;
+            if (c.camouflage.coince(now, libre) && ticks % 20 == 10 && barreTenue.getOrDefault(c.id, 0L) <= now) {
+                annonce(p, 1800, "<gold>Pas ici :</gold> <gray>il faut une case vide, sur un sol plein (pas un tapis "
+                        + "ni une dalle).");
+            }
             p.setExp(Math.min(0.999f, prog));
             p.setLevel(c.camouflage.solide() ? 1 : 0);
         }
@@ -853,8 +860,18 @@ public final class PartieCacheCache extends Jeu {
         p.getInventory().clear();
         p.setExp(0);
         p.setLevel(0);
-        habillerChercheur(p);
         AttributeVie.soigner(p);
+        Traque t = traque;
+        if (!liberes && t != null && t.phase() == Traque.Phase.CACHETTE) {
+            // promu pendant le temps pour se cacher (les chercheurs sont partis) : il attend avec les chercheurs, aveuglé,
+            // sans épée, comme eux ; il ne doit pas voir où les autres se cachent
+            if (p.getOpenInventory().getTopInventory().getHolder(false) instanceof MenuDeguisement) {
+                p.closeInventory();
+            }
+            enfermer(p, t);
+            return;
+        }
+        habillerChercheur(p);
         p.teleport(sortie());
         p.getInventory().setItem(CASE_EPEE, epeeChercheur());
         p.getInventory().setHeldItemSlot(CASE_EPEE);
@@ -1126,6 +1143,13 @@ public final class PartieCacheCache extends Jeu {
                 barreVue.remove(id);
             }
         }
+        // un spectateur reparti au salon : ses pseudos se revoient
+        for (UUID id : new ArrayList<>(equipeVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl == null || !partie.dansLArene(pl)) {
+                retirerEquipe(id);
+            }
+        }
     }
 
     private String barreAction(Player p, Traque t, long now) {
@@ -1175,13 +1199,25 @@ public final class PartieCacheCache extends Jeu {
                 t.addEntry(part.nom());
             }
         }
+        equipeVue.add(id);
     }
 
     private void retirerEquipe(UUID id) {
+        equipeVue.remove(id);
         Scoreboard sb = partie.cadre().tableau().scoreboard(id);
         Team t = sb == null ? null : sb.getTeam(EQUIPE_CACHEE);
         if (t != null) {
             t.unregister();
+        }
+    }
+
+    /** L'équipe retirée à tous ceux qui l'ont reçue (les spectateurs aussi : ils ne sont pas des participants). */
+    private void retirerEquipes() {
+        for (Participant part : partie.participants()) {
+            retirerEquipe(part.id());
+        }
+        for (UUID id : new ArrayList<>(equipeVue)) {
+            retirerEquipe(id);
         }
     }
 
@@ -1246,11 +1282,37 @@ public final class PartieCacheCache extends Jeu {
         if (resultat != null) {
             return resultat;
         }
+        if (t.injouableAvantLaChasse()) {
+            arreterAvantLaChasse(t);
+            return null;
+        }
         t.juger(System.currentTimeMillis());
         if (!t.finie()) {
             return null;
         }
         return conclure(t);
+    }
+
+    /**
+     * Un camp est vide avant même la chasse (les autres sont partis) : ce n'est pas une vraie partie. Elle est arrêtée
+     * (rien n'est compté, personne ne gagne), au tick suivant (jamais pendant le tick du cadre).
+     */
+    private void arreterAvantLaChasse(Traque t) {
+        if (arretDemande) {
+            return;
+        }
+        arretDemande = true;
+        String qui = t.chercheurs() == 0 ? "Plus aucun chercheur" : "Plus aucun cacheur";
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().send(p, "<gray>" + qui + " avant la chasse : la partie s'arrête, rien n'est compté.");
+        }
+        partie.cadre().plugin().getLogger().info("[minijeux] Partie " + partie.id() + " : Cache-cache arrêté avant la "
+                + "chasse (" + qui.toLowerCase(java.util.Locale.ROOT) + ").");
+        Bukkit.getScheduler().runTask(partie.cadre().plugin(), () -> {
+            if (partie.etat() == Cycle.Etat.EN_COURS) {
+                partie.arreter(false);
+            }
+        });
     }
 
     @Override
@@ -1318,8 +1380,10 @@ public final class PartieCacheCache extends Jeu {
         List<String> out = new ArrayList<>();
         out.add("<dark_gray>━━━━━━━━ <green>Cache-cache</green> <dark_gray>━━━━━━━━");
         if (t.solo()) {
-            out.add("<gray>Visite terminée : " + TextUtil.count(t.solideMs(t.joueurs().getFirst()) / 1000,
-                    "seconde passée", "secondes passées") + " en vrai bloc.");
+            if (!t.joueurs().isEmpty()) {
+                out.add("<gray>Visite terminée : " + TextUtil.count(t.solideMs(t.joueurs().getFirst()) / 1000,
+                        "seconde passée", "secondes passées") + " en vrai bloc.");
+            }
             return out;
         }
         out.add((t.cacheursGagnent() ? "<green>" : "<red>") + t.phraseVictoire() + "</" + (t.cacheursGagnent() ? "green"
@@ -1412,9 +1476,7 @@ public final class PartieCacheCache extends Jeu {
         for (UUID id : new ArrayList<>(caches.keySet())) {
             retirerDeguisement(id, false);
         }
-        for (Participant part : partie.participants()) {
-            retirerEquipe(part.id());
-        }
+        retirerEquipes();
         compterStats();
     }
 
@@ -1483,8 +1545,8 @@ public final class PartieCacheCache extends Jeu {
             }
         }
         heureVue.clear();
+        retirerEquipes();
         for (Participant part : partie.participants()) {
-            retirerEquipe(part.id());
             Player pl = Bukkit.getPlayer(part.id());
             if (pl != null && partie.dansLArene(pl)) {
                 pl.removePotionEffect(PotionEffectType.INVISIBILITY);
