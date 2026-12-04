@@ -222,7 +222,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   `minijeux.yml` ; **trois salles dessinées par le code** au vote : l'Atelier du QG, le Cinéma du QG, la Salle de
   classe ; réglages `jeux.dessine` (remplacé tout seul s'il n'a pas été modifié, empreinte 2.11.0). Docs : GUIDE-JOUEUR,
   ADMIN, guide § 14 « Passer de la 2.11.0 à la 2.12.0 », DISCORD (stats), TESTING. Bancs : JUnit 1001,
-  `dessine-banc.js tout` (D1-D5), B1-B12 137/137, mise à jour 2.11.0 → 2.12.0 41/41 (« Tout est en ordre ✔ »), vrai
+  `dessine-banc.js tout` 257/257 (D1-D5), B1-B12 137/137, mise à jour 2.11.0 → 2.12.0 41/41 (« Tout est en ordre ✔ »), vrai
   client (les trois salles, dessinateur reculé pour voir tout le tableau). **Reste** : directeur artistique,
   sceptique, publier avec l'accord du propriétaire ; puis Capture du drapeau.
 - **05/12/2026** (plus tard) — **2.11.0 publiée** (pack `48e8e57b…`) : Sky Wars (Archipel du QG 12 îles, Îles volcaniques,

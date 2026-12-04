@@ -2892,7 +2892,7 @@ et `mjtest dessine <joueur> peindre <ms> [gomme]` (tient le clic du pinceau pend
 |---|---|
 | JUnit (`mvn -o package`) | 1001 tests, 0 échec |
 | `dessine-banc.js tout` (première version : D1 105, D2 20, D3 30, D4 23, D5 77) | 255/255 |
-| `dessine-banc.js tout` (version finale : dessinateur reculé, contrôles `/g` et `!`) | RESULTAT_FINAL |
+| `dessine-banc.js tout` (version finale : dessinateur reculé, contrôles `/g` et `!`) | 257/257 (D1 107 dont les réglages, D2 20, D3 30, D4 23, D5 77) |
 | B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |
 | Mise à jour 2.11.0 → 2.12.0 sur place (`maj-a-chaud.js`, jar 2.11.0 du pack publié `8764d4f`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.12.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
 
