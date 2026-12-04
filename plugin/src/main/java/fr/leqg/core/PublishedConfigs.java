@@ -72,7 +72,9 @@ final class PublishedConfigs {
                     // 2.8.0 : Meurtre au QG (la 2.9.0 ajoute le Block Party, jeux.blockparty)
                     "80043f9eb79460fa35eceab42c4c8cea23f342ead7a62089f07b86fded4d405a", // 63c229e (2.8.0)
                     // 2.9.0 : Block Party (la 2.10.0 ajoute le Cache-cache, jeux.cachecache)
-                    "99434a1de8d53e7120cb8f98676b1b00110248a38320c1dff29c7af8cfd6aeb2" // 885b509 (2.9.0)
+                    "99434a1de8d53e7120cb8f98676b1b00110248a38320c1dff29c7af8cfd6aeb2", // 885b509 (2.9.0)
+                    // 2.10.0 : Cache-cache déguisé (la 2.11.0 ajoute le Sky Wars, jeux.skywars)
+                    "1794fc33d1e4aba780a4f28d81217e12e2ab9d72fd986b8733155a0a0585f22a" // cf40c3b (2.10.0)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b
