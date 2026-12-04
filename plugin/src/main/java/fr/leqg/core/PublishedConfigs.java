@@ -68,7 +68,9 @@ final class PublishedConfigs {
                     // 2.6.0 : Loup-Garou en rond (la 2.7.0 ajoute le TNT Run, jeux.tntrun)
                     "db7ebe55d8eee07146bcd9df6a03e9cb8a7bfcf45f5168af0437414ae60e0029", // 3d6aa2b (2.6.0)
                     // 2.7.0 : TNT Run (la 2.8.0 ajoute le Meurtre au QG, jeux.meurtre)
-                    "129e3817f6e1433fb68f22f2899c237d9e32eb7f54daa9249d9b34e86f879c09" // 56fe3c6 (2.7.0)
+                    "129e3817f6e1433fb68f22f2899c237d9e32eb7f54daa9249d9b34e86f879c09", // 56fe3c6 (2.7.0)
+                    // 2.8.0 : Meurtre au QG (la 2.9.0 ajoute le Block Party, jeux.blockparty)
+                    "80043f9eb79460fa35eceab42c4c8cea23f342ead7a62089f07b86fded4d405a" // 63c229e (2.8.0)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

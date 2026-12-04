@@ -1,6 +1,8 @@
 package fr.leqg.minijeux;
 
 import fr.leqg.minijeux.jeux.bedwars.CarteBedWars;
+import fr.leqg.minijeux.jeux.blockparty.CarteBlockParty;
+import fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
 import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
 import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
@@ -38,13 +40,15 @@ import java.util.function.Consumer;
  * @param loupGarou           les réglages du Loup-Garou en rond
  * @param tntrun              les réglages du TNT Run
  * @param meurtre             les réglages du Meurtre au QG
+ * @param blockparty         les réglages du Block Party
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
                                int fileCompletSecondes, int attenteSecondes, int finSecondes, boolean essaiVisible,
                                int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
                                ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
-                               ReglagesTntRun tntrun, ReglagesMeurtre meurtre) {
+                               ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
+                               ReglagesBlockParty blockparty) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -52,7 +56,59 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
     static MiniJeuxSettings defaults() {
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
-                ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut());
+                ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
+                ReglagesBlockParty.defaut());
+    }
+
+    /** Les réglages du Block Party ({@code jeux.blockparty}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesBlockParty blockparty(Reader r, Consumer<String> warn) {
+        ReglagesBlockParty d = ReglagesBlockParty.defaut();
+        int min = r.integer("jeux.blockparty.joueurs-min", d.joueursMin(), 1, ReglagesBlockParty.JOUEURS_MAX);
+        int max = r.integer("jeux.blockparty.joueurs-max", d.joueursMax(), 2, ReglagesBlockParty.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.blockparty.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        int debut = r.integer("jeux.blockparty.temps-debut-ms", d.delaiDebutMs(), 1000, 10000);
+        int fin = r.integer("jeux.blockparty.temps-fin-ms", d.delaiFinMs(), 500, 10000);
+        if (fin > debut) {
+            warn.accept("minijeux.yml : jeux.blockparty.temps-fin-ms (" + fin + ") est plus grand que temps-debut-ms ("
+                    + debut + ") : " + debut + " utilisé");
+            fin = debut;
+        }
+        int danseMin = r.integer("jeux.blockparty.danse-min-secondes", d.danseMinSec(), 1, 30);
+        int danseMax = r.integer("jeux.blockparty.danse-max-secondes", d.danseMaxSec(), 1, 30);
+        if (danseMin > danseMax) {
+            warn.accept("minijeux.yml : jeux.blockparty.danse-min-secondes (" + danseMin + ") est plus grand que"
+                    + " danse-max-secondes (" + danseMax + ") : " + danseMax + " utilisé");
+            danseMin = danseMax;
+        }
+        String nomMusique = r.str("jeux.blockparty.musique", d.musique().id());
+        ReglagesBlockParty.Musique musique = ReglagesBlockParty.Musique.lire(nomMusique);
+        if (musique == null) {
+            warn.accept("minijeux.yml : jeux.blockparty.musique doit valoir notes, disques ou aucune (« " + nomMusique
+                    + " ») : notes utilisé");
+            musique = d.musique();
+        }
+        String nomCarte = r.str("jeux.blockparty.carte", "auto");
+        CarteBlockParty carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteBlockParty.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.blockparty.carte doit valoir auto, boite, foire ou plage (« "
+                        + nomCarte + " ») : auto utilisé");
+            }
+        }
+        return new ReglagesBlockParty(r.bool("jeux.blockparty.visible", d.visible()), min, max,
+                r.integer("jeux.blockparty.manches", d.manches(), 3, 60),
+                debut, fin, danseMin, danseMax,
+                r.bool("jeux.blockparty.bonus", d.bonus()),
+                r.integer("jeux.blockparty.bonus-pourcent", d.bonusPourcent(), 0, 100),
+                r.integer("jeux.blockparty.bonus-a-partir-de", d.bonusDes(), 1, 60),
+                r.bool("jeux.blockparty.terre-cuite", d.terreCuite()),
+                musique, carte,
+                r.bool("jeux.blockparty.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du Meurtre au QG ({@code jeux.meurtre}), avec des valeurs sûres et un avertissement si besoin. */
@@ -250,7 +306,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 buildBattle,
                 loupGarou(r, warn),
                 tntrun(r, warn),
-                meurtre(r, warn));
+                meurtre(r, warn),
+                blockparty(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

@@ -326,6 +326,45 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  # Le Block Party : on danse sur une piste de carrés de couleur ; quand la
+  # musique s'arrête, il faut vite aller sur la couleur affichée : les autres
+  # carrés disparaissent et qui tombe est éliminé. Le dernier debout gagne.
+  blockparty:
+    # false : le Block Party n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut s'entraîner seul) et
+    # joueurs au plus (de 2 à 16 ; la piste grandit avec eux).
+    joueurs-min: 2
+    joueurs-max: 15
+    # Manches au plus (de 3 à 60) : ceux encore debout après la dernière
+    # gagnent ensemble.
+    manches: 25
+    # Temps pour trouver la couleur une fois la musique arrêtée, à la
+    # première manche, puis le plus court (en millisecondes, de 500 à
+    # 10000) : il raccourcit un peu à chaque manche.
+    temps-debut-ms: 5000
+    temps-fin-ms: 1500
+    # La musique dure entre ces deux temps avant de s'arrêter (de 1 à 30
+    # secondes, au hasard : on ne sait jamais quand elle s'arrête).
+    danse-min-secondes: 3
+    danse-max-secondes: 7
+    # Des bonus apparaissent parfois sur la piste (super saut, vitesse,
+    # double saut, gel des autres, sursis) : chance à chaque manche (de 0 à
+    # 100 %), à partir de la manche indiquée.
+    bonus: true
+    bonus-pourcent: 35
+    bonus-a-partir-de: 2
+    # Des manches en terre cuite (couleurs passées, plus dures) vers la fin.
+    terre-cuite: true
+    # La musique : notes (des airs aux blocs musicaux), disques (les disques
+    # de Minecraft) ou aucune.
+    musique: notes
+    # La carte : auto (au hasard, ou d'après le vote), boite, foire ou plage.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

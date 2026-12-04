@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa280_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.9.0 : le Block Party (jeux.blockparty)
+        assertUpdatedFrom("2.8.0", List.of("minijeux.yml"));
+        String old = new String(published("2.8.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("blockparty:"));
+        assertTrue(old.contains("\n  meurtre:\n"), "la 2.8.0 avait déjà le Meurtre au QG");
+        assertTrue(now.contains("\n  blockparty:\n") && now.contains("temps-debut-ms: 5000")
+                && now.contains("manches: 25") && now.contains("musique: notes"));
+    }
+
+    @Test
     void miseAJourDepuisLa270_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.8.0 : le Meurtre au QG (jeux.meurtre)
         assertUpdatedFrom("2.7.0", List.of("minijeux.yml"));

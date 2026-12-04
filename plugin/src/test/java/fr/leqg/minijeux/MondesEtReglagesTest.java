@@ -243,6 +243,45 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuBlockPartyLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty m = MiniJeuxSettings.from(shipped(), x -> { }).blockparty();
+        assertEquals(fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty.defaut(), m,
+                "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(2, m.joueursMin());
+        assertEquals(25, m.manches());
+        assertEquals(null, m.carte(), "carte automatique");
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.blockparty.joueurs-min", 12);
+        c.set("jeux.blockparty.joueurs-max", 5);
+        c.set("jeux.blockparty.temps-debut-ms", 2000);
+        c.set("jeux.blockparty.temps-fin-ms", 3000);
+        c.set("jeux.blockparty.musique", "jazz");
+        c.set("jeux.blockparty.carte", "volcan");
+        c.set("jeux.blockparty.bonus", "peut-être");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty a = MiniJeuxSettings.from(c, w::add).blockparty();
+        assertEquals(5, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(2000, a.delaiFinMs());
+        assertEquals(fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty.Musique.NOTES, a.musique());
+        assertEquals(null, a.carte());
+        assertTrue(a.bonus());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("jeux.blockparty.joueurs-min (12) est plus grand que joueurs-max (5) : 5 utilisé"), all);
+        assertTrue(all.contains("jeux.blockparty.temps-fin-ms (3000) est plus grand que temps-debut-ms (2000)"), all);
+        assertTrue(all.contains("jeux.blockparty.musique doit valoir notes, disques ou aucune (« jazz »)"), all);
+        assertTrue(all.contains("jeux.blockparty.carte doit valoir auto, boite, foire ou plage (« volcan »)"), all);
+        assertEquals(5, w.size(), all);
+        c.set("jeux.blockparty.carte", "La Plage au coucher du soleil");
+        c.set("jeux.blockparty.musique", "disques");
+        fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty b = MiniJeuxSettings.from(c, x -> { }).blockparty();
+        assertEquals(fr.leqg.minijeux.jeux.blockparty.CarteBlockParty.PLAGE, b.carte());
+        assertEquals(fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty.Musique.DISQUES, b.musique());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuMeurtreLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre m = MiniJeuxSettings.from(shipped(), x -> { }).meurtre();
         assertEquals(fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre.defaut(), m, "minijeux.yml livré = valeurs du code");
