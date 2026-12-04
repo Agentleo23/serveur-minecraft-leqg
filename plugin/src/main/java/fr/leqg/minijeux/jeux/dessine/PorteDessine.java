@@ -39,7 +39,8 @@ public final class PorteDessine {
         Mots.Mot m = d.mot();
         return "phase=" + d.phase() + " dessinateur=" + (p == null ? "-" : p.getName()) + " mot="
                 + (m == null ? "-" : m.texte().replace(' ', '_')) + " difficulte=" + (m == null ? "-" : m.difficulte())
-                + " trouveurs=" + d.trouveursNoms() + " peintes=" + d.planche().peintes() + " points=" + pts;
+                + " trouveurs=" + d.trouveursNoms() + " peintes=" + d.planche().peintes() + " points=" + pts
+                + " tableau=" + d.carte().x0() + "," + d.carte().y0() + "," + d.carte().zTableau();
     }
 
     /** Le dessinateur garde le clic droit pendant {@code ms} (banc de test) ; false si ce n'est pas possible. */

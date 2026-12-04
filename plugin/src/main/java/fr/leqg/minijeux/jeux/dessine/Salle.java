@@ -259,8 +259,8 @@ final class Salle {
 
     PlanDessine plan(CarteDessine carte, long heure, PlanArene.Point spectateurs) {
         m.relier();
-        PlanArene.Point dessinateur = new PlanArene.Point(0.5, SOL + 1, 10.5, 180f, -22f);
-        PlanDessine.Boite scene = new PlanDessine.Boite(X0 + 1, SOL + 1, 4, X1 - 1, SOL + 6, Z_RAMBARDE - 2);
+        PlanArene.Point dessinateur = new PlanArene.Point(0.5, SOL + 1, 13.5, 180f, -30f);
+        PlanDessine.Boite scene = new PlanDessine.Boite(X0 + 1, SOL + 1, 4, X1 - 1, SOL + 6, Z_RAMBARDE - 1);
         PlanDessine.Boite gradins = new PlanDessine.Boite(xMin, SOL + 1, Z_GRADINS, xMax, plafond - 1, zFond - 1);
         PlanDessine.Boite salle = new PlanDessine.Boite(xMin, SOL + 1, 1, xMax, plafond - 1, zFond - 1);
         List<PlanArene.Point> podium = List.of(

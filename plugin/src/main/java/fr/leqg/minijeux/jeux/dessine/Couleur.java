@@ -55,7 +55,9 @@ public enum Couleur {
 
     /** « Rouge » écrit en rouge (MiniMessage). */
     public String enCouleur() {
-        return "<" + balise + ">" + nom + "</" + balise + ">";
+        // le carré à la couleur, le nom lisible sur tous les fonds (« Noir » en noir ne se lisait pas)
+        String carre = this == NOIR ? "dark_gray" : balise;
+        return "<" + carre + ">■</" + carre + "> <white>" + nom + "</white>";
     }
 
     /** Le bloc du tableau (« minecraft:red_concrete »). */

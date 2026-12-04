@@ -314,6 +314,10 @@ S.D1 = async () => {
     check(await saidSoon(d1, /Tu dessines : pas de mots/, rr[dn], 3000), 'D1 le dessinateur ne peut pas écrire le mot', d1.inbox.slice(rr[dn]).join(' | '));
     d1.chat('indice a');
     check(await saidSoon(d1, /Tu dessines : pas de mots/, rr[dn] + 1, 3000), 'D1 ni des lettres');
+    d1.chat(`/g ${mot1}`);
+    check(await saidSoon(d1, /Tu dessines : pas de mots/, rr[dn] + 2, 3000), 'D1 ni par /g', d1.inbox.slice(rr[dn]).join(' | '));
+    d1.chat(`!${mot1}`);
+    check(await saidSoon(d1, /Tu dessines : pas de mots/, rr[dn] + 3, 3000), 'D1 ni par « ! »', d1.inbox.slice(rr[dn]).join(' | '));
     d1.chat(':)');
     check(await saidSoon(g1, new RegExp(`${dn} : :\\)`), rr[g1.username], 3000), 'D1 une réaction « :) » passe', g1.inbox.slice(rr[g1.username]).join(' | '));
     // un devineur écrit n'importe quoi : tout le monde le voit

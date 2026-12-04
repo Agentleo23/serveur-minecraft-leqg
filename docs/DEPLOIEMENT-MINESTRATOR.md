@@ -597,6 +597,34 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.11.0 à la 2.12.0 (le Dessine et devine aux mini-jeux)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.12.0) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.12.0 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.dessine` (avec ses 372 mots).
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (3 à 12 joueurs, 80 secondes par dessin, les 372 mots livrés, salle au
+     vote). Pour faire disparaître l'avertissement : copie la partie `dessine:` de
+     `plugins/LEQG/modeles/minijeux.yml` dans le tien (sous `jeux:`, juste avant `essai:`, avec les mêmes espaces au
+     début des lignes), enregistre, puis `leqg reload`.
+
+C'est tout. Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, **Dessine et devine** :
+chacun son tour choisit un mot parmi trois (facile, moyen ou difficile) et le dessine sur un grand tableau, en
+gardant le clic droit (pinceau, tailles, 16 couleurs, pot de peinture, gomme, annuler) ; les autres, assis sur les
+gradins, devinent dans le chat. Le mot n'est jamais montré à ceux qui cherchent (« X a trouvé ! »), des lettres se
+dévoilent à la moitié du temps, plus on trouve vite plus on marque, le dessinateur marque pour chaque joueur qui
+trouve ; podium et classement à la fin. Trois salles au vote : **l'Atelier du QG**, **le Cinéma du QG** et **la
+Salle de classe**. De 3 à 12 joueurs (seul : un entraînement), 8 à 15 minutes. Le chat de la partie reste dans la
+partie (rien dans le chat de la survie). Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi :
+`ADMIN.md` § 9.
+
 ### Passer de la 2.10.0 à la 2.11.0 (le Sky Wars aux mini-jeux)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).

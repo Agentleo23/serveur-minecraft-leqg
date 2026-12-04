@@ -870,7 +870,8 @@ télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exacteme
 affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes), le **Build Battle** (2 à 6
 joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes), le
 **Meurtre au QG** (3 à 15 joueurs, trois cartes), le **Block Party** (2 à 15 joueurs, trois cartes), le **Cache-cache
-déguisé** (4 à 15 joueurs, trois cartes) et le **Sky Wars** (2 à 12 joueurs, trois cartes), détails plus bas ;
+déguisé** (4 à 15 joueurs, trois cartes), le **Sky Wars** (2 à 12 joueurs, trois cartes) et le **Dessine et
+devine** (3 à 12 joueurs, trois salles), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1177,6 +1178,42 @@ dans la cour et un en hauteur). Les coffres portent un nom (« Coffre de l'île 
 
 **Essayer seul** : au salon, `/qg rejoindre skywars`, puis `leqg minijeux lancer skywars` : un **entraînement**
 (tomber ramène sur son île ; `/qg quitter` pour arrêter).
+
+### Le Dessine et devine
+De 3 à 12 joueurs (réglable : `jeux.dessine` dans `minijeux.yml` ; `joueurs-min: 1` permet un entraînement seul :
+10 minutes de dessin libre, rien de compté). Chacun son tour dessine ; chacun dessine `tours: 0` fois (automatique :
+2 fois jusqu'à 5 joueurs, 1 fois au-delà ; de 1 à 5 sinon). Le dessinateur choisit un mot parmi trois (facile, moyen,
+difficile) en `choix-secondes: 15` (sans choix : le moyen), puis dessine pendant `dessin-secondes: 80` sur un tableau
+de 32 × 18 cases (béton) face aux gradins. Les autres devinent dans le chat ; dès la moitié du temps, des lettres se
+dévoilent (`indices: true`).
+- **Le chat pendant la partie** reste dans la partie : rien ne part vers le chat de la survie ni vers les autres
+  parties (même `!` ou `/g`). Le mot trouvé n'est jamais montré à ceux qui cherchent (« X a trouvé ! ») ; « presque »
+  (une lettre de différence) seulement à son auteur ; ceux qui ont trouvé et le dessinateur parlent entre eux ; le
+  dessinateur ne peut écrire que de petites réactions sans lettre ni chiffre. Le **filtre d'insultes** et le
+  **mute** s'appliquent. Ton **mode écoute** (`/ecoute`) voit tout, avec « [Trouvé] » devant les lignes de ceux qui
+  savent. Le **journal du serveur** reçoit les lignes de la partie **à la fin de chaque dessin** (sinon le mot
+  serait lisible dans la console pendant qu'on le cherche, par exemple sur l'écran partagé de l'admin).
+- **Le vocal** : pendant un dessin, ceux qui cherchent encore s'entendent entre eux ; le dessinateur et ceux qui ont
+  trouvé les entendent sans être entendus (pour ne rien souffler). `vocal-des-devineurs: false` : chacun cherche
+  seul, sans entendre les autres. Entre deux dessins, tout le monde s'entend.
+- **Les points** : le premier qui trouve 10, puis 8, 7, 6, 5, 4, puis 3 ; +2 pour un mot moyen, +4 pour un difficile.
+  Le dessinateur : 2 par joueur qui trouve, plus le bonus si au moins un a trouvé. Podium (or, fer, cuivre) et
+  classement à la fin ; ex æquo à la première place : ils gagnent ensemble.
+- **Les mots** (`mots.facile`, `mots.moyen`, `mots.difficile` : 372 mots en français, Minecraft, objets, animaux,
+  métiers, actions et mots du QG ; au moins 6 par liste, 28 caractères au plus). Tu peux en ajouter ou en retirer ;
+  un mot mal écrit (trop long, vide) est ignoré avec un avertissement dans `leqg diag`. Dans une partie, un mot ne
+  revient pas deux fois.
+- **Trois salles** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
+  imposées (`carte: atelier|cinema|classe`, ou `leqg minijeux lancer dessine <graine> <salle>`) : **l'Atelier du QG**,
+  **le Cinéma du QG** et **la Salle de classe**, 12 places assises chacune, tableau éclairé sans ombre.
+- **Départs** : si le dessinateur part, le mot est révélé et on passe au suivant ; s'il ne reste qu'un joueur, la
+  partie s'arrête (il gagne). Rien du jeu (pinceau, palette…) ne passe en survie ; l'arène est supprimée à la fin.
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour un entraînement) : `mj.dessine.parties`,
+  `victoires`, `abandons`, `mots-trouves`, `premiers` (premier à trouver), `dessins-devines` (dessins trouvés par au
+  moins un joueur) et `points`.
+
+**Essayer seul** : au salon, `/qg rejoindre dessine`, puis `leqg minijeux lancer dessine` : un **entraînement**
+(`/qg quitter` pour arrêter).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

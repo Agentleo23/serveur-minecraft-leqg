@@ -2847,3 +2847,67 @@ remplissage), stats (une vraie partie seulement), réglages abîmés (bornes, av
 Note pour les bancs : un bot mineflayer ne prend pas de dégâts de chute fiables (le serveur les calcule d'après le
 client) : la chute mortelle est donnée par `damage <joueur> 100 minecraft:fall` ; un seau se vide par « utiliser
 l'objet » (`activateItem` en regardant le bloc), pas par `activateBlock`.
+
+## Le Dessine et devine (2.12.0)
+
+Jeu `dessine` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.dessine`) : logique pure (`Devinette` : propositions
+comparées sans accents, majuscules, espaces ni petits mots, pluriels simples, « presque » à une lettre près, réactions
+du dessinateur, masque et indices ; `Points` ; `Mots` : 372 mots en trois listes, trois mots proposés un par
+difficulté, sans répétition ; `Planche` : le tableau 32 × 18, traits continus, tailles 1/3/5, pot de peinture, annuler,
+historique ; `Couleur` : 16 couleurs ; `ReglagesDessine`), `PartieDessine` (tours, choix du mot, pinceau à distance,
+chat du jeu : le mot n'est jamais montré aux autres, ceux qui ont trouvé parlent entre eux, le dessinateur n'écrit que
+des réactions ; indices, points, podium, classement, tableau à droite, barre de boss, bilans, stats, revanche),
+`MenuDessine` (choix du mot, palette, réactions), `EcouteurDessine` (molette accroupi, touche main secondaire),
+`PorteDessine` (salle du chat, sonde du banc), trois salles dessinées par le code (`DessinAtelier`, `DessinCinema`,
+`DessinClasse`, communes : `Salle`, `PlanDessine`, `Lettres`), choix et vote de la salle (`CarteDessine`), réglages
+`minijeux.yml` `jeux.dessine`.
+
+**Hors jeu** : `LogiqueDessineTest` (17 tests : accents, majuscules, espaces et petits mots ignorés ; pluriels ;
+« presque » ; mot dans une phrase trouvé et jamais montré ; réactions du dessinateur ; masque et longueur ; indices
+progressifs, jamais tout le mot ; points des trouveurs et du dessinateur ; tours et classement ; mots livrés nombreux,
+variés et sans doublon ; trois mots, un par difficulté, sans répétition ; mots lus dans les réglages ; trait sans trou
+et tailles ; pot de peinture et annuler ; historique limité ; palette ; réglages par défaut), `CartesDessineTest`
+(6 tests : chaque état est un vrai bloc ; tableau blanc, éclairé, sans ombre ; chaque place tient debout ; **de chaque
+place on voit tout le tableau** ; le dessinateur voit et vise tout le tableau, sa tête ne cache rien à personne ; les
+trois salles sont différentes), `MondesEtReglagesTest` (`jeux.dessine` livré = valeurs du code ; abîmé : bornes,
+salle inconnue, listes de mots trop courtes ou pas des listes), `ConfigUpdatesTest` (`minijeux.yml` 2.11.0 jamais
+modifié → remplacé ; empreinte 2.11.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/dessine-banc.js <port> <rcon> <dossier> <jar> tout` (serveur déjà allumé,
+`--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de D4). Nouveau dans
+le plugin de test : `mjtest dessine <joueur>` (état de la partie : phase, dessinateur, mot, tableau, `tableau=x0,y0,z`)
+et `mjtest dessine <joueur> peindre <ms> [gomme]` (tient le clic du pinceau pendant ce temps).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| D1 (4 bots dans l'Atelier, un témoin resté en survie) | arène ; menu des trois mots ; mot facile choisi ; outils dans la barre ; le pinceau peint (≥ 5 cases en balayant) et ne se jette pas ; le dessinateur ne peut écrire ni le mot, ni des lettres, ni par `/g`, ni par `!` ; une réaction passe ; proposition fausse ; « presque » montré à son seul auteur ; mot trouvé en majuscules sans accents (+10) ; « X a trouvé ! (le premier) » ; le mot n'est jamais montré à ceux qui cherchent, le journal du serveur ne l'a qu'à la fin du dessin ; ceux qui savent parlent entre eux ; « Tout le monde a trouvé ! » ; révélation exacte (« Le mot était … +10, +8, +7. … gagne +6 pour son dessin. ») ; le dessinateur quitte la scène ; mot moyen sans choix ; pas d'indice avant la moitié du temps, puis un indice ; « Personne n'a trouvé » sans points ; chacun dessine une fois ; classement de quatre lignes ; gagnant sur le bloc d'or, titre ; salon propre ; revanche ; bilan ; le témoin ne voit rien ; stats ; survie identique ; arène supprimée ; aucune erreur |
+| D2 (seul, Salle de classe) | entraînement : une idée de mot, peinture, double clic « tout effacer », `/qg quitter`, aucune stat, survie identique |
+| D3 (3 bots, Cinéma, 2 tours) | « Chacun dessine 2 fois. », « Dessin 1 sur 6 » ; le dessinateur part : « Le dessinateur est parti… », dessin suivant ; reconnexion en survie identique ; « Il ne reste qu'un joueur… » |
+| D4 (2 bots) | `kill -9` en plein dessin après `save-all` : arène supprimée au redémarrage, chacun en survie identique |
+| D5 (12 bots) | les trois salles à 12 : douze places distinctes, « Dessin 1 sur 12 » ; arrêt par l'admin : « Dessine et devine : partie arrêtée. », ni place ni points, pas de revanche, arène supprimée |
+
+**Résultats (2.12.0)** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1001 tests, 0 échec |
+| `dessine-banc.js tout` (première version : D1 105, D2 20, D3 30, D4 23, D5 77) | 255/255 |
+| `dessine-banc.js tout` (version finale : dessinateur reculé, contrôles `/g` et `!`) | RESULTAT_FINAL |
+| B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.11.0 → 2.12.0 sur place (`maj-a-chaud.js`, jar 2.11.0 du pack publié `8764d4f`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.12.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
+
+Réparé grâce au banc et au vrai client : le premier qui trouvait recevait 3 points au lieu de 10 (rang compté à
+partir de 0) ; après un arrêt par l'admin, le bilan disait « 0 point, 1re place » (plus de bilan) ; au vrai client, le
+dessinateur était trop près et trop bas (il levait la tête de 60° et ne voyait pas tout le tableau) : il est reculé
+(z = 13,5, regard à -30°) et le test `leDessinateurVoitEtVise` vérifie que sa tête ne cache rien ; « Noir » écrit en
+noir ne se lisait pas dans la palette (carré gris foncé, nom en blanc).
+
+**Au vrai client** (écran virtuel, portablemc, pack de ressources refusé, chat vidé par F3+D avant chaque capture) :
+pour chaque salle, l'estrade, le dessin vu par le dessinateur, le dessinateur de dos, cinq vues d'ensemble (gradins
+face au tableau, haut du fond, côté, tableau vers les gradins, dessus) et trois vues joueur (premier rang, dernier
+rang, bout de rang) ; un essai de traits à la souris (17, 17, 17, 11 et 8 cases peintes, traits continus). Le script
+qui dessine en se téléportant rate parfois une case (défaut de l'automatisation, pas du jeu) ; les traits « courbes »
+vus de loin viennent de la géométrie (regard à pitch constant sur un plan vertical).
+
+**Pas testé ici** : le vocal réel (`vocal-des-devineurs`), la molette accroupie et le pot de peinture au vrai client
+(testés hors jeu et par la sonde du banc), l'avis des joueurs sur la longueur des mots difficiles.

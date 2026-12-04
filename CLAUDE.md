@@ -211,6 +211,20 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (soir) — **2.12.0 (plugin, branche locale `leqg41/dessine`, /home/user/wt-dessine, rien de publié ni
+  poussé)** : le **Dessine et devine** aux mini-jeux (jeu `dessine`, `fr.leqg.minijeux.jeux.dessine`) : 3 à 12 joueurs
+  (seul = entraînement libre), chacun son tour choisit un mot parmi trois (facile, moyen, difficile ; sans choix, le
+  moyen) et le dessine sur un tableau de 32 × 18 (pinceau à distance, tailles 1/3/5, 16 couleurs, pot, gomme, annuler,
+  tout effacer, traits continus) ; chat du jeu : le bon mot n'est jamais montré aux autres (« X a trouvé ! »),
+  « presque » à son auteur seulement, ceux qui ont trouvé parlent entre eux, le dessinateur n'écrit que des réactions
+  (menu) ; indices à partir de la moitié du temps ; points (10, 8, 7… + bonus de difficulté ; dessinateur 2 par
+  trouveur) ; podium, classement, tableau, barre de boss, bilans, revanche, stats `mj.dessine.*` ; **372 mots** dans
+  `minijeux.yml` ; **trois salles dessinées par le code** au vote : l'Atelier du QG, le Cinéma du QG, la Salle de
+  classe ; réglages `jeux.dessine` (remplacé tout seul s'il n'a pas été modifié, empreinte 2.11.0). Docs : GUIDE-JOUEUR,
+  ADMIN, guide § 14 « Passer de la 2.11.0 à la 2.12.0 », DISCORD (stats), TESTING. Bancs : JUnit 1001,
+  `dessine-banc.js tout` (D1-D5), B1-B12 137/137, mise à jour 2.11.0 → 2.12.0 41/41 (« Tout est en ordre ✔ »), vrai
+  client (les trois salles, dessinateur reculé pour voir tout le tableau). **Reste** : directeur artistique,
+  sceptique, publier avec l'accord du propriétaire ; puis Capture du drapeau.
 - **05/12/2026** (plus tard) — **2.11.0 publiée** (pack `48e8e57b…`) : Sky Wars (Archipel du QG 12 îles, Îles volcaniques,
   Royaume des glaces ; cages, 3 coffres équilibrés, remplissage à 3 min 30, bordure, option par deux, pas de kits),
   retouches du directeur artistique, sceptique (bancs W7-W8). Bancs : JUnit, W1-W8 445/445, B1-B12 137/137, LG1 55/55,
