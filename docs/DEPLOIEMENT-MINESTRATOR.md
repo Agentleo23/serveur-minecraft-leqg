@@ -597,6 +597,32 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.10.0 à la 2.11.0 (le Sky Wars aux mini-jeux)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.11.0) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.11.0 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.skywars`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (2 à 12 joueurs chacun pour soi, 10 minutes au plus, coffres remplis à
+     3:30, bordure à 6:00, carte au vote). Pour faire disparaître l'avertissement : copie la partie `skywars:` de
+     `plugins/LEQG/modeles/minijeux.yml` dans le tien (sous `jeux:`, juste avant `essai:`, avec les mêmes espaces au
+     début des lignes), enregistre, puis `leqg reload`.
+
+C'est tout. Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, **Sky Wars** : chacun
+commence sur son île flottante, dans une cage de verre qui s'ouvre au départ ; on pille les coffres (pas de kits :
+tout le monde part à égalité), on construit des ponts vers les îles du milieu et le centre, qui ont mieux ; les
+coffres se remplissent une fois, puis la bordure rétrécit vers le centre ; tomber ou mourir, c'est fini, le dernier
+debout gagne. Trois cartes au vote : **l'Archipel du QG** (12 îles), **les Îles volcaniques** et **le Royaume des
+glaces** (8 îles chacune). De 2 à 12 joueurs (seul : un entraînement), 10 minutes au plus ; possible **par deux**
+(`joueurs-par-equipe: 2`). Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi : `ADMIN.md` § 9.
+
 ### Passer de la 2.9.0 à la 2.10.0 (le Cache-cache déguisé aux mini-jeux)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).

@@ -595,8 +595,49 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   survie avec tes affaires. Si tous les chercheurs partent, un cacheur devient chercheur à leur place (ou, s'il n'en
   reste qu'un, il gagne) ; si tous les cacheurs partent, les chercheurs gagnent.
 
-D'autres jeux (Sky Wars, Dessine et devine…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
-fermer les mini-jeux pour un moment : `/minijeux` te le dit.
+### 🪶 Le Sky Wars (2 à 12 joueurs, trois cartes)
+
+**Chacun sur son île, au-dessus du vide : le dernier debout gagne.** Une partie dure **10 minutes au plus**.
+
+- **Rejoindre** : au salon, boussole → Sky Wars (ou `/qg rejoindre skywars`). Dès que vous êtes deux, la partie
+  démarre après le compte à rebours. Seul, l'admin peut te lancer un **entraînement** (si tu tombes, tu reviens sur
+  ton île).
+- **Le départ** : chacun attend dans une **cage de verre** de sa couleur, sur son île. À la fin du compte à rebours,
+  la cage disparaît : c'est parti !
+- **Les coffres, c'est ton kit** : pas de kits à choisir, **tout le monde part à égalité**. Les **trois coffres de
+  ton île** te donnent la même base que les autres : des blocs pour faire un pont, une arme et deux pièces d'armure
+  (plus quelques petits bonus). Les **îles du milieu** ont mieux (fer, arc, potions, perles de l'Ender…) et **l'île
+  du centre** a le meilleur (diamant, enchantements).
+- **Construire** : pose des blocs pour aller d'île en île. Tu ne peux casser **que les blocs posés par les joueurs**
+  (pas les îles). Pas de TNT. Les seaux d'eau et de lave des coffres se vident et se reprennent comme d'habitude.
+- **Les événements** (le tableau à droite et la barre en haut disent ce qui arrive et dans combien de temps) :
+  - à **3:30**, **« Les coffres se remplissent ! »** : tous les coffres de la carte ont un nouveau butin (prévenu
+    30 secondes avant) ;
+  - à **6:00**, **« La bordure rétrécit ! »** : en 2 minutes 30, elle se resserre autour de l'île du centre. Dehors,
+    elle fait mal (un cœur par seconde) : rejoins le centre !
+- **Pas de réapparition** : tomber dans le vide ou mourir, c'est fini, tu regardes la fin de la partie en
+  spectateur. Si quelqu'un t'a frappé juste avant ta chute, c'est lui qui a l'élimination (« … a été poussé dans le
+  vide (par …) »). À ta mort, tes objets tombent sur place.
+- **Gagner** : le **dernier debout** gagne. Si plusieurs joueurs tiennent jusqu'au bout des 10 minutes, ils gagnent
+  ensemble. Puis ton bilan (joueurs éliminés, coffres ouverts), retour au salon et une **revanche** proposée
+  (**[Rejouer au Sky Wars]**).
+- **Par deux** (si l'admin le règle) : deux coéquipiers sur la même île, la même couleur, et on ne peut pas se taper
+  entre coéquipiers ; la **dernière équipe debout** gagne.
+- **Le tableau à droite** : les joueurs (ou équipes) en vie, le prochain événement et son compte à rebours, tes
+  éliminations, ton équipe, la carte.
+- **Trois cartes**, au vote dans le menu :
+  - **L'Archipel du QG** (12 îles) : des îles en fleurs avec leurs maisonnettes, des ruines sur les îles du milieu
+    et, au centre, le petit QG fortifié.
+  - **Les Îles volcaniques** (8 îles) : basalte, magma et obsidienne au coucher du soleil, des cabanes en pierre noire
+    et, au centre, un volcan qui fume (attention à la lave du cratère !).
+  - **Le Royaume des glaces** (8 îles) : neige, sapins, igloos et bonshommes de neige ; au centre, le château de
+    glace et ses tours.
+  Avec plus de joueurs que d'îles, c'est l'Archipel.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu retrouves ta
+  survie avec tes affaires (rien du Sky Wars ne passe en survie). S'il ne reste qu'un joueur, il gagne.
+
+D'autres jeux (Dessine et devine, Capture du drapeau…) arriveront avec les prochaines mises à jour du serveur. L'admin
+peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)
 

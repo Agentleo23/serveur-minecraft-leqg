@@ -869,8 +869,8 @@ créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
 affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes), le **Build Battle** (2 à 6
 joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes), le
-**Meurtre au QG** (3 à 15 joueurs, trois cartes), le **Block Party** (2 à 15 joueurs, trois cartes) et le **Cache-cache
-déguisé** (4 à 15 joueurs, trois cartes), détails plus bas ;
+**Meurtre au QG** (3 à 15 joueurs, trois cartes), le **Block Party** (2 à 15 joueurs, trois cartes), le **Cache-cache
+déguisé** (4 à 15 joueurs, trois cartes) et le **Sky Wars** (2 à 12 joueurs, trois cartes), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1144,6 +1144,34 @@ fait un bruit tout seul toutes les `bruit-toutes-les-secondes: 20` (0 : jamais).
 **Essayer seul** : au salon, `/qg rejoindre cachecache`, puis `leqg minijeux lancer cachecache` : une **visite** de
 la carte (déguisements par clic droit sur le bloc en main, jusqu'à la fin du temps, ou `leqg minijeux arreter
 tout`).
+
+### Le Sky Wars
+De 2 à 12 joueurs chacun pour soi (réglable : `jeux.skywars` dans `minijeux.yml` ; `joueurs-min: 1` permet un
+entraînement seul), ou **par deux** (`joueurs-par-equipe: 2` : 24 joueurs au plus, deux par île, pas de coups entre
+coéquipiers, la dernière équipe debout gagne). Une partie dure `duree-minutes: 10` au plus. Chacun commence sur son
+île dans une **cage de verre** à sa couleur, ouverte à la fin du compte à rebours. **Pas de kits** (exprès : tout le
+monde part à égalité, les coffres sont le kit) : les trois coffres de chaque île de départ ont le **même noyau**
+(au moins 40 blocs, une arme, deux pièces d'armure, de la nourriture, tirés une fois par partie) et le même nombre de
+petits bonus ; les îles du milieu ont mieux, le centre le meilleur (diamant).
+- **Les événements** : `remplissage-secondes: 210` (3:30) → « Les coffres se remplissent ! » (annoncé 30 s avant ;
+  0 : jamais) ; `bordure-secondes: 360` (6:00) → la bordure rétrécit autour de l'île du centre en
+  `bordure-duree-secondes: 150` ; dehors, elle retire un cœur par seconde (0 : jamais). Au bout de la durée, les
+  joueurs encore debout gagnent ensemble.
+- **Les règles du terrain** : on ne casse que les blocs posés par les joueurs ; pas de TNT ; pas de feu qui se
+  propage ; la lave et l'eau des seaux se posent et se reprennent (la lave de la carte ne se prend pas) ; une perle
+  ou un fruit de chorus ne fait jamais sortir de l'arène. Pas de réapparition : vide, bordure ou mort → spectateur ;
+  le dernier à avoir frappé (10 s) a l'élimination. À la mort (hors vide), les objets tombent sur place.
+- **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
+  imposées (`carte: archipel|volcans|glaces`, ou `leqg minijeux lancer skywars <graine> <carte>`) : **l'Archipel du
+  QG** (12 îles), **les Îles volcaniques** (8) et **le Royaume des glaces** (8). Avec plus de joueurs (ou d'équipes)
+  que d'îles, c'est l'Archipel.
+- **Rien ne reste** : l'arène (îles, blocs posés, lave, eau) est supprimée à la fin ; les objets du Sky Wars ne
+  passent jamais en survie (le coffre de survie remet tout au retour, même après un `kill -9`).
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour un entraînement) : `mj.skywars.parties`,
+  `victoires`, `eliminations` (joueurs éliminés), `elimine`, `morts`, `abandons` et `coffres` (coffres ouverts).
+
+**Essayer seul** : au salon, `/qg rejoindre skywars`, puis `leqg minijeux lancer skywars` : un **entraînement**
+(tomber ramène sur son île ; `/qg quitter` pour arrêter).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

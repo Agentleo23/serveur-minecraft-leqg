@@ -2748,3 +2748,61 @@ Résultats sur la version finale : JUnit **942/942** (dont `TraqueTest` 17), tes
 jour 2.9.0 → 2.10.0 (`maj-a-chaud.js`) **41/41** ; LG1 **55/55** (un premier passage à 54/55 : LG1-50b, la radio rouge
 du loup restée en attente quand le loup tiré au sort est LgBea, dont l'inventaire est plein ; rien à voir avec le
 Cache-cache, relancé : 55/55).
+
+## Le Sky Wars (2.11.0)
+
+Jeu `skywars` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.skywars`) : logique pure (`Butin` : tables pondérées des
+îles de départ, du milieu et du centre, **noyau** commun à toutes les îles de départ, remplissage ; `Calendrier` :
+remplissage des coffres, bordure qui rétrécit, fin ; `Groupes` : chacun pour soi ou par deux, îles et couleurs ;
+`ReglagesSkyWars`), `PartieSkyWars` (cages de verre teinté posées puis ouvertes, coffres remplis au départ et une fois
+en cours de partie, bordure, morts et éliminations avec le dernier coup (10 s), équipes de deux sans coups entre
+coéquipiers, blocs : seuls ceux posés par les joueurs se cassent, TNT refusée, lave et eau des seaux suivies, perles
+et chorus gardés dans l'arène, tableau, barre de boss, bilans, stats, revanche), `EcouteurSkyWars` (seaux, fluides,
+feu, téléportations), trois cartes dessinées par le code (`DessinArchipel`, `DessinVolcans`, `DessinGlaces`, outils
+`Socle`, `Assemblage`, `Rep`), choix et vote de la carte (`CarteSkyWars`), réglages `minijeux.yml` `jeux.skywars`.
+
+**Hors jeu** : `LogiqueSkyWarsTest` (16 tests : noyau identique sur chaque île, au moins 40 blocs, une arme et deux
+pièces d'armure ; garanties des îles et du centre ; remplissage ; poids des tables ; calendrier ; groupes et îles ;
+choix de la carte selon le nombre d'îles ; vote), `CartesSkyWarsTest` (8 tests, graines 7, 42, 1234, -99, 20261205 :
+chaque état est un vrai bloc ; ni glace, ni eau, ni neige poudreuse, ni feu, ni TNT ; nombre d'îles ; cages (3 × 3
+vides, sol plein dessous, tournées vers le centre) ; coffres (devant libre, rien de plein au-dessus, exactement trois
+par île de départ, assez au milieu et au centre) ; lave seulement dans le cratère des Volcans, loin des départs ; vide
+le plus long entre une île de départ et le milieu ≤ 20 blocs, entre le milieu et le centre ≤ 20 ; bordure, spectateurs,
+hauteur d'élimination ; dessin déterministe), `ImagesSkyWarsTest` (plans en images), `MondesEtReglagesTest`
+(`jeux.skywars` livré = valeurs du code ; abîmé : joueurs-max ramené à 12 îles, carte inconnue, bornes ; par deux),
+`ConfigUpdatesTest` (`minijeux.yml` 2.10.0 jamais modifié → remplacé ; empreinte 2.10.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/skywars-banc.js <port> <rcon> <dossier> <jar> tout` (serveur `--prod` avec
+`MiniJeuxTest.jar` dans `plugins/`, `LEQG_TEST_CACHE` défini pour le redémarrage de W5). Nouveau dans le plugin de
+test : `mjtest coffres <joueur> <rayon>` (chaque coffre proche et son contenu) et `mjtest autour <joueur> <rayon>` (les
+blocs autour des pieds, par type : les cages).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| W1 (4 bots, « L'Archipel du QG », remplissage à 40 s, bordure à 70 s) | arène ; une cage de verre chacun, quatre couleurs, on n'en sort pas ; quatre îles distinctes ; trois coffres par île, ≥ 24 blocs, une arme, une pièce d'armure ; **le même noyau sur chaque île** ; annonce de la carte et du programme ; cages ouvertes au départ ; barre « Remplissage des coffres dans … » ; un bot ouvre un coffre ; poser un bloc ; l'île ne se casse pas (barre d'action), son propre bloc oui et revient dans l'inventaire ; TNT refusée ; « Les coffres se remplissent dans 30 secondes. » puis « Les coffres se remplissent ! » : un coffre vidé a un nouveau butin ; perle en vol puis chute : « Sw2 est tombé dans le vide. 3 joueurs en vie. », spectateur, perle retirée ; frappé puis poussé : « Sw3 a été poussé dans le vide (par Sw1). » ; « La bordure rétrécit ! » et elle rétrécit ; `kill` : « Sw4 est mort. » ; « Sw1 gagne ! », bilans, titre ; salon propre (boussole, rien du jeu, ni barre ni heure) ; revanche ; arène supprimée ; stats (parties, victoire, élimination, coffre, morts) ; survie identique (relevé et copie NBT), aucune tombe, aucune erreur |
+| W2 (seul, « Le Royaume des glaces ») | entraînement lancé par l'admin, cage puis départ, trois coffres pleins ; chute dans le vide : de retour sur son île, toujours en jeu, titre « Oups ! » ; `/qg quitter` : salon propre, arène supprimée, aucune stat ; survie identique |
+| W3 (4 bots par deux, « Les Îles volcaniques ») | deux équipes de deux annoncées, coéquipiers sur la même île ; pas de coup entre coéquipiers ; une équipe à moitié tombée n'est pas éliminée ; « L'équipe … est éliminée ! », « L'équipe … gagne ! » ; victoire comptée pour les deux gagnants (même celui tombé), aucune pour les perdants ; survies identiques |
+| W4 (3 bots, Archipel) | déconnexion en pleine partie avec des objets du jeu : « Part1 abandonne. 2 joueurs en vie. », reconnexion en survie identique ; `/survie` du suivant : « Part3 gagne ! » ; abandon compté, pas une mort ; arène supprimée, coffres rendus |
+| W5 (2 bots, Glaces) | `kill -9` en pleine partie après `save-all` : arène supprimée au redémarrage, chacun en survie identique à la connexion |
+| W6 (12 bots) | Archipel à 12 : douze îles distinctes, douze cages ; Volcans demandé à 12 : l'Archipel à la place ; Volcans et Glaces à 8 : huit îles distinctes ; arrêt par l'admin : retour au salon, pas de revanche, arène supprimée ; aucune erreur, aucun état de bloc inconnu |
+
+**Résultats (2.11.0)** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 969 tests, 0 échec |
+| `skywars-banc.js` W1 | 103/103 |
+| `skywars-banc.js` W2-W6 | 227/227 |
+| B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.10.0 → 2.11.0 sur place (`maj-a-chaud.js`, jar 2.10.0 du pack publié `1620281`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.11.0) », `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 10 jeux (… cachecache, skywars, essai) », `Tout est en ordre ✔` |
+
+Réparé grâce au banc et au vrai client : la revanche n'était pas proposée (ajoutée dans `nettoyer()`, une vraie
+partie seulement) ; le tableau disait « Coffres remplis : 3:30 » avant le remplissage (maintenant « Remplissage dans :
+3:29 », « Bordure dans : … », puis « Bordure : encore … » pendant qu'elle rétrécit).
+
+**Au vrai client** (écran virtuel, portablemc, pack de ressources refusé, `renderDistance:16` pour les vues d'ensemble
+sans brouillard) : pour chaque carte, la cage pendant le compte à rebours, le départ (titre « Sky Wars / Entraînement »,
+tableau, barre de boss), l'île vue de dos, quatre vues d'ensemble (dessus, sud, ouest, nord-est, prises à l'intérieur
+de la bordure : dehors, l'écran est rouge et rayé) et cinq vues joueur (son île, vers le centre, le milieu, le centre,
+le centre vu d'en haut) ; une partie sur l'Archipel avec trois bots (cage jaune, « Sois le dernier debout ! », coffre
+ouvert, chute annoncée, « Coffres remplis ! », bordure qui arrive, « LEQGTest gagne ! », revanche au salon).

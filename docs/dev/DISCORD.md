@@ -1158,7 +1158,10 @@ ramassés), comptés eux aussi **à la fin** seulement, depuis la 2.9.0 `blockpa
 (bonus ramassés), comptés **à la fin** d'une vraie partie (jamais pour un entraînement), depuis la 2.10.0 `cachecache`
 (le Cache-cache déguisé) avec `mj.cachecache.role.<cacheur|chercheur>` (rôle du début), `mj.cachecache.victoires.<rôle>`,
 `mj.cachecache.trouves` (cacheurs trouvés), `mj.cachecache.survecu` (jamais trouvé) et `mj.cachecache.provocations`,
-comptés **à la fin** d'une vraie partie (jamais pour une visite seul),
+comptés **à la fin** d'une vraie partie (jamais pour une visite seul), depuis la 2.11.0 `skywars` (le Sky Wars) avec
+`mj.skywars.morts` (tombé ou mort, éliminé) et `mj.skywars.coffres` (coffres ouverts), en plus des `parties`,
+`victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
+(jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
 `lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
 partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1. Depuis la 2.5.3, pour les trophées du

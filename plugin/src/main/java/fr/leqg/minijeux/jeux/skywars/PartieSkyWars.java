@@ -836,7 +836,7 @@ final class PartieSkyWars extends Jeu {
         long joue = debut < 0 ? 0 : now - debut;
         out.add("");
         if (calendrier.bordureEnMouvement(joue)) {
-            out.add("<red>Bordure :</red> <white>" + Calendrier.minutes(calendrier.bordureFinMs() - joue));
+            out.add("<red>Bordure : encore</red> <white>" + Calendrier.minutes(calendrier.bordureFinMs() - joue));
         } else {
             Calendrier.Etape e = calendrier.prochaine(joue);
             if (e != null && e.sorte() != Calendrier.Sorte.FIN) {

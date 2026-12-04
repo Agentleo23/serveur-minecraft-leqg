@@ -14,9 +14,9 @@ public final class Calendrier {
 
     /** Ce qui arrive pendant la partie. */
     public enum Sorte {
-        REMPLISSAGE("Remplissage des coffres", "Coffres remplis"),
-        BORDURE("La bordure rétrécit", "Bordure"),
-        FIN("Fin de la partie", "Fin");
+        REMPLISSAGE("Remplissage des coffres", "Remplissage dans"),
+        BORDURE("La bordure rétrécit", "Bordure dans"),
+        FIN("Fin de la partie", "Fin dans");
 
         private final String nom;
         private final String court;
@@ -31,7 +31,7 @@ public final class Calendrier {
             return nom;
         }
 
-        /** Pour le tableau (« Coffres remplis »). */
+        /** Pour le tableau (« Remplissage dans »). */
         public String court() {
             return court;
         }

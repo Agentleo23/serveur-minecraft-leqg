@@ -211,6 +211,20 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (plus tard) — **2.11.0 (plugin, branche locale `leqg40/skywars`, /home/user/wt-skywars, rien de publié
+  ni poussé)** : le **Sky Wars** aux mini-jeux (jeu `skywars`, `fr.leqg.minijeux.jeux.skywars`) : 2 à 12 joueurs chacun
+  pour soi (seul = entraînement, on revient sur son île), ou par deux (`joueurs-par-equipe: 2`) ; cages de verre à la
+  couleur de chacun, ouvertes au départ ; **pas de kits** (exprès : tout le monde part à égalité, les coffres sont le kit) :
+  trois coffres par île de départ avec le **même noyau** (≥ 40 blocs, une arme, deux pièces d'armure), mieux au milieu,
+  le meilleur au centre ; « Les coffres se remplissent ! » à 3:30, la bordure rétrécit à 6:00 (2:30) ; pas de
+  réapparition, le dernier coup donne l'élimination ; seuls les blocs posés se cassent, pas de TNT, ni feu, perles et
+  chorus gardés dans l'arène ; tableau, barre de boss, bilans, revanche ; stats `mj.skywars.*` (`morts`, `coffres` en
+  plus des communes) ; **trois cartes dessinées par le code** au vote : l'Archipel du QG (12 îles), les Îles volcaniques
+  et le Royaume des glaces (8) ; réglages `minijeux.yml` `jeux.skywars` (remplacé tout seul s'il n'a pas été modifié,
+  empreinte 2.10.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.10.0 à la 2.11.0 », DISCORD
+  (stats), TESTING. Bancs : JUnit 969, `skywars-banc.js` W1-W6, B1-B12 137/137, mise à jour 2.10.0 → 2.11.0 41/41
+  (« Tout est en ordre ✔ »), vrai client (les trois cartes, une partie). **Reste** : directeur artistique (Volcans un
+  peu sombres au coucher du soleil), sceptique, publier avec l'accord du propriétaire ; puis Dessine et devine.
 - **05/12/2026** — **2.10.0 publiée** (pack `a5c3adfb…`) : Cache-cache déguisé (Village du QG, Manoir hanté, Entrepôt du QG ;
   déguisement BlockDisplay + faux bloc figé après 4 s, 4 coups pour trouver, corne de provocation, trouvé → chercheur),
   retouches du directeur artistique, sceptique (4 bugs réparés, banc C8). Bancs : JUnit 942, C1-C8, B1-B12 137/137, LG1
