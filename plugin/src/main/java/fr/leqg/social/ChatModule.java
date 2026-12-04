@@ -684,6 +684,13 @@ public final class ChatModule implements Module {
             tellMuted(sender.getUniqueId());
             return;
         }
+        // mini-jeu (Loup-Garou en rond, morts du Meurtre au QG) : dans un salon, /g ne va qu'au salon, comme le chat
+        if (plugin.sallesJeu().salle(sender.getUniqueId(), sender.getWorld().getName()) != null) {
+            if (!plugin.sallesJeu().ecrire(sender, text)) {
+                plugin.msg().send(sender, "<gray>Tu ne peux pas écrire en ce moment.");
+            }
+            return;
+        }
         CalqueJeu calque = plugin.calqueJeu();
         CalqueJeu.Statut moi = calque.statut(sender.getUniqueId());
         if (!moi.libre()) {
@@ -716,10 +723,22 @@ public final class ChatModule implements Module {
                 + " (chat et vocal de proximité) ou avec la radio du jeu.", Msg.p("q", quoi));
     }
 
-    /** Message privé dans une partie de Loup-Garou en rond (mini-jeu) : refusé. */
-    void refusSalle(Player p, String quoi) {
-        plugin.msg().send(p, "<red>🐺 Pas de <q> pendant une partie de Loup-Garou</red> <gray>: tout se dit autour"
-                + " du feu, dans le chat et le vocal de la partie.", Msg.p("q", quoi));
+    /** Message privé dans une partie d'un mini-jeu à salons (Loup-Garou en rond, Meurtre au QG) : refusé. */
+    void refusSalle(Player p, String quoi, @org.jetbrains.annotations.Nullable String salle) {
+        plugin.msg().send(p, texteRefusSalle(salle), Msg.p("q", quoi));
+    }
+
+    /**
+     * Le refus d'un message privé, d'après le salon en cause (son nom : « lg:… » pour le Loup-Garou en rond, « mm:… »
+     * pour les morts du Meurtre au QG) ; {@code <q>} : la commande.
+     */
+    static String texteRefusSalle(@org.jetbrains.annotations.Nullable String salle) {
+        if (salle != null && salle.startsWith("mm:")) {
+            return "<red>☠ Pas de <q> pendant une partie de Meurtre au QG</red> <gray>: les morts ne parlent qu'entre"
+                    + " eux jusqu'à la fin, et personne n'écrit aux morts.";
+        }
+        return "<red>🐺 Pas de <q> pendant une partie de Loup-Garou</red> <gray>: tout se dit autour"
+                + " du feu, dans le chat et le vocal de la partie.";
     }
 
     /** Message privé vers (ou depuis) un participant du Loup-Garou : refusé (§ 7.4). */

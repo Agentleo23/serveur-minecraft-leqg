@@ -318,6 +318,15 @@ public final class PartieMeurtre extends Jeu {
         if (e == null || phase == Phase.FINIE) {
             return;
         }
+        if (partie.etat() != fr.leqg.minijeux.jeu.Cycle.Etat.EN_COURS) {
+            // partie arrêtée (admin, désertée) : plus rien ne bouge pendant l'écran de fin (ni armes, ni or, ni épée
+            // lancée qui tuerait encore quelqu'un)
+            for (Couteau c : couteaux) {
+                c.vue.remove();
+            }
+            couteaux.clear();
+            return;
+        }
         try {
             ticks++;
             long now = System.currentTimeMillis();
@@ -587,7 +596,8 @@ public final class PartieMeurtre extends Jeu {
             }
             World w = c.pos.getWorld();
             RayTraceResult r = w.rayTrace(c.pos, c.dir, VITESSE_EPEE, FluidCollisionMode.NEVER, true, 0.35,
-                    x -> x instanceof Player t && !t.getUniqueId().equals(c.lanceur) && vivantEnJeu(t));
+                    x -> x instanceof Player t && !t.getUniqueId().equals(c.lanceur) && vivantEnJeu(t)
+                            && !e.meurtrier(t.getUniqueId())); // elle traverse le complice (ils ne se blessent pas)
             if (r != null && r.getHitEntity() instanceof Player cible) {
                 c.vue.remove();
                 it.remove();
@@ -833,7 +843,9 @@ public final class PartieMeurtre extends Jeu {
                 if (d.getDamager() instanceof AbstractArrow fl) {
                     fl.remove();
                     tuer(e.tirer(p.getUniqueId(), cible.getUniqueId(), now()), p, Enquete.Arme.ARC);
-                } else if (d.getDamager().equals(p) && estObjet(p.getInventory().getItemInMainHand(), "epee")) {
+                } else if (d.getDamager().equals(p) && coupDirect(d.getCause())
+                        && estObjet(p.getInventory().getItemInMainHand(), "epee")) {
+                    // un coup direct seulement : le balayage de l'épée (les voisins de la cible) ne tue personne
                     tuer(e.poignarder(p.getUniqueId(), cible.getUniqueId(), Enquete.Arme.EPEE, now()), p,
                             Enquete.Arme.EPEE);
                 }
@@ -889,6 +901,11 @@ public final class PartieMeurtre extends Jeu {
             default -> {
             }
         }
+    }
+
+    /** Un coup d'épée direct (pas les dégâts de balayage qui touchent les voisins de la cible). */
+    static boolean coupDirect(org.bukkit.event.entity.EntityDamageEvent.DamageCause cause) {
+        return cause == org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK;
     }
 
     /** Ce qu'on a le droit d'ouvrir : les portes et les portillons. */
@@ -1244,6 +1261,8 @@ public final class PartieMeurtre extends Jeu {
             }
             cacherLesPseudos(p);
         }
+        // la partie est jouée : les morts retrouvent la parole (chat et vocal) pour en parler avec tout le monde
+        retirerSalles();
         for (String ligne : denouement(e)) {
             for (Player p : partie.joueursDansLArene()) {
                 partie.cadre().msg().raw(p, ligne);

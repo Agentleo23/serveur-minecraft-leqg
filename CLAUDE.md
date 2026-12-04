@@ -211,6 +211,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Meurtre au QG 2.8.0** (même branche
+  `leqg37/meurtre`, rien de publié ni poussé). Réparé : détective parti (ou tombé) avant les armes → plus jamais d'arc
+  du détective (l'arc tombe maintenant quand même) ; deux meurtriers, l'un abattu, l'autre parti → « les meurtriers ont
+  quitté la partie » au lieu du héros ; **`/g` d'un mort (Meurtre et Loup-Garou en rond) partait à tout le serveur** →
+  au salon seulement ; refus de `/msg` d'un mort du Meurtre qui parlait du « Loup-Garou » ; partie arrêtée par l'admin
+  qui continuait de tourner pendant l'écran de fin (armes, or) ; morts muets pendant les résultats → ils retrouvent la
+  parole ; garde-fous : balayage de l'épée, épée lancée qui traverse le complice. Bancs (TESTING.md, « Contre-vérification
+  sceptique du Meurtre au QG ») : JUnit 874, Python 130 · check-config 69, `meurtre-banc.js tout` 332/333 puis M8
+  31/31 (nouveaux M8-M11 : deux parties en même temps, reload, /survie au compte à rebours et aux résultats, arrêt
+  admin), B1-B12 137/137, LG1 55/55, mise à jour 2.7.0 → 2.8.0 41/41. **Reste** : publier avec l'accord du propriétaire.
 - **04/12/2026** (nuit, plus tard) — **2.8.0 (plugin, branche locale `leqg37/meurtre`, /home/user/wt-meurtre, rien de
   publié ni poussé)** : le **Meurtre au QG** aux mini-jeux (jeu `meurtre`, `fr.leqg.minijeux.jeux.meurtre`) : 3 à 15
   joueurs, rôles secrets (meurtrier, détective, innocents ; deux meurtriers en option à partir de 12), armes au bout de

@@ -474,8 +474,10 @@ Comment ça se passe :
   et le détective reçoivent leur arme.
 - **Mourir** : un corps reste allongé par terre, là où tu es tombé (sans nom). Tu deviens **spectateur invisible** :
   tu regardes la fin depuis cet endroit. **Les vivants ne te voient pas et ne t'entendent pas** : ni au vocal, ni dans
-  le chat (les morts parlent entre eux). Pas de `/msg` à un vivant. Le titre te dit qui t'a tué.
-- **L'arc du détective au sol** : quand le détective meurt (ou se déconnecte), son arc tombe, **brille** et un rayon de
+  le chat, ni avec `/g` (les morts parlent entre eux). Pas de `/msg` entre un mort et un vivant. Le titre te dit qui
+  t'a tué. Dès que la partie est finie, tout le monde se reparle normalement.
+- **L'arc du détective au sol** : quand le détective meurt (ou se déconnecte, même avant d'avoir reçu son arc), son
+  arc tombe, **brille** et un rayon de
   lumière monte au-dessus ; tout le monde est prévenu. **Un innocent** qui marche dessus le ramasse (le meurtrier, non).
 - **Le temps** : 5 minutes (un peu plus quand vous êtes nombreux), affiché dans la barre en haut. **Pendant la dernière
   minute**, le meurtrier reçoit une **boussole** qui montre l'innocent le plus proche (la barre passe au rouge pour

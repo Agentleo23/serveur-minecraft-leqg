@@ -286,4 +286,78 @@ class EnqueteTest {
         assertEquals(CarteMeurtre.MANOIR, CarteMeurtre.depouiller(votes, 3));
         assertNull(CarteMeurtre.depouiller(Map.of(), 3));
     }
+
+    // ── contre-vérification : réparations ──
+
+    @Test
+    void deuxMeurtriersLUnAbattuLAutrePartLeHerosEstAnnonce() {
+        Enquete e = new Enquete(joueurs(6), 11, true, 10);
+        e.armer();
+        List<UUID> ms = tous(e, Role.MEURTRIER);
+        assertEquals(2, ms.size());
+        UUID d = avec(e, Role.DETECTIVE);
+        assertFalse(e.tirer(d, ms.get(0), 1000).rien());
+        assertEquals(Enquete.Victoire.AUCUNE, e.juger(false));
+        e.partir(ms.get(1));
+        assertEquals(Enquete.Victoire.INNOCENTS, e.juger(false));
+        // avant : « Les meurtriers ont quitté la partie » (l'un avait été abattu par le héros)
+        assertEquals(Enquete.Raison.MEURTRIER_TUE, e.raison());
+        assertTrue(e.sousTitreFin().contains("Héros"), e.sousTitreFin());
+        assertTrue(e.explication().startsWith(e.nom(d) + " est le héros"), e.explication());
+    }
+
+    @Test
+    void deuxMeurtriersQuiPartentTousLesDeux() {
+        Enquete e = new Enquete(joueurs(6), 11, true, 10);
+        e.armer();
+        List<UUID> ms = tous(e, Role.MEURTRIER);
+        e.partir(ms.get(0));
+        assertEquals(Enquete.Victoire.AUCUNE, e.juger(false));
+        e.partir(ms.get(1));
+        assertEquals(Enquete.Victoire.INNOCENTS, e.juger(false));
+        assertEquals(Enquete.Raison.MEURTRIER_PARTI, e.raison());
+        assertEquals("Les meurtriers ont quitté la partie.", e.explication());
+    }
+
+    @Test
+    void leDetectiveQuiPartAvantLesArmesLaisseQuandMemeLArc() {
+        Enquete e = new Enquete(joueurs(4), 6, false, 10);
+        UUID d = avec(e, Role.DETECTIVE);
+        // avant : parti avant la distribution, il n'y avait plus jamais d'arc du détective
+        assertEquals(d, e.partir(d));
+        assertTrue(e.arcAuSol());
+        UUID i = avec(e, Role.INNOCENT);
+        assertFalse(e.peutRamasserArc(avec(e, Role.MEURTRIER)));
+        assertTrue(e.ramasserArc(i));
+        e.armer();
+        assertEquals(Enquete.Arc.DETECTIVE, e.arc(i));
+        assertEquals(i, e.porteurArcDetective());
+    }
+
+    @Test
+    void leDetectiveTombeDansLeVideAvantLesArmes() {
+        Enquete e = new Enquete(joueurs(5), 9, false, 10);
+        UUID d = avec(e, Role.DETECTIVE);
+        assertEquals(d, e.mortSansTueur(d));
+        assertTrue(e.arcAuSol());
+        e.armer();
+        assertNull(e.porteurArcDetective(), "personne ne reçoit l'arc sans le ramasser");
+        assertTrue(e.arcAuSol());
+    }
+
+    @Test
+    void apresLesArmesUnInnocentQuiPartNeFaitRienTomber() {
+        Enquete e = new Enquete(joueurs(5), 9, false, 10);
+        e.armer();
+        assertNull(e.partir(avec(e, Role.INNOCENT)));
+        assertFalse(e.arcAuSol());
+        Enquete solo = new Enquete(joueurs(1), 9, false, 10);
+        assertNull(solo.partir(solo.roles().keySet().iterator().next()), "entraînement : pas d'arc au sol");
+    }
+
+    @Test
+    void leBalayageDeLEpeeNeTuePas() {
+        assertTrue(PartieMeurtre.coupDirect(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK));
+        assertFalse(PartieMeurtre.coupDirect(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK));
+    }
 }

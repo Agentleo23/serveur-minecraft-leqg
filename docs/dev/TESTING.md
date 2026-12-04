@@ -2403,3 +2403,58 @@ le départ de la cabine de la locomotive regardait un mur à 2 blocs. Non vu : l
 |---|---|
 | JUnit (`mvn -o package`) | **867**, 0 échec (dont `chaqueDepartRegardeLaPiece`) |
 | `meurtre-banc.js tout` | **226/228** puis M1 + M2 relancés **87/87** : les deux nouveaux contrôles de titres (« L'arc est tombé ! » et sous-titre ; « Héros : … » en fin de partie) échouaient seulement parce que le banc lisait mal le texte des titres (objet NBT) ; lecteur `texteDe` corrigé. M3 19, M4 24, M5 16, M6 26, M7 56 au premier passage |
+
+### Contre-vérification sceptique du Meurtre au QG (04/12/2026)
+
+Relecture de tout le code du jeu, puis attaques en jeu. **Réparé** (chaque réparation a son test) :
+
+- **Le détective qui part (ou tombe dans le vide) pendant les 10 secondes sans armes** : son arc n'existait pas
+  encore, et la partie n'avait plus jamais d'arc du détective. Maintenant l'arc tombe quand même là où il était et un
+  innocent peut le ramasser (`Enquete.mourir`, JUnit `leDetectiveQuiPartAvantLesArmesLaisseQuandMemeLArc`,
+  `leDetectiveTombeDansLeVideAvantLesArmes` ; banc M8).
+- **Deux meurtriers : l'un abattu par le détective, l'autre qui part** : la fin disait « Les meurtriers ont quitté la
+  partie » sans le héros (`Enquete.partir` décidait seul de la raison). C'est maintenant `juger` qui décide : « X est le
+  héros : les meurtriers sont hors d'état de nuire. », titre « Héros : X » (JUnit
+  `deuxMeurtriersLUnAbattuLAutrePartLeHerosEstAnnonce`, `deuxMeurtriersQuiPartentTousLesDeux` ; banc M9).
+- **`/g` d'un mort** (et d'un mort du Loup-Garou en rond, même défaut depuis la 2.6.0) : le message partait à tout le
+  serveur, vivants de la partie compris. Dans un salon de jeu, `/g` ne va plus qu'au salon, comme le chat (banc M8).
+- **Refus de `/msg` d'un mort du Meurtre au QG** : le texte parlait du « Loup-Garou ». Il dit maintenant « Pas de /msg
+  pendant une partie de Meurtre au QG : les morts ne parlent qu'entre eux jusqu'à la fin, et personne n'écrit aux
+  morts. » (`ChatModule.texteRefusSalle`, JUnit `RefusSalleTest` ; banc M8).
+- **Partie arrêtée par l'admin (ou désertée)** : pendant l'écran de fin, la partie continuait de tourner (les armes
+  arrivaient, l'or tombait, une épée lancée pouvait encore tuer). Plus rien ne bouge dès que la partie n'est plus « en
+  cours » (banc M11 : échouait sur l'ancien jar, « 7 → 10 lingots » et épée distribuée).
+- **Après la fin** : les morts restaient muets pour les vivants pendant l'écran des résultats ; leurs salons sont
+  maintenant retirés dès le dénouement, tout le monde se reparle (banc M8).
+- **Garde-fous** : seul un coup d'épée direct tue (pas les dégâts de balayage sur les voisins de la cible ; Paper ne
+  balaie pas quand le coup principal est annulé, mais on ne dépend plus de ce détail : JUnit
+  `leBalayageDeLEpeeNeTuePas`) ; l'épée lancée traverse le complice au lieu de s'arrêter sur lui (banc M9).
+
+**Vérifié sans défaut** : déconnexion à chaque étape (compte à rebours, avant les armes, en jeu, pendant les
+résultats), `kill -9`, deux parties du Meurtre au QG en même temps (chat des morts de l'une jamais lu par l'autre),
+`/survie` pendant le compte à rebours et pendant les résultats, `leqg reload` en pleine partie (les deux parties
+continuent), réglages abîmés (`MondesEtReglagesTest`), un seul joueur, quinze joueurs, aucun objet du jeu en survie
+(relevé et copie NBT identiques partout), pseudos cachés, tableaux, cadres et mannequins du décor intouchables.
+
+Nouveaux scénarios de `meurtre-banc.js` :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| M8 (4 bots, Manoir) | le détective part avant les armes : l'arc tombe, « L'arc est tombé ! », un innocent le ramasse (arc + flèche) ; un mort : `/g` n'arrive qu'au salon des morts, `/msg` vers un vivant refusé (« … Meurtre au QG »), un vivant ne peut pas écrire au mort ; l'innocent à l'arc abat le meurtrier (héros) ; après la fin, le mort parle en proximité et les vivants le lisent ; reconnexion du détective en survie ; survie identique |
+| M9 (4 bots, Train, `deux-meurtriers: true`, `deux-meurtriers-des: 4`) | deux meurtriers ; l'épée lancée traverse le complice et tue l'innocent derrière lui ; le détective abat un meurtrier, la partie continue ; l'autre rentre en survie : « Les innocents gagnent ! », « X est le héros : les meurtriers sont hors d'état de nuire. », titre « Héros : X », dénouement ; survie identique |
+| M10 (7 bots) | deux parties en même temps (Base et Manoir) ; `/survie` pendant le compte à rebours (survie identique, pas de rôle, la partie démarre à trois) ; `leqg reload` en pleine partie : les deux continuent ; un meurtre dans l'une ne touche pas l'autre ; le chat du mort n'arrive ni aux vivants ni à l'autre partie ; `/survie` pendant les résultats ; arrêt admin de la 2e ; aucune erreur ; arènes supprimées, coffres rendus, survie identique |
+| M11 (3 bots, Base) | arrêt admin 2,5 s après le départ : « partie arrêtée », pas d'épée distribuée ni d'or posé pendant l'écran de fin, pas de dénouement ; survie identique |
+
+Pièges du banc : la copie NBT et le relevé comparent l'état d'avant le DÉPART ; entre le relevé « avant » et le départ
+(plusieurs bots partent l'un après l'autre), la survie continue de vivre (durée des effets, compteur du gardien) :
+marges de 6 000 ticks dans M8-M11 (comme M7), les objets et l'inventaire restent comparés à l'identique.
+
+| Banc (jar 2.8.0 contre-vérifié, SHA-1 `dea0507d…`) | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **874**, 0 échec |
+| Python (`scripts/tests`) · `check-config.py` | 130 OK (3 ignorés) · 69 contrôles OK |
+| `meurtre-banc.js tout` (M1-M11, une série) | **332/333** : M1 56, M2 31, M3 19, M4 24, M5 16, M6 26, M7 56, M8 30/31, M9 22, M10 37, M11 15 ; le seul échec, dans M8, était la marge de temps du banc (compteur du gardien, survie vécue avant le départ) : marge élargie, M8 relancé **31/31** |
+| M11 sur le jar d'avant la réparation | 13/15 (épée distribuée et « 7 → 10 lingots » pendant l'écran de fin) : le banc voit bien le défaut |
+| `minijeux-banc.js tout` (B1-B12, serveur neuf, `jeux.essai.visible: true`) | **137/137** |
+| `lg1-preparation.js` (LG1, serveur neuf) | **55/55** |
+| Mise à jour 2.7.0 → 2.8.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.7.0 du pack publié, `YML=minijeux.yml`) | **41/41** : « Nouvelle version de LEQG posée (2.8.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |

@@ -177,20 +177,22 @@ final class ChatListener implements Listener {
         SallesJeu sallesJeu = plugin.sallesJeu();
         Player viseJeu = pc.target() == null || pc.target().startsWith("@") ? null
                 : org.bukkit.Bukkit.getPlayerExact(pc.target());
-        boolean viseUnJoueurDeLaPartie = viseJeu != null
-                && sallesJeu.salle(viseJeu.getUniqueId(), viseJeu.getWorld().getName()) != null;
+        SallesJeu.Salle salleVisee = viseJeu == null ? null
+                : sallesJeu.salle(viseJeu.getUniqueId(), viseJeu.getWorld().getName());
         if (pc.target() != null && pc.target().startsWith("@")) {
             // un sélecteur (/msg @a…, réservé aux ops) : refusé dès qu'il peut toucher un joueur de la partie
             for (Player o : org.bukkit.Bukkit.getOnlinePlayers()) {
-                if (sallesJeu.salle(o.getUniqueId(), o.getWorld().getName()) != null) {
-                    viseUnJoueurDeLaPartie = true;
+                SallesJeu.Salle so = sallesJeu.salle(o.getUniqueId(), o.getWorld().getName());
+                if (so != null) {
+                    salleVisee = so;
                     break;
                 }
             }
         }
-        if (sallesJeu.salle(p.getUniqueId(), p.getWorld().getName()) != null || viseUnJoueurDeLaPartie) {
+        SallesJeu.Salle maSalle = sallesJeu.salle(p.getUniqueId(), p.getWorld().getName());
+        if (maSalle != null || salleVisee != null) {
             event.setCancelled(true);
-            module.refusSalle(p, "/" + pc.label());
+            module.refusSalle(p, "/" + pc.label(), (maSalle != null ? maSalle : salleVisee).nom());
             return;
         }
         // Loup-Garou (§ 7.4) : pas de message à distance pour un participant, ni vers lui

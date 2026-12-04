@@ -108,6 +108,8 @@ public final class Enquete {
     private final boolean solo;
     /** L'arc du détective est au sol (personne ne le tient). */
     private boolean arcAuSol;
+    /** Les armes ont été distribuées. */
+    private boolean armee;
     private Raison raison = Raison.AUCUNE;
 
     /**
@@ -253,6 +255,7 @@ public final class Enquete {
 
     /** Les armes sont distribuées : le détective prend son arc. */
     public void armer() {
+        armee = true;
         for (Map.Entry<UUID, Role> e : roles.entrySet()) {
             if (e.getValue() == Role.DETECTIVE && vivants.contains(e.getKey()) && !arcs.containsKey(e.getKey())) {
                 arcs.put(e.getKey(), Arc.DETECTIVE);
@@ -320,17 +323,17 @@ public final class Enquete {
         if (!vivants.contains(id)) {
             return null;
         }
-        UUID tombe = mourir(id);
-        if (meurtrier(id) && meurtriersVivants() == 0 && raison == Raison.AUCUNE && innocentsVivants() > 0) {
-            raison = Raison.MEURTRIER_PARTI;
-        }
-        return tombe;
+        // la fin (et sa raison) est décidée par juger : avec deux meurtriers, si l'un a été abattu par un héros et que
+        // l'autre part, ce n'est pas « les meurtriers ont quitté la partie », c'est le héros qu'on annonce
+        return mourir(id);
     }
 
     private @Nullable UUID mourir(UUID id) {
         vivants.remove(id);
         Arc a = arcs.remove(id);
-        if (a == Arc.DETECTIVE) {
+        if (a == Arc.DETECTIVE || (!armee && roles.get(id) == Role.DETECTIVE && !solo)) {
+            // l'arc du détective tombe là où il est mort ; s'il meurt (ou part) avant d'avoir reçu son arc, l'arc tombe
+            // quand même : sans lui, la partie n'aurait plus d'arc du détective
             arcAuSol = true;
             return id;
         }

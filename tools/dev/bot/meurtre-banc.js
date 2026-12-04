@@ -17,6 +17,15 @@
 //      (/qg regarder) ; un entraînement seul (l'arc, l'or) ; le chat des morts n'arrive pas aux vivants
 //   M7 le maximum (15 joueurs) avec l'option « deux meurtriers » : deux meurtriers qui se connaissent et ne peuvent pas
 //      se tuer, quinze départs distincts, les meurtriers gagnent ensemble
+//   M8 (contre-vérification) le détective part AVANT les armes : son arc tombe quand même et un innocent le ramasse ;
+//      un mort qui tape /g ou /msg n'atteint pas les vivants (refus « Meurtre au QG ») ; un vivant n'écrit pas à un
+//      mort ; après la fin, les morts retrouvent la parole
+//   M9 (contre-vérification) deux meurtriers : l'épée lancée traverse le complice ; l'un est abattu par le détective,
+//      l'autre part en survie : le héros est annoncé (plus « les meurtriers ont quitté la partie ») ; survie identique
+//   M10 (contre-vérification) deux parties en même temps, /survie pendant le compte à rebours, leqg reload en pleine
+//      partie, le chat des morts d'une partie n'arrive pas à l'autre, /survie pendant les résultats ; survie identique
+//   M11 (contre-vérification) partie arrêtée par l'admin avant les armes : pendant l'écran de fin, plus d'armes ni
+//      d'or (avant : la partie continuait de tourner pendant l'écran de fin)
 // Usage : node meurtre-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <M1 M2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -669,6 +678,245 @@ S.M7 = async () => {
     fs.writeFileSync(cfg, orig);
     rcon('leqg reload');
   }
+};
+
+/** Les rôles d'une partie à deux meurtriers (ou plus) : { M: [bots], D: [bots], I: [bots] }. */
+function parRole (bots, r) {
+  const out = { M: [], D: [], I: [] };
+  for (const b of bots) if (r.tous[b.username]) out[r.tous[b.username]].push(b);
+  return out;
+}
+
+S.M8 = async () => {
+  const names = ['Sc1', 'Sc2', 'Sc3', 'Sc4'];
+  const { bots, avant } = await preparer(names, ['Sc1', 'Sc2']);
+  for (const x of bots) await depart(x);
+  const since = marques(bots);
+  const log0 = logText().length;
+  const arena = await lancer(bots, 'manoir', 81);
+  const r = await roles(bots, since);
+  check(r.meurtrier && r.detective && r.innocents.length === 2, 'M8 rôles distribués', JSON.stringify(r.tous));
+  if (!r.meurtrier || !r.detective || r.innocents.length !== 2) return;
+  const M = r.meurtrier.username; const D = r.detective.username; const [I1, I2] = r.innocents.map((b) => b.username);
+  // le détective part pendant les 10 secondes sans armes : son arc tombe quand même (avant : plus jamais d'arc)
+  check(!hasItem(D, 'minecraft:bow'), 'M8 le détective n\'a pas encore son arc');
+  const t0 = marques(bots);
+  await quit(r.detective);
+  check(await waitFor(() => existe(arena, 'type=minecraft:item_display'), 4000, 200), 'M8 départ du détective avant les armes : l\'arc tombe au sol');
+  check(await waitFor(() => /arc est tombé/.test(r.innocents[0].titres.join(' ')), 3000, 100), 'M8 « L\'arc est tombé ! » annoncé', r.innocents[0].titres.slice(-3).join(' | '));
+  check(await waitFor(() => hasItem(M, 'minecraft:iron_sword'), 16000, 200), 'M8 le meurtrier reçoit son épée');
+  const arc = rcon(`execute in ${arena} positioned 0 64 0 run data get entity @e[type=minecraft:item_display,sort=nearest,limit=1,distance=..200] Pos`).match(/\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
+  if (arc) {
+    rcon(`execute in ${arena} run tp ${I1} ${arc[1]} ${Number(arc[2]) - 0.9} ${arc[3]}`);
+    check(await waitFor(() => hasItem(I1, 'minecraft:bow') && hasItem(I1, 'minecraft:arrow'), 3000, 100), 'M8 un innocent ramasse l\'arc et sa flèche');
+  } else check(false, 'M8 arc au sol introuvable');
+  // le meurtrier tue l'autre innocent
+  const p = preparerPiste(arena, 'manoir');
+  placer(arena, M, p.x, p.y, p.z, -90);
+  placer(arena, I2, p.x + 1, p.y, p.z, 90);
+  placer(arena, I1, p.x - 6, p.y, p.z + 2, -90);
+  await sleep(1500);
+  await frapper(r.meurtrier, I2);
+  check(await waitFor(() => mode(I2) === 3, 3000, 100), 'M8 le meurtrier tue un innocent');
+  await sleep(800);
+  // le mort essaie /g, /msg ; un vivant essaie d'écrire au mort
+  const tc = marques(bots);
+  r.innocents[1].chat('/g fantome-global');
+  await sleep(1200);
+  check(!said(r.meurtrier, /fantome-global/, tc[M]) && !said(r.innocents[0], /fantome-global/, tc[I1]), 'M8 /g d\'un mort n\'arrive pas aux vivants (avant : à tout le serveur)',
+    `${r.meurtrier.inbox.slice(tc[M]).join(' | ')} // ${r.innocents[0].inbox.slice(tc[I1]).join(' | ')}`);
+  check(said(r.innocents[1], /\[Morts\].*fantome-global/, tc[I2]), 'M8 /g d\'un mort va au salon des morts', r.innocents[1].inbox.slice(tc[I2]).join(' | '));
+  r.innocents[1].chat(`/msg ${I1} secret-du-mort`);
+  await sleep(1200);
+  check(!said(r.innocents[0], /secret-du-mort/, tc[I1]), 'M8 /msg d\'un mort à un vivant : refusé');
+  check(said(r.innocents[1], /Pas de \/msg pendant une partie de Meurtre au QG/, tc[I2]), 'M8 le refus parle du Meurtre au QG (avant : « Loup-Garou »)', r.innocents[1].inbox.slice(tc[I2]).join(' | '));
+  r.innocents[0].chat(`/msg ${I2} tu-es-la`);
+  await sleep(1200);
+  check(!said(r.innocents[1], /tu-es-la/, tc[I2]), 'M8 /msg d\'un vivant à un mort : refusé');
+  check(said(r.innocents[0], /Pas de \/msg pendant une partie de Meurtre au QG/, tc[I1]), 'M8 le vivant est prévenu', r.innocents[0].inbox.slice(tc[I1]).join(' | '));
+  // l'innocent à l'arc abat le meurtrier ; après la fin, le mort parle à tout le monde
+  placer(arena, I1, p.x - 6, p.y, p.z, -90);
+  placer(arena, M, p.x + 2, p.y, p.z, 90);
+  rcon(`execute in ${arena} run tp ${I2} ${p.x + 0.5} ${p.y + 1} ${p.z + 3.5}`);
+  await sleep(1500);
+  const tf = marques(bots);
+  await tirer(r.innocents[0], M);
+  check(await saidSoon(r.innocents[0], /Les innocents gagnent !/, tf[I1], 6000), 'M8 l\'innocent à l\'arc abat le meurtrier', r.innocents[0].inbox.slice(tf[I1]).join(' | '));
+  await sleep(600);
+  r.innocents[1].chat('parole-retrouvee');
+  check(await saidSoon(r.innocents[0], /parole-retrouvee/, tf[I1], 3000), 'M8 après la fin, les morts retrouvent la parole (chat de proximité)', r.innocents[0].inbox.slice(tf[I1]).join(' | '));
+  const txt = r.innocents[0].inbox.slice(tf[I1]).join('\n');
+  check(new RegExp(`${I1} est le héros`).test(txt), 'M8 l\'innocent à l\'arc est le héros', txt);
+  await waitFor(() => [M, I1, I2].every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
+  const log = logText().slice(log0);
+  check(!/Meurtre au QG : erreur|Exception|\tat fr\.leqg/.test(log), 'M8 aucune erreur dans le journal', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+  for (const b of [r.meurtrier, ...r.innocents]) await retour(b);
+  const dn = await join(D);
+  await sleep(1500);
+  check(dim(D) === 'minecraft:overworld', 'M8 le détective parti retrouve sa survie à la connexion');
+  for (const n of names) comparerSurvie(n, avant[n], 'M8', 6000, 6000);
+  for (const x of [dn, r.meurtrier, ...r.innocents]) await quit(x);
+  check(pending().length === 0, 'M8 coffres rendus');
+};
+
+S.M9 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  const part = orig.slice(orig.indexOf('\n  meurtre:'));
+  fs.writeFileSync(cfg, orig.replace(part, part.replace(/deux-meurtriers: false/, 'deux-meurtriers: true').replace(/deux-meurtriers-des: 12/, 'deux-meurtriers-des: 4')));
+  rcon('leqg reload');
+  try {
+    const names = ['Dx1', 'Dx2', 'Dx3', 'Dx4'];
+    const { bots, avant } = await preparer(names, ['Dx3']);
+    for (const x of bots) await depart(x);
+    const since = marques(bots);
+    const arena = await lancer(bots, 'train', 91);
+    const r = await roles(bots, since);
+    const g = parRole(bots, r);
+    check(g.M.length === 2 && g.D.length === 1 && g.I.length === 1, 'M9 à quatre avec « deux-meurtriers-des: 4 » : deux meurtriers', JSON.stringify(r.tous));
+    if (g.M.length !== 2 || g.D.length !== 1 || g.I.length !== 1) return;
+    const [M1, M2] = g.M; const D = g.D[0]; const I = g.I[0];
+    await waitFor(() => hasItem(M2.username, 'minecraft:iron_sword') && hasItem(D.username, 'minecraft:bow'), 16000, 200);
+    const p = preparerPiste(arena, 'train');
+    // l'épée lancée par M2 traverse son complice M1 et touche l'innocent derrière lui
+    placer(arena, M2.username, p.x - 4, p.y, p.z, -90);
+    placer(arena, M1.username, p.x - 1, p.y, p.z, -90);
+    placer(arena, I.username, p.x + 3, p.y, p.z, 90);
+    placer(arena, D.username, p.x - 4, p.y, p.z + 4, -90);
+    await sleep(1500);
+    await lancerEpee(M2, I.username);
+    check(await waitFor(() => mode(I.username) === 3, 3000, 100), 'M9 l\'épée lancée traverse le complice et tue l\'innocent derrière');
+    check(mode(M1.username) === 2, 'M9 le complice n\'a rien');
+    // le détective abat M1 ; puis M2 rentre en survie
+    placer(arena, D.username, p.x - 6, p.y, p.z + 3, -90);
+    placer(arena, M1.username, p.x + 2, p.y, p.z + 3, 90);
+    placer(arena, M2.username, p.x + 5, p.y, p.z - 4, 90);
+    await sleep(1500);
+    const tf = marques(bots);
+    await tirer(D, M1.username);
+    check(await waitFor(() => mode(M1.username) === 3, 4000, 100), 'M9 le détective abat un des meurtriers');
+    check(mode(D.username) === 2 && !said(D, /gagnent/, tf[D.username]), 'M9 la partie continue (il reste un meurtrier)');
+    await retour(M2);
+    check(await saidSoon(D, /Les innocents gagnent !/, tf[D.username], 5000), 'M9 le dernier meurtrier part : les innocents gagnent', D.inbox.slice(tf[D.username]).join(' | '));
+    const txt = D.inbox.slice(tf[D.username]).join('\n');
+    check(new RegExp(`${D.username} est le héros : les meurtriers sont hors d'état de nuire\\.`).test(txt),
+      'M9 explication : le héros (avant : « Les meurtriers ont quitté la partie »)', txt);
+    check(await waitFor(() => new RegExp(`Héros.*${D.username}`).test(D.titres.join(' | ')), 3000, 100), 'M9 titre de fin : « Héros : … »', D.titres.slice(-3).join(' | '));
+    check(new RegExp(`${M2.username} a quitté la partie\\.`).test(txt), 'M9 dénouement : le meurtrier parti', txt);
+    await waitFor(() => [M1, D, I].every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+    for (const b of [M1, D, I]) await retour(b);
+    for (const n of names) comparerSurvie(n, avant[n], 'M9', 6000, 6000);
+    for (const x of bots) await quit(x);
+    check(pending().length === 0, 'M9 coffres rendus');
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
+};
+
+S.M10 = async () => {
+  const A = ['Pa1', 'Pa2', 'Pa3']; const B = ['Pb1', 'Pb2', 'Pb3', 'Pb4'];
+  const { bots, avant } = await preparer([...A, ...B], ['Pa1', 'Pb4']);
+  const ba = bots.slice(0, 3); const bb = bots.slice(3);
+  for (const x of bots) await depart(x);
+  const log0 = logText().length;
+  const sa = marques(ba);
+  const arenaA = await lancer(ba, 'base', 101);
+  // la deuxième partie : Pb4 rentre en survie pendant le compte à rebours
+  for (const b of bb) b.chat('/qg rejoindre meurtre');
+  await sleep(1200);
+  const sb = marques(bb);
+  rcon('leqg minijeux lancer meurtre 102 manoir');
+  await waitFor(() => /^leqg:partie_meurtre_/.test(dim('Pb4') || ''), 30000, 300);
+  const arenaB = dim('Pb1');
+  check(arenaA && arenaB && arenaA !== arenaB && /^leqg:partie_meurtre_/.test(arenaB), 'M10 deux parties du Meurtre au QG en même temps', `${arenaA} ${arenaB}`);
+  await retour(bb[3]);
+  check(dim('Pb4') === 'minecraft:overworld', 'M10 /survie pendant le compte à rebours');
+  comparerSurvie('Pb4', avant.Pb4, 'M10', 6000, 6000);
+  const rb = await roles(bb.slice(0, 3), sb);
+  check(Object.keys(rb.tous).length === 3 && rb.meurtrier && rb.detective, 'M10 la 2e partie démarre à trois', JSON.stringify(rb.tous));
+  check(!said(bb[3], /Tu es (le meurtrier|le détective|innocent)\./, sb.Pb4), 'M10 celui qui est parti n\'a pas de rôle');
+  const ra = await roles(ba, sa);
+  check(ra.meurtrier && ra.detective && ra.innocents.length === 1, 'M10 la 1re partie a ses rôles', JSON.stringify(ra.tous));
+  if (!ra.meurtrier || !rb.meurtrier || !ra.innocents.length) return;
+  // leqg reload en pleine partie : rien ne casse
+  rcon('leqg reload');
+  await sleep(1500);
+  check([...A, ...B.slice(0, 3)].every((n) => /^leqg:partie_meurtre_/.test(dim(n) || '')), 'M10 leqg reload : les deux parties continuent');
+  await waitFor(() => hasItem(ra.meurtrier.username, 'minecraft:iron_sword'), 16000, 200);
+  // dans A, le meurtrier tue l'innocent ; le mort écrit : ni les vivants de A, ni la partie B ne le lisent
+  const p = preparerPiste(arenaA, 'base');
+  placer(arenaA, ra.meurtrier.username, p.x, p.y, p.z, -90);
+  placer(arenaA, ra.innocents[0].username, p.x + 1, p.y, p.z, 90);
+  await sleep(1500);
+  await frapper(ra.meurtrier, ra.innocents[0].username);
+  check(await waitFor(() => mode(ra.innocents[0].username) === 3, 3000, 100), 'M10 un meurtre dans la 1re partie');
+  check(bb.slice(0, 3).every((b) => mode(b.username) === 2), 'M10 la 2e partie n\'est pas touchée');
+  const tc = marques(bots);
+  ra.innocents[0].chat('mort-de-la-partie-A');
+  await sleep(1200);
+  check(said(ra.innocents[0], /\[Morts\].*mort-de-la-partie-A/, tc[ra.innocents[0].username]), 'M10 le mort lit son message');
+  check(![ra.meurtrier, ra.detective, ...bb].some((b) => said(b, /mort-de-la-partie-A/, tc[b.username])), 'M10 ni les vivants de A ni la partie B ne lisent le chat des morts de A');
+  // A : le détective abat le meurtrier ; un joueur rentre en survie pendant les résultats
+  placer(arenaA, ra.detective.username, p.x - 6, p.y, p.z, -90);
+  placer(arenaA, ra.meurtrier.username, p.x + 2, p.y, p.z, 90);
+  await sleep(1500);
+  const tf = marques(ba);
+  await tirer(ra.detective, ra.meurtrier.username);
+  check(await saidSoon(ra.detective, /Les innocents gagnent !/, tf[ra.detective.username], 6000), 'M10 fin de la 1re partie');
+  await retour(ra.detective);
+  check(dim(ra.detective.username) === 'minecraft:overworld', 'M10 /survie pendant les résultats');
+  check(bb.slice(0, 3).every((b) => /^leqg:partie_meurtre_/.test(dim(b.username) || '') && mode(b.username) === 2), 'M10 la 2e partie continue après la fin de la 1re');
+  // B : on l'arrête (admin)
+  rcon(`leqg minijeux arreter ${arenaB.replace('leqg:partie_', '')}`);
+  await waitFor(() => bb.slice(0, 3).every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+  if (!bb.slice(0, 3).every((b) => dim(b.username) === 'leqg:minijeux')) {
+    rcon('leqg minijeux arreter tout');
+    await waitFor(() => bb.slice(0, 3).every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+  }
+  await waitFor(() => [ra.meurtrier, ...ra.innocents].every((b) => dim(b.username) === 'leqg:minijeux'), 30000, 500);
+  const log = logText().slice(log0);
+  check(!/Meurtre au QG : erreur|Exception|\tat fr\.leqg/.test(log), 'M10 aucune erreur dans le journal', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+  for (const b of bots) if (dim(b.username) !== 'minecraft:overworld') await retour(b);
+  for (const n of [...A, ...B.slice(0, 3)]) comparerSurvie(n, avant[n], 'M10', 6000, 6000);
+  for (const x of bots) await quit(x);
+  await waitFor(() => arenaDirs().length === 0, 20000, 500);
+  check(arenaDirs().length === 0, 'M10 arènes supprimées', arenaDirs().join(', '));
+  check(pending().length === 0, 'M10 coffres rendus');
+};
+
+S.M11 = async () => {
+  const names = ['Ar1', 'Ar2', 'Ar3'];
+  const { bots, avant } = await preparer(names);
+  for (const x of bots) await depart(x);
+  const since = marques(bots);
+  const arena = await lancer(bots, 'base', 111);
+  const r = await roles(bots, since);
+  check(r.meurtrier && r.detective, 'M11 rôles distribués', JSON.stringify(r.tous));
+  if (!r.meurtrier) return;
+  const M = r.meurtrier.username;
+  await sleep(2500);
+  const t0 = marques(bots);
+  rcon(`leqg minijeux arreter ${arena.replace('leqg:partie_', '')}`);
+  check(await saidSoon(r.meurtrier, /partie arrêtée/, t0[M], 3000), 'M11 « partie arrêtée »', r.meurtrier.inbox.slice(t0[M]).join(' | '));
+  const nOr = () => { const m = rcon(`execute in ${arena} positioned 0 64 0 if entity @e[type=minecraft:item,distance=..200]`).match(/count: (\d+)/i); return m ? Number(m[1]) : 0; };
+  const n0 = nOr();
+  // les armes seraient arrivées 10 s après le départ, en plein écran de fin (8 s)
+  let epee = false; let nMax = n0;
+  await waitFor(() => {
+    if (dim(M) !== arena) return true;
+    if (hasItem(M, 'minecraft:iron_sword')) epee = true;
+    nMax = Math.max(nMax, nOr());
+    return false;
+  }, 12000, 250);
+  check(!epee, 'M11 pas d\'épée distribuée pendant l\'écran de fin');
+  check(nMax <= n0, 'M11 plus d\'or posé pendant l\'écran de fin', `${n0} → ${nMax}`);
+  check(!said(r.meurtrier, /Ton épée est prête|Le meurtrier était/, t0[M]), 'M11 ni « Ton épée est prête » ni dénouement', r.meurtrier.inbox.slice(t0[M]).join(' | '));
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
+  for (const b of bots) await retour(b);
+  for (const n of names) comparerSurvie(n, avant[n], 'M11', 6000, 6000);
+  for (const x of bots) await quit(x);
+  check(pending().length === 0, 'M11 coffres rendus');
 };
 
 (async () => {
