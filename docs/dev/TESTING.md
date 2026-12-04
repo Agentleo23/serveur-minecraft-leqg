@@ -2640,7 +2640,11 @@ chutes de 6 blocs au plus), la salle d'attente fermée ; **chaque déguisement a
 lumières) ; caractère propre à chaque carte ; dessin rapide), `ImagesCartesTest` (plans en images avec
 `-Dcachecache.images=<dossier>`), `MondesEtReglagesTest` (`jeux.cachecache` livré = valeurs du code ; abîmé : bornes,
 carte inconnue), `ConfigUpdatesTest` (`minijeux.yml` 2.9.0 jamais modifié → remplacé ; empreinte 2.9.0 dans
-`PublishedConfigs`). Total JUnit : **930**.
+`PublishedConfigs`), `RetouchesCacheCacheTest` (10 tests, retouches du directeur artistique : aucune cachette
+dans le noir (simulation de la lumière `Eclairage`, ≥ 7 sur chaque case abritée atteignable, graines 7 et 2026) ; la
+lumière se calcule comme dans Minecraft ; les pancartes se lisent sans balise (largeur en pixels ≤ 90) ; départs
+dégagés ; chaque déguisement dit où se cacher ; zones par étage ; menu centré ; égalités toutes citées ; frôlements
+comptés pendant la chasse seulement ; déguisements nommés sans article). Total JUnit : **942**.
 
 **Sur un vrai serveur** : `tools/dev/bot/cachecache-banc.js <port> <rcon> <dossier> <jar> tout` (serveur `--prod` avec
 `MiniJeuxTest.jar` dans `plugins/`, `LEQG_TEST_CACHE` défini pour le redémarrage de C4). Les bots frappent comme un
@@ -2659,6 +2663,23 @@ sur la case libre la plus proche d'un objet pareil à son déguisement (captures
 | C6 (1 bot) | « Il manque encore 3 joueurs. » ; visite lancée par l'admin : « Visite de la carte », pas de corne ; clic droit sur le bloc en main : le menu, nouveau déguisement ; un vrai bloc ; « Visite terminée : … en vrai bloc. » ; salon sans rien du jeu ; pas de revanche ; aucune stat |
 | C7 (15 bots, Village) | deux chercheurs et treize cacheurs, départs distincts, la plupart se figent, la chasse commence ; arrêt par l'admin : tous au salon, plus personne d'invisible ; aucune erreur ; arène supprimée, coffres rendus |
 
+**Retouches du directeur artistique (2.10.0, avant publication)** : textes (pancartes qui affichaient « <bold> »,
+déguisements sans article, majuscule après « ! », « Partie arrêtée avant la chasse : rien n'est compté. », ex æquo
+tous cités, « Jusqu'au bout », meilleur déguisement avec son temps, « Sang-froid » pour les frôlements), le cacheur
+touché le voit (titre « Touché ! », coups restants, son), la provocation aussi (sous-titre, notes), menu centré avec le
+nombre d'exemplaires et les bonnes cachettes, ouvert à l'arrivée même en visite, départs dégagés ; cartes : Manoir
+éclairé (lanternes accrochées là où la simulation trouve du noir), chambres et grenier meublés, tourelles, balcon,
+lierre, fenêtres allumées ; Village : ruelles, intérieurs, grange, moulin pointu aux ailes en croix, maisons et auberge
+(volets, jardinières, enseigne lisible des deux côtés : `Ornements` écrit les deux faces d'une pancarte suspendue) ;
+Entrepôt : façade « ENTREPÔT DU QG », quais à rideaux de fer, toit, château d'eau, palettes, conteneurs nervurés dont
+un ouvert ; salle d'attente propre à chaque carte (cave, bureau, grange). Banc mis à jour (C1 : sous-titre du cacheur
+touché ; C2 : « Jamais trouvé ! Tu as tenu… », sous-titre de provocation ; C5 : partie arrêtée avant la chasse ; C6 :
+menu ouvert à l'arrivée). Résultats : JUnit 942/942 ; `cachecache-banc.js` C1 C2 136/136 (C1 99, C2 37), C3-C7
+168/168 (C3 43, C4 25, C5 68, C6 22, C7 10). Le banc C1 a échoué une fois quand le vrai client tournait en même temps
+sur la machine (charge) : relancé seul, tout passe. Au vrai client, captures avant (directeur artistique) et après
+pour les trois cartes, plus une partie en cacheur à l'Entrepôt (menu centré, « Touché ! Encore 3 coups »,
+« Provocation ! +3 points ») et une en chercheur au Manoir (récapitulatif sans article, avec le temps du meilleur déguisement).
+
 Pièges du banc : la réponse de `data get entity … active_effects` est abrégée (`...`) dès qu'elle est longue : le banc
 demande `execute if data entity … active_effects[{id:"minecraft:blindness"}]` ; en 26.x, l'armure n'est plus dans
 `Inventory` (cases 100-103) mais dans `equipment` (`equipment.chest.id`) ; les effets de survie s'écoulent pendant
@@ -2668,7 +2689,7 @@ qu'un joueur est en survie entre deux parties : l'état « avant » est repris a
 
 | Banc | Résultat |
 |---|---|
-| JUnit (`mvn -o package`) | 930 tests, 0 échec |
+| JUnit (`mvn -o package`) | 930 tests, 0 échec (942 après les retouches du directeur artistique) |
 | `cachecache-banc.js` C1-C4 | C1 97, C2 35, C3 42, C4 24 : 198 réussis, aucun échec |
 | `cachecache-banc.js` C5 C6 C7 | 96/96 (C5 65, C6 20, C7 10) |
 | B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |

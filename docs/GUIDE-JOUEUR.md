@@ -556,8 +556,9 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   essayer les déguisements.
 - **Cacheur** : tu es **invisible**, sans pseudo au-dessus de la tête, et un bloc te suit partout : ton
   **déguisement**. Un menu s'ouvre à l'arrivée pour le choisir parmi les objets de la carte (il dit combien il y en a
-  dans le décor : plus il y en a, mieux on se fond) ; pendant les 40 secondes, **clic droit sur le bloc dans ta
-  main** (case 9) pour en changer. Ensuite, on ne change plus.
+  dans le décor, plus il y en a, mieux on se fond, et les bonnes cachettes de chacun) ; pendant les 40 secondes,
+  **clic droit sur le bloc dans ta main** (case 9) pour en changer. Ensuite, on ne change plus. Touché, tu le vois
+  tout de suite (« Touché ! », le nombre de coups qui restent, un son) ; une provocation s'affiche aussi à l'écran.
 - **Devenir un vrai bloc** : mets-toi à côté d'objets pareils et **ne bouge plus pendant 4 secondes** (la barre
   d'expérience se remplit). Tu deviens **un vrai bloc, bien aligné** sur la grille, comme ceux du décor (« ■ Tu es
   un vrai bloc »). Au moindre pas, tu redeviens un bloc qui bouge (« Tu bouges… »). Ta **vie** montre les coups
@@ -572,9 +573,11 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   cacheurs font du bruit »).
 - **Gagner** : s'il reste **au moins un cacheur jamais trouvé** à la fin du temps, **les cacheurs gagnent** ; si tout
   le monde est trouvé avant, **les chercheurs gagnent**. À la fin, tout le monde se montre et le récapitulatif dit le
-  **meilleur chercheur**, la **plus longue cachette**, le **meilleur déguisement** et qui a trouvé qui, puis ton
-  bilan et tes points (le temps tenu caché, les provocations, les cacheurs trouvés) ; retour au salon et une
-  **revanche** proposée (**[Rejouer au Cache-cache déguisé]**).
+  **meilleur chercheur**, la **plus longue cachette** (« Jusqu'au bout » pour ceux qui ont tenu toute la chasse), le
+  **meilleur déguisement** avec son temps en vrai bloc, le **Sang-froid** (celui qu'un chercheur a frôlé le plus
+  souvent sans le trouver) et qui a trouvé qui ; en cas d'égalité, tous les ex æquo sont cités. Puis ton bilan et tes
+  points (le temps tenu caché, les provocations, les cacheurs trouvés) ; retour au salon et une **revanche** proposée
+  (**[Rejouer au Cache-cache déguisé]**). Si l'admin arrête la partie avant la chasse, rien n'est compté.
 - **Pas de vraie mort** : personne ne perd de vie pour de bon ; une chute te ramène où tu étais.
 - **Le tableau à droite** : ton rôle, ton déguisement, si tu es un vrai bloc, le nombre de cacheurs et de chercheurs,
   le temps qui reste.

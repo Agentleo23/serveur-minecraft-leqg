@@ -211,6 +211,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (soir, plus tard) — **Retouches du directeur artistique du Cache-cache 2.10.0** (même branche
+  `leqg39/cachecache`, rien de publié ni poussé) : toutes appliquées (textes, ex æquo, « Sang-froid », titre du cacheur
+  touché, provocation visible, menu centré avec bonnes cachettes, visite avec menu, départs dégagés ; Manoir éclairé
+  et meublé (simulation de lumière `Eclairage` + test « aucune cachette dans le noir »), Village (ruelles, grange, moulin,
+  maisons, auberge), Entrepôt (façade, quais, conteneurs), salles d'attente propres à chaque carte). Bancs : JUnit 942,
+  `cachecache-banc.js` C1-C2 136/136 et C3-C7 168/168 ; vrai client avant/après vu. **Reste** : sceptique, publier.
 - **04/12/2026** (soir) — **2.10.0 (plugin, branche locale `leqg39/cachecache`, /home/user/wt-cachecache, rien de
   publié ni poussé)** : le **Cache-cache déguisé** aux mini-jeux (jeu `cachecache`, `fr.leqg.minijeux.jeux.cachecache`) :
   4 à 15 joueurs (seul = visite de la carte), 1 chercheur (2 à partir de 9), menu des déguisements, 40 s pour se cacher
