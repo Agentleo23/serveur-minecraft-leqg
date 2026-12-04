@@ -211,6 +211,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (nuit, encore plus tard) — **2.9.0 publiée** (pack `f3a56ecf…`) : Block Party (Boîte de nuit, Fête foraine,
+  Plage ; 15 motifs, airs aux blocs musicaux, 5 bonus, 25 manches), retouches du directeur artistique, sceptique (triche
+  « flotter », chutes annoncées, barre de fin en survie, disques qui suivent le joueur). Bancs : JUnit 905, P1-P9 257/257,
+  B1-B12 137/137, LG1 55/55, maj 2.8.0 → 2.9.0 41/41. Suite : **Cache-cache déguisé (2.10.0)**, `leqg39/cachecache`,
+  `/home/user/wt-cachecache`. Penser à vider les vieux serveurs de test du scratchpad (disque plein une fois).
 - **04/12/2026** (après-midi) — **Contre-vérification sceptique du Block Party 2.9.0** (même branche
   `leqg38/blockparty`, rien de publié ni poussé). Réparé : un client qui flotte au-dessus du trou (ou un serveur qui
   rame) n'était jamais éliminé → sans appui au ras du sol 10 ticks, ou encore dans le trou au retour du sol, il est
