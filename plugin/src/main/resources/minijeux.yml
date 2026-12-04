@@ -433,6 +433,414 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  dessine:
+    # false : le Dessine et devine n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut dessiner seul, pour
+    # s'entraîner) et joueurs au plus (de 2 à 12 : 12 places sur les gradins).
+    joueurs-min: 3
+    joueurs-max: 12
+    # Combien de fois chacun dessine (de 1 à 5) ; 0 : automatique (2 fois
+    # jusqu'à 5 joueurs, 1 fois au-delà).
+    tours: 0
+    # Temps pour dessiner un mot (de 30 à 240 secondes).
+    dessin-secondes: 80
+    # Temps pour choisir son mot parmi les trois (de 5 à 60 secondes) ;
+    # ensuite, le mot moyen est pris.
+    choix-secondes: 15
+    # Des lettres du mot se dévoilent à partir de la moitié du temps.
+    indices: true
+    # Pendant un dessin, ceux qui cherchent encore s'entendent au micro
+    # (false : chacun cherche seul, sans entendre les autres). Le dessinateur
+    # et ceux qui ont trouvé les entendent toujours, sans être entendus.
+    vocal-des-devineurs: true
+    # La salle : auto (au hasard, ou d'après le vote), atelier, cinema ou
+    # classe.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la salle dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+    # Les mots à dessiner, en trois listes (au moins 6 mots chacune, 28
+    # caractères au plus). Un mot difficile rapporte plus de points. On peut
+    # en ajouter, en retirer : les accents, les majuscules et les pluriels
+    # ne comptent pas pour deviner.
+    mots:
+      facile:
+        - chat
+        - chien
+        - maison
+        - soleil
+        - lune
+        - étoile
+        - arbre
+        - fleur
+        - voiture
+        - vélo
+        - bateau
+        - avion
+        - train
+        - pomme
+        - banane
+        - poisson
+        - oiseau
+        - cœur
+        - gâteau
+        - pizza
+        - glace
+        - nuage
+        - pluie
+        - "arc-en-ciel"
+        - montagne
+        - plage
+        - livre
+        - crayon
+        - chapeau
+        - lunettes
+        - chaussure
+        - clé
+        - porte
+        - fenêtre
+        - lit
+        - chaise
+        - table
+        - téléphone
+        - ballon
+        - épée
+        - pioche
+        - hache
+        - pelle
+        - diamant
+        - creeper
+        - zombie
+        - cochon
+        - vache
+        - mouton
+        - poule
+        - cheval
+        - lapin
+        - serpent
+        - araignée
+        - escargot
+        - papillon
+        - abeille
+        - tortue
+        - canard
+        - souris
+        - éléphant
+        - girafe
+        - lion
+        - singe
+        - ours
+        - panda
+        - pingouin
+        - requin
+        - baleine
+        - crabe
+        - pieuvre
+        - citrouille
+        - champignon
+        - cactus
+        - carotte
+        - fraise
+        - cerise
+        - raisin
+        - citron
+        - œuf
+        - fromage
+        - pain
+        - croissant
+        - frites
+        - hamburger
+        - bonbon
+        - sucette
+        - cadeau
+        - bougie
+        - horloge
+        - lampe
+        - parapluie
+        - sapin
+        - bonhomme de neige
+        - fantôme
+        - robot
+        - fusée
+        - couronne
+        - château
+        - tente
+        - feu
+        - volcan
+        - île
+        - pont
+        - coffre
+        - torche
+        - seau
+        - flèche
+        - arc
+        - bouclier
+        - potion
+        - guitare
+        - piano
+        - tambour
+        - micro
+        - radio
+        - cloche
+        - ancre
+        - drapeau
+        - cookie
+        - pastèque
+        - escalier
+        - dent
+        - main
+        - pied
+        - œil
+        - nez
+        - oreille
+        - bouche
+        - chaussette
+        - pantalon
+        - robe
+        - écharpe
+        - gant
+        - parasol
+        - lettre
+        - enveloppe
+        - trophée
+        - médaille
+        - sac
+        - bol
+        - verre
+        - bouteille
+        - dinosaure
+      moyen:
+        - "talkie-walkie"
+        - casque audio
+        - manette
+        - ordinateur
+        - clavier
+        - télévision
+        - appareil photo
+        - montgolfière
+        - "sous-marin"
+        - hélicoptère
+        - camion de pompiers
+        - ambulance
+        - tracteur
+        - moto
+        - skateboard
+        - trottinette
+        - parachute
+        - phare
+        - moulin à vent
+        - pyramide
+        - tour Eiffel
+        - igloo
+        - cabane
+        - fontaine
+        - puits
+        - épouvantail
+        - sorcière
+        - pirate
+        - chevalier
+        - princesse
+        - dragon
+        - licorne
+        - sirène
+        - vampire
+        - momie
+        - astronaute
+        - cuisinier
+        - pompier
+        - policier
+        - docteur
+        - boulanger
+        - jardinier
+        - peintre
+        - plongeur
+        - footballeur
+        - magicien
+        - clown
+        - facteur
+        - enderman
+        - squelette
+        - villageois
+        - golem de fer
+        - slime
+        - ghast
+        - blaze
+        - wither
+        - axolotl
+        - renard
+        - loup
+        - perroquet
+        - dauphin
+        - "chauve-souris"
+        - hibou
+        - flamant rose
+        - kangourou
+        - crocodile
+        - hérisson
+        - écureuil
+        - coccinelle
+        - méduse
+        - homard
+        - établi
+        - four
+        - enclume
+        - chaudron
+        - boussole
+        - carte au trésor
+        - canne à pêche
+        - trident
+        - portail du Nether
+        - lanterne
+        - bibliothèque
+        - ascenseur
+        - toboggan
+        - balançoire
+        - grande roue
+        - chapiteau
+        - aquarium
+        - piscine
+        - baignoire
+        - douche
+        - brosse à dents
+        - peigne
+        - ciseaux
+        - marteau
+        - tournevis
+        - scie
+        - échelle
+        - brouette
+        - arrosoir
+        - aspirateur
+        - réfrigérateur
+        - "micro-ondes"
+        - "grille-pain"
+        - casserole
+        - fourchette
+        - cuillère
+        - tasse
+        - théière
+        - biberon
+        - poussette
+        - sac à dos
+        - valise
+        - cartable
+        - calculatrice
+        - globe
+        - télescope
+        - microscope
+        - aimant
+        - ampoule
+        - prise électrique
+        - feu de camp
+        - barbecue
+        - "pique-nique"
+        - "cerf-volant"
+        - château de sable
+        - bouée
+        - palmier
+        - coquillage
+        - étoile de mer
+        - cascade
+        - désert
+        - grotte
+        - forêt
+        - fusil à eau
+        - pharaon
+        - sushi
+        - donut
+        - "hot-dog"
+        - spaghettis
+        - crêpe
+        - popcorn
+        - sandwich
+        - cupcake
+      difficile:
+        - danser
+        - nager
+        - dormir
+        - courir
+        - sauter
+        - pleurer
+        - rire
+        - éternuer
+        - ronfler
+        - chanter
+        - cuisiner
+        - bronzer
+        - skier
+        - pêcher
+        - jongler
+        - applaudir
+        - bâiller
+        - anniversaire
+        - mariage
+        - embouteillage
+        - tempête
+        - éclipse
+        - tremblement de terre
+        - Halloween
+        - Noël
+        - vacances
+        - rentrée
+        - cauchemar
+        - gravité
+        - écho
+        - "dragon de l'Ender"
+        - élytres
+        - balise
+        - "table d'enchantement"
+        - redstone
+        - piston
+        - wagonnet
+        - rails
+        - obsidienne
+        - lave
+        - "totem d'immortalité"
+        - "pomme d'or"
+        - mode créatif
+        - le QG
+        - "loup-garou"
+        - BedWars
+        - Build Battle
+        - Sky Wars
+        - TNT Run
+        - "mini-jeux"
+        - meurtrier
+        - détective
+        - tombe
+        - skin
+        - lag
+        - chat de proximité
+        - vocal
+        - radar
+        - déménagement
+        - panne de courant
+        - selfie
+        - zombie qui danse
+        - pluie de météorites
+        - fête foraine
+        - course poursuite
+        - camping
+        - tour de magie
+        - concert
+        - match de foot
+        - baguette magique
+        - machine à remonter le temps
+        - trou noir
+        - extraterrestre
+        - soucoupe volante
+        - "chevalier de l'Ender"
+        - pirate des Caraïbes
+        - momie qui danse
+        - dessin animé
+        - jeu vidéo
+        - "réveil-matin"
+        - marchand ambulant
+        - épée en diamant
+        - "potion d'invisibilité"
+        - village de PNJ
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2110_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.12.0 : le Dessine et devine (jeux.dessine)
+        assertUpdatedFrom("2.11.0", List.of("minijeux.yml"));
+        String old = new String(published("2.11.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("dessine:"));
+        assertTrue(old.contains("\n  skywars:\n"), "la 2.11.0 avait déjà le Sky Wars");
+        assertTrue(now.contains("\n  dessine:\n") && now.contains("dessin-secondes: 80")
+                && now.contains("vocal-des-devineurs: true") && now.contains("        - creeper\n"));
+    }
+
+    @Test
     void miseAJourDepuisLa2100_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.11.0 : le Sky Wars (jeux.skywars)
         assertUpdatedFrom("2.10.0", List.of("minijeux.yml"));

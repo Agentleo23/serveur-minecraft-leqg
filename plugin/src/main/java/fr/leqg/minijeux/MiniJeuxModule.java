@@ -28,6 +28,9 @@ import fr.leqg.minijeux.jeux.blockparty.BlockParty;
 import fr.leqg.minijeux.jeux.blockparty.EcouteurBlockParty;
 import fr.leqg.minijeux.jeux.cachecache.CacheCache;
 import fr.leqg.minijeux.jeux.cachecache.EcouteurCacheCache;
+import fr.leqg.minijeux.jeux.dessine.Dessine;
+import fr.leqg.minijeux.jeux.dessine.EcouteurDessine;
+import fr.leqg.minijeux.jeux.dessine.PartieDessineChat;
 import fr.leqg.minijeux.jeux.skywars.EcouteurSkyWars;
 import fr.leqg.minijeux.jeux.skywars.SkyWars;
 import fr.leqg.minijeux.jeux.tntrun.EcouteurTntRun;
@@ -99,6 +102,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private EcouteurBlockParty ecouteurBlockParty;
     private EcouteurCacheCache ecouteurCacheCache;
     private EcouteurSkyWars ecouteurSkyWars;
+    private EcouteurDessine ecouteurDessine;
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
@@ -179,13 +183,18 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.getServer().getPluginManager().registerEvents(ecouteurCacheCache, plugin);
             ecouteurSkyWars = new EcouteurSkyWars(this::partieDuMonde);
             plugin.getServer().getPluginManager().registerEvents(ecouteurSkyWars, plugin);
-            // le chat des salons du Loup-Garou en rond (les loups la nuit, les morts…) et des morts du Meurtre au QG
+            ecouteurDessine = new EcouteurDessine(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurDessine, plugin);
+            // le chat des salons du Loup-Garou en rond (les loups la nuit, les morts…), des morts du Meurtre au QG et
+            // de toute la salle du Dessine et devine
             plugin.sallesJeu().ecrivain((p, texte) -> {
                 Partie pa = partieDuMonde(p.getWorld());
                 if (pa != null && pa.jeu() instanceof PartieLoupGarou lg) {
                     lg.ecrire(p, texte);
                 } else if (pa != null && pa.jeu() instanceof PartieMeurtre mm) {
                     mm.ecrire(p, texte);
+                } else if (pa != null) {
+                    PartieDessineChat.ecrire(pa, p, texte);
                 }
             });
             plugin.adminCommand().register(new MiniJeuxAdmin(plugin, this));
@@ -257,6 +266,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             HandlerList.unregisterAll(ecouteurSkyWars);
             ecouteurSkyWars = null;
         }
+        if (ecouteurDessine != null) {
+            HandlerList.unregisterAll(ecouteurDessine);
+            ecouteurDessine = null;
+        }
         if (plugin.sallesJeu() != null) {
             plugin.sallesJeu().ecrivain(null);
             plugin.sallesJeu().retirerSi(s -> true);
@@ -299,6 +312,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new BlockParty(settings.blockparty()));
         fresh.enregistrer(new CacheCache(settings.cachecache()));
         fresh.enregistrer(new SkyWars(settings.skywars()));
+        fresh.enregistrer(new Dessine(settings.dessine()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

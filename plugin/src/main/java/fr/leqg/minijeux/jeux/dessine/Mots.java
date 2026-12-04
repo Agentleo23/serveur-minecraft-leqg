@@ -137,6 +137,16 @@ public final class Mots {
         return new Mots(livres());
     }
 
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Mots m && m.listes.equals(listes);
+    }
+
+    @Override
+    public int hashCode() {
+        return listes.hashCode();
+    }
+
     public List<String> liste(Difficulte d) {
         return listes.get(d);
     }

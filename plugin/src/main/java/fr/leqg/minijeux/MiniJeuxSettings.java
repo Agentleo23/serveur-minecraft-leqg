@@ -5,6 +5,9 @@ import fr.leqg.minijeux.jeux.blockparty.CarteBlockParty;
 import fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty;
 import fr.leqg.minijeux.jeux.cachecache.CarteCacheCache;
 import fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache;
+import fr.leqg.minijeux.jeux.dessine.CarteDessine;
+import fr.leqg.minijeux.jeux.dessine.Mots;
+import fr.leqg.minijeux.jeux.dessine.ReglagesDessine;
 import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
 import fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
@@ -47,6 +50,7 @@ import java.util.function.Consumer;
  * @param blockparty         les réglages du Block Party
  * @param cachecache         les réglages du Cache-cache déguisé
  * @param skywars            les réglages du Sky Wars
+ * @param dessine            les réglages du Dessine et devine
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -55,7 +59,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
                                ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
                                ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
-                               ReglagesSkyWars skywars) {
+                               ReglagesSkyWars skywars, ReglagesDessine dessine) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -64,7 +68,40 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
-                ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut());
+                ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
+                ReglagesDessine.defaut());
+    }
+
+    /** Les réglages du Dessine et devine ({@code jeux.dessine}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesDessine dessine(Reader r, ConfigurationSection c, Consumer<String> warn) {
+        ReglagesDessine d = ReglagesDessine.defaut();
+        int min = r.integer("jeux.dessine.joueurs-min", d.joueursMin(), 1, ReglagesDessine.JOUEURS_MAX);
+        int max = r.integer("jeux.dessine.joueurs-max", d.joueursMax(), 2, ReglagesDessine.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.dessine.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.dessine.carte", "auto");
+        CarteDessine carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteDessine.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.dessine.carte doit valoir auto, atelier, cinema ou classe (« "
+                        + nomCarte + " ») : auto utilisé");
+            }
+        }
+        Object brut = c.get("jeux.dessine.mots");
+        Mots mots = brut == null ? Mots.defaut() : Mots.lire(brut, warn);
+        return new ReglagesDessine(r.bool("jeux.dessine.visible", d.visible()), min, max,
+                r.integer("jeux.dessine.tours", d.tours(), 0, 5),
+                r.integer("jeux.dessine.dessin-secondes", d.dessinSec(), 30, 240),
+                r.integer("jeux.dessine.choix-secondes", d.choixSec(), 5, 60),
+                r.bool("jeux.dessine.indices", d.indices()),
+                r.bool("jeux.dessine.vocal-des-devineurs", d.vocalDevineurs()),
+                carte,
+                r.bool("jeux.dessine.vote-de-la-carte", d.vote()),
+                mots);
     }
 
     /** Les réglages du Sky Wars ({@code jeux.skywars}), avec des valeurs sûres et un avertissement si besoin. */
@@ -383,7 +420,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 meurtre(r, warn),
                 blockparty(r, warn),
                 cachecache(r, warn),
-                skywars(r, warn));
+                skywars(r, warn),
+                dessine(r, c, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

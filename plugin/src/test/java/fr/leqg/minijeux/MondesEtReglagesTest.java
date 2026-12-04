@@ -280,6 +280,42 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuDessineLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.dessine.ReglagesDessine m = MiniJeuxSettings.from(shipped(), x -> { }).dessine();
+        assertEquals(fr.leqg.minijeux.jeux.dessine.ReglagesDessine.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(3, m.joueursMin());
+        assertEquals(12, m.joueursMaxEffectif());
+        assertEquals(2, m.toursPour(5));
+        assertEquals(1, m.toursPour(6));
+        assertTrue(m.voteOuvert());
+        assertTrue(m.mots().total() >= 300);
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.dessine.joueurs-min", 10);
+        c.set("jeux.dessine.joueurs-max", 4);
+        c.set("jeux.dessine.dessin-secondes", 5);
+        c.set("jeux.dessine.carte", "piscine");
+        c.set("jeux.dessine.mots.facile", List.of("chat", "chien", "maison", "arbre", "soleil", "lune", ""));
+        c.set("jeux.dessine.mots.moyen", List.of("pomme", "poire"));
+        c.set("jeux.dessine.mots.difficile", "pas une liste");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.dessine.ReglagesDessine a = MiniJeuxSettings.from(c, w::add).dessine();
+        String all = String.join("\n", w);
+        assertEquals(4, a.joueursMin());
+        assertEquals(30, a.dessinSec());
+        assertEquals(null, a.carte());
+        assertEquals(List.of("chat", "chien", "maison", "arbre", "soleil", "lune"),
+                a.mots().liste(fr.leqg.minijeux.jeux.dessine.Mots.Difficulte.FACILE));
+        assertEquals(fr.leqg.minijeux.jeux.dessine.Mots.MOYENS,
+                a.mots().liste(fr.leqg.minijeux.jeux.dessine.Mots.Difficulte.MOYEN));
+        assertTrue(all.contains("jeux.dessine.joueurs-min (10) est plus grand que joueurs-max (4)"), all);
+        assertTrue(all.contains("jeux.dessine.carte doit valoir auto, atelier, cinema ou classe (« piscine »)"), all);
+        assertTrue(all.contains("jeux.dessine.mots.moyen : il faut au moins 6 mots"), all);
+        assertTrue(all.contains("jeux.dessine.mots.difficile doit être une liste de mots"), all);
+        assertTrue(all.contains("1 mot ignoré"), all);
+    }
+
+    @Test
     void reglagesDuSkyWarsLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars m = MiniJeuxSettings.from(shipped(), x -> { }).skywars();
         assertEquals(fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars.defaut(), m, "minijeux.yml livré = valeurs du code");
