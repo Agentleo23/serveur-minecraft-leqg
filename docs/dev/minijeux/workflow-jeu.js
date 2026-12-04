@@ -101,7 +101,7 @@ ${da}`, { label: `embellir ${A.cle}`, phase: 'Embellir' })
 phase('Contre-vérifier')
 const sc = await agent(`${COMMUN}
 
-TA TÂCHE : contre-vérification SCEPTIQUE avant publication. Pars du principe qu'il y a des bugs et cherche-les vraiment :
+TA TÂCHE : contre-vérification SCEPTIQUE avant publication.${A.reprise ? '\nATTENTION : ' + A.reprise : ''} Pars du principe qu'il y a des bugs et cherche-les vraiment :
 - relis tout le code du jeu ;
 - attaque : déconnexions à chaque étape, kill -9, deux parties en même temps, joueur qui rejoint ou part pendant le compte à rebours ou les résultats, /survie en pleine partie, objets ou blocs qui fuient vers la survie, tricherie (sortir de l'arène, vol, commandes), lag, un seul joueur, le maximum de joueurs, réglages abîmés dans minijeux.yml, reload ;
 - vérifie les textes et les accords.
