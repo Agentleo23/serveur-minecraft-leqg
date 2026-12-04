@@ -45,6 +45,8 @@ final class DessinFoire {
         chapiteau(m, p);
         tour(m, p, lum);
         mats(m, lum);
+        allees(m);
+        animations(m, p, r);
         alentours(m, b, r);
         eclairage(m);
 
@@ -54,19 +56,24 @@ final class DessinFoire {
 
         PlanArene.Point spect = new PlanArene.Point(0.5, s + 19, 40.5, 180f, 26f);
         PlanArene.Point dj = new PlanArene.Point(0.5, s + 2, 29.5, 180f, 5f);
+        PlanArene.Point podium = new PlanArene.Point(0.5, s + 2, 26.5, 180f, 5f);
         List<PlanArene.Point> foule = new ArrayList<>();
-        foule.add(new PlanArene.Point(-27.5, s + 1, -11.5, -90f, 0f));
-        foule.add(new PlanArene.Point(-27.5, s + 1, 7.5, -90f, 0f));
-        foule.add(new PlanArene.Point(22.5, s + 1, 27.5, 135f, 0f));
-        foule.add(new PlanArene.Point(-6.5, s + 1, -44.5, 180f, 0f));
-        foule.add(new PlanArene.Point(5.5, s + 1, -43.5, 180f, 0f));
-        foule.add(new PlanArene.Point(25.5, s + 1, -6.5, 90f, 0f));
+        // des visiteurs : devant les stands, à la file de la grande roue, autour du manège, des chariots, du camion
+        int[][] visiteurs = {{-27, -11, -90}, {-27, 8, -90}, {-27, -21, -90}, {-26, 19, -90}, {22, 27, 135},
+                {-6, -44, 180}, {5, -43, 180}, {25, -6, 90}, {27, 4, 90}, {-22, 27, 180}, {19, 26, 180},
+                {25, 19, 90}, {-11, 32, 0}, {28, -21, 90}, {-32, -27, 135}, {30, 34, 45}, {-4, 36, -90},
+                {3, -36, 0}};
+        for (int[] v : visiteurs) {
+            if (m.vide(v[0], s + 1, v[1]) && m.vide(v[0], s + 2, v[1]) && !m.vide(v[0], s, v[1])) {
+                foule.add(new PlanArene.Point(v[0] + 0.5, s + 1, v[1] + 0.5, v[2], 0f));
+            }
+        }
         List<PlanArene.Point> feux = List.of(new PlanArene.Point(-22.5, s + 1, -22.5, 0, 0),
                 new PlanArene.Point(22.5, s + 1, -22.5, 0, 0), new PlanArene.Point(-22.5, s + 1, 22.5, 0, 0),
                 new PlanArene.Point(22.5, s + 1, 22.5, 0, 0));
         Arene.Boite limite = new Arene.Boite(-95, s - 14, -95, 95, s + 70, 95);
-        return new Arene(CarteBlockParty.FOIRE, m, cote, lum, Piste.apparitions(cote, joueurs), spect, dj, foule,
-                feux, 96, 13000, limite);
+        return new Arene(CarteBlockParty.FOIRE, m, cote, lum, Piste.apparitions(cote, joueurs), spect, dj, podium,
+                foule, feux, 96, 13000, limite, Arene.Effets.AUCUN);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -92,8 +99,14 @@ final class DessinFoire {
                 }
                 String dessus;
                 if (d <= PLACE) {
-                    // la place : pavés de pierre en rond, un liseré de briques
+                    // la place : une rosace de pavés (des cercles de pierre claire, seize rayons de briques), un
+                    // liseré de briques
+                    int rayon = Fete.part(x + 0.5, z + 0.5, 32);
+                    double rd = Math.floorMod((int) Math.floor(d), 6);
                     dessus = Math.abs(d - PLACE) < 1 ? "bricks"
+                            : rd == 0 ? "polished_diorite"
+                            : rayon % 2 == 0 && d > 21 ? "bricks"
+                            : rd == 3 ? "polished_granite"
                             : (Math.floorMod((int) Math.floor(d / 2), 2) == 0 ? "stone_bricks" : "polished_andesite");
                 } else if ((Math.abs(x) <= 2 || Math.abs(z) <= 2) && d < 68) {
                     dessus = b.hasard(x, 5, z) < 0.2 ? "gravel" : "dirt_path";
@@ -219,6 +232,18 @@ final class DessinFoire {
             }
             p.boite(x - 1, top - 3, cz - 1, x + 1, top - 3, cz + 1, c + "_concrete");
             m.poser(x, top - 2, cz, "light[level=10,waterlogged=false]");
+        }
+        // des lumières le long des rayons, qui changent de couleur
+        int nr = 0;
+        for (int k = 0; k < 16; k++) {
+            double a = 2 * Math.PI * k / 16;
+            for (int t = 4; t <= r - 4; t += 3) {
+                int x = (int) Math.round(Math.cos(a) * t);
+                int y = cy + (int) Math.round(Math.sin(a) * t);
+                if (m.est(x, y, cz, "light_gray_concrete")) {
+                    Fete.lumiere(m, lum, x, y, cz, "concrete", k + nr++);
+                }
+            }
         }
         // la file d'attente et la cabine du forain
         for (int x = -6; x <= 6; x++) {
@@ -504,6 +529,116 @@ final class DessinFoire {
             int[] b = pos[i + n / 2];
             Fete.guirlande(m, lum, a[0], s + 15, a[1], b[0], s + 15, b[1], 3.0, 3, i * 5);
         }
+    }
+
+    /** Des allées bordées de barrières (une ouverture tous les dix blocs) qui partent de la place. */
+    private static void allees(Maquette m) {
+        int s = Piste.SOL;
+        for (int t = PLACE + 3; t <= 64; t++) {
+            if (t % 10 == 0) {
+                continue;
+            }
+            for (int[] c : new int[][]{{3, t}, {-3, t}, {3, -t}, {-3, -t}, {t, 3}, {t, -3}, {-t, 3}, {-t, -3}}) {
+                if (m.est(c[0], s, c[1], "grass_block") && m.vide(c[0], s + 1, c[1])) {
+                    m.poser(c[0], s + 1, c[1], "spruce_fence");
+                }
+            }
+        }
+    }
+
+    /** Des ballons, des bancs, des tables de pique-nique et le camion à frites. */
+    private static void animations(Maquette m, Pinceau p, SplittableRandom r) {
+        int s = Piste.SOL;
+        String[] couleurs = {"red", "yellow", "light_blue", "lime", "magenta", "orange", "pink", "purple"};
+        // des grappes de ballons (de la laine au bout d'une ficelle de barrière)
+        int[][] grappes = {{-25, -26}, {-25, 25}, {26, 24}, {27, -27}, {-8, 25}, {8, 25}, {-30, 0}, {31, 9}};
+        int k = 0;
+        for (int[] g : grappes) {
+            int[][] dec = {{0, 0}, {1, 0}, {0, 1}};
+            for (int i = 0; i < dec.length; i++) {
+                int x = g[0] + dec[i][0];
+                int z = g[1] + dec[i][1];
+                int h = 3 + i;
+                if (!m.vide(x, s + 1, z) || !m.vide(x, s + h + 1, z)) {
+                    continue;
+                }
+                p.colonne(x, z, s + 1, s + h, "spruce_fence");
+                m.poser(x, s + h + 1, z, couleurs[k++ % couleurs.length] + "_wool");
+            }
+        }
+        // des bancs le long des allées
+        for (int t = 34; t <= 60; t += 13) {
+            for (int[] c : new int[][]{{5, t, 0}, {-6, -t, 2}, {t, 5, 1}, {-t, -6, 3}}) {
+                String face = switch (c[2]) {
+                    case 0 -> "west";
+                    case 1 -> "north";
+                    case 2 -> "east";
+                    default -> "south";
+                };
+                if (m.vide(c[0], s + 1, c[1]) && m.est(c[0], s, c[1], "grass_block")) {
+                    fr.leqg.minijeux.monde.maquette.Decor.banc(m, c[0], s, c[1], face, "spruce");
+                }
+            }
+        }
+        // des tables de pique-nique (dalles sur des barrières, un banc de chaque côté)
+        for (int[] t : new int[][]{{-40, 26}, {-46, 18}, {42, 26}, {48, 18}}) {
+            int x = t[0];
+            int z = t[1];
+            for (int dx = 0; dx <= 2; dx++) {
+                m.poser(x + dx, s + 1, z, dx == 1 ? "spruce_planks" : "spruce_fence");
+                m.poser(x + dx, s + 2, z, Etats.dalle("spruce_slab", "bottom"));
+                m.poser(x + dx, s + 1, z - 1, Etats.escalier("spruce_stairs", "north", false));
+                m.poser(x + dx, s + 1, z + 1, Etats.escalier("spruce_stairs", "south", false));
+            }
+            m.poser(x + 1, s + 3, z, k++ % 2 == 0 ? "cake" : Etats.lanterne("lantern", false));
+        }
+        // le camion à frites, à l'est de la place
+        camion(m, p, 34, 22);
+    }
+
+    /** Le camion à frites : caisse blanche et rouge, roues, auvent jaune, une trappe de service ouverte. */
+    private static void camion(Maquette m, Pinceau p, int x, int z) {
+        int s = Piste.SOL;
+        // le châssis et les roues
+        for (int dx : new int[]{1, 6}) {
+            for (int dz : new int[]{0, 3}) {
+                m.poser(x + dx, s + 1, z + dz, "black_concrete");
+            }
+        }
+        p.boite(x, s + 2, z, x + 7, s + 2, z + 3, "red_concrete");
+        p.boite(x, s + 3, z, x + 7, s + 5, z + 3, "white_concrete");
+        p.boite(x + 1, s + 3, z + 1, x + 6, s + 5, z + 2, "air");
+        p.boite(x, s + 6, z, x + 7, s + 6, z + 3, "light_gray_concrete");
+        // la cabine du chauffeur, à l'est
+        p.boite(x + 8, s + 2, z, x + 9, s + 4, z + 3, "red_concrete");
+        m.poser(x + 9, s + 4, z + 1, "glass");
+        m.poser(x + 9, s + 4, z + 2, "glass");
+        m.poser(x + 10, s + 2, z + 1, "yellow_concrete");
+        m.poser(x + 10, s + 2, z + 2, "yellow_concrete");
+        for (int dx : new int[]{8}) {
+            m.poser(x + dx, s + 1, z, "black_concrete");
+            m.poser(x + dx, s + 1, z + 3, "black_concrete");
+        }
+        // la trappe de service (côté ouest, vers la place), l'auvent rayé, les cornets de frites sur le comptoir
+        for (int dz = 0; dz <= 3; dz++) {
+            m.effacer(x, s + 4, z + dz);
+            m.poser(x, s + 3, z + dz, Etats.dalle("smooth_quartz_slab", "top"));
+            m.poser(x, s + 4, z + dz, dz % 2 == 0 ? "potted_dandelion" : Etats.bougies("yellow_candle", 2, true));
+            m.poser(x - 1, s + 5, z + dz, dz % 2 == 0 ? "yellow_wool" : "white_wool");
+        }
+        m.poser(x + 3, s + 4, z + 1, "light[level=14,waterlogged=false]");
+        // l'enseigne : une grosse frite (du jaune sur du rouge) sur le toit
+        for (int dz = 1; dz <= 2; dz++) {
+            m.poser(x + 3, s + 7, z + dz, "red_concrete");
+            m.poser(x + 4, s + 7, z + dz, "red_concrete");
+            m.poser(x + 3, s + 8, z + dz, "yellow_concrete");
+            m.poser(x + 4, s + 9, z + dz, "yellow_concrete");
+        }
+        // une table et deux tabourets devant
+        m.poser(x - 3, s + 1, z + 1, "spruce_fence");
+        m.poser(x - 3, s + 2, z + 1, Etats.dalle("spruce_slab", "bottom"));
+        m.poser(x - 4, s + 1, z + 1, Etats.escalier("spruce_stairs", "west", false));
+        m.poser(x - 2, s + 1, z + 1, Etats.escalier("spruce_stairs", "east", false));
     }
 
     /** Des arbres, des lampadaires, des bancs, des fleurs autour de la fête. */

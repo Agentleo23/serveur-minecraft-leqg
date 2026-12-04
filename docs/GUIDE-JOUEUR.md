@@ -513,24 +513,30 @@ et tu es éliminé (tu regardes la suite en spectateur). Le sol revient, la musi
 
 - **Rejoindre** : au salon, boussole → Block Party (ou `/qg rejoindre blockparty`). Dès que vous êtes deux, la partie
   démarre après le compte à rebours. Seul, l'admin peut te lancer un **entraînement**.
-- **De plus en plus dur** : à la première manche tu as 5 secondes, puis un peu moins à chaque manche, jusqu'à
+- **On s'échauffe** : les deux premières manches, les carrés sont grands et tu as 6 secondes.
+- **De plus en plus dur** : ensuite tu as 5 secondes, puis un peu moins à chaque manche, jusqu'à
   1,5 seconde. La piste change de **motif** à chaque manche (carrés, rayures, damier, cible, spirale, cœur, étoile,
   note de musique, le logo du QG…), en béton ou en laine, et vers la fin en **terre cuite**, aux couleurs qui se
   ressemblent : ouvre l'œil ! Un tic-tac de plus en plus rapide annonce la chute.
-- **Les bonus** : de temps en temps, un objet flotte au-dessus de la piste ; **marche dessus** pour le ramasser :
+- **Les bonus** : de temps en temps, un objet qui tourne flotte au-dessus de la piste, sous une colonne de lumière
+  (« ✦ Un bonus est apparu sur la piste ! ») ; **marche dessus** pour le ramasser :
   **Super saut** (10 s), **Vitesse** (10 s), **Double saut** (appuie deux fois sur Espace pour bondir, même en
   tombant !), **Gel** (les autres sont ralentis 4 s) et **Sursis** (à la prochaine chute, les carrés autour de toi
   tiennent 2 secondes de plus).
 - **Pas de coups, pas de dégâts** : on ne peut pas se taper, et tomber ne fait pas mal.
 - **Gagner** : le **dernier debout** gagne. Si plusieurs tiennent jusqu'à la **dernière manche** (la 25e), ils
-  gagnent ensemble ; si les derniers tombent tous en même temps, ils gagnent ensemble aussi. À la fin, le
-  **classement** (dans l'ordre où chacun est tombé), des feux d'artifice, ton bilan (« Tu as tenu 12 manches et
+  gagnent ensemble ; si les derniers tombent tous en même temps, ils gagnent ensemble aussi. À la fin, le ou les
+  gagnants montent **sur la scène**, la piste passe **en or**, des feux d'artifice éclatent au-dessus de la salle,
+  puis le **classement** (dans l'ordre où chacun est tombé), ton bilan (« Tu as tenu 12 manches et
   ramassé 2 bonus. Tu es tombé à la manche 13. »), retour au salon et une **revanche** proposée
   (**[Rejouer au Block Party]**).
 - **Le tableau à droite** : la manche, les joueurs encore en jeu, le temps pour trouver la couleur, le motif, et
-  tes manches tenues.
+  tes manches tenues. Une fois tombé, plus de grand titre au milieu de l'écran (il te cacherait la piste) : la
+  couleur et le nombre de joueurs debout s'écrivent juste au-dessus de ta barre.
+- **Le son** : la musique, le tic-tac et le « disque qui s'arrête » passent par le volume **Juke-box/Blocs
+  musicaux** (Options → Musique et sons). Si tu ne les entends pas, monte ce volume.
 - **Trois cartes**, au vote dans le menu :
-  - **La Boîte de nuit du QG** : une piste lumineuse dans une grande salle, la scène du DJ et ses enceintes, des
+  - **La Boîte de nuit du QG** : une piste lumineuse au milieu des danseurs, la scène du DJ et ses enceintes, des
     gradins où danse la foule, une boule à facettes et des lumières qui changent de couleur en rythme.
   - **La Fête foraine** : à la tombée de la nuit, sur une place pavée au milieu des stands, d'une grande roue, d'un
     manège, d'un chapiteau, d'une piscine à balles et du kiosque du DJ, sous les guirlandes.

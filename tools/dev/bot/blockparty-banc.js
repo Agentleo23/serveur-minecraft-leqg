@@ -267,13 +267,28 @@ S.P1 = async () => {
   const bloc2 = await attendreArret('Bp1');
   check(bloc2, 'P1 manche 2 : une nouvelle couleur', String(bloc2));
   check(casesCouleur('Bp3').n === 0, 'P1 un spectateur n\'a pas la couleur dans la barre');
+  // retouche du directeur artistique : pas de grand titre pour un spectateur (il cacherait la piste)
+  const tc = c.titres.length;
+  await sleep(600);
+  check(!c.titres.slice(tc).some((t) => /Va sur|■/.test(t)), 'P1 un spectateur n\'a pas le titre de la couleur', c.titres.slice(tc).join(' | '));
+  check(c.titres.length >= 0 && a.titres.slice(-6).some((t) => /Va sur/.test(t)), 'P1 un joueur en jeu a bien le titre', a.titres.slice(-6).join(' | '));
   aller('Bp1', true); aller('Bp2', false);
   const t2 = a.inbox.length;
+  const t2c = c.inbox.length; // chaque bot a sa propre boîte : son propre repère
   check(await saidSoon(a, /Block Party : Bp1 gagne !/, t2, 15000), 'P1 manche 2 : Bp1, dernier debout, gagne', a.inbox.slice(t2).join(' | '));
+  // la fête : le gagnant monte sur la scène, la piste passe en or ; le classement vient après le verdict
+  check(await waitFor(() => { const p = pos('Bp1'); return p && p.y >= SOL + 3.5; }, 3000, 100), 'P1 le gagnant monte sur la scène', JSON.stringify(pos('Bp1')));
+  check(/bloc minecraft:gold_block/.test(rcon(`mjtest bloc Bp3 0 ${SOL} 0`)) || /Test passed/.test(rcon(`execute in ${arena} if block 0 ${SOL} 0 minecraft:gold_block`)), 'P1 la piste passe en or');
+  await saidSoon(a, /Classement :/, t2, 3000);
+  {
+    const ig = a.inbox.slice(t2).findIndex((m) => /Block Party : Bp1 gagne !/.test(m));
+    const ic = a.inbox.slice(t2).findIndex((m) => /Classement :/.test(m));
+    check(ig >= 0 && ic > ig, 'P1 « Bp1 gagne ! » avant le classement', `${ig} ${ic}`);
+  }
   check(said(a, /Classement : 1\. Bp1 · 2\. Bp2 \(manche 2\) · 3\. (Bp3 et Bp4|Bp4 et Bp3) \(manche 1\)|Classement : 1\. Bp1 · 2\. Bp2 \(manche 2\) · 3\. Bp[34] \(manche 1\) · 4\. Bp[34] \(manche 1\)/, t2),
     'P1 classement par ordre d\'élimination', a.inbox.slice(t2).filter((m) => /Classement/.test(m)).join(' | '));
   check(said(a, /Tu as tenu 2 manches\./, t2), 'P1 bilan de Bp1 (2 manches)', a.inbox.slice(t2).join(' | '));
-  check(said(c, /Tu as tenu 0 manche\. Tu es tombé à la manche 1\./, t2), 'P1 bilan de Bp3 (tombé à la manche 1)', c.inbox.slice(t2).join(' | '));
+  check(said(c, /Tu as tenu 0 manche\. Tu es tombé à la manche 1\./, t2c), 'P1 bilan de Bp3 (tombé à la manche 1)', c.inbox.slice(t2c).join(' | '));
   await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 20000, 500);
   check(names.every((n) => dim(n) === 'leqg:minijeux'), 'P1 fin de partie : retour au salon');
   check(names.every((n) => hasItem(n, 'minecraft:compass') && casesCouleur(n).n === 0), 'P1 au salon : la boussole, plus de couleur');

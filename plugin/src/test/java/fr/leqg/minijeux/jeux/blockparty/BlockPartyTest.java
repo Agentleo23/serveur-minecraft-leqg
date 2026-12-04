@@ -313,4 +313,47 @@ class BlockPartyTest {
         }
         assertTrue(Piste.cote(15) + 2 <= 2 * Piste.ZONE);
     }
+
+    @Test
+    void lEchauffementLaisseDuTempsEtDeGrandsCarres() {
+        ReglagesBlockParty r = ReglagesBlockParty.defaut();
+        for (long g = 1; g <= 40; g++) {
+            Danse.Manche m1 = Danse.preparer(g, 1, 24, 2, r, null);
+            Danse.Manche m2 = Danse.preparer(g, 2, 24, 2, m1 == null ? r : r, m1);
+            Danse.Manche m3 = Danse.preparer(g, 3, 24, 2, r, m2);
+            assertTrue(m1.delaiMs() >= 6000 && m2.delaiMs() >= 6000, "échauffement trop court");
+            assertTrue(m3.delaiMs() < 6000, "la manche 3 accélère");
+            // la couleur tirée a de la place : au moins un carré de 4 x 4 (ou une rayure de 4) en entier
+            int n = 0;
+            for (int x = 0; x < 24; x++) {
+                for (int z = 0; z < 24; z++) {
+                    if (m1.a(x, z) == m1.couleur()) {
+                        n++;
+                    }
+                }
+            }
+            assertTrue(n >= 16, "manche 1 : " + n + " blocs de la bonne couleur");
+        }
+        assertEquals(4, Sols.taille(1, new java.util.SplittableRandom(1)));
+        assertEquals(4, Sols.taille(2, new java.util.SplittableRandom(1)));
+    }
+
+    @Test
+    void lesCouleursDesTextesSontCellesDuBeton() {
+        assertEquals("#2d2f8f", Couleur.BLEU.vraie());
+        assertEquals("#080a0f", Couleur.NOIR.vraie());
+        for (Couleur c : Couleur.values()) {
+            assertTrue(c.vraie().matches("#[0-9a-f]{6}"), c.vraie());
+            assertTrue(c.titre().contains(c.nom().toUpperCase(java.util.Locale.ROOT)));
+            assertFalse(c.titre().contains("■"), "pas de ■ dans le titre (trop large)");
+            assertTrue(c.carre().contains(c.vraie()));
+            // le mot se lit sur un fond sombre : clair assez (le noir, le gris et le marron s'écrivent en blanc)
+            int rgb = Integer.parseInt(c.texte().substring(1), 16);
+            double l = 0.2126 * (rgb >> 16 & 255) + 0.7152 * (rgb >> 8 & 255) + 0.0722 * (rgb & 255);
+            assertTrue(l >= 80, c + " : mot trop sombre (" + l + ")");
+            assertEquals(c.sombre(), c.texte().equals("#ffffff"), c.toString());
+        }
+        assertTrue(Couleur.GRIS.avecArticle().contains("foncé"));
+        assertTrue(Couleur.GRIS_CLAIR.avecArticle().contains("pâle"));
+    }
 }

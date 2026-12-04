@@ -17,6 +17,10 @@ public final class Danse {
     static final int COULEURS_DEBUT = 6;
     /** Couleurs au plus pour une manche en terre cuite (ses teintes passées se ressemblent). */
     static final int COULEURS_TERRE_CUITE = 8;
+    /** Les manches d'échauffement : grands carrés et au moins {@link #ECHAUFFEMENT_MS} pour trouver la couleur. */
+    static final int ECHAUFFEMENT = 2;
+    /** Le temps au moins pour trouver la couleur pendant l'échauffement (une partie à deux ne finit pas en 15 s). */
+    static final long ECHAUFFEMENT_MS = 6_000;
     /** Les bonus n'apparaissent jamais à moins de ce nombre de blocs du bord de la piste. */
     static final int BONUS_BORD = 3;
 
@@ -205,6 +209,9 @@ public final class Danse {
         int eviter = avant == null ? -1 : palette.indexOf(avant.couleur());
         int c = choisir(sol, palette.size(), joueurs, eviter, hasard(graine, m, 3));
         long delai = delaiMs(m, reglages.delaiDebutMs(), reglages.delaiFinMs(), reglages.manches());
+        if (m <= ECHAUFFEMENT) {
+            delai = Math.max(delai, ECHAUFFEMENT_MS);
+        }
         long danse = danseMs(m, reglages.danseMinSec(), reglages.danseMaxSec(), r);
         Bonus bonus = null;
         int bx = 0;

@@ -174,6 +174,9 @@ public final class Partie implements Presence.Inscrite {
             cadre.msg().title(p, "<gold>" + type.nom(), "<gray>Prépare-toi…", 5, 30, 5);
         }
         cycle.pret(now);
+        // le tableau de la partie tout de suite (pas celui du salon pendant la première seconde)
+        dernierAffichage = now;
+        afficher(now);
     }
 
     /**
@@ -279,6 +282,9 @@ public final class Partie implements Presence.Inscrite {
             long s = cycle.secondesRestantes(now);
             if (s != dernierCompte && s > 0) {
                 dernierCompte = s;
+                // le tableau suit le titre (« Départ dans 5 s » en même temps que « 5 »)
+                dernierAffichage = now;
+                afficher(now);
                 if (s <= 5 || s % 5 == 0) {
                     for (Player p : joueursDansLArene()) {
                         cadre.msg().title(p, "<yellow>" + s, "<gray>" + type.nom(), 0, 25, 0);
@@ -303,6 +309,9 @@ public final class Partie implements Presence.Inscrite {
             }
             if (after == Cycle.Etat.FIN) {
                 terminer(fin);
+                // le tableau de fin tout de suite (les dernières lignes du jeu à jour)
+                dernierAffichage = now;
+                afficher(now);
             }
             if (after == Cycle.Etat.NETTOYAGE) {
                 nettoyer();
@@ -842,6 +851,11 @@ public final class Partie implements Presence.Inscrite {
 
     public PlanArene plan() {
         return plan;
+    }
+
+    /** Comment la partie s'est finie (gagnant, temps, arrêtée…), une fois finie. */
+    public Cycle.Issue issue() {
+        return cycle.issue();
     }
 
     public Cycle.Etat etat() {

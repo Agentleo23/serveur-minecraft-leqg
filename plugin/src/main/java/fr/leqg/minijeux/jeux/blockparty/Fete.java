@@ -23,6 +23,11 @@ final class Fete {
         l.add(lu);
     }
 
+    /** Une ampoule affichée (taille {@code t}), qui garde sa couleur qui tourne ; la maquette n'y pose rien. */
+    static void ampoule(List<Arene.Lumiere> l, int x, int y, int z, String famille, int groupe, float t) {
+        l.add(new Arene.Lumiere(x, y, z, famille, groupe, t));
+    }
+
     /**
      * Une enseigne : le mot en lettres du QG, debout, lisible depuis {@code regard} (« south » : on la lit en regardant
      * vers le nord). {@code xc}/{@code zc} : le milieu du mot ; {@code yHaut} : la ligne du haut.
@@ -73,7 +78,9 @@ final class Fete {
                 continue;
             }
             if (i % pas == 0) {
-                lumiere(m, l, x, y, z, "stained_glass", groupe + i / pas);
+                // une ampoule qui brille (affichée autour de la chaîne), même la nuit
+                ampoule(l, x, y, z, "stained_glass", groupe + i / pas, 0.45f);
+                m.poser(x, y, z, Etats.chaine("iron_chain", 'y'));
             } else {
                 m.poser(x, y, z, Math.abs(x2 - x1) >= Math.abs(z2 - z1) ? Etats.chaine("iron_chain", 'x')
                         : Etats.chaine("iron_chain", 'z'));
@@ -99,12 +106,14 @@ final class Fete {
                 p.colonne(bx, bz, y + 1, y + h, "black_concrete");
             }
         }
-        // la face : un grand haut-parleur en bas, un petit en haut
+        // la face : de gros haut-parleurs (juke-box) en bas, un petit (blocs musicaux) en haut, dans un cadre de pierre
+        // noire polie ; une enceinte étroite n'a que des haut-parleurs
         for (int i = 0; i < w; i++) {
             for (int j = 1; j <= h; j++) {
-                boolean bord = i == 0 || i == w - 1 || j == 1 || j == h;
-                boolean cone = !bord && (j <= h - 3 || j == h - 1);
-                m.poser(x + ax * i, y + j, z + az * i, cone ? "note_block" : "polished_blackstone");
+                boolean bord = w > 2 && (i == 0 || i == w - 1) || j == 1 || j == h;
+                boolean grave = !bord && j <= h - 3;
+                boolean aigu = !bord && j == h - 1;
+                m.poser(x + ax * i, y + j, z + az * i, grave ? "jukebox" : aigu ? "note_block" : "polished_blackstone");
             }
         }
         for (int i = 0; i < w; i++) {

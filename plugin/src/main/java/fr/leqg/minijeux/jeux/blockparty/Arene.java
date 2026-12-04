@@ -18,22 +18,55 @@ import java.util.List;
  * @param apparitions un point de départ par joueur, sur la piste, face au centre
  * @param spectateurs d'où l'on regarde
  * @param dj          où se tient le DJ (null : pas de DJ)
+ * @param podium      où montent les gagnants à la fin (sur la scène)
  * @param foule       des personnages du décor (public, serveurs…), immobiles
  * @param feux        d'où partent les feux d'artifice de la victoire
  * @param decor       rayon de tout le décor (chunks à charger)
  * @param heure       heure de Minecraft dans l'arène
  * @param limite      où les spectateurs peuvent aller (null : partout dans la bordure)
+ * @param effets      les effets lumineux joués par la partie (projecteurs, boule à facettes, phare)
  */
 public record Arene(CarteBlockParty carte, Maquette maquette, int cote, List<Lumiere> lumieres,
                     List<PlanArene.Point> apparitions, PlanArene.Point spectateurs, PlanArene.@Nullable Point dj,
-                    List<PlanArene.Point> foule, List<PlanArene.Point> feux, int decor, long heure, @Nullable Boite limite) {
+                    PlanArene.Point podium, List<PlanArene.Point> foule, List<PlanArene.Point> feux, int decor,
+                    long heure, @Nullable Boite limite, Effets effets) {
 
-    /** Une lumière du décor : un bloc de verre teinté, de béton ou de laine qui change de couleur. */
-    public record Lumiere(int x, int y, int z, String famille, int groupe) {
+    /**
+     * Une lumière du décor : un bloc de verre teinté, de béton ou de laine qui change de couleur ; ou bien (ampoule)
+     * un petit bloc affiché qui brille toujours (pas un vrai bloc : la maquette n'y a rien, ou une chaîne).
+     *
+     * @param ampoule taille de l'ampoule (0 : un vrai bloc)
+     */
+    public record Lumiere(int x, int y, int z, String famille, int groupe, float ampoule) {
+
+        public Lumiere(int x, int y, int z, String famille, int groupe) {
+            this(x, y, z, famille, groupe, 0f);
+        }
 
         /** Le bloc de cette lumière dans cette couleur (« magenta_stained_glass »). */
         public String bloc(Couleur c) {
             return c.teinte() + "_" + famille;
+        }
+
+        /** Une ampoule affichée (et pas un bloc de la carte). */
+        public boolean estAmpoule() {
+            return ampoule > 0;
+        }
+    }
+
+    /**
+     * Les effets joués par la partie.
+     *
+     * @param projecteurs des lumières d'où partent des faisceaux de leur couleur vers la piste, pendant la danse
+     * @param boule       le centre de la boule à facettes (des reflets scintillent autour), ou null
+     * @param phare       la lanterne d'un phare (un faisceau tourne), ou null
+     */
+    public record Effets(List<Lumiere> projecteurs, PlanArene.@Nullable Point boule, PlanArene.@Nullable Point phare) {
+
+        public static final Effets AUCUN = new Effets(List.of(), null, null);
+
+        public Effets {
+            projecteurs = List.copyOf(projecteurs);
         }
     }
 

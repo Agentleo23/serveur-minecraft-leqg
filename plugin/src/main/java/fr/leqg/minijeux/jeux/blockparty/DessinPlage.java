@@ -43,7 +43,7 @@ final class DessinPlage {
         scene(m, p, lum);
         passerelle(m, b, lum);
         bar(m, p, b, lum);
-        phare(m, p, b, lum);
+        PlanArene.Point lanterne = phare(m, p, b, lum);
         voilier(m, p);
         plage(m, b, r);
 
@@ -51,8 +51,10 @@ final class DessinPlage {
         Piste.poser(m, cote, premiere, "stripped_birch_log[axis=y]");
         m.relier();
 
-        PlanArene.Point spect = new PlanArene.Point(30.5, s + 14, 30.5, 135f, 24f);
+        // les spectateurs, à l'ouest au-dessus de la mer (plus de mât au premier plan), le phare dans le dos
+        PlanArene.Point spect = new PlanArene.Point(-30.5, s + 16, 0.5, -90f, 30f);
         PlanArene.Point dj = new PlanArene.Point(0.5, s + 2, 26.5, 180f, 5f);
+        PlanArene.Point podium = new PlanArene.Point(0.5, s + 2, 24.5, 180f, 5f);
         List<PlanArene.Point> foule = new ArrayList<>();
         int yb = fond(b, 0, BAR_Z) + 1;
         foule.add(new PlanArene.Point(-1.5, yb, BAR_Z - 5.5, 0f, 0f));
@@ -71,8 +73,8 @@ final class DessinPlage {
                 new PlanArene.Point(-PONTON + 0.5, s + 1, PONTON - 0.5, 0, 0),
                 new PlanArene.Point(PONTON - 0.5, s + 1, PONTON - 0.5, 0, 0));
         Arene.Boite limite = new Arene.Boite(-110, MER - 4, -110, 110, s + 70, 110);
-        return new Arene(CarteBlockParty.PLAGE, m, cote, lum, Piste.apparitions(cote, joueurs), spect, dj, foule,
-                feux, LARGE, 12300, limite);
+        return new Arene(CarteBlockParty.PLAGE, m, cote, lum, Piste.apparitions(cote, joueurs), spect, dj, podium,
+                foule, feux, LARGE, 12300, limite, new Arene.Effets(List.of(), null, lanterne));
     }
 
     // ════════════════════════════════════════════════════════════
@@ -103,8 +105,9 @@ final class DessinPlage {
                 for (int y = bas; y <= f; y++) {
                     String id;
                     if (f > MER) {
-                        boolean dune = f > MER + 4;
-                        id = y == f && dune && b.hasard(x, 7, z) < 0.25 ? "grass_block"
+                        // du sable, du grès par endroits (de l'herbe seulement au pied des palmiers)
+                        boolean gres = y == f && b.lisse(x, z, 9) > 0.62;
+                        id = gres ? (b.hasard(x, 7, z) < 0.5 ? "smooth_sandstone" : "sandstone")
                                 : y >= f - 2 ? "sand" : "sandstone";
                     } else {
                         id = y == f && b.hasard(x, 3, z) < 0.15 ? "gravel" : "sand";
@@ -155,16 +158,30 @@ final class DessinPlage {
             }
             parasol(m, x, y, z, toiles[i++ % toiles.length]);
         }
-        // des herbes des dunes
+        // des parasols, des transats et des serviettes au pied des passerelles, près du ponton
+        for (int[] c : new int[][]{{-20, 52}, {20, 51}, {-27, 56}, {27, 55}, {-17, 60}, {18, 59}}) {
+            int y = sommet(m, c[0], c[1]);
+            if (y > MER && m.vide(c[0], y + 1, c[1])) {
+                parasol(m, c[0], y, c[1], toiles[i++ % toiles.length]);
+            }
+        }
+        // des serviettes de plage, seules sur le sable
+        for (int[] c : new int[][]{{-8, 50}, {7, 49}, {-33, 54}, {33, 53}, {-12, 66}, {13, 65}}) {
+            int y = sommet(m, c[0], c[1]);
+            if (y > MER && m.vide(c[0], y + 1, c[1]) && m.vide(c[0], y + 1, c[1] + 1)) {
+                String t = toiles[i++ % toiles.length];
+                m.poser(c[0], y + 1, c[1], t + "_carpet");
+                m.poser(c[0], y + 1, c[1] + 1, (i % 2 == 0 ? "white" : t) + "_carpet");
+            }
+        }
+        // quelques buissons morts et herbes sèches sur le sable
         for (int x = -LARGE; x <= LARGE; x++) {
             for (int z = 50; z <= LARGE; z++) {
                 int y = sommet(m, x, z);
                 if (y < 0 || !m.vide(x, y + 1, z)) {
                     continue;
                 }
-                if (m.est(x, y, z, "grass_block")) {
-                    Decor.fleurir(m, b, x, y, z, 0.02, 0.4);
-                } else if (m.est(x, y, z, "sand") && y > MER + 3 && b.hasard(x, 17, z) < 0.03) {
+                if (m.est(x, y, z, "sand") && y > MER + 2 && b.hasard(x, 17, z) < 0.025) {
                     m.poser(x, y + 1, z, b.hasard(z, 17, x) < 0.5 ? "dead_bush" : "short_dry_grass");
                 }
             }
@@ -172,6 +189,18 @@ final class DessinPlage {
     }
 
     private static void palmier(Maquette m, int x, int y, int z, SplittableRandom r) {
+        // un peu d'herbe au pied du palmier
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (Math.abs(dx) + Math.abs(dz) <= 1 && m.est(x + dx, y, z + dz, "sand")
+                        && m.vide(x + dx, y + 1, z + dz)) {
+                    m.poser(x + dx, y, z + dz, "grass_block");
+                    if (dx != 0 || dz != 0) {
+                        m.poser(x + dx, y + 1, z + dz, (dx + dz) % 2 == 0 ? "short_grass" : "fern");
+                    }
+                }
+            }
+        }
         int h = 6 + r.nextInt(4);
         int dx = r.nextInt(-1, 2);
         int dz = r.nextInt(-1, 2);
@@ -293,7 +322,9 @@ final class DessinPlage {
                 if (poteau || Math.floorMod(c[0] + c[1], 6) == 0) {
                     m.poser(c[0], s + 1, c[1], "spruce_fence");
                     m.poser(c[0], s + 2, c[1], "spruce_fence");
-                    Fete.lumiere(m, lum, c[0], s + 3, c[1], "stained_glass", Fete.part(c[0], c[1], 12));
+                    // un lampion qui brille au bout du poteau
+                    m.poser(c[0], s + 3, c[1], "spruce_fence");
+                    Fete.ampoule(lum, c[0], s + 3, c[1], "stained_glass", Fete.part(c[0], c[1], 12), 0.5f);
                 } else {
                     m.poser(c[0], s + 1, c[1], "spruce_fence");
                 }
@@ -361,28 +392,36 @@ final class DessinPlage {
                     } else if (Fete.part(x, y - cy, 16) % 2 == 0) {
                         Fete.lumiere(m, lum, x, y, cz, "concrete", Fete.part(x, y - cy, 16));
                     } else {
-                        m.poser(x, y, cz, "black_concrete");
+                        // entre les rayons : du clair, lisible même éteint
+                        m.poser(x, y, cz, "white_concrete");
                     }
                 }
             }
-            m.poser(x, s + 1, cz + 1, "black_concrete");
+            m.poser(x, s + 1, cz + 1, "dark_oak_planks");
         }
         for (int x = -9; x <= 9; x++) {
             for (int y = cy; y <= cy + 10; y++) {
                 if (!m.vide(x, y, cz)) {
-                    m.poser(x, y, cz + 1, "black_concrete");
+                    m.poser(x, y, cz + 1, "dark_oak_planks");
                 }
             }
         }
         Fete.enceinte(m, -9, s + 1, z1 + 3, 2, 4, "north");
         Fete.enceinte(m, 8, s + 1, z1 + 3, 2, 4, "north");
+        // l'enseigne, à deux faces : LEQG à l'endroit vu du ponton comme vu de la plage, un dos de planches
         Fete.enseigne(m, lum, "LEQG", 0, s + 21, cz, "north", null, "concrete", 0);
         for (int x = -16; x <= 16; x++) {
             for (int y = s + 13; y <= s + 22; y++) {
-                if (m.vide(x, y, cz)) {
-                    m.poser(x, y, cz + 1, "black_concrete");
+                if (m.vide(x, y, cz + 1)) {
+                    m.poser(x, y, cz + 1, "dark_oak_planks");
                 }
             }
+        }
+        Fete.enseigne(m, lum, "LEQG", 0, s + 21, cz + 2, "south", null, "concrete", 0);
+        // le dos de la scène, côté plage : des lampions sur une corniche
+        for (int x = -8; x <= 8; x += 4) {
+            m.poser(x, s + 5, cz + 2, Etats.dalle("dark_oak_slab", "top"));
+            m.poser(x, s + 6, cz + 2, Etats.lanterne("lantern", false));
         }
         p.colonne(-17, cz, s + 1, s + 23, "dark_oak_log[axis=y]");
         p.colonne(17, cz, s + 1, s + 23, "dark_oak_log[axis=y]");
@@ -393,6 +432,7 @@ final class DessinPlage {
     /** La passerelle du ponton à la plage, avec ses lampadaires. */
     private static void passerelle(Maquette m, Bruit b, List<Arene.Lumiere> lum) {
         int s = Piste.SOL;
+        Pinceau p = new Pinceau(m);
         // de chaque côté de la scène, une passerelle qui descend vers la plage
         for (int sx : new int[]{-1, 1}) {
             int x0 = sx * 12;
@@ -420,19 +460,19 @@ final class DessinPlage {
                     }
                 }
                 if (z % 6 == 0) {
-                    m.poser(x0 - 2, y + 2, z, "spruce_fence");
-                    Fete.lumiere(m, lum, x0 - 2, y + 3, z, "stained_glass", z / 6);
-                    m.poser(x0 + 2, y + 2, z, "spruce_fence");
-                    Fete.lumiere(m, lum, x0 + 2, y + 3, z, "stained_glass", z / 6 + 3);
+                    p.colonne(x0 - 2, z, y + 2, y + 3, "spruce_fence");
+                    Fete.ampoule(lum, x0 - 2, y + 3, z, "stained_glass", z / 6, 0.5f);
+                    p.colonne(x0 + 2, z, y + 2, y + 3, "spruce_fence");
+                    Fete.ampoule(lum, x0 + 2, y + 3, z, "stained_glass", z / 6 + 3, 0.5f);
                 }
             }
         }
     }
 
-    /** La paillote : un bar en bambou sous un toit de paille, au milieu de la plage. */
     /** Où est la paillote. */
     static final int BAR_Z = 60;
 
+    /** La paillote : un bar en bambou sous un toit de paille, au milieu de la plage. */
     private static void bar(Maquette m, Pinceau p, Bruit b, List<Arene.Lumiere> lum) {
         int cx = 0;
         int cz = BAR_Z;
@@ -481,13 +521,23 @@ final class DessinPlage {
         for (int[] c : new int[][]{{-6, cz - 5}, {6, cz - 5}, {-6, cz + 5}, {6, cz + 5}}) {
             p.colonne(c[0], c[1], y + 1, y + 4, "bamboo_block[axis=y]");
         }
-        for (int dy = 0; dy <= 3; dy++) {
+        // le toit : une pyramide pleine de bottes de paille, bordée d'escaliers de bambou qui débordent
+        for (int dy = 0; dy <= 4; dy++) {
             int rx = 8 - dy * 2;
             int rz = 7 - dy * 2;
+            if (rx < 0 || rz < 0) {
+                break;
+            }
             for (int x = -rx; x <= rx; x++) {
                 for (int z = cz - rz; z <= cz + rz; z++) {
-                    boolean bord = Math.abs(x) == rx || Math.abs(z - cz) == rz;
-                    if (bord || dy == 3) {
+                    int ax = Math.abs(x);
+                    int az = Math.abs(z - cz);
+                    boolean bord = ax == rx || az == rz;
+                    if (bord && dy < 4) {
+                        String face = ax == rx && az < rz ? (x > 0 ? "west" : "east")
+                                : z > cz ? "north" : "south";
+                        m.poser(x, y + 5 + dy, z, Etats.escalier("bamboo_mosaic_stairs", face, false));
+                    } else {
                         m.poser(x, y + 5 + dy, z, "hay_block[axis=y]");
                     }
                 }
@@ -498,36 +548,51 @@ final class DessinPlage {
             Fete.lumiere(m, lum, x, y + 4, cz - 7, "stained_glass", Math.floorMod(x, 7));
         }
         m.poser(0, y + 4, cz, "light[level=14,waterlogged=false]");
-        // l'enseigne « QG » sur le toit
-        Fete.enseigne(m, lum, "QG", 0, y + 16, cz - 1, "north", null, "concrete", 4);
-        for (int x = -7; x <= 7; x++) {
-            for (int yy = y + 9; yy <= y + 16; yy++) {
-                if (m.vide(x, yy, cz - 1)) {
-                    m.poser(x, yy, cz, "bamboo_planks");
-                }
-            }
-        }
+
     }
 
-    /** Le phare, sur son rocher à l'ouest : rayé rouge et blanc, sa lanterne allumée. */
-    private static void phare(Maquette m, Pinceau p, Bruit b, List<Arene.Lumiere> lum) {
+    /**
+     * Le phare, sur son îlot rocheux à l'ouest : rayé rouge et blanc, sa lanterne allumée (la partie y fait tourner un
+     * faisceau). Rend le centre de la lanterne.
+     */
+    private static PlanArene.Point phare(Maquette m, Pinceau p, Bruit b, List<Arene.Lumiere> lum) {
         int cx = -62;
         int cz = -26;
-        // le rocher
-        for (int dx = -11; dx <= 11; dx++) {
-            for (int dz = -11; dz <= 11; dz++) {
-                double d = Math.hypot(dx, dz) + 2.5 * b.lisse(cx + dx, cz + dz, 4);
-                if (d > 10) {
+        // l'îlot : de la pierre, de l'andésite et de la pierre moussue, une petite crique ; des algues tout autour
+        int ri = 17;
+        for (int dx = -ri - 4; dx <= ri + 4; dx++) {
+            for (int dz = -ri - 4; dz <= ri + 4; dz++) {
+                double d = Math.hypot(dx, dz) + 3.5 * b.lisse(cx + dx, cz + dz, 6);
+                int x = cx + dx;
+                int z = cz + dz;
+                if (d > ri) {
+                    // les algues au pied de l'îlot
+                    if (d < ri + 4 && b.hasard(x, 21, z) < 0.35) {
+                        int f = -1;
+                        for (int y = MER; y >= MER - 20; y--) {
+                            if (!m.vide(x, y, z) && !m.est(x, y, z, "water")) {
+                                f = y;
+                                break;
+                            }
+                        }
+                        if (f > 0 && f < MER - 2) {
+                            int haut = Math.min(MER - 1, f + 1 + (int) (b.hasard(z, 22, x) * 5));
+                            for (int y = f + 1; y <= haut; y++) {
+                                m.poser(x, y, z, y == haut ? "kelp[age=20]" : "kelp_plant");
+                            }
+                        }
+                    }
                     continue;
                 }
-                int top = MER + (int) Math.round((10 - d) * 0.8);
+                int top = Math.min(MER + 8, MER + (int) Math.round(Math.max(0, ri - d) * 0.6) + (d < ri - 2 ? 1 : 0));
                 for (int y = MER - 14; y <= top; y++) {
-                    if (y < MER - 14) {
-                        continue;
-                    }
-                    String id = y == top && b.hasard(cx + dx, y, cz + dz) < 0.3 ? "mossy_cobblestone"
-                            : b.hasard(cx + dx, y, cz + dz) < 0.5 ? "stone" : "andesite";
-                    m.poser(cx + dx, y, cz + dz, id);
+                    double h = b.hasard(x, y, z);
+                    String id = y == top && h < 0.35 ? "mossy_cobblestone" : y == top && h < 0.5 ? "moss_block"
+                            : h < 0.45 ? "stone" : h < 0.8 ? "andesite" : "cobblestone";
+                    m.poser(x, y, z, id);
+                }
+                if (b.hasard(x, 23, z) < 0.06 && top > MER && m.est(x, top, z, "moss_block")) {
+                    m.poser(x, top + 1, z, "short_grass");
                 }
             }
         }
@@ -569,6 +634,7 @@ final class DessinPlage {
         p.boite(cx + 5, base + 5, cz + 2, cx + 9, base + 5, cz + 6, "red_concrete");
         m.poser(cx + 7, base + 2, cz + 2, "glass_pane");
         m.poser(cx + 9, base + 2, cz + 4, "glass_pane");
+        return new PlanArene.Point(cx + 0.5, top + 2.5, cz + 0.5, 0, 0);
     }
 
     /** Un voilier au mouillage, au nord-est. */

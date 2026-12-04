@@ -1027,7 +1027,13 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             }
         }
         plugin.state().markDirty();
-        plugin.getLogger().info("[minijeux] Partie " + p.id() + " terminée : " + r.phrase());
+        String comment = switch (p.issue()) {
+            case ARRETEE -> "arrêtée par un admin.";
+            case ANNULEE -> "annulée (pas assez de joueurs).";
+            case DESERTEE -> "abandonnée par tous les joueurs.";
+            default -> r.phrase();
+        };
+        plugin.getLogger().info("[minijeux] Partie " + p.id() + " terminée : " + comment);
     }
 
     @Override

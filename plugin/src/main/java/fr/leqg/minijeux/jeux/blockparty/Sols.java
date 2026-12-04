@@ -99,7 +99,7 @@ public final class Sols {
                 cases(out, cote, t, nb, r, null);
             }
             case RAYURES -> {
-                int w = 2 + r.nextInt(3);
+                int w = manche <= Danse.ECHAUFFEMENT ? 4 : 2 + r.nextInt(3);
                 boolean surX = r.nextBoolean();
                 for (int x = 0; x < cote; x++) {
                     for (int z = 0; z < cote; z++) {
@@ -218,6 +218,9 @@ public final class Sols {
 
     /** Taille des carrés au hasard : 3 au début, puis 2 ou 3, puis 1 ou 2 (de vrais pixels) en fin de partie. */
     static int taille(int manche, SplittableRandom r) {
+        if (manche <= Danse.ECHAUFFEMENT) {
+            return 4;
+        }
         if (manche <= 4) {
             return 3;
         }

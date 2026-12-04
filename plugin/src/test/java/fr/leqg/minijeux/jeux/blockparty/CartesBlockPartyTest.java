@@ -133,6 +133,58 @@ class CartesBlockPartyTest {
     }
 
     @Test
+    void lePodiumEstLibreSurLaScene() {
+        for (Arene a : TOUTES) {
+            Maquette m = a.maquette();
+            PlanArene.Point p = a.podium();
+            for (int dx = -2; dx <= 2; dx++) {
+                // la place d'honneur et sa largeur (plusieurs gagnants côte à côte)
+                double rad = Math.toRadians(p.yaw());
+                int x = (int) Math.floor(p.x() + Math.cos(rad) * dx);
+                int z = (int) Math.floor(p.z() + Math.sin(rad) * dx);
+                int y = (int) Math.floor(p.y());
+                assertTrue(traversable(m.id(x, y, z)) && traversable(m.id(x, y + 1, z)),
+                        nom(a) + " : podium dans " + m.id(x, y, z) + " / " + m.id(x, y + 1, z) + " en " + x + " " + y + " " + z);
+                assertNotNull(m.etat(x, y - 1, z), nom(a) + " : podium dans le vide en " + x + " " + z);
+            }
+            assertTrue(p.y() > Piste.SOL + 1, nom(a) + " : le podium est sur la scène, au-dessus de la piste");
+        }
+    }
+
+    @Test
+    void lesSpectateursVoientLEnseigneDeLaBoiteEnEntier() {
+        for (int j : JOUEURS) {
+            Arene a = CarteBlockParty.BOITE.dessiner(j, 11);
+            Maquette m = a.maquette();
+            PlanArene.Point s = a.spectateurs();
+            double ex = s.x();
+            double ey = s.y() + 1.62;
+            double ez = s.z();
+            int vus = 0;
+            for (Arene.Lumiere l : a.lumieres()) {
+                if (l.z() != DessinBoite.Z1 || l.y() < Piste.SOL + 7) {
+                    continue; // seulement les lettres de l'enseigne
+                }
+                double tx = l.x() + 0.5;
+                double ty = l.y() + 0.5;
+                double tz = l.z() + 1.0;
+                double d = Math.sqrt((tx - ex) * (tx - ex) + (ty - ey) * (ty - ey) + (tz - ez) * (tz - ez));
+                for (double t = 0.5; t < d - 0.6; t += 0.1) {
+                    double k = t / d;
+                    int x = (int) Math.floor(ex + (tx - ex) * k);
+                    int y = (int) Math.floor(ey + (ty - ey) * k);
+                    int z = (int) Math.floor(ez + (tz - ez) * k);
+                    String id = m.id(x, y, z);
+                    assertTrue(id == null || id.endsWith(":light") || id.endsWith("barrier") || id.endsWith("chain"),
+                            "lettre " + l + " cachée par " + id + " en " + x + " " + y + " " + z);
+                }
+                vus++;
+            }
+            assertTrue(vus > 40, "lettres de l'enseigne : " + vus);
+        }
+    }
+
+    @Test
     void leDecorEstRicheEtLesLumieresNombreuses() {
         for (CarteBlockParty c : CarteBlockParty.values()) {
             Arene a = c.dessiner(15, 3);
@@ -142,6 +194,12 @@ class CartesBlockPartyTest {
             assertTrue(a.lumieres().size() <= 1500, nom(a) + " : " + a.lumieres().size() + " lumières");
             for (Arene.Lumiere l : a.lumieres()) {
                 String id = a.maquette().id(l.x(), l.y(), l.z());
+                if (l.estAmpoule()) {
+                    // une ampoule affichée : rien dans la maquette, ou ce qui la tient (chaîne, poteau)
+                    assertTrue(id == null || id.endsWith("chain") || id.endsWith("fence"),
+                            nom(a) + " : ampoule dans " + id + " en " + l);
+                    continue;
+                }
                 assertNotNull(id, nom(a) + " : lumière effacée en " + l);
                 assertTrue(id.endsWith(l.famille()), nom(a) + " : lumière remplacée par " + id + " en " + l);
                 assertFalse(Piste.dedans(a.cote(), l.x(), l.z()) && l.y() > Piste.SOL - Piste.FOSSE

@@ -29,6 +29,7 @@ import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Firework;
@@ -48,6 +49,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
+import org.joml.Quaternionf;
 import org.jetbrains.annotations.Nullable;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
@@ -56,7 +58,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.SplittableRandom;
@@ -131,6 +132,13 @@ final class PartieBlockParty extends Jeu {
     private @Nullable ItemDisplay bonusObjet;
     private @Nullable TextDisplay bonusTexte;
     private boolean bonusPose;
+    private int bonusTour;
+
+    // les ampoules du décor (des blocs affichés qui brillent)
+    private final Map<Arene.Lumiere, BlockDisplay> ampoules = new HashMap<>();
+
+    // la fin : le classement s'écrit après le verdict du cadre
+    private @Nullable String classementAAnnoncer;
 
     // la chute
     private final List<int[]> enSursis = new ArrayList<>();
@@ -190,6 +198,38 @@ final class PartieBlockParty extends Jeu {
         // la piste de la première manche (la carte a pu être dessinée pour un autre nombre de joueurs)
         poserSol(manche);
         figurants();
+        poserAmpoules();
+    }
+
+    /** Les ampoules des guirlandes et des projecteurs : de petits blocs de verre affichés, toujours lumineux. */
+    private void poserAmpoules() {
+        World w = partie.world();
+        for (Arene.Lumiere lu : arene.lumieres()) {
+            if (!lu.estAmpoule()) {
+                continue;
+            }
+            float t = lu.ampoule();
+            try {
+                BlockDisplay d = w.spawn(new Location(w, lu.x() + 0.5, lu.y() + 0.5, lu.z() + 0.5), BlockDisplay.class,
+                        x -> {
+                            x.setBlock(donnees(lu.bloc(couleurDe(lu))));
+                            x.setTransformation(new Transformation(new Vector3f(-t / 2, -t / 2, -t / 2),
+                                    new AxisAngle4f(), new Vector3f(t, t, t), new AxisAngle4f()));
+                            x.setBrightness(new Display.Brightness(15, 15));
+                            x.setViewRange(4f);
+                            x.setPersistent(false);
+                        });
+                ampoules.put(lu, d);
+            } catch (Throwable e) {
+                partie.cadre().plugin().getLogger().log(Level.FINE, "Block Party : ampoule", e);
+            }
+        }
+    }
+
+    /** La couleur d'une lumière du décor en ce moment de la musique. */
+    private Couleur couleurDe(Arene.Lumiere lu) {
+        List<Couleur> l = Couleur.LUMIERES;
+        return l.get(Math.floorMod(lu.groupe() + temps, l.size()));
     }
 
     /** Le DJ et la foule : des personnages immobiles qui dansent sur la musique. */
@@ -252,6 +292,11 @@ final class PartieBlockParty extends Jeu {
             return;
         }
         if (partie.etat() != Cycle.Etat.EN_COURS) {
+            if (partie.etat() == Cycle.Etat.FIN && classementAAnnoncer != null) {
+                // après « X gagne ! » du cadre : le classement
+                annoncer(classementAAnnoncer);
+                classementAAnnoncer = null;
+            }
             if (partie.etat() == Cycle.Etat.FIN && !objetsRetires) {
                 // fin au temps ou partie arrêtée par un admin : plus d'objets, de double saut ni de musique
                 objetsRetires = true;
@@ -270,6 +315,11 @@ final class PartieBlockParty extends Jeu {
         }
         ticks++;
         ticksPhase++;
+        try {
+            effetsDuDecor();
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Block Party : effets du décor", t);
+        }
         try {
             long now = System.currentTimeMillis();
             switch (phase) {
@@ -376,7 +426,70 @@ final class PartieBlockParty extends Jeu {
             if (dj != null) {
                 w.spawnParticle(Particle.NOTE, dj.x(), dj.y() + 2.3, dj.z(), 0, rng.nextDouble(), 0, 0, 1);
             }
+            faisceaux(null, 3);
         }
+    }
+
+    /**
+     * Des faisceaux de lumière : de quelques projecteurs vers la piste, chacun de sa couleur (ou tous de la couleur
+     * donnée).
+     */
+    private void faisceaux(@Nullable Couleur toutes, int combien) {
+        List<Arene.Lumiere> pr = arene.effets().projecteurs();
+        if (pr.isEmpty()) {
+            return;
+        }
+        World w = partie.world();
+        int d = arene.debut();
+        for (int k = 0; k < combien; k++) {
+            Arene.Lumiere lu = pr.get(rng.nextInt(pr.size()));
+            Couleur c = toutes != null ? toutes : couleurDe(lu);
+            Particle.DustOptions dust = new Particle.DustOptions(rgb(c.vraie()), 1.6f);
+            double x0 = lu.x() + 0.5;
+            double y0 = lu.y() + 0.2;
+            double z0 = lu.z() + 0.5;
+            double x1 = d + rng.nextDouble() * arene.cote();
+            double z1 = d + rng.nextDouble() * arene.cote();
+            double y1 = Piste.SOL + 1.0;
+            int n = 24;
+            for (int i = 1; i <= n; i++) {
+                double t = (double) i / n;
+                w.spawnParticle(Particle.DUST, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t, 1, 0.05,
+                        0.05, 0.05, 0, dust, true);
+            }
+        }
+    }
+
+    /** Les reflets de la boule à facettes et le faisceau du phare (chaque tick). */
+    private void effetsDuDecor() {
+        World w = partie.world();
+        PlanArene.Point b = arene.effets().boule();
+        if (b != null && ticks % 2 == 0) {
+            for (int k = 0; k < 3; k++) {
+                double th = rng.nextDouble() * 2 * Math.PI;
+                double ph = Math.acos(rng.nextDouble() * 2 - 1);
+                double r = 2.6;
+                double dx = Math.sin(ph) * Math.cos(th);
+                double dy = Math.cos(ph);
+                double dz = Math.sin(ph) * Math.sin(th);
+                w.spawnParticle(k == 0 ? Particle.END_ROD : Particle.WAX_OFF, b.x() + dx * r, b.y() + dy * r,
+                        b.z() + dz * r, 0, dx, dy, dz, k == 0 ? 0.25 : 1.0, null, true);
+            }
+        }
+        PlanArene.Point ph = arene.effets().phare();
+        if (ph != null && ticks % 2 == 0) {
+            double a = Math.toRadians((ticks * 4) % 360);
+            double cx = Math.cos(a);
+            double cz = Math.sin(a);
+            for (int i = 3; i <= 27; i += 3) {
+                w.spawnParticle(Particle.END_ROD, ph.x() + cx * i, ph.y(), ph.z() + cz * i, 1, 0.1, 0.1, 0.1, 0, null,
+                        true);
+            }
+        }
+    }
+
+    private static Color rgb(String hex) {
+        return Color.fromRGB(Integer.parseInt(hex.substring(1), 16));
     }
 
     private static Sound son(Melodies.Instrument i) {
@@ -403,6 +516,13 @@ final class PartieBlockParty extends Jeu {
         for (Arene.Lumiere lu : arene.lumieres()) {
             Couleur c = toutes != null ? toutes : l.get(Math.floorMod(lu.groupe() + temps, l.size()));
             BlockData d = donnees(lu.bloc(c));
+            if (lu.estAmpoule()) {
+                BlockDisplay a = ampoules.get(lu);
+                if (a != null && a.isValid() && !a.getBlock().matches(d)) {
+                    a.setBlock(d);
+                }
+                continue;
+            }
             Block b = w.getBlockAt(lu.x(), lu.y(), lu.z());
             if (!b.getBlockData().matches(d)) {
                 b.setBlockData(d, false);
@@ -430,10 +550,13 @@ final class PartieBlockParty extends Jeu {
                 p.playSound(p.getLocation(), disque, SoundCategory.RECORDS, 0.9f, 1f);
             }
         }
-        String titre = "<light_purple>♫ Manche " + numero + (solo() ? "" : "/" + reglages.manches());
+        // un titre court (le délai est dans le tableau et la barre d'action), jamais pour les spectateurs : il leur
+        // cacherait la piste
+        String titre = "<light_purple>♫ Manche " + numero;
         for (Player p : partie.joueursDansLArene()) {
-            partie.cadre().msg().title(p, titre, "<gray>Danse ! Temps pour trouver la couleur : <white>"
-                    + Danse.secondes(manche.delaiMs()), 0, 30, 10);
+            if (enJeu(p)) {
+                partie.cadre().msg().title(p, titre, "<gray>Danse !", 0, 30, 10);
+            }
         }
         if (manche.bonus() != null) {
             poserBonus(manche.bonus());
@@ -456,8 +579,9 @@ final class PartieBlockParty extends Jeu {
             }
         }
         ItemStack bloc = blocCouleur(c, manche.matiere());
-        String titre = "<" + c.texte() + "><b>■ " + c.nom().toUpperCase(Locale.ROOT) + " ■";
-        String sous = "<white>Va sur " + c.avecArticle() + " !";
+        // le mot seul en titre (« ■ BLEU CLAIR ■ » passait sous le tableau) ; les ■ dans la vraie teinte du béton
+        String titre = c.titre();
+        String sous = c.carre() + " <white>Va sur " + c.avecArticle() + " ! " + c.carre();
         for (Participant part : partie.participants()) {
             Player p = part.enVie() ? Bukkit.getPlayer(part.id()) : null;
             if (p != null && partie.dansLArene(p) && p.getGameMode() != GameMode.SPECTATOR) {
@@ -467,15 +591,31 @@ final class PartieBlockParty extends Jeu {
             }
         }
         for (Player p : partie.joueursDansLArene()) {
-            partie.cadre().msg().title(p, titre, sous, 0, (int) (manche.delaiMs() / 50) + 10, 5);
-            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_DIDGERIDOO, SoundCategory.RECORDS, 0.9f, 0.6f);
+            if (enJeu(p)) {
+                partie.cadre().msg().title(p, titre, sous, 0, (int) (manche.delaiMs() / 50) + 10, 5);
+            }
+            // « le disque qui s'arrête » : un clic, puis trois notes de basse qui descendent (voir ticTac)
             p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, SoundCategory.RECORDS, 0.8f, 0.6f);
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.RECORDS, 1f, 1.0f);
         }
+        faisceaux(c, 6);
         afficher(now);
+    }
+
+    /** Un joueur encore en jeu (pas un spectateur). */
+    private boolean enJeu(Player p) {
+        Participant part = partie.participant(p.getUniqueId());
+        return part != null && part.enVie() && p.getGameMode() != GameMode.SPECTATOR;
     }
 
     /** Le tic-tac du compte à rebours, de plus en plus rapide. */
     private void ticTac(long now) {
+        if (ticksPhase == 3 || ticksPhase == 6) {
+            float hauteur = ticksPhase == 3 ? 0.7f : 0.5f;
+            for (Player p : partie.joueursDansLArene()) {
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, SoundCategory.RECORDS, 1f, hauteur);
+            }
+        }
         long reste = phaseJusqua - now;
         double f = Math.max(0, Math.min(1, reste / (double) manche.delaiMs()));
         int pas = Math.max(2, (int) Math.round(2 + 8 * f));
@@ -627,10 +767,50 @@ final class PartieBlockParty extends Jeu {
         } else {
             resultat = Classement.Resultat.equipe(v.gagnants(), v.ensemble(), v.phrase());
             List<Podium.Place> places = Podium.classement(danseurs());
-            annoncer("<light_purple>Classement</light_purple> <gray>: <white>"
-                    + Msg.mini().escapeTags(Podium.texte(places)));
-            feuxDArtifice(v.gagnants());
+            // écrit après le verdict du cadre (« X gagne ! » d'abord, puis le classement)
+            classementAAnnoncer = "<light_purple>Classement</light_purple> <gray>: <white>"
+                    + Msg.mini().escapeTags(Podium.texte(places));
+            fete(v.gagnants());
         }
+    }
+
+    /** La fête du gagnant : la piste en or, les gagnants sur la scène, des feux d'artifice. */
+    private void fete(List<String> gagnants) {
+        World w = partie.world();
+        // toute la piste passe en or (et le sol revient sous ceux restés dessus)
+        BlockData or = Bukkit.createBlockData(Material.GOLD_BLOCK);
+        int d = arene.debut();
+        for (int x = d; x < d + arene.cote(); x++) {
+            for (int z = d; z < d + arene.cote(); z++) {
+                w.getBlockAt(x, Piste.SOL, z).setBlockData(or, false);
+            }
+        }
+        lumieres(Couleur.JAUNE);
+        // les gagnants montent sur la scène, à la place d'honneur
+        PlanArene.Point pod = arene.podium();
+        List<Player> sur = new ArrayList<>();
+        for (String nom : gagnants) {
+            Player p = Bukkit.getPlayerExact(nom);
+            Participant part = p == null ? null : partie.participant(p.getUniqueId());
+            if (p != null && part != null && part.statut() != Participant.Statut.PARTI && partie.dansLArene(p)
+                    && p.getGameMode() != GameMode.SPECTATOR) {
+                sur.add(p);
+            }
+        }
+        for (int i = 0; i < sur.size(); i++) {
+            Player p = sur.get(i);
+            double dec = sur.size() == 1 ? 0 : (i - (sur.size() - 1) / 2.0) * 1.2;
+            double rad = Math.toRadians(pod.yaw());
+            // le décalage suit la largeur de la scène (perpendiculaire au regard)
+            Location at = new Location(w, pod.x() + Math.cos(rad) * dec, pod.y(), pod.z() + Math.sin(rad) * dec,
+                    pod.yaw(), 5f);
+            p.setVelocity(new Vector());
+            p.setFallDistance(0);
+            if (p.teleport(at)) {
+                w.spawnParticle(Particle.TOTEM_OF_UNDYING, at.clone().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.3);
+            }
+        }
+        feuxDArtifice();
     }
 
     private List<Podium.Danseur> danseurs() {
@@ -642,46 +822,59 @@ final class PartieBlockParty extends Jeu {
         return out;
     }
 
-    /** Des feux d'artifice au-dessus des gagnants et autour de la piste. */
-    private void feuxDArtifice(List<String> gagnants) {
+    /** Fusées tirées pendant la fête, et sur combien de temps (ticks). */
+    static final int FUSEES = 12;
+    static final int FUSEES_TICKS = 100;
+
+    /**
+     * Des feux d'artifice : une douzaine de fusées sur cinq secondes, tirées des coins de la piste et de la scène, qui
+     * éclatent haut (pas au ras des joueurs), aux couleurs de la dernière piste et en or.
+     */
+    private void feuxDArtifice() {
         List<Location> points = new ArrayList<>();
-        for (String nom : gagnants) {
-            Player p = Bukkit.getPlayerExact(nom);
-            if (p != null && partie.dansLArene(p)) {
-                points.add(p.getLocation().add(0, 3, 0));
-            }
+        World w = partie.world();
+        int a = arene.debut() - 2;
+        int b = arene.debut() + arene.cote() + 1;
+        for (int[] c : new int[][]{{a, a}, {b, a}, {a, b}, {b, b}}) {
+            points.add(new Location(w, c[0] + 0.5, Piste.SOL + 1, c[1] + 0.5));
         }
         for (PlanArene.Point pt : arene.feux()) {
-            points.add(new Location(partie.world(), pt.x(), pt.y() + 2, pt.z()));
+            points.add(new Location(w, pt.x(), pt.y(), pt.z()));
         }
-        if (points.isEmpty() || !partie.cadre().plugin().isEnabled()) {
-            return;
-        }
-        for (int k = 0; k < 8; k++) {
-            Location at = points.get(k % points.size());
-            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> feu(at), 6L + k * 8L);
-        }
-    }
-
-    private void feu(Location at) {
-        if (partie.nettoyee() || at.getWorld() == null) {
+        if (!partie.cadre().plugin().isEnabled()) {
             return;
         }
         List<Color> couleurs = new ArrayList<>();
-        for (Couleur c : Couleur.LUMIERES) {
-            couleurs.add(Color.fromRGB(Integer.parseInt(c.texte().substring(1), 16)));
+        for (Couleur c : manche.palette()) {
+            couleurs.add(rgb(c.vraie()));
         }
+        couleurs.add(Color.fromRGB(0xffc81e));
+        couleurs.add(Color.fromRGB(0xffe36b));
+        for (int k = 0; k < FUSEES; k++) {
+            Location at = points.get(k % points.size());
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> feu(at, couleurs),
+                    4L + (long) k * FUSEES_TICKS / FUSEES);
+        }
+    }
+
+    private void feu(Location at, List<Color> couleurs) {
+        if (partie.nettoyee() || at.getWorld() == null) {
+            return;
+        }
+        // dans la salle fermée (plafond à 19 blocs), des fusées plus courtes
+        int puissance = arene.carte() == CarteBlockParty.BOITE ? 1 : 1 + rng.nextInt(2);
         apparitionDuJeu = true;
         try {
-            at.getWorld().spawn(at.clone().add(rng.nextDouble(-1.5, 1.5), 0, rng.nextDouble(-1.5, 1.5)),
+            at.getWorld().spawn(at.clone().add(rng.nextDouble(-0.5, 0.5), 0, rng.nextDouble(-0.5, 0.5)),
                     Firework.class, fw -> {
                         FireworkMeta meta = fw.getFireworkMeta();
+                        Color or = Color.fromRGB(0xffc81e);
                         meta.addEffect(FireworkEffect.builder().with(rng.nextBoolean() ? FireworkEffect.Type.BALL_LARGE
                                         : FireworkEffect.Type.STAR)
                                 .withColor(couleurs.get(rng.nextInt(couleurs.size())),
-                                        couleurs.get(rng.nextInt(couleurs.size())))
+                                        couleurs.get(rng.nextInt(couleurs.size())), or)
                                 .withFade(Color.WHITE).trail(true).flicker(rng.nextBoolean()).build());
-                        meta.setPower(1);
+                        meta.setPower(puissance);
                         fw.setFireworkMeta(meta);
                         fw.setPersistent(false);
                     });
@@ -784,27 +977,41 @@ final class PartieBlockParty extends Jeu {
         double x = arene.debut() + manche.bonusX() + 0.5;
         double z = arene.debut() + manche.bonusZ() + 0.5;
         try {
-            bonusObjet = w.spawn(new Location(w, x, Piste.SOL + 1.6, z), ItemDisplay.class, d -> {
+            bonusTour = 0;
+            bonusObjet = w.spawn(new Location(w, x, Piste.SOL + 1.7, z), ItemDisplay.class, d -> {
                 d.setItemStack(ItemStack.of(b.icone()));
-                d.setBillboard(Display.Billboard.VERTICAL);
-                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
-                        new Vector3f(0.8f, 0.8f, 0.8f), new AxisAngle4f()));
+                d.setBillboard(Display.Billboard.FIXED);
+                d.setTransformation(transformationBonus(0));
+                d.setBrightness(new Display.Brightness(15, 15));
                 d.setGlowing(true);
                 d.setPersistent(false);
             });
-            bonusTexte = w.spawn(new Location(w, x, Piste.SOL + 2.4, z), TextDisplay.class, d -> {
-                d.text(Msg.mm("<" + b.teinte() + "><b>" + b.nom()));
+            bonusTexte = w.spawn(new Location(w, x, Piste.SOL + 3.2, z), TextDisplay.class, d -> {
+                d.text(Msg.mm("<" + b.teinte() + "><b>✦ Bonus : " + b.nom() + " ✦"));
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setSeeThrough(true);
+                d.setShadowed(true);
+                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
+                        new Vector3f(1.5f, 1.5f, 1.5f), new AxisAngle4f()));
                 d.setPersistent(false);
             });
             bonusPose = true;
+            flash = "<yellow>✦ Un bonus est apparu sur la piste ! <" + b.teinte() + ">" + b.nom();
+            flashJusqua = System.currentTimeMillis() + 2_500;
             for (Player p : partie.joueursDansLArene()) {
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, SoundCategory.RECORDS, 0.6f, 0.7f);
             }
         } catch (Throwable t) {
             partie.cadre().plugin().getLogger().log(Level.FINE, "Block Party : bonus", t);
         }
+    }
+
+    /** L'objet du bonus, un quart de tour plus loin à chaque pas, qui monte et descend. */
+    private static Transformation transformationBonus(int tour) {
+        float t = 1.4f;
+        float haut = (float) (0.25 * Math.sin(tour * Math.PI / 2));
+        return new Transformation(new Vector3f(0, haut, 0),
+                new Quaternionf().rotateY((float) (tour * Math.PI / 2)), new Vector3f(t, t, t), new Quaternionf());
     }
 
     private void retirerBonus() {
@@ -826,7 +1033,20 @@ final class PartieBlockParty extends Jeu {
         }
         double bx = arene.debut() + manche.bonusX() + 0.5;
         double bz = arene.debut() + manche.bonusZ() + 0.5;
-        partie.world().spawnParticle(Particle.HAPPY_VILLAGER, bx, Piste.SOL + 1.4, bz, 2, 0.3, 0.3, 0.3, 0);
+        World w = partie.world();
+        w.spawnParticle(Particle.HAPPY_VILLAGER, bx, Piste.SOL + 1.4, bz, 2, 0.3, 0.3, 0.3, 0);
+        // une colonne de lumière, visible de loin
+        for (int k = 0; k < 2; k++) {
+            w.spawnParticle(Particle.END_ROD, bx, Piste.SOL + 1 + rng.nextDouble() * 6, bz, 1, 0.05, 0.1, 0.05, 0,
+                    null, true);
+        }
+        // l'objet tourne (un quart de tour toutes les demi-secondes, en douceur)
+        if (ticksPhase % 10 == 0 && bonusObjet != null && bonusObjet.isValid()) {
+            bonusTour++;
+            bonusObjet.setInterpolationDelay(0);
+            bonusObjet.setInterpolationDuration(10);
+            bonusObjet.setTransformation(transformationBonus(bonusTour));
+        }
         for (Participant part : partie.participants()) {
             Player p = part.enVie() ? Bukkit.getPlayer(part.id()) : null;
             if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
@@ -1042,7 +1262,8 @@ final class PartieBlockParty extends Jeu {
                     + " moment";
             case ARRET -> {
                 long reste = Math.max(0, phaseJusqua - now);
-                nom = "<white>Va sur <" + c.texte() + "><b>" + c.nom() + "</b></" + c.texte() + "> <gray>· <white>"
+                nom = c.carre() + " <white>Va sur <" + c.texte() + "><b>" + c.nom() + "</b></" + c.texte() + "> "
+                        + c.carre() + " <gray>· <white>"
                         + Danse.secondes(reste);
                 progres = (float) Math.max(0, Math.min(1, reste / (double) manche.delaiMs()));
                 couleur = barre(c);
@@ -1066,13 +1287,21 @@ final class PartieBlockParty extends Jeu {
             if (!tempsMonde && heureVue.add(p.getUniqueId())) {
                 p.setPlayerTime(arene.heure(), false);
             }
-            Participant part = partie.participant(p.getUniqueId());
-            boolean enJeu = part != null && part.enVie() && p.getGameMode() != GameMode.SPECTATOR;
+            boolean enJeu = enJeu(p);
             if (flash != null && now < flashJusqua && phase != Phase.ARRET) {
                 partie.cadre().msg().actionBar(p, flash);
             } else if (phase == Phase.ARRET && enJeu) {
-                partie.cadre().msg().actionBar(p, "<" + c.texte() + ">■■■ <b>" + c.nom() + "</b> ■■■");
-            } else if (phase == Phase.DANSE && enJeu) {
+                partie.cadre().msg().actionBar(p, c.carre() + c.carre() + c.carre() + " <" + c.texte() + "><b>"
+                        + c.nom() + "</b></" + c.texte() + "> " + c.carre() + c.carre() + c.carre());
+            } else if (phase == Phase.ARRET) {
+                // les spectateurs : pas de titre (il cacherait la piste), juste la couleur et qui reste
+                partie.cadre().msg().actionBar(p, c.carre() + " <" + c.texte() + ">" + c.nom() + "</" + c.texte()
+                        + "> " + c.carre() + " <gray>· <white>" + TextUtil.count(partie.vivants(), "joueur debout",
+                        "joueurs debout"));
+            } else if (phase == Phase.DANSE && !enJeu) {
+                partie.cadre().msg().actionBar(p, "<light_purple>♫ Manche " + numero + "</light_purple> <gray>· <white>"
+                        + TextUtil.count(partie.vivants(), "joueur debout", "joueurs debout"));
+            } else if (phase == Phase.DANSE) {
                 partie.cadre().msg().actionBar(p, "<gray>Manche <white>" + numero + "</white> · temps pour trouver"
                         + " la couleur : <white>" + Danse.secondes(manche.delaiMs()) + "</white>"
                         + (doubleSaut.contains(p.getUniqueId()) ? " · <#bfe8ff>double saut prêt" : ""));
@@ -1201,6 +1430,12 @@ final class PartieBlockParty extends Jeu {
             }
         }
         figurants.clear();
+        for (BlockDisplay d : ampoules.values()) {
+            if (d.isValid()) {
+                d.remove();
+            }
+        }
+        ampoules.clear();
         if (compte && !solo()) {
             List<UUID> joueurs = new ArrayList<>();
             for (Player p : partie.joueursDansLArene()) {
