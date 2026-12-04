@@ -289,6 +289,43 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  meurtre:
+    # false : le Meurtre au QG n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut s'entraîner seul ; le
+    # vrai jeu commence à 3) et joueurs au plus (de 2 à 16).
+    joueurs-min: 3
+    joueurs-max: 15
+    # Durée d'une partie (de 60 à 1200 secondes), plus quelques secondes par
+    # joueur (de 0 à 60). Quand le temps est fini, les innocents gagnent.
+    duree-secondes: 300
+    secondes-par-joueur: 5
+    # Le meurtrier et le détective reçoivent leur arme après ce temps (de 0 à
+    # 60 secondes) : le temps de se disperser.
+    armes-apres-secondes: 10
+    # Lingots d'or à ramasser pour gagner un arc (de 1 à 64), et un lingot
+    # apparaît sur la carte toutes les … secondes (de 1 à 60).
+    or-pour-un-arc: 10
+    or-toutes-les-secondes: 3
+    # Le meurtrier peut lancer son épée (clic droit) ; elle lui revient après
+    # le temps indiqué (de 1 à 30 secondes).
+    lancer-l-epee: true
+    retour-epee-secondes: 5
+    # Temps pour recharger une flèche après un tir (de 1 à 30 secondes).
+    recharge-fleche-secondes: 4
+    # Pendant les dernières secondes (de 0 à 300 ; 0 = jamais), le meurtrier
+    # reçoit une boussole qui montre l'innocent le plus proche.
+    boussole-secondes: 60
+    # Deux meurtriers quand il y a au moins « deux-meurtriers-des » joueurs
+    # (de 4 à 16). Désactivé de base.
+    deux-meurtriers: false
+    deux-meurtriers-des: 12
+    # La carte : auto (au hasard, ou d'après le vote), manoir, train ou base.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

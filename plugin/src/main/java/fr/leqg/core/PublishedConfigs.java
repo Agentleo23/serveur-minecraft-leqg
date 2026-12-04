@@ -66,7 +66,9 @@ final class PublishedConfigs {
                     // 2.4.1 à 2.5.3 : trois cartes de BedWars (la 2.6.0 ajoute le Loup-Garou en rond, jeux.loupgarou)
                     "6330750ae605fdd51273a24d7877795a667fd9ea6e6fde3260aea9957e5818db", // 12570bf (2.4.1) ... cd2dd72 (2.5.3)
                     // 2.6.0 : Loup-Garou en rond (la 2.7.0 ajoute le TNT Run, jeux.tntrun)
-                    "db7ebe55d8eee07146bcd9df6a03e9cb8a7bfcf45f5168af0437414ae60e0029" // 3d6aa2b (2.6.0)
+                    "db7ebe55d8eee07146bcd9df6a03e9cb8a7bfcf45f5168af0437414ae60e0029", // 3d6aa2b (2.6.0)
+                    // 2.7.0 : TNT Run (la 2.8.0 ajoute le Meurtre au QG, jeux.meurtre)
+                    "129e3817f6e1433fb68f22f2899c237d9e32eb7f54daa9249d9b34e86f879c09" // 56fe3c6 (2.7.0)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

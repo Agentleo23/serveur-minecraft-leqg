@@ -243,6 +243,40 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuMeurtreLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre m = MiniJeuxSettings.from(shipped(), x -> { }).meurtre();
+        assertEquals(fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(3, m.joueursMin());
+        assertEquals(15, m.joueursMax());
+        assertEquals(10, m.orPourArc());
+        assertFalse(m.deuxMeurtriers());
+        assertEquals(null, m.carte(), "carte automatique");
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.meurtre.joueurs-min", 12);
+        c.set("jeux.meurtre.joueurs-max", 5);
+        c.set("jeux.meurtre.or-pour-un-arc", 0);
+        c.set("jeux.meurtre.carte", "volcan");
+        c.set("jeux.meurtre.lancer-l-epee", "peut-être");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre a = MiniJeuxSettings.from(c, w::add).meurtre();
+        assertEquals(5, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(1, a.orPourArc());
+        assertEquals(null, a.carte());
+        assertTrue(a.lancerEpee());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("jeux.meurtre.joueurs-min (12) est plus grand que joueurs-max (5) : 5 utilisé"), all);
+        assertTrue(all.contains("jeux.meurtre.carte doit valoir auto, manoir, train ou base (« volcan ») : auto utilisé"),
+                all);
+        assertEquals(4, w.size(), all);
+        c.set("jeux.meurtre.carte", "Le Train de nuit");
+        fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre b = MiniJeuxSettings.from(c, x -> { }).meurtre();
+        assertEquals(fr.leqg.minijeux.jeux.meurtre.CarteMeurtre.TRAIN, b.carte());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void valeursAbimees() {
         MemoryConfiguration c = new MemoryConfiguration();
         c.set("ouvert", "oui");

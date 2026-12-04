@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa270_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.8.0 : le Meurtre au QG (jeux.meurtre)
+        assertUpdatedFrom("2.7.0", List.of("minijeux.yml"));
+        String old = new String(published("2.7.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("meurtre:"));
+        assertTrue(old.contains("\n  tntrun:\n"), "la 2.7.0 avait déjà le TNT Run");
+        assertTrue(now.contains("\n  meurtre:\n") && now.contains("or-pour-un-arc: 10")
+                && now.contains("boussole-secondes: 60") && now.contains("deux-meurtriers: false"));
+    }
+
+    @Test
     void miseAJourDepuisLa260_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.7.0 : le TNT Run (jeux.tntrun)
         assertUpdatedFrom("2.6.0", List.of("minijeux.yml"));

@@ -1,0 +1,297 @@
+# ═══════════════════════════════════════════════════════════════
+#  LEQG — mini-jeux (module « minijeux »)
+#
+#  /minijeux emmène un joueur au salon des mini-jeux, un autre monde
+#  du serveur ; /survie le ramène. Ses affaires de survie (inventaire,
+#  armure, coffre de l'Ender, expérience, vie, faim, effets, position…)
+#  sont mises de côté dans un coffre sur le disque à son départ, et lui
+#  sont rendues à l'identique à son retour, même après une déconnexion
+#  ou un plantage du serveur. Rien des mini-jeux ne passe en survie.
+#
+#  Après modification :  /leqg reload
+#  État du module      :  /leqg diag minijeux   (et /leqg diag coffres)
+#
+#  Les textes sont au format MiniMessage (https://docs.advntr.dev/minimessage/format).
+# ═══════════════════════════════════════════════════════════════
+
+# L'interrupteur de l'admin : false = plus aucun départ aux mini-jeux (ceux
+# qui y sont déjà peuvent toujours rentrer avec /survie). En jeu, on peut aussi
+# fermer pour un moment avec /leqg minijeux fermer (et rouvrir avec ouvrir).
+ouvert: true
+
+# Avant de partir, le joueur reste immobile ce nombre de secondes (de 0 à 30).
+preparation-secondes: 5
+
+# Il faut ne pas avoir pris de dégâts depuis ce nombre de secondes pour partir
+# (de 0 à 60) : pas de fuite en plein combat.
+combat-secondes: 10
+
+# Une ligne à la connexion, pour que chacun connaisse /minijeux.
+annonce-connexion:
+  actif: true
+  texte: "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre potes (tes affaires de survie restent au chaud)."
+
+# Annoncer en survie le début de chaque partie (false : seuls les joueurs aux
+# mini-jeux sont prévenus).
+annonces-en-survie: false
+
+# File d'attente de chaque jeu, au salon.
+file-attente:
+  # Dès que le minimum de joueurs est atteint, la partie démarre après ce délai
+  # (de 5 à 300 secondes)…
+  delai-secondes: 30
+  # … raccourci à celui-ci quand la file est pleine (de 3 à 120 secondes).
+  delai-complet-secondes: 10
+
+partie:
+  # Compte à rebours dans l'arène avant le départ (de 3 à 30 secondes).
+  compte-a-rebours-secondes: 10
+  # Écran de fin avant le retour au salon (de 3 à 30 secondes).
+  fin-secondes: 8
+
+# Les jeux (d'autres arrivent avec les prochaines mises à jour de LEQG).
+jeux:
+  # Spleef : des étages de neige au-dessus d'un filet. Chacun reçoit une pelle
+  # qui casse la neige d'un coup ; on creuse sous les pieds des autres, et qui
+  # tombe tout en bas est éliminé de la manche. Le dernier debout gagne la
+  # manche, celui qui gagne le plus de manches gagne la partie. Pas de coups.
+  spleef:
+    # false : Spleef n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (de 1 à 8 ; 1 = chacun peut s'entraîner
+    # seul) et joueurs au plus (de 2 à 8 ; l'arène grandit avec eux).
+    joueurs-min: 2
+    joueurs-max: 6
+    # Manches par partie (de 1 à 9). La partie s'arrête plus tôt quand le
+    # premier ne peut plus être rattrapé.
+    manches: 3
+    # Durée maximale d'une manche (de 30 à 600 secondes) : à la fin, ceux qui
+    # sont encore debout gagnent la manche ensemble.
+    duree-manche-secondes: 150
+    # Étages de neige, l'un au-dessus de l'autre (de 1 à 4).
+    etages: 3
+    # Boules de neige : on en gagne une tous les « blocs-par-boule » blocs
+    # cassés (de 1 à 10 ; 16 au plus dans l'inventaire). Lancées sur la neige,
+    # elles la cassent de loin.
+    boules-de-neige: true
+    blocs-par-boule: 2
+
+  # BedWars : chaque équipe a son île, son lit et sa forge (fer et or) ; le
+  # lit est au milieu de la base, à découvert : à chacun de le protéger avec
+  # des blocs. Les diamants sont sur les îles d'à côté, les émeraudes au
+  # centre. On achète blocs, armes et armures à la boutique de sa base, et des
+  # améliorations pour toute l'équipe avec des diamants. Tant que son lit tient,
+  # on réapparaît ; sans lit, la prochaine mort est la dernière. La dernière
+  # équipe en vie gagne. Seul (lancé par l'admin), c'est un entraînement.
+  # Trois cartes : « qg » (Le QG, jusqu'à 6 bases), « camping » (Le Camping,
+  # jusqu'à 4 bases) et « grande » (Le Festival, jusqu'à 8 bases, pour 10 à 16
+  # joueurs).
+  bedwars:
+    # false : BedWars n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (de 1 à 12) et joueurs au plus (de 2 à 24).
+    joueurs-min: 2
+    joueurs-max: 16
+    # 1 : chacun pour soi ; 2 : par équipes de deux (de 1 à 4). Les équipes se
+    # forment dans l'ordre de la file : le 1er Rouge, le 2e Bleue… S'il y a plus
+    # de joueurs que de bases, les équipes grossissent toutes seules (16 joueurs
+    # sur la grande carte : 8 équipes de deux).
+    joueurs-par-equipe: 1
+    # Nombre de bases sur la carte : 0 = autant que d'équipes (automatique) ;
+    # de 2 à 8 = toujours ce nombre, au plus ce que la carte en a (les bases
+    # sans joueur n'ont pas de lit).
+    equipes: 0
+    # La carte : auto (la grande carte quand on est nombreux, sinon le QG ou le
+    # Camping au hasard, ou celle que la file a votée), qg, camping ou grande
+    # (toujours celle-là).
+    carte: auto
+    # En automatique : la grande carte à partir de ce nombre de joueurs (de 2 à
+    # 24).
+    grande-carte-a-partir-de: 7
+    # true : en automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (la carte la plus votée l'emporte).
+    vote-de-la-carte: true
+    # Durée maximale d'une partie (de 5 à 120 minutes) : ensuite, les équipes
+    # encore en vie finissent à égalité.
+    duree-max-minutes: 30
+    # Tous les lits sont détruits au bout de ces minutes, pour que la partie
+    # finisse (de 0 à 120 ; 0 = jamais).
+    lits-detruits-apres-minutes: 20
+    # Secondes avant de réapparaître, tant que son lit tient (de 1 à 30).
+    reapparition-secondes: 5
+    # L'heure dans l'arène (le temps y est arrêté) : jour, crepuscule ou nuit.
+    ambiance: crepuscule
+
+  # Build Battle : un thème (voté parmi trois), quelques minutes pour
+  # construire en créatif sur sa parcelle (une île flottante autour du QG),
+  # puis tout le monde note les constructions des autres, de « Bof » à
+  # « Légendaire » ; la plus appréciée gagne. Seul, c'est un entraînement
+  # (on note sa propre construction). Rien du mode créatif ne revient en
+  # survie : l'inventaire est vidé et l'arène est supprimée à la fin.
+  buildbattle:
+    # false : Build Battle n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (de 1 à 8 ; 1 = chacun peut s'entraîner
+    # seul) et joueurs au plus (de 2 à 8 ; une parcelle chacun).
+    joueurs-min: 2
+    joueurs-max: 6
+    # Temps de construction (de 60 à 1800 secondes).
+    construction-secondes: 300
+    # true : on vote pour le thème parmi trois tirés au sort ; false : il est
+    # tiré au sort directement. Durée du vote du thème (de 5 à 60 secondes).
+    vote-du-theme: true
+    vote-du-theme-secondes: 12
+    # Temps pour noter chaque construction (de 8 à 90 secondes ; plus court si
+    # tout le monde a voté). Sans vote, c'est « Bien ».
+    vote-secondes: 20
+    # Créatures (œufs d'animaux), supports d'armure, cadres, véhicules… au plus
+    # sur une parcelle (de 0 à 60). Les monstres ne sont jamais permis.
+    entites-max: 20
+    # Les thèmes possibles (au moins 3 ; 28 caractères au plus chacun). On évite
+    # de reproposer ceux des dernières parties.
+    themes:
+      - "Château"
+      - "Dragon"
+      - "Fusée"
+      - "Pizza"
+      - "Phare"
+      - "Bateau pirate"
+      - "Cabane dans les arbres"
+      - "Volcan"
+      - "Robot"
+      - "Licorne"
+      - "Montgolfière"
+      - "Train à vapeur"
+      - "Igloo"
+      - "Pyramide"
+      - "Moulin à vent"
+      - "Fontaine"
+      - "Arbre géant"
+      - "Gâteau d'anniversaire"
+      - "Hamburger"
+      - "Glace à l'italienne"
+      - "Champignon géant"
+      - "Sous-marin"
+      - "Avion"
+      - "Voiture de course"
+      - "Sorcière"
+      - "Maison hantée"
+      - "Citrouille"
+      - "Bonhomme de neige"
+      - "Sapin de Noël"
+      - "Fête foraine"
+      - "Ferme"
+      - "Aquarium"
+      - "Jardin japonais"
+      - "Temple"
+      - "Tour Eiffel"
+      - "Radio"
+      - "Talkie-walkie"
+      - "Le QG"
+      - "Boulangerie"
+      - "Bibliothèque"
+      - "Manette de jeu"
+      - "Guitare"
+      - "Piano"
+      - "Île déserte"
+      - "Cascade"
+      - "Arc-en-ciel"
+      - "Planète"
+      - "Soucoupe volante"
+      - "Astronaute"
+      - "Dinosaure"
+      - "Chat"
+      - "Panda"
+      - "Pieuvre"
+      - "Tortue"
+      - "Abeille"
+      - "Papillon"
+      - "Escargot"
+      - "Cactus"
+      - "Feu de camp"
+      - "Horloge"
+      - "Trône"
+      - "Coffre au trésor"
+      - "Portail magique"
+      - "Château de sable"
+      - "Sushi"
+      - "Croissant"
+      - "Donut"
+      - "Montagnes russes"
+      - "Stade"
+      - "Labyrinthe"
+      - "Hélicoptère"
+      - "Phénix"
+
+  # Le Loup-Garou « en rond » : assis autour du feu de camp, un meneur
+  # automatique annonce la nuit et le jour ; chacun agit dans son menu.
+  # (Rien à voir avec le Loup-Garou en temps réel de la survie, /lg.)
+  loupgarou:
+    # false : le Loup-Garou n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie et joueurs au plus (de 4 à 15).
+    joueurs-min: 5
+    joueurs-max: 15
+    # La composition : vote (les joueurs votent au début de la partie),
+    # simple (1re partie : la Voyante voit le rôle, pas de Maire), normal
+    # (conseillé) ou max (tous les rôles).
+    mode: vote
+    # Durée du vote du mode (de 10 à 60 secondes).
+    vote-du-mode-secondes: 20
+    # Temps de chaque rôle la nuit : Voyante, Salvateur, Sorcière, Cupidon
+    # (de 10 à 90 secondes ; plus court s'il a agi).
+    role-secondes: 25
+    # Temps des loups pour choisir leur victime (de 15 à 120 secondes).
+    loups-secondes: 45
+    # Temps d'une décision après une mort : tir du Chasseur, successeur du
+    # Maire, choix du Bouc émissaire (de 10 à 90 secondes).
+    decision-secondes: 25
+    # Durée de l'élection du Maire, le premier jour (de 15 à 180 secondes).
+    election-secondes: 45
+    # Durée du débat chaque jour, avant le vote (de 30 à 600 secondes ; plus
+    # court si la plupart des vivants se disent prêts).
+    debat-secondes: 120
+    # Durée du vote du village (de 15 à 180 secondes ; plus court si tout le
+    # monde a voté).
+    vote-secondes: 45
+    # Au-delà de ce jour, le village est maudit : personne ne gagne (de 3 à 30).
+    jours-max: 12
+
+  # Le TNT Run : des étages de sable posés sur de la TNT ; chaque bloc où
+  # l'on passe tombe juste après (sans explosion). Qui tombe sous le dernier
+  # étage est éliminé de la manche ; le dernier debout la gagne.
+  tntrun:
+    # false : le TNT Run n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut s'entraîner seul) et
+    # joueurs au plus (de 2 à 16 ; les étages grandissent avec eux).
+    joueurs-min: 2
+    joueurs-max: 15
+    # Manches par partie (de 1 à 9 ; la partie s'arrête plus tôt quand le
+    # premier ne peut plus être rattrapé).
+    manches: 3
+    # Durée maximale d'une manche (de 30 à 600 secondes) ; ensuite, ceux
+    # encore debout la gagnent ensemble.
+    duree-manche-secondes: 120
+    # Étages l'un au-dessus de l'autre (de 2 à 4).
+    etages: 4
+    # Temps entre le passage d'un joueur sur un bloc et sa chute (de 150 à
+    # 2000 millisecondes).
+    delai-chute-ms: 500
+    # Au début de chaque manche, le sol tient ce temps-là (de 0 à 10
+    # secondes) : le temps de s'écarter des autres.
+    sol-solide-secondes: 3
+    # Doubles sauts par manche (de 0 à 5) : la plume dans la barre.
+    doubles-sauts: 2
+    # La carte : auto (au hasard, ou d'après le vote), qg, mine ou nuages.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
+  # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
+  # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
+  essai:
+    visible: false
+    # Durée maximale d'une partie (de 30 à 1800 secondes).
+    duree-secondes: 120

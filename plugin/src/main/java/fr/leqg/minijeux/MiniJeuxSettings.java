@@ -7,6 +7,8 @@ import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
 import fr.leqg.minijeux.jeux.buildbattle.Themes;
 import fr.leqg.minijeux.jeux.loupgarou.CompositionsRond;
 import fr.leqg.minijeux.jeux.loupgarou.ReglagesLoupGarou;
+import fr.leqg.minijeux.jeux.meurtre.CarteMeurtre;
+import fr.leqg.minijeux.jeux.meurtre.ReglagesMeurtre;
 import fr.leqg.minijeux.jeux.spleef.ReglagesSpleef;
 import fr.leqg.minijeux.jeux.tntrun.CarteTntRun;
 import fr.leqg.minijeux.jeux.tntrun.ReglagesTntRun;
@@ -35,13 +37,14 @@ import java.util.function.Consumer;
  * @param buildBattle         les réglages du Build Battle
  * @param loupGarou           les réglages du Loup-Garou en rond
  * @param tntrun              les réglages du TNT Run
+ * @param meurtre             les réglages du Meurtre au QG
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
                                int fileCompletSecondes, int attenteSecondes, int finSecondes, boolean essaiVisible,
                                int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
                                ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
-                               ReglagesTntRun tntrun) {
+                               ReglagesTntRun tntrun, ReglagesMeurtre meurtre) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -49,7 +52,42 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
     static MiniJeuxSettings defaults() {
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
-                ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut());
+                ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut());
+    }
+
+    /** Les réglages du Meurtre au QG ({@code jeux.meurtre}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesMeurtre meurtre(Reader r, Consumer<String> warn) {
+        ReglagesMeurtre d = ReglagesMeurtre.defaut();
+        int min = r.integer("jeux.meurtre.joueurs-min", d.joueursMin(), 1, ReglagesMeurtre.JOUEURS_MAX);
+        int max = r.integer("jeux.meurtre.joueurs-max", d.joueursMax(), 2, ReglagesMeurtre.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.meurtre.joueurs-min (" + min + ") est plus grand que joueurs-max (" + max
+                    + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.meurtre.carte", "auto");
+        CarteMeurtre carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteMeurtre.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.meurtre.carte doit valoir auto, manoir, train ou base (« " + nomCarte
+                        + " ») : auto utilisé");
+            }
+        }
+        return new ReglagesMeurtre(r.bool("jeux.meurtre.visible", d.visible()), min, max,
+                r.integer("jeux.meurtre.duree-secondes", d.dureeSec(), 60, 1200),
+                r.integer("jeux.meurtre.secondes-par-joueur", d.secondesParJoueur(), 0, 60),
+                r.integer("jeux.meurtre.armes-apres-secondes", d.armesApresSec(), 0, 60),
+                r.integer("jeux.meurtre.or-pour-un-arc", d.orPourArc(), 1, 64),
+                r.integer("jeux.meurtre.or-toutes-les-secondes", d.orIntervalleSec(), 1, 60),
+                r.bool("jeux.meurtre.lancer-l-epee", d.lancerEpee()),
+                r.integer("jeux.meurtre.retour-epee-secondes", d.retourEpeeSec(), 1, 30),
+                r.integer("jeux.meurtre.recharge-fleche-secondes", d.rechargeFlecheSec(), 1, 30),
+                r.integer("jeux.meurtre.boussole-secondes", d.boussoleSec(), 0, 300),
+                r.bool("jeux.meurtre.deux-meurtriers", d.deuxMeurtriers()),
+                r.integer("jeux.meurtre.deux-meurtriers-des", d.deuxMeurtriersDes(), 4, ReglagesMeurtre.JOUEURS_MAX),
+                carte,
+                r.bool("jeux.meurtre.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du TNT Run ({@code jeux.tntrun}), avec des valeurs sûres et un avertissement si besoin. */
@@ -211,7 +249,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 bedwars(r, warn),
                 buildBattle,
                 loupGarou(r, warn),
-                tntrun(r, warn));
+                tntrun(r, warn),
+                meurtre(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */
