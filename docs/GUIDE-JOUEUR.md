@@ -453,7 +453,55 @@ t'arrêter** : rester immobile ne sauve pas, le bloc sous tes pieds tombe quand 
   et une **revanche** est proposée dans le chat : un clic sur **[Rejouer au TNT Run]** te remet dans la file.
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie, c'est un abandon. S'il ne reste qu'un joueur, il gagne.
 
-D'autres jeux (Meurtre au QG, Block Party, Parkour…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
+### 🗡️ Le Meurtre au QG (3 à 15 joueurs, trois cartes)
+
+**Un meurtrier se cache parmi vous.** Au début, chacun reçoit un **rôle secret** (un titre au milieu de l'écran, et
+une ligne dans le chat que toi seul vois) :
+- **le meurtrier** (un seul) : il reçoit une **épée** ; un coup suffit. **Clic droit** : il la **lance** (elle file
+  droit devant et tue le premier qu'elle touche), puis elle lui revient au bout de 5 secondes. Il gagne s'il ne reste
+  plus aucun innocent. Il doit se cacher : s'il frappe devant tout le monde, on le saura !
+- **le détective** (un seul) : il reçoit un **arc** et **une flèche qui revient toute seule** (4 secondes après le
+  tir). Une flèche tue d'un coup. **Attention** : s'il tue un innocent, **il meurt avec lui** et son arc tombe par
+  terre.
+- **les innocents** : tous les autres. Ils doivent **survivre** et ouvrir l'œil. Ils ramassent l'**or** qui apparaît
+  un peu partout (il suffit de marcher dessus) : **10 lingots = un arc** (avec la même règle que le détective).
+
+Comment ça se passe :
+- **Rejoindre** : au salon, boussole → Meurtre au QG (ou `/qg rejoindre meurtre`). À partir de trois, la partie
+  démarre après le compte à rebours. Tout le monde porte **la même tenue grise** et **les pseudos ne s'affichent pas**
+  au-dessus des têtes : on se reconnaît à son skin… et à sa façon de se comporter.
+- **Le départ** : 10 secondes pour se disperser (« Les armes arrivent dans… » en haut de l'écran), puis le meurtrier
+  et le détective reçoivent leur arme.
+- **Mourir** : un corps reste allongé par terre, là où tu es tombé (sans nom). Tu deviens **spectateur invisible** :
+  tu regardes la fin depuis cet endroit. **Les vivants ne te voient pas et ne t'entendent pas** : ni au vocal, ni dans
+  le chat (les morts parlent entre eux). Pas de `/msg` à un vivant. Le titre te dit qui t'a tué.
+- **L'arc du détective au sol** : quand le détective meurt (ou se déconnecte), son arc tombe, **brille** et un rayon de
+  lumière monte au-dessus ; tout le monde est prévenu. **Un innocent** qui marche dessus le ramasse (le meurtrier, non).
+- **Le temps** : 5 minutes (un peu plus quand vous êtes nombreux), affiché dans la barre en haut. **Pendant la dernière
+  minute**, le meurtrier reçoit une **boussole** qui montre l'innocent le plus proche (la barre passe au rouge pour
+  prévenir tout le monde).
+- **Gagner** : les **innocents** (et le détective) gagnent si le meurtrier meurt, s'il quitte la partie, ou s'ils
+  tiennent **jusqu'à la fin du temps**. Le **meurtrier** gagne s'il ne reste plus un seul innocent en vie.
+- **Le tableau à droite** : ton rôle, les innocents encore en vie, ton or, et où est l'arc du détective (« en main »,
+  « au sol ! », « perdu »).
+- **À la fin**, tout est révélé dans le chat : qui était le meurtrier, qui était le détective, **qui a tué qui** (et
+  quand), la durée ; puis ton bilan (« Tu étais innocent · 4 lingots ramassés. ») et retour au salon.
+- **Trois cartes**, au vote dans le menu :
+  - **Le Manoir du QG** : un grand manoir, la nuit, au milieu d'un jardin. Une cave (cave à vin, chaufferie), un
+    rez-de-chaussée (grand hall et son escalier d'honneur, bibliothèque, salle à manger, salle de bal, cuisine), un
+    étage (chambres, salle de bain, bureau, salle de billard), un grenier par deux échelles, et dehors une fontaine,
+    un labyrinthe de haies, une serre, un kiosque et un potager.
+  - **Le Train de nuit** : un train de luxe arrêté une nuit de neige dans la petite gare du QG. Neuf voitures
+    (locomotive, fourgon, voiture-restaurant, bar, voitures-lits, première classe, salon de jeux, voiture
+    panoramique) ; le quai et la gare (guichets, café, bureau du chef de gare à l'étage) ; la plaine enneigée de
+    l'autre côté (sapins, poste d'aiguillage, château d'eau) ; et **le toit du train**, par trois échelles.
+  - **La Base secrète** : le QG caché sous la montagne. Deux niveaux de couloirs et de salles (salle de contrôle,
+    laboratoire, salle des serveurs, dortoir, cantine, coffre-fort, salle radio, serre…), un hangar avec son
+    véhicule, et au milieu l'atrium du réacteur avec ses passerelles.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu sors de la
+  partie et retrouves ta survie avec tes affaires. Si c'est le meurtrier qui part, les innocents gagnent.
+
+D'autres jeux (Block Party, Cache-cache, Sky Wars…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
 fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)

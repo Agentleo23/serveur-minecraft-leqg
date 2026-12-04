@@ -861,7 +861,11 @@ public final class PartieMeurtre extends Jeu {
         }
         // une chute dans le vide (ou /kill) : il meurt sans tueur ; son corps reste là où il se tenait en dernier
         Location l = derniereLoc.getOrDefault(p.getUniqueId(), p.getLocation());
+        boolean vivant = e.vivant(p.getUniqueId());
         UUID tombe = e.mortSansTueur(p.getUniqueId());
+        if (vivant && partie.dansLArene(p) && l.getWorld() != null && l.getWorld().equals(partie.world())) {
+            deposerCorps(p, l);
+        }
         if (tombe != null) {
             poserArcAuSol(sol(l));
         }

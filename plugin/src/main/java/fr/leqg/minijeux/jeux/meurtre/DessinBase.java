@@ -69,7 +69,8 @@ final class DessinBase {
         d.points();
         d.b.enclos(-RX, Y_BAS + 1, -RZ, RX, Y_PLAFOND + 3, RZ);
         d.b.m.relier();
-        PlanArene.Point spect = new PlanArene.Point(0.5, 65, 14.5, 180f, 25f);
+        // les spectateurs : sur la passerelle de l'atrium, face au réacteur
+        PlanArene.Point spect = new PlanArene.Point(0.5, 64, 9.5, 180f, 20f);
         return new CarteDessinee(CarteMeurtre.BASE, d.b.m, d.b.departs, d.b.or, spect, 18000,
                 new int[]{-RX + 1, Y_BAS + 1, -RZ + 1, RX - 1, Y_PLAFOND + 2, RZ - 1});
     }
@@ -236,6 +237,11 @@ final class DessinBase {
         b.p.disque(0, 0, Y_PLAFOND, 7.5, "tinted_glass");
         b.p.disque(0, 0, Y_PLAFOND, 5.5, "glass");
         b.p.disque(0, 0, Y_PLAFOND + 1, 5.5, "sea_lantern");
+        // une couronne de lumières au plafond, au-dessus de la passerelle
+        for (int k = 0; k < 16; k++) {
+            double a = k * Math.PI / 8;
+            b.bloc((int) Math.floor(Math.cos(a) * 9.5), Y_PLAFOND, (int) Math.floor(Math.sin(a) * 9.5), "sea_lantern");
+        }
         // le sol du bas : des dalles en cercles
         for (int x = x1; x <= x2; x++) {
             for (int z = z1; z <= z2; z++) {
@@ -675,7 +681,7 @@ final class DessinBase {
 
     private void lumieres() {
         for (Espace e : espaces) {
-            int pas = e.mur.equals(PAROI) ? 6 : 5;
+            int pas = e.mur.equals(PAROI) ? 4 : 3; // assez de lumière pour voir qui approche
             for (int x = e.x1 + 2; x <= e.x2 - 1; x += pas) {
                 for (int z = e.z1 + 2; z <= e.z2 - 1; z += pas) {
                     int y = e.y + e.h + 1;

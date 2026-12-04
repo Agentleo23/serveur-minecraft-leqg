@@ -868,8 +868,8 @@ neuf ; ses mutes, eux, restent.
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
 affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes), le **Build Battle** (2 à 6
-joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs) et le **TNT Run** (2 à 15 joueurs, trois cartes), détails
-plus bas ;
+joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes) et le
+**Meurtre au QG** (3 à 15 joueurs, trois cartes), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1048,6 +1048,43 @@ droit) ; elle disparaît à la fin de chaque manche et ne va jamais en survie.
 **Essayer seul** : au salon, `/qg rejoindre tntrun`, puis `leqg minijeux lancer tntrun` : un **entraînement** (une manche,
 jusqu'à ce que tu tombes sous le dernier étage, puis ton temps et tes blocs). Pour que tout le monde puisse s'entraîner
 seul : `joueurs-min: 1`.
+
+### Le Meurtre au QG
+De 3 à 15 joueurs (réglable : `jeux.meurtre` dans `minijeux.yml`), 5 à 8 minutes. Le « Murder Mystery » : des rôles
+secrets annoncés à chacun (titre + chat) : **un meurtrier** (épée : un coup tue ; clic droit : il la **lance**, elle
+revient au bout de 5 s, `lancer-l-epee`, `retour-epee-secondes`), **un détective** (arc et une flèche qui revient en
+4 s, `recharge-fleche-secondes` ; s'il tue un innocent, il meurt avec lui et l'arc tombe) et **des innocents**, qui
+ramassent l'or posé un peu partout (en marchant dessus) : **10 lingots = un arc** (`or-pour-un-arc`, un lingot toutes
+les 3 s, `or-toutes-les-secondes`). Les armes arrivent 10 s après le départ (`armes-apres-secondes`). Option **deux
+meurtriers** (`deux-meurtriers: true`, dès `deux-meurtriers-des: 12` joueurs ; désactivée de base) : ils se
+connaissent et ne peuvent pas se tuer.
+- **La fin** : les innocents gagnent si le meurtrier meurt, s'il **quitte la partie** (déconnexion comprise), ou au
+  bout du temps (`duree-secondes: 300` + `secondes-par-joueur: 5`) ; le meurtrier gagne s'il ne reste plus d'innocent.
+  La dernière minute (`boussole-secondes: 60`), le meurtrier a une **boussole** vers l'innocent le plus proche.
+  À la fin, le **dénouement** dans le chat de tous (et dans la console) : qui était qui, qui a tué qui et quand, la
+  durée ; puis le bilan de chacun.
+- **Ce qui se cache** : tenue grise pour tous, **pseudos cachés** au-dessus des têtes (pour les vivants), barre de
+  repérage coupée, aucune ligne « X est mort » (les vivants voient seulement « Quelqu'un est mort… » et le nombre
+  d'innocents en vie). Un mort laisse un **corps allongé** (sans nom) et devient spectateur à l'endroit où il est
+  tombé : les vivants ne le voient pas et **ne l'entendent pas** (vocal et chat : les morts et les visiteurs ont leur
+  salon, comme au Loup-Garou en rond ; `/msg` refusé). Le chat des morts est écrit dans la console **à la fin** de la
+  partie (rien ne se lit pendant), et l'écoute admin (`/ecoute`) l'entend.
+- **Trois cartes** dessinées par le plugin (en arrière-plan), au **vote** dans le menu des jeux (`carte: auto`,
+  `vote-de-la-carte: true`) ou imposées (`carte: manoir|train|base`, ou `leqg minijeux lancer meurtre <graine>
+  <carte>`) : **le Manoir du QG** (la nuit : cave, rez-de-chaussée, étage, grenier et jardin à labyrinthe),
+  **le Train de nuit** (neuf voitures arrêtées dans une gare sous la neige, la gare et son étage, la plaine, le toit du
+  train) et **la Base secrète** (deux niveaux sous la montagne autour de l'atrium du réacteur). Chaque étage a au
+  moins deux accès (pas de cul-de-sac) ; on n'ouvre que les portes (rien d'autre ne se casse ni ne s'utilise).
+- **Affichage** : barre de boss (« Les armes arrivent dans… », puis le temps restant, rouge la dernière minute),
+  ligne au-dessus de la barre (épée prête, flèche dans…, or), tableau à droite (rôle, innocents en vie, or, arc du
+  détective en main / au sol / perdu).
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pendant : rien ne trahit un rôle ; jamais pour un
+  entraînement) : `mj.meurtre.parties`, `victoires`, `elimine`, `abandons`, `role.meurtrier|detective|innocent`,
+  `victoires.meurtrier|detective|innocent`, `meurtres` (victimes du meurtrier), `heros` (a abattu le meurtrier),
+  `or` (lingots ramassés).
+
+**Essayer seul** : au salon, `/qg rejoindre meurtre`, puis `leqg minijeux lancer meurtre` : un **entraînement** (l'arc
+du détective et l'or, pour visiter la carte ; `leqg minijeux arreter tout` pour finir).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
