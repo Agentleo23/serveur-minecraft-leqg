@@ -40,6 +40,7 @@ import org.bukkit.entity.Pose;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
@@ -85,6 +86,11 @@ final class PartieBlockParty extends Jeu {
     static final int BONUS_TICKS = 200;
     static final int GEL_TICKS = 80;
     static final String OBJET = "blockparty_objet";
+    /**
+     * Sans appui au ras du sol pendant ce nombre de ticks pendant la chute : il n'est pas en train de sauter (un saut
+     * dépasse cette hauteur dès le premier tick) mais il tombe ou flotte (client trafiqué, serveur qui rame).
+     */
+    static final int SANS_APPUI_TICKS = 10;
 
     enum Phase {
         /** La musique joue : on danse. */
@@ -127,6 +133,8 @@ final class PartieBlockParty extends Jeu {
     private final Map<UUID, Integer> bonusPris = new HashMap<>();
     private final Set<UUID> doubleSaut = new HashSet<>();
     private final Set<UUID> sursis = new HashSet<>();
+    private final Map<UUID, Integer> sansAppui = new HashMap<>();
+    private boolean forfait;
 
     // le bonus de la manche
     private @Nullable ItemDisplay bonusObjet;
@@ -292,6 +300,8 @@ final class PartieBlockParty extends Jeu {
             return;
         }
         if (partie.etat() != Cycle.Etat.EN_COURS) {
+            // pendant les résultats : celui qui part (en survie, au salon) n'emporte pas la barre de boss
+            barreSeulementDansLArene();
             if (partie.etat() == Cycle.Etat.FIN && classementAAnnoncer != null) {
                 // après « X gagne ! » du cadre : le classement
                 annoncer(classementAAnnoncer);
@@ -547,7 +557,8 @@ final class PartieBlockParty extends Jeu {
         if (reglages.musique() == ReglagesBlockParty.Musique.DISQUES) {
             Sound disque = DISQUES.get(Math.floorMod(air, DISQUES.size()));
             for (Player p : partie.joueursDansLArene()) {
-                p.playSound(p.getLocation(), disque, SoundCategory.RECORDS, 0.9f, 1f);
+                // le son suit le joueur (joué à un endroit, il s'éteint à 16 blocs de là)
+                p.playSound(p, disque, SoundCategory.RECORDS, 0.9f, 1f);
             }
         }
         // un titre court (le délai est dans le tableau et la barre d'action), jamais pour les spectateurs : il leur
@@ -705,11 +716,51 @@ final class PartieBlockParty extends Jeu {
             if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
                 continue;
             }
-            if (p.getLocation().getY() < arene.yChute()) {
+            Location l = p.getLocation();
+            if (l.getY() < arene.yChute()) {
+                noterChute(part.id());
+                tombes.add(p);
+            } else if (Piste.auRasDuSol(l.getY()) && !porte(l)) {
+                // rien sous lui au ras du sol : il tombe, ou il flotte au-dessus du trou (client trafiqué)
+                if (sansAppui.merge(part.id(), 1, Integer::sum) >= SANS_APPUI_TICKS) {
+                    noterChute(part.id());
+                    tombes.add(p);
+                }
+            } else {
+                sansAppui.remove(part.id());
+            }
+        }
+        for (Player p : tombes) {
+            partie.eliminer(p, null, null);
+        }
+    }
+
+    /** Au moins un carré de la piste sous ce joueur ? */
+    private boolean porte(Location l) {
+        World w = partie.world();
+        return Piste.porte(l.getX(), l.getZ(), (x, z) -> !w.getBlockAt(x, Piste.SOL, z).getType().isAir());
+    }
+
+    /**
+     * Le sol va revenir : qui est encore dans le trou (le serveur a ramé, il n'est pas encore passé sous la piste) ou
+     * flotte au-dessus sans appui est tombé. Sinon le sol revenu l'enfermerait, ou il resterait en jeu sans avoir trouvé
+     * la couleur.
+     */
+    private void tombesAvantLeRetourDuSol() {
+        List<Player> tombes = new ArrayList<>();
+        for (Participant part : partie.participants()) {
+            Player p = part.enVie() ? Bukkit.getPlayer(part.id()) : null;
+            if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
+                continue;
+            }
+            Location l = p.getLocation();
+            if (Piste.auRasDuSol(l.getY()) && !porte(l)
+                    && (Piste.dansLeSol(l.getY()) || sansAppui.getOrDefault(part.id(), 0) >= 3)) {
                 noterChute(part.id());
                 tombes.add(p);
             }
         }
+        sansAppui.clear();
         for (Player p : tombes) {
             partie.eliminer(p, null, null);
         }
@@ -724,6 +775,7 @@ final class PartieBlockParty extends Jeu {
 
     /** Fin de la chute : verdict, ou le sol revient pour la manche suivante. */
     private void finirChute(long now) {
+        tombesAvantLeRetourDuSol();
         for (Participant part : partie.participants()) {
             if (part.enVie()) {
                 survecues.merge(part.id(), 1, Integer::sum);
@@ -1163,9 +1215,9 @@ final class PartieBlockParty extends Jeu {
             flash = "<red>" + Msg.mini().escapeTags(p.nom()) + "</red> <gray>est tombé · <white>"
                     + Classement.enVie(partie.vivants());
             flashJusqua = System.currentTimeMillis() + 2_000;
+            // tout de suite pour tous (pendant la chute, rien d'autre n'occupe la barre d'action), sauf pour lui
             for (Player x : partie.joueursDansLArene()) {
-                Participant xp = partie.participant(x.getUniqueId());
-                if (xp == null || !xp.enVie()) {
+                if (!x.getUniqueId().equals(p.id())) {
                     partie.cadre().msg().actionBar(x, flash);
                 }
             }
@@ -1191,6 +1243,7 @@ final class PartieBlockParty extends Jeu {
                     g.add(p.nom());
                 }
             }
+            forfait = !g.isEmpty();
             finirPartie(new Podium.Verdict(g, false, g.isEmpty() ? "Personne ne gagne cette fois."
                     : g.getFirst() + " gagne (les autres sont partis) !"));
             return resultat;
@@ -1230,6 +1283,9 @@ final class PartieBlockParty extends Jeu {
     public void evenement(Player p, Event e) {
         switch (e) {
             case BlockPlaceEvent pl -> pl.setCancelled(true);
+            // les blocs de couleur restent dans la barre (pas dans la grille d'artisanat, d'où ils reviendraient
+            // plus tard dans l'inventaire avec une couleur périmée)
+            case InventoryClickEvent c -> c.setCancelled(true);
             case PlayerInteractEvent i -> {
                 if (estBlocDuJeu(i.getItem())) {
                     i.setCancelled(true);
@@ -1307,6 +1363,11 @@ final class PartieBlockParty extends Jeu {
                         + (doubleSaut.contains(p.getUniqueId()) ? " · <#bfe8ff>double saut prêt" : ""));
             }
         }
+        barreSeulementDansLArene();
+    }
+
+    /** La barre de boss n'est montrée qu'aux joueurs encore dans l'arène. */
+    private void barreSeulementDansLArene() {
         for (UUID id : new ArrayList<>(barreVue)) {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null || !partie.dansLArene(pl)) {
@@ -1358,6 +1419,11 @@ final class PartieBlockParty extends Jeu {
             int n = survecues.values().stream().mapToInt(Integer::intValue).max().orElse(0);
             return new String[]{"<gold>Entraînement terminé", "<gray>Tu as tenu <white>"
                     + TextUtil.count(n, "manche", "manches")};
+        }
+        if (forfait && r.gagnants().size() == 1) {
+            // « X gagne (les autres sont partis) ! » en entier passerait sous le tableau
+            return new String[]{"<gold>" + Msg.mini().escapeTags(r.gagnants().getFirst()) + " gagne !",
+                    "<gray>Les autres sont partis"};
         }
         return null;
     }

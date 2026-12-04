@@ -2576,3 +2576,42 @@ et le phare de la Plage. Captures : avant `<scratchpad>/blockparty/da/`, après 
 |---|---|
 | JUnit (`mvn -o package`) | **903**, 0 échec |
 | `blockparty-banc.js tout` | **207/207** : P1 57, P2 18, P3 17, P4 13, P5 28, P6 21, P7 53 (premier passage : 206/207, le bilan de Bp3 cherché au mauvais index, réparé dans le banc) |
+
+### Contre-vérification sceptique du Block Party (04/12/2026)
+
+Relecture de tout le code du jeu, puis attaques en jeu. **Réparé** (chaque réparation a son test) :
+
+| Problème trouvé | Réparation | Test |
+|---|---|---|
+| Un client qui « flotte » au-dessus du trou (client trafiqué, ou bot à la physique coupée : il reste « debout » sur le vide à la hauteur de la piste) n'était jamais éliminé : seuls ceux passés sous la piste tombaient ; sur l'ancien jar, P8 : « mode 2 y 81 » | sans aucun carré sous sa boîte au ras du sol pendant 10 ticks de la chute, il est tombé (`Piste.porte`, `Piste.auRasDuSol`, `PartieBlockParty.SANS_APPUI_TICKS` ; un saut dépasse cette hauteur dès le premier tick) | JUnit `unJoueurAuDessusDuTrouNEstPasPorte`, `auRasDuSolOnTombeEnSautantOnMonte` ; banc P8 |
+| Serveur qui rame : le sol pouvait revenir pendant qu'un joueur était encore dans l'épaisseur de la piste (enfermé dans les blocs, ou resté en jeu sans avoir trouvé la couleur) | juste avant le retour du sol, qui est encore dans le trou (pieds sous le dessus de la piste, rien sous lui) ou flotte au-dessus est éliminé | JUnit `auRasDuSolOnTombeEnSautantOnMonte` ; banc P8 |
+| Les blocs de couleur pouvaient être déplacés dans l'inventaire (grille d'artisanat) : ils échappaient au retrait de la chute et revenaient plus tard avec une couleur périmée | clic dans l'inventaire refusé pendant la partie (rien à y ranger au Block Party) | banc P8 (échoue sur l'ancien jar : 0 bloc dans la barre) |
+| Personne d'autre que les spectateurs ne savait qui venait de tomber (ni chat ni barre d'action pour les joueurs en jeu) ; le banc P1 avait un test toujours vrai à cet endroit | « X est tombé · N joueurs en vie » dans la barre d'action de tous (sauf lui) | banc P8 |
+| Victoire par forfait : le titre « X gagne (les autres sont partis) ! » passait sous le tableau | titre « X gagne ! », sous-titre « Les autres sont partis » (le chat garde la phrase entière) | banc P9 (échoue sur l'ancien jar) |
+| Départ (`/survie`, `/qg quitter`) pendant les résultats : la barre de boss « Partie terminée » suivait le joueur en survie jusqu'au nettoyage | la barre n'est montrée qu'aux joueurs encore dans l'arène, résultats compris | banc P8 |
+| Musique `disques` : le disque était joué à l'endroit où se tenait le joueur au début de la danse, et s'éteignait à 16 blocs de là | le son suit le joueur | banc P9 (partie en `disques` sans erreur ; pas d'écoute possible) |
+
+**Vérifié sans défaut** : déconnexion pendant la danse, le compte à rebours et les résultats ; `kill -9` (P4) ;
+`/survie` en plein compte à rebours la couleur en main (survie identique, aucun bloc du jeu) ; deux parties en même
+temps (P9 : un forfait dans l'une, l'autre ne voit rien et continue) ; `leqg reload` en pleine partie (les deux
+continuent) ; réglages abîmés (`MondesEtReglagesTest`) ; un seul joueur (P2) ; quinze (P7) ; mur invisible à 10 blocs
+(relu : super saut puis double saut, 7 blocs environ au plus) ; dégâts, PvP, pose et jet d'objets refusés par les
+règles du cadre (relu) ; feux d'artifice sans dégâts (aucun dégât quand la partie n'est plus en cours) ; stats jamais comptées pour un entraînement (le cadre
+compte quand même `mj.blockparty.parties`, comme pour les autres jeux).
+
+Nouveaux scénarios de `blockparty-banc.js` :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| P8 (4 bots, Boîte) | clic d'un bloc de couleur vers la grille d'artisanat refusé (toujours 9 blocs dans la barre) ; `/survie` en plein compte à rebours (survie identique) ; un bot qui flotte au-dessus du trou est éliminé ; un bot qui tombe : « Sc3 est tombé » dans la barre d'action des joueurs en jeu ; le dernier debout gagne ; `/survie` pendant les résultats : plus de barre de boss en survie ; survie identique pour tous, aucune erreur |
+| P9 (4 bots, `musique: disques`) | deux parties en même temps (Plage et Fête foraine) ; `leqg reload` en pleine partie ; un départ dans la 1re : forfait, titre court ; la 2e n'en sait rien et joue encore 12 s plus tard ; arrêt par l'admin ; survie identique, aucune erreur |
+
+| Banc (jar 2.9.0 contre-vérifié, Paper 26.3 build 264, serveurs `--prod` sur les ports 29301-29314, vocal 29350-29353) | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **905**, 0 échec |
+| Python (`scripts/tests`) · `check-config.py` | 130 OK (3 ignorés) · 69 contrôles OK |
+| `blockparty-banc.js tout` (P1-P9, une série) | **257/257** : P1 57, P2 18, P3 17, P4 13, P5 28, P6 21, P7 53, P8 26, P9 24 |
+| P8 + P9 sur le jar d'avant les réparations | 44/50 : le flotteur reste en jeu (« mode 2 y 81 »), le bloc quitte la barre, pas de « … est tombé » pour les joueurs en jeu, titre long du forfait : le banc voit bien les défauts |
+| `minijeux-banc.js tout` (B1-B12, serveur neuf, `jeux.essai.visible: true`) | **137/137** |
+| `lg1-preparation.js` (LG1, serveur neuf) | **55/55** |
+| Mise à jour 2.8.0 → 2.9.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.8.0 du pack publié `63c229e`, `YML=minijeux.yml`) | **41/41** : `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |

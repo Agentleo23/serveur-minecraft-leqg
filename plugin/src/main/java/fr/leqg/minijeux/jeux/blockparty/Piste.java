@@ -113,6 +113,45 @@ public final class Piste {
         return out;
     }
 
+    /** La moitié de la largeur d'un joueur (sa boîte fait 0,6 bloc de côté). */
+    static final double DEMI_LARGEUR = 0.3;
+    /**
+     * Pieds sous cette hauteur et rien sous lui : le joueur ne saute pas (un saut l'emmène plus haut dès le premier
+     * tick), il tombe dans le trou ou flotte au ras du sol (client trafiqué, ou serveur qui rame).
+     */
+    static final double RAS_DU_SOL = SOL + 1.25;
+    /** Pieds sous cette hauteur : il est déjà dans l'épaisseur de la piste (le sol revenu l'enfermerait). */
+    static final double DANS_LE_SOL = SOL + 0.9;
+
+    /** Un bloc de la piste est-il là (x, z : ses coordonnées dans le monde) ? */
+    @FunctionalInterface
+    public interface Plein {
+        boolean a(int x, int z);
+    }
+
+    /** Au moins un carré de la piste sous la boîte d'un joueur dont les pieds sont en (x, z) ? */
+    public static boolean porte(double x, double z, Plein plein) {
+        double e = DEMI_LARGEUR - 1e-3; // une boîte qui touche seulement le bord d'un carré n'est pas portée par lui
+        for (double dx : new double[]{-e, e}) {
+            for (double dz : new double[]{-e, e}) {
+                if (plein.a((int) Math.floor(x + dx), (int) Math.floor(z + dz))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Sans appui et les pieds à cette hauteur : il ne saute pas, il tombe (ou flotte au ras du sol). */
+    public static boolean auRasDuSol(double y) {
+        return y < RAS_DU_SOL;
+    }
+
+    /** Les pieds dans l'épaisseur de la piste (sous son dessus). */
+    public static boolean dansLeSol(double y) {
+        return y < DANS_LE_SOL;
+    }
+
     /** Le regard de (x, z) vers (tx, tz) : l'angle de Minecraft (0 : vers le sud, 90 : vers l'ouest). */
     public static float regard(double x, double z, double tx, double tz) {
         return (float) Math.toDegrees(Math.atan2(-(tx - x), tz - z));

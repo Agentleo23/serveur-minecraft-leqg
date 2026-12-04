@@ -211,6 +211,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (après-midi) — **Contre-vérification sceptique du Block Party 2.9.0** (même branche
+  `leqg38/blockparty`, rien de publié ni poussé). Réparé : un client qui flotte au-dessus du trou (ou un serveur qui
+  rame) n'était jamais éliminé → sans appui au ras du sol 10 ticks, ou encore dans le trou au retour du sol, il est
+  tombé ; blocs de couleur déplaçables dans la grille d'artisanat → clic dans l'inventaire refusé ; les joueurs en jeu
+  ne savaient pas qui tombait → « X est tombé » dans la barre d'action ; titre du forfait trop long → « X gagne ! » /
+  « Les autres sont partis » ; barre de boss « Partie terminée » qui suivait en survie celui qui partait pendant les
+  résultats ; disque de la musique `disques` qui restait sur place. Bancs (TESTING.md, « Contre-vérification sceptique
+  du Block Party ») : JUnit 905, Python 130 · check-config 69, `blockparty-banc.js tout` 257/257 (nouveaux P8 et P9 :
+  flotteur, `/survie` au compte à rebours et aux résultats, deux parties en même temps, reload, forfait), B1-B12
+  137/137, LG1 55/55, mise à jour 2.8.0 → 2.9.0 41/41. **Reste** : publier avec l'accord du propriétaire.
 - **04/12/2026** (midi) — **Block Party : les 16 retouches du directeur artistique faites** (même branche
   `leqg38/blockparty`, rien de publié ni poussé) : titres courts, vraies teintes du béton, pas de titre pour les
   spectateurs, échauffement (6 s, carrés 4×4), bonus qui tourne sous une colonne de lumière, fête finale (piste en or,

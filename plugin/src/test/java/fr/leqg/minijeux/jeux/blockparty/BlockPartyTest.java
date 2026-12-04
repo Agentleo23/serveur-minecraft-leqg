@@ -356,4 +356,29 @@ class BlockPartyTest {
         assertTrue(Couleur.GRIS.avecArticle().contains("foncé"));
         assertTrue(Couleur.GRIS_CLAIR.avecArticle().contains("pâle"));
     }
+
+    // ── Sceptique : qui flotte ou s'enfonce au-dessus du trou est tombé ──
+
+    @Test
+    void unJoueurAuDessusDuTrouNEstPasPorte() {
+        // un seul carré gardé : (5, 5)
+        Piste.Plein plein = (x, z) -> x == 5 && z == 5;
+        assertTrue(Piste.porte(5.5, 5.5, plein), "au milieu de son carré");
+        assertTrue(Piste.porte(6.25, 5.5, plein), "à cheval sur le bord (accroupi) : encore porté");
+        assertFalse(Piste.porte(6.3, 5.5, plein), "la boîte touche seulement le bord du carré : plus portée");
+        assertFalse(Piste.porte(8.5, 8.5, plein), "au-dessus du trou");
+    }
+
+    @Test
+    void auRasDuSolOnTombeEnSautantOnMonte() {
+        int sol = Piste.SOL;
+        assertTrue(Piste.auRasDuSol(sol + 1.0), "debout (ou flottant) au niveau de la piste");
+        assertTrue(Piste.auRasDuSol(sol + 0.4), "en train de tomber dans le trou");
+        // le premier tick d'un saut monte de 0,42 : un sauteur n'est jamais compté au ras du sol plus d'un tick
+        assertFalse(Piste.auRasDuSol(sol + 1.0 + 0.42));
+        assertTrue(Piste.dansLeSol(sol + 0.5), "les pieds dans l'épaisseur de la piste");
+        assertFalse(Piste.dansLeSol(sol + 1.0), "debout sur la piste");
+        assertTrue(PartieBlockParty.SANS_APPUI_TICKS >= 5 && PartieBlockParty.SANS_APPUI_TICKS * 50L
+                < PartieBlockParty.CHUTE_MS, "un flotteur est pris pendant la chute, un sauteur jamais");
+    }
 }

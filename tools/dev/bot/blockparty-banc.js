@@ -17,6 +17,7 @@
 //      piste et se ramasse en marchant dessus ; deux joueurs tiennent les trois manches : ils gagnent ensemble ; puis
 //      les deux tombent à la même manche : ils gagnent ensemble aussi (« Tout le monde est tombé… »)
 //   P7 le maximum de joueurs (15) : points de départ distincts sur la piste, une manche jouée, arrêt, aucune erreur
+//   P8 et P9 : contre-vérification sceptique (voir plus bas)
 // Usage : node blockparty-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <P1 P2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de P4).
@@ -536,6 +537,117 @@ S.P7 = async () => {
   for (const x of bots) await quit(x);
   await sleep(3000);
   check(arenaDirs().length === 0, 'P7 arène supprimée');
+};
+
+// ── Contre-vérification sceptique ──
+// P8 (4 bots, Boîte) : un client qui flotte au-dessus du trou (physique coupée : il reste « debout » sur le vide) est
+//    éliminé pendant la chute ; un bot qui tombe normalement : les autres voient « … est tombé » dans la barre d'action ;
+//    un bloc de couleur ne quitte pas la barre d'objets (clic vers la grille d'artisanat refusé) ; /survie en plein
+//    compte à rebours, la couleur en main : survie identique ; /survie pendant les résultats : la barre de boss part
+//    avec lui (pas de « Partie terminée » en survie)
+S.P8 = async () => {
+  const names = ['Sc1', 'Sc2', 'Sc3', 'Sc4'];
+  const { bots, avant } = await preparer(names, ['Sc4']);
+  const [a, b, c, d] = bots;
+  for (const x of bots) await depart(x);
+  const log0 = logText().length;
+  const arena = await lancer(bots, 'boite', 301);
+  check(/^leqg:partie_blockparty_/.test(arena || ''), 'P8 partie lancée', arena);
+  check(await attendreArret('Sc1'), 'P8 la musique s\'arrête');
+  // Sc4 essaie de ranger un bloc de couleur dans la grille d'artisanat de son inventaire
+  // (sans attendre la réponse : mineflayer attend une confirmation qu'un clic refusé n'envoie jamais)
+  const sansAttendre = (p) => { try { Promise.resolve(p).catch(() => {}); } catch (e) { /* refusé */ } };
+  sansAttendre(d.clickWindow(36, 0, 0));
+  await sleep(250);
+  sansAttendre(d.clickWindow(1, 0, 0));
+  await sleep(500);
+  const cc = casesCouleur('Sc4');
+  check(cc.n === 9, 'P8 clic dans l\'inventaire refusé : toujours 9 blocs de couleur dans la barre', JSON.stringify(cc));
+  aller('Sc1', true); aller('Sc2', false); aller('Sc3', false);
+  b.physicsEnabled = false; // Sc2 « flotte » : il ne tombe pas de lui-même
+  const ta = a.actionBars.length;
+  // Sc4 rentre en survie en plein compte à rebours, la couleur en main
+  check(await retour(d), 'P8 /survie de Sc4 pendant le compte à rebours');
+  comparerSurvie('Sc4', avant.Sc4, 'P8', 2400, 1500);
+  check(await waitFor(() => mode('Sc3') === 3, 12000, 150), 'P8 Sc3 tombe (spectateur)');
+  check(await waitFor(() => mode('Sc2') === 3, 8000, 150), 'P8 Sc2, qui flottait au-dessus du trou, est éliminé', `mode ${mode('Sc2')} y ${(pos('Sc2') || {}).y}`);
+  b.physicsEnabled = true;
+  check(await waitFor(() => a.actionBars.slice(ta).some((m) => /Sc3.*est tombé/.test(m)), 3000, 100), 'P8 les joueurs en jeu voient « Sc3 est tombé » dans la barre d\'action', a.actionBars.slice(ta).slice(-4).join(' | '));
+  const t1 = a.inbox.length;
+  check(await saidSoon(a, /Block Party : Sc1 gagne !/, t1, 15000), 'P8 Sc1, seul debout, gagne', a.inbox.slice(t1).join(' | '));
+  // résultats : Sc1 rentre en survie ; la barre de boss ne le suit pas
+  await sleep(1500);
+  check(titresBarres(a).some((t) => /Partie termin/.test(t)), 'P8 résultats : barre « Partie terminée »', titresBarres(a).join(' | '));
+  check(await retour(a), 'P8 /survie de Sc1 pendant les résultats');
+  check(await waitFor(() => !titresBarres(a).some((t) => /Partie termin|Danse|Va sur|sol/.test(t)), 2500, 100), 'P8 en survie : plus de barre de boss du Block Party', titresBarres(a).join(' | '));
+  comparerSurvie('Sc1', avant.Sc1, 'P8', 2400, 1500);
+  await waitFor(() => ['Sc2', 'Sc3'].every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
+  for (const x of [b, c]) await retour(x);
+  for (const n of ['Sc2', 'Sc3']) comparerSurvie(n, avant[n], 'P8', 2400, 1500);
+  const log = logText().slice(log0);
+  check(!/Block Party : erreur|Exception|\tat fr\.leqg/.test(log), 'P8 aucune erreur dans le journal', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+  for (const x of bots) await quit(x);
+  await sleep(3000);
+  check(arenaDirs().length === 0, 'P8 arène supprimée');
+  check(pending().length === 0, 'P8 coffres rendus');
+};
+
+// P9 (4 bots, musique « disques ») : deux parties en même temps (Plage et Fête foraine) ; `leqg reload` en pleine
+//    partie : les deux continuent ; un départ dans l'une (forfait) : titre court « X gagne ! » / « Les autres sont
+//    partis », l'autre partie n'en sait rien et continue ; arrêt de l'autre par l'admin ; aucune erreur
+S.P9 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  try {
+    const mod = orig.replace(/(\n  blockparty:[\s\S]*?)musique: notes/, '$1musique: disques');
+    check(mod !== orig, 'P9 musique : disques');
+    fs.writeFileSync(cfg, mod);
+    rcon('leqg reload');
+    await sleep(1500);
+    const names = ['Deux1', 'Deux2', 'Deux3', 'Deux4'];
+    const { bots, avant } = await preparer(names);
+    const [a, b, c, d] = bots;
+    for (const x of bots) await depart(x);
+    const log0 = logText().length;
+    const arA = await lancer([a, b], 'plage', 501);
+    const arB = await lancer([c, d], 'foire', 502);
+    check(arA && arB && arA !== arB, 'P9 deux parties en même temps', `${arA} ${arB}`);
+    // la 2e partie : ses deux joueurs vont toujours sur la bonne couleur (elle dure)
+    const garde = setInterval(() => { for (const n of ['Deux3', 'Deux4']) if (casesCouleur(n).n > 0) aller(n, true); }, 400);
+    check(await attendreArret('Deux1', 30000), 'P9 la musique de la 1re partie s\'arrête');
+    rcon('leqg reload');
+    await sleep(1500);
+    check(dim('Deux1') === arA && dim('Deux3') === arB, 'P9 leqg reload : les deux parties continuent');
+    aller('Deux1', true); aller('Deux2', true);
+    await attendreRetour('Deux1');
+    const tc = c.inbox.length; const ta = a.titres.length; const t0 = a.inbox.length;
+    await quit(b);
+    check(await saidSoon(a, /Block Party : Deux1 gagne \(les autres sont partis\) !/, t0, 8000), 'P9 Deux2 part : Deux1 gagne par forfait', a.inbox.slice(t0).join(' | '));
+    await sleep(800);
+    const tt = a.titres.slice(ta).join(' | ');
+    check(/Deux1 gagne !/.test(tt) && /Les autres sont partis/.test(tt) && !/gagne \(les autres/.test(tt), 'P9 titre court « Deux1 gagne ! » / « Les autres sont partis »', tt);
+    check(!said(c, /gagne|Deux2 abandonne/, tc) && dim('Deux3') === arB && dim('Deux4') === arB, 'P9 l\'autre partie n\'en sait rien et continue', c.inbox.slice(tc).join(' | '));
+    await sleep(12000);
+    check(dim('Deux3') === arB && dim('Deux4') === arB && !said(c, /gagne/, tc) && mode('Deux3') === 2 && mode('Deux4') === 2,
+      'P9 la 2e partie joue toujours, 12 s plus tard', `${dim('Deux3')} ${mode('Deux3')} ${mode('Deux4')}`);
+    clearInterval(garde);
+    rcon(`leqg minijeux arreter tout`);
+    await waitFor(() => ['Deux1', 'Deux3', 'Deux4'].every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
+    check(['Deux1', 'Deux3', 'Deux4'].every((n) => dim(n) === 'leqg:minijeux' && casesCouleur(n).n === 0), 'P9 tous au salon, sans couleur');
+    const log = logText().slice(log0);
+    check(!/Block Party : erreur|Exception|\tat fr\.leqg/.test(log), 'P9 aucune erreur dans le journal (disques compris)', (log.match(/.*(Exception|erreur).*/g) || []).slice(0, 3).join(' | '));
+    const b2 = await join('Deux2');
+    await sleep(1500);
+    for (const x of [a, c, d]) await retour(x);
+    for (const n of names) comparerSurvie(n, avant[n], 'P9', 3000, 2000);
+    for (const x of [a, b2, c, d]) await quit(x);
+    await sleep(3000);
+    check(arenaDirs().length === 0, 'P9 arènes supprimées');
+    check(pending().length === 0, 'P9 coffres rendus');
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
 };
 
 (async () => {
