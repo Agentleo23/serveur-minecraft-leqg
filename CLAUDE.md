@@ -211,6 +211,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** — **2.10.0 publiée** (pack `a5c3adfb…`) : Cache-cache déguisé (Village du QG, Manoir hanté, Entrepôt du QG ;
+  déguisement BlockDisplay + faux bloc figé après 4 s, 4 coups pour trouver, corne de provocation, trouvé → chercheur),
+  retouches du directeur artistique, sceptique (4 bugs réparés, banc C8). Bancs : JUnit 942, C1-C8, B1-B12 137/137, LG1
+  55/55, maj 2.9.0 → 2.10.0 41/41. Suite : **Sky Wars (2.11.0)**, `leqg40/skywars`, `/home/user/wt-skywars`.
 - **04/12/2026** (nuit) — **Contre-vérification sceptique du Cache-cache 2.10.0** (même branche `leqg39/cachecache`,
   rien de publié ni poussé). Réparé : cacheur promu chercheur pendant le temps pour se cacher → enfermé et aveuglé comme
   un chercheur (avant : libre, il voyait où les autres se cachaient) ; un camp vide avant la chasse → partie arrêtée,
