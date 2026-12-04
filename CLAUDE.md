@@ -211,6 +211,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (midi) — **Block Party : les 16 retouches du directeur artistique faites** (même branche
+  `leqg38/blockparty`, rien de publié ni poussé) : titres courts, vraies teintes du béton, pas de titre pour les
+  spectateurs, échauffement (6 s, carrés 4×4), bonus qui tourne sous une colonne de lumière, fête finale (piste en or,
+  gagnant sur la scène, fusées, verdict puis classement), son de l'arrêt ; Boîte plus petite et plus vivante (murs à
+  bandes de lumière, boule qui ne cache plus l'enseigne, projecteurs, cabine du DJ), ampoules qui brillent, Fête foraine
+  et Plage enrichies (allées, camion, rosace ; dos de la scène, paillote, phare sur îlot). Bancs : JUnit 903,
+  `blockparty-banc.js tout` 207/207, vrai client avant/après sur les trois cartes (TESTING.md, « Retouches du directeur
+  artistique du Block Party »). **Reste** : sceptique, publier avec l'accord du propriétaire ; puis Cache-cache déguisé.
 - **04/12/2026** (matin) — **2.9.0 (plugin, branche locale `leqg38/blockparty`, /home/user/wt-blockparty, rien de
   publié ni poussé)** : le **Block Party** aux mini-jeux (jeu `blockparty`, `fr.leqg.minijeux.jeux.blockparty`) : 2 à 15
   joueurs (seul = entraînement), piste de carrés de couleur (béton, laine, terre cuite vers la fin), quinze motifs (dont

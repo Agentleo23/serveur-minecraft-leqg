@@ -2537,3 +2537,42 @@ depuis la plage (elles regardent la piste) ; le titre « ■ BLEU CLAIR ■ » e
 | `blockparty-banc.js tout` | **202/202** : P1 52, P2 18, P3 17, P4 13, P5 28, P6 21, P7 53. Premier passage complet (jar d'avant la retouche de l'éclairage) : 201/201 ; sur le jar final, P1 et P4 ont d'abord échoué sur « plus aucun coffre en cours » : le client des captures et ses trois figurants étaient partis du serveur en étant aux mini-jeux (leurs coffres attendaient leur retour, comme prévu) ; le banc ignore maintenant les coffres déjà là au départ, P1 + P4 relancés : 65/65 |
 | `minijeux-banc.js tout` (B1-B12, serveur neuf, `jeux.essai.visible: true`) | **137/137** |
 | Mise à jour 2.8.0 → 2.9.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.8.0 du pack publié `63c229e`, `YML=minijeux.yml`) | **41/41** : « Nouvelle version de LEQG posée (2.9.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 8 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, meurtre, blockparty, essai) », survie de chacun intacte, `Tout est en ordre ✔` |
+
+### Retouches du directeur artistique du Block Party (2.9.0)
+
+Même branche `leqg38/blockparty`. Les 16 retouches demandées après les premières captures : titre court « ♫ Manche N »
+/ « Danse ! » ; couleur en grand sans ■, dans la vraie teinte du béton (`Couleur.vraie()`, noir, gris et marron écrits
+en blanc) ; pas de titre pour un spectateur (barre d'action « ♫ Manche N · N joueurs debout », puis « ■ Rose ■ · … ») ;
+échauffement (manches 1 et 2 : au moins 6 s, carrés 4×4) ; bonus visibles (objet qui tourne et monte à l'échelle 1,4,
+colonne de lumière, « ✦ Bonus : … ✦ » en grand, annonce dans la barre d'action) ; boule à facettes ronde, brillante,
+qui ne cache plus l'enseigne ; Boîte plus petite (murs de béton noir à bandes de lumière, projecteurs à faisceaux,
+cabine du DJ sur estrade, lasers, danseurs et tables) ; ampoules qui brillent sur les guirlandes ; Fête foraine (allées
+bordées, ballons, bancs, pique-nique, camion à frites, rosace, roue éclairée, une quinzaine de visiteurs) ; Plage (sable
+et grès, serviettes et parasols, dos de la scène fermé avec lampions, enseigne à deux faces, toit de paillote, phare
+sur un îlot à faisceau tournant) ; son de l'arrêt (clic et basse, plus de didgeridoo) ; fête finale (piste en or,
+gagnant sur la scène, 12 fusées sur 5 s aux couleurs de la piste et en or, verdict puis classement) ; tableau de la
+partie dès l'arrivée et en même temps que le compte à rebours ; console : « arrêtée par un admin. ».
+
+**Hors jeu** : `BlockPartyTest` + 2 (échauffement : délai et carrés ; couleurs des textes = celles du béton),
+`CartesBlockPartyTest` + 2 (le podium est libre sur la scène ; depuis le point des spectateurs, aucun bloc ne cache les
+lettres de l'enseigne de la Boîte). Total JUnit : **903**.
+
+**Banc** : `blockparty-banc.js` P1 vérifie en plus qu'un spectateur n'a pas le titre de la couleur (un joueur en jeu
+l'a), que le gagnant monte sur la scène, que la piste passe en or et que « Bp1 gagne ! » arrive avant le classement.
+Réparé dans le banc : le bilan de Bp3 était cherché dans sa boîte de messages à partir de l'index de celle de Bp1 (le
+test passait par chance avant).
+
+**Vrai client 26.3** (Xvfb `:293`, trois figurants, mêmes points de vue que le directeur artistique) : vu le tableau
+dès l'arrivée (« Départ dans 10 s » avec le titre « 10 »), « ♫ Manche 1 » / « Danse ! », « ROUGE » en rouge béton et
+« ■ Va sur le rouge ! ■ », les bandes des murs qui prennent la couleur, le spectateur sans titre avec l'enseigne LEQG
+entière derrière la piste, les rayures de 4 à la manche 2, la boule claire avec ses reflets (d'abord grise dans le
+noir : lumières invisibles ajoutées autour), un bonus « Sursis » qui tourne sous sa colonne de lumière, la fête finale
+sur les trois cartes (piste en or, gagnant devant la cabine du DJ, fusées violettes, bleues et dorées, « Danseur1
+gagne ! » puis « Classement »), les allées, le camion et la rosace de la Fête foraine, le dos de la scène, la paillote
+et le phare de la Plage. Captures : avant `<scratchpad>/blockparty/da/`, après `<scratchpad>/blockparty/captures-apres/`
+(`cmp-*.jpg` : avant à gauche, après à droite).
+
+| Banc (jar final 2.9.0, serveurs `--prod` sur les ports 29302-29313, vocal 29352-29353) | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **903**, 0 échec |
+| `blockparty-banc.js tout` | **207/207** : P1 57, P2 18, P3 17, P4 13, P5 28, P6 21, P7 53 (premier passage : 206/207, le bilan de Bp3 cherché au mauvais index, réparé dans le banc) |
