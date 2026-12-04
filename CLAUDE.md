@@ -211,6 +211,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (plus tard) — **2.11.0 publiée** (pack `48e8e57b…`) : Sky Wars (Archipel du QG 12 îles, Îles volcaniques,
+  Royaume des glaces ; cages, 3 coffres équilibrés, remplissage à 3 min 30, bordure, option par deux, pas de kits),
+  retouches du directeur artistique, sceptique (bancs W7-W8). Bancs : JUnit, W1-W8 445/445, B1-B12 137/137, LG1 55/55,
+  maj 2.10.0 → 2.11.0 41/41. Le propriétaire a demandé une explication de SkinsRestorer (donnée ; proposé : même skin
+  pour tous au Loup-Garou/Meurtre, s'il le veut). Suite : **Dessine et devine (2.12.0)**, `leqg41/dessine`.
 - **05/12/2026** (nuit) — **Contre-vérification sceptique du Sky Wars 2.11.0** (même branche `leqg40/skywars`, rien
   de publié ni poussé). Réparé : deux morts au même moment → « Personne ne gagne » (maintenant les derniers tombés
   ensemble gagnent ensemble, `Groupes.derniersTombes`) ; **menu des spectateurs (tous les jeux)** : un spectateur
