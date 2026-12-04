@@ -195,14 +195,26 @@ final class Atelier {
             for (int z = z1; z <= z2; z++) {
                 double d = Math.max(Math.abs(2 * x - cx2) / (2 * rx), Math.abs(2 * z - cz2) / (2 * rz));
                 int h = (int) Math.round(hMax * (1 - d) + 0.6);
-                if (r.nextDouble() < 0.12) {
-                    continue; // un trou
+                if (r.nextDouble() < 0.12 && ouvertDehors(x, y, z, x1, z1, x2, z2)) {
+                    continue; // un trou (seulement au bord du tas, ouvert vers dehors : on en ressort)
                 }
                 for (int i = 1; i <= Math.max(1, h); i++) {
                     m.poser(x, y + i, z, etat);
                 }
             }
         }
+    }
+
+    private boolean ouvertDehors(int x, int y, int z, int x1, int z1, int x2, int z2) {
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int nx = x + d[0];
+            int nz = z + d[1];
+            boolean dehors = nx < x1 || nx > x2 || nz < z1 || nz > z2;
+            if (dehors && m.vide(nx, y + 1, nz) && m.vide(nx, y + 2, nz) && !m.vide(nx, y, nz)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
