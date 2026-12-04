@@ -1,7 +1,6 @@
 package fr.leqg.minijeux.jeux.skywars;
 
 import fr.leqg.minijeux.monde.maquette.Bruit;
-import fr.leqg.minijeux.monde.maquette.Decor;
 import fr.leqg.minijeux.monde.maquette.Etats;
 import fr.leqg.minijeux.monde.maquette.Ile;
 import fr.leqg.minijeux.monde.maquette.Maquette;
@@ -16,8 +15,8 @@ final class DessinArchipel {
 
     static final int SOL = 64;
     static final int DEPARTS = 12;
-    static final double RAYON_DEPARTS = 58;
-    static final double RAYON_MILIEUX = 35;
+    static final double RAYON_DEPARTS = 56;
+    static final double RAYON_MILIEUX = 33;
     static final int CENTRE = 15;
 
     /** Prairie : herbe, terre, roche variée, racines et lianes lumineuses dessous. */
@@ -130,24 +129,21 @@ final class DessinArchipel {
         r.poser(-3, 0, 1, "grass_block[snowy=false]");
         r.poser(-3, 1, 1, null);
         a.coffre(r, -3, 1, 1, 1, Butin.Sorte.ILE, n);
-        r.poser(4, 0, 0, "grass_block[snowy=false]");
-        r.remplir(4, 1, 0, 4, 3, 0, null);
-        a.coffre(r, 4, 1, 0, 3, Butin.Sorte.ILE, n);
-        r.poser(5, 0, -1, "grass_block[snowy=false]");
-        r.poser(5, 1, -1, Etats.axe("hay_block", 'y'));
-        r.poser(4, 0, 2, "grass_block[snowy=false]");
-        int[] l = r.monde(4, 0, 2);
+        r.poser(6, 0, 0, "grass_block[snowy=false]");
+        r.remplir(5, 1, 0, 6, 3, 0, null);
+        r.poser(5, 0, 0, "grass_block[snowy=false]");
+        a.coffre(r, 6, 1, 0, 3, Butin.Sorte.ILE, n);
+        r.poser(6, 0, -2, "grass_block[snowy=false]");
+        r.poser(6, 1, -2, Etats.axe("hay_block", 'y'));
+        r.poser(6, 0, 2, "grass_block[snowy=false]");
+        int[] l = r.monde(6, 0, 2);
         a.lampadaire(l[0], l[1], l[2], 2, "birch");
         // des fleurs partout où c'est libre (pas sur le plateau des cages)
         a.fleurir(cx - 13, cz - 13, cx + 13, cz + 13, SOL, SOL + 4, 0.09, 0.22);
-        for (int u = -2; u <= 5; u++) {
-            for (int v = -1; v <= 2; v++) {
-                String id = r.lire(u, 1, v);
-                if (id != null && (id.contains("grass") || Decor.FLEURS.stream().anyMatch(f -> id.endsWith(":" + f)))) {
-                    if (Math.abs(u) <= 1 || u == 3) {
-                        r.poser(u, 1, v, null); // le dessous des cages reste dégagé
-                    }
-                }
+        // le dessous des cages reste dégagé
+        for (int u = -1; u <= 4; u++) {
+            for (int v = -1; v <= 1; v++) {
+                r.remplir(u, 1, v, u, 2 + PlanSkyWars.HAUTEUR_CAGE, v, null);
             }
         }
     }
