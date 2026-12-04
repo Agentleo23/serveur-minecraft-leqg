@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (nuit) — **TNT Run 2.7.0 : contre-vérification sceptique faite et vérification finale au vert** (branche
+  locale `leqg36/tntrun`, /home/user/wt-jeu, rien de publié ni poussé). Réparé (`d15dac7`, `4ae2a3a`) : bloc jamais tombé
+  accroupi au bord d'un trou (et client qui se dit « en l'air »), doubles sauts par-dessus le mur invisible, vol et plume
+  pendant les résultats, stats d'un entraînement abandonné, `joueurs-min: 1` (l'autre part au compte à rebours →
+  entraînement), « X abandonne. » entre deux manches, étages remis la TNT d'abord, points courts à plus de six joueurs.
+  Bancs (TESTING.md, « Contre-vérification sceptique du TNT Run ») : JUnit 841, Python 130 · check-config 69,
+  `tntrun-banc.js tout` 304/304 (T1-T12), B1-B12 137/137, LG1 55/55, mise à jour 2.6.0 → 2.7.0 41/41 (« Tout est en
+  ordre ✔ »). Le « 1 avertissement » parfois vu juste après la relance = TPS mesuré sur 4 à 12 ticks du démarrage,
+  parti en 2 s : banc `maj-a-chaud.js` corrigé. **Reste** : publier avec l'accord du propriétaire (build-pack, liens).
 - **04/12/2026** (plus tard) — **TNT Run : les 28 retouches du directeur artistique faites** (même branche
   `leqg36/tntrun`, rien de publié ni poussé) : manche jugée au tick près (`IssueManche` : plus jamais plusieurs gagnants
   quand tout le monde tombe ; manche nulle si tous tombent ensemble ; pas de point sans bloc tombé ; « Personne n'a

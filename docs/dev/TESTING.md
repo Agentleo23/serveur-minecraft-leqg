@@ -2248,3 +2248,44 @@ Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs `--prod`, plugin 2.7.0)
 | `tntrun-banc.js tout` après les retouches du directeur artistique (jar final) | **176/176** : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 13. Premier passage : 171/176, les cinq erreurs venaient du banc (le chemin du dossier contenait « tntrun », pris pour une tombe de joueur ; l'annonce de la carte lue avant d'arriver ; le point des spectateurs de la Mine est maintenant sous la voûte, sur la corniche du sud) |
 | `minijeux-banc.js tout` (B1-B12) après les retouches (salon en cercle, titre court, tableau, menu) | 137/137 |
 | Mise à jour 2.6.0 → 2.7.0 comme au guide § 14 (`maj-a-chaud.js`, jar 2.6.0 du pack publié `3d6aa2b`, `LEQG.jar` écrasé sur place serveur allumé, avec une partie de Spleef et une de Loup-Garou en cours, `YML=minijeux.yml`) | 40/41 : « Nouvelle version de LEQG posée (2.7.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)` (copie dans `anciens/`), « 6 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, essai) », survie de chacun intacte. La seule erreur : le `leqg diag` lancé juste après la relance disait « 1 avertissement » (la machine faisait tourner un autre serveur et ses bots en même temps : TPS, comme à la 2.6.0) ; relancé sur le même dossier : `Tout est en ordre ✔` |
+
+### Contre-vérification sceptique du TNT Run, puis vérification finale (04/12/2026)
+
+Relecture du code et attaques des cas limites (commits `d15dac7` et `4ae2a3a`). Réparé, chacun avec son test :
+
+| Problème trouvé | Réparation | Test |
+|---|---|---|
+| Accroupi au bord d'un trou, sur un bloc touché de moins d'un millième de bloc, un joueur ne faisait jamais tomber son bloc (on pouvait attendre là toute la manche) | si aucun bloc sous la boîte n'est encore là, on cherche avec la vraie largeur du joueur (`Effondrement.porteurs`, `DEMI_LARGE`) | `TntRunTest.accroupiAuBordDUnTrouLeBlocQuiLePorteTombeQuandMeme`, T8 |
+| Un client trafiqué, toujours « en l'air », gardait son bloc au bord d'un trou | des pieds pile sur le dessus d'un bloc comptent comme posés (`Effondrement.pose`) | `TntRunTest.unClientQuiSeDitEnLAirAuBordDUnTrouFaitQuandMemeTomberSonBloc`, T8 |
+| En enchaînant les doubles sauts en l'air, on passait par-dessus le mur invisible pour se poser sur le décor | plus de double saut à plus de 2 blocs au-dessus de l'étage du haut (`Arene.sautPermis`) | `TntRunTest.leDoubleSautNeFaitPasPasserParDessusLeMurInvisible`, T8 |
+| Partie arrêtée en pleine manche : « vol » permis et plume gardés pendant les résultats | plumes et vol retirés à la fin | T8 |
+| Entraînement abandonné (déconnexion) : les blocs tombés étaient comptés dans `mj.tntrun.*` | partie désertée : aucune stat | T9 |
+| `joueurs-min: 1` : l'autre part pendant le compte à rebours, la partie finissait d'office (« personne ne gagne ») | elle devient un entraînement | T11 |
+| « X abandonne. 0 joueur en vie. » entre deux manches | « X abandonne. » seul entre deux manches (cadre commun, `Partie.texteAbandon`) | `MancheEtRangsTest.unAbandonEntreDeuxManchesNeCompteSansRienVouloirDire`, T9 |
+| Étages remis à neuf le sable d'abord (sable un instant au-dessus du vide) | la TNT d'abord | (relu ; T1 manche 2) |
+| À quinze, la ligne des points prenait trois lignes du chat | au-delà de six joueurs : « Alice 1, les autres 0 » | `TntRunTest.lesPointsRestentCourtsAQuinze`, T12 |
+| Bilan de l'entraînement avec doubles sauts mal tourné | « tu as tenu 0:15, fait tomber 4 blocs et fait 2 doubles sauts. » | (relu) |
+
+Nouveaux scénarios de `tntrun-banc.js` : T8 (tricheries), T9 (partir au mauvais moment), T10 (deux parties en même
+temps et `leqg reload`), T11 (`joueurs-min: 1`), T12 (quinze joueurs).
+
+**Vérification finale** (après un redémarrage du conteneur qui avait coupé les bancs du sceptique ; jar construit
+depuis `4ae2a3a`, Paper 26.3 build 264, serveurs `--prod` sur les ports 29101/29111, vocal 29150, un seul serveur à la
+fois) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 841/841 |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 |
+| `tntrun-banc.js tout` | **304/304** : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 12, T8 14, T9 31, T10 20, T11 13, T12 51 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `lg1-preparation.js` | 55/55 |
+| Mise à jour 2.6.0 → 2.7.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.6.0 publié, `YML=minijeux.yml`) | 7 passages : 41/41 ×5, 40/41 ×2 avant la correction du banc (voir ci-dessous) ; à chaque fois « Nouvelle version de LEQG posée (2.7.0) », `minijeux.yml mis à jour …`, survie intacte, `Tout est en ordre ✔` |
+
+**Banc corrigé** (`maj-a-chaud.js`, M15) : le « 1 avertissement » déjà vu à la 2.6.0 et au premier passage de la
+2.7.0 n'était pas la charge de la machine mais le **TPS du démarrage** : le banc lance `leqg diag` dans la première
+seconde, quand Paper n'a mesuré que 4 à 12 ticks, dont un tick lent du démarrage (« ⚠ TPS 18.5 … pire tick récent
+108 ms (1 tick > 50 ms sur les 12 derniers) — le serveur rame un peu »). Il disparaît en 2 secondes. Le banc montre
+maintenant les lignes ⚠ quand M15 échoue, et si le TPS est le **seul** avertissement il redemande `leqg diag` pendant
+60 s au plus (le propriétaire le tape après avoir lu « prêt »), en notant le délai. Tout autre avertissement fait
+toujours échouer M15.
