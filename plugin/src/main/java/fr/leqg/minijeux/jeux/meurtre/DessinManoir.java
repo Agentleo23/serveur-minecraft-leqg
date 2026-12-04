@@ -35,6 +35,8 @@ final class DessinManoir {
     static final int GX = 32;
     static final int GZ = 30;
     static final int Y_PLAFOND = 96;
+    /** Jusqu'où va le bois autour du jardin. */
+    static final int BOIS = 64;
 
     private static final String MUR = "calcite";
     private static final String POTEAU = "dark_oak_log[axis=y]";
@@ -65,9 +67,10 @@ final class DessinManoir {
         d.points();
         d.b.enclos(-GX, Y_JARDIN + 1, -GZ, GX, Y_PLAFOND, GZ);
         d.b.m.relier();
+        d.b.orienter(0, 0);
         PlanArene.Point spect = new PlanArene.Point(0.5, 104, 40.5, 180f, 40f);
         return new CarteDessinee(CarteMeurtre.MANOIR, d.b.m, d.b.departs, d.b.or, spect, 18000,
-                new int[]{-GX + 1, Y_CAVE + 1, -GZ + 1, GX - 1, Y_PLAFOND - 1, GZ - 1});
+                new int[]{-GX + 1, Y_CAVE + 1, -GZ + 1, GX - 1, Y_PLAFOND - 1, GZ - 1}, d.b.ornements);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -75,13 +78,15 @@ final class DessinManoir {
     // ════════════════════════════════════════════════════════════
 
     private void terrain() {
-        int R = 50;
+        int R = BOIS;
         for (int x = -R; x <= R; x++) {
             for (int z = -R; z <= R; z++) {
-                // dehors, le sol ondule doucement (le bois autour) ; dedans, il est plat
+                // dehors, le sol ondule doucement (le bois autour) et monte en talus vers le bord : depuis les fenêtres,
+                // on voit une forêt qui ferme l'horizon, pas une île au milieu du vide ; dedans, il est plat
                 boolean dedans = Math.abs(x) <= GX && Math.abs(z) <= GZ;
+                int loin = Math.max(Math.abs(x), Math.abs(z));
                 int h = dedans ? 0 : (int) Math.round(1.2 * Math.sin(x * 0.21) + 1.1 * Math.cos(z * 0.17)
-                        + (Math.abs(x) + Math.abs(z) > 80 ? 2 : 0));
+                        + Math.max(0, loin - 40) / 3.5);
                 int top = Y_JARDIN + Math.max(0, h);
                 b.boite(x, Y_CAVE - 2, z, x, top - 1, z, "dirt");
                 b.bloc(x, Y_CAVE - 3, z, "stone");
@@ -318,6 +323,23 @@ final class DessinManoir {
     }
 
     private void hall(int y) {
+        // les murs du hall : du calcaire blanc et des poteaux de chêne noir, comme la façade (plus un couloir sombre)
+        for (int x : new int[]{-7, 7}) {
+            for (int z = Z1 + 1; z <= Z2 - 1; z++) {
+                for (int yy = y + 1; yy <= Y_ETAGE - 1; yy++) {
+                    if (b.m.est(x, yy, z, CLOISON)) {
+                        boolean poteau = Math.floorMod(z, 4) == 0;
+                        b.bloc(x, yy, z, yy == y + 1 ? SOCLE : yy == Y_ETAGE - 1 ? "stripped_dark_oak_log[axis=z]"
+                                : poteau ? POTEAU : MUR);
+                    }
+                }
+            }
+        }
+        // deux portraits de chaque côté de l'escalier
+        b.tableau(-6, y + 3, 1, "east", "graham");
+        b.tableau(-6, y + 3, 5, "east", "wanderer");
+        b.tableau(6, y + 3, 1, "west", "kebab");
+        b.tableau(6, y + 3, 5, "west", "alban");
         // sol en damier de pierre polie, tapis rouge de la porte à l'escalier
         b.damier(-6, Z1 + 1, 6, Z2 - 1, y, "polished_andesite", "polished_deepslate");
         for (int z = 7; z <= 12; z++) {
@@ -429,19 +451,31 @@ final class DessinManoir {
                 b.bloc(x, Y_ETAGE - 1, z, "chiseled_quartz_block");
             }
         }
-        b.lustre(13, Y_ETAGE, -8, 1, "birch");
-        // l'estrade et le piano
-        b.boite(17, y + 1, -8, X2 - 1, y + 1, -4, "dark_oak_slab[type=bottom,waterlogged=false]");
-        b.bloc(18, y + 2, -6, "black_concrete");
-        b.bloc(18, y + 2, -7, "black_concrete");
-        b.bloc(18, y + 3, -6, "white_carpet");
-        b.bloc(18, y + 3, -7, "black_carpet");
-        b.bloc(17, y + 2, -6, Etats.escalier("dark_oak_stairs", "west", false));
+        b.lustre(11, Y_ETAGE, -8, 1, "birch");
+        b.lustre(15, Y_ETAGE, -8, 1, "birch");
+        // l'estrade (une marche, du chêne noir) et le piano à queue, noir, avec son clavier
+        b.boite(18, y + 1, -9, X2 - 1, y + 1, -4, "dark_oak_planks");
+        for (int z = -9; z <= -4; z++) {
+            b.m.poserSiVide(17, y + 1, z, Etats.escalier("dark_oak_stairs", "east", false));
+        }
+        b.boite(19, y + 2, -8, 19, y + 2, -6, "black_concrete");
+        b.bloc(19, y + 3, -8, "black_carpet");
+        b.bloc(19, y + 3, -7, "white_carpet");
+        b.bloc(19, y + 3, -6, "black_carpet");
         b.bloc(19, y + 2, -5, "note_block[instrument=harp,note=12,powered=false]");
-        // bancs le long des murs
+        b.bloc(19, y + 3, -5, Etats.bougies("white_candle", 3, true));
+        b.chaise(18, y + 1, -7, "dark_oak", "east");
+        b.bloc(18, y + 2, -9, "potted_white_tulip");
+        // des chaises dorées (bouleau) le long des murs
         for (int x = 9; x <= 15; x += 3) {
             b.chaise(x, y, -3, "birch", "north");
         }
+        for (int x : new int[]{11, 12, 14, 15}) {
+            b.chaise(x, y, Z1 + 1, "birch", "south");
+        }
+        // des tableaux au mur de la cuisine (pas de miroir dans Minecraft : une vitre ouvrirait sur la cuisine)
+        b.tableau(11, y + 3, -3, "north", "baroque");
+        b.tableau(14, y + 3, -3, "north", "humble");
         b.planteHaute(8, y, -12);
         b.planteHaute(X2 - 1, y, -3);
         b.bloc(8, y + 3, -3, Etats.lanterne("lantern", false));
@@ -519,6 +553,10 @@ final class DessinManoir {
         b.porteDouble(7, y + 1, -9, "birch", "east", false, true);
         b.porte(-12, y + 1, -4, "birch", "north", true, false);
         b.porte(-11, y + 1, -4, "birch", "north", true, true);
+        // les cloisons des chambres : un lambris de sapin en bas, du papier peint au-dessus (une couleur par pièce)
+        lambris(X1 + 1, -4, -8, -4, y, "light_blue_terracotta");
+        lambris(X1 + 1, 3, -8, 3, y, "purple_terracotta");
+        lambris(8, -5, X2 - 1, -5, y, "green_terracotta");
         // le palier de l'escalier d'honneur : garde-corps autour du trou
         for (int z = 2; z <= 4; z++) {
             b.bloc(-2, y + 1, z, "dark_oak_fence");
@@ -543,6 +581,35 @@ final class DessinManoir {
         // les échelles du grenier (dans le couloir)
         b.echelle(-6, -7, y + 1, Y_GRENIER, "east");
         b.echelle(6, 7, y + 1, Y_GRENIER, "west");
+    }
+
+    /** Un lambris sur une cloison (selon x) : seulement là où il y a du mur (les portes restent). */
+    private void lambris(int x1, int z1, int x2, int z2, int y, String papier) {
+        for (int x = x1; x <= x2; x++) {
+            for (int z = z1; z <= z2; z++) {
+                for (int yy = y + 1; yy <= Y_GRENIER - 1; yy++) {
+                    if (b.m.est(x, yy, z, "birch_planks")) {
+                        b.bloc(x, yy, z, yy == y + 1 ? "stripped_spruce_log[axis=" + (x1 == x2 ? "z" : "x") + "]"
+                                : yy == Y_GRENIER - 1 ? "stripped_dark_oak_log[axis=" + (x1 == x2 ? "z" : "x") + "]"
+                                : papier);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Une lampe de chevet : une lanterne sur un pied de barrière. */
+    private void lampe(int x, int y, int z) {
+        b.bloc(x, y + 1, z, "spruce_fence");
+        b.bloc(x, y + 2, z, Etats.lanterne("lantern", false));
+    }
+
+    /** Une commode de deux tiroirs (tonneaux tournés vers la pièce) et un pot dessus. */
+    private void commode(int x, int y, int z, String face, String pot) {
+        boolean leLongDeX = Etats.dx(face) == 0;
+        b.bloc(x, y + 1, z, "barrel[facing=" + face + ",open=false]");
+        b.bloc(x + (leLongDeX ? 1 : 0), y + 1, z + (leLongDeX ? 0 : 1), "barrel[facing=" + face + ",open=false]");
+        b.bloc(x, y + 2, z, "potted_" + pot);
     }
 
     private void couloir(int y) {
@@ -583,7 +650,11 @@ final class DessinManoir {
             b.bloc(x, y + 2, Z1 + 2, Etats.trappe("spruce_trapdoor", "south", false, true));
         }
         b.fauteuil(-9, y, -6, "oak", "north", "oak");
-        b.suspension(-14, Y_GRENIER, -8, 1, "soul_lantern");
+        b.suspension(-14, Y_GRENIER, -8, 1, "lantern");
+        lampe(X1 + 1, y, -7);
+        commode(-16, y, -5, "north", "blue_orchid");
+        b.tableau(-15, y + 3, -5, "north", "sea");
+        b.tableau(-13, y + 3, -12, "south", "aztec");
     }
 
     private void salleDeBain(int y) {
@@ -620,6 +691,9 @@ final class DessinManoir {
         b.bloc(-11, y + 1, Z2 - 2, Etats.escalier("birch_stairs", "south", false));
         b.fauteuil(-9, y, 5, "birch", "south", "birch");
         b.suspension(-14, Y_GRENIER, 8, 1, "lantern");
+        lampe(X1 + 1, y, 11);
+        commode(-12, y, 4, "south", "allium");
+        b.tableau(-11, y + 3, 4, "south", "sunset");
     }
 
     private void bureau(int y) {
@@ -639,19 +713,29 @@ final class DessinManoir {
         b.bloc(8, y + 1, -6, "barrel[facing=up,open=false]");
         b.bloc(8, y + 2, -6, "potted_birch_sapling");
         b.suspension(12, Y_GRENIER, -8, 1, "lantern");
+        lampe(17, y, -6);
+        b.tableau(12, y + 3, -6, "north", "courbet");
     }
 
     private void billard(int y) {
         b.parquet(8, -4, X2 - 1, Z2 - 1, y, "spruce_planks", "stripped_spruce_wood[axis=y]", false);
-        // la table de billard : tapis vert sur pieds de chêne noir
+        // la table de billard : un plateau de chêne noir sur quatre pieds, le tapis vert, les poches noires aux coins
         for (int x = 10; x <= 13; x++) {
             for (int z = -1; z <= 1; z++) {
-                b.bloc(x, y + 1, z, "dark_oak_slab[type=top,waterlogged=false]");
-                b.bloc(x, y + 2, z, "green_carpet");
+                boolean coin = (x == 10 || x == 13) && z != 0;
+                b.bloc(x, y + 1, z, coin ? "stripped_dark_oak_log[axis=y]" : "dark_oak_slab[type=top,waterlogged=false]");
+                b.bloc(x, y + 2, z, coin ? "black_carpet" : "green_carpet");
             }
         }
-        b.bloc(10, y + 2, -1, "white_carpet");
-        b.bloc(13, y + 2, 1, "red_carpet");
+        b.bloc(11, y + 2, 0, "white_carpet");
+        b.bloc(12, y + 2, 0, "red_carpet");
+        // le râtelier à queues (des bâtons dans des cadres) et deux tableaux
+        for (int x = 10; x <= 13; x++) {
+            b.cadre(x, y + 2, -4, "south", "stick");
+        }
+        b.tableau(17, y + 3, -4, "south", "plant");
+        b.tableau(X2 - 1, y + 3, 6, "west", "bomb");
+        lampe(X2 - 1, y, 6);
         // bar et tabourets
         for (int z = 8; z <= 11; z++) {
             b.bloc(X2 - 1, y + 1, z, "spruce_planks");
@@ -685,10 +769,14 @@ final class DessinManoir {
         b.escalier(-1, 6, Y_RDC, "north", 3, 6, "dark_oak_stairs", "dark_oak_planks");
         // l'escalier de service (cuisine → billard)
         b.escalier(18, 2, Y_RDC, "south", 2, 6, "spruce_stairs", "spruce_planks");
+        // le grand lustre de l'escalier d'honneur, au-dessus de la trémie
+        b.lustre(0, Y_GRENIER, 3, 1, "dark_oak");
     }
 
     private void grenier() {
         int y = Y_GRENIER;
+        // un plancher de lames de sapin et de chêne noir alternées
+        b.parquet(X1 + 1, Z1 + 1, X2 - 1, Z2 - 1, y, "spruce_planks", "dark_oak_planks", false);
         // murets sous la pente du toit
         b.mur(X1 + 1, -9, X2 - 1, -9, y + 1, y + 3, "spruce_planks");
         b.mur(X1 + 1, 9, X2 - 1, 9, y + 1, y + 3, "spruce_planks");
@@ -701,24 +789,45 @@ final class DessinManoir {
         // les trous des échelles
         b.vider(-6, y, -7, -6, y, -7);
         b.vider(6, y, 7, 6, y, 7);
-        // vieux meubles sous des draps, malles, foin
-        for (int[] d : new int[][]{{-16, -6}, {-12, 6}, {10, -6}, {16, 5}, {2, -7}}) {
-            b.bloc(d[0], y + 1, d[1], "white_wool");
+        // six lanternes pendues aux poutres : on voit d'un bout à l'autre, mais l'ombre reste sous les draps
+        for (int[] l : new int[][]{{-17, -3}, {-12, 4}, {-7, -3}, {3, 4}, {8, -3}, {13, 4}}) {
+            b.suspension(l[0], y + 6, l[1], 1, "lantern");
+        }
+        // vieux meubles sous des draps (tonneaux sous la laine blanche), malles couchées, foin
+        for (int[] d : new int[][]{{-16, -6}, {-12, 6}, {10, -6}, {16, 5}, {2, -7}, {-3, 6}}) {
+            b.bloc(d[0], y + 1, d[1], "barrel[facing=up,open=false]");
             b.bloc(d[0] + 1, y + 1, d[1], "white_wool");
             b.bloc(d[0], y + 2, d[1], "white_carpet");
+            b.bloc(d[0] + 1, y + 2, d[1], "white_carpet");
         }
-        for (int[] d : new int[][]{{-18, 0}, {18, -2}, {-3, 8}, {12, 8}}) {
-            b.bloc(d[0], y + 1, d[1], "barrel[facing=up,open=false]");
-            b.bloc(d[0], y + 1, d[1] + 1, "barrel[facing=up,open=false]");
+        for (int[] d : new int[][]{{-18, 0}, {18, -2}, {12, 8}, {-9, -8}}) {
+            b.bloc(d[0], y + 1, d[1], "barrel[facing=east,open=false]");
+            b.bloc(d[0], y + 1, d[1] + 1, "barrel[facing=east,open=false]");
+            b.bloc(d[0], y + 2, d[1], Etats.trappe("spruce_trapdoor", "north", false, false));
         }
         b.boite(-19, y + 1, -8, -18, y + 2, -6, "hay_block[axis=y]");
         b.boite(18, y + 1, 6, 19, y + 1, 8, "hay_block[axis=y]");
         b.bloc(-8, y + 1, 1, "bookshelf");
         b.bloc(8, y + 1, -1, "bookshelf");
-        b.bloc(0, y + 1, -2, Etats.escalier("oak_stairs", "south", false));
+        b.bloc(8, y + 2, -1, Etats.bougies("candle", 2, true));
+        // le cheval à bascule (deux marches de chêne dos à dos, une crinière de trappe)
+        b.bloc(-1, y + 1, -3, Etats.escalier("oak_stairs", "east", false));
+        b.bloc(0, y + 1, -3, Etats.escalier("oak_stairs", "west", false));
+        b.bloc(-1, y + 2, -3, Etats.trappe("dark_oak_trapdoor", "west", false, true));
+        // un vieux fauteuil et une lampe à pétrole
         b.bloc(0, y + 1, 2, Etats.escalier("oak_stairs", "north", false));
-        for (int x = -15; x <= 15; x += 10) {
-            b.suspension(x, y + 6, 0, 1, "soul_lantern");
+        b.bloc(1, y + 1, 3, "spruce_fence");
+        b.bloc(1, y + 2, 3, Etats.lanterne("lantern", false));
+        // le mannequin de couture de la grand-mère
+        b.mannequin(5, y, -2, 200f, "white");
+        b.mannequin(-14, y, 2, 30f, "purple");
+        // des toiles d'araignée dans les coins, au-dessus des têtes
+        for (int[] t : new int[][]{{X1 + 1, -8}, {X1 + 1, 8}, {X2 - 1, -8}, {X2 - 1, 8}, {-2, -8}, {13, 8}, {-17, 8}}) {
+            b.m.poserSiVide(t[0], y + 4, t[1], "cobweb");
+        }
+        for (int x = X1 + 3; x < X2; x += 10) {
+            b.m.poserSiVide(x, y + 5, -8, "cobweb");
+            b.m.poserSiVide(x + 5, y + 5, 8, "cobweb");
         }
         b.bloc(-19, y + 1, 0, Etats.bougies("candle", 2, true));
         b.bloc(19, y + 1, 0, "redstone_wall_torch[facing=west,lit=true]");
@@ -749,6 +858,15 @@ final class DessinManoir {
             for (int y = Y_GRENIER; y <= Y_GRENIER + d - 2; y++) {
                 b.bloc(X1, y, z, MUR);
                 b.bloc(X2, y, z, MUR);
+            }
+        }
+        // deux lucarnes par pente (nord et sud) : le clair de lune entre dans le grenier
+        for (int x : new int[]{-10, -9, 9, 10}) {
+            for (int d : new int[]{6, 7}) {
+                for (int zz : new int[]{-14 + d, 14 - d}) {
+                    b.bloc(x, Y_GRENIER + d, zz, "glass");
+                    b.bloc(x, Y_GRENIER + d - 1, zz, "glass");
+                }
             }
         }
         // l'œil-de-bœuf des pignons
@@ -913,15 +1031,71 @@ final class DessinManoir {
         }
         jardinFrancais();
         serre(10, -29, 27, -24);
+        bordsDuJardin();
         kiosque(0, -26);
         cabane(-29, -8);
         potager();
     }
 
+    /**
+     * Les bords du jardin la nuit : des lampadaires le long des haies, côté intérieur (là où il y a la place), et de
+     * rares touffes de lichen lumineux sur les haies : personne ne se cache dans un noir total, mais ça reste la nuit.
+     */
+    private void bordsDuJardin() {
+        int y = Y_JARDIN;
+        int bx = GX - 2;
+        int bz = GZ - 2;
+        for (int k = -24; k <= 24; k += 8) {
+            lampadaireSiLibre(-bx, k);
+            lampadaireSiLibre(bx, k);
+            if (Math.abs(k) > 4) {
+                lampadaireSiLibre(k, -bz);
+                lampadaireSiLibre(k, bz);
+            }
+        }
+        for (int i = -GX + 2; i <= GX - 2; i += 3) {
+            lichen(i, GZ - 1, "south", y);
+            lichen(i, -GZ + 1, "north", y);
+        }
+        for (int i = -GZ + 2; i <= GZ - 2; i += 3) {
+            lichen(GX - 1, i, "east", y);
+            lichen(-GX + 1, i, "west", y);
+        }
+    }
+
+    private void lampadaireSiLibre(int x, int z) {
+        int y = Y_JARDIN;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int yy = y + 1; yy <= y + 5; yy++) {
+                    if (!b.m.vide(x + dx, yy, z + dz)) {
+                        return;
+                    }
+                }
+                String sol = b.m.id(x + dx, y, z + dz);
+                if (sol == null || sol.contains("water") || sol.contains("farmland")) {
+                    return;
+                }
+            }
+        }
+        lampadaire(x, z);
+    }
+
+    /** Une touffe de lichen lumineux sur la haie voisine (côté {@code haie}), une fois sur deux. */
+    private void lichen(int x, int z, String haie, int y) {
+        if (r.nextInt(2) == 0) {
+            return;
+        }
+        int yy = y + 2 + r.nextInt(2);
+        if (b.m.vide(x, yy, z) && b.m.vide(x, y + 1, z) && !b.m.vide(x + Etats.dx(haie), yy, z + Etats.dz(haie))) {
+            b.bloc(x, yy, z, "glow_lichen[" + haie + "=true,waterlogged=false]");
+        }
+    }
+
     private void bois() {
-        for (int i = 0; i < 70; i++) {
-            int x = r.nextInt(-48, 49);
-            int z = r.nextInt(-48, 49);
+        for (int i = 0; i < 300; i++) {
+            int x = r.nextInt(-BOIS + 2, BOIS - 1);
+            int z = r.nextInt(-BOIS + 2, BOIS - 1);
             if (Math.abs(x) <= GX + 2 && Math.abs(z) <= GZ + 2) {
                 continue;
             }
@@ -1072,22 +1246,41 @@ final class DessinManoir {
         b.suspension((x1 + x2) / 2, y + 6, zm, 1, "lantern");
     }
 
+    /**
+     * Le kiosque du jardin : un pavillon ouvert sur quatre colonnes de chêne noir, un toit en pointe en tuiles d'ardoise
+     * comme le manoir, une lanterne pendue, deux bancs tournés vers la table du milieu (on entre par le nord et le sud).
+     */
     private void kiosque(int cx, int cz) {
         int y = Y_JARDIN;
         b.p.disque(cx, cz, y, 4.2, "polished_deepslate");
+        b.p.disque(cx, cz, y, 2.2, "polished_andesite");
         for (int[] c : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) {
-            b.p.colonne(cx + c[0], cz + c[1], y + 1, y + 4, "white_concrete");
+            b.p.colonne(cx + c[0], cz + c[1], y + 1, y + 3, "stripped_dark_oak_log[axis=y]");
         }
-        for (int dx = -4; dx <= 4; dx++) {
-            for (int dz = -4; dz <= 4; dz++) {
-                int d = Math.max(Math.abs(dx), Math.abs(dz));
-                if (d <= 4) {
-                    b.bloc(cx + dx, y + 5 + (4 - d) / 2, cz + dz, d == 4 ? "purple_terracotta" : "white_terracotta");
+        // le toit en pointe : chaque anneau monte d'un bloc vers le centre
+        for (int d = 4; d >= 1; d--) {
+            int yy = y + 4 + (4 - d);
+            for (int dx = -d; dx <= d; dx++) {
+                for (int dz = -d; dz <= d; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != d) {
+                        continue;
+                    }
+                    String face = Math.abs(dz) >= Math.abs(dx) ? (dz > 0 ? "north" : "south") : (dx > 0 ? "west" : "east");
+                    b.bloc(cx + dx, yy, cz + dz, Etats.escalier(TUILE, face, false));
+                    if (d < 4) {
+                        b.bloc(cx + dx, yy - 1, cz + dz, TUILE_PLEINE);
+                    }
                 }
             }
         }
-        b.suspension(cx, y + 6, cz, 1, "lantern");
-        b.fauteuil(cx - 1, y, cz - 2, "dark_oak", "south", "dark_oak");
+        b.bloc(cx, y + 8, cz, TUILE_PLEINE);
+        b.bloc(cx, y + 9, cz, "lightning_rod[facing=up,powered=false,waterlogged=false]");
+        b.suspension(cx, y + 8, cz, 3, "lantern");
+        // les bancs face à face (ouest et est), la table au milieu
+        for (int dz = -1; dz <= 1; dz++) {
+            b.chaise(cx - 3, y, cz + dz, "dark_oak", "east");
+            b.chaise(cx + 3, y, cz + dz, "dark_oak", "west");
+        }
         b.table(cx, y, cz, "dark_oak");
         b.bloc(cx, y + 3, cz, Etats.bougies("light_blue_candle", 3, true));
     }
@@ -1156,7 +1349,7 @@ final class DessinManoir {
 
     private void points() {
         // départs : un par coin de la carte, tous les étages
-        b.depart(-4, Y_RDC, 9, 180);
+        b.depart(-4, Y_RDC, 10, 180);
         b.depart(4, Y_RDC, -8, 0);
         b.depart(-15, Y_RDC, -7, 0);
         b.depart(-13, Y_RDC, 10, 180);

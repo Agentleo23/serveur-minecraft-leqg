@@ -119,6 +119,14 @@ public abstract class Jeu {
         return "est tombé dans le vide";
     }
 
+    /**
+     * Le titre de fin propre au jeu (MiniMessage : {titre, sous-titre}), quand la partie se termine par une victoire ou
+     * à la fin du temps ; null pour celui du cadre (« Alice gagne ! »).
+     */
+    public String @Nullable [] titreDeFin(Classement.Resultat resultat) {
+        return null;
+    }
+
     /** Une ligne de bilan pour ce joueur à la fin de la partie (MiniMessage : « Tu as cassé 87 blocs »), ou null. */
     public @Nullable String bilan(Player viewer) {
         return null;

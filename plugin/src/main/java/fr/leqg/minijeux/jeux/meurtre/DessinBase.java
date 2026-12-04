@@ -44,8 +44,70 @@ final class DessinBase {
     private static final String PLAFOND = "smooth_stone";
 
     /** Un espace creusé : intérieur [x1..x2] × [z1..z2], sol en {@code y}, {@code h} blocs libres. */
-    private record Espace(int x1, int z1, int x2, int z2, int y, int h, String mur, String sol, String plafond) {
+    private record Espace(int x1, int z1, int x2, int z2, int y, int h, String mur, String sol, String plafond,
+                          String bande) {
+        Espace(int x1, int z1, int x2, int z2, int y, int h, String mur, String sol, String plafond) {
+            this(x1, z1, x2, z2, y, h, mur, sol, plafond, BANDE);
+        }
     }
+
+    /**
+     * Chaque salle a sa couleur (bande au mur et bordure au sol) et son nom au-dessus de ses portes : on sait où l'on
+     * est, et on peut dire « je suis à la cantine ». Indices : colonne {@code i}, rangée {@code j}, en haut ou non.
+     */
+    static String couleur(int i, int j, boolean haut) {
+        return switch (i * 3 + j) {
+            case 0 -> haut ? "magenta" : "blue";          // bureau du directeur / salle de contrôle
+            case 3 -> haut ? "pink" : "brown";            // coffre-fort / entrepôt
+            case 6 -> haut ? "light_blue" : "lime";       // salle de réunion / laboratoire
+            case 7 -> haut ? "cyan" : "red";              // salle des cartes / salle des serveurs
+            case 2 -> haut ? "yellow" : "beige";          // salle de sport / dortoir
+            case 5 -> haut ? "green" : "white";           // serre / infirmerie
+            case 8 -> haut ? "purple" : "orange";         // salle radio / cantine
+            case 1 -> "yellow";                           // hangar
+            default -> "cyan";                            // réacteur
+        };
+    }
+
+    /** Le bloc de la couleur d'une salle (le beige n'existe pas en béton : du grès). */
+    static String bloc(String couleur) {
+        return couleur.equals("beige") ? "smooth_sandstone" : couleur + "_concrete";
+    }
+
+    static String nom(int i, int j, boolean haut) {
+        return switch (i * 3 + j) {
+            case 0 -> haut ? "Bureau du directeur" : "Salle de contrôle";
+            case 3 -> haut ? "Coffre-fort" : "Entrepôt";
+            case 6 -> haut ? "Salle de réunion" : "Laboratoire";
+            case 7 -> haut ? "Salle des cartes" : "Serveurs";
+            case 2 -> haut ? "Salle de sport" : "Dortoir";
+            case 5 -> haut ? "Serre" : "Infirmerie";
+            case 8 -> haut ? "Salle radio" : "Cantine";
+            case 1 -> "Hangar";
+            default -> "Réacteur";
+        };
+    }
+
+    /** La couleur du texte d'une pancarte pour une salle. */
+    static String texte(String couleur) {
+        return switch (couleur) {
+            case "beige" -> "#e8d9a8";
+            case "brown" -> "#c08a55";
+            case "magenta" -> "light_purple";
+            case "pink" -> "#ff9ecf";
+            case "lime" -> "green";
+            case "light_blue" -> "aqua";
+            case "cyan" -> "dark_aqua";
+            case "orange" -> "gold";
+            case "purple" -> "dark_purple";
+            case "blue" -> "blue";
+            default -> couleur;
+        };
+    }
+
+    /** Les pancartes des portes : posées à la fin (après les escaliers), seulement là où la place est restée libre. */
+    private final List<int[]> pancartes = new ArrayList<>();
+    private final List<String> pancartesFace = new ArrayList<>();
 
     private final Bati b = new Bati();
     private final SplittableRandom r;
@@ -66,13 +128,16 @@ final class DessinBase {
         d.salles();
         d.liaisons();
         d.lumieres();
+        d.meubler();
+        d.poserPancartes();
         d.points();
         d.b.enclos(-RX, Y_BAS + 1, -RZ, RX, Y_PLAFOND + 3, RZ);
         d.b.m.relier();
+        d.b.orienter(0, 0);
         // les spectateurs : sur la passerelle de l'atrium, face au réacteur
         PlanArene.Point spect = new PlanArene.Point(0.5, 64, 9.5, 180f, 20f);
         return new CarteDessinee(CarteMeurtre.BASE, d.b.m, d.b.departs, d.b.or, spect, 18000,
-                new int[]{-RX + 1, Y_BAS + 1, -RZ + 1, RX - 1, Y_PLAFOND + 2, RZ - 1});
+                new int[]{-RX + 1, Y_BAS + 1, -RZ + 1, RX - 1, Y_PLAFOND + 2, RZ - 1}, d.b.ornements);
     }
 
     static int ax(int i) {
@@ -131,8 +196,10 @@ final class DessinBase {
                             i == 0 ? "polished_blackstone_bricks" : PANNEAU, i == 0 ? "smooth_stone" : SOL, PLAFOND));
                     continue;
                 }
-                espaces.add(new Espace(ax(i), az(j), bx(i), bz(j), Y_BAS, H, PANNEAU, SOL, PLAFOND));
-                espaces.add(new Espace(ax(i), az(j), bx(i), bz(j), Y_HAUT, H, PANNEAU, SOL, PLAFOND));
+                espaces.add(new Espace(ax(i), az(j), bx(i), bz(j), Y_BAS, H, PANNEAU, SOL, PLAFOND,
+                        bloc(couleur(i, j, false))));
+                espaces.add(new Espace(ax(i), az(j), bx(i), bz(j), Y_HAUT, H, PANNEAU, SOL, PLAFOND,
+                        bloc(couleur(i, j, true))));
             }
         }
     }
@@ -146,14 +213,14 @@ final class DessinBase {
         for (Espace e : espaces) {
             b.boite(e.x1 - 1, e.y, e.z1 - 1, e.x2 + 1, e.y + e.h + 1, e.z2 + 1, e.mur);
             if (e.mur.equals(PANNEAU)) {
-                // une bande de couleur à hauteur d'œil
+                // une bande de la couleur de la salle à hauteur d'œil
                 for (int x = e.x1 - 1; x <= e.x2 + 1; x++) {
-                    b.bloc(x, e.y + 2, e.z1 - 1, BANDE);
-                    b.bloc(x, e.y + 2, e.z2 + 1, BANDE);
+                    b.bloc(x, e.y + 2, e.z1 - 1, e.bande);
+                    b.bloc(x, e.y + 2, e.z2 + 1, e.bande);
                 }
                 for (int z = e.z1 - 1; z <= e.z2 + 1; z++) {
-                    b.bloc(e.x1 - 1, e.y + 2, z, BANDE);
-                    b.bloc(e.x2 + 1, e.y + 2, z, BANDE);
+                    b.bloc(e.x1 - 1, e.y + 2, z, e.bande);
+                    b.bloc(e.x2 + 1, e.y + 2, z, e.bande);
                 }
             }
         }
@@ -187,34 +254,80 @@ final class DessinBase {
                         continue; // l'atrium : ouvert plus bas
                     }
                     // vers les couloirs nord-sud (x) et est-ouest (z)
+                    int[] salle = {i, j, y == Y_HAUT ? 1 : 0};
                     if (i > 0) {
                         porteCuivre(ax(i) - 1, y + 1, mz + (j == 1 ? 6 : 0), "west");
+                        pancarteDePorte(ax(i) - 2, y + 3, mz + (j == 1 ? 6 : 0), "west", salle);
                     }
                     if (i < 2) {
                         porteCuivre(bx(i) + 1, y + 1, mz - (j == 1 ? 6 : 0), "east");
+                        pancarteDePorte(bx(i) + 2, y + 3, mz - (j == 1 ? 6 : 0), "east", salle);
                     }
                     if (j > 0) {
                         b.passage(mx - 1, az(j) - 1, mx, az(j) - 1, y + 1, 2);
+                        pancarteDePorte(mx, y + 3, az(j) - 2, "north", salle);
                     }
                     if (j < 2) {
                         b.passage(mx + 3, bz(j) + 1, mx + 4, bz(j) + 1, y + 1, 2);
+                        pancarteDePorte(mx + 3, y + 3, bz(j) + 2, "south", salle);
                     }
                     // vers la ronde (en bas seulement)
                     if (y == Y_BAS && i == 0) {
                         b.passage(ax(i) - 1, mz - 1, ax(i) - 1, mz, y + 1, 2);
+                        pancarteDePorte(ax(i) - 2, y + 3, mz, "west", salle);
                     }
                     if (y == Y_BAS && i == 2) {
                         b.passage(bx(i) + 1, mz, bx(i) + 1, mz + 1, y + 1, 2);
+                        pancarteDePorte(bx(i) + 2, y + 3, mz, "east", salle);
                     }
                     if (y == Y_BAS && j == 0) {
                         b.passage(mx + 2, az(j) - 1, mx + 3, az(j) - 1, y + 1, 2);
+                        pancarteDePorte(mx + 2, y + 3, az(j) - 2, "north", salle);
                     }
                     if (y == Y_BAS && j == 2) {
                         b.passage(mx - 3, bz(j) + 1, mx - 2, bz(j) + 1, y + 1, 2);
+                        pancarteDePorte(mx - 2, y + 3, bz(j) + 2, "south", salle);
                     }
                 }
             }
         }
+    }
+
+    private void pancarteDePorte(int x, int y, int z, String face, int[] salle) {
+        pancartes.add(new int[]{x, y, z, salle[0], salle[1], salle[2]});
+        pancartesFace.add(face);
+    }
+
+    /** Les noms des salles au-dessus de leurs portes, côté couloir (pancartes sombres, texte de la couleur de la salle). */
+    private void poserPancartes() {
+        for (int k = 0; k < pancartes.size(); k++) {
+            int[] p = pancartes.get(k);
+            String face = pancartesFace.get(k);
+            int wx = p[0] - Etats.dx(face);
+            int wz = p[2] - Etats.dz(face);
+            if (!b.m.vide(p[0], p[1], p[2]) || b.m.vide(wx, p[1], wz) || !b.m.vide(p[0], p[1] - 1, p[2])) {
+                continue; // la place a été prise (escalier, rambarde…) ou il n'y a pas de mur derrière
+            }
+            boolean haut = p[5] == 1;
+            String c = couleur(p[3], p[4], haut);
+            String n = nom(p[3], p[4], haut);
+            String[] l = lignes(n);
+            b.pancarte(p[0], p[1], p[2], "dark_oak", face, texte(c), "", l[0], l[1]);
+        }
+    }
+
+    /** Un nom sur deux lignes s'il est trop long pour une pancarte (coupé à l'espace la plus proche du milieu). */
+    static String[] lignes(String n) {
+        if (n.length() <= 13) {
+            return new String[]{n, ""};
+        }
+        int mieux = -1;
+        for (int i = 0; i < n.length(); i++) {
+            if (n.charAt(i) == ' ' && (mieux < 0 || Math.abs(i - n.length() / 2) < Math.abs(mieux - n.length() / 2))) {
+                mieux = i;
+            }
+        }
+        return mieux < 0 ? new String[]{n, ""} : new String[]{n.substring(0, mieux), n.substring(mieux + 1)};
     }
 
     /** Une porte de cuivre (elle s'ouvre à la main) dans un mur selon x, tournée vers {@code face}. */
@@ -309,6 +422,13 @@ final class DessinBase {
         b.planteHaute(x2 - 1, Y_BAS, z1 + 1);
         fr.leqg.minijeux.monde.maquette.Decor.banc(b.m, -9, Y_BAS, -8, "south", "warped");
         fr.leqg.minijeux.monde.maquette.Decor.banc(b.m, 7, Y_BAS, 8, "north", "warped");
+        // quatre lampes d'alarme rouges sur les piliers, et le panneau du réacteur
+        b.alarme(x1, Y_HAUT + 3, z1, "east");
+        b.alarme(x2, Y_HAUT + 3, z1, "west");
+        b.alarme(x1, Y_HAUT + 3, z2, "east");
+        b.alarme(x2, Y_HAUT + 3, z2, "west");
+        b.pancarte(-4, Y_HAUT + 3, z1, "dark_oak", "south", "red", "", "RÉACTEUR", "NIVEAU 2");
+        b.pancarte(5, Y_HAUT + 3, z2, "dark_oak", "north", "red", "", "RÉACTEUR", "NIVEAU 2");
     }
 
     // ════════════════════════════════════════════════════════════
@@ -375,6 +495,26 @@ final class DessinBase {
         // l'échelle de secours du hangar (contre le mur nord) jusqu'à la galerie
         b.echelle(-20, z1, Y_BAS + 1, Y_HAUT, "south");
         b.vider(-20, Y_HAUT, z1, -20, Y_HAUT, z1);
+        // une bande jaune et noire au sol autour de l'engin
+        for (int x = -34; x <= -21; x++) {
+            for (int z = -4; z <= 4; z++) {
+                if (x == -34 || x == -21 || z == -4 || z == 4) {
+                    b.bloc(x, Y_BAS, z, Math.floorMod(x + z, 2) == 0 ? "yellow_concrete" : "black_concrete");
+                }
+            }
+        }
+        // quatre gros projecteurs pendus au plafond, sous leur abat-jour de fer
+        int yp = Y_BAS + 2 * H + 3;
+        for (int[] p : new int[][]{{-35, -7}, {-35, 7}, {-21, -7}, {-21, 7}}) {
+            for (int yy = yp - 1; yy >= Y_HAUT + 2; yy--) {
+                b.bloc(p[0], yy, p[1], Etats.chaine("iron_chain", 'y'));
+            }
+            b.bloc(p[0], Y_HAUT + 1, p[1], "pearlescent_froglight[axis=y]");
+            b.bloc(p[0], Y_HAUT + 2, p[1], "iron_block");
+            for (String f : new String[]{"north", "south", "east", "west"}) {
+                b.bloc(p[0] + Etats.dx(f), Y_HAUT + 1, p[1] + Etats.dz(f), Etats.trappe("iron_trapdoor", f, false, true));
+            }
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -525,7 +665,16 @@ final class DessinBase {
     }
 
     private void serveurs(int x1, int z1, int x2, int z2, int y) {
-        b.sol(x1, z1, x2, z2, y, "waxed_copper_grate");
+        // un sol d'ardoise polie et une allée de moquette grise ; une lumière bleue et froide
+        b.sol(x1, z1, x2, z2, y, "polished_deepslate");
+        for (int x = x1; x <= x2; x++) {
+            for (int z = -1; z <= 1; z++) {
+                b.bloc(x, y + 1, z, "light_gray_carpet");
+            }
+        }
+        for (int x = x1 + 3; x <= x2 - 3; x += 6) {
+            b.suspension(x, y + H + 1, 0, 0, "soul_lantern");
+        }
         // des rangées de baies de serveurs, des diodes
         for (int x = x1 + 2; x <= x2 - 4; x += 3) {
             for (int z = z1 + 1; z <= z2 - 1; z++) {
@@ -535,6 +684,10 @@ final class DessinBase {
                 b.boite(x, y + 1, z, x, y + 3, z, "black_concrete");
                 b.bloc(x, y + 1 + Math.floorMod(z * 7 + x, 3), z, Math.floorMod(z + x, 4) == 0 ? "redstone_lamp[lit=true]"
                         : "observer[facing=north,powered=false]");
+                // des diodes vertes sur la face des baies, côté allée
+                if (Math.floorMod(z * 5 + x, 3) == 0 && b.m.vide(x + 1, y + 2, z)) {
+                    b.bloc(x + 1, y + 2, z, "glow_lichen[west=true,waterlogged=false]");
+                }
             }
         }
         // l'échelle vers la salle des cartes, au bout
@@ -552,6 +705,10 @@ final class DessinBase {
         for (int z = z1 + 2; z <= z2 - 2; z += 4) {
             b.bloc(x1, y + 1, z, "cartography_table");
             b.bloc(x1, y + 2, z, Etats.dalle("spruce_slab", "bottom"));
+        }
+        // des cartes (vides) dans des cadres, au mur nord, et une armoire à plans
+        for (int x = x1 + 3; x <= x2 - 3; x += 2) {
+            b.cadre(x, y + 3, z1, "south", "map");
         }
         // une rambarde autour du trou de l'échelle
         b.bloc(x2 - 1, y + 1, 3, "iron_bars");
@@ -576,18 +733,60 @@ final class DessinBase {
         b.chaise((x1 + x2) / 2 - 1, y, (z1 + z2) / 2, "spruce", "east");
     }
 
+    /**
+     * La salle de sport : des tapis de sol, un ring (moquette blanche, cordes en chaînes, entrée au sud), des haltères,
+     * un sac de frappe, le panier de basket.
+     */
     private void sport(int x1, int z1, int x2, int z2, int y) {
-        b.sol(x1, z1, x2, z2, y, "green_terracotta");
-        for (int x = x1 + 2; x <= x2 - 2; x++) {
-            b.bloc(x, y, (z1 + z2) / 2, "white_terracotta");
+        b.sol(x1, z1, x2, z2, y, "polished_deepslate");
+        int zm = (z1 + z2) / 2;
+        // les tapis de sol
+        for (int x = x1 + 1; x <= x1 + 8; x++) {
+            for (int z = z1 + 1; z <= z1 + 3; z++) {
+                b.bloc(x, y + 1, z, "lime_carpet");
+            }
+            for (int z = z2 - 3; z <= z2 - 1; z++) {
+                b.bloc(x, y + 1, z, "lime_carpet");
+            }
         }
-        // le panier de basket et des tapis de sol
-        b.boite(x1, y + 1, (z1 + z2) / 2, x1, y + 3, (z1 + z2) / 2, "andesite_wall");
-        b.bloc(x1 + 1, y + 3, (z1 + z2) / 2, "orange_stained_glass_pane");
-        b.boite(x2 - 4, y + 1, z1 + 2, x2 - 2, y + 1, z1 + 2, "blue_wool");
-        b.boite(x2 - 4, y + 1, z2 - 2, x2 - 2, y + 1, z2 - 2, "red_wool");
+        // le ring : 7 × 7, poteaux aux coins, cordes de chaînes à hauteur de taille, une entrée de deux blocs au sud
+        int rx1 = x2 - 10;
+        int rx2 = x2 - 4;
+        int rz1 = zm - 3;
+        int rz2 = zm + 3;
+        b.boite(rx1, y, rz1, rx2, y, rz2, "white_wool");
+        for (int x = rx1 + 1; x < rx2; x++) {
+            for (int z = rz1 + 1; z < rz2; z++) {
+                b.bloc(x, y + 1, z, "white_carpet");
+            }
+        }
+        for (int[] c : new int[][]{{rx1, rz1}, {rx2, rz1}, {rx1, rz2}, {rx2, rz2}}) {
+            b.bloc(c[0], y + 1, c[1], "red_wool");
+            b.bloc(c[0], y + 2, c[1], "red_wool");
+        }
+        for (int x = rx1 + 1; x < rx2; x++) {
+            b.bloc(x, y + 2, rz1, Etats.chaine("iron_chain", 'x'));
+            if (x < rx1 + 2 || x > rx1 + 3) {
+                b.bloc(x, y + 2, rz2, Etats.chaine("iron_chain", 'x'));
+            }
+        }
+        for (int z = rz1 + 1; z < rz2; z++) {
+            b.bloc(rx1, y + 2, z, Etats.chaine("iron_chain", 'z'));
+            b.bloc(rx2, y + 2, z, Etats.chaine("iron_chain", 'z'));
+        }
+        // les haltères (une enclume entre deux bouts de chaîne) et le sac de frappe
+        for (int x = x1 + 2; x <= x1 + 6; x += 2) {
+            b.bloc(x, y + 1, zm, "anvil[facing=east]");
+        }
+        b.bloc(x1 + 10, y + 4, zm, Etats.chaine("iron_chain", 'y'));
+        b.bloc(x1 + 10, y + 3, zm, "brown_wool");
+        b.bloc(x1 + 10, y + 2, zm, "brown_wool");
+        // le panier de basket
+        b.boite(x1, y + 1, zm - 6, x1, y + 3, zm - 6, "andesite_wall");
+        b.bloc(x1 + 1, y + 3, zm - 6, "orange_stained_glass_pane");
         b.bloc(x2, y + 1, z1, "target");
         b.bloc(x2, y + 1, z2, "target");
+        b.planteHaute(x2, y, z1 + 3);
     }
 
     private void infirmerie(int x1, int z1, int x2, int z2, int y) {
@@ -679,15 +878,165 @@ final class DessinBase {
         }
     }
 
+    /**
+     * Trois recoins volontairement sombres de la ronde (pas de plafonnier), signalés par une lampe rouge : des cachettes
+     * qu'on repère de loin. Ailleurs, on voit un joueur à dix blocs.
+     */
+    static final int[][] RECOINS = {{-42, -31}, {42, 31}, {30, -32}};
+
+    private static boolean dansUnRecoin(int x, int z) {
+        for (int[] r : RECOINS) {
+            if (Math.abs(x - r[0]) <= 4 && Math.abs(z - r[1]) <= 4) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void lumieres() {
         for (Espace e : espaces) {
-            int pas = e.mur.equals(PAROI) ? 4 : 3; // assez de lumière pour voir qui approche
-            for (int x = e.x1 + 2; x <= e.x2 - 1; x += pas) {
-                for (int z = e.z1 + 2; z <= e.z2 - 1; z += pas) {
-                    int y = e.y + e.h + 1;
+            int y = e.y + e.h + 1;
+            if (e.mur.equals(PAROI)) {
+                // les couloirs : un plafonnier tous les quatre blocs sur la ligne du milieu, et une veilleuse au pied
+                // des murs tous les six blocs, d'un côté puis de l'autre
+                boolean selonZ = e.x2 - e.x1 <= 2;
+                int debut = selonZ ? e.z1 : e.x1;
+                int fin = selonZ ? e.z2 : e.x2;
+                int milieu = selonZ ? (e.x1 + e.x2) / 2 : (e.z1 + e.z2) / 2;
+                for (int k = debut + 1; k <= fin - 1; k++) {
+                    int x = selonZ ? milieu : k;
+                    int z = selonZ ? k : milieu;
+                    if (dansUnRecoin(x, z)) {
+                        continue;
+                    }
+                    if (Math.floorMod(k - debut, 4) == 1 && b.m.est(x, y, z, e.plafond) && b.m.vide(x, y - 1, z)) {
+                        b.bloc(x, y, z, "pearlescent_froglight[axis=y]");
+                    }
+                    if (Math.floorMod(k - debut, 6) == 3) {
+                        boolean gauche = Math.floorMod((k - debut) / 6, 2) == 0;
+                        int wx = selonZ ? (gauche ? e.x1 - 1 : e.x2 + 1) : x;
+                        int wz = selonZ ? z : (gauche ? e.z1 - 1 : e.z2 + 1);
+                        if (b.m.est(wx, e.y + 1, wz, PAROI) && b.m.vide(selonZ ? (gauche ? e.x1 : e.x2) : x, e.y + 1,
+                                selonZ ? z : (gauche ? e.z1 : e.z2))) {
+                            b.bloc(wx, e.y + 1, wz, "verdant_froglight[axis=y]");
+                        }
+                    }
+                }
+                continue;
+            }
+            for (int x = e.x1 + 2; x <= e.x2 - 1; x += 3) {
+                for (int z = e.z1 + 2; z <= e.z2 - 1; z += 3) {
                     if (b.m.est(x, y, z, e.plafond) && b.m.vide(x, y - 1, z)) {
-                        b.bloc(x, y, z, e.mur.equals(PAROI) ? "waxed_copper_bulb[lit=true,powered=false]"
-                                : "sea_lantern");
+                        b.bloc(x, y, z, "sea_lantern");
+                    }
+                }
+            }
+        }
+        // les lampes rouges des recoins sombres, dans le mur extérieur de la ronde
+        for (int[] r : RECOINS) {
+            int wx = r[0] < -40 ? -44 : r[0] > 40 ? 44 : r[0];
+            int wz = r[0] < -40 || r[0] > 40 ? r[1] : (r[1] < 0 ? -34 : 34);
+            String face = r[0] < -40 ? "east" : r[0] > 40 ? "west" : r[1] < 0 ? "south" : "north";
+            b.bloc(wx, Y_BAS + 3, wz, "redstone_lamp[lit=true]");
+            b.bloc(wx + Etats.dx(face), Y_BAS + 3, wz + Etats.dz(face), "red_stained_glass_pane");
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le mobilier en plus : de quoi se cacher et couper les lignes de vue
+    // ════════════════════════════════════════════════════════════
+
+    /** Ce qu'on pose dans chaque salle (en plus de son décor), selon son genre. */
+    private enum Meuble { ECRAN, ARMOIRE, PLANTE, CAISSES, BUREAU }
+
+    private void meubler() {
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                if (j == 1 && i < 2) {
+                    continue; // le hangar et l'atrium ont leur propre décor
+                }
+                int x1 = ax(i);
+                int x2 = bx(i);
+                int z1 = az(j);
+                int z2 = bz(j);
+                for (int y : new int[]{Y_BAS, Y_HAUT}) {
+                    boolean haut = y == Y_HAUT;
+                    Meuble[] choix = switch (nom(i, j, haut)) {
+                        case "Salle de contrôle", "Salle radio" -> new Meuble[]{Meuble.ECRAN, Meuble.ARMOIRE, Meuble.BUREAU};
+                        case "Entrepôt", "Coffre-fort" -> new Meuble[]{Meuble.CAISSES, Meuble.ARMOIRE};
+                        case "Laboratoire", "Infirmerie" -> new Meuble[]{Meuble.ARMOIRE, Meuble.PLANTE, Meuble.BUREAU};
+                        case "Dortoir" -> new Meuble[]{Meuble.ARMOIRE, Meuble.CAISSES, Meuble.PLANTE};
+                        case "Cantine" -> new Meuble[]{Meuble.PLANTE, Meuble.CAISSES};
+                        case "Salle des cartes", "Salle de réunion", "Bureau du directeur" ->
+                                new Meuble[]{Meuble.PLANTE, Meuble.ARMOIRE, Meuble.ECRAN};
+                        default -> null; // serveurs, sport, serre : déjà pleins
+                    };
+                    if (choix != null) {
+                        meubler(x1, z1, x2, z2, y, choix);
+                    }
+                    // la bordure au sol de la couleur de la salle
+                    String c = bloc(couleur(i, j, haut));
+                    for (int x = x1; x <= x2; x++) {
+                        for (int z = z1; z <= z2; z++) {
+                            boolean bord = x == x1 || x == x2 || z == z1 || z == z2;
+                            if (bord && b.m.est(x, y, z, SOL) && b.m.vide(x, y + 1, z)) {
+                                b.bloc(x, y, z, c);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Pose des meubles d'un bloc sur une grille (tous les quatre blocs), seulement là où tout est libre autour (on garde
+     * des allées de trois blocs, rien ne bouche une porte).
+     */
+    private void meubler(int x1, int z1, int x2, int z2, int y, Meuble[] choix) {
+        int k = 0;
+        for (int x = x1 + 2; x <= x2 - 2; x += 4) {
+            for (int z = z1 + 2; z <= z2 - 2; z += 4) {
+                boolean libre = true;
+                for (int dx = -1; dx <= 1 && libre; dx++) {
+                    for (int dz = -1; dz <= 1 && libre; dz++) {
+                        for (int yy = y + 1; yy <= y + 3; yy++) {
+                            if (!b.m.vide(x + dx, yy, z + dz)) {
+                                libre = false;
+                                break;
+                            }
+                        }
+                        String sol = b.m.id(x + dx, y, z + dz);
+                        if (sol == null || sol.contains("farmland")) {
+                            libre = false;
+                        }
+                    }
+                }
+                if (!libre) {
+                    continue;
+                }
+                Meuble m = choix[Math.floorMod(x * 31 + z * 17 + k++, choix.length)];
+                switch (m) {
+                    case ECRAN -> {
+                        b.bloc(x, y + 1, z, "observer[facing=north,powered=false]");
+                        b.bloc(x, y + 2, z, "black_stained_glass");
+                        b.bloc(x, y + 3, z, Etats.dalle("polished_blackstone_slab", "bottom"));
+                    }
+                    case ARMOIRE -> {
+                        b.bloc(x, y + 1, z, "iron_block");
+                        b.bloc(x, y + 2, z, "iron_block");
+                        b.bloc(x, y + 3, z, Etats.trappe("iron_trapdoor", "north", false, false));
+                    }
+                    case PLANTE -> b.planteHaute(x, y, z);
+                    case CAISSES -> {
+                        b.bloc(x, y + 1, z, "barrel[facing=up,open=false]");
+                        b.bloc(x, y + 2, z, "spruce_planks");
+                        b.bloc(x, y + 3, z, Etats.trappe("spruce_trapdoor", "north", false, false));
+                    }
+                    case BUREAU -> {
+                        b.bloc(x, y + 1, z, "stripped_birch_wood[axis=y]");
+                        b.bloc(x, y + 2, z, Math.floorMod(x + z, 2) == 0 ? Etats.lanterne("lantern", false)
+                                : "potted_cactus");
                     }
                 }
             }

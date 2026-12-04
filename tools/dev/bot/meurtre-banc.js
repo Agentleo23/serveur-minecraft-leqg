@@ -89,6 +89,8 @@ const existe = (arena, sel) => /Test passed/.test(rcon(`execute in ${arena} posi
 async function join (name) {
   const bot = L.createBot(name);
   bot.barres = {};
+  bot.titres = [];
+  bot.on('title', (t, type) => { bot.titres.push((type || '?') + ':' + texteDe(t)); });
   bot.on('bossBarCreated', (b) => { bot.barres[b.entityUUID] = b; });
   bot.on('bossBarUpdated', (b) => { bot.barres[b.entityUUID] = b; });
   bot.on('bossBarDeleted', (b) => { delete bot.barres[b.entityUUID]; });
@@ -96,6 +98,22 @@ async function join (name) {
   await L.waitSpawn(bot, 60000);
   await sleep(1500);
   return bot;
+}
+/** Le texte brut d'un composant de chat (chaîne JSON, objet ou NBT simplifié) : toutes les chaînes mises bout à bout. */
+function texteDe (t) {
+  if (t == null) return '';
+  if (typeof t === 'string') {
+    const s = t.trim();
+    if (s.startsWith('{') || s.startsWith('[') || s.startsWith('"')) { try { return texteDe(JSON.parse(s)); } catch (e) { /* texte simple */ } }
+    return t;
+  }
+  if (typeof t !== 'object') return String(t);
+  if (Array.isArray(t)) return t.map(texteDe).join('');
+  if (t.type && 'value' in t && Object.keys(t).length <= 2) return texteDe(t.value);
+  let out = '';
+  for (const k of ['text', 'translate', '', 'value']) if (k in t) out += texteDe(t[k]);
+  for (const k of ['extra', 'with']) if (k in t) out += texteDe(t[k]);
+  return out;
 }
 const titresBarres = (bot) => Object.values(bot.barres).map((b) => { try { return b.title.toString(); } catch (e) { return String(b.title); } });
 async function quit (bot) { try { bot.quit(); } catch (e) { /* déjà parti */ } await sleep(1200); }
@@ -326,6 +344,9 @@ S.M1 = async () => {
   await tirer(r.detective, M);
   const fini = await saidSoon(r.detective, /Les innocents gagnent !/, tf[D], 6000);
   check(fini, 'M1 la flèche du détective tue le meurtrier : les innocents gagnent', r.detective.inbox.slice(tf[D]).join(' | '));
+  const titresFin = () => r.innocents[0].titres.join(' | ');
+  check(await waitFor(() => /Les innocents gagnent/.test(titresFin()) && new RegExp(`Héros.*${D}`).test(titresFin()), 3000, 100),
+    'M1 titre de fin : « Les innocents gagnent ! », sous-titre « Héros : … »', titresFin());
   const txt = r.innocents[0].inbox.slice(tf[I1]).join('\n');
   check(new RegExp(`${D} est le héros`).test(txt), 'M1 dénouement : le héros', txt);
   check(new RegExp(`Le meurtrier était ${M}\\.`).test(txt) && new RegExp(`Le détective était ${D}\\.`).test(txt), 'M1 dénouement : les rôles', txt);
@@ -390,6 +411,8 @@ S.M2 = async () => {
   check(await waitFor(() => mode(I2) === 3 && mode(D) === 3, 4000, 100), 'M2 bavure : l\'innocent et le détective meurent');
   check(said(r.detective, /Tu es mort d'une flèche/, tb[D]) || true, 'M2 (le détective tombe)');
   check(existe(arena, 'type=minecraft:item_display'), 'M2 l\'arc du détective est au sol (visible, il brille)');
+  check(await waitFor(() => /arc est tombé/.test(r.meurtrier.titres.join(' ')) && /un innocent peut le ramasser/.test(r.meurtrier.titres.join(' ')), 3000, 100),
+    'M2 titre « L\'arc est tombé ! », sous-titre « … un innocent peut le ramasser »', r.meurtrier.titres.slice(-4).join(' | '));
   // le meurtrier ne peut pas prendre l'arc
   const arc = rcon(`execute in ${arena} positioned ${p.x} ${p.y} ${p.z} run data get entity @e[type=minecraft:item_display,sort=nearest,limit=1,distance=..30] Pos`).match(/\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
   check(arc, 'M2 position de l\'arc au sol', String(arc));

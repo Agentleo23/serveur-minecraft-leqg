@@ -68,6 +68,29 @@ class CartesMeurtreTest {
         }
     }
 
+    /** Personne ne démarre le nez dans un mur : au moins 4 blocs dégagés devant les yeux, dans la direction du regard. */
+    @Test
+    void chaqueDepartRegardeLaPiece() {
+        List<String> pb = new ArrayList<>();
+        for (CarteMeurtre c : CarteMeurtre.values()) {
+            for (long graine : new long[]{5, 7, 123, 99_999}) {
+                CarteDessinee d = c.dessiner(graine);
+                for (PlanArene.Point p : d.departs()) {
+                    int[] q = pieds(p);
+                    double a = Math.toRadians(p.yaw());
+                    int dx = (int) Math.round(-Math.sin(a));
+                    int dz = (int) Math.round(Math.cos(a));
+                    int vue = Bati.vue(d.maquette(), q[0], q[1] + 1, q[2], dx, dz, 8);
+                    if (vue < 4) {
+                        pb.add(c.nom() + " (graine " + graine + ") : départ " + xyz(q) + " regarde un mur à " + vue
+                                + " bloc(s), vers " + dx + "," + dz);
+                    }
+                }
+            }
+        }
+        assertTrue(pb.isEmpty(), String.join("\n", pb));
+    }
+
     /** Ce qu'il y a autour d'un point (pieds en y) : pour comprendre un échec. */
     static String autour(Maquette m, int x, int y, int z) {
         return "[sol " + m.id(x, y - 1, z) + ", pieds " + m.id(x, y, z) + ", tête " + m.id(x, y + 1, z) + "]";

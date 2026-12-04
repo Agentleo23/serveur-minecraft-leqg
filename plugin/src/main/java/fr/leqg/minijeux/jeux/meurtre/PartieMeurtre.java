@@ -212,6 +212,14 @@ public final class PartieMeurtre extends Jeu {
                 }
             }
         });
+        for (Ornement o : carte.ornements()) {
+            try {
+                Ornements.poser(w, o);
+            } catch (RuntimeException e) {
+                partie.cadre().plugin().getLogger().warning("[meurtre] ornement non posé en " + o.x() + " " + o.y() + " "
+                        + o.z() + " : " + e.getMessage());
+            }
+        }
     }
 
     @Override
@@ -324,6 +332,9 @@ public final class PartieMeurtre extends Jeu {
             if (ticks % 10 == 0) {
                 arcQuiBrille();
             }
+            if (ticks % 40 == 0) {
+                orQuiBrille();
+            }
             if (ticks % 20 == 0) {
                 if (now >= prochainOr) {
                     poserOr();
@@ -399,6 +410,30 @@ public final class PartieMeurtre extends Jeu {
             x.setGlowing(false);
         });
         orAuSol.put(i, it);
+        lumiereOr(i, true);
+    }
+
+    /**
+     * Une petite lumière invisible là où un lingot est posé (niveau 8) : on le voit dans un coin sombre, sans contour
+     * lumineux à travers les murs (qui ferait de la carte une chasse au trésor et guiderait le meurtrier).
+     */
+    private void lumiereOr(int i, boolean allumer) {
+        int[] o = carte.or().get(i);
+        Block bl = partie.world().getBlockAt(o[0], o[1], o[2]);
+        if (allumer && bl.getType().isAir()) {
+            bl.setBlockData(Bukkit.createBlockData("minecraft:light[level=8]"), false);
+        } else if (!allumer && bl.getType() == Material.LIGHT) {
+            bl.setType(Material.AIR, false);
+        }
+    }
+
+    /** Une petite étincelle dorée au-dessus de chaque lingot, toutes les deux secondes. */
+    private void orQuiBrille() {
+        for (Item it : orAuSol.values()) {
+            if (it.isValid()) {
+                it.getWorld().spawnParticle(Particle.WAX_ON, it.getLocation().add(0, 0.6, 0), 2, 0.12, 0.15, 0.12, 0);
+            }
+        }
     }
 
     /** Ceux qui passent sur un lingot ou sur l'arc tombé les ramassent. */
@@ -413,8 +448,10 @@ public final class PartieMeurtre extends Jeu {
                 derniereLoc.put(id, pl);
             }
             for (Iterator<Map.Entry<Integer, Item>> iter = orAuSol.entrySet().iterator(); iter.hasNext(); ) {
-                Item it = iter.next().getValue();
+                Map.Entry<Integer, Item> en = iter.next();
+                Item it = en.getValue();
                 if (!it.isValid()) {
+                    lumiereOr(en.getKey(), false);
                     iter.remove();
                     continue;
                 }
@@ -424,6 +461,7 @@ public final class PartieMeurtre extends Jeu {
                 double dy = il.getY() - pl.getY();
                 if (dx * dx + dz * dz <= RAMASSER2 && dy > -1.2 && dy < 1.8) {
                     it.remove();
+                    lumiereOr(en.getKey(), false);
                     iter.remove();
                     prendreOr(p, e);
                 }
@@ -532,7 +570,9 @@ public final class PartieMeurtre extends Jeu {
                     new Vector3f(0.9f, 0.9f, 0.9f), new AxisAngle4f((float) Math.toRadians(-45), 0, 0, 1)));
         });
         couteaux.add(new Couteau(p.getUniqueId(), vue, start, dir));
-        partie.world().playSound(start, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.8f, 1.3f);
+        partie.world().playSound(start, Sound.ITEM_TRIDENT_THROW, 1f, 1.1f);
+        partie.world().playSound(start, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.6f, 1.3f);
+        partie.world().spawnParticle(Particle.SWEEP_ATTACK, start, 1, 0, 0, 0, 0);
     }
 
     private void avancerCouteaux(Enquete e) {
@@ -561,10 +601,13 @@ public final class PartieMeurtre extends Jeu {
                 it.remove();
                 continue;
             }
+            // une traînée tout le long du vol : on voit d'où elle vient, même entre deux images
+            Location avant = c.pos.clone();
             c.pos.add(c.dir.clone().multiply(VITESSE_EPEE));
             c.vue.teleport(c.pos);
-            if (c.ticks % 2 == 0) {
-                w.spawnParticle(Particle.CRIT, c.pos, 1, 0, 0, 0, 0);
+            for (double t = 0; t < 1; t += 0.34) {
+                w.spawnParticle(Particle.CRIT, avant.clone().add(c.dir.clone().multiply(VITESSE_EPEE * t)), 1, 0.02, 0.02,
+                        0.02, 0);
             }
         }
     }
@@ -702,7 +745,8 @@ public final class PartieMeurtre extends Jeu {
                     new AxisAngle4f()));
         });
         for (Player x : partie.joueursDansLArene()) {
-            partie.cadre().msg().title(x, "", "<aqua>L'arc du détective est tombé !", 0, 50, 10);
+            partie.cadre().msg().title(x, "<aqua>L'arc est tombé !", "<gray>L'arc du détective : un innocent peut le"
+                    + " ramasser", 0, 50, 10);
             x.playSound(x.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 0.7f);
         }
     }
@@ -1022,6 +1066,8 @@ public final class PartieMeurtre extends Jeu {
         if (t == null) {
             t = sb.registerNewTeam(EQUIPE_CACHEE);
             t.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+            // on passe à travers les autres (personne ne bouche un couloir étroit)
+            t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             t.setCanSeeFriendlyInvisibles(false);
         }
         for (Participant part : partie.participants()) {
@@ -1060,8 +1106,9 @@ public final class PartieMeurtre extends Jeu {
         if (phase == Phase.DEBUT) {
             return "<#8ec5fc>" + (e.solo() ? "L'arc" : "Les armes") + " dans :</#8ec5fc> <white>" + secondes(armes - now);
         }
-        long reste = Math.max(0, finMinuterie - now) / 1000;
-        return "<#8ec5fc>Temps :</#8ec5fc> " + (reste <= 60 ? "<red>" : "<white>") + minutes(reste);
+        // le temps est déjà dans la barre du haut : ici, l'or qui attend sur la carte
+        orAuSol.values().removeIf(it -> !it.isValid());
+        return "<#8ec5fc>Lingots sur la carte :</#8ec5fc> <gold>" + orAuSol.size();
     }
 
     @Override
@@ -1206,6 +1253,15 @@ public final class PartieMeurtre extends Jeu {
         return resultat;
     }
 
+    @Override
+    public String @Nullable [] titreDeFin(Classement.Resultat r) {
+        Enquete e = enquete;
+        if (e == null || e.solo() || e.raison() == Enquete.Raison.AUCUNE) {
+            return null;
+        }
+        return new String[]{"<gold>" + Msg.mini().escapeTags(e.phraseVictoire()), e.sousTitreFin()};
+    }
+
     /** Le dénouement : qui était qui, qui a tué qui, la durée. */
     List<String> denouement(Enquete e) {
         List<String> out = new ArrayList<>();
@@ -1272,8 +1328,13 @@ public final class PartieMeurtre extends Jeu {
         }
         couteaux.clear();
         retirerArcAuSol();
-        for (Item it : orAuSol.values()) {
-            it.remove();
+        for (Map.Entry<Integer, Item> en : orAuSol.entrySet()) {
+            en.getValue().remove();
+            try {
+                lumiereOr(en.getKey(), false);
+            } catch (RuntimeException e) {
+                // le monde de l'arène s'en va de toute façon
+            }
         }
         orAuSol.clear();
         for (Participant part : partie.participants()) {

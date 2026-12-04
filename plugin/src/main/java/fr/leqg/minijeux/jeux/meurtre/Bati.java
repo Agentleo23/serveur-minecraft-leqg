@@ -19,6 +19,7 @@ final class Bati {
     final Pinceau p = new Pinceau(m);
     final List<PlanArene.Point> departs = new ArrayList<>();
     final List<int[]> or = new ArrayList<>();
+    final List<Ornement> ornements = new ArrayList<>();
 
     // ════════════════════════════════════════════════════════════
     //  Les bases
@@ -297,6 +298,40 @@ final class Bati {
     //  Points de la carte
     // ════════════════════════════════════════════════════════════
 
+    // ════════════════════════════════════════════════════════════
+    //  Ornements (texte des pancartes, tableaux, cadres, mannequins)
+    // ════════════════════════════════════════════════════════════
+
+    /**
+     * Une pancarte murale accrochée au bloc derrière ({@code x}, {@code y}, {@code z}), qui regarde vers {@code face},
+     * avec son texte (lumineux, de la couleur donnée : « white », « gold », « aqua »…).
+     */
+    void pancarte(int x, int y, int z, String bois, String face, String couleur, String... lignes) {
+        m.poser(x, y, z, bois + "_wall_sign[facing=" + face + ",waterlogged=false]");
+        ornements.add(new Ornement.Pancarte(x, y, z, List.of(lignes), couleur, true));
+    }
+
+    /** Un tableau (voir {@link Ornement.Tableau}). */
+    void tableau(int x, int y, int z, String face, String motif) {
+        ornements.add(new Ornement.Tableau(x, y, z, face, motif));
+    }
+
+    /** Un cadre fixe avec un objet (voir {@link Ornement.Cadre}). */
+    void cadre(int x, int y, int z, String face, String objet) {
+        ornements.add(new Ornement.Cadre(x, y, z, face, objet));
+    }
+
+    /** Un mannequin de couture posé sur le sol {@code y} (pieds à {@code y + 1}). */
+    void mannequin(int x, int y, int z, float yaw, String tunique) {
+        ornements.add(new Ornement.Mannequin(x, y + 1, z, yaw, tunique));
+    }
+
+    /** Une lampe d'alarme rouge : une lampe allumée derrière un verre rouge (le verre côté {@code face}). */
+    void alarme(int x, int y, int z, String face) {
+        m.poser(x, y, z, "redstone_lamp[lit=true]");
+        m.poser(x + Etats.dx(face), y, z + Etats.dz(face), "red_stained_glass");
+    }
+
     /** Un point de départ (pieds à {@code y + 1}), tourné vers {@code yaw}. */
     void depart(int x, int y, int z, float yaw) {
         departs.add(new PlanArene.Point(x + 0.5, y + 1, z + 0.5, yaw, 0f));
@@ -356,6 +391,91 @@ final class Bati {
     /** Un point où un lingot d'or peut apparaître (pieds à {@code y + 1}). */
     void or(int x, int y, int z) {
         or.add(new int[]{x, y + 1, z});
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le regard des départs
+    // ════════════════════════════════════════════════════════════
+
+    /** Les huit directions (dx, dz). */
+    static final int[][] HUIT = {{0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}};
+
+    /**
+     * Voit-on à travers ce bloc (à hauteur des yeux) ? L'air, et les petites choses (tapis, lanternes, chaînes,
+     * bougies, pancartes, barrières, barreaux, portes ouvertes…). Une vitre, un mur, un meuble, une haie arrêtent le
+     * regard (on veut voir la pièce, pas le mur ni la nuit dehors).
+     */
+    static boolean transparent(@org.jetbrains.annotations.Nullable String id) {
+        if (id == null) {
+            return true;
+        }
+        String n = id.substring(id.indexOf(':') + 1);
+        return n.endsWith("_carpet") || n.endsWith("torch") || n.endsWith("lantern") || n.endsWith("chain")
+                || n.endsWith("_button") || n.equals("lever") || n.endsWith("candle") || n.endsWith("rail")
+                || n.endsWith("pressure_plate") || n.equals("vine") || n.equals("ladder") || n.endsWith("_sign")
+                || n.equals("light") || n.equals("glow_lichen") || n.endsWith("_fence") || n.endsWith("_bars")
+                || n.startsWith("potted_") || n.equals("flower_pot") || n.equals("snow")
+                || n.equals("short_grass") || n.equals("fern") || n.endsWith("_tulip") || n.equals("allium")
+                || n.equals("cornflower") || n.equals("azure_bluet") || n.equals("blue_orchid")
+                || n.equals("lily_of_the_valley") || n.equals("sea_pickle") || n.equals("end_rod");
+    }
+
+    /**
+     * Combien de blocs on voit devant soi, à hauteur des yeux ({@code yOeil} : le bloc de la tête), dans la direction
+     * ({@code dx}, {@code dz}), jusqu'à {@code max}. En diagonale, un coin fermé des deux côtés arrête le regard.
+     */
+    static int vue(Maquette m, int x, int yOeil, int z, int dx, int dz, int max) {
+        int n = 0;
+        int cx = x;
+        int cz = z;
+        while (n < max) {
+            if (dx != 0 && dz != 0 && (!transparent(m.id(cx + dx, yOeil, cz)) || !transparent(m.id(cx, yOeil, cz + dz)))) {
+                break;
+            }
+            cx += dx;
+            cz += dz;
+            if (!transparent(m.id(cx, yOeil, cz))) {
+                break;
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /** L'angle (yaw de Minecraft) d'une direction : 0 vers le sud (+z), 90 vers l'ouest (-x). */
+    static float yaw(int dx, int dz) {
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    /**
+     * Tourne chaque départ vers la plus longue vue dégagée (huit directions, à hauteur des yeux) : personne ne démarre le
+     * nez dans un mur. À vue presque égale, on préfère regarder vers le centre de la carte ({@code cx}, {@code cz}).
+     */
+    void orienter(int cx, int cz) {
+        List<PlanArene.Point> tournes = new ArrayList<>();
+        for (PlanArene.Point d : departs) {
+            int x = (int) Math.floor(d.x());
+            int yOeil = (int) Math.floor(d.y()) + 1;
+            int z = (int) Math.floor(d.z());
+            double vx = cx - (x + 0.5);
+            double vz = cz - (z + 0.5);
+            double vn = Math.max(1e-6, Math.sqrt(vx * vx + vz * vz));
+            double mieux = -1;
+            float yaw = d.yaw();
+            for (int[] h : HUIT) {
+                double diag = h[0] != 0 && h[1] != 0 ? Math.sqrt(2) : 1;
+                double loin = vue(m, x, yOeil, z, h[0], h[1], 16) * diag;
+                double versCentre = (h[0] * vx + h[1] * vz) / (vn * diag);
+                double score = Math.min(loin, 12) + 0.75 * versCentre + (diag > 1 ? -0.3 : 0);
+                if (score > mieux) {
+                    mieux = score;
+                    yaw = yaw(h[0], h[1]);
+                }
+            }
+            tournes.add(new PlanArene.Point(d.x(), d.y(), d.z(), yaw, 0f));
+        }
+        departs.clear();
+        departs.addAll(tournes);
     }
 
     // ════════════════════════════════════════════════════════════

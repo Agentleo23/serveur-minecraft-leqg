@@ -52,7 +52,7 @@ final class Parcours {
                 || n.equals("redstone_wire") || n.equals("light") || n.equals("dead_bush") || n.equals("bush")
                 || n.equals("pink_petals") || n.equals("leaf_litter") || n.equals("wildflowers")
                 || n.equals("lever") || n.equals("tripwire") || n.equals("glow_lichen") || n.equals("sculk_vein")
-                || n.equals("moss_carpet")) {
+                || n.equals("moss_carpet") || n.endsWith("_sign") || n.equals("cobweb")) {
             return LIBRE;
         }
         if (n.endsWith("_fence") || n.endsWith("_wall") || n.endsWith("_pane") || n.equals("iron_bars")

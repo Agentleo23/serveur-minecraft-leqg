@@ -16,9 +16,10 @@ import java.util.List;
  * @param spectateurs au-dessus de la carte
  * @param heure       heure de Minecraft (ticks : 18000 minuit)
  * @param jeu         le pavé où l'on joue (dans les murs invisibles) : {minX, minY, minZ, maxX, maxY, maxZ}
+ * @param ornements   texte des pancartes, tableaux, cadres, mannequins (posés par la partie)
  */
 public record CarteDessinee(CarteMeurtre carte, Maquette maquette, List<PlanArene.Point> departs, List<int[]> or,
-                            PlanArene.Point spectateurs, long heure, int[] jeu) {
+                            PlanArene.Point spectateurs, long heure, int[] jeu, List<Ornement> ornements) {
 
     public CarteDessinee {
         if (departs.isEmpty()) {
@@ -26,6 +27,12 @@ public record CarteDessinee(CarteMeurtre carte, Maquette maquette, List<PlanAren
         }
         departs = List.copyOf(departs);
         or = List.copyOf(or);
+        ornements = List.copyOf(ornements);
+    }
+
+    public CarteDessinee(CarteMeurtre carte, Maquette maquette, List<PlanArene.Point> departs, List<int[]> or,
+                         PlanArene.Point spectateurs, long heure, int[] jeu) {
+        this(carte, maquette, departs, or, spectateurs, heure, jeu, List.of());
     }
 
     /** Le plus loin du centre où il y a du décor (blocs). */

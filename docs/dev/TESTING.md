@@ -2360,3 +2360,46 @@ le hangar reste sombre.
 | `meurtre-banc.js tout` | **226/226** : M1 55, M2 30, M3 19, M4 24, M5 16, M6 26, M7 56 (M4 et M5 relancés après une correction du banc : un coffre laissé au salon par un bot de capture avant le banc était compté ; le banc ignore maintenant les coffres déjà là au départ) |
 | `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, jar d'avant la retouche de la Base et du corps tombé dans le vide : rien de commun avec B) | **137/137** |
 | Mise à jour 2.7.0 → 2.8.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.7.0 du pack publié `56fe3c6`, `YML=minijeux.yml`) | **41/41** : « Nouvelle version de LEQG posée (2.8.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 7 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, meurtre, essai) », survie de chacun intacte, `Tout est en ordre ✔` |
+
+### Retouches du directeur artistique (Meurtre au QG)
+
+Toutes les retouches de la relecture au vrai client, sauf trois remplacées (voir plus bas). **Départs** : chacun est
+tourné vers la plus longue vue dégagée (`Bati.orienter`, huit directions, à hauteur des yeux ; une porte fermée ou un
+coin de mur en diagonale arrêtent la vue), test `chaqueDepartRegardeLaPiece` (au moins 4 blocs d'air devant chaque
+départ, trois cartes, quatre graines) ; le départ de la cabine de la locomotive (trop petite) est passé sur le quai.
+**Décor posé à la préparation** (`Ornement`, `Ornements` : pancartes écrites et cirées, tableaux, cadres, mannequins ;
+cassés ou manipulés : annulé par `EcouteurMeurtre`). **Base** : une couleur par salle (bandes, bordure de sol),
+pancarte lumineuse au nom de chaque salle à chaque porte, couloirs éclairés (grenouillères au plafond, veilleuses au
+pied des murs) avec trois recoins sombres à lampe rouge, meubles par salle (écrans, armoires, plantes, caisses,
+bureaux), hangar (bande jaune et noire, quatre projecteurs), salle de sport (ring, tapis, sac de frappe, panier),
+salle des serveurs (sol sombre, allée, voyants, lumière bleue), salle des cartes (cartes au mur), atrium (alarmes
+rouges, pancartes « RÉACTEUR / NIVEAU 2 »). **Manoir** : grenier éclairé (parquet, malles, mannequins, cheval à
+bascule, toiles d'araignée, lucarnes), étage (lambris, papiers peints de couleur, lampes, commodes, tableaux, vrai
+billard avec boules et queues au mur), hall (cloisons de calcite, lustre au-dessus de l'escalier, portraits), salle de
+bal (estrade, piano, chaises, deuxième lustre, tableaux), kiosque (toit en pyramide, bancs, table), bords du jardin
+(lampadaires, lichen lumineux sur les haies), couronne de forêt et talus autour du jardin ; le départ du hall n'est
+plus sous la lanterne. **Train** : voitures bleues à bande crème, plafond de sapin, porte-bagages, plaque « Voiture N
+· Nom » à chaque porte, couloir de la voiture-lits sur deux blocs, locomotive (phare, dôme de cuivre, sifflet), gare
+(horloge du hall au-dessus de la passerelle, éclairée ; tableau des départs ; lustre ; plantes ; pilastres et
+lanternes de la façade), bureau du chef de gare, maisons du village (pignons, fenêtres allumées, cheminées qui
+fument), lampadaires dans la plaine, « voitures-lits » dans la description. **Jeu** : les lingots éclairent leur case
+(bloc de lumière invisible, retiré au ramassage) et lâchent des étincelles ; épée lancée : son de trident, traînée ;
+titre « L'arc est tombé ! » / « L'arc du détective : un innocent peut le ramasser » ; titre de fin propre au jeu
+(`Jeu.titreDeFin`) : « Les innocents gagnent ! » / « Héros : … » ; tableau : « Lingots sur la carte » au lieu du
+temps (déjà dans la barre) ; joueurs sans collision.
+
+**Remplacées** : le contour lumineux des lingots (il se voit à travers les murs : chasse au trésor, et guide le
+meurtrier) → lumière et étincelles ; les miroirs de la salle de bal (une vitre ouvre une fenêtre sur la cuisine) →
+tableaux ; le brouillard autour du jardin (impossible côté serveur) → couronne de forêt et talus.
+
+**Vrai client** (planches dans `<scratchpad>/meurtre/ap/`) : avant/après `pl-avant-apres-manoir1.jpg` (grenier,
+hall, salle de bal), `pl-avant-apres-2.jpg` (voiture-lits, hall de la gare, billard) ; Manoir `pl-mn1..4.jpg` ;
+Train `pl-tr1..5.jpg` ; Base `pl-b1..4.jpg` ; arc tombé et fin `pl-arc.jpg`, `pl-fin.jpg`. Réparé en route : le
+tableau des départs se lisait de droite à gauche ; l'horloge du hall était cachée par la passerelle et dans l'ombre ;
+le départ de la cabine de la locomotive regardait un mur à 2 blocs. Non vu : la traînée de l'épée lancée (la capture
+était mal placée ; le banc vérifie le lancer).
+
+| Banc (jar 2.8.0 avec les retouches) | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **867**, 0 échec (dont `chaqueDepartRegardeLaPiece`) |
+| `meurtre-banc.js tout` | **226/228** puis M1 + M2 relancés **87/87** : les deux nouveaux contrôles de titres (« L'arc est tombé ! » et sous-titre ; « Héros : … » en fin de partie) échouaient seulement parce que le banc lisait mal le texte des titres (objet NBT) ; lecteur `texteDe` corrigé. M3 19, M4 24, M5 16, M6 26, M7 56 au premier passage |

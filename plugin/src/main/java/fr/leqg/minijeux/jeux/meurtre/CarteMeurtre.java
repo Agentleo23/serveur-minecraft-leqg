@@ -18,7 +18,7 @@ public enum CarteMeurtre {
 
     MANOIR("manoir", "Le Manoir du QG", "Un grand manoir la nuit : bibliothèque, salle de bal, cuisine, cave, grenier"
             + " et jardin.", Material.DARK_OAK_DOOR),
-    TRAIN("train", "Le Train de nuit", "Un train arrêté dans une gare sous la neige : wagons-lits, voiture-restaurant,"
+    TRAIN("train", "Le Train de nuit", "Un train arrêté dans une gare sous la neige : voitures-lits, voiture-restaurant,"
             + " toit et quai.", Material.MINECART),
     BASE("base", "La Base secrète", "Un labo caché sous la montagne : salle de contrôle, réacteur, passerelles et"
             + " couloirs de métal.", Material.SCULK_SENSOR);

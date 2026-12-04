@@ -450,6 +450,17 @@ public final class Partie implements Presence.Inscrite {
             title = "<gold>Fini !";
             sub = "<white>" + Msg.mini().escapeTags(resultat.texte());
         }
+        if (issue == Cycle.Issue.GAGNANT || issue == Cycle.Issue.TEMPS) {
+            try {
+                String[] propre = jeu.titreDeFin(resultat);
+                if (propre != null && propre.length == 2) {
+                    title = propre[0];
+                    sub = propre[1];
+                }
+            } catch (Throwable t) {
+                cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : titre de fin", t);
+            }
+        }
         for (Player p : joueursDansLArene()) {
             cadre.msg().title(p, title, sub, 5, 60, 20);
             boolean won = resultat.gagnants().contains(p.getName());

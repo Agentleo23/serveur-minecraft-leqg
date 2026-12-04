@@ -7,7 +7,13 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Hanging;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.hanging.HangingBreakEvent;
+import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.jetbrains.annotations.Nullable;
@@ -33,6 +39,39 @@ public final class EcouteurMeurtre implements Listener {
         }
         Partie partie = parties.apply(p.getWorld());
         return partie != null && partie.jeu() instanceof PartieMeurtre;
+    }
+
+    private boolean arene(World w) {
+        if (!Espaces.isMiniJeux(w)) {
+            return false;
+        }
+        Partie partie = parties.apply(w);
+        return partie != null && partie.jeu() instanceof PartieMeurtre;
+    }
+
+    /** Les tableaux et cadres du décor ne tombent jamais (flèche, épée, explosion…). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDecroche(HangingBreakEvent event) {
+        if (arene(event.getEntity().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Les mannequins du décor ne se déshabillent pas. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onMannequin(PlayerArmorStandManipulateEvent event) {
+        if (arene(event.getRightClicked().getWorld())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Les ornements (tableaux, cadres, mannequins) ne prennent aucun coup. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onCoupOrnement(EntityDamageEvent event) {
+        Entity e = event.getEntity();
+        if ((e instanceof Hanging || e instanceof ArmorStand) && arene(e.getWorld())) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

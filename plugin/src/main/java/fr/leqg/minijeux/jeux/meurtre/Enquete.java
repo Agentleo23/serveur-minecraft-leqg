@@ -456,6 +456,32 @@ public final class Enquete {
         };
     }
 
+    /**
+     * Le sous-titre du titre de fin (MiniMessage, court : il ne déborde pas sur le tableau) : le héros, ou « Ils ont tenu
+     * jusqu'au bout », ou le nom du meurtrier qui gagne.
+     */
+    public String sousTitreFin() {
+        String ms = fr.leqg.minijeux.jeu.Classement.liste(meurtriers().stream().map(this::nom).toList());
+        return switch (raison) {
+            case MEURTRIER_TUE -> {
+                List<String> h = heros.stream().map(this::nom).distinct().toList();
+                yield h.isEmpty() ? "<white>" + echapper(ms) + (meurtriers().size() > 1 ? " sont hors d'état de nuire"
+                        : " est hors d'état de nuire")
+                        : "<yellow>Héros : <white>"
+                        + echapper(fr.leqg.minijeux.jeu.Classement.liste(h));
+            }
+            case MEURTRIER_PARTI -> "<white>" + echapper(ms) + (meurtriers().size() > 1 ? " ont quitté la partie"
+                    : " a quitté la partie");
+            case TEMPS -> "<white>Ils ont tenu jusqu'au bout";
+            case PLUS_D_INNOCENT -> "<white>" + (meurtriers().size() > 1 ? "C'étaient " : "C'était ") + echapper(ms);
+            case ENTRAINEMENT, AUCUNE -> "";
+        };
+    }
+
+    private static String echapper(String s) {
+        return s.replace("<", "\\<");
+    }
+
     /** Une phrase qui explique la fin (sous-titre, chat). */
     public String explication() {
         return switch (raison) {

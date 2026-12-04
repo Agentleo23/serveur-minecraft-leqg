@@ -37,7 +37,7 @@ final class DessinTrain {
     static final int AZ1 = -34;
     static final int AZ2 = 32;
 
-    private static final String CAISSE = "blue_terracotta";
+    private static final String CAISSE = "blue_concrete";
     private static final String LISERE = "cut_sandstone";
     private static final String TOIT = "polished_deepslate";
     private static final String TOIT_PENTE = "polished_deepslate_stairs";
@@ -45,6 +45,9 @@ final class DessinTrain {
     /** L'or de la plaine (les sapins ne poussent pas dessus). */
     private static final int[][] OR_PLAINE = {{-60, -8}, {-50, -26}, {-33, -24}, {-31, -16}, {-18, -30}, {2, -20},
             {14, -8}, {26, -19}, {38, -30}, {52, -9}, {62, -25}, {-40, -6}, {30, -6}};
+
+    /** Les départs de la plaine (les sapins n'y poussent pas non plus). */
+    private static final int[][] DEPARTS_PLAINE = {{-45, -20}, {45, -22}, {12, -28}, {-15, -24}};
 
     private final Bati b = new Bati();
     private final SplittableRandom r;
@@ -64,8 +67,8 @@ final class DessinTrain {
         d.fourgon(x0(1));
         d.restaurant(x0(2));
         d.bar(x0(3));
-        d.voitureLits(x0(4), "red", "blue");
-        d.voitureLits(x0(5), "green", "yellow");
+        d.voitureLits(x0(4), "red", "blue", "red");
+        d.voitureLits(x0(5), "green", "yellow", "blue");
         d.premiere(x0(6));
         d.jeux(x0(7));
         d.panoramique(x0(8));
@@ -76,9 +79,10 @@ final class DessinTrain {
         d.points();
         d.b.enclos(AX1, Y_PLAINE + 1, AZ1, AX2, Y_PLAFOND, AZ2);
         d.b.m.relier();
+        d.b.orienter(0, 10);
         PlanArene.Point spect = new PlanArene.Point(0.5, 92, -46.5, 0f, 35f);
         return new CarteDessinee(CarteMeurtre.TRAIN, d.b.m, d.b.departs, d.b.or, spect, 18000,
-                new int[]{AX1 + 1, Y_PLAINE + 1, AZ1 + 1, AX2 - 1, Y_PLAFOND - 1, AZ2 - 1});
+                new int[]{AX1 + 1, Y_PLAINE + 1, AZ1 + 1, AX2 - 1, Y_PLAFOND - 1, AZ2 - 1}, d.b.ornements);
     }
 
     static int x0(int i) {
@@ -163,14 +167,16 @@ final class DessinTrain {
         b.mur(x0, -2, x0, 2, y + 1, y + 3, CAISSE);
         b.mur(x1, -2, x1, 2, y + 1, y + 3, CAISSE);
         b.boite(x0, Y_TOIT, -2, x1, Y_TOIT, 2, TOIT);
+        // dedans, un plafond de sapin (c'est aussi la passerelle de bois sur le toit)
+        b.boite(x0 + 1, Y_TOIT, -2, x1 - 1, Y_TOIT, 2, "spruce_planks");
         for (int x = x0; x <= x1; x++) {
             b.bloc(x, Y_TOIT, -3, Etats.escalier(TOIT_PENTE, "south", false));
             b.bloc(x, Y_TOIT, 3, Etats.escalier(TOIT_PENTE, "north", false));
         }
-        // le nom de la compagnie : une bande dorée sous le toit au milieu
-        for (int x = x0 + 4; x <= x1 - 4; x++) {
-            b.bloc(x, y + 3, -3, "gold_block");
-            b.bloc(x, y + 3, 3, "gold_block");
+        // une bande crème au bas de la caisse aussi (le liseré du haut est déjà crème)
+        for (int x = x0; x <= x1; x++) {
+            b.bloc(x, y, -3, "smooth_sandstone");
+            b.bloc(x, y, 3, "smooth_sandstone");
         }
         // les portes des bouts, ouvertes, et le soufflet vers la voiture suivante
         if (i > 0) {
@@ -197,6 +203,23 @@ final class DessinTrain {
         if (i > 0) {
             b.suspension(x0 + 3, Y_TOIT, 0, 0, "lantern");
             b.suspension(x1 - 3, Y_TOIT, 0, 0, "lantern");
+            // la plaque de la voiture, au-dessus des deux portes du bout : on sait toujours où l'on est
+            b.pancarte(x0 + 1, y + 3, 0, "dark_oak", "east", "gold", "Voiture " + i, NOMS[i]);
+            b.pancarte(x1 - 1, y + 3, 0, "dark_oak", "west", "gold", "Voiture " + i, NOMS[i]);
+        }
+    }
+
+    /** Le nom de chaque voiture (plaques). */
+    static final String[] NOMS = {"Locomotive", "Fourgon", "Restaurant", "Bar", "Voiture-lits", "Voiture-lits",
+            "Première classe", "Salon de jeux", "Panoramique"};
+
+    /** Des porte-bagages en haut des parois (trappes posées à plat sous le plafond) et des valises. */
+    private void portebagages(int x0, int xa, int xb, int... cotes) {
+        for (int z : cotes) {
+            for (int x = x0 + xa; x <= x0 + xb; x++) {
+                b.m.poserSiVide(x, Y_PLANCHER + 3, z, Etats.trappe("spruce_trapdoor", z < 0 ? "south" : "north", true,
+                        false));
+            }
         }
     }
 
@@ -223,7 +246,11 @@ final class DessinTrain {
         }
         // la face avant : le phare, la porte de la boîte à fumée, le chasse-neige
         b.boite(x0, y + 1, -2, x0, y + 5, 2, "polished_blackstone");
-        b.bloc(x0 - 1, y + 3, 0, "redstone_lamp[lit=true]");
+        // le phare : une lampe de mer sous une visière de fer
+        b.bloc(x0 - 1, y + 3, 0, "sea_lantern");
+        b.bloc(x0 - 1, y + 4, 0, Etats.trappe("iron_trapdoor", "west", false, false));
+        b.bloc(x0 - 1, y + 3, -1, Etats.trappe("iron_trapdoor", "north", false, true));
+        b.bloc(x0 - 1, y + 3, 1, Etats.trappe("iron_trapdoor", "south", false, true));
         b.bloc(x0 - 1, y + 5, -2, Etats.lanterne("lantern", false));
         b.bloc(x0 - 1, y + 5, 2, Etats.lanterne("lantern", false));
         for (int z = -3; z <= 3; z++) {
@@ -232,7 +259,8 @@ final class DessinTrain {
         // la cheminée, le dôme, la cloche
         b.boite(x0 + 2, y + 6, 0, x0 + 2, y + 8, 0, "polished_blackstone");
         b.bloc(x0 + 2, y + 9, 0, "campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]");
-        b.bloc(x0 + 5, y + 6, 0, "gold_block");
+        b.bloc(x0 + 5, y + 6, 0, "waxed_copper_block");
+        b.bloc(x0 + 5, y + 7, 0, "lightning_rod[facing=up,powered=false,waterlogged=false]");
         b.bloc(x0 + 6, y + 6, 0, "bell[attachment=floor,facing=north,powered=false]");
         // la cabine (x0 + 8 .. x1) : on la garde, avec ses commandes
         b.mur(x0 + 8, -2, x0 + 8, 2, y + 1, y + 3, "black_concrete");
@@ -335,30 +363,46 @@ final class DessinTrain {
         b.bloc(x0 + 2, y + 1, 2, "potted_bamboo");
     }
 
-    /** Une voiture-lits : le couloir côté quai, trois cabines côté plaine. */
-    private void voitureLits(int x0, String c1, String c2) {
+    /**
+     * Une voiture-lits : le couloir côté quai (deux blocs de large : on s'y croise), trois cabines côté plaine, chacune
+     * avec sa couchette, sa tablette et sa porte.
+     */
+    private void voitureLits(int x0, String c1, String c2, String couloir) {
         int y = Y_PLANCHER;
-        b.tapis(x0 + 1, 2, x0 + 11, 2, y, "red", "red");
-        // la cloison du couloir (z = 1), percée d'une porte par cabine
-        b.mur(x0 + 1, 1, x0 + 11, 1, y + 1, y + 3, "stripped_dark_oak_wood[axis=x]");
+        b.tapis(x0 + 1, 1, x0 + 11, 2, y, couloir, couloir);
+        b.tapis(x0 + 1, 0, x0 + 1, 0, y, couloir, couloir);
+        b.tapis(x0 + 11, 0, x0 + 11, 0, y, couloir, couloir);
+        // la cloison du couloir (z = 0), percée d'une porte par cabine ; aux deux bouts, un petit vestibule devant la
+        // porte de la voiture suivante
+        b.mur(x0 + 2, 0, x0 + 10, 0, y + 1, y + 3, "stripped_dark_oak_wood[axis=x]");
+        b.mur(x0 + 1, -1, x0 + 1, -1, y + 1, y + 3, "stripped_dark_oak_wood[axis=x]");
+        b.mur(x0 + 11, -1, x0 + 11, -1, y + 1, y + 3, "stripped_dark_oak_wood[axis=x]");
         // les cloisons entre cabines
-        b.mur(x0 + 4, -2, x0 + 4, 0, y + 1, y + 3, "dark_oak_planks");
-        b.mur(x0 + 8, -2, x0 + 8, 0, y + 1, y + 3, "dark_oak_planks");
+        b.mur(x0 + 4, -2, x0 + 4, -1, y + 1, y + 3, "dark_oak_planks");
+        b.mur(x0 + 8, -2, x0 + 8, -1, y + 1, y + 3, "dark_oak_planks");
         String[] draps = {c1, c2, c1};
         int k = 0;
         for (int cx : new int[]{x0 + 2, x0 + 6, x0 + 10}) {
-            b.porte(cx, y + 1, 1, "spruce", "south", false, k == 1);
-            // la couchette et la tablette sous la fenêtre
-            int lx = cx == x0 + 10 ? cx : cx - 1;
-            b.lit(lx, y, -2, draps[k], "east");
-            b.bloc(cx + (cx == x0 + 10 ? -1 : 1), y + 1, 0, Etats.dalle("spruce_slab", "top"));
-            b.bloc(cx + (cx == x0 + 10 ? -1 : 1), y + 2, 0, Etats.bougies("candle", 1, true));
+            b.porte(cx, y + 1, 0, "spruce", "south", false, k == 1);
+            if (k == 1) {
+                // la cabine du milieu : la couchette dans la longueur (la porte de côté donne sur la plaine)
+                b.lit(cx - 1, y, -1, draps[k], "north");
+                b.bloc(cx + 1, y + 1, -1, Etats.dalle("spruce_slab", "top"));
+                b.bloc(cx + 1, y + 2, -1, Etats.bougies("candle", 1, true));
+            } else {
+                int lx = k == 2 ? cx : cx - 1;
+                b.lit(lx, y, -2, draps[k], "east");
+                int tx = k == 2 ? cx - 1 : cx + 1;
+                b.bloc(tx, y + 1, -2, Etats.dalle("spruce_slab", "top"));
+                b.bloc(tx, y + 2, -2, Etats.bougies("candle", 1, true));
+            }
             b.bloc(cx, y + 3, -2, Etats.trappe("spruce_trapdoor", "south", true, false));
             k++;
         }
-        // le couloir s'éclaire par des appliques
+        // le couloir s'éclaire par des appliques ; des porte-bagages au-dessus
         b.bloc(x0 + 4, y + 3, 2, Etats.lanterne("lantern", true));
         b.bloc(x0 + 8, y + 3, 2, Etats.lanterne("lantern", true));
+        portebagages(x0, 1, 11, 2);
     }
 
     /** La première classe : des fauteuils face à face, une table entre eux, et une allée au milieu. */
@@ -376,6 +420,8 @@ final class DessinTrain {
         b.bloc(x0 + 4, y + 1, -2, "potted_fern");
         b.bloc(x0 + 8, y + 1, 2, "potted_fern");
         b.bloc(x0 + 4, y + 1, 2, Etats.bougies("lime_candle", 3, true));
+        portebagages(x0, 1, 11, -2, 2);
+        b.bloc(x0 + 11, y + 1, 0, "barrel[facing=up,open=false]");
     }
 
     /** Le salon de jeux : la bibliothèque, la table de cartes, l'échiquier. */
@@ -396,6 +442,7 @@ final class DessinTrain {
         b.bloc(x0 + 10, y + 1, -2, "lectern[facing=south,has_book=true,powered=false]");
         b.bloc(x0 + 11, y + 1, -2, Etats.bougies("purple_candle", 3, true));
         b.bloc(x0 + 1, y + 1, 2, "cartography_table");
+        portebagages(x0, 4, 8, -2);
     }
 
     /** La voiture panoramique : un toit de verre, des canapés, des plantes, et le balcon arrière. */
@@ -535,7 +582,9 @@ final class DessinTrain {
             }
             b.fenetre(x, y + 2, gz1, x, y + 3, gz1, "light_gray_stained_glass_pane");
             b.fenetre(x, y + 2, gz2, x, y + 3, gz2, "light_gray_stained_glass_pane");
-            b.fenetre(x, Y_GARE_ETAGE + 2, gz1, x, Y_GARE_ETAGE + 3, gz1, "light_gray_stained_glass_pane");
+            if (Math.abs(x) > 1) { // pas sous le cadran de l'horloge du hall
+                b.fenetre(x, Y_GARE_ETAGE + 2, gz1, x, Y_GARE_ETAGE + 3, gz1, "light_gray_stained_glass_pane");
+            }
         }
         // le hall : guichets, bancs, tableau des départs, lustres
         b.passage(-10, 17, -10, 18, y + 1, 2);
@@ -558,6 +607,30 @@ final class DessinTrain {
         b.lustre(4, Y_GARE_ETAGE + 5, 19, 2, "dark_oak");
         b.planteHaute(-9, y, gz1 + 1);
         b.planteHaute(9, y, gz1 + 1);
+        b.planteHaute(-9, y, gz2 - 3);
+        b.planteHaute(9, y, gz2 - 3);
+        // la grande horloge du hall, sur un cadran de pierre polie au-dessus des portes du quai, assez haut pour qu'on la
+        // voie du hall par-dessus la passerelle de l'étage
+        b.boite(-1, h + 3, gz1, 1, h + 5, gz1, "polished_andesite");
+        b.cadre(0, h + 4, gz1 + 1, "south", "clock");
+        b.bloc(0, h + 4, gz1 + 2, "light[level=12]"); // le cadran éclairé, sinon il se perd dans l'ombre du toit
+        // le panneau des départs : des pancartes sur le tableau noir
+        // (vu du hall, face au sud, l'est est à gauche : on lit « Départs » en premier)
+        b.pancarte(2, y + 4, gz2 - 2, "dark_oak", "north", "yellow", "Départs", "Voie 1");
+        b.pancarte(0, y + 4, gz2 - 2, "dark_oak", "north", "yellow", "QG-Express", "23 h 42", "Retardé");
+        b.pancarte(-2, y + 4, gz2 - 2, "dark_oak", "north", "yellow", "Omnibus", "0 h 15", "Annulé");
+        // la façade sur la rue : des pilastres de pierre polie et deux lanternes de part et d'autre du milieu
+        for (int x = gx1 + 3; x <= gx2 - 3; x += 6) {
+            for (int yy = y + 1; yy <= Y_GARE_ETAGE + 5; yy++) {
+                if (b.m.est(x, yy, gz2, "stone_bricks") || b.m.est(x, yy, gz2, "polished_deepslate")) {
+                    b.bloc(x, yy, gz2, yy == Y_GARE_ETAGE + 5 ? "chiseled_stone_bricks" : "polished_andesite");
+                }
+            }
+        }
+        for (int x : new int[]{-6, 6}) {
+            b.bloc(x, y + 4, gz2 + 1, "dark_oak_fence");
+            b.bloc(x, y + 3, gz2 + 1, Etats.lanterne("lantern", true));
+        }
         // la consigne (ouest) : casiers, malles, comptoir
         b.bibliotheque(gx1 + 1, gz2 - 1, -11, gz2 - 1, y, 2, "north");
         for (int x = gx1 + 2; x <= -12; x += 2) {
@@ -590,14 +663,31 @@ final class DessinTrain {
         }
         b.passage(-10, 15, -10, 16, h + 1, 2);
         b.passage(10, 15, 10, 16, h + 1, 2);
-        b.bloc(-20, h + 1, 22, "spruce_planks");
-        b.bloc(-20, h + 2, 22, Etats.dalle("spruce_slab", "bottom"));
-        b.chaise(-21, h, 22, "spruce", "east");
+        // le bureau du chef de gare : son bureau, son pupitre, l'horloge, le tableau des horaires, le poêle, le casier
+        for (int x = -21; x <= -19; x++) {
+            b.bloc(x, h + 1, 22, Etats.escalier("spruce_stairs", "north", true));
+        }
+        b.bloc(-21, h + 2, 22, Etats.lanterne("lantern", false));
+        b.bloc(-19, h + 2, 22, Etats.bougies("candle", 2, true));
+        b.chaise(-20, h, 21, "spruce", "south");
         b.bloc(-18, h + 1, 24, "lectern[facing=north,has_book=true,powered=false]");
         b.bibliotheque(-26, gz2 - 1, -22, gz2 - 1, h, 3, "north");
+        b.cadre(-24, h + 4, gz2 - 1, "north", "clock");
         b.bloc(-14, h + 1, 24, "red_bed[facing=east,occupied=false,part=foot]");
         b.bloc(-13, h + 1, 24, "red_bed[facing=east,occupied=false,part=head]");
-        b.suspension(-20, h + 5, 20, 1, "soul_lantern");
+        b.pancarte(-11, h + 2, 20, "dark_oak", "west", "white", "Horaires", "QG-Express", "départ 23 h 42");
+        b.pancarte(-11, h + 2, 22, "dark_oak", "west", "white", "Chef de gare", "Ne pas déranger");
+        b.bloc(-12, h + 1, 18, "blast_furnace[facing=west,lit=true]");
+        for (int yy = h + 2; yy <= h + 4; yy++) {
+            b.bloc(-12, yy, 18, Etats.chaine("iron_chain", 'y'));
+        }
+        b.bloc(-29, h + 1, 24, "chiseled_bookshelf[facing=east,slot_0_occupied=true,slot_1_occupied=false,"
+                + "slot_2_occupied=true,slot_3_occupied=true,slot_4_occupied=true,slot_5_occupied=false]");
+        b.bloc(-29, h + 2, 24, "chiseled_bookshelf[facing=east,slot_0_occupied=false,slot_1_occupied=true,"
+                + "slot_2_occupied=true,slot_3_occupied=false,slot_4_occupied=true,slot_5_occupied=true]");
+        for (int[] l : new int[][]{{-24, 17}, {-24, 22}, {-15, 17}, {-15, 22}}) {
+            b.suspension(l[0], h + 5, l[1], 1, "lantern");
+        }
         b.boite(14, h + 1, 24, 18, h + 1, 24, "stripped_spruce_wood[axis=x]");
         b.bloc(15, h + 2, 24, "redstone_lamp[lit=true]");
         b.bloc(17, h + 2, 24, "observer[facing=north,powered=false]");
@@ -633,6 +723,9 @@ final class DessinTrain {
             for (int[] o : OR_PLAINE) {
                 surLOr |= Math.abs(o[0] - x) <= 3 && Math.abs(o[1] - z) <= 3;
             }
+            for (int[] o : DEPARTS_PLAINE) {
+                surLOr |= Math.abs(o[0] - x) <= 4 && Math.abs(o[1] - z) <= 4;
+            }
             if (surLOr) {
                 continue;
             }
@@ -646,16 +739,16 @@ final class DessinTrain {
         }
         // au sud de la gare, les toits de la ville (décor hors d'atteinte)
         for (int x = AX1 - 10; x <= AX2 + 10; x += 9) {
-            int hh = 6 + Math.floorMod(x * 7, 5);
-            b.boite(x, Y_QUAI + 1, AZ2 + 3, x + 6, Y_QUAI + hh, AZ2 + 8, Math.floorMod(x, 2) == 0 ? "bricks"
-                    : "stone_bricks");
-            b.boite(x, Y_QUAI + hh + 1, AZ2 + 3, x + 6, Y_QUAI + hh + 1, AZ2 + 8, "snow_block");
-            b.bloc(x + 3, Y_QUAI + 3, AZ2 + 2, "yellow_stained_glass");
+            maison(x, 3 + Math.floorMod(x * 7, 3), Math.floorMod(x, 2) == 0 ? "bricks" : "stone_bricks");
         }
         posteAiguillage(-32, -24);
         chateauDEau(26, -24);
         wagonDeMarchandises(-8, -12);
         feuDesCheminots(0, -24);
+        // des lampadaires près du wagon, du château d'eau et du feu des cheminots (le point de rendez-vous)
+        for (int[] l : new int[][]{{-15, -8}, {-1, -8}, {20, -24}, {32, -24}, {-6, -21}, {6, -21}, {-5, -27}}) {
+            Decor.lampadaire(b.m, l[0], y, l[1], 3, "spruce");
+        }
         // les lampadaires le long de la voie de garage
         for (int x = -60; x <= 60; x += 20) {
             Decor.lampadaire(b.m, x, y, -16, 3, "spruce");
@@ -678,6 +771,45 @@ final class DessinTrain {
         // un escalier qui descend du quai vers la plaine, à l'ouest, par-dessus la voie (une passerelle)
         passerelle(-68);
         passerelle(66);
+    }
+
+    /**
+     * Une maison de la ville derrière la gare (décor hors d'atteinte) : murs de briques, toit de sapin à deux pans sous
+     * la neige, deux fenêtres éclairées sur la rue, une cheminée qui fume.
+     */
+    private void maison(int x, int etages, String mur) {
+        int z1 = AZ2 + 3;
+        int z2 = AZ2 + 8;
+        int haut = Y_QUAI + etages + 2;
+        b.boite(x, Y_QUAI + 1, z1, x + 6, haut, z2, mur);
+        // le toit à deux pans (faîte selon x), les pignons pleins
+        for (int d = 0; d <= 2; d++) {
+            int yy = haut + 1 + d;
+            for (int xx = x - 1; xx <= x + 7; xx++) {
+                b.bloc(xx, yy, z1 + d, Etats.escalier("spruce_stairs", "south", false));
+                b.bloc(xx, yy, z2 - d, Etats.escalier("spruce_stairs", "north", false));
+                b.bloc(xx, yy + 1, z1 + d, "snow[layers=2]");
+                b.bloc(xx, yy + 1, z2 - d, "snow[layers=2]");
+            }
+            b.boite(x, yy, z1 + d + 1, x, yy, z2 - d - 1, mur);
+            b.boite(x + 6, yy, z1 + d + 1, x + 6, yy, z2 - d - 1, mur);
+        }
+        // deux fenêtres éclairées par étage sur la rue (vers la gare)
+        for (int e = 0; e < etages; e++) {
+            int yy = Y_QUAI + 2 + e * 2;
+            if (yy >= haut) {
+                break;
+            }
+            b.bloc(x + 2, yy, z1, "yellow_stained_glass");
+            b.bloc(x + 4, yy, z1, "yellow_stained_glass");
+            b.bloc(x + 2, yy, z1 + 1, "light[level=12]");
+            b.bloc(x + 4, yy, z1 + 1, "light[level=12]");
+        }
+        b.bloc(x + 3, Y_QUAI + 1, z1, "spruce_door[facing=north,half=lower,hinge=left,open=false,powered=false]");
+        b.bloc(x + 3, Y_QUAI + 2, z1, "spruce_door[facing=north,half=upper,hinge=left,open=false,powered=false]");
+        // la cheminée qui fume
+        b.boite(x + 1, haut + 1, z2 - 2, x + 1, haut + 4, z2 - 2, "bricks");
+        b.bloc(x + 1, haut + 5, z2 - 2, "campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]");
     }
 
     /** Une passerelle de bois au bout du train : du quai à la plaine, par-dessus la voie. */
@@ -811,17 +943,16 @@ final class DessinTrain {
         for (int[] v : voitures) {
             b.depart(x0(v[0]) + v[1], y, v[2], v[0] % 2 == 0 ? 90 : -90);
         }
-        b.depart(x0(0) + 10, y, 0, 90);
+        b.depart(-60, Y_QUAI, 8, 0); // (la cabine de la locomotive est trop petite pour un départ)
         b.depart(-20, Y_QUAI, 20, 0);
         b.depart(18, Y_QUAI, 20, 180);
         b.depart(0, Y_QUAI, 22, 180);
         b.depart(-40, Y_QUAI, 8, 0);
         b.depart(40, Y_QUAI, 8, 0);
         b.depart(-20, Y_GARE_ETAGE, 20, 90);
-        b.depart(-45, Y_PLAINE, -20, 180);
-        b.depart(45, Y_PLAINE, -22, 180);
-        b.depart(12, Y_PLAINE, -28, 180);
-        b.depart(-15, Y_PLAINE, -24, 0);
+        for (int[] p : DEPARTS_PLAINE) {
+            b.depart(p[0], Y_PLAINE, p[1], 180);
+        }
         // l'or : dans les voitures, sur le quai, dans la gare, dans la plaine, sur le toit
         for (int i = 1; i < VOITURES; i++) {
             b.or(x0(i) + 1, y, i == 4 || i == 5 ? 2 : i % 2 == 0 ? -1 : 1);
