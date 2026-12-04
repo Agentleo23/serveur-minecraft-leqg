@@ -156,7 +156,7 @@ function start () {
 }
 const uuidOf = (name) => { const m = rcon(`data get entity ${name} UUID`).match(/\[I; (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/); if (!m) return null; const h = (n) => (Number(n) >>> 0).toString(16).padStart(8, '0'); const s = h(m[1]) + h(m[2]) + h(m[3]) + h(m[4]); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; };
 /** Les compteurs mj.skywars.* d'un joueur (écrits en arrière-plan : on attend qu'ils contiennent {@code cle}). */
-async function compteurs (uuid, cle = null, min = 1) {
+async function compteurs (uuid, cle = null, min = 1, autres = []) {
   rcon('leqg save');
   const f = path.join(DIR, 'plugins/LEQG/stats/compteurs', `${uuid}.json`);
   const lire = () => {
@@ -167,6 +167,9 @@ async function compteurs (uuid, cle = null, min = 1) {
   };
   await sleep(1500);
   if (cle) await waitFor(() => (lire()[cle] || 0) >= min, 75000, 1000);
+  // les compteurs sont écrits chaque minute, en arrière-plan : une écriture peut tomber au milieu de la fin de partie
+  // (les parties déjà comptées, pas encore les morts) ; on attend aussi les autres compteurs attendus
+  if (autres.length) await waitFor(() => { const x = lire(); return autres.every(([k, m]) => (x[k] || 0) >= m); }, 75000, 1000);
   return lire();
 }
 const dl = (s, t, k) => (t[k] || 0) - (s[k] || 0);
@@ -316,12 +319,14 @@ S.W1 = async () => {
     check(names.every((n) => verres(n) === 0), 'W1 départ : les cages sont ouvertes', names.map(verres).join(' '));
     check(Object.values(a.barres).length >= 1 && titresBarres(a).some((t) => /Remplissage des coffres dans/.test(t)), 'W1 barre de boss : « Remplissage des coffres dans … »', titresBarres(a).join(' | '));
     // un bot ouvre un coffre de son île (posé devant lui)
-    const ca = coffresPres('Sw1', 10)[0];
-    let devant = null;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (!devant && est(arena, ca.x + dx, ca.y, ca.z + dz, 'minecraft:air') && est(arena, ca.x + dx, ca.y + 1, ca.z + dz, 'minecraft:air')) devant = [ca.x + dx, ca.z + dz];
+    // (un coffre de l'île dont le devant est libre : certains sont adossés à un décor)
+    let ca = null; let devant = null;
+    for (const c of coffresPres('Sw1', 10)) {
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!devant && est(arena, c.x + dx, c.y, c.z + dz, 'minecraft:air') && est(arena, c.x + dx, c.y + 1, c.z + dz, 'minecraft:air')) { devant = [c.x + dx, c.z + dz]; ca = c; }
+      }
     }
-    check(devant, 'W1 le devant du coffre est libre', JSON.stringify(ca));
+    check(devant, 'W1 un coffre de l\'île a le devant libre', JSON.stringify(coffresPres('Sw1', 10)));
     if (devant) {
       rcon(`execute in ${arena} run tp Sw1 ${devant[0] + 0.5} ${ca.y} ${devant[1] + 0.5}`);
       await sleep(1500);
@@ -411,7 +416,11 @@ S.W1 = async () => {
     await sleep(2000);
     check(arenaDirs().length === 0, 'W1 arène supprimée du disque', arenaDirs().join(', '));
     const s1 = {};
-    for (const n of names) s1[n] = await compteurs(uu[n], 'mj.skywars.parties', (s0[n]['mj.skywars.parties'] || 0) + 1);
+    const plus1 = (n, k) => [k, (s0[n][k] || 0) + 1];
+    for (const n of names) {
+      s1[n] = await compteurs(uu[n], 'mj.skywars.parties', (s0[n]['mj.skywars.parties'] || 0) + 1,
+        n === 'Sw1' ? [plus1(n, 'mj.skywars.victoires'), plus1(n, 'mj.skywars.coffres')] : [plus1(n, 'mj.skywars.morts')]);
+    }
     check(names.every((n) => dl(s0[n], s1[n], 'mj.skywars.parties') === 1), 'W1 stats : une partie pour chacun', JSON.stringify(s1));
     check(dl(s0.Sw1, s1.Sw1, 'mj.skywars.victoires') === 1 && dl(s0.Sw1, s1.Sw1, 'mj.skywars.eliminations') === 1 && dl(s0.Sw1, s1.Sw1, 'mj.skywars.coffres') === 1 && dl(s0.Sw1, s1.Sw1, 'mj.skywars.morts') === 0,
       'W1 stats de Sw1 : victoire, 1 élimination, 1 coffre, aucune mort', JSON.stringify(s1.Sw1));
@@ -517,7 +526,10 @@ S.W3 = async () => {
     await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
     for (const n of names) propreAuSalon(n, 'W3');
     const s1 = {};
-    for (const n of names) s1[n] = await compteurs(uu[n], 'mj.skywars.parties', (s0[n]['mj.skywars.parties'] || 0) + 1);
+    for (const n of names) {
+      const k = E1.j.includes(n) ? 'mj.skywars.victoires' : 'mj.skywars.morts';
+      s1[n] = await compteurs(uu[n], 'mj.skywars.parties', (s0[n]['mj.skywars.parties'] || 0) + 1, [[k, (s0[n][k] || 0) + 1]]);
+    }
     check(E1.j.every((n) => dl(s0[n], s1[n], 'mj.skywars.victoires') === 1), 'W3 la victoire comptée pour les deux gagnants (même celui tombé)', JSON.stringify(s1));
     check(E2.j.every((n) => dl(s0[n], s1[n], 'mj.skywars.victoires') === 0 && dl(s0[n], s1[n], 'mj.skywars.morts') === 1), 'W3 pas de victoire pour les perdants', JSON.stringify(s1));
     for (const x of bots) await retour(x);

@@ -222,7 +222,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   plus des communes) ; **trois cartes dessinées par le code** au vote : l'Archipel du QG (12 îles), les Îles volcaniques
   et le Royaume des glaces (8) ; réglages `minijeux.yml` `jeux.skywars` (remplacé tout seul s'il n'a pas été modifié,
   empreinte 2.10.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.10.0 à la 2.11.0 », DISCORD
-  (stats), TESTING. Bancs : JUnit 969, `skywars-banc.js` W1-W6, B1-B12 137/137, mise à jour 2.10.0 → 2.11.0 41/41
+  (stats), TESTING. Bancs : JUnit 969, `skywars-banc.js tout` 330/330, B1-B12 137/137, mise à jour 2.10.0 → 2.11.0 41/41
   (« Tout est en ordre ✔ »), vrai client (les trois cartes, une partie). **Reste** : directeur artistique (Volcans un
   peu sombres au coucher du soleil), sceptique, publier avec l'accord du propriétaire ; puis Dessine et devine.
 - **05/12/2026** — **2.10.0 publiée** (pack `a5c3adfb…`) : Cache-cache déguisé (Village du QG, Manoir hanté, Entrepôt du QG ;

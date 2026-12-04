@@ -2791,8 +2791,7 @@ blocs autour des pieds, par type : les cages).
 | Banc | Résultat |
 |---|---|
 | JUnit (`mvn -o package`) | 969 tests, 0 échec |
-| `skywars-banc.js` W1 | 103/103 |
-| `skywars-banc.js` W2-W6 | 227/227 |
+| `skywars-banc.js tout` (W1 102, W2 23, W3 53, W4 28, W5 15, W6 107) | 330/330 |
 | B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |
 | Mise à jour 2.10.0 → 2.11.0 sur place (`maj-a-chaud.js`, jar 2.10.0 du pack publié `1620281`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.11.0) », `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 10 jeux (… cachecache, skywars, essai) », `Tout est en ordre ✔` |
 
