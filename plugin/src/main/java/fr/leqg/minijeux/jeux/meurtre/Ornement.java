@@ -8,7 +8,7 @@ import java.util.List;
  * casse ni ne se ramasse (voir {@link EcouteurMeurtre}). Les faces : « north », « south », « east », « west » (le côté
  * vers lequel l'ornement regarde : celui d'où on le voit).
  */
-sealed interface Ornement {
+public sealed interface Ornement {
 
     int x();
 

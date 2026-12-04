@@ -28,12 +28,12 @@ import java.util.Locale;
  * les modifie pas), les tableaux, les cadres fixes, les mannequins immobiles. Rien ne se casse ni ne se prend (voir
  * {@link EcouteurMeurtre}) ; le monde de l'arène est jeté à la fin de la partie, et eux avec.
  */
-final class Ornements {
+public final class Ornements {
 
     private Ornements() {
     }
 
-    static void poser(World w, Ornement o) {
+    public static void poser(World w, Ornement o) {
         switch (o) {
             case Ornement.Pancarte p -> pancarte(w, p);
             case Ornement.Tableau t -> tableau(w, t);

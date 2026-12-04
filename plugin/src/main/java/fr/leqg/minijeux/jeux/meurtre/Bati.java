@@ -13,28 +13,28 @@ import java.util.List;
  * meubles (chaises, tables, lits, étagères, lustres…), plus les points de la carte (départs, or). Les faces : « north »,
  * « south », « east », « west ». Une hauteur {@code y} de sol est celle du bloc du sol : les pieds sont à {@code y + 1}.
  */
-final class Bati {
+public final class Bati {
 
-    final Maquette m = new Maquette();
-    final Pinceau p = new Pinceau(m);
-    final List<PlanArene.Point> departs = new ArrayList<>();
-    final List<int[]> or = new ArrayList<>();
-    final List<Ornement> ornements = new ArrayList<>();
+    public final Maquette m = new Maquette();
+    public final Pinceau p = new Pinceau(m);
+    public final List<PlanArene.Point> departs = new ArrayList<>();
+    public final List<int[]> or = new ArrayList<>();
+    public final List<Ornement> ornements = new ArrayList<>();
 
     // ════════════════════════════════════════════════════════════
     //  Les bases
     // ════════════════════════════════════════════════════════════
 
-    void bloc(int x, int y, int z, String etat) {
+    public void bloc(int x, int y, int z, String etat) {
         m.poser(x, y, z, etat);
     }
 
-    void boite(int x1, int y1, int z1, int x2, int y2, int z2, String etat) {
+    public void boite(int x1, int y1, int z1, int x2, int y2, int z2, String etat) {
         p.boite(x1, y1, z1, x2, y2, z2, etat);
     }
 
     /** Vide un pavé (air). */
-    void vider(int x1, int y1, int z1, int x2, int y2, int z2) {
+    public void vider(int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) {
                 for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
@@ -44,12 +44,12 @@ final class Bati {
         }
     }
 
-    void sol(int x1, int z1, int x2, int z2, int y, String etat) {
+    public void sol(int x1, int z1, int x2, int z2, int y, String etat) {
         p.boite(x1, y, z1, x2, y, z2, etat);
     }
 
     /** Un sol en damier de deux matières. */
-    void damier(int x1, int z1, int x2, int z2, int y, String a, String b) {
+    public void damier(int x1, int z1, int x2, int z2, int y, String a, String b) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                 m.poser(x, y, z, ((x + z) & 1) == 0 ? a : b);
@@ -58,7 +58,7 @@ final class Bati {
     }
 
     /** Un parquet : des lames (bûches dépouillées couchées) ou des planches en bandes alternées. */
-    void parquet(int x1, int z1, int x2, int z2, int y, String a, String b, boolean selonX) {
+    public void parquet(int x1, int z1, int x2, int z2, int y, String a, String b, boolean selonX) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                 int k = selonX ? z : x;
@@ -68,17 +68,17 @@ final class Bati {
     }
 
     /** Les murs d'une pièce, de {@code y1} à {@code y2}. */
-    void murs(int x1, int y1, int z1, int x2, int y2, int z2, String etat) {
+    public void murs(int x1, int y1, int z1, int x2, int y2, int z2, String etat) {
         p.murs(x1, y1, z1, x2, y2, z2, etat);
     }
 
     /** Un mur droit (x constant ou z constant). */
-    void mur(int x1, int z1, int x2, int z2, int y1, int y2, String etat) {
+    public void mur(int x1, int z1, int x2, int z2, int y1, int y2, String etat) {
         p.boite(x1, y1, z1, x2, y2, z2, etat);
     }
 
     /** Une ouverture (passage sans porte) dans un mur : vide de {@code y} (pieds) sur {@code h} blocs. */
-    void passage(int x1, int z1, int x2, int z2, int y, int h) {
+    public void passage(int x1, int z1, int x2, int z2, int y, int h) {
         vider(x1, y, z1, x2, y + h - 1, z2);
     }
 
@@ -86,13 +86,13 @@ final class Bati {
      * Une porte (deux moitiés) aux pieds {@code y} ; {@code face} : le côté vers lequel la porte s'ouvre. Ouverte au
      * départ si {@code ouverte}.
      */
-    void porte(int x, int y, int z, String bois, String face, boolean ouverte, boolean droite) {
+    public void porte(int x, int y, int z, String bois, String face, boolean ouverte, boolean droite) {
         m.poser(x, y, z, Etats.porte(bois + "_door", face, false, droite, ouverte));
         m.poser(x, y + 1, z, Etats.porte(bois + "_door", face, true, droite, ouverte));
     }
 
     /** Une porte double : deux portes côte à côte (selon x si {@code selonX}), ouvertes. */
-    void porteDouble(int x, int y, int z, String bois, String face, boolean selonX, boolean ouverte) {
+    public void porteDouble(int x, int y, int z, String bois, String face, boolean selonX, boolean ouverte) {
         porte(x, y, z, bois, face, ouverte, false);
         if (selonX) {
             porte(x + 1, y, z, bois, face, ouverte, true);
@@ -102,7 +102,7 @@ final class Bati {
     }
 
     /** Une fenêtre de vitres dans un mur (pavé), avec un rebord en dalle sous la fenêtre côté {@code dehors}. */
-    void fenetre(int x1, int y1, int z1, int x2, int y2, int z2, String vitre) {
+    public void fenetre(int x1, int y1, int z1, int x2, int y2, int z2, String vitre) {
         p.boite(x1, y1, z1, x2, y2, z2, vitre);
     }
 
@@ -112,7 +112,7 @@ final class Bati {
      * marche est à {@code yBas + hauteur} (le sol du haut). Les marches sont pleines dessous ; le plafond au-dessus est
      * percé (deux blocs de passage, trois sous le palier).
      */
-    void escalier(int x, int z, int yBas, String dir, int largeur, int hauteur, String marche, String plein) {
+    public void escalier(int x, int z, int yBas, String dir, int largeur, int hauteur, String marche, String plein) {
         int dx = Etats.dx(dir);
         int dz = Etats.dz(dir);
         // la droite de celui qui monte
@@ -139,7 +139,7 @@ final class Bati {
     }
 
     /** Une échelle contre un mur, de {@code y1} à {@code y2} ; {@code face} : le côté opposé au mur. */
-    void echelle(int x, int z, int y1, int y2, String face) {
+    public void echelle(int x, int z, int y1, int y2, String face) {
         for (int y = y1; y <= y2; y++) {
             m.poser(x, y, z, "ladder[facing=" + face + ",waterlogged=false]");
         }
@@ -150,7 +150,7 @@ final class Bati {
     // ════════════════════════════════════════════════════════════
 
     /** Une lanterne suspendue à une chaîne de {@code n} maillons sous le plafond {@code yPlafond}. */
-    void suspension(int x, int yPlafond, int z, int n, String lanterne) {
+    public void suspension(int x, int yPlafond, int z, int n, String lanterne) {
         for (int i = 1; i <= n; i++) {
             m.poser(x, yPlafond - i, z, Etats.chaine("iron_chain", 'y'));
         }
@@ -158,7 +158,7 @@ final class Bati {
     }
 
     /** Un lustre : une chaîne, une croix de barrières et quatre lanternes (ou bougies) autour. */
-    void lustre(int x, int yPlafond, int z, int n, String bois) {
+    public void lustre(int x, int yPlafond, int z, int n, String bois) {
         for (int i = 1; i <= n; i++) {
             m.poser(x, yPlafond - i, z, Etats.chaine("iron_chain", 'y'));
         }
@@ -175,7 +175,7 @@ final class Bati {
     }
 
     /** Une applique : une lanterne (non suspendue) posée sur une petite console en trappe. */
-    void applique(int x, int y, int z, String face) {
+    public void applique(int x, int y, int z, String face) {
         m.poser(x, y, z, Etats.torcheMurale("wall_torch", face));
     }
 
@@ -184,12 +184,12 @@ final class Bati {
     // ════════════════════════════════════════════════════════════
 
     /** Une chaise : une marche tournée (on s'assoit en regardant vers {@code regarde}). */
-    void chaise(int x, int y, int z, String bois, String regarde) {
+    public void chaise(int x, int y, int z, String bois, String regarde) {
         m.poser(x, y + 1, z, Etats.escalier(bois + "_stairs", Etats.oppose(regarde), false));
     }
 
     /** Un fauteuil : une marche et deux accoudoirs en trappes ouvertes. */
-    void fauteuil(int x, int y, int z, String bois, String regarde, String accoudoir) {
+    public void fauteuil(int x, int y, int z, String bois, String regarde, String accoudoir) {
         chaise(x, y, z, bois, regarde);
         int lx = Etats.dz(regarde);
         int lz = Etats.dx(regarde);
@@ -208,13 +208,13 @@ final class Bati {
     }
 
     /** Une table : un plateau en dalle du haut sur un pied (barrière). */
-    void table(int x, int y, int z, String bois) {
+    public void table(int x, int y, int z, String bois) {
         m.poser(x, y + 1, z, bois + "_fence");
         m.poser(x, y + 2, z, Etats.dalle(bois + "_slab", "bottom"));
     }
 
     /** Une longue table de {@code x1..x2 × z1..z2} : un plateau de dalles du haut, posé à la hauteur des chaises. */
-    void longueTable(int x1, int z1, int x2, int z2, int y, String plateau) {
+    public void longueTable(int x1, int z1, int x2, int z2, int y, String plateau) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                 m.poser(x, y + 1, z, Etats.dalle(plateau, "top"));
@@ -223,12 +223,12 @@ final class Bati {
     }
 
     /** Des bougies posées. */
-    void bougies(int x, int y, int z, String couleur, int n) {
+    public void bougies(int x, int y, int z, String couleur, int n) {
         m.poser(x, y, z, Etats.bougies(couleur.isEmpty() ? "candle" : couleur + "_candle", n, true));
     }
 
     /** Un lit (deux moitiés) ; {@code tete} : le côté de la tête du lit. */
-    void lit(int x, int y, int z, String couleur, String tete) {
+    public void lit(int x, int y, int z, String couleur, String tete) {
         int dx = Etats.dx(tete);
         int dz = Etats.dz(tete);
         m.poser(x, y + 1, z, couleur + "_bed[facing=" + tete + ",occupied=false,part=foot]");
@@ -236,7 +236,7 @@ final class Bati {
     }
 
     /** Une bibliothèque contre un mur : étagères sur {@code h} blocs, avec des étagères ciselées de temps en temps. */
-    void bibliotheque(int x1, int z1, int x2, int z2, int y, int h, String face) {
+    public void bibliotheque(int x1, int z1, int x2, int z2, int y, int h, String face) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                 for (int yy = y + 1; yy <= y + h; yy++) {
@@ -250,7 +250,7 @@ final class Bati {
     }
 
     /** Un tapis rectangulaire avec une bordure. */
-    void tapis(int x1, int z1, int x2, int z2, int y, String fond, String bord) {
+    public void tapis(int x1, int z1, int x2, int z2, int y, String fond, String bord) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                 boolean edge = x == Math.min(x1, x2) || x == Math.max(x1, x2) || z == Math.min(z1, z2)
@@ -261,18 +261,18 @@ final class Bati {
     }
 
     /** Un pot de fleur (plante en pot) posé. */
-    void pot(int x, int y, int z, String plante) {
+    public void pot(int x, int y, int z, String plante) {
         m.poser(x, y, z, "potted_" + plante);
     }
 
     /** Une plante haute en pot : un tonneau ou un pot, et des feuilles d'azalée par-dessus. */
-    void planteHaute(int x, int y, int z) {
+    public void planteHaute(int x, int y, int z) {
         m.poser(x, y + 1, z, "decorated_pot[facing=north,cracked=false,waterlogged=false]");
         m.poser(x, y + 2, z, Etats.feuilles("flowering_azalea_leaves"));
     }
 
     /** Une cheminée contre un mur (tournée vers {@code face}) : foyer, feu de camp, manteau et conduit. */
-    void cheminee(int x, int y, int z, String face, int hauteur, String pierre) {
+    public void cheminee(int x, int y, int z, String face, int hauteur, String pierre) {
         int lx = Etats.dz(face);
         int lz = Etats.dx(face);
         int bx = x - Etats.dx(face);
@@ -306,34 +306,34 @@ final class Bati {
      * Une pancarte murale accrochée au bloc derrière ({@code x}, {@code y}, {@code z}), qui regarde vers {@code face},
      * avec son texte (lumineux, de la couleur donnée : « white », « gold », « aqua »…).
      */
-    void pancarte(int x, int y, int z, String bois, String face, String couleur, String... lignes) {
+    public void pancarte(int x, int y, int z, String bois, String face, String couleur, String... lignes) {
         m.poser(x, y, z, bois + "_wall_sign[facing=" + face + ",waterlogged=false]");
         ornements.add(new Ornement.Pancarte(x, y, z, List.of(lignes), couleur, true));
     }
 
     /** Un tableau (voir {@link Ornement.Tableau}). */
-    void tableau(int x, int y, int z, String face, String motif) {
+    public void tableau(int x, int y, int z, String face, String motif) {
         ornements.add(new Ornement.Tableau(x, y, z, face, motif));
     }
 
     /** Un cadre fixe avec un objet (voir {@link Ornement.Cadre}). */
-    void cadre(int x, int y, int z, String face, String objet) {
+    public void cadre(int x, int y, int z, String face, String objet) {
         ornements.add(new Ornement.Cadre(x, y, z, face, objet));
     }
 
     /** Un mannequin de couture posé sur le sol {@code y} (pieds à {@code y + 1}). */
-    void mannequin(int x, int y, int z, float yaw, String tunique) {
+    public void mannequin(int x, int y, int z, float yaw, String tunique) {
         ornements.add(new Ornement.Mannequin(x, y + 1, z, yaw, tunique));
     }
 
     /** Une lampe d'alarme rouge : une lampe allumée derrière un verre rouge (le verre côté {@code face}). */
-    void alarme(int x, int y, int z, String face) {
+    public void alarme(int x, int y, int z, String face) {
         m.poser(x, y, z, "redstone_lamp[lit=true]");
         m.poser(x + Etats.dx(face), y, z + Etats.dz(face), "red_stained_glass");
     }
 
     /** Un point de départ (pieds à {@code y + 1}), tourné vers {@code yaw}. */
-    void depart(int x, int y, int z, float yaw) {
+    public void depart(int x, int y, int z, float yaw) {
         departs.add(new PlanArene.Point(x + 0.5, y + 1, z + 0.5, yaw, 0f));
     }
 
@@ -341,7 +341,7 @@ final class Bati {
      * La place libre la plus proche de ({@code x}, {@code z}) sur le sol {@code y} (pieds et tête vides, un vrai sol
      * dessous, à au moins un bloc d'un meuble si possible), cherchée jusqu'à 5 blocs autour ; sinon le point lui-même.
      */
-    int[] libre(int x, int y, int z) {
+    public int[] libre(int x, int y, int z) {
         int[] mieux = null;
         int score = Integer.MAX_VALUE;
         for (int dx = -5; dx <= 5; dx++) {
@@ -372,13 +372,13 @@ final class Bati {
     }
 
     /** Un départ sur la place libre la plus proche. */
-    void departLibre(int x, int y, int z, float yaw) {
+    public void departLibre(int x, int y, int z, float yaw) {
         int[] p = libre(x, y, z);
         depart(p[0], y, p[1], yaw);
     }
 
     /** De l'or sur la place libre la plus proche (jamais deux fois au même endroit). */
-    void orLibre(int x, int y, int z) {
+    public void orLibre(int x, int y, int z) {
         int[] p = libre(x, y, z);
         for (int[] o : or) {
             if (o[0] == p[0] && o[1] == y + 1 && o[2] == p[1]) {
@@ -389,7 +389,7 @@ final class Bati {
     }
 
     /** Un point où un lingot d'or peut apparaître (pieds à {@code y + 1}). */
-    void or(int x, int y, int z) {
+    public void or(int x, int y, int z) {
         or.add(new int[]{x, y + 1, z});
     }
 
@@ -398,14 +398,14 @@ final class Bati {
     // ════════════════════════════════════════════════════════════
 
     /** Les huit directions (dx, dz). */
-    static final int[][] HUIT = {{0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}};
+    public static final int[][] HUIT = {{0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}};
 
     /**
      * Voit-on à travers ce bloc (à hauteur des yeux) ? L'air, et les petites choses (tapis, lanternes, chaînes,
      * bougies, pancartes, barrières, barreaux, portes ouvertes…). Une vitre, un mur, un meuble, une haie arrêtent le
      * regard (on veut voir la pièce, pas le mur ni la nuit dehors).
      */
-    static boolean transparent(@org.jetbrains.annotations.Nullable String id) {
+    public static boolean transparent(@org.jetbrains.annotations.Nullable String id) {
         if (id == null) {
             return true;
         }
@@ -424,7 +424,7 @@ final class Bati {
      * Combien de blocs on voit devant soi, à hauteur des yeux ({@code yOeil} : le bloc de la tête), dans la direction
      * ({@code dx}, {@code dz}), jusqu'à {@code max}. En diagonale, un coin fermé des deux côtés arrête le regard.
      */
-    static int vue(Maquette m, int x, int yOeil, int z, int dx, int dz, int max) {
+    public static int vue(Maquette m, int x, int yOeil, int z, int dx, int dz, int max) {
         int n = 0;
         int cx = x;
         int cz = z;
@@ -443,7 +443,7 @@ final class Bati {
     }
 
     /** L'angle (yaw de Minecraft) d'une direction : 0 vers le sud (+z), 90 vers l'ouest (-x). */
-    static float yaw(int dx, int dz) {
+    public static float yaw(int dx, int dz) {
         return (float) Math.toDegrees(Math.atan2(-dx, dz));
     }
 
@@ -451,7 +451,7 @@ final class Bati {
      * Tourne chaque départ vers la plus longue vue dégagée (huit directions, à hauteur des yeux) : personne ne démarre le
      * nez dans un mur. À vue presque égale, on préfère regarder vers le centre de la carte ({@code cx}, {@code cz}).
      */
-    void orienter(int cx, int cz) {
+    public void orienter(int cx, int cz) {
         List<PlanArene.Point> tournes = new ArrayList<>();
         for (PlanArene.Point d : departs) {
             int x = (int) Math.floor(d.x());
@@ -486,7 +486,7 @@ final class Bati {
      * Des murs invisibles (barrières) tout autour d'un pavé et un plafond invisible : personne n'en sort. Seulement là où
      * il n'y a rien (le décor reste).
      */
-    void enclos(int x1, int y1, int z1, int x2, int y2, int z2) {
+    public void enclos(int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int y = y1; y <= y2; y++) {
             for (int x = x1; x <= x2; x++) {
                 m.poserSiVide(x, y, z1, "barrier");
