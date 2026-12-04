@@ -221,7 +221,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   **trois cartes dessinées par le code** au vote : la Boîte de nuit du QG, la Fête foraine, la Plage au coucher du soleil
   (lumières qui prennent la couleur demandée, DJ et foule en mannequins) ; réglages `minijeux.yml` `jeux.blockparty`
   (remplacé tout seul s'il n'a pas été modifié, empreinte 2.8.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer
-  de la 2.8.0 à la 2.9.0 », DISCORD (stats), TESTING. Bancs : voir TESTING.md « Le Block Party (2.9.0) ». **Reste** :
+  de la 2.8.0 à la 2.9.0 », DISCORD (stats), TESTING. Bancs : JUnit 899, `blockparty-banc.js tout` 202/202 (P1-P7, dont 15 bots et kill -9), B1-B12 137/137, mise à jour 2.8.0 → 2.9.0 41/41 (« Tout est en ordre ✔ »), vrai client (les trois cartes ; piste de la Boîte retouchée, plus claire). **Reste** :
   directeur artistique (salle de la Boîte sombre hors de la piste), sceptique, publier avec l'accord du propriétaire ;
   puis Cache-cache déguisé.
 - **04/12/2026** (nuit, plus tard) — **2.8.0 publiée** (pack `b5f24eac…`) : Meurtre au QG (Manoir, Train de nuit, Base secrète ; meurtrier,

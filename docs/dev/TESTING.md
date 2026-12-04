@@ -2529,3 +2529,11 @@ l'admin). Captures : `<scratchpad>/blockparty/captures/` (`0x`-`0x` la Boîte av
 **Pour le directeur artistique** : la salle de la Boîte de nuit reste sombre hors de la piste (murs en damier noir et
 gris, sol de pierre noire, gradins sombres) ; à la Plage, les grandes lettres de la paillote se lisent à l'envers
 depuis la plage (elles regardent la piste) ; le titre « ■ BLEU CLAIR ■ » est large et passe sous le tableau à droite.
+
+| Banc (jar final 2.9.0, Paper 26.3 build 264, serveurs `--prod` sur les ports 29301-29313, vocal 29350-29352) | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **899**, 0 échec |
+| Python (`scripts/tests`) · `check-config.py` | OK · 69 contrôles |
+| `blockparty-banc.js tout` | **202/202** : P1 52, P2 18, P3 17, P4 13, P5 28, P6 21, P7 53. Premier passage complet (jar d'avant la retouche de l'éclairage) : 201/201 ; sur le jar final, P1 et P4 ont d'abord échoué sur « plus aucun coffre en cours » : le client des captures et ses trois figurants étaient partis du serveur en étant aux mini-jeux (leurs coffres attendaient leur retour, comme prévu) ; le banc ignore maintenant les coffres déjà là au départ, P1 + P4 relancés : 65/65 |
+| `minijeux-banc.js tout` (B1-B12, serveur neuf, `jeux.essai.visible: true`) | **137/137** |
+| Mise à jour 2.8.0 → 2.9.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.8.0 du pack publié `63c229e`, `YML=minijeux.yml`) | **41/41** : « Nouvelle version de LEQG posée (2.9.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 8 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, meurtre, blockparty, essai) », survie de chacun intacte, `Tout est en ordre ✔` |
