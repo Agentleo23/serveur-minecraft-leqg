@@ -211,6 +211,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (nuit, publication) — **2.7.0 publiée** (pack `a0382e40…`) : TNT Run aux mini-jeux (3 cartes : le QG,
+  la Mine, les Nuages ; vote ; double saut ; anti-camping), contre-vérifié (10 réparations), bancs tntrun 304/304,
+  B1-B12 137/137, LG1 55/55, mise à jour 2.6.0 → 2.7.0 rejouée. Liens donnés. Suite : **Meurtre au QG (2.8.0)**,
+  branche `leqg37/meurtre`, worktree `/home/user/wt-meurtre`.
 - **04/12/2026** (nuit) — **TNT Run 2.7.0 : contre-vérification sceptique faite et vérification finale au vert** (branche
   locale `leqg36/tntrun`, /home/user/wt-jeu, rien de publié ni poussé). Réparé (`d15dac7`, `4ae2a3a`) : bloc jamais tombé
   accroupi au bord d'un trou (et client qui se dit « en l'air »), doubles sauts par-dessus le mur invisible, vol et plume
