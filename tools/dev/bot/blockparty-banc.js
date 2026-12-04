@@ -43,7 +43,11 @@ const SOL = 80;
 
 const rcon = (...c) => { try { return L.rcon(...c); } catch (e) { return String(e.stdout || e.message); } };
 const COFFRES = path.join(DIR, 'plugins/LEQG/minijeux/coffres');
-const pending = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
+const lireCoffres = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
+// les coffres déjà là au départ (un joueur parti du serveur en étant aux mini-jeux, par exemple un client de capture)
+// ne sont pas ceux du banc
+const DEJA = new Set(lireCoffres());
+const pending = () => lireCoffres().filter((f) => !DEJA.has(f));
 const dim = (n) => { const m = rcon(`data get entity ${n} Dimension`).match(/"([a-z0-9_:]+)"/); return m ? m[1] : null; };
 const mode = (n) => { const m = rcon(`data get entity ${n} playerGameType`).match(/: (\d+)$/m); return m ? Number(m[1]) : -1; };
 const pos = (n) => L.serverPos(n);

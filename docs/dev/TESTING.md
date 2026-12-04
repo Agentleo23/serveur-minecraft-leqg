@@ -2458,3 +2458,74 @@ marges de 6 000 ticks dans M8-M11 (comme M7), les objets et l'inventaire restent
 | `minijeux-banc.js tout` (B1-B12, serveur neuf, `jeux.essai.visible: true`) | **137/137** |
 | `lg1-preparation.js` (LG1, serveur neuf) | **55/55** |
 | Mise à jour 2.7.0 → 2.8.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.7.0 du pack publié, `YML=minijeux.yml`) | **41/41** : « Nouvelle version de LEQG posée (2.8.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
+
+## Le Block Party (2.9.0)
+
+Jeu `blockparty` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.blockparty`) : logique pure (`Couleur`, `Matiere`,
+`Motif` : quinze motifs dont cœur, étoile, note, sourire et logo du QG ; `Sols` : la piste de chaque manche, toujours
+au moins un carré de la couleur demandée à portée de chacun ; `Danse` : manches, délai qui raccourcit de 5 s à
+1,5 s, nombre de couleurs, terre cuite vers la fin ; `Melodies` : cinq airs aux blocs musicaux, notre composition ;
+`Bonus` ; `Podium` : qui gagne et le classement par ordre de chute), `PartieBlockParty` (musique, lumières qui
+tournent puis prennent la couleur demandée, figurants qui dansent (mannequins), couleur dans les 9 cases de la barre,
+tic-tac, barre de boss, chute des autres carrés sans physique, sol qui revient, bonus à ramasser en marchant dessus,
+feux d'artifice, affichage, bilans, stats), `EcouteurBlockParty` (double saut : le vol demandé par le double Espace
+devient un bond), trois cartes dessinées par le code (`DessinBoite`, `DessinFoire`, `DessinPlage`, outils communs
+`Fete` et `Piste`), choix et vote de la carte (`CarteBlockParty`), réglages `minijeux.yml` `jeux.blockparty`
+(`ReglagesBlockParty`).
+
+**Hors jeu** : `BlockPartyTest` (15 tests : couleurs, leurs noms et leurs blocs ; chaque motif donne un sol valide
+et varié, le logo écrit « LEQG » ; délai de 5 s à 1,5 s ; de plus en plus de couleurs ; à chaque manche, assez de
+carrés de la bonne couleur pour tout le monde ; la couleur change souvent et les motifs varient ; mêmes manches pour
+la même graine ; sans bonus ni terre cuite quand on les coupe ; les airs tiennent dans la portée d'un bloc musical ;
+verdicts (dernier debout, gagnants ensemble à la dernière manche ou tombés ensemble, entraînement, départs) ;
+classement dans l'ordre des chutes ; noms, lecture et vote des cartes ; bonus et musique lus dans les réglages ;
+départs sur la piste), `CartesBlockPartyTest` (8 tests : pour les trois cartes et plusieurs tailles de piste, aucun
+état de bloc inconnu ; piste libre au-dessus (sauf les lumières invisibles) et fosse vide dessous ; mur invisible
+autour ; départs, DJ, foule et spectateurs à leur place, hors de la piste ; décor riche et lumières nombreuses ;
+caractère propre à chaque carte ; dessin rapide ; plans en images avec `-Dblockparty.images=<dossier>`), `MondesEtReglagesTest` (`jeux.blockparty` livré = valeurs du code ; abîmé :
+bornes, temps de fin plus grand que celui du début, musique et carte inconnues), `ConfigUpdatesTest` (`minijeux.yml`
+2.8.0 jamais modifié → remplacé ; empreinte 2.8.0 dans `PublishedConfigs`). Total JUnit : **899**.
+
+**Sur un vrai serveur** : `tools/dev/bot/blockparty-banc.js <port> <rcon> <dossier> <jar> tout` (serveur `--prod`
+avec `MiniJeuxTest.jar` dans `plugins/`, `LEQG_TEST_CACHE` défini pour le redémarrage de P4). Les bots ne savent pas
+lire la couleur : `mjtest couleur <joueur> oui|non` (nouveau, plugin de test) lit le bloc de la barre d'objets et
+téléporte le joueur sur le carré le plus proche de cette couleur (`oui`) ou d'une autre (`non`) ; il répond
+`couleur aucune` tant que la musique joue.
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| P1 (4 bots, « La Boîte de nuit du QG ») | file, arène, aventure, tous sur la piste ; règles et carte annoncées ; une piste de couleurs sous les pieds ; barre « Danse ! » et rien dans la barre d'objets pendant la musique ; la musique s'arrête : le même bloc de couleur dans les 9 cases, barre « Va sur … », titre « ■ JAUNE ■ » ; deux bots sur la couleur, deux à côté : les deux mal placés tombent (spectateurs), leur carré a disparu, celui de la bonne couleur tient, aucun dégât ; la partie continue ; le sol revient ; manche 2 : un spectateur n'a pas la couleur ; le dernier debout gagne ; barre « Partie terminée » ; classement par ordre de chute ; bilans ; salon, boussole ; revanche ; arène supprimée ; stats `mj.blockparty.*` ; survie identique (relevé et copie NBT), aucun bloc du jeu en survie, aucune tombe, aucune erreur |
+| P2 (1 bot, « La Plage au coucher du soleil ») | entraînement lancé par l'admin : annoncé avec la carte, deux manches tenues puis une chute : « Entraînement terminé. », « Tu as tenu 2 manches », salon, pas de revanche, rien dans les stats, survie identique |
+| P3 (3 bots, « La Fête foraine ») | déconnexion en pleine danse : abandon annoncé, reconnexion en survie (identique), la partie continue ; `/survie` du suivant : « Fuir1 gagne (les autres sont partis) ! » ; plus de couleur au salon ; arène supprimée |
+| P4 (2 bots) | `save-all` puis `kill -9` pendant le compte à rebours de la couleur : au redémarrage, l'arène est supprimée, chacun retrouve sa survie à la connexion, coffres rendus |
+| P5 | les trois cartes : arène, carte annoncée, piste de couleurs sous les pieds, aucun état de bloc inconnu ; un joueur du salon regarde (`/qg regarder`) depuis le point des spectateurs et voit la barre de boss, puis repart au salon |
+| P6 (2 bots, réglages changés à chaud : 3 manches, délai de 3 s, bonus à chaque manche dès la 1re) | bonus annoncés ; un bonus apparaît sur la piste et se ramasse en marchant dessus ; les deux tiennent les trois manches : « Après 3 manches, … et … gagnent ensemble ! » ; deuxième partie : les deux tombent à la même manche : « Tout le monde est tombé à la manche 1 : … gagnent ensemble ! » ; aucun effet de bonus en survie |
+| P7 (15 bots, « La Plage ») | les 15 dans l'arène, chacun sur son propre point de la piste ; huit sur la couleur, sept à côté : les sept tombent, les huit restent ; arrêt par l'admin ; aucune erreur ; survie identique |
+
+Pièges du banc : `data get entity … Inventory` d'un joueur « riche » dépasse la taille d'une réponse RCON (la liste
+est coupée) : le banc lit la barre case par case (`Inventory[{Slot:Nb}].id`) ; la barre de boss et le titre arrivent
+un tick après la couleur dans la barre d'objets : le banc les attend un instant ; les stats de la partie s'écrivent
+au nettoyage (après les résultats) : le banc attend `mj.blockparty.manches`.
+
+**Vrai client 26.3** (portablemc + Xvfb `:293`, `lang:fr_fr`, distance d'affichage 10, « Non » au pack de
+ressources ; trois bots figurants, `tools/dev/bot/blockparty-figurants.js`, qui vont toujours sur la bonne couleur ;
+le client aussi, par `mjtest couleur`, puis il tombe pour regarder en spectateur). Vu sur les trois cartes : « Tu es
+dans la file de Block Party », « Départ dans 10 s » au tableau, la carte annoncée, le titre « ♫ Manche 4/25 » et
+« Danse ! Temps pour trouver la couleur : 4,4 s », la barre rose « ♫ Danse ! · la musique peut s'arrêter à tout
+moment », puis « Va sur Jaune · 4,7 s » (la barre prend la couleur et se vide), le titre « ■ JAUNE ■ » / « Va sur le
+jaune ! », **neuf blocs jaunes dans la barre d'objets**, les lumières de la salle (guirlandes, enseigne LEQG, soleil
+de lumières de la plage) qui prennent toutes la couleur demandée, les figurants qui la tiennent en main, la barre
+rouge « Le sol tombe ! » et la piste qui s'ouvre sur la fosse (seuls les carrés de la bonne couleur restent), le
+tableau (« Manche : 7/25 », « 3 joueurs en jeu », « Vitesse : 3,8 s », « Couleurs : 10 (laine) », « Motif : La
+mosaïque », « Manches tenues »), un bonus « Sursis » qui flotte sur la piste, et la fin : « LEQGTest gagne ! »,
+« Classement : 1. LEQGTest · 2. Danseur2 et Danseur3 (manche 3) · 4. Danseur1 (manche 3) », « Tu as tenu 3
+manches. », les feux d'artifice. **Retouches faites après ces captures** : la piste de la Boîte de nuit était trop
+sombre (couleurs ternes, rouge et rose difficiles à distinguer) : lumières invisibles plus basses (2 blocs au-dessus
+du sol, à hauteur de tête, sans collision) et plus serrées (tous les 3 blocs) sur les trois cartes ; la barre de boss
+restait sur « Le sol tombe ! » pendant les résultats (maintenant « Partie terminée », aussi après un arrêt par
+l'admin). Captures : `<scratchpad>/blockparty/captures/` (`0x`-`0x` la Boîte avant la retouche, `1x` la Fête foraine,
+`2x` la Plage, `3x` la Boîte après) et plans vus d'en haut dans `<scratchpad>/blockparty/plans/`.
+
+**Pour le directeur artistique** : la salle de la Boîte de nuit reste sombre hors de la piste (murs en damier noir et
+gris, sol de pierre noire, gradins sombres) ; à la Plage, les grandes lettres de la paillote se lisent à l'envers
+depuis la plage (elles regardent la piste) ; le titre « ■ BLEU CLAIR ■ » est large et passe sous le tableau à droite.

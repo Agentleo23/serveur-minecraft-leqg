@@ -211,6 +211,19 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (matin) — **2.9.0 (plugin, branche locale `leqg38/blockparty`, /home/user/wt-blockparty, rien de
+  publié ni poussé)** : le **Block Party** aux mini-jeux (jeu `blockparty`, `fr.leqg.minijeux.jeux.blockparty`) : 2 à 15
+  joueurs (seul = entraînement), piste de carrés de couleur (béton, laine, terre cuite vers la fin), quinze motifs (dont
+  cœur, étoile, note, logo du QG), musique aux blocs musicaux (cinq airs à nous ; ou les disques, ou rien), couleur en
+  titre + barre de boss + 9 blocs dans la barre d'objets, délai de 5 s à 1,5 s, tic-tac, les autres carrés disparaissent,
+  le sol revient ; bonus (super saut, vitesse, double saut, gel, sursis) ramassés en marchant dessus ; dernier debout,
+  ou gagnants ensemble à la 25e manche ; classement par ordre de chute, feux d'artifice ; stats `mj.blockparty.*` ;
+  **trois cartes dessinées par le code** au vote : la Boîte de nuit du QG, la Fête foraine, la Plage au coucher du soleil
+  (lumières qui prennent la couleur demandée, DJ et foule en mannequins) ; réglages `minijeux.yml` `jeux.blockparty`
+  (remplacé tout seul s'il n'a pas été modifié, empreinte 2.8.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer
+  de la 2.8.0 à la 2.9.0 », DISCORD (stats), TESTING. Bancs : voir TESTING.md « Le Block Party (2.9.0) ». **Reste** :
+  directeur artistique (salle de la Boîte sombre hors de la piste), sceptique, publier avec l'accord du propriétaire ;
+  puis Cache-cache déguisé.
 - **04/12/2026** (nuit, plus tard) — **2.8.0 publiée** (pack `b5f24eac…`) : Meurtre au QG (Manoir, Train de nuit, Base secrète ; meurtrier,
   détective, or → arc, pseudos cachés, morts muets), retouches du directeur artistique, sceptique (6 réparations dont `/g`
   d'un mort, aussi au Loup-Garou en rond). Bancs : JUnit 874, meurtre M1-M11, B1-B12 137/137, LG1 55/55, maj 2.7.0 → 2.8.0
