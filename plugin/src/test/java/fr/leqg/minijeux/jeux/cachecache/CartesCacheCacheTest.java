@@ -52,6 +52,11 @@ class CartesCacheCacheTest {
                 }
                 Material m = Material.matchMaterial(Maquette.id(etat));
                 assertNotNull(m, d.carte().nom() + " : bloc inconnu : " + etat);
+                // un état avec des propriétés sur un bloc qui n'en a aucune (« blackstone[type=bottom] ») : refusé par
+                // le serveur au dessin
+                assertFalse(etat.contains("[") && (m.data == org.bukkit.block.data.BlockData.class
+                        || !org.bukkit.block.data.BlockData.class.isAssignableFrom(m.data)),
+                        d.carte().nom() + " : propriétés sur un bloc qui n'en a pas : " + etat);
             }
             for (Deguisement g : d.deguisements()) {
                 Material m = Material.matchMaterial(g.bloc());

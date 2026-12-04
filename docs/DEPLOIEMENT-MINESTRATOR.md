@@ -597,6 +597,31 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.9.0 à la 2.10.0 (le Cache-cache déguisé aux mini-jeux)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.10.0) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.10.0 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.cachecache`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (4 à 15 joueurs, 40 secondes pour se cacher, 6 minutes de chasse,
+     carte au vote). Pour faire disparaître l'avertissement : copie la partie `cachecache:` de
+     `plugins/LEQG/modeles/minijeux.yml` dans le tien (sous `jeux:`, juste avant `essai:`, avec les mêmes espaces au
+     début des lignes), enregistre, puis `leqg reload`.
+
+C'est tout. Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, **Cache-cache déguisé** :
+les cacheurs se déguisent en objets du décor (tonneau, citrouille, enclume…) et, immobiles, deviennent de vrais blocs
+bien alignés ; le chercheur, qui a attendu les yeux bandés, frappe tout ce qui lui paraît louche ; un cacheur trouvé
+devient chercheur ; s'il reste un cacheur à la fin, les cacheurs gagnent. Trois cartes au vote : **le Village du QG**,
+**le Manoir hanté** et **l'Entrepôt du QG**. De 4 à 15 joueurs (seul : une visite de la carte), 5 à 7 minutes.
+Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi : `ADMIN.md` § 9.
+
 ### Passer de la 2.8.0 à la 2.9.0 (le Block Party aux mini-jeux)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).

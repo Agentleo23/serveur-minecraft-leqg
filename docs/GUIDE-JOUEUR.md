@@ -545,7 +545,52 @@ et tu es éliminé (tu regardes la suite en spectateur). Le sol revient, la musi
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu retrouves ta
   survie avec tes affaires. S'il ne reste qu'un joueur, il gagne.
 
-D'autres jeux (Cache-cache, Sky Wars…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
+### 🛢️ Le Cache-cache déguisé (4 à 15 joueurs, trois cartes)
+
+**Deviens un tonneau, une citrouille ou une enclume… et ne bouge plus !** Au début, un joueur est **chercheur** (deux
+à partir de 9 joueurs) ; les autres sont **cacheurs**. Le chercheur attend **40 secondes** dans une salle fermée, les
+yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure **6 minutes**.
+
+- **Rejoindre** : au salon, boussole → Cache-cache déguisé (ou `/qg rejoindre cachecache`). Dès que vous êtes
+  quatre, la partie démarre après le compte à rebours. Seul, l'admin peut te lancer une **visite** de la carte pour
+  essayer les déguisements.
+- **Cacheur** : tu es **invisible**, sans pseudo au-dessus de la tête, et un bloc te suit partout : ton
+  **déguisement**. Un menu s'ouvre à l'arrivée pour le choisir parmi les objets de la carte (il dit combien il y en a
+  dans le décor : plus il y en a, mieux on se fond) ; pendant les 40 secondes, **clic droit sur le bloc dans ta
+  main** (case 9) pour en changer. Ensuite, on ne change plus.
+- **Devenir un vrai bloc** : mets-toi à côté d'objets pareils et **ne bouge plus pendant 4 secondes** (la barre
+  d'expérience se remplit). Tu deviens **un vrai bloc, bien aligné** sur la grille, comme ceux du décor (« ■ Tu es
+  un vrai bloc »). Au moindre pas, tu redeviens un bloc qui bouge (« Tu bouges… »). Ta **vie** montre les coups
+  reçus.
+- **Chercheur** : tu sors avec une **épée**, en tenue rouge. **Frappe tout ce qui te paraît louche** : un objet en
+  trop, mal placé, qui bouge… Un cacheur touché redevient un bloc qui bouge et recule un peu ; **4 coups** et il est
+  **trouvé**. Un cacheur trouvé **devient chercheur** à son tour.
+- **Se défendre** : les cacheurs ont une **épée en bois** qui repousse un chercheur (sans lui faire de mal).
+- **Provoquer** : clic droit avec la **corne** (case 2) : tu fais un bruit qui te trahit… mais rapporte
+  **3 points**. Une fois toutes les 8 secondes, seulement pendant la chasse. Dans la **seconde moitié** de la chasse,
+  chaque cacheur fait aussi un petit bruit tout seul de temps en temps (la barre en haut devient violette : « Les
+  cacheurs font du bruit »).
+- **Gagner** : s'il reste **au moins un cacheur jamais trouvé** à la fin du temps, **les cacheurs gagnent** ; si tout
+  le monde est trouvé avant, **les chercheurs gagnent**. À la fin, tout le monde se montre et le récapitulatif dit le
+  **meilleur chercheur**, la **plus longue cachette**, le **meilleur déguisement** et qui a trouvé qui, puis ton
+  bilan et tes points (le temps tenu caché, les provocations, les cacheurs trouvés) ; retour au salon et une
+  **revanche** proposée (**[Rejouer au Cache-cache déguisé]**).
+- **Pas de vraie mort** : personne ne perd de vie pour de bon ; une chute te ramène où tu étais.
+- **Le tableau à droite** : ton rôle, ton déguisement, si tu es un vrai bloc, le nombre de cacheurs et de chercheurs,
+  le temps qui reste.
+- **Trois cartes**, au vote dans le menu :
+  - **Le Village du QG** : un village en fête, avec son marché plein de tonneaux, sa ferme et sa grange à foin, la
+    forge, l'auberge à étage, le moulin et la mare.
+  - **Le Manoir hanté** : un manoir à citrouilles une nuit d'Halloween : bibliothèque sur deux étages, cuisine, cave,
+    chambres, grenier, et dehors le champ de citrouilles, le cimetière et sa crypte, la serre, la chapelle et un
+    labyrinthe de haies.
+  - **L'Entrepôt du QG** : un immense entrepôt : rayonnages de caisses avec leurs échelles, mezzanine, conteneurs,
+    atelier, bureaux, salle de pause, stand de tir, et le quai de chargement avec ses camions.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu retrouves ta
+  survie avec tes affaires. Si tous les chercheurs partent, un cacheur devient chercheur à leur place (ou, s'il n'en
+  reste qu'un, il gagne) ; si tous les cacheurs partent, les chercheurs gagnent.
+
+D'autres jeux (Sky Wars, Dessine et devine…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
 fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)

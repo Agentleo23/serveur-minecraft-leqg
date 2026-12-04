@@ -869,7 +869,8 @@ créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
 affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes), le **Build Battle** (2 à 6
 joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes), le
-**Meurtre au QG** (3 à 15 joueurs, trois cartes) et le **Block Party** (2 à 15 joueurs, trois cartes), détails plus bas ;
+**Meurtre au QG** (3 à 15 joueurs, trois cartes), le **Block Party** (2 à 15 joueurs, trois cartes) et le **Cache-cache
+déguisé** (4 à 15 joueurs, trois cartes), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1112,6 +1113,37 @@ chute.
 
 **Essayer seul** : au salon, `/qg rejoindre blockparty`, puis `leqg minijeux lancer blockparty` : un
 **entraînement** (on joue jusqu'à tomber).
+
+### Le Cache-cache déguisé
+De 4 à 15 joueurs (réglable : `jeux.cachecache` dans `minijeux.yml`, au plus 16 ; `joueurs-min: 1` permet une
+visite seul), 5 à 7 minutes. Un chercheur (deux à partir de `deux-chercheurs-a-partir-de: 9` joueurs) attend
+`temps-pour-se-cacher-secondes: 40` dans une salle fermée sous la carte, aveuglé ; les cacheurs, invisibles, sans
+pseudo ni objet visible en main, se déguisent en un objet de la carte (menu ; un bloc qui les suit). Immobiles
+`secondes-pour-se-figer: 4` sur une case libre posée sur un vrai sol, ils deviennent un **vrai bloc aligné** (un
+faux bloc envoyé aux autres joueurs seulement : le monde n'est jamais modifié). La chasse dure `duree-secondes: 360` ;
+`coups-pour-trouver: 4` coups d'épée trouvent un cacheur (figé ou non), qui devient chercheur
+(`trouve-devient-chercheur: true` ; `false` : il regarde la fin). Les cacheurs ont une épée en bois qui repousse
+(`epee-en-bois: true`) et une corne pour **provoquer** (+3 points, toutes les 8 s) ; dans la seconde moitié, chacun
+fait un bruit tout seul toutes les `bruit-toutes-les-secondes: 20` (0 : jamais).
+- **La fin** : un cacheur jamais trouvé au bout du temps → les cacheurs gagnent ; tout le monde trouvé → les
+  chercheurs gagnent. Si tous les chercheurs partent, un cacheur pris au hasard devient chercheur (s'il ne reste
+  qu'un cacheur, il gagne) ; si tous les cacheurs partent, les chercheurs gagnent. Récapitulatif (meilleur
+  chercheur, plus longue cachette, meilleur déguisement, qui a trouvé qui), bilans, revanche. Personne ne meurt :
+  une chute ramène le joueur à sa dernière place.
+- **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
+  imposées (`carte: village|manoir|entrepot`, ou `leqg minijeux lancer cachecache <graine> <carte>`) : **le Village
+  du QG** (13 déguisements), **le Manoir hanté** (11) et **l'Entrepôt du QG** (12), chacun avec beaucoup d'exemplaires
+  dans le décor.
+- **Rien ne reste** : le bloc qui suit un cacheur n'est jamais enregistré (il disparaît avec un plantage), les faux
+  blocs n'existent que chez les joueurs, l'invisibilité, l'aveuglement et le vol permis sont retirés à la fin et le
+  coffre de survie remet tout au retour (même après un `kill -9`).
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour une visite) : `mj.cachecache.role.cacheur`,
+  `role.chercheur` (rôle du début), `victoires.cacheur`, `victoires.chercheur`, `trouves` (cacheurs trouvés),
+  `survecu` (jamais trouvé) et `provocations`.
+
+**Essayer seul** : au salon, `/qg rejoindre cachecache`, puis `leqg minijeux lancer cachecache` : une **visite** de
+la carte (déguisements par clic droit sur le bloc en main, jusqu'à la fin du temps, ou `leqg minijeux arreter
+tout`).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

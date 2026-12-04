@@ -458,7 +458,8 @@ public final class PartieCacheCache extends Jeu {
             if (ch == Camouflage.Changement.SOLIDE) {
                 devenirSolide(p, c);
             } else if (ch == Camouflage.Changement.MOBILE) {
-                redevenirMobile(p, c);
+                // le camouflage n'est déjà plus solide : le faux bloc est retiré ici
+                redevenirMobile(p, c, true);
                 partie.cadre().msg().actionBar(p, 1500, "<yellow>Tu bouges : tu n'es plus un vrai bloc.");
             }
             if (c.camouflage.solide()) {
@@ -539,8 +540,13 @@ public final class PartieCacheCache extends Jeu {
 
     /** Un cacheur figé redevient un bloc qui le suit (il a bougé, il est touché, il change de déguisement…). */
     private void redevenirMobile(@Nullable Player p, Cache c) {
-        boolean etait = c.camouflage.solide();
-        if (etait) {
+        redevenirMobile(p, c, false);
+    }
+
+    /** {@code dejaCasse} : le camouflage vient de se défaire tout seul (il a bougé) : il était bien un vrai bloc. */
+    private void redevenirMobile(@Nullable Player p, Cache c, boolean dejaCasse) {
+        boolean etait = dejaCasse || c.camouflage.solide();
+        if (c.camouflage.solide()) {
             c.camouflage.casser(System.currentTimeMillis());
         }
         retirerFauxBloc(c, etait);
@@ -1336,7 +1342,9 @@ public final class PartieCacheCache extends Jeu {
                 String role = t.chercheurDuDebut(id) ? "chercheur" : "cacheur";
                 fr.leqg.core.stats.Compteurs.ajouter(id, base + "role." + role, 1);
                 if (t.gagne(id)) {
-                    fr.leqg.core.stats.Compteurs.ajouter(id, base + "victoires." + role, 1);
+                    // la victoire compte dans le camp où il a fini (un cacheur trouvé gagne avec les chercheurs)
+                    fr.leqg.core.stats.Compteurs.ajouter(id, base + "victoires." + (t.chercheur(id) ? "chercheur"
+                            : "cacheur"), 1);
                 }
                 if (t.trouves(id) > 0) {
                     fr.leqg.core.stats.Compteurs.ajouter(id, base + "trouves", t.trouves(id));
@@ -1357,6 +1365,20 @@ public final class PartieCacheCache extends Jeu {
     public void nettoyer() {
         for (UUID id : new ArrayList<>(caches.keySet())) {
             retirerDeguisement(id, false);
+        }
+        Traque tr = traque;
+        if (compte && tr != null && !tr.solo()) {
+            List<UUID> joueurs = new ArrayList<>();
+            for (Player p : partie.joueursDansLArene()) {
+                Participant part = partie.participant(p.getUniqueId());
+                if (part != null && part.statut() != Participant.Statut.PARTI) {
+                    joueurs.add(p.getUniqueId());
+                }
+            }
+            if (!joueurs.isEmpty() && partie.cadre().plugin().isEnabled()) {
+                Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> proposerRevanche(joueurs),
+                        REVANCHE_TICKS);
+            }
         }
         for (UUID id : new ArrayList<>(barreVue)) {
             Player pl = Bukkit.getPlayer(id);
@@ -1383,6 +1405,26 @@ public final class PartieCacheCache extends Jeu {
                     pl.setAllowFlight(false);
                 }
             }
+        }
+    }
+
+    static final long REVANCHE_TICKS = 40;
+
+    /** Au salon, une revanche proposée à ceux qui ont joué jusqu'au bout (un clic pour rejoindre la file). */
+    private void proposerRevanche(List<UUID> joueurs) {
+        Location salon = partie.cadre().salon();
+        if (salon == null || salon.getWorld() == null) {
+            return;
+        }
+        for (UUID id : joueurs) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline() || !Espaces.isMiniJeux(p)
+                    || !p.getWorld().getUID().equals(salon.getWorld().getUID())) {
+                continue;
+            }
+            partie.cadre().msg().send(p, "<gray>Une revanche ? <click:run_command:'/qg rejoindre " + CacheCache.ID
+                    + "'><hover:show_text:'<gray>Rejoindre la file du Cache-cache'><green>[Rejouer au Cache-cache "
+                    + "déguisé]</green></hover></click>");
         }
     }
 

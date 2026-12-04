@@ -91,6 +91,16 @@ final class Atelier {
      * Un toit à deux pans (pignons) au-dessus de {@code x1..x2 × z1..z2}, posé sur {@code y} (le haut des murs) ; le
      * faîtage suit l'axe x si {@code selonX}. Débord d'un bloc ; les pignons sont fermés en {@code pignon}.
      */
+    /** La dalle d'un bloc plein (planches, briques, tuiles, ou « bloc_slab »), ou null s'il n'en a pas. */
+    static @org.jetbrains.annotations.Nullable String dalleDe(String plein) {
+        String id = plein.contains(":") ? plein.substring(plein.indexOf(':') + 1) : plein;
+        String d = id.endsWith("_planks") ? id.replace("_planks", "_slab") : id.endsWith("bricks")
+                ? id.substring(0, id.length() - 1) + "_slab" : id.endsWith("tiles") ? id.substring(0, id.length() - 1)
+                + "_slab" : id + "_slab";
+        org.bukkit.Material m = org.bukkit.Material.matchMaterial(d);
+        return m != null && m.name().endsWith("_SLAB") ? d : null;
+    }
+
     void toit(int x1, int z1, int x2, int z2, int y, String marche, String plein, String pignon, boolean selonX) {
         int a1 = selonX ? z1 : x1;
         int a2 = selonX ? z2 : x2;
@@ -106,8 +116,8 @@ final class Atelier {
             }
             for (int l = l1 - 1; l <= l2 + 1; l++) {
                 if (bas == haut) {
-                    poserT(selonX, l, yy, bas, Etats.dalle(plein.replace("_planks", "_slab").replace("bricks",
-                            "brick_slab").replace("tiles", "tile_slab"), "bottom"));
+                    String dalle = dalleDe(plein);
+                    poserT(selonX, l, yy, bas, dalle == null ? plein : Etats.dalle(dalle, "bottom"));
                     continue;
                 }
                 poserT(selonX, l, yy, bas, Etats.escalier(marche, selonX ? "south" : "east", false));

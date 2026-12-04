@@ -338,6 +338,52 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     p.teleport(new org.bukkit.Location(p.getWorld(), best.getX() + 0.5, y + 1, best.getZ() + 0.5, l.getYaw(), l.getPitch()));
                     s.sendMessage("couleur " + m.name().toLowerCase(Locale.ROOT) + " " + best.getX() + "," + best.getZ());
                 }
+                case "cachette" -> {
+                    // mjtest cachette <joueur> (captures du Cache-cache) : le bloc du déguisement (case 9 de la barre)
+                    // le plus proche dans le décor, avec une case libre à côté (vide, tête libre, vrai sol) : le
+                    // joueur y est posé, comme un cacheur qui se fond parmi les objets pareils
+                    var it = p.getInventory().getItem(8);
+                    if (it == null || it.isEmpty()) {
+                        s.sendMessage("cachette aucun déguisement");
+                        return;
+                    }
+                    Material m = it.getType();
+                    var l = p.getLocation();
+                    Block best = null;
+                    double bd = Double.MAX_VALUE;
+                    for (int dx = -40; dx <= 40; dx++) {
+                        for (int dz = -40; dz <= 40; dz++) {
+                            for (int dy = -8; dy <= 8; dy++) {
+                                Block b = p.getWorld().getBlockAt(l.getBlockX() + dx, l.getBlockY() + dy, l.getBlockZ() + dz);
+                                if (b.getType() != m) {
+                                    continue;
+                                }
+                                for (var f : new org.bukkit.block.BlockFace[]{org.bukkit.block.BlockFace.NORTH,
+                                        org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST,
+                                        org.bukkit.block.BlockFace.WEST}) {
+                                    Block c = b.getRelative(f);
+                                    if (c.isEmpty() && c.getRelative(0, 1, 0).isEmpty()
+                                            && c.getRelative(0, -1, 0).getType().isSolid()
+                                            && !c.getRelative(0, -1, 0).isPassable()) {
+                                        double d = dx * dx + dz * dz + dy * dy * 4;
+                                        if (d > 9 && d < bd) {
+                                            bd = d;
+                                            best = c;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (best == null) {
+                        s.sendMessage("cachette " + m.name().toLowerCase(Locale.ROOT) + " introuvable");
+                        return;
+                    }
+                    p.teleport(new org.bukkit.Location(p.getWorld(), best.getX() + 0.5, best.getY(), best.getZ() + 0.5,
+                            l.getYaw(), l.getPitch()));
+                    s.sendMessage("cachette " + m.name().toLowerCase(Locale.ROOT) + " " + best.getX() + "," + best.getY()
+                            + "," + best.getZ());
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {

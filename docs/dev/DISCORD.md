@@ -1155,7 +1155,10 @@ au QG) aussi, avec `mj.meurtre.role.<meurtrier|detective|innocent>`, `mj.meurtre
 `mj.meurtre.meurtres` (victimes du meurtrier), `mj.meurtre.heros` (a abattu le meurtrier) et `mj.meurtre.or` (lingots
 ramassés), comptés eux aussi **à la fin** seulement, depuis la 2.9.0 `blockparty` (le Block Party) aussi, avec
 `mj.blockparty.manches` (manches tenues), `mj.blockparty.meilleure-manche` (plus grande) et `mj.blockparty.bonus`
-(bonus ramassés), comptés **à la fin** d'une vraie partie (jamais pour un entraînement),
+(bonus ramassés), comptés **à la fin** d'une vraie partie (jamais pour un entraînement), depuis la 2.10.0 `cachecache`
+(le Cache-cache déguisé) avec `mj.cachecache.role.<cacheur|chercheur>` (rôle du début), `mj.cachecache.victoires.<rôle>`,
+`mj.cachecache.trouves` (cacheurs trouvés), `mj.cachecache.survecu` (jamais trouvé) et `mj.cachecache.provocations`,
+comptés **à la fin** d'une vraie partie (jamais pour une visite seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
 `lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
 partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1. Depuis la 2.5.3, pour les trophées du
