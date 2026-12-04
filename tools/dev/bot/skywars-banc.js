@@ -222,7 +222,7 @@ function propreAuSalon (n, label) {
 /** Les objets d'un jeu de Sky Wars (dans l'inventaire ou portés) : rien de tout ça au salon. */
 const JEU = /iron_sword|stone_sword|wooden_sword|diamond_sword|_planks|cobblestone|stone_bricks|andesite|_helmet|_chestplate|_leggings|_boots|ender_pearl|snowball/;
 const autour = (n, r = 2) => rcon(`mjtest autour ${n} ${r}`);
-const verres = (n) => { const m = (autour(n, 2).split('\n').find((l) => l.startsWith('autour')) || '').match(/([a-z_]+_stained_glass)=(\d+)/g) || []; return m.reduce((a, x) => a + Number(x.split('=')[1]), 0); };
+const verres = (n) => { const m = (autour(n, 2).split('\n').find((l) => l.startsWith('autour')) || '').match(/\b((?:[a-z_]+_stained_)?glass)=(\d+)/g) || []; return m.reduce((a, x) => a + Number(x.split('=')[1]), 0); };
 /** Les coffres près d'un joueur : [{x, y, z, objets: ['type*n', …]}]. */
 function coffresPres (n, r = 10) {
   const ligne = rcon(`mjtest coffres ${n} ${r}`).split('\n').find((l) => l.startsWith('coffres')) || '';
@@ -317,6 +317,7 @@ S.W1 = async () => {
     check(said(a, /Au programme : les coffres se remplissent à 0:40 et la bordure rétrécit vers le centre à 1:10\./, r0.Sw1), 'W1 annonce : le programme', a.inbox.slice(r0.Sw1).join(' | '));
     await sleep(1500);
     check(names.every((n) => verres(n) === 0), 'W1 départ : les cages sont ouvertes', names.map(verres).join(' '));
+    check(tailleBordure(arena) >= 999, 'W1 au départ, la bordure est loin (invisible)', String(tailleBordure(arena)));
     check(Object.values(a.barres).length >= 1 && titresBarres(a).some((t) => /Remplissage des coffres dans/.test(t)), 'W1 barre de boss : « Remplissage des coffres dans … »', titresBarres(a).join(' | '));
     // un bot ouvre un coffre de son île (posé devant lui)
     // (un coffre de l'île dont le devant est libre : certains sont adossés à un décor)
@@ -335,6 +336,7 @@ S.W1 = async () => {
         await a.lookAt(new Vec3(ca.x + 0.5, ca.y + 0.5, ca.z + 0.5), true);
         const w = blk ? await Promise.race([a.openContainer(blk), sleep(4000).then(() => null)]) : null;
         check(w, 'W1 Sw1 ouvre un coffre de son île', `${ca.x},${ca.y},${ca.z} ${blk && blk.name}`);
+        if (w) check(/Coffre de l'île /.test(JSON.stringify(w.title)), 'W1 le coffre porte un nom (« Coffre de l\'île … »)', JSON.stringify(w.title));
         if (w) { await sleep(400); w.close(); }
       } catch (e) { check(false, 'W1 Sw1 ouvre un coffre de son île', e.message); }
     }
@@ -363,6 +365,15 @@ S.W1 = async () => {
       try { await a.placeBlock(socle, new Vec3(0, 1, 0)); } catch (e) { /* refusé */ }
       await sleep(600);
       check(!est(arena, s.x, s.y + 1, s.z, 'minecraft:tnt'), 'W1 la TNT ne se pose pas');
+      // une plante de la carte se fauche, sans message ni butin
+      rcon(`execute in ${arena} run setblock ${s.x} ${s.y + 1} ${s.z} minecraft:short_grass`);
+      await sleep(400);
+      const nb0 = a.actionBars.length; const inv0 = a.inventory.items().length;
+      try { await a.dig(a.blockAt(s.offset(0, 1, 0)), true); } catch (e) { /* vérifié par RCON */ }
+      await sleep(900);
+      check(est(arena, s.x, s.y + 1, s.z, 'minecraft:air'), 'W1 une plante de la carte se casse');
+      check(!a.actionBars.slice(nb0).some((t) => /Tu ne peux casser/.test(t)), 'W1 plante : pas de message', a.actionBars.slice(nb0).join(' | '));
+      check(a.inventory.items().length === inv0 && !/short_grass|wheat_seeds/.test(rcon(`execute in ${arena} run kill @e[type=item,x=${s.x},y=${s.y},z=${s.z},distance=..3]`) + a.inventory.items().map((i) => i.name).join(' ')), 'W1 plante : aucun butin', a.inventory.items().map((i) => i.name).join(' '));
     }
     // le remplissage : un coffre vidé se remplit
     const cd = coffresPres('Sw4', 10)[0];
@@ -407,8 +418,10 @@ S.W1 = async () => {
     check(await saidSoon(a, /Sw4 est mort\. 1 joueur en vie\./, tw, 5000), 'W1 « Sw4 est mort. »', a.inbox.slice(tw).join(' | '));
     check(await saidSoon(a, /Sw1 gagne !/, tw, 5000), 'W1 « Sw1 gagne ! »', a.inbox.slice(tw).join(' | '));
     check(said(a, /Tu as éliminé 1 joueur et ouvert 1 coffre\./, tw), 'W1 bilan de Sw1 : 1 joueur éliminé, 1 coffre', a.inbox.slice(tw).join(' | '));
-    check(said(b, /Tu as éliminé 0 joueur et ouvert 0 coffre\./, 0), 'W1 bilan de Sw2', b.inbox.slice(-8).join(' | '));
+    check(said(b, /Tu n'as éliminé personne et tu n'as ouvert aucun coffre\./, 0), 'W1 bilan de Sw2', b.inbox.slice(-8).join(' | '));
+    check(titresBarres(a).some((t) => /Victoire de Sw1 !/.test(t)), 'W1 barre de boss dorée « Victoire de Sw1 ! »', titresBarres(a).join(' | '));
     await sleep(500);
+    check(a.titres.slice(tt).some((t) => /Dernier debout sur l'Archipel du QG/.test(t)), 'W1 sous-titre « Dernier debout sur l\'Archipel du QG »', a.titres.slice(tt).join(' | '));
     check(a.titres.slice(tt).some((t) => /Sw1 gagne/.test(t) || /Victoire/.test(t)), 'W1 titre de fin', a.titres.slice(tt).join(' | '));
     await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
     for (const n of names) propreAuSalon(n, 'W1');
@@ -515,7 +528,7 @@ S.W3 = async () => {
     const vide = (n) => { const q = pos(n); rcon(`execute in ${arena} run tp ${n} ${q.x} -10 ${q.z}`); };
     const t0 = a.inbox.length;
     vide(E1.j[1]);
-    check(await saidSoon(a, new RegExp(`${E1.j[1]} est tombé dans le vide\\.`), t0, 5000), `W3 ${E1.j[1]} tombe (son équipe continue)`, a.inbox.slice(t0).join(' | '));
+    check(await saidSoon(a, new RegExp(`${E1.j[1]} est tombé dans le vide\\. 2 équipes en vie\\.`), t0, 5000), `W3 ${E1.j[1]} tombe (son équipe continue) : « 2 équipes en vie. »`, a.inbox.slice(t0).join(' | '));
     check(!said(a, /est éliminée/, t0), 'W3 une équipe à moitié debout n\'est pas éliminée');
     vide(E2.j[0]);
     await sleep(1200);

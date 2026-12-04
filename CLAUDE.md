@@ -211,6 +211,19 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (encore plus tard) — **Retouches du directeur artistique du Sky Wars 2.11.0** (même branche
+  `leqg40/skywars`, rien de publié ni poussé). Jeu : menu de la boussole à 45 cases (21 jeux, il n'y avait plus de
+  place : 3 jeux étaient cachés) ; bordure invisible (1 000) jusqu'à son rétrécissement ; plantes fauchées sans message
+  ni butin ; coffres lisibles (arc toujours avec flèches, pas de doublons, piles fusionnées, 32 objets à lancer au plus
+  par île, centre : 4 coffres + 1 en hauteur, 1 à 2 pommes d'or, noyau 55 % maille / 45 % fer, 2 bonus par deux) ;
+  coffres nommés ; étincelles vertes au remplissage ; cages en verre clair (couleur au plancher, toit, montants), éclats
+  à l'ouverture ; îles peintes à la couleur du joueur ; fin en valeur (barre dorée, feux d'artifice, « Dernier debout
+  sur … ») ; bilan en français naturel ; « N équipes en vie » par deux. Cartes : Archipel (flancs, QG éclairé,
+  bannières, drapeau), Volcans (heure 12 050 au lieu de 11 000-11 500 demandé : au vrai client, 11 300 et 11 850 sont
+  encore un plein jour ; cône plus haut, colonnes, feux de signal, arbres de basalte, plus de magma sur les dessus),
+  Glaces (crépuscule, neige au lieu de glace glissante, lanternes d'âme, château à statues et trône). Bancs : JUnit 973,
+  `skywars-banc.js tout` 337/337. **Reste** : sceptique (deux `kill` dans le même tick → « Personne ne gagne », vu par
+  le directeur artistique, pas réparé).
 - **05/12/2026** (plus tard) — **2.11.0 (plugin, branche locale `leqg40/skywars`, /home/user/wt-skywars, rien de publié
   ni poussé)** : le **Sky Wars** aux mini-jeux (jeu `skywars`, `fr.leqg.minijeux.jeux.skywars`) : 2 à 12 joueurs chacun
   pour soi (seul = entraînement, on revient sur son île), ou par deux (`joueurs-par-equipe: 2`) ; cages de verre à la

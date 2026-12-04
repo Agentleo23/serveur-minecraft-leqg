@@ -30,16 +30,33 @@ import java.util.function.Consumer;
  */
 final class MenuJeux implements InventoryHolder {
 
+    /** Cinq rangées : le vote de la carte en haut, trois rangées de jeux, les boutons en bas. */
+    static final int TAILLE = 45;
+    /** Jeux au plus dans le menu (trois rangées de sept). */
+    static final int CAPACITE = 21;
+    static final int CASE_FERMER = 36;
+    static final int CASE_REGARDER = 40;
+    static final int CASE_SURVIE = 44;
+    static final int CASE_AUCUN = 22;
+
     private final Inventory inventory;
     private final Map<Integer, Consumer<Player>> actions = new HashMap<>();
 
     MenuJeux() {
-        this.inventory = Bukkit.createInventory(this, 27, Msg.mm("<dark_purple>Mini-jeux LEQG"));
+        this.inventory = Bukkit.createInventory(this, TAILLE, Msg.mm("<dark_purple>Mini-jeux LEQG"));
     }
 
     @Override
     public @NotNull Inventory getInventory() {
         return inventory;
+    }
+
+    /** La case du i-ème jeu (cases 10 à 16, puis 19 à 25, puis 28 à 34), ou -1 s'il n'y a plus de place. */
+    static int caseDuJeu(int i) {
+        if (i < 0 || i >= CAPACITE) {
+            return -1;
+        }
+        return 10 + (i / 7) * 9 + i % 7;
     }
 
     void clic(Player p, int slot) {
@@ -66,13 +83,15 @@ final class MenuJeux implements InventoryHolder {
             }
         }
         if (types.isEmpty()) {
-            inventory.setItem(13, bouton(Material.CLOCK, "<yellow>Aucun jeu ouvert pour le moment", List.of(
+            inventory.setItem(CASE_AUCUN, bouton(Material.CLOCK, "<yellow>Aucun jeu ouvert pour le moment", List.of(
                     "<gray>L'admin a mis les jeux de côté.", "",
                     "<gray>En attendant, le salon est à toi !")));
         }
-        int slot = 10;
+        int rang = 0;
         for (TypeDeJeu t : types) {
-            if (slot > 16) {
+            int slot = caseDuJeu(rang++);
+            if (slot < 0) {
+                m.plugin().getLogger().warning("Menu des mini-jeux : plus de place pour " + t.id());
                 break;
             }
             FileAttente f = m.file(t.id());
@@ -114,7 +133,6 @@ final class MenuJeux implements InventoryHolder {
                 m.basculerFile(p, t);
                 dessiner(m, p);
             });
-            slot++;
         }
         voteDeCarte(m, viewer, types);
         List<Partie> watchable = m.parties().stream().filter(p -> p.type().regles().spectateurs()).toList();
@@ -125,21 +143,21 @@ final class MenuJeux implements InventoryHolder {
             }
             lore.add("");
             lore.add("<green>Clic : regarder en spectateur");
-            inventory.setItem(22, bouton(Material.ENDER_EYE, "<aqua>Regarder une partie", lore));
+            inventory.setItem(CASE_REGARDER, bouton(Material.ENDER_EYE, "<aqua>Regarder une partie", lore));
             Partie first = watchable.getFirst();
-            actions.put(22, p -> {
+            actions.put(CASE_REGARDER, p -> {
                 p.closeInventory();
                 m.regarder(p, first);
             });
         }
-        inventory.setItem(26, bouton(Material.RED_BED, "<green>Retour en survie", List.of(
+        inventory.setItem(CASE_SURVIE, bouton(Material.RED_BED, "<green>Retour en survie", List.of(
                 "<gray>Tu retrouves toutes tes affaires", "<gray>de survie, là où tu étais.")));
-        actions.put(26, p -> {
+        actions.put(CASE_SURVIE, p -> {
             p.closeInventory();
             m.retourEnSurvie(p);
         });
-        inventory.setItem(18, bouton(Material.BARRIER, "<gray>Fermer", List.of()));
-        actions.put(18, Player::closeInventory);
+        inventory.setItem(CASE_FERMER, bouton(Material.BARRIER, "<gray>Fermer", List.of()));
+        actions.put(CASE_FERMER, Player::closeInventory);
     }
 
     /**

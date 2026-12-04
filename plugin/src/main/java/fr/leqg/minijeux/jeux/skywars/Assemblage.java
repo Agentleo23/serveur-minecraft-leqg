@@ -20,6 +20,7 @@ final class Assemblage {
     final Bruit b;
     final List<PlanSkyWars.IleDepart> iles = new ArrayList<>();
     final List<PlanSkyWars.Coffre> coffres = new ArrayList<>();
+    final List<PlanSkyWars.Peinture> peintures = new ArrayList<>();
 
     Assemblage(long graine) {
         this.b = new Bruit(graine);
@@ -67,6 +68,41 @@ final class Assemblage {
         PlanSkyWars.IleDepart ile = new PlanSkyWars.IleDepart(numero, r.ox() + 0.5, r.oz() + 0.5, cages);
         iles.add(ile);
         return ile;
+    }
+
+    /**
+     * Un bloc de l'île de départ n° {@code ile} repeint à la couleur du groupe qui l'occupe : dessiné ici avec la
+     * couleur {@code defaut} (pour une île vide), noté pour la partie.
+     *
+     * @param modele l'état, avec {@code {c}} pour la couleur et les repères du {@link Rep} ({@code {avant}}…)
+     */
+    void peindre(Rep r, int ile, int u, int y, int v, String modele, String defaut) {
+        String e = r.etat(modele);
+        r.poser(u, y, v, e.replace("{c}", defaut));
+        int[] w = r.monde(u, y, v);
+        peintures.add(new PlanSkyWars.Peinture(ile, w[0], w[1], w[2], e));
+    }
+
+    /**
+     * Rien de plus haut qu'un demi-bloc (herbes, fleurs, champignons, racines) autour des deux cages, à 3 blocs près, ni
+     * dans le couloir qui part vers le centre : la vue reste dégagée au départ.
+     */
+    void degager(Rep r) {
+        for (int u = -4; u <= 7; u++) {
+            for (int v = -4; v <= 16; v++) {
+                boolean couloir = v > 4 && (u < -2 || u > 5);
+                if (couloir) {
+                    continue;
+                }
+                for (int y = 1; y <= 3; y++) {
+                    String id = r.lire(u, y, v);
+                    // la neige en couches reste (pas plus haute qu'un demi-bloc) : seules les plantes partent
+                    if (id != null && Socle.plante(id) && !id.endsWith(":snow") && !id.equals("snow")) {
+                        r.poser(u, y, v, null);
+                    }
+                }
+            }
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -152,6 +188,6 @@ final class Assemblage {
         m.relier();
         double ry = rayonDeparts + 12;
         PlanArene.Point spect = new PlanArene.Point(0.5, sol + 34, ry + 0.5, 180f, 38f);
-        return new PlanSkyWars(carte, m, iles, coffres, spect, sol, heure, centre);
+        return new PlanSkyWars(carte, m, iles, coffres, spect, sol, heure, centre, peintures);
     }
 }

@@ -27,12 +27,24 @@ final class DessinArchipel {
             if (d < 1.2 && h < 0.15) {
                 return "moss_block";
             }
-            return h < 0.04 ? "coarse_dirt" : "grass_block[snowy=false]";
+            return "grass_block[snowy=false]";
         }
 
+        /**
+         * Sous l'herbe, une terre d'épaisseur variable (1 à 3 blocs, d'après un bruit lisse) qui se mêle à la roche :
+         * pas une bande bien droite comme un gâteau à étages ; près du bord, de la mousse et de la pierre moussue.
+         */
         @Override
         public String sousDessus(Bruit b, int x, int y, int z, int k) {
-            return b.hasard(x, y, z) < 0.12 ? "rooted_dirt" : "dirt";
+            double h = b.hasard(x, y, z);
+            double epaisseur = 1 + b.lisse(x * 1.3 + 11, z * 1.3 - 7, 4.0) * 2.6; // 1 à 3,6 blocs
+            if (k > epaisseur) {
+                return h < 0.3 ? "mossy_cobblestone" : h < 0.45 ? "andesite" : "stone";
+            }
+            if (k >= 2 && h < 0.25) {
+                return h < 0.12 ? "coarse_dirt" : "moss_block";
+            }
+            return h < 0.15 ? "rooted_dirt" : "dirt";
         }
 
         @Override
@@ -41,11 +53,15 @@ final class DessinArchipel {
             if (d < 1.5 && k < 7 && b.lisse(x + y, z - y, 4.0) > 0.62) {
                 return "moss_block";
             }
+            if (k == 3 && b.lisse(x * 1.3 + 11, z * 1.3 - 7, 4.0) > 0.75 && r < 0.6) {
+                return r < 0.3 ? "dirt" : "rooted_dirt"; // la terre qui descend un peu plus par endroits
+            }
             if (k >= prof - 1 && r < 0.4) {
                 return "tuff";
             }
-            if (b.lisse(x * 0.7 + y, z * 0.7 - y, 6.0) > 0.74) {
-                return "calcite";
+            // de petites taches claires, mêlées d'andésite et de tuf (plus de grandes plaques blanches)
+            if (b.lisse(x * 1.6 + y, z * 1.6 - y, 3.0) > 0.8) {
+                return r < 0.35 ? "calcite" : r < 0.7 ? "andesite" : "tuff";
             }
             if (r < 0.18) {
                 return "andesite";
@@ -115,11 +131,11 @@ final class DessinArchipel {
         Socle.ile(m, a.b, PRAIRIE, c[0] + 0.5, c[2] + 0.5, 8.6, 1.4, SOL, 5.0, 2.2, 18, 1.6);
         a.depart(n, r);
         maisonnette(a, r, n);
-        // le chêne, sur le côté gauche
+        // le chêne, sur le côté gauche, à l'écart des cages
         boolean cerisier = n % 3 == 1;
-        r.fonder(-5, -1, -5, -1, 1, 0, "dirt", 3);
-        r.poser(-5, 0, -1, "grass_block[snowy=false]");
-        int[] t = r.monde(-5, 0, -1);
+        r.fonder(-6, -2, -6, -2, 1, 0, "dirt", 3);
+        r.poser(-6, 0, -2, "grass_block[snowy=false]");
+        int[] t = r.monde(-6, 0, -2);
         if (cerisier) {
             a.chene(t[0], t[1], t[2], 4, "cherry", "cherry_leaves");
         } else {
@@ -133,13 +149,17 @@ final class DessinArchipel {
         r.remplir(5, 1, 0, 6, 3, 0, null);
         r.poser(5, 0, 0, "grass_block[snowy=false]");
         a.coffre(r, 6, 1, 0, 3, Butin.Sorte.ILE, n);
-        r.poser(6, 0, -2, "grass_block[snowy=false]");
-        r.poser(6, 1, -2, Etats.axe("hay_block", 'y'));
-        r.poser(6, 0, 2, "grass_block[snowy=false]");
-        int[] l = r.monde(6, 0, 2);
+        r.fonder(7, -3, 7, -3, 1, 0, "dirt", 3);
+        r.poser(7, 0, -3, "grass_block[snowy=false]");
+        r.poser(7, 1, -3, Etats.axe("hay_block", 'y'));
+        r.fonder(7, 1, 7, 1, 1, 0, "dirt", 3);
+        r.poser(7, 0, 1, "grass_block[snowy=false]");
+        int[] l = r.monde(7, 0, 1);
         a.lampadaire(l[0], l[1], l[2], 2, "birch");
         // des fleurs partout où c'est libre (pas sur le plateau des cages)
         a.fleurir(cx - 13, cz - 13, cx + 13, cz + 13, SOL, SOL + 4, 0.09, 0.22);
+        // rien de haut autour des cages ni dans le couloir vers le centre
+        a.degager(r);
         // le dessous des cages reste dégagé
         for (int u = -1; u <= 4; u++) {
             for (int v = -1; v <= 1; v++) {
@@ -193,25 +213,32 @@ final class DessinArchipel {
                     r.poser(0, y, v, Etats.dalle("purpur_slab", "bottom"));
                 }
             }
-            // pignons en planches
+            // pignons en planches ; la rangée du bas à la couleur de l'île (on parle de « l'île des Rouges »)
             for (int w = -u + 1; w <= u - 1; w++) {
-                if (k < 3) {
+                if (k == 0) {
+                    a.peindre(r, n, w, y, v1, "{c}_wool", "light_blue");
+                    a.peindre(r, n, w, y, v2, "{c}_wool", "light_blue");
+                } else if (k < 3) {
                     r.poser(w, y, v1, "birch_planks");
                     r.poser(w, y, v2, "birch_planks");
                 }
             }
         }
         // une lucarne ronde bleu ciel au pignon avant, une bannière lilas
-        r.poser(0, 5, v2, "light_blue_stained_glass");
-        r.poser(-1, 2, v2 + 1, Etats.banniereMurale("light_blue", "{avant}"));
-        r.poser(1, 2, v2 + 1, Etats.banniereMurale("magenta", "{avant}"));
+        a.peindre(r, n, 0, 5, v2, "{c}_stained_glass", "light_blue");
+        a.peindre(r, n, -1, 2, v2 + 1, Etats.banniereMurale("{c}", "{avant}"), "light_blue");
+        a.peindre(r, n, 1, 2, v2 + 1, Etats.banniereMurale("{c}", "{avant}"), "magenta");
         // dedans : lanterne, coffre au fond, établi décoratif, tapis
         r.poser(0, 3, -6, Etats.lanterne("lantern", true));
         a.coffre(r, 0, 1, v1 + 1, 0, Butin.Sorte.ILE, n);
         r.poser(-1, 1, v1 + 1, Etats.tourne("barrel", "up"));
         r.poser(1, 1, v1 + 1, "flower_pot");
         r.poser(1, 2, v1 + 1, null);
-        r.remplir(-1, 1, -6, 1, 1, v2 - 1, "light_blue_carpet");
+        for (int u = -1; u <= 1; u++) {
+            for (int v = -6; v <= v2 - 1; v++) {
+                a.peindre(r, n, u, 1, v, "{c}_carpet", "light_blue");
+            }
+        }
         // un chemin de gravier jusqu'au milieu de l'île
         for (int v = v2 + 1; v <= -1; v++) {
             r.poser(0, 0, v, "dirt_path");
@@ -226,13 +253,16 @@ final class DessinArchipel {
     static void ruine(Assemblage a, int cx, int cz, int sol) {
         Maquette m = a.m;
         Bruit b = a.b;
-        Socle.ile(m, b, PRAIRIE, cx + 0.5, cz + 0.5, 6.4, 1.3, sol, 3.0, 1.6, 14, 1.6);
+        Socle.ile(m, b, PRAIRIE, cx + 0.5, cz + 0.5, 6.4, 1.3, sol, 3.4, 2.6, 14, 1.6);
         Rep r = a.repere(cx, sol, cz);
-        // un cercle de piliers brisés autour d'un dallage
+        // un cercle de piliers brisés autour d'un vieux dallage que l'herbe et la mousse reprennent
         for (int u = -3; u <= 3; u++) {
             for (int v = -3; v <= 3; v++) {
                 if (u * u + v * v <= 10) {
-                    r.poser(u, 0, v, b.hasard(cx + u, sol, cz + v) < 0.35 ? "mossy_stone_bricks"
+                    double h = b.hasard(cx + u, sol, cz + v);
+                    boolean dalle = u * u + v * v <= 4 || h < 0.45;
+                    r.poser(u, 0, v, !dalle ? (h < 0.7 ? "grass_block[snowy=false]" : "moss_block")
+                            : b.hasard(cx + v, sol + 1, cz + u) < 0.35 ? "mossy_stone_bricks"
                             : b.hasard(cx + v, sol, cz + u) < 0.2 ? "cracked_stone_bricks" : "stone_bricks");
                     r.remplir(u, 1, v, u, 4, v, null);
                 }
@@ -275,7 +305,11 @@ final class DessinArchipel {
                 }
             }
         }
-        a.fleurir(cx - 9, cz - 9, cx + 9, cz + 9, sol, sol + 3, 0.08, 0.25);
+        // un azalée en fleur et un buisson de mousse, à l'arrière
+        r.poserSiVide(-3, 1, -3, "flowering_azalea");
+        r.poserSiVide(3, 1, -3, "azalea");
+        r.poserSiVide(3, 1, 3, "moss_carpet");
+        a.fleurir(cx - 9, cz - 9, cx + 9, cz + 9, sol, sol + 5, 0.10, 0.25);
         // l'avant (vers le centre) et les côtés restent praticables : rien au ras du sol devant les coffres
         r.poser(-1, 1, 0, null);
         r.poser(1, 1, 0, null);
@@ -399,19 +433,40 @@ final class DessinArchipel {
             m.poser(0, y, 0, "stripped_birch_log[axis=y]");
         }
         m.poser(0, sol + h + 7, 0, "lightning_rod[facing=up,powered=false,waterlogged=false]");
-        m.poser(1, sol + h + 5, 0, "light_blue_wall_banner[facing=east]");
-        m.poser(-1, sol + h + 5, 0, "magenta_wall_banner[facing=west]");
-        m.poser(0, sol + h + 5, 1, "light_blue_wall_banner[facing=south]");
-        m.poser(0, sol + h + 5, -1, "magenta_wall_banner[facing=north]");
+        // un vrai drapeau du QG en haut du mât : bleu ciel et lilas, en bandes
+        for (int x = 1; x <= 4; x++) {
+            for (int y = sol + h + 4; y <= sol + h + 6; y++) {
+                boolean bord = x == 4 && y != sol + h + 5; // le bout flotte un peu
+                if (bord) {
+                    continue;
+                }
+                m.poser(x, y, 0, y == sol + h + 5 ? "white_wool" : (x % 2 == 0 ? "magenta_wool" : "light_blue_wool"));
+            }
+        }
         for (int[] c : new int[][]{{3, 3}, {-3, 3}, {3, -3}, {-3, -3}}) {
             m.poser(c[0] + Integer.signum(c[0]), sol + h + 1, c[1] + Integer.signum(c[1]), Etats.lanterne("lantern", false));
         }
-        // lumière dedans
-        m.poser(0, sol + 4, 0, Etats.lanterne("lantern", true));
-        m.poser(0, sol + 9, 0, Etats.lanterne("lantern", true));
-        // les coffres : deux dans le donjon (en bas), quatre dans la cour
-        a.coffre(2, sol + 1, 2, "north", Butin.Sorte.CENTRE, -1);
-        a.coffre(2, sol + 1, -2, "south", Butin.Sorte.CENTRE, -1);
+        // lumière dedans : des lanternes sous chaque plancher, aux quatre coins
+        for (int[] c : new int[][]{{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) {
+            m.poser(c[0], sol + 4, c[1], Etats.lanterne("lantern", true));
+            m.poser(c[0], sol + 9, c[1], Etats.lanterne("lantern", true));
+        }
+        // les bannières du QG sur les murs de la salle du bas, un tapis bleu ciel, un tapis lilas à l'étage
+        for (int s2 : new int[]{-1, 1}) {
+            m.poser(2, sol + 3, s2, "light_blue_wall_banner[facing=west]");
+            m.poser(-2, sol + 3, s2, "magenta_wall_banner[facing=east]");
+            m.poser(s2, sol + 3, 2, "magenta_wall_banner[facing=north]");
+            m.poser(s2, sol + 3, -2, "light_blue_wall_banner[facing=south]");
+        }
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                m.poser(x, sol + 1, z, x == 0 && z == 0 ? "magenta_carpet" : "light_blue_carpet");
+                if (!(x == -1 && z == -1)) {
+                    m.poser(x, sol + 6, z, "magenta_carpet");
+                }
+            }
+        }
+        // les coffres : un en hauteur dans le donjon (au premier étage), quatre dans la cour
         a.coffre(2, sol + 6, 2, "west", Butin.Sorte.CENTRE, -1);
         for (int i = 0; i < 4; i++) {
             double ang = Math.PI / 4 + i * Math.PI / 2;

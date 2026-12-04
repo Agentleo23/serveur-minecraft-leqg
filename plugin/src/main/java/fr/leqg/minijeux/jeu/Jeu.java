@@ -67,6 +67,14 @@ public abstract class Jeu {
     }
 
     /**
+     * Le compte des survivants dans le chat, après une élimination ou un abandon (« 2 joueurs en vie ») ; un jeu par
+     * équipes y compte ses équipes. null : celui du cadre.
+     */
+    public @Nullable String compteVivants(int vivants) {
+        return null;
+    }
+
+    /**
      * Une créature apparaît dans l'arène pendant le jeu (œuf d'apparition, support d'armure…) : true pour la laisser
      * apparaître. Par défaut, aucune : seules celles que le code fait apparaître (raison CUSTOM ou COMMAND) passent.
      */

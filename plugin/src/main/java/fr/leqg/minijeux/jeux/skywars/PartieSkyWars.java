@@ -68,6 +68,8 @@ final class PartieSkyWars extends Jeu {
     static final long DERNIER_COUP_MS = 10_000;
     /** On prévient avant le remplissage des coffres. */
     static final long AVANT_REMPLISSAGE_MS = 30_000;
+    /** Les coffres remplis brillent ce temps-là. */
+    static final long ETINCELLES_MS = 10_000;
     /** Dégâts de la bordure (par seconde) pour qui reste dehors. */
     static final double DEGATS_BORDURE = 2.0;
 
@@ -98,6 +100,11 @@ final class PartieSkyWars extends Jeu {
     private boolean bordureLancee;
     private long dernierBord;
     private @Nullable UUID coupDeBordure;
+    /** Jusqu'à quand des étincelles montrent les coffres qui viennent d'être remplis (ms ; 0 : pas d'étincelles). */
+    private long etincellesJusqua;
+    private long derniereEtincelle;
+    /** La partie est gagnée (ou finie au temps) : la barre est dorée, le tableau n'annonce plus rien. */
+    private boolean fini;
 
     PartieSkyWars(Partie partie, ReglagesSkyWars reglages, PlanSkyWars carte) {
         super(partie);
@@ -186,12 +193,45 @@ final class PartieSkyWars extends Jeu {
                 }
             }
             WorldBorder b = w.getWorldBorder();
+            // très loin jusqu'à l'événement : un voile bleu derrière chaque île ferait cage et couperait la vue
+            b.setSize(PlanSkyWars.BORDURE_INVISIBLE);
             b.setDamageAmount(0); // la bordure fait mal par le jeu (une élimination annoncée), pas par Minecraft
             b.setDamageBuffer(0);
             b.setWarningDistance(4);
         }
+        peindreLesIles();
         remplirLesCoffres(true);
         poserLesCages();
+    }
+
+    /** La couleur d'une île de départ occupée (celle de son groupe), ou null si personne n'y part. */
+    private @Nullable Groupes.Couleur couleurDeLIle(int ile) {
+        for (Participant p : partie.participants()) {
+            Integer g = groupeDe.get(p.id());
+            if (g != null && p.statut() != Participant.Statut.PARTI && ileDe(g) == ile) {
+                return Groupes.Couleur.de(g);
+            }
+        }
+        return null;
+    }
+
+    /** Chaque île occupée prend la couleur de son groupe (bannières, tapis, vitres) : « l'île des Rouges ». */
+    private void peindreLesIles() {
+        World w = partie.world();
+        for (PlanSkyWars.IleDepart ile : carte.iles()) {
+            Groupes.Couleur c = couleurDeLIle(ile.numero());
+            if (c == null) {
+                continue;
+            }
+            for (PlanSkyWars.Peinture pt : carte.peinturesDeLIle(ile.numero())) {
+                try {
+                    w.getBlockAt(pt.x(), pt.y(), pt.z()).setBlockData(Bukkit.createBlockData("minecraft:"
+                            + pt.etat(c.verre())), false);
+                } catch (RuntimeException e) {
+                    partie.cadre().plugin().getLogger().log(Level.FINE, "[skywars] peinture " + pt, e);
+                }
+            }
+        }
     }
 
     /** Une cage de verre (3 × 3, du plancher au toit) autour de chaque place de départ occupée. */
@@ -202,9 +242,10 @@ final class PartieSkyWars extends Jeu {
                 continue;
             }
             Integer g = groupeDe.get(part.id());
-            Material verre = Material.matchMaterial(Groupes.Couleur.de(g == null ? 0 : g).verre() + "_stained_glass");
-            if (verre == null) {
-                verre = Material.GLASS;
+            // la couleur seulement sur le plancher, le toit et les montants : à travers les murs, on voit clair
+            Material couleur = Material.matchMaterial(Groupes.Couleur.de(g == null ? 0 : g).verre() + "_stained_glass");
+            if (couleur == null) {
+                couleur = Material.GLASS;
             }
             PlanArene.Point pt = partie.plan().apparition(part.numero());
             int x = (int) Math.floor(pt.x());
@@ -218,8 +259,9 @@ final class PartieSkyWars extends Jeu {
                             continue; // la place du joueur
                         }
                         Block b = w.getBlockAt(x + dx, y + dy, z + dz);
+                        boolean mur = (dy == 0 || dy == 1) && (dx == 0 || dz == 0);
                         if (b.getType().isAir()) {
-                            b.setType(verre, false);
+                            b.setType(mur ? Material.GLASS : couleur, false);
                             cages.add(b);
                         }
                     }
@@ -229,10 +271,22 @@ final class PartieSkyWars extends Jeu {
     }
 
     private void ouvrirLesCages() {
+        World w = partie.world();
         for (Block b : cages) {
             if (b.getType().name().endsWith("STAINED_GLASS") || b.getType() == Material.GLASS) {
+                org.bukkit.block.data.BlockData bd = b.getBlockData();
                 b.setType(Material.AIR, false);
+                w.spawnParticle(org.bukkit.Particle.BLOCK, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.3, 0.3, 0.3, 0,
+                        bd);
             }
+        }
+        // le verre qui se brise, une fois par cage
+        for (Participant part : partie.participants()) {
+            if (part.statut() == Participant.Statut.PARTI) {
+                continue;
+            }
+            PlanArene.Point pt = partie.plan().apparition(part.numero());
+            w.playSound(new Location(w, pt.x(), pt.y() + 1, pt.z()), Sound.BLOCK_GLASS_BREAK, 1f, 0.9f);
         }
         cages.clear();
     }
@@ -290,6 +344,11 @@ final class PartieSkyWars extends Jeu {
                 b.setBlockData(Bukkit.createBlockData(etat == null ? "minecraft:chest" : "minecraft:"
                         + (etat.startsWith("minecraft:") ? etat.substring(10) : etat)), false);
             }
+            // son nom, qu'on lit en l'ouvrant : à qui il est, et ce qu'on peut en attendre
+            if (b.getState() instanceof Chest nomme) {
+                nomme.customName(Msg.mm(nomDuCoffre(c)));
+                nomme.update(true, false);
+            }
             BlockState st = b.getState(false);
             if (!(st instanceof Chest chest)) {
                 return;
@@ -305,6 +364,20 @@ final class PartieSkyWars extends Jeu {
         } catch (RuntimeException e) {
             partie.cadre().plugin().getLogger().log(Level.WARNING, "[skywars] coffre " + c, e);
         }
+    }
+
+    /** « Coffre de l'île rouge », « Coffre du milieu », « Coffre du centre » (MiniMessage). */
+    private String nomDuCoffre(PlanSkyWars.Coffre c) {
+        return switch (c.sorte()) {
+            case ILE -> {
+                Groupes.Couleur couleur = couleurDeLIle(c.ile());
+                yield couleur == null ? "<!i><green>Coffre d'île"
+                        : "<!i><green>Coffre de l'île <" + couleur.balise() + ">"
+                        + couleur.nom().toLowerCase(java.util.Locale.ROOT) + "</" + couleur.balise() + ">";
+            }
+            case MILIEU -> "<!i><aqua>Coffre du milieu";
+            case CENTRE -> "<!i><gold>Coffre du centre";
+        };
     }
 
     /** L'objet de Minecraft d'un objet du butin (null s'il n'existe pas). */
@@ -426,6 +499,11 @@ final class PartieSkyWars extends Jeu {
             remplissageFait = true;
             remplirLesCoffres(false);
             ouverts.clear();
+            etincellesJusqua = now + ETINCELLES_MS;
+            World w = partie.world();
+            for (PlanSkyWars.Coffre c : carte.coffres()) {
+                w.playSound(new Location(w, c.x() + 0.5, c.y() + 0.5, c.z() + 0.5), Sound.BLOCK_CHEST_CLOSE, 0.7f, 1.1f);
+            }
             annoncer("<gold><bold>Les coffres se remplissent !</bold></gold> <gray>Tous les coffres de la carte ont un"
                     + " nouveau butin.");
             for (Player p : partie.joueursDansLArene()) {
@@ -438,7 +516,9 @@ final class PartieSkyWars extends Jeu {
             bordureLancee = true;
             if (Espaces.isMiniJeux(partie.world())) {
                 long ticks = Math.max(20, (calendrier.bordureFinMs() - calendrier.bordureMs()) / 50);
-                partie.world().getWorldBorder().changeSize(carte.bordureFin(), ticks);
+                WorldBorder b = partie.world().getWorldBorder();
+                b.setSize(carte.bordureDepart()); // jusqu'ici, trop loin pour être vue
+                b.changeSize(carte.bordureFin(), ticks);
             }
             annoncer("<red><bold>La bordure rétrécit !</bold></red> <gray>Elle se resserre autour de l'île du centre en "
                     + Calendrier.minutes(calendrier.bordureFinMs() - calendrier.bordureMs()) + " ; dehors, elle fait"
@@ -451,6 +531,14 @@ final class PartieSkyWars extends Jeu {
         if (now - dernierBord >= 1000) {
             dernierBord = now;
             bordure();
+        }
+        if (now < etincellesJusqua && now - derniereEtincelle >= 500) {
+            derniereEtincelle = now;
+            World w = partie.world();
+            for (PlanSkyWars.Coffre c : carte.coffres()) {
+                w.spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, c.x() + 0.5, c.y() + 1.1, c.z() + 0.5, 4, 0.3, 0.25,
+                        0.3, 0);
+            }
         }
         couleursDesPseudos();
         afficherBarre(now);
@@ -675,6 +763,119 @@ final class PartieSkyWars extends Jeu {
         return "est tombé dans le vide";
     }
 
+    /**
+     * La fin mise en valeur : la barre de boss dorée (« Victoire de Alice ! »), plus d'événement au tableau, des feux
+     * d'artifice autour des gagnants, et le titre « Alice gagne ! » sous lequel on lit « Dernier debout sur l'Archipel du
+     * QG ».
+     */
+    @Override
+    public String @Nullable [] titreDeFin(Classement.Resultat r) {
+        fini = true;
+        String titre = null;
+        String sous = null;
+        if (solo) {
+            barreDeFin("<gold>Entraînement terminé", BossBar.Color.YELLOW);
+            return null;
+        }
+        if (r.gagnants().isEmpty()) {
+            barreDeFin("<gray>Personne ne gagne cette fois", BossBar.Color.WHITE);
+            return null;
+        }
+        if (r.egalite()) {
+            barreDeFin("<gold>Égalité ! <white>" + Msg.mini().escapeTags(Classement.liste(r.gagnants())),
+                    BossBar.Color.YELLOW);
+        } else if (parDeux() && r.equipe() != null) {
+            Groupes.Couleur c = couleurDesGagnants(r);
+            String eq = c == null ? "" : " " + c.enCouleur();
+            barreDeFin("<gold>Victoire de l'équipe" + eq + " <gold>!", BossBar.Color.YELLOW);
+            titre = c == null ? null : "<gold>L'équipe " + c.enCouleur() + " <gold>gagne !";
+            sous = "<white>" + Msg.mini().escapeTags(Classement.liste(r.gagnants())) + " <gray>· derniers debout "
+                    + carte.carte().lieu();
+        } else {
+            String nom = Msg.mini().escapeTags(r.gagnants().getFirst());
+            barreDeFin("<gold>Victoire de <white>" + nom + "</white> !", BossBar.Color.YELLOW);
+            titre = "<gold>" + nom + " gagne !";
+            sous = "<gray>Dernier debout " + carte.carte().lieu();
+        }
+        feuxDArtifice(r.gagnants());
+        return titre == null ? null : new String[]{titre, sous};
+    }
+
+    /** La couleur de l'équipe gagnante (d'après ses joueurs), ou null. */
+    private Groupes.@Nullable Couleur couleurDesGagnants(Classement.Resultat r) {
+        for (Participant p : partie.participants()) {
+            if (r.gagnants().contains(p.nom())) {
+                Integer g = groupeDe.get(p.id());
+                if (g != null) {
+                    return Groupes.Couleur.de(g);
+                }
+            }
+        }
+        return null;
+    }
+
+    private void barreDeFin(String nom, BossBar.Color couleur) {
+        barre.name(Msg.mm(nom));
+        barre.progress(1f);
+        barre.color(couleur);
+    }
+
+    /** Fusées tirées autour de chaque gagnant encore dans l'arène, et sur combien de temps (ticks). */
+    static final int FUSEES = 10;
+    static final int FUSEES_TICKS = 80;
+
+    /** Des feux d'artifice autour des gagnants (ils montent haut : personne n'est touché, et rien ne fait mal à la fin). */
+    private void feuxDArtifice(List<String> gagnants) {
+        if (!partie.cadre().plugin().isEnabled()) {
+            return;
+        }
+        List<Location> points = new ArrayList<>();
+        for (String nom : gagnants) {
+            Player p = Bukkit.getPlayerExact(nom);
+            if (p != null && partie.dansLArene(p) && partie.participant(p.getUniqueId()) != null) {
+                points.add(p.getLocation());
+            }
+        }
+        if (points.isEmpty()) {
+            points.add(new Location(partie.world(), 0.5, carte.sol() + 4, 0.5));
+        }
+        SplittableRandom rng = new SplittableRandom(partie.graine() ^ 0xF1AE5L);
+        for (int k = 0; k < FUSEES; k++) {
+            Location centre = points.get(k % points.size());
+            double a = rng.nextDouble(Math.PI * 2);
+            double d = 3 + rng.nextDouble(2.5);
+            Location at = centre.clone().add(Math.cos(a) * d, 0.5, Math.sin(a) * d);
+            long quand = 6L + (long) k * FUSEES_TICKS / FUSEES;
+            int graine = rng.nextInt();
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> feu(at, graine), quand);
+        }
+    }
+
+    private void feu(Location at, int graine) {
+        if (partie.nettoyee() || at.getWorld() == null) {
+            return;
+        }
+        SplittableRandom rng = new SplittableRandom(graine);
+        try {
+            at.getWorld().spawn(at, org.bukkit.entity.Firework.class, fw -> {
+                org.bukkit.inventory.meta.FireworkMeta meta = fw.getFireworkMeta();
+                org.bukkit.Color or = org.bukkit.Color.fromRGB(0xffc81e);
+                org.bukkit.Color[] autres = {org.bukkit.Color.fromRGB(0xffe36b), org.bukkit.Color.fromRGB(0x7fd6ff),
+                        org.bukkit.Color.fromRGB(0xe0c3fc), org.bukkit.Color.WHITE};
+                meta.addEffect(org.bukkit.FireworkEffect.builder()
+                        .with(rng.nextBoolean() ? org.bukkit.FireworkEffect.Type.BALL_LARGE
+                                : org.bukkit.FireworkEffect.Type.STAR)
+                        .withColor(or, autres[rng.nextInt(autres.length)])
+                        .withFade(org.bukkit.Color.WHITE).trail(true).flicker(rng.nextBoolean()).build());
+                meta.setPower(1 + rng.nextInt(2));
+                fw.setFireworkMeta(meta);
+                fw.setPersistent(false);
+            });
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Sky Wars : feu d'artifice", t);
+        }
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Les gestes des joueurs
     // ════════════════════════════════════════════════════════════
@@ -727,6 +928,11 @@ final class PartieSkyWars extends Jeu {
     private void casser(Player p, BlockBreakEvent e) {
         Block b = e.getBlock();
         e.setExpToDrop(0);
+        if (Socle.plante(b.getType().getKey().getKey())) {
+            // une herbe ou une fleur fauchée en plein combat : elle part, sans rien donner et sans message
+            e.setDropItems(false);
+            return;
+        }
         if (!terrain.retire(b.getX(), b.getY(), b.getZ())) {
             e.setCancelled(true);
             partie.cadre().msg().actionBar(p, "<gray>Tu ne peux casser que les blocs posés par les joueurs.");
@@ -822,6 +1028,14 @@ final class PartieSkyWars extends Jeu {
     // ════════════════════════════════════════════════════════════
 
     @Override
+    public @Nullable String compteVivants(int vivants) {
+        if (parDeux() && !solo) {
+            return TextUtil.count(groupesEnVie().size(), "équipe en vie", "équipes en vie");
+        }
+        return null;
+    }
+
+    @Override
     public @Nullable String ligneVivants(int vivants) {
         if (parDeux() && !solo) {
             return "<green>●</green> <white>" + TextUtil.count(groupesEnVie().size(), "équipe en vie", "équipes en vie");
@@ -835,9 +1049,10 @@ final class PartieSkyWars extends Jeu {
         long now = System.currentTimeMillis();
         long joue = debut < 0 ? 0 : now - debut;
         out.add("");
-        if (calendrier.bordureEnMouvement(joue)) {
-            out.add("<red>Bordure : encore</red> <white>" + Calendrier.minutes(calendrier.bordureFinMs() - joue));
-        } else {
+        boolean enCours = !fini && partie.etat() == Cycle.Etat.EN_COURS;
+        if (enCours && calendrier.bordureEnMouvement(joue)) {
+            out.add("<red>Bordure au centre dans :</red> <white>" + Calendrier.minutes(calendrier.bordureFinMs() - joue));
+        } else if (enCours) {
             Calendrier.Etape e = calendrier.prochaine(joue);
             if (e != null && e.sorte() != Calendrier.Sorte.FIN) {
                 out.add("<#e0c3fc>" + e.sorte().court() + " :</#e0c3fc> <white>" + Calendrier.minutes(e.aMs() - joue));
@@ -849,6 +1064,8 @@ final class PartieSkyWars extends Jeu {
             Integer g = groupeDe.get(viewer.getUniqueId());
             if (parDeux() && g != null) {
                 out.add("<gray>Équipe : " + Groupes.Couleur.de(g).enCouleur());
+            } else if (g != null && !solo) {
+                out.add("<gray>Ton île : " + Groupes.Couleur.de(g).enCouleur());
             }
         }
         out.add("<gray>Carte : <white>" + carte.carte().nom());
@@ -924,8 +1141,21 @@ final class PartieSkyWars extends Jeu {
             return "<gray>Entraînement terminé (" + TextUtil.count(k, "coffre ouvert", "coffres ouverts")
                     + ") : à toi les vraies parties !";
         }
-        return "<gray>Tu as éliminé <white>" + TextUtil.count(part.eliminations(), "joueur", "joueurs")
-                + "</white> et ouvert <white>" + TextUtil.count(k, "coffre", "coffres") + "</white>.";
+        return bilan(part.eliminations(), k);
+    }
+
+    /** « Tu as éliminé 2 joueurs et ouvert 3 coffres. », « Tu n'as éliminé personne et tu n'as ouvert aucun coffre. »… */
+    static String bilan(int eliminations, int coffres) {
+        String e = eliminations == 0 ? "Tu n'as éliminé personne"
+                : "Tu as éliminé <white>" + TextUtil.count(eliminations, "joueur", "joueurs") + "</white>";
+        String c;
+        if (coffres == 0) {
+            c = eliminations == 0 ? " et tu n'as ouvert aucun coffre." : ", sans ouvrir aucun coffre.";
+        } else {
+            c = (eliminations == 0 ? ", mais tu as ouvert <white>" : " et ouvert <white>")
+                    + TextUtil.count(coffres, "coffre", "coffres") + "</white>.";
+        }
+        return "<gray>" + e + c;
     }
 
     /** Par deux : les pseudos à la couleur de leur équipe (dans le tableau à part de chaque joueur de l'arène). */

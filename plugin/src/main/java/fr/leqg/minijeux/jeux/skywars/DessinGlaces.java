@@ -22,13 +22,7 @@ final class DessinGlaces {
     static final Socle.Theme GLACE = new Socle.Theme() {
         @Override
         public String dessus(Bruit b, int x, int y, int z, double d) {
-            double h = b.hasard(x, y + 5, z);
-            if (d < 1.0 && h < 0.3) {
-                return "packed_ice";
-            }
-            if (b.lisse(x, z, 6.0) > 0.72) {
-                return h < 0.5 ? "packed_ice" : "snow_block";
-            }
+            // de la neige partout où l'on marche (la glace fait glisser : seulement en petites mares enfoncées)
             return "snow_block";
         }
 
@@ -39,20 +33,24 @@ final class DessinGlaces {
 
         @Override
         public String roche(Bruit b, int x, int y, int z, int k, int prof, double d) {
+            // un dessous sombre (pierre, ardoise des abîmes, tuf) veiné de glace bleue : il tranche sur le ciel
             double r = b.hasard(x, y, z);
-            if (b.lisse(x * 0.7 + y, z * 0.7 - y, 5.0) > 0.68) {
+            if (b.lisse(x * 0.7 + y, z * 0.7 - y, 5.0) > 0.72) {
                 return "blue_ice";
             }
-            if (k >= prof - 2 && r < 0.5) {
-                return "packed_ice";
+            if (k >= prof - 2) {
+                return r < 0.5 ? "deepslate[axis=y]" : r < 0.75 ? "cobbled_deepslate" : "blue_ice";
             }
-            if (r < 0.15) {
-                return "calcite";
+            if (k >= 6 && r < 0.45) {
+                return r < 0.25 ? "deepslate[axis=y]" : "cobbled_deepslate";
+            }
+            if (r < 0.2) {
+                return "tuff";
             }
             if (r < 0.3) {
-                return "diorite";
+                return "andesite";
             }
-            if (r < 0.38) {
+            if (r < 0.36) {
                 return "packed_ice";
             }
             return "stone";
@@ -62,9 +60,10 @@ final class DessinGlaces {
         public void pendant(Maquette m, Bruit b, int x, int y, int z, double d) {
             double h = b.hasard(x, y, z);
             if (d > 1.5 && h < 0.12) {
+                // des stalactites de glace bleue
                 int n = 1 + (int) (b.hasard(z, y, x) * 4);
                 for (int k = 0; k < n; k++) {
-                    m.poserSiVide(x, y - k, z, k == n - 1 && n > 1 ? "blue_ice" : "packed_ice");
+                    m.poserSiVide(x, y - k, z, k == 0 ? "packed_ice" : "blue_ice");
                 }
             }
         }
@@ -93,7 +92,8 @@ final class DessinGlaces {
             double[] c = Assemblage.place(i, 6, 62, 0.5);
             a.rocher(GLACE, c[0], c[1], SOL + 5 - (i % 3) * 8, 2.4 + (i % 3) * 0.6);
         }
-        return a.fin(CarteSkyWars.GLACES, SOL, 1000, CENTRE + 1, RAYON_DEPARTS);
+        // le crépuscule : un ciel bleu-violet sur lequel la neige se détache
+        return a.fin(CarteSkyWars.GLACES, SOL, 12_750, CENTRE + 1, RAYON_DEPARTS);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -107,30 +107,72 @@ final class DessinGlaces {
         Socle.ile(m, a.b, GLACE, c[0] + 0.5, c[2] + 0.5, 8.0, 1.5, SOL, 4.6, 2.4, 18, 1.7);
         a.depart(n, r);
         igloo(a, r, n);
-        // deux sapins à gauche, un petit à droite derrière
-        r.fonder(-5, -1, -5, -1, 1, 0, "snow_block", 3);
-        int[] t = r.monde(-5, 0, -1);
+        // deux sapins à gauche et derrière, à l'écart des cages
+        r.fonder(-7, -1, -7, -1, 1, 0, "snow_block", 3);
+        int[] t = r.monde(-7, 0, -1);
         m.poser(t[0], t[1], t[2], "snow_block");
-        a.sapin(t[0], t[1], t[2], 6, true);
-        r.fonder(5, -4, 5, -4, 1, 0, "snow_block", 3);
-        int[] t2 = r.monde(5, 0, -4);
+        a.sapin(t[0], t[1], t[2], 5, true);
+        r.fonder(6, -7, 6, -7, 1, 0, "snow_block", 3);
+        int[] t2 = r.monde(6, 0, -7);
         m.poser(t2[0], t2[1], t2[2], "snow_block");
         a.sapin(t2[0], t2[1], t2[2], 4, true);
-        // deux coffres dehors, et un bonhomme de neige
-        r.poser(-3, 0, 2, "packed_ice");
+        // deux coffres dehors, sur un socle de diorite polie
+        r.poser(-3, 0, 2, "polished_diorite");
         r.poser(-3, 1, 2, null);
         a.coffre(r, -3, 1, 2, 1, Butin.Sorte.ILE, n);
-        r.poser(5, 0, 0, "packed_ice");
+        r.poser(5, 0, 0, "polished_diorite");
         r.remplir(5, 1, 0, 5, 3, 0, null);
         a.coffre(r, 5, 1, 0, 3, Butin.Sorte.ILE, n);
-        r.poser(5, 0, 2, "snow_block");
-        r.poser(5, 1, 2, "snow_block");
-        r.poser(5, 2, 2, "snow_block");
-        r.poser(5, 3, 2, "carved_pumpkin[facing={avant}]");
-        // la place des cages : de la glace bleue polie, rien au-dessus
+        // le bonhomme de neige, à trois blocs des cages
+        r.fonder(7, -3, 7, -3, 1, 0, "snow_block", 3);
+        r.poser(7, 0, -3, "snow_block");
+        r.poser(7, 1, -3, "snow_block");
+        r.poser(7, 2, -3, "snow_block");
+        r.poser(7, 3, -3, "carved_pumpkin[facing={avant}]");
+        // un traîneau (dossier en escalier, siège en dalle, nez en trappe) et un tas de bûches
+        r.fonder(-5, 0, -5, 2, 1, 0, "snow_block", 3);
+        r.poser(-5, 1, 0, Etats.escalier("spruce_stairs", "{arriere}", false));
+        r.poser(-5, 1, 1, Etats.dalle("spruce_slab", "bottom"));
+        r.poser(-5, 1, 2, Etats.trappe("spruce_trapdoor", "{arriere}", false, true));
+        r.fonder(-6, -6, -4, -6, 1, 0, "snow_block", 3);
+        r.remplir(-6, 1, -6, -4, 1, -6, "spruce_log[axis={axeU}]");
+        r.poser(-5, 2, -6, "spruce_log[axis={axeU}]");
+        // une petite aiguille de glace près du tas de bûches
+        r.fonder(-7, -4, -7, -4, 1, 0, "snow_block", 3);
+        r.poser(-7, 1, -4, "packed_ice");
+        r.poser(-7, 2, -4, "packed_ice");
+        r.poser(-7, 3, -4, "blue_ice");
+        // de la neige en couches (2 à 4) pour le relief, puis la place des cages
+        for (int x = cx - 12; x <= cx + 12; x++) {
+            for (int z = cz - 12; z <= cz + 12; z++) {
+                int y = Socle.dessus(m, x, z, SOL, SOL + 4);
+                if (y < SOL || !m.vide(x, y + 1, z) || !m.est(x, y, z, "snow_block")) {
+                    continue;
+                }
+                double l = a.b.lisse(x * 1.4, z * 1.4, 3.0);
+                if (l > 0.55) {
+                    m.poser(x, y + 1, z, "snow[layers=" + (l > 0.8 ? 4 : l > 0.68 ? 3 : 2) + "]");
+                }
+            }
+        }
+        // deux petites mares de glace, enfoncées d'un bloc, loin du bord
+        for (int[] mare : new int[][]{{-3, -3}, {3, -3}}) {
+            for (int du = 0; du <= 1; du++) {
+                for (int dv = 0; dv <= 1; dv++) {
+                    if (du == 1 && dv == 0 && n % 2 == 0) {
+                        continue; // pas un carré parfait
+                    }
+                    r.poser(mare[0] + du, 1, mare[1] + dv, null);
+                    r.poser(mare[0] + du, 0, mare[1] + dv, null);
+                    r.poser(mare[0] + du, -1, mare[1] + dv, "packed_ice");
+                }
+            }
+        }
+        a.degager(r);
+        // la place des cages : neige tassée et diorite polie, rien au-dessus
         for (int u = -1; u <= 4; u++) {
             for (int v = -1; v <= 1; v++) {
-                r.poser(u, 0, v, (u + v) % 2 == 0 ? "packed_ice" : "blue_ice");
+                r.poser(u, 0, v, (u + v) % 2 == 0 ? "snow_block" : "polished_diorite");
                 r.remplir(u, 1, v, u, 1 + PlanSkyWars.HAUTEUR_CAGE, v, null);
             }
         }
@@ -167,21 +209,32 @@ final class DessinGlaces {
             r.poser(0, 3, v, "snow_block");
             r.poser(0, 1, v, null);
             r.poser(0, 2, v, null);
-            r.poser(0, 0, v, "packed_ice");
+            r.poser(0, 0, v, "polished_diorite");
         }
-        // fenêtres de glace, lumière douce dedans
-        r.poser(-3, 2, cv, "light_blue_stained_glass");
-        r.poser(3, 2, cv, "light_blue_stained_glass");
+        // fenêtres de glace à la couleur de l'île, lumière douce dedans
+        a.peindre(r, n, -3, 2, cv, "{c}_stained_glass", "light_blue");
+        a.peindre(r, n, 3, 2, cv, "{c}_stained_glass", "light_blue");
         r.poser(0, 3, cv, Etats.lanterne("lantern", true));
         r.poser(0, 4, cv, "snow_block");
-        r.remplir(-1, 1, cv - 1, 1, 1, cv + 1, "light_blue_carpet");
+        for (int u = -1; u <= 1; u++) {
+            for (int v = cv - 1; v <= cv + 1; v++) {
+                a.peindre(r, n, u, 1, v, "{c}_carpet", "light_blue");
+            }
+        }
+        // un fanion à la couleur de l'île sur le dôme, une lanterne d'âme sur l'entrée
+        r.poser(0, 5, cv, "spruce_fence");
+        r.poser(0, 6, cv, "spruce_fence");
+        a.peindre(r, n, 1, 6, cv, "{c}_wool", "light_blue");
+        a.peindre(r, n, 2, 6, cv, "{c}_wool", "light_blue");
+        a.peindre(r, n, 1, 5, cv, "{c}_wool", "light_blue");
+        r.poser(0, 4, cv + 5, Etats.lanterne("soul_lantern", false));
         a.coffre(r, 0, 1, cv - 2, 0, Butin.Sorte.ILE, n);
         r.poser(-1, 1, cv - 2, Etats.tourne("barrel", "up"));
         r.poser(1, 1, cv - 2, "spruce_planks");
         r.poser(1, 2, cv - 2, Etats.lanterne("lantern", false));
-        // un sentier de glace jusqu'aux cages
+        // un sentier de diorite jusqu'aux cages
         for (int v = cv + 6; v <= -2; v++) {
-            r.poser(0, 0, v, "packed_ice");
+            r.poser(0, 0, v, "polished_diorite");
             r.poser(0, 1, v, null);
         }
     }
@@ -198,19 +251,35 @@ final class DessinGlaces {
         for (int u = -3; u <= 3; u++) {
             for (int v = -3; v <= 3; v++) {
                 if (u * u + v * v <= 10) {
-                    r.poser(u, 0, v, b.hasard(cx + u, sol, cz + v) < 0.4 ? "packed_ice" : "snow_block");
+                    r.poser(u, 0, v, b.hasard(cx + u, sol, cz + v) < 0.25 ? "calcite" : "snow_block");
                     r.remplir(u, 1, v, u, 6, v, null);
                 }
             }
         }
-        // trois pics de glace, derrière et sur les côtés
-        pic(r, 0, -3, 9);
-        pic(r, -3, -1, 6);
-        pic(r, 3, -2, 5);
+        // trois pics de glace, derrière et sur les côtés, assez bas pour qu'on voie le château par-dessus
+        pic(r, 0, -3, 6);
+        pic(r, -3, -2, 4);
+        pic(r, 3, -2, 4);
+        r.poser(-3, 1, 2, "spruce_fence");
+        r.poser(-3, 2, 2, Etats.lanterne("soul_lantern", false));
         a.coffre(r, -2, 1, 1, 1, Butin.Sorte.MILIEU, -1);
         a.coffre(r, 2, 1, 1, 3, Butin.Sorte.MILIEU, -1);
         r.poser(-1, 1, 1, null);
         r.poser(1, 1, 1, null);
+    }
+
+    /** Une statue de glace : socle de quartz ciselé, colonne de glace compacte, couronne de glace bleue. */
+    static void statue(Maquette m, int x, int sol, int z) {
+        m.poser(x, sol + 1, z, "chiseled_quartz_block");
+        m.poser(x, sol + 2, z, "packed_ice");
+        m.poser(x, sol + 3, z, "packed_ice");
+        m.poser(x, sol + 4, z, "blue_ice");
+        for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            m.poser(x + d[0], sol + 1, z + d[1], Etats.dalle("quartz_slab", "bottom"));
+            m.poser(x + d[0], sol + 3, z + d[1], "blue_ice");
+        }
+        m.poser(x + 1, sol + 1, z + 1, Etats.lanterne("soul_lantern", false));
+        m.poser(x - 1, sol + 1, z - 1, Etats.lanterne("soul_lantern", false));
     }
 
     /** Un pic de glace compacte (une croix qui s'affine), pointe en glace bleue. */
@@ -235,13 +304,15 @@ final class DessinGlaces {
         Bruit b = a.b;
         int sol = SOL + 3;
         Socle.ile(m, b, GLACE, 0.5, 0.5, CENTRE, 1.6, sol, 10, 0, 24, 1.6);
-        // la cour de neige tassée et de glace
+        // la cour : des dalles de calcite et de diorite polie, de la neige sur les bords (rien qui fasse glisser)
         for (int x = -10; x <= 10; x++) {
             for (int z = -10; z <= 10; z++) {
                 double d = Math.hypot(x, z);
                 if (d <= 9.5) {
-                    m.poser(x, sol, z, (Math.floorMod(x, 3) == 0 || Math.floorMod(z, 3) == 0) && d < 6
-                            ? "blue_ice" : "packed_ice");
+                    double h = b.hasard(x, sol + 3, z);
+                    m.poser(x, sol, z, d > 8.2 && h < 0.6 ? "snow_block"
+                            : (Math.floorMod(x, 3) == 0 || Math.floorMod(z, 3) == 0) && d < 6 ? "polished_diorite"
+                            : h < 0.15 ? "snow_block" : "calcite");
                 }
             }
         }
@@ -252,28 +323,34 @@ final class DessinGlaces {
                 for (int z = -4; z <= 4; z++) {
                     boolean bord = Math.abs(x) == 4 || Math.abs(z) == 4;
                     if (!bord) {
-                        m.poser(x, y, z, y == sol + 5 ? "packed_ice" : null);
+                        m.poser(x, y, z, y == sol + 5 ? "polished_diorite" : null);
                         continue;
                     }
+                    // des coins et des bordures de glace bleue autour de murs de glace compacte
                     boolean coin = Math.abs(x) == 4 && Math.abs(z) == 4;
-                    m.poser(x, y, z, coin ? "blue_ice" : (y - sol) % 4 == 0 ? "blue_ice" : "packed_ice");
+                    boolean bande = y == sol + 1 || y == sol + 5 || y == sol + h;
+                    m.poser(x, y, z, coin || bande ? "blue_ice" : "packed_ice");
                 }
             }
         }
         for (int[] d : new int[][]{{0, -4}, {0, 4}, {-4, 0}, {4, 0}}) {
             m.poser(d[0], sol + 1, d[1], null);
             m.poser(d[0], sol + 2, d[1], null);
-            m.poser(d[0], sol + 3, d[1], Etats.escalier("prismarine_brick_stairs",
-                    Socle.face(-d[0], -d[1]), true));
-            m.poser(d[0], sol + 7, d[1], "light_blue_stained_glass");
+            // au-dessus de la porte, un linteau de quartz (plus le bloc vert qui ressemblait à une erreur)
+            m.poser(d[0], sol + 3, d[1], Etats.escalier("quartz_stairs", Socle.face(-d[0], -d[1]), true));
+            String vitre = "light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=false]";
+            m.poser(d[0], sol + 7, d[1], vitre);
+            m.poser(d[0], sol + 8, d[1], vitre);
             int lx = d[0] == 0 ? 2 : d[0];
             int lz = d[1] == 0 ? 2 : d[1];
-            m.poser(lx, sol + 7, lz, "light_blue_stained_glass");
-            m.poser(-lx, sol + 7, -lz, "light_blue_stained_glass");
+            for (int[] w : new int[][]{{lx, lz}, {-lx, -lz}}) {
+                m.poser(w[0], sol + 7, w[1], vitre);
+                m.poser(w[0], sol + 3, w[1], vitre);
+            }
         }
         // un escalier de glace dans un coin pour monter à l'étage puis sur le toit
         for (int k = 0; k < 4; k++) {
-            m.poser(-3 + k, sol + 1 + k, 3, Etats.escalier("prismarine_brick_stairs", "east", false));
+            m.poser(-3 + k, sol + 1 + k, 3, Etats.escalier("quartz_stairs", "east", false));
             m.poser(-3 + k, sol + 1 + k, 2, null);
         }
         m.poser(0, sol + 5, 3, null);
@@ -302,15 +379,36 @@ final class DessinGlaces {
             m.poser(c[0], sol + 13, c[1], "light_blue_stained_glass");
             m.poser(c[0], sol + 14, c[1], "end_rod[facing=up]");
         }
-        // un sapin décoré dans la cour, et des lanternes
+        // quatre statues de glace dans la cour, sur un socle de quartz, une lanterne d'âme à leur pied
         for (int[] c : new int[][]{{-7, 0}, {7, 0}, {0, -7}, {0, 7}}) {
-            m.poser(c[0], sol + 1, c[1], "snow_block");
-            m.poser(c[0], sol + 2, c[1], Etats.lanterne("soul_lantern", false));
+            statue(m, c[0], sol, c[1]);
         }
-        // les coffres : deux en bas dans le donjon, un à l'étage, quatre dans la cour près des tours
-        a.coffre(-2, sol + 1, -2, "south", Butin.Sorte.CENTRE, -1);
-        a.coffre(2, sol + 1, 2, "north", Butin.Sorte.CENTRE, -1);
+        // les coffres : un à l'étage du donjon, quatre dans la cour près des tours
         a.coffre(-2, sol + 6, -2, "south", Butin.Sorte.CENTRE, -1);
+        // dedans : des lustres de lanternes d'âme, un tapis bleu, un trône de quartz face à la porte sud
+        for (int[] c : new int[][]{{2, -2}, {-2, -2}, {2, 2}}) {
+            m.poser(c[0], sol + 4, c[1], Etats.lanterne("soul_lantern", true));
+        }
+        for (int[] c : new int[][]{{2, 2}, {-2, 2}, {2, -1}}) {
+            m.poser(c[0], sol + 8, c[1], Etats.lanterne("soul_lantern", true));
+        }
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -2; z <= 1; z++) {
+                m.poser(x, sol + 1, z, "light_blue_carpet");
+            }
+        }
+        // le trône, dans le coin nord-ouest (les quatre portes restent libres)
+        m.poser(-2, sol + 1, -3, Etats.escalier("quartz_stairs", "north", false));
+        m.poser(-3, sol + 1, -3, "chiseled_quartz_block");
+        m.poser(-1, sol + 1, -3, "chiseled_quartz_block");
+        m.poser(-3, sol + 2, -3, Etats.lanterne("soul_lantern", false));
+        m.poser(-1, sol + 2, -3, Etats.lanterne("soul_lantern", false));
+        m.poser(-2, sol + 2, -3, "light_blue_wall_banner[facing=south]");
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                m.poser(x, sol + 6, z, "cyan_carpet");
+            }
+        }
         for (int[] c : new int[][]{{-5, -5}, {5, -5}, {-5, 5}, {5, 5}}) {
             a.coffre(c[0], sol + 1, c[1], Socle.face(-c[0], 0), Butin.Sorte.CENTRE, -1);
         }

@@ -99,6 +99,27 @@ final class Socle {
                 && !n.contains("sapling") && !n.contains("cornflower") && !n.contains("poppy") && !n.contains("dandelion");
     }
 
+    /**
+     * Une petite plante qui pousse sur le sol (herbe, fleur, fougère, buisson, champignon, racines, couche de neige) :
+     * elle se casse d'un coup, sans rien donner, même si personne ne l'a posée.
+     */
+    static boolean plante(String id) {
+        String n = id.startsWith("minecraft:") ? id.substring(10) : id;
+        int i = n.indexOf('[');
+        if (i >= 0) {
+            n = n.substring(0, i);
+        }
+        return switch (n) {
+            case "short_grass", "tall_grass", "fern", "large_fern", "dead_bush", "bush", "firefly_bush",
+                 "short_dry_grass", "tall_dry_grass", "brown_mushroom", "red_mushroom", "crimson_fungus", "warped_fungus",
+                 "crimson_roots", "warped_roots", "nether_sprouts", "snow", "pink_petals", "wildflowers", "leaf_litter",
+                 "sunflower", "lilac", "rose_bush", "peony", "dandelion", "poppy", "blue_orchid", "allium", "azure_bluet",
+                 "red_tulip", "orange_tulip", "white_tulip", "pink_tulip", "oxeye_daisy", "cornflower",
+                 "lily_of_the_valley", "torchflower", "closed_eyeblossom", "open_eyeblossom", "sweet_berry_bush" -> true;
+            default -> false;
+        };
+    }
+
     /** Un coffre simple tourné vers {@code face}. */
     static String coffre(String face) {
         return "chest[facing=" + face + ",type=single,waterlogged=false]";

@@ -16,22 +16,24 @@ import java.util.SplittableRandom;
  */
 public enum CarteSkyWars {
 
-    ARCHIPEL("archipel", "L'Archipel du QG", "La grande carte (12 îles) : prairies en fleurs, maisonnettes du QG et,"
-            + " au centre, le petit QG fortifié.", Material.CHERRY_SAPLING, 12),
-    VOLCANS("volcans", "Les Îles volcaniques", "Basalte, magma et obsidienne au coucher du soleil (8 îles) ; au centre,"
-            + " un volcan qui fume.", Material.MAGMA_BLOCK, 8),
-    GLACES("glaces", "Le Royaume des glaces", "Neige, sapins et igloos (8 îles) ; au centre, le château de glace.",
-            Material.BLUE_ICE, 8);
+    ARCHIPEL("archipel", "L'Archipel du QG", "sur l'Archipel du QG", "La grande carte (12 îles) : prairies en fleurs,"
+            + " maisonnettes du QG et, au centre, le petit QG fortifié.", Material.CHERRY_SAPLING, 12),
+    VOLCANS("volcans", "Les Îles volcaniques", "sur les Îles volcaniques", "Basalte, magma et obsidienne dans la lumière"
+            + " dorée du soir (8 îles) ; au centre, un volcan qui fume.", Material.MAGMA_BLOCK, 8),
+    GLACES("glaces", "Le Royaume des glaces", "dans le Royaume des glaces", "Neige, sapins et igloos au crépuscule"
+            + " (8 îles) ; au centre, le château de glace.", Material.BLUE_ICE, 8);
 
     private final String id;
     private final String nom;
+    private final String lieu;
     private final String description;
     private final Material icone;
     private final int iles;
 
-    CarteSkyWars(String id, String nom, String description, Material icone, int iles) {
+    CarteSkyWars(String id, String nom, String lieu, String description, Material icone, int iles) {
         this.id = id;
         this.nom = nom;
+        this.lieu = lieu;
         this.description = description;
         this.icone = icone;
         this.iles = iles;
@@ -43,6 +45,11 @@ public enum CarteSkyWars {
 
     public String nom() {
         return nom;
+    }
+
+    /** « sur l'Archipel du QG », « dans le Royaume des glaces ». */
+    public String lieu() {
+        return lieu;
     }
 
     public String description() {

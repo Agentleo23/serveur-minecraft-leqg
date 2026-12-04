@@ -640,7 +640,7 @@ public final class Partie implements Presence.Inscrite {
         if (cause != null) {
             String text = "<gray><white>" + Msg.mini().escapeTags(p.getName()) + "</white> " + cause
                     + (killer != null ? " (par <white>" + Msg.mini().escapeTags(killer.getName()) + "</white>)" : "") + "."
-                    + (participants.size() > 1 ? " " + Classement.enVie(vivants()) + "." : ""); // seul : rien à compter
+                    + (participants.size() > 1 ? " " + compteVivants(vivants()) + "." : ""); // seul : rien à compter
             for (Player x : joueursDansLArene()) {
                 cadre.msg().send(x, text);
             }
@@ -675,7 +675,7 @@ public final class Partie implements Presence.Inscrite {
         departs.remove(part.id());
         if (wasAlive && cycle.etat() == Cycle.Etat.EN_COURS) {
             compter(part.id(), "abandons", 1);
-            String text = texteAbandon(part.nom(), entracte, vivants());
+            String text = texteAbandon(part.nom(), entracte, compteVivants(vivants()));
             for (Player x : joueursDansLArene()) {
                 if (!x.getUniqueId().equals(part.id())) {
                     cadre.msg().send(x, text);
@@ -694,8 +694,26 @@ public final class Partie implements Presence.Inscrite {
      * spectateur : « 0 joueur en vie » ne voulait rien dire).
      */
     static String texteAbandon(String nom, boolean entreDeuxManches, int vivants) {
+        return texteAbandon(nom, entreDeuxManches, Classement.enVie(vivants));
+    }
+
+    /** Pareil, avec le compte déjà écrit (« 2 équipes en vie »). */
+    static String texteAbandon(String nom, boolean entreDeuxManches, String compte) {
         return "<gray><white>" + Msg.mini().escapeTags(nom) + "</white> abandonne."
-                + (entreDeuxManches ? "" : " " + Classement.enVie(vivants) + ".");
+                + (entreDeuxManches ? "" : " " + compte + ".");
+    }
+
+    /** « 2 joueurs en vie », ou le compte propre au jeu (« 1 équipe en vie »). */
+    private String compteVivants(int vivants) {
+        try {
+            String s = jeu.compteVivants(vivants);
+            if (s != null) {
+                return s;
+            }
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : compte des vivants", t);
+        }
+        return Classement.enVie(vivants);
     }
 
     /** Un joueur du salon vient regarder (spectateur dans l'arène). */

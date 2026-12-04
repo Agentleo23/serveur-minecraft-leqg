@@ -602,23 +602,27 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
 - **Rejoindre** : au salon, boussole → Sky Wars (ou `/qg rejoindre skywars`). Dès que vous êtes deux, la partie
   démarre après le compte à rebours. Seul, l'admin peut te lancer un **entraînement** (si tu tombes, tu reviens sur
   ton île).
-- **Le départ** : chacun attend dans une **cage de verre** de sa couleur, sur son île. À la fin du compte à rebours,
-  la cage disparaît : c'est parti !
+- **Le départ** : chacun attend dans une **cage de verre** (plancher, toit et montants à sa couleur), sur son île,
+  elle-même peinte à sa couleur (toits, bannières, tapis). À la fin du compte à rebours, la cage vole en éclats :
+  c'est parti !
 - **Les coffres, c'est ton kit** : pas de kits à choisir, **tout le monde part à égalité**. Les **trois coffres de
   ton île** te donnent la même base que les autres : des blocs pour faire un pont, une arme et deux pièces d'armure
-  (plus quelques petits bonus). Les **îles du milieu** ont mieux (fer, arc, potions, perles de l'Ender…) et **l'île
-  du centre** a le meilleur (diamant, enchantements).
+  (plus quelques petits bonus ; un arc vient toujours avec ses flèches). Chaque coffre porte un nom (« Coffre de
+  l'île bleue », « Coffre du milieu », « Coffre du centre »). Les **îles du milieu** ont mieux (fer, arc, potions, perles de l'Ender…) et **l'île
+  du centre** a le meilleur (diamant, enchantements, une ou deux pommes d'or) : quatre coffres dans la cour et un
+  cinquième en hauteur.
 - **Construire** : pose des blocs pour aller d'île en île. Tu ne peux casser **que les blocs posés par les joueurs**
-  (pas les îles). Pas de TNT. Les seaux d'eau et de lave des coffres se vident et se reprennent comme d'habitude.
+  (pas les îles ; l'herbe et les fleurs se fauchent). Pas de TNT. Les seaux d'eau et de lave des coffres se vident et se reprennent comme d'habitude.
 - **Les événements** (le tableau à droite et la barre en haut disent ce qui arrive et dans combien de temps) :
   - à **3:30**, **« Les coffres se remplissent ! »** : tous les coffres de la carte ont un nouveau butin (prévenu
-    30 secondes avant) ;
+    30 secondes avant ; les coffres pétillent de vert quelques secondes) ;
   - à **6:00**, **« La bordure rétrécit ! »** : en 2 minutes 30, elle se resserre autour de l'île du centre. Dehors,
     elle fait mal (un cœur par seconde) : rejoins le centre !
 - **Pas de réapparition** : tomber dans le vide ou mourir, c'est fini, tu regardes la fin de la partie en
   spectateur. Si quelqu'un t'a frappé juste avant ta chute, c'est lui qui a l'élimination (« … a été poussé dans le
   vide (par …) »). À ta mort, tes objets tombent sur place.
-- **Gagner** : le **dernier debout** gagne. Si plusieurs joueurs tiennent jusqu'au bout des 10 minutes, ils gagnent
+- **Gagner** : le **dernier debout** gagne (barre dorée « Victoire de … ! » et feux d'artifice). Si plusieurs joueurs
+  tiennent jusqu'au bout des 10 minutes, ils gagnent
   ensemble. Puis ton bilan (joueurs éliminés, coffres ouverts), retour au salon et une **revanche** proposée
   (**[Rejouer au Sky Wars]**).
 - **Par deux** (si l'admin le règle) : deux coéquipiers sur la même île, la même couleur, et on ne peut pas se taper
@@ -628,10 +632,11 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
 - **Trois cartes**, au vote dans le menu :
   - **L'Archipel du QG** (12 îles) : des îles en fleurs avec leurs maisonnettes, des ruines sur les îles du milieu
     et, au centre, le petit QG fortifié.
-  - **Les Îles volcaniques** (8 îles) : basalte, magma et obsidienne au coucher du soleil, des cabanes en pierre noire
-    et, au centre, un volcan qui fume (attention à la lave du cratère !).
-  - **Le Royaume des glaces** (8 îles) : neige, sapins, igloos et bonshommes de neige ; au centre, le château de
-    glace et ses tours.
+  - **Les Îles volcaniques** (8 îles) : basalte, magma et obsidienne dans la lumière du soir, des cabanes en pierre
+    noire, des arbres de basalte et, au centre, un volcan qui fume, entouré de colonnes (attention à la lave du
+    cratère !).
+  - **Le Royaume des glaces** (8 îles) : au crépuscule, neige, sapins, igloos, traîneaux et bonshommes de neige ;
+    au centre, le château de glace, ses statues et son trône.
   Avec plus de joueurs que d'îles, c'est l'Archipel.
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu retrouves ta
   survie avec tes affaires (rien du Sky Wars ne passe en survie). S'il ne reste qu'un joueur, il gagne.

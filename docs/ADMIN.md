@@ -1149,15 +1149,18 @@ tout`).
 De 2 à 12 joueurs chacun pour soi (réglable : `jeux.skywars` dans `minijeux.yml` ; `joueurs-min: 1` permet un
 entraînement seul), ou **par deux** (`joueurs-par-equipe: 2` : 24 joueurs au plus, deux par île, pas de coups entre
 coéquipiers, la dernière équipe debout gagne). Une partie dure `duree-minutes: 10` au plus. Chacun commence sur son
-île dans une **cage de verre** à sa couleur, ouverte à la fin du compte à rebours. **Pas de kits** (exprès : tout le
+île (peinte à sa couleur) dans une **cage de verre** à sa couleur, ouverte à la fin du compte à rebours. La bordure
+reste invisible (1 000 blocs) jusqu'à son rétrécissement. **Pas de kits** (exprès : tout le
 monde part à égalité, les coffres sont le kit) : les trois coffres de chaque île de départ ont le **même noyau**
 (au moins 40 blocs, une arme, deux pièces d'armure, de la nourriture, tirés une fois par partie) et le même nombre de
-petits bonus ; les îles du milieu ont mieux, le centre le meilleur (diamant).
+petits bonus (trois, deux par deux ; 32 objets à lancer au plus par île, un arc toujours avec ses flèches, pas de
+doublons) ; les îles du milieu ont mieux, le centre le meilleur (diamant, une ou deux pommes d'or ; quatre coffres
+dans la cour et un en hauteur). Les coffres portent un nom (« Coffre de l'île … », « du milieu », « du centre »).
 - **Les événements** : `remplissage-secondes: 210` (3:30) → « Les coffres se remplissent ! » (annoncé 30 s avant ;
   0 : jamais) ; `bordure-secondes: 360` (6:00) → la bordure rétrécit autour de l'île du centre en
   `bordure-duree-secondes: 150` ; dehors, elle retire un cœur par seconde (0 : jamais). Au bout de la durée, les
   joueurs encore debout gagnent ensemble.
-- **Les règles du terrain** : on ne casse que les blocs posés par les joueurs ; pas de TNT ; pas de feu qui se
+- **Les règles du terrain** : on ne casse que les blocs posés par les joueurs (et les plantes, sans butin) ; pas de TNT ; pas de feu qui se
   propage ; la lave et l'eau des seaux se posent et se reprennent (la lave de la carte ne se prend pas) ; une perle
   ou un fruit de chorus ne fait jamais sortir de l'arène. Pas de réapparition : vide, bordure ou mort → spectateur ;
   le dernier à avoir frappé (10 s) a l'élimination. À la mort (hors vide), les objets tombent sur place.

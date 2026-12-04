@@ -58,19 +58,84 @@ class LogiqueSkyWarsTest {
                 for (int coffres = 1; coffres <= 4; coffres++) {
                     List<List<Butin.Objet>> c = Butin.ile(r, noyau, coffres, joueurs);
                     assertEquals(coffres, c.size());
-                    Map<Butin.Objet, Integer> vu = new HashMap<>();
+                    Map<String, Integer> vu = new HashMap<>();
                     for (List<Butin.Objet> k : c) {
                         assertTrue(k.size() <= Butin.CASES, "trop d'objets : " + k.size());
                         for (Butin.Objet o : k) {
-                            vu.merge(o, 1, Integer::sum);
+                            vu.merge(o.id(), o.nombre(), Integer::sum);
                         }
                     }
+                    Map<String, Integer> attendu = new HashMap<>();
                     for (Butin.Objet o : noyau) {
-                        assertTrue(vu.getOrDefault(o, 0) >= joueurs, "noyau incomplet : " + o);
+                        attendu.merge(o.id(), o.nombre() * joueurs, Integer::sum);
                     }
+                    attendu.forEach((id, n) -> assertTrue(vu.getOrDefault(id, 0) >= n, "noyau incomplet : " + id));
                 }
             }
         }
+    }
+
+    /** Les règles d'un coffre lisible, pour tous les coffres (îles seul et par deux sur 3 coffres, milieu, centre). */
+    @Test
+    void lesCoffresSontLisibles() {
+        for (long g = 0; g < 2000; g++) {
+            SplittableRandom r = new SplittableRandom(g);
+            List<Butin.Objet> noyau = Butin.noyau(r);
+            List<List<List<Butin.Objet>>> iles = List.of(Butin.ile(r, noyau, 3, 1), Butin.ile(r, noyau, 3, 2),
+                    Butin.remplissage(Butin.Sorte.ILE, r, 3));
+            for (List<List<Butin.Objet>> ile : iles) {
+                int lancers = 0;
+                boolean arc = false;
+                int fleches = 0;
+                for (List<Butin.Objet> c : ile) {
+                    lisible(c, "île " + g);
+                    for (Butin.Objet o : c) {
+                        if (o.categorie() == Butin.Categorie.LANCER) {
+                            lancers += o.nombre();
+                        }
+                        arc |= o.id().equals("bow");
+                        fleches += o.id().equals("arrow") ? o.nombre() : 0;
+                        assertFalse(o.id().startsWith("golden_") && o.categorie() == Butin.Categorie.ARMURE,
+                                "pas d'armure en or : " + o);
+                    }
+                    // seul : le noyau (7 objets en 3 coffres) et 3 bonus ; par deux : 2 bonus seulement
+                    assertTrue(c.size() <= 9, "coffre trop rempli (" + c.size() + ") : " + c);
+                }
+                assertTrue(lancers <= Butin.LANCERS_MAX, "trop d'objets à lancer sur une île : " + lancers);
+                assertTrue(fleches == 0 || arc, "des flèches sans arc sur une île : " + ile);
+            }
+            for (List<Butin.Objet> c : Butin.milieu(r, 2)) {
+                lisible(c, "milieu " + g);
+            }
+            for (List<Butin.Objet> c : Butin.centre(r, 5)) {
+                lisible(c, "centre " + g);
+                assertTrue(c.size() >= 4 && c.size() <= 5, "centre : " + c.size() + " piles " + c);
+                int pommes = c.stream().filter(o -> o.id().equals("golden_apple")).mapToInt(Butin.Objet::nombre).sum();
+                assertTrue(pommes <= 2, "trop de pommes d'or au centre : " + pommes);
+            }
+        }
+    }
+
+    private static void lisible(List<Butin.Objet> c, String ou) {
+        Set<String> emplacements = new HashSet<>();
+        Set<String> uniques = new HashSet<>();
+        Set<String> piles = new HashSet<>();
+        int armes = 0;
+        for (Butin.Objet o : c) {
+            if (o.categorie() == Butin.Categorie.ARME) {
+                armes++;
+            }
+            if (o.categorie() == Butin.Categorie.ARMURE) {
+                assertTrue(emplacements.add(o.emplacement()), ou + " : deux fois " + o.emplacement() + " " + c);
+            }
+            if (Butin.pile(o.id()) == 1) {
+                assertTrue(uniques.add(o.id() + "/" + o.potion()), ou + " : deux fois " + o.id() + " " + c);
+            } else if (o.nombre() < Butin.pile(o.id())) {
+                // une pile pas pleine : la seule de son espèce dans le coffre
+                assertTrue(piles.add(o.id() + o.enchantements()), ou + " : piles pas regroupées " + c);
+            }
+        }
+        assertTrue(armes <= 1, ou + " : deux armes " + c);
     }
 
     @Test
@@ -84,8 +149,8 @@ class LogiqueSkyWarsTest {
                     default -> false;
                 }), "milieu sans rien de bon : " + c);
             }
-            for (List<Butin.Objet> c : Butin.centre(r, 6)) {
-                assertTrue(c.size() >= 5 && c.size() <= Butin.CASES);
+            for (List<Butin.Objet> c : Butin.centre(r, 5)) {
+                assertTrue(c.size() >= 4 && c.size() <= Butin.CASES);
                 assertTrue(c.stream().anyMatch(o -> o.id().startsWith("diamond_")), "centre sans diamant : " + c);
             }
         }
@@ -96,6 +161,8 @@ class LogiqueSkyWarsTest {
         assertEquals(0.0, diamant(ile), 1e-9);
         assertTrue(diamant(centre) > 2 * diamant(milieu), diamant(centre) + " / " + diamant(milieu));
         assertTrue(centre.getOrDefault("golden_apple", 0.0) > ile.getOrDefault("golden_apple", 0.0));
+        // sur une île de départ, une flèche vient toujours avec son arc
+        assertEquals(ile.getOrDefault("bow", 0.0), ile.getOrDefault("arrow", 0.0), 1e-9);
     }
 
     private static double diamant(Map<String, Double> m) {
@@ -110,7 +177,7 @@ class LogiqueSkyWarsTest {
         for (Butin.Sorte s : Butin.Sorte.values()) {
             SplittableRandom r = new SplittableRandom(5);
             for (int i = 0; i < 20000; i++) {
-                Butin.Objet o = Butin.tirer(Butin.table(s), r);
+                for (Butin.Objet o : Butin.tirer(Butin.table(s), r)) {
                 Material m = Material.matchMaterial(o.id());
                 assertNotNull(m, o.id());
                 assertTrue(o.nombre() <= pile(o), o + " : au plus " + pile(o));
@@ -127,6 +194,8 @@ class LogiqueSkyWarsTest {
                 }
                 if (o.categorie() == Butin.Categorie.ARMURE) {
                     assertNotNull(o.emplacement(), o.id());
+                }
+                assertEquals(pile(o), Butin.pile(o.id()), o.id());
                 }
             }
         }
@@ -379,5 +448,27 @@ class LogiqueSkyWarsTest {
         // 5 joueurs par deux : 3 équipes, la dernière seule sur son île
         List<PlanArene.Point> cinq = p.apparitions(5, 2);
         assertEquals(cinq.get(4), p.iles().get(8).cages().getFirst());
+    }
+
+    @Test
+    void leBilanSeLitBien() {
+        assertEquals("<gray>Tu n'as éliminé personne et tu n'as ouvert aucun coffre.", PartieSkyWars.bilan(0, 0));
+        assertEquals("<gray>Tu n'as éliminé personne, mais tu as ouvert <white>1 coffre</white>.", PartieSkyWars.bilan(0, 1));
+        assertEquals("<gray>Tu as éliminé <white>1 joueur</white>, sans ouvrir aucun coffre.", PartieSkyWars.bilan(1, 0));
+        assertEquals("<gray>Tu as éliminé <white>2 joueurs</white> et ouvert <white>3 coffres</white>.",
+                PartieSkyWars.bilan(2, 3));
+    }
+
+    @Test
+    void lesPlantesSeFauchent() {
+        for (String id : new String[]{"short_grass", "minecraft:tall_grass", "fern", "oxeye_daisy", "cornflower",
+                "dead_bush", "red_mushroom", "crimson_roots", "snow", "minecraft:snow[layers=1]", "lilac"}) {
+            assertTrue(Socle.plante(id), id);
+            assertNotNull(Material.matchMaterial(id.replaceAll("\\[.*", "")), id);
+        }
+        for (String id : new String[]{"grass_block", "snow_block", "stone", "oak_leaves", "cherry_leaves", "chest",
+                "flowering_azalea", "vine"}) {
+            assertFalse(Socle.plante(id), id);
+        }
     }
 }

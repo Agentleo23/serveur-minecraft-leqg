@@ -17,6 +17,8 @@ import java.util.SplittableRandom;
  *   <li><b>îles intermédiaires</b> : mieux (fer, enchantements légers, arc, potions, pommes d'or, perles) ;</li>
  *   <li><b>centre</b> : le meilleur (diamant, enchantements, potions de force), au moins un objet en diamant par coffre.</li>
  * </ul>
+ * Chaque coffre reste lisible : jamais deux armes, jamais deux fois la même pièce d'armure, les objets pareils dans une
+ * seule pile, un arc toujours avec ses flèches, et au plus {@link #LANCERS_MAX} objets à lancer par île de départ.
  * Les tables sont pondérées : un objet de poids 6 sort deux fois plus souvent qu'un objet de poids 3.
  */
 public final class Butin {
@@ -63,16 +65,23 @@ public final class Butin {
         }
     }
 
-    /** Un tirage de la table : son poids, et ce qu'il donne. */
+    /** Un tirage de la table : son poids, et ce qu'il donne (un objet, ou un lot : un arc et ses flèches). */
     private record Lot(int poids, Tirage tirage) {
     }
 
     @FunctionalInterface
     private interface Tirage {
-        Objet tirer(SplittableRandom r);
+        List<Objet> tirer(SplittableRandom r);
     }
 
     static final String[] PIECES = {"helmet", "chestplate", "leggings", "boots"};
+
+    /** Objets à lancer (boules de neige, œufs) au plus sur une île de départ, tous ses coffres ensemble. */
+    public static final int LANCERS_MAX = 32;
+    /** Bonus par coffre d'une île de départ, seul. */
+    static final int BONUS_ILE = 3;
+    /** Bonus par coffre d'une île de départ, par deux (le noyau est déjà en double : des coffres lisibles). */
+    static final int BONUS_ILE_DEUX = 2;
 
     private Butin() {
     }
@@ -94,29 +103,48 @@ public final class Butin {
         return null;
     }
 
+    /** La taille d'une pile dans Minecraft (sans le registre du serveur). */
+    static int pile(String id) {
+        if (id.endsWith("_sword") || id.endsWith("_axe") || id.endsWith("_pickaxe") || id.endsWith("_shovel")
+                || id.equals("bow") || id.equals("fishing_rod") || id.endsWith("potion") || id.endsWith("_bucket")
+                || emplacement(id) != null) {
+            return 1;
+        }
+        if (id.equals("ender_pearl") || id.equals("snowball") || id.equals("egg")) {
+            return 16;
+        }
+        return 64;
+    }
+
     private static int entre(SplittableRandom r, int min, int max) {
         return min + r.nextInt(max - min + 1);
     }
 
     private static Tirage fixe(String id, int min, int max, Categorie c) {
-        return r -> Objet.de(id, entre(r, min, max), c);
+        return r -> List.of(Objet.de(id, entre(r, min, max), c));
     }
 
     private static Tirage enchante(String id, Categorie c, String... enchantements) {
-        return r -> new Objet(id, 1, c, List.of(enchantements), null);
+        return r -> List.of(new Objet(id, 1, c, List.of(enchantements), null));
     }
 
     private static Tirage piece(String matiere, String... enchantements) {
-        return r -> new Objet(matiere + "_" + PIECES[r.nextInt(PIECES.length)], 1, Categorie.ARMURE, List.of(enchantements),
-                null);
+        return r -> List.of(new Objet(matiere + "_" + PIECES[r.nextInt(PIECES.length)], 1, Categorie.ARMURE,
+                List.of(enchantements), null));
     }
 
-    private static Tirage potion(String effet, int nombre) {
-        return r -> new Objet("potion", nombre, Categorie.SOIN, List.of(), effet);
+    private static Tirage potion(String effet) {
+        return r -> List.of(new Objet("potion", 1, Categorie.SOIN, List.of(), effet));
     }
 
     private static Tirage blocs(int min, int max) {
-        return r -> Objet.de(BLOCS[r.nextInt(BLOCS.length)], entre(r, min, max), Categorie.BLOCS);
+        return r -> List.of(Objet.de(BLOCS[r.nextInt(BLOCS.length)], entre(r, min, max), Categorie.BLOCS));
+    }
+
+    /** Un arc et de quoi tirer avec (jamais des flèches seules sur une île de départ). */
+    private static Tirage arc(int min, int max, String... enchantements) {
+        return r -> List.of(new Objet("bow", 1, Categorie.ARC, List.of(enchantements), null),
+                Objet.de("arrow", entre(r, min, max), Categorie.FLECHES));
     }
 
     /** Les blocs de construction (on fait des ponts avec). */
@@ -130,10 +158,9 @@ public final class Butin {
     /** Les bonus des îles de départ. */
     static final List<Lot> ILE = List.of(
             new Lot(10, blocs(12, 20)),
-            new Lot(6, fixe("snowball", 8, 16, Categorie.LANCER)),
-            new Lot(6, fixe("egg", 8, 16, Categorie.LANCER)),
-            new Lot(4, fixe("bow", 1, 1, Categorie.ARC)),
-            new Lot(5, fixe("arrow", 6, 12, Categorie.FLECHES)),
+            new Lot(5, fixe("snowball", 8, 16, Categorie.LANCER)),
+            new Lot(5, fixe("egg", 8, 16, Categorie.LANCER)),
+            new Lot(5, arc(6, 10)),
             new Lot(5, fixe("stone_pickaxe", 1, 1, Categorie.OUTIL)),
             new Lot(2, fixe("iron_pickaxe", 1, 1, Categorie.OUTIL)),
             new Lot(3, fixe("stone_axe", 1, 1, Categorie.OUTIL)),
@@ -157,19 +184,19 @@ public final class Butin {
             new Lot(8, piece("iron")),
             new Lot(4, piece("iron", "protection:1")),
             new Lot(2, piece("diamond")),
-            new Lot(5, fixe("bow", 1, 1, Categorie.ARC)),
-            new Lot(3, enchante("bow", Categorie.ARC, "power:1")),
-            new Lot(6, fixe("arrow", 8, 16, Categorie.FLECHES)),
+            new Lot(5, arc(8, 12)),
+            new Lot(3, arc(8, 12, "power:1")),
+            new Lot(3, fixe("arrow", 8, 16, Categorie.FLECHES)),
             new Lot(5, fixe("golden_apple", 1, 2, Categorie.SOIN)),
             new Lot(4, fixe("ender_pearl", 1, 1, Categorie.MOBILITE)),
             new Lot(2, fixe("chorus_fruit", 2, 3, Categorie.MOBILITE)),
-            new Lot(4, potion("swiftness", 1)),
-            new Lot(4, potion("healing", 1)),
+            new Lot(4, potion("swiftness")),
+            new Lot(4, potion("healing")),
             new Lot(4, fixe("cooked_porkchop", 3, 5, Categorie.NOURRITURE)),
             new Lot(3, fixe("water_bucket", 1, 1, Categorie.SEAU)),
             new Lot(3, fixe("lava_bucket", 1, 1, Categorie.SEAU)),
             new Lot(3, fixe("iron_pickaxe", 1, 1, Categorie.OUTIL)),
-            new Lot(4, fixe("snowball", 12, 16, Categorie.LANCER)));
+            new Lot(4, fixe("snowball", 8, 16, Categorie.LANCER)));
 
     /** Le centre. */
     static final List<Lot> CENTRE = List.of(
@@ -179,15 +206,15 @@ public final class Butin {
             new Lot(8, piece("diamond")),
             new Lot(3, piece("diamond", "protection:1")),
             new Lot(4, piece("iron", "protection:2")),
-            new Lot(3, enchante("bow", Categorie.ARC, "power:2")),
-            new Lot(2, enchante("bow", Categorie.ARC, "punch:1")),
-            new Lot(5, fixe("arrow", 12, 24, Categorie.FLECHES)),
-            new Lot(5, fixe("golden_apple", 2, 3, Categorie.SOIN)),
-            new Lot(5, fixe("ender_pearl", 1, 2, Categorie.MOBILITE)),
-            new Lot(3, potion("strength", 1)),
-            new Lot(3, potion("swiftness", 1)),
-            new Lot(4, potion("healing", 1)),
-            new Lot(2, potion("regeneration", 1)),
+            new Lot(3, arc(12, 20, "power:2")),
+            new Lot(2, arc(12, 20, "punch:1")),
+            new Lot(3, fixe("arrow", 12, 24, Categorie.FLECHES)),
+            new Lot(4, fixe("golden_apple", 1, 2, Categorie.SOIN)),
+            new Lot(3, fixe("ender_pearl", 1, 1, Categorie.MOBILITE)),
+            new Lot(3, potion("strength")),
+            new Lot(3, potion("swiftness")),
+            new Lot(4, potion("healing")),
+            new Lot(2, potion("regeneration")),
             new Lot(3, fixe("lava_bucket", 1, 1, Categorie.SEAU)),
             new Lot(2, fixe("water_bucket", 1, 1, Categorie.SEAU)),
             new Lot(2, fixe("diamond_pickaxe", 1, 1, Categorie.OUTIL)),
@@ -202,8 +229,8 @@ public final class Butin {
         };
     }
 
-    /** Un tirage pondéré dans une table. */
-    static Objet tirer(List<Lot> table, SplittableRandom r) {
+    /** Un tirage pondéré dans une table : un objet, ou un lot de deux (un arc et ses flèches). */
+    static List<Objet> tirer(List<Lot> table, SplittableRandom r) {
         int total = 0;
         for (Lot l : table) {
             total += l.poids();
@@ -223,9 +250,104 @@ public final class Butin {
         SplittableRandom r = new SplittableRandom(graine);
         Map<String, Double> out = new LinkedHashMap<>();
         for (int i = 0; i < tirages; i++) {
-            out.merge(tirer(table(s), r).id(), 1.0 / tirages, Double::sum);
+            for (Objet o : tirer(table(s), r)) {
+                out.merge(o.id(), 1.0 / tirages, Double::sum);
+            }
         }
         return out;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Un coffre lisible : pas deux armes, pas deux fois la même pièce d'armure, les piles pareilles regroupées
+    // ════════════════════════════════════════════════════════════
+
+    /** Ce qu'on compte sur toute une île (les objets à lancer). */
+    static final class Compte {
+        int lancers;
+    }
+
+    /** Deux objets qui se rangent dans la même pile (même objet, mêmes enchantements, même potion). */
+    private static boolean pareils(Objet a, Objet b) {
+        return a.id().equals(b.id()) && a.enchantements().equals(b.enchantements())
+                && java.util.Objects.equals(a.potion(), b.potion());
+    }
+
+    /** Ce lot peut-il aller dans ce coffre ? */
+    static boolean accepte(List<Objet> coffre, List<Objet> lot, Compte compte) {
+        int lancers = 0;
+        for (Objet o : lot) {
+            for (Objet d : coffre) {
+                if (o.categorie() == Categorie.ARME && d.categorie() == Categorie.ARME) {
+                    return false;
+                }
+                if (o.categorie() == Categorie.ARMURE && d.categorie() == Categorie.ARMURE
+                        && java.util.Objects.equals(o.emplacement(), d.emplacement())) {
+                    return false;
+                }
+                if (pile(o.id()) == 1 && o.id().equals(d.id()) && java.util.Objects.equals(o.potion(), d.potion())) {
+                    return false; // deux arcs, deux seaux d'eau, deux potions de soin…
+                }
+                if ((o.categorie() == Categorie.SOIN || o.categorie() == Categorie.MOBILITE) && o.id().equals(d.id())
+                        && java.util.Objects.equals(o.potion(), d.potion())) {
+                    return false; // une seule pile de pommes d'or, de perles… par coffre
+                }
+            }
+            if (o.categorie() == Categorie.LANCER) {
+                lancers += o.nombre();
+            }
+        }
+        return compte.lancers + lancers <= LANCERS_MAX;
+    }
+
+    /** Range ce lot dans le coffre, en complétant les piles pareilles (jusqu'à la taille d'une pile). */
+    static void mettre(List<Objet> coffre, List<Objet> lot, Compte compte) {
+        for (Objet o : lot) {
+            if (o.categorie() == Categorie.LANCER) {
+                compte.lancers += o.nombre();
+            }
+            int reste = o.nombre();
+            int max = pile(o.id());
+            for (int i = 0; i < coffre.size() && reste > 0 && max > 1; i++) {
+                Objet d = coffre.get(i);
+                if (pareils(d, o) && d.nombre() < max) {
+                    int n = Math.min(max - d.nombre(), reste);
+                    coffre.set(i, new Objet(d.id(), d.nombre() + n, d.categorie(), d.enchantements(), d.potion()));
+                    reste -= n;
+                }
+            }
+            while (reste > 0) {
+                int n = Math.min(max, reste);
+                coffre.add(new Objet(o.id(), n, o.categorie(), o.enchantements(), o.potion()));
+                reste -= n;
+            }
+        }
+    }
+
+    /**
+     * Ajoute au coffre un tirage de la table qui respecte les règles d'un coffre lisible (au plus {@code essais}
+     * tirages) ; false si aucun ne convenait.
+     */
+    private static boolean ajouter(List<Objet> coffre, List<Lot> table, SplittableRandom r, Compte compte,
+                                   java.util.function.Predicate<List<Objet>> filtre) {
+        for (int essai = 0; essai < 40; essai++) {
+            List<Objet> lot = tirer(table, r);
+            if (filtre.test(lot) && accepte(coffre, lot, compte)) {
+                mettre(coffre, lot, compte);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean tout(List<Objet> lot) {
+        return true;
+    }
+
+    /** Remplit le coffre jusqu'à {@code cible} piles (au plus 80 tirages : une table trop pauvre ne bloque jamais). */
+    private static void completer(List<Objet> coffre, int cible, List<Lot> table, SplittableRandom r, Compte compte) {
+        for (int essai = 0; essai < 80 && coffre.size() < cible; essai++) {
+            ajouter(coffre, table, r, compte, lot -> coffre.size() + lot.size() <= cible);
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -234,7 +356,7 @@ public final class Butin {
 
     /**
      * Le noyau d'une partie (pour un joueur) : deux lots de blocs (au moins 40 blocs), une arme, deux pièces d'armure
-     * différentes, de la nourriture et un objet à lancer (ou une canne à pêche).
+     * différentes (cotte de mailles ou fer), de la nourriture et un objet à lancer (ou une canne à pêche).
      */
     public static List<Objet> noyau(SplittableRandom r) {
         List<Objet> out = new ArrayList<>();
@@ -247,8 +369,8 @@ public final class Butin {
         int p1 = r.nextInt(PIECES.length);
         int p2 = (p1 + 1 + r.nextInt(PIECES.length - 1)) % PIECES.length;
         for (int p : new int[]{p1, p2}) {
-            int m = r.nextInt(100);
-            String matiere = m < 45 ? "chainmail" : m < 75 ? "iron" : "golden";
+            // l'or ne protège pas mieux que le cuir : cotte de mailles ou fer
+            String matiere = r.nextInt(100) < 55 ? "chainmail" : "iron";
             out.add(Objet.de(matiere + "_" + PIECES[p], 1, Categorie.ARMURE));
         }
         out.add(r.nextBoolean() ? Objet.de("cooked_beef", entre(r, 4, 6), Categorie.NOURRITURE)
@@ -259,27 +381,29 @@ public final class Butin {
         return out;
     }
 
-    /** Bonus par coffre d'une île de départ. */
-    static final int BONUS_ILE = 3;
-
     /**
-     * Les coffres d'une île de départ : le noyau (une fois par joueur de l'île) réparti dans les coffres, et
-     * {@link #BONUS_ILE} bonus par coffre.
+     * Les coffres d'une île de départ : le noyau (une fois par joueur de l'île) réparti dans les coffres (le
+     * coéquipier décalé d'un coffre : jamais deux armes ensemble), puis des bonus ({@link #BONUS_ILE} par coffre seul,
+     * {@link #BONUS_ILE_DEUX} par deux) qui respectent les règles d'un coffre lisible, et au plus
+     * {@link #LANCERS_MAX} objets à lancer sur l'île.
      *
      * @param noyau   le noyau de la partie ({@link #noyau}), le même pour toutes les îles
      * @param joueurs joueurs sur cette île (2 par deux)
      */
     public static List<List<Objet>> ile(SplittableRandom r, List<Objet> noyau, int coffres, int joueurs) {
         List<List<Objet>> out = vides(coffres);
-        int i = 0;
-        for (int j = 0; j < Math.max(1, joueurs); j++) {
-            for (Objet o : noyau) {
-                out.get(i++ % out.size()).add(o);
+        Compte compte = new Compte();
+        int n = Math.max(1, joueurs);
+        for (int j = 0; j < n; j++) {
+            for (int k = 0; k < noyau.size(); k++) {
+                // le noyau passe toujours (c'est la garantie du départ), même au-delà des règles
+                mettre(out.get((k + j) % out.size()), List.of(noyau.get(k)), compte);
             }
         }
+        int bonus = n >= 2 ? BONUS_ILE_DEUX : BONUS_ILE;
         for (List<Objet> c : out) {
-            for (int k = 0; k < BONUS_ILE * Math.max(1, joueurs); k++) {
-                c.add(tirer(ILE, r));
+            for (int k = 0; k < bonus; k++) {
+                ajouter(c, ILE, r, compte, Butin::tout);
             }
         }
         return out;
@@ -288,33 +412,23 @@ public final class Butin {
     /** Les coffres d'une île intermédiaire : au moins une arme, une armure, un arc ou un soin par coffre. */
     public static List<List<Objet>> milieu(SplittableRandom r, int coffres) {
         List<List<Objet>> out = vides(coffres);
+        Compte compte = new Compte();
         for (List<Objet> c : out) {
-            Objet bon;
-            do {
-                bon = tirer(MILIEU, r);
-            } while (!bon(bon));
-            c.add(bon);
-            int n = entre(r, 3, 5);
-            for (int k = 0; k < n; k++) {
-                c.add(tirer(MILIEU, r));
-            }
+            compte.lancers = 0; // une île du milieu n'est pas une île de départ : le plafond compte par coffre
+            ajouter(c, MILIEU, r, compte, lot -> bon(lot.getFirst()));
+            completer(c, 1 + entre(r, 3, 4), MILIEU, r, compte);
         }
         return out;
     }
 
-    /** Les coffres du centre : au moins un objet en diamant par coffre. */
+    /** Coffres du centre : un objet en diamant, puis de quoi arriver à 4 ou 5 piles. */
     public static List<List<Objet>> centre(SplittableRandom r, int coffres) {
         List<List<Objet>> out = vides(coffres);
+        Compte compte = new Compte();
         for (List<Objet> c : out) {
-            Objet diamant;
-            do {
-                diamant = tirer(CENTRE, r);
-            } while (!diamant.id().startsWith("diamond_"));
-            c.add(diamant);
-            int n = entre(r, 4, 6);
-            for (int k = 0; k < n; k++) {
-                c.add(tirer(CENTRE, r));
-            }
+            compte.lancers = 0;
+            ajouter(c, CENTRE, r, compte, lot -> lot.getFirst().id().startsWith("diamond_"));
+            completer(c, entre(r, 4, 5), CENTRE, r, compte);
         }
         return out;
     }
@@ -327,10 +441,11 @@ public final class Butin {
         return switch (s) {
             case ILE -> {
                 List<List<Objet>> out = vides(coffres);
+                Compte compte = new Compte();
                 for (List<Objet> c : out) {
-                    c.add(tirer(List.of(new Lot(1, blocs(16, 24))), r));
+                    mettre(c, blocs(16, 24).tirer(r), compte);
                     for (int k = 0; k < BONUS_ILE; k++) {
-                        c.add(tirer(ILE, r));
+                        ajouter(c, ILE, r, compte, Butin::tout);
                     }
                 }
                 yield out;

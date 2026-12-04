@@ -28,10 +28,17 @@ final class DessinVolcans {
                 return "blackstone";
             }
             if (l > 0.66) {
-                return h < 0.5 ? "coarse_dirt" : "podzol[snowy=false]";
+                // les anciennes plaques de terre : un mélange de basalte lisse et de pierre noire
+                return h < 0.5 ? "smooth_basalt" : "blackstone";
             }
-            if (h < 0.08) {
+            if (h < 0.025 && d > 2.5) {
+                return "crying_obsidian";
+            }
+            if (h < 0.07) {
                 return "netherrack";
+            }
+            if (h < 0.09) {
+                return "crimson_nylium";
             }
             if (h < 0.3) {
                 return "tuff";
@@ -106,7 +113,8 @@ final class DessinVolcans {
             double[] c = Assemblage.place(i, 6, 62, 0.3);
             a.rocher(VOLCAN, c[0], c[1], SOL + 4 - (i % 3) * 9, 2.4 + (i % 3) * 0.6);
         }
-        return a.fin(CarteSkyWars.VOLCANS, SOL, 12_300, CENTRE + 1, RAYON_DEPARTS);
+        // la lumière dorée de la fin d'après-midi (plus le coucher de soleil, trop sombre)
+        return a.fin(CarteSkyWars.VOLCANS, SOL, 12_050, CENTRE + 1, RAYON_DEPARTS);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -120,10 +128,9 @@ final class DessinVolcans {
         Socle.ile(m, a.b, VOLCAN, c[0] + 0.5, c[2] + 0.5, 8.0, 1.5, SOL, 4.6, 2.0, 18, 1.7);
         a.depart(n, r);
         cabane(a, r, n);
-        // l'arbre calciné, à gauche
-        r.fonder(-5, 0, -5, 0, 1, 0, "blackstone", 3);
-        r.poser(-5, 0, 0, "coarse_dirt");
-        arbreMort(a, r, -5, 0);
+        // l'« arbre » de basalte, à gauche, à l'écart des cages
+        r.fonder(-6, -2, -6, -2, 1, 0, "blackstone", 3);
+        arbreDeBasalte(a, r, -6, -2);
         // deux coffres dehors
         r.poser(-3, 0, 2, "blackstone");
         r.poser(-3, 1, 2, null);
@@ -131,12 +138,13 @@ final class DessinVolcans {
         r.poser(5, 0, 0, "polished_blackstone");
         r.remplir(5, 1, 0, 5, 3, 0, null);
         a.coffre(r, 5, 1, 0, 3, Butin.Sorte.ILE, n);
-        // une lanterne d'âme sur un poteau
-        r.poser(5, 0, 2, "polished_blackstone");
+        // un lampadaire de pierre noire coiffé d'une grenouillère ocre, à l'écart des cages
+        r.fonder(7, -2, 7, -2, 1, 0, "blackstone", 3);
+        r.poser(7, 0, -2, "polished_blackstone");
         for (int y = 1; y <= 2; y++) {
-            r.poser(5, y, 2, "polished_blackstone_wall");
+            r.poser(7, y, -2, "polished_blackstone_wall");
         }
-        r.poser(5, 3, 2, Etats.lanterne("soul_lantern", false));
+        r.poser(7, 3, -2, Etats.axe("ochre_froglight", 'y'));
         // de la pierre noire polie autour des cages, et rien qui dépasse dessous
         for (int u = -1; u <= 4; u++) {
             for (int v = -1; v <= 1; v++) {
@@ -153,13 +161,12 @@ final class DessinVolcans {
                 }
                 String id = m.id(x, y, z);
                 double h = a.b.hasard(x, y + 9, z);
-                if (id != null && (id.endsWith("coarse_dirt") || id.endsWith("podzol")) && h < 0.25) {
-                    m.poser(x, y + 1, z, h < 0.12 ? "dead_bush" : h < 0.18 ? "brown_mushroom" : "red_mushroom");
-                } else if (id != null && id.endsWith("netherrack") && h < 0.15) {
-                    m.poser(x, y + 1, z, "crimson_roots");
+                if (id != null && id.endsWith("crimson_nylium") && h < 0.7) {
+                    m.poser(x, y + 1, z, h < 0.45 ? "crimson_roots" : "crimson_fungus");
                 }
             }
         }
+        a.degager(r);
         // l'avant des cages reste libre
         for (int u = -1; u <= 4; u++) {
             for (int v = -1; v <= 1; v++) {
@@ -195,9 +202,10 @@ final class DessinVolcans {
                 }
             }
         }
-        r.poser(-2, 2, -6, "orange_stained_glass_pane");
-        r.poser(2, 2, -6, "orange_stained_glass_pane");
-        r.poser(0, 2, v1, "orange_stained_glass_pane");
+        // vitres, bannières et tapis à la couleur de l'île (orange sur une île libre)
+        a.peindre(r, n, -2, 2, -6, "{c}_stained_glass_pane", "orange");
+        a.peindre(r, n, 2, 2, -6, "{c}_stained_glass_pane", "orange");
+        a.peindre(r, n, 0, 2, v1, "{c}_stained_glass_pane", "orange");
         r.poser(0, 1, v2, Etats.porte("dark_oak_door", "{avant}", false, false, false));
         r.poser(0, 2, v2, Etats.porte("dark_oak_door", "{avant}", true, false, false));
         // toit plat à pans de bois sombre, rebord en dalles
@@ -221,33 +229,67 @@ final class DessinVolcans {
         // une cheminée de pierre noire
         r.remplir(2, 4, v1 + 1, 2, 7, v1 + 1, "polished_blackstone_bricks");
         r.poser(2, 8, v1 + 1, Etats.dalle("polished_blackstone_brick_slab", "bottom"));
-        r.poser(0, 4, v2 + 1, "orange_stained_glass");
-        r.poser(-1, 2, v2 + 1, Etats.banniereMurale("orange", "{avant}"));
-        r.poser(1, 2, v2 + 1, Etats.banniereMurale("black", "{avant}"));
-        r.poser(0, 3, -6, Etats.lanterne("soul_lantern", true));
+        a.peindre(r, n, 0, 4, v2 + 1, "{c}_stained_glass", "orange");
+        a.peindre(r, n, -1, 2, v2 + 1, Etats.banniereMurale("{c}", "{avant}"), "orange");
+        a.peindre(r, n, 1, 2, v2 + 1, Etats.banniereMurale("{c}", "{avant}"), "black");
+        // de la lumière chaude sous le toit : champilampes dans le faîte
+        r.poser(0, 5, -7, "shroomlight");
+        r.poser(0, 5, -5, "shroomlight");
+        r.poser(0, 4, -6, Etats.lanterne("lantern", true));
         a.coffre(r, 0, 1, v1 + 1, 0, Butin.Sorte.ILE, n);
         r.poser(-1, 1, v1 + 1, Etats.tourne("barrel", "up"));
         r.poser(1, 1, v1 + 1, Etats.tourne("blast_furnace", "{avant}"));
-        r.remplir(-1, 1, -6, 1, 1, v2 - 1, "orange_carpet");
+        for (int u = -1; u <= 1; u++) {
+            for (int v = -6; v <= v2 - 1; v++) {
+                a.peindre(r, n, u, 1, v, "{c}_carpet", "orange");
+            }
+        }
         for (int v = v2 + 1; v <= -2; v++) {
             r.poser(0, 0, v, "polished_blackstone_bricks");
             r.poser(0, 1, v, null);
         }
     }
 
-    /** Un arbre mort et noirci (tronc de chêne noir écorcé, branches tordues). */
-    static void arbreMort(Assemblage a, Rep r, int u, int v) {
-        int h = 5;
+    /**
+     * Un « arbre » de basalte : une colonne de basalte qui se tord, deux branches de basalte poli, un champignon
+     * carmin et des racines sur une touffe de nylium au pied, des lianes pleureuses qui pendent.
+     */
+    static void arbreDeBasalte(Assemblage a, Rep r, int u, int v) {
+        int h = 4;
+        r.poser(u, 0, v, "crimson_nylium");
         for (int y = 1; y <= h; y++) {
-            r.poser(u, y, v, "stripped_dark_oak_log[axis=y]");
+            r.poser(u, y, v, y == h ? "polished_basalt[axis=y]" : "basalt[axis=y]");
         }
-        r.poser(u + 1, h - 1, v, "stripped_dark_oak_log[axis={axeU}]");
-        r.poser(u + 2, h, v, "stripped_dark_oak_log[axis=y]");
-        r.poser(u - 1, h, v + 1, "stripped_dark_oak_log[axis={axeV}]");
-        r.poser(u - 1, h + 1, v + 1, "stripped_dark_oak_log[axis=y]");
-        r.poser(u, h + 1, v - 1, "stripped_dark_oak_log[axis={axeV}]");
-        r.poser(u, h + 2, v - 1, "dark_oak_fence");
-        r.poser(u + 2, h + 1, v, "dark_oak_fence");
+        r.poser(u + 1, h, v, "basalt[axis={axeU}]");
+        r.poser(u + 1, h + 1, v, "basalt[axis=y]");
+        r.poser(u + 1, h + 2, v, "shroomlight");
+        r.poser(u, h + 1, v, "basalt[axis=y]");
+        r.poser(u, h + 2, v - 1, "basalt[axis={axeV}]");
+        r.poser(u, h + 2, v, "crimson_nylium"); // le champignon tient sur sa touffe de nylium
+        r.poser(u, h + 3, v, "crimson_fungus");
+        r.poser(u, h + 1, v - 1, "weeping_vines[age=25]");
+        r.poser(u + 2, h + 2, v, "nether_wart_block");
+        r.poser(u + 2, h + 1, v, "weeping_vines_plant");
+        r.poser(u + 2, h, v, "weeping_vines[age=25]");
+        for (int[] d : new int[][]{{-1, 0}, {0, 1}, {1, 1}}) {
+            if (!r.vide(u + d[0], -1, v + d[1]) || !r.vide(u + d[0], 0, v + d[1])) {
+                r.poser(u + d[0], 0, v + d[1], "crimson_nylium");
+                r.poserSiVide(u + d[0], 1, v + d[1], d[0] == 0 ? "crimson_roots" : "warped_roots");
+            }
+        }
+    }
+
+    /** Une colonne du cône posée à la hauteur {@code h} exactement (dessous rempli, dessus dégagé). */
+    static void colonne(Maquette m, int x, int z, int sol, int h, String dessus) {
+        for (int y = sol + 1; y < sol + h; y++) {
+            if (m.vide(x, y, z)) {
+                m.poser(x, y, z, "blackstone");
+            }
+        }
+        m.poser(x, sol + h, z, dessus);
+        for (int y = sol + h + 1; y <= sol + SOMMET + 1; y++) {
+            m.poser(x, y, z, null);
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -295,65 +337,129 @@ final class DessinVolcans {
     //  Le centre : le volcan
     // ════════════════════════════════════════════════════════════
 
+    /** Hauteur du cône au plus (au-dessus du plateau du centre) ; le bord du cratère monte encore au-dessus. */
+    static final int SOMMET = 11;
+    /** La surface du lac de lave, au-dessus du plateau du centre. */
+    static final int LAVE = 9;
+
     static void centre(Assemblage a) {
         Maquette m = a.m;
         Bruit b = a.b;
         int sol = SOL + 2;
         Socle.ile(m, b, VOLCAN, 0.5, 0.5, CENTRE, 1.6, sol, 10, 0, 24, 1.6);
-        // le cône : des terrasses d'un bloc, en montant vers le cratère (rayon 3), puis la lave
-        int sommet = 8;
-        for (int x = -11; x <= 11; x++) {
-            for (int z = -11; z <= 11; z++) {
-                double d = Math.hypot(x, z) + (b.lisse(x, z, 3.0) - 0.5) * 1.2;
+        // le cône : des terrasses qui montent de plus en plus raide vers le cratère (rayon 3), rempli de lave
+        int[][] haut = new int[25][25];
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -12; z <= 12; z++) {
+                haut[x + 12][z + 12] = -1;
+                double r = Math.hypot(x, z);
+                double d = r + (b.lisse(x, z, 3.0) - 0.5) * 1.2;
                 if (d > 10.5) {
                     continue;
                 }
-                int h = (int) Math.min(sommet, Math.floor((10.5 - d) * 0.9));
-                boolean cratere = Math.hypot(x, z) < 3.2;
+                boolean cratere = r < 3.2;
+                int h = cratere ? LAVE - 1 : (int) Math.min(SOMMET, Math.floor((10.5 - d) * 1.45));
+                haut[x + 12][z + 12] = h;
                 for (int y = sol + 1; y <= sol + h; y++) {
                     double hh = b.hasard(x, y, z);
+                    // jamais de magma sur un dessus où l'on marche
                     String e = y == sol + h
-                            ? (hh < 0.15 ? "magma_block" : hh < 0.45 ? "basalt[axis=y]" : hh < 0.7 ? "blackstone" : "tuff")
+                            ? (hh < 0.4 ? "basalt[axis=y]" : hh < 0.65 ? "blackstone" : hh < 0.85 ? "smooth_basalt" : "tuff")
                             : "blackstone";
                     m.poser(x, y, z, e);
                 }
                 if (cratere) {
-                    // la lave : creusée dans le cône, sur du magma
-                    for (int y = sol + 4; y <= sol + h; y++) {
-                        m.poser(x, y, z, y <= sol + 5 ? "lava[level=0]" : null);
-                    }
-                    m.poser(x, sol + 3, z, "magma_block");
+                    m.poser(x, sol + LAVE - 1, z, "magma_block");
+                    m.poser(x, sol + LAVE, z, "lava[level=0]");
                 }
             }
+        }
+        // des fentes de magma sur les flancs (là où la paroi se voit, jamais sur un dessus) : la lueur se voit de loin
+        for (int x = -11; x <= 11; x++) {
+            for (int z = -11; z <= 11; z++) {
+                int h = haut[x + 12][z + 12];
+                if (h < 2 || Math.hypot(x, z) < 3.2) {
+                    continue;
+                }
+                for (int y = 1; y < h; y++) {
+                    boolean paroi = false;
+                    for (int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int xx = x + v[0];
+                        int zz = z + v[1];
+                        int hv = Math.abs(xx) <= 12 && Math.abs(zz) <= 12 ? haut[xx + 12][zz + 12] : -1;
+                        paroi |= hv < y;
+                    }
+                    if (paroi && b.lisse(x * 2.0 + y * 3, z * 2.0 - y * 3, 2.5) > 0.62) {
+                        m.poser(x, sol + y, z, "magma_block");
+                    }
+                }
+            }
+        }
+        // le bord du cratère : un anneau de colonnes de basalte, plus haut que la lave (personne n'y tombe d'un coup)
+        double[] angles = {Math.PI / 2, Math.PI / 2 + 2 * Math.PI / 3, Math.PI / 2 + 4 * Math.PI / 3};
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                double r = Math.hypot(x, z);
+                if (r < 3.2 || r >= 4.6) {
+                    continue;
+                }
+                int base = Socle.dessus(m, x, z, sol, sol + SOMMET + 4);
+                double hh = b.hasard(x, 91, z);
+                int top = sol + LAVE + 2 + (hh < 0.4 ? 1 : 0) + (hh < 0.12 ? 1 : 0);
+                for (int y = base + 1; y <= top; y++) {
+                    m.poser(x, y, z, y == top ? "polished_basalt[axis=y]" : "basalt[axis=y]");
+                }
+            }
+        }
+        // trois feux de camp en feu de signal sur le bord, hors de portée : la fumée se voit de toutes les îles
+        for (double ang : angles) {
+            int x = (int) Math.round(Math.cos(ang) * 3.9);
+            int z = (int) Math.round(Math.sin(ang) * 3.9);
+            int y = Socle.dessus(m, x, z, sol, sol + SOMMET + 6);
+            m.poser(x, y, z, Etats.axe("hay_block", 'y'));
+            m.poser(x, y + 1, z, "campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]");
         }
         // la lave est tenue de tous les côtés : un bloc de basalte partout où elle toucherait le vide
         for (int x = -5; x <= 5; x++) {
             for (int z = -5; z <= 5; z++) {
-                for (int y = sol + 4; y <= sol + 5; y++) {
-                    if (!m.est(x, y, z, "lava")) {
-                        continue;
+                int y = sol + LAVE;
+                if (!m.est(x, y, z, "lava")) {
+                    continue;
+                }
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    if (m.vide(x + d[0], y, z + d[1])) {
+                        m.poser(x + d[0], y, z + d[1], "basalt[axis=y]");
                     }
-                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                        if (m.vide(x + d[0], y, z + d[1])) {
-                            m.poser(x + d[0], y, z + d[1], "basalt[axis=y]");
-                        }
-                    }
-                    if (m.vide(x, y - 1, z)) {
-                        m.poser(x, y - 1, z, "magma_block");
-                    }
+                }
+                if (m.vide(x, y - 1, z)) {
+                    m.poser(x, y - 1, z, "magma_block");
                 }
             }
         }
-        // le bord du cratère, un anneau de basalte un peu plus haut
-        for (int x = -5; x <= 5; x++) {
-            for (int z = -5; z <= 5; z++) {
-                double d = Math.hypot(x, z);
-                if (d >= 3.2 && d < 4.4 && b.hasard(x, 77, z) < 0.6) {
-                    int y = Socle.dessus(m, x, z, sol, sol + sommet + 2);
-                    m.poser(x, y + 1, z, "basalt[axis=y]");
+        // un sentier en escalier de pierre noire, au nord, jusqu'au replat du coffre d'en haut
+        int replat = 6;
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -7; z <= -6; z++) {
+                colonne(m, x, z, sol, replat, "polished_blackstone");
+            }
+            for (int k = 1; k <= replat - 1; k++) {
+                int z = -7 - k;
+                int h = replat - k;
+                if (Math.hypot(x, z) > CENTRE + 1.5) {
+                    break;
+                }
+                colonne(m, x, z, sol, h, "polished_blackstone_bricks");
+                m.poser(x, sol + h + 1, z, Etats.escalier("polished_blackstone_brick_stairs", "south", false));
+                for (int y = sol + h + 2; y <= sol + h + 4; y++) {
+                    m.poser(x, y, z, null);
                 }
             }
         }
+        a.coffre(0, sol + replat + 1, -6, "north", Butin.Sorte.CENTRE, -1);
+        m.poser(-1, sol + replat + 1, -6, "polished_blackstone_wall");
+        m.poser(-1, sol + replat + 2, -6, Etats.axe("ochre_froglight", 'y'));
+        m.poser(1, sol + replat + 1, -6, "polished_blackstone_wall");
+        m.poser(1, sol + replat + 2, -6, Etats.axe("ochre_froglight", 'y'));
         // quatre grottes au pied du volcan, chacune avec son coffre, et un coffre sur une terrasse en hauteur
         for (int i = 0; i < 4; i++) {
             double ang = Math.PI / 4 + i * Math.PI / 2;
@@ -374,16 +480,6 @@ final class DessinVolcans {
             int lz = z + dz + dx;
             m.poser(lx, sol + 1, lz, "polished_blackstone_wall");
             m.poser(lx, sol + 2, lz, Etats.lanterne("soul_lantern", false));
-        }
-        // les deux coffres d'en haut, sur le bord du cratère (nord et sud), sur une marche de pierre polie
-        for (int s : new int[]{-1, 1}) {
-            int z = s * 5;
-            int y = Socle.dessus(m, 0, z, sol, sol + sommet + 2);
-            m.poser(0, y, z, "polished_blackstone");
-            for (int k = 1; k <= 3; k++) {
-                m.poser(0, y + k, z, null);
-            }
-            a.coffre(0, y + 1, z, s < 0 ? "north" : "south", Butin.Sorte.CENTRE, -1);
         }
         // des braseros éteints et des colonnes de basalte autour
         for (int i = 0; i < 8; i++) {

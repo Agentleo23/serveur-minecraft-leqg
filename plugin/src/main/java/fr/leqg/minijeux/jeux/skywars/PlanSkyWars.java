@@ -18,9 +18,26 @@ import java.util.List;
  * @param sol         la hauteur du dessus des îles de départ (on y marche à {@code sol + 1})
  * @param heure       heure de Minecraft (ticks : 6000 midi)
  * @param centre      rayon de l'île du centre (la bordure finit un peu au-delà)
+ * @param peintures   les blocs d'une île de départ repeints à la couleur du groupe qui l'occupe (bannières, tapis…)
  */
 public record PlanSkyWars(CarteSkyWars carte, Maquette maquette, List<IleDepart> iles, List<Coffre> coffres,
-                          PlanArene.Point spectateurs, int sol, long heure, int centre) {
+                          PlanArene.Point spectateurs, int sol, long heure, int centre, List<Peinture> peintures) {
+
+    /** Côté de la bordure avant l'événement : très loin, on ne la voit pas (elle se pose au bord au moment voulu). */
+    public static final double BORDURE_INVISIBLE = 1000;
+
+    /**
+     * Un bloc d'une île de départ à la couleur de son groupe.
+     *
+     * @param modele l'état du bloc, où {@code {c}} est la couleur (« {c}_carpet », « {c}_wall_banner[facing=north] »)
+     */
+    public record Peinture(int ile, int x, int y, int z, String modele) {
+
+        /** L'état du bloc pour cette couleur (« red »). */
+        public String etat(String couleur) {
+            return modele.replace("{c}", couleur);
+        }
+    }
 
     /** Hauteur des pieds dans une cage, au-dessus du sol de l'île (chute de 3 blocs : aucun dégât). */
     public static final int HAUTEUR_CAGE = 3;
@@ -46,6 +63,18 @@ public record PlanSkyWars(CarteSkyWars carte, Maquette maquette, List<IleDepart>
         }
         iles = List.copyOf(iles);
         coffres = List.copyOf(coffres);
+        peintures = List.copyOf(peintures);
+    }
+
+    /** Les blocs à peindre d'une île de départ. */
+    public List<Peinture> peinturesDeLIle(int ile) {
+        List<Peinture> out = new ArrayList<>();
+        for (Peinture p : peintures) {
+            if (p.ile() == ile) {
+                out.add(p);
+            }
+        }
+        return out;
     }
 
     /** Le plus loin du centre où il y a du décor (blocs). */
