@@ -18,8 +18,9 @@
 //   C4 kill -9 en pleine chasse, un cacheur figé (après une sauvegarde) : au redémarrage, l'arène restée sur le disque
 //      est supprimée et chacun retrouve sa survie à la connexion (plus d'invisibilité, plus d'aveuglement)
 //   C5 les trois cartes : chacune se crée sans état de bloc inconnu, annonce son nom, chercheur dans la salle d'attente,
-//      cacheur sur la carte, un mur invisible ; un joueur du salon regarde (/qg regarder)
-//   C6 visite seul (lancée par l'admin) : « Visite de la carte », menu par clic droit sur le bloc en main, un vrai bloc,
+//      cacheur sur la carte, un mur invisible ; un joueur du salon regarde (/qg regarder) ; arrêt avant la chasse :
+//      « rien n'est compté »
+//   C6 visite seul (lancée par l'admin) : « Visite de la carte », menu ouvert à l'arrivée, puis par clic droit sur le bloc en main, un vrai bloc,
 //      « Visite terminée », aucune stat
 //   C7 le maximum (15 joueurs) : deux chercheurs, points de départ distincts, arrêt par l'admin, aucune erreur
 // Usage : node cachecache-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <C1 C2 … | tout>
@@ -340,10 +341,11 @@ S.C1 = async () => {
     check(vu && vu.name !== 'air' && air(arena, c1.x, c1.y, c1.z), 'C1 le chercheur voit un vrai bloc là où le serveur n\'a que de l\'air (faux bloc)', `${vu && vu.name} (main : ${slotId(H[0], 8)})`);
     check(vu && vu.name === slotId(H[0], 8), 'C1 le faux bloc est le déguisement choisi', `${vu && vu.name} / ${slotId(H[0], 8)}`);
     // frappe le faux bloc : touché, le bloc redevient mobile
-    const tb = ch.actionBars.length; const th = h1.actionBars.length;
+    const tb = ch.actionBars.length; const th = h1.actionBars.length; const tth = h1.titres.length;
     await frapper(ch, H[0], arena, true);
     check(await barreSoon(ch, /Touché ! Encore 3 coups\./, tb, 2000), 'C1 frapper le faux bloc : « Touché ! Encore 3 coups. »', ch.actionBars.slice(tb).join(' | '));
     check(barre(h1, /Tu es touché ! Encore 3 coups et tu es trouvé\./, th), 'C1 le cacheur : « Tu es touché ! »', h1.actionBars.slice(th).join(' | '));
+    check(h1.titres.slice(tth).some((t) => /Touché !/.test(t) && /Encore 3 coups/.test(t)), 'C1 le cacheur touché le voit en grand (sous-titre rouge)', h1.titres.slice(tth).join(' | '));
     check(niveau(H[0]) === 0, 'C1 touché : il n\'est plus un vrai bloc', String(niveau(H[0])));
     await sleep(1200);
     const vu2 = ch.blockAt(new Vec3(c1.x, c1.y, c1.z));
@@ -366,8 +368,8 @@ S.C1 = async () => {
     check(n3 > 0, 'C1 le dernier cacheur trouvé', String(n3));
     check(await saidSoon(ch, /Les chercheurs gagnent ! Tout le monde a été trouvé\./, tw, 5000), 'C1 « Les chercheurs gagnent ! Tout le monde a été trouvé. »', ch.inbox.slice(tw).join(' | '));
     check(said(ch, new RegExp(`Meilleur chercheur : ${C} \\(2 cacheurs trouvés\\)\\.`), tw), 'C1 meilleur chercheur', ch.inbox.slice(tw).join(' | '));
-    check(said(ch, /Plus longue cachette : Cc\d \(\d+:\d\d\)\./, tw), 'C1 plus longue cachette', ch.inbox.slice(tw).join(' | '));
-    check(said(ch, /Meilleur déguisement : Cc\d, en /, tw), 'C1 meilleur déguisement', ch.inbox.slice(tw).join(' | '));
+    check(said(ch, /Plus longue cachette : Cc\d( et Cc\d)? \(\d+:\d\d\)\./, tw), 'C1 plus longue cachette', ch.inbox.slice(tw).join(' | '));
+    check(said(ch, /Meilleurs? déguisements? : Cc\d \([a-zéèêôûç' ]+\)(, Cc\d \([a-zéèêôûç' ]+\))*, \d+:\d\d en vrai bloc sans bouger\./, tw), 'C1 meilleur déguisement (sans article, avec son temps en vrai bloc)', ch.inbox.slice(tw).join(' | '));
     check(said(ch, /Ce qui s'est passé :/, tw) && ch.inbox.slice(tw).filter((m) => /a trouvé/.test(m)).length === 3, 'C1 le journal des trois prises', ch.inbox.slice(tw).join(' | '));
     check(said(ch, /Tu cherchais : 2 cacheurs trouvés · \d+ points?\./, tw), 'C1 bilan du chercheur', ch.inbox.slice(tw).join(' | '));
     check(said(h3, /Trouvé : tu as tenu \d+:\d\d · \d+ points?\./, 0), 'C1 bilan d\'un trouvé', h3.inbox.slice(-12).join(' | '));
@@ -429,8 +431,10 @@ S.C2 = async () => {
     hd.setQuickBarSlot(1);
     await sleep(300);
     ta = hd.actionBars.length;
+    const tpv = hd.titres.length;
     hd.activateItem(); await sleep(200); hd.deactivateItem();
     check(await barreSoon(hd, /Provocation ! \+3 points/, ta, 2000), 'C2 provocation volontaire : « Provocation ! +3 points »', hd.actionBars.slice(ta).join(' | '));
+    check(await waitFor(() => hd.titres.slice(tpv).some((t) => /Provocation !/.test(t) && /\+3 points/.test(t)), 2000), 'C2 la provocation se voit en grand (sous-titre)', hd.titres.slice(tpv).join(' | '));
     await sleep(600);
     ta = hd.actionBars.length;
     hd.activateItem(); await sleep(200); hd.deactivateItem();
@@ -458,7 +462,7 @@ S.C2 = async () => {
     // au temps : les cacheurs gagnent
     const tw = ch.inbox.length; const th = hd.inbox.length;
     check(await saidSoon(ch, new RegExp(`Les cacheurs gagnent ! ${H} n'a jamais été trouvé\\.`), tw, 45000), 'C2 au temps : « Les cacheurs gagnent ! … n\'a jamais été trouvé. »', ch.inbox.slice(tw).join(' | '));
-    check(said(hd, /Jamais trouvé ! tu as tenu 1:00, 1 provocation · \d+ points\./, th), 'C2 bilan du cacheur : jamais trouvé, 1 provocation', hd.inbox.slice(th).join(' | '));
+    check(said(hd, /Jamais trouvé ! Tu as tenu 1:00, 1 provocation · \d+ points\./, th), 'C2 bilan du cacheur : jamais trouvé, 1 provocation', hd.inbox.slice(th).join(' | '));
     check(said(ch, /Tu cherchais : 0 cacheur trouvé · 0 point\./, tw), 'C2 bilan du chercheur : 0 cacheur trouvé', ch.inbox.slice(tw).join(' | '));
     await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
     for (const n of names) propreAuSalon(n, 'C2');
@@ -599,9 +603,11 @@ S.C5 = async () => {
     v.chat('/qg regarder');
     await waitFor(() => dim('Regard1') === arena, 8000, 300);
     check(dim('Regard1') === arena && mode('Regard1') === 3, `C5 ${carte} : /qg regarder`, `${dim('Regard1')} ${mode('Regard1')}`);
+    const tz = bots.map((b) => b.inbox.length);
     rcon('leqg minijeux arreter tout');
     await waitFor(() => [...names, 'Regard1'].every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
     check(names.every((n) => dim(n) === 'leqg:minijeux'), `C5 ${carte} : arrêt par l'admin, retour au salon`);
+    check(bots.every((b, i) => said(b, /Partie arrêtée avant la chasse : rien n'est compté\./, tz[i])), `C5 ${carte} : arrêtée avant la chasse, « rien n'est compté »`, bots.map((b, i) => b.inbox.slice(tz[i]).join(' | ')).join(' || '));
     for (const n of names) propreAuSalon(n, `C5 ${carte}`);
     await sleep(2500);
   }
@@ -628,6 +634,9 @@ S.C6 = async () => {
     const t0 = a.inbox.length;
     check(await saidSoon(a, /visite de la carte\. Essaie les déguisements/, t0, 20000), 'C6 « visite de la carte »', a.inbox.slice(t0).join(' | '));
     check(a.titres.some((t) => /Visite de la carte/.test(t)), 'C6 titre « Visite de la carte »');
+    check(await waitFor(() => a.fenetres.length > 0, 4000), 'C6 seul aussi : le menu des déguisements s\'ouvre à l\'arrivée');
+    try { a.closeWindow(a.currentWindow); } catch (e) { /* rien */ }
+    await sleep(300);
     check(slotId('Solo1', 1) === null && slotId('Solo1', 8), 'C6 en visite : pas de corne, le déguisement en main', `${slotId('Solo1', 1)} ${slotId('Solo1', 8)}`);
     // clic droit sur le bloc en main : le menu
     a.setQuickBarSlot(8);

@@ -135,7 +135,9 @@ final class Eclairage {
     boolean couvert(int x, int y, int z) {
         for (int yy = y + 2; yy <= Math.min(m.maxY(), y + 9); yy++) {
             String id = m.id(x, yy, z);
-            if (id != null && !id.endsWith("barrier") && !laissePasser(id)) {
+            // (les branches d'un arbre ne font pas un toit : dessous, il fait aussi clair que dehors)
+            if (id != null && !id.endsWith("barrier") && !id.endsWith("_log") && !id.endsWith("_wood")
+                    && !laissePasser(id)) {
                 return true;
             }
         }

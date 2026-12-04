@@ -514,7 +514,7 @@ final class DessinManoirHante {
         // des malles (tonneaux), des citrouilles, des chaudrons, des toiles
         for (int x = X1 + 2; x <= X2 - 2; x++) {
             for (int z = -8; z <= 6; z++) {
-                if (!a.m.vide(x, y + 1, z) || !a.m.vide(x, y + 2, z) || a.r.nextDouble() > 0.07) {
+                if (!a.m.vide(x, y + 1, z) || !a.m.vide(x, y + 2, z) || a.r.nextDouble() > 0.035) {
                     continue;
                 }
                 if (x >= 12 && x <= 17 && z <= -1) {
@@ -699,7 +699,7 @@ final class DessinManoirHante {
         chevet(-17, y, 3);
         armoire(-10, y, 11, "north");
         armoire(-9, y, 11, "north");
-        a.b.tableau(-12, y + 3, 1, "south", "graham");
+        a.b.tableau(-15, y + 3, 1, "south", "graham");
         a.b.table(-8, y, 8, "dark_oak");
         a.b.chaise(-8, y, 9, "dark_oak", "north");
         // ── étage : la chambre du sud-ouest ──
@@ -723,6 +723,35 @@ final class DessinManoirHante {
         drap(7, y, -4, 1);
         coffre(11, y, -9, "south");
         groupe(10, y, -12, CITROUILLE, 3);
+        // ── le grenier : tout ce qu'on a monté là-haut, rangé sous les pentes du toit ──
+        int yg = E2;
+        for (int x = X1 + 2; x <= X2 - 2; x++) {
+            for (boolean nord : new boolean[]{true, false}) {
+                if (nord && x >= 11) {
+                    continue; // l'arrivée de l'escalier
+                }
+                int sens = nord ? 1 : -1;
+                int zBas = nord ? Z1 + 1 : Z2 - 1;
+                int zHaut = zBas + sens;
+                String face = nord ? "south" : "north";
+                int k = Math.floorMod(x * 7 + (nord ? 3 : 0), 11);
+                if (k < 3) {
+                    a.siVide(x, yg + 1, zBas, "chest[facing=" + face + ",type=single,waterlogged=false]");
+                } else if (k < 6) {
+                    drap(x, yg, zHaut, 1);
+                    if (k == 5) {
+                        drap(x, yg, zHaut + sens, 2);
+                    }
+                } else if (k < 8) {
+                    a.siVide(x, yg + 1, zHaut, k == 6 ? TONNEAU : BIBLIOTHEQUE);
+                    a.siVide(x, yg + 1, zBas, k == 6 ? TONNEAU : CITROUILLE);
+                } else if (k == 8) {
+                    a.siVide(x, yg + 1, zBas, "white_carpet");
+                }
+            }
+        }
+        a.b.mannequin(-14, yg, Z2 - 3, 180f, "black");
+        a.b.mannequin(4, yg, Z1 + 3, 0f, "purple");
     }
 
     // ════════════════════════════════════════════════════════════

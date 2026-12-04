@@ -51,18 +51,22 @@ public final class Ornements {
         if (!(st instanceof Sign sign)) {
             return; // le bloc a été remplacé par autre chose
         }
-        SignSide side = sign.getSide(Side.FRONT);
-        List<String> l = p.lignes();
-        for (int i = 0; i < 4; i++) {
-            String t = i < l.size() ? l.get(i) : "";
-            boolean gras = t.startsWith(Ornement.GRAS);
-            if (gras) {
-                t = t.substring(Ornement.GRAS.length());
+        // une enseigne suspendue se lit des deux côtés
+        for (Side cote : st instanceof org.bukkit.block.HangingSign ? new Side[]{Side.FRONT, Side.BACK}
+                : new Side[]{Side.FRONT}) {
+            SignSide side = sign.getSide(cote);
+            List<String> l = p.lignes();
+            for (int i = 0; i < 4; i++) {
+                String t = i < l.size() ? l.get(i) : "";
+                boolean gras = t.startsWith(Ornement.GRAS);
+                if (gras) {
+                    t = t.substring(Ornement.GRAS.length());
+                }
+                side.line(i, t.isEmpty() ? Msg.mm("") : Msg.mm("<" + p.couleur() + ">" + (gras ? "<bold>" : "")
+                        + Msg.mini().escapeTags(t)));
             }
-            side.line(i, t.isEmpty() ? Msg.mm("") : Msg.mm("<" + p.couleur() + ">" + (gras ? "<bold>" : "")
-                    + Msg.mini().escapeTags(t)));
+            side.setGlowingText(p.lumineux());
         }
-        side.setGlowingText(p.lumineux());
         sign.setWaxed(true);
         sign.update(true, false);
     }

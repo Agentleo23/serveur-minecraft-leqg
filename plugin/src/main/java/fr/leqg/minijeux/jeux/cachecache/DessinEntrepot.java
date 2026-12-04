@@ -617,7 +617,7 @@ final class DessinEntrepot {
             java.util.Map.entry('O', new String[]{"###", "#.#", "#.#", "#.#", "###"}),
             java.util.Map.entry('D', new String[]{"##.", "#.#", "#.#", "#.#", "##."}),
             java.util.Map.entry('U', new String[]{"#.#", "#.#", "#.#", "#.#", "###"}),
-            java.util.Map.entry('Q', new String[]{"###", "#.#", "#.#", "###", "..#"}),
+            java.util.Map.entry('Q', new String[]{"###", "#.#", "#.#", "#.#", "###"}),
             java.util.Map.entry('G', new String[]{"###", "#..", "#.#", "#.#", "###"}));
 
     /** La largeur en blocs d'un texte en grandes lettres (3 par lettre, 1 entre deux, 3 pour une espace). */
@@ -645,6 +645,9 @@ final class DessinEntrepot {
                         a.bloc(x + k, y + 4 - r, z, bloc);
                     }
                 }
+            }
+            if (c == 'Q') {
+                a.bloc(x + 3, y - 1, z, bloc); // la queue du Q (sinon on lit un 9)
             }
             if (chapeau) {
                 a.bloc(x, y + 6, z, bloc);
