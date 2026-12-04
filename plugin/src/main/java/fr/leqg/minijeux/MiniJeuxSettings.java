@@ -3,6 +3,8 @@ package fr.leqg.minijeux;
 import fr.leqg.minijeux.jeux.bedwars.CarteBedWars;
 import fr.leqg.minijeux.jeux.blockparty.CarteBlockParty;
 import fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty;
+import fr.leqg.minijeux.jeux.cachecache.CarteCacheCache;
+import fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
 import fr.leqg.minijeux.jeux.bedwars.ReglagesBedWars;
 import fr.leqg.minijeux.jeux.buildbattle.ReglagesBuildBattle;
@@ -41,6 +43,7 @@ import java.util.function.Consumer;
  * @param tntrun              les réglages du TNT Run
  * @param meurtre             les réglages du Meurtre au QG
  * @param blockparty         les réglages du Block Party
+ * @param cachecache         les réglages du Cache-cache déguisé
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -48,7 +51,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                int essaiDureeSecondes, ReglagesSpleef spleef, ReglagesBedWars bedwars,
                                ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
                                ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
-                               ReglagesBlockParty blockparty) {
+                               ReglagesBlockParty blockparty, ReglagesCacheCache cachecache) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -57,7 +60,39 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
         return new MiniJeuxSettings(true, 5, 10, true, DEF_ANNONCE, false, 30, 10, 10, 8, false, 120,
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
-                ReglagesBlockParty.defaut());
+                ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut());
+    }
+
+    /** Les réglages du Cache-cache déguisé ({@code jeux.cachecache}), avec des valeurs sûres et un avertissement. */
+    private static ReglagesCacheCache cachecache(Reader r, Consumer<String> warn) {
+        ReglagesCacheCache d = ReglagesCacheCache.defaut();
+        int min = r.integer("jeux.cachecache.joueurs-min", d.joueursMin(), 1, ReglagesCacheCache.JOUEURS_MAX);
+        int max = r.integer("jeux.cachecache.joueurs-max", d.joueursMax(), 2, ReglagesCacheCache.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.cachecache.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.cachecache.carte", "auto");
+        CarteCacheCache carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteCacheCache.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.cachecache.carte doit valoir auto, village, manoir ou entrepot (« "
+                        + nomCarte + " ») : auto utilisé");
+            }
+        }
+        return new ReglagesCacheCache(r.bool("jeux.cachecache.visible", d.visible()), min, max,
+                r.integer("jeux.cachecache.temps-pour-se-cacher-secondes", d.cachetteSec(), 10, 120),
+                r.integer("jeux.cachecache.duree-secondes", d.dureeSec(), 60, 900),
+                r.integer("jeux.cachecache.deux-chercheurs-a-partir-de", d.deuxChercheursDes(), 3, 17),
+                r.integer("jeux.cachecache.secondes-pour-se-figer", d.solideSec(), 1, 10),
+                r.integer("jeux.cachecache.coups-pour-trouver", d.coupsPourTrouver(), 1, 10),
+                r.bool("jeux.cachecache.epee-en-bois", d.defense()),
+                r.integer("jeux.cachecache.bruit-toutes-les-secondes", d.provocationSec(), 0, 120),
+                r.bool("jeux.cachecache.trouve-devient-chercheur", d.trouveDevientChercheur()),
+                carte,
+                r.bool("jeux.cachecache.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du Block Party ({@code jeux.blockparty}), avec des valeurs sûres et un avertissement si besoin. */
@@ -307,7 +342,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 loupGarou(r, warn),
                 tntrun(r, warn),
                 meurtre(r, warn),
-                blockparty(r, warn));
+                blockparty(r, warn),
+                cachecache(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

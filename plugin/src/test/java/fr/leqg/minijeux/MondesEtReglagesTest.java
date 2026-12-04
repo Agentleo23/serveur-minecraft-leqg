@@ -243,6 +243,43 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuCacheCacheLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache m = MiniJeuxSettings.from(shipped(), x -> { }).cachecache();
+        assertEquals(fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache.defaut(), m,
+                "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(4, m.joueursMin());
+        assertEquals(15, m.joueursMax());
+        assertEquals(1, m.chercheurs(8));
+        assertEquals(2, m.chercheurs(9));
+        assertEquals(0, m.chercheurs(1), "seul : une visite");
+        assertEquals(null, m.carte(), "carte automatique");
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.cachecache.joueurs-min", 12);
+        c.set("jeux.cachecache.joueurs-max", 5);
+        c.set("jeux.cachecache.temps-pour-se-cacher-secondes", 2);
+        c.set("jeux.cachecache.coups-pour-trouver", 0);
+        c.set("jeux.cachecache.carte", "chateau");
+        c.set("jeux.cachecache.epee-en-bois", "peut-être");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache a = MiniJeuxSettings.from(c, w::add).cachecache();
+        assertEquals(5, a.joueursMin(), "jamais plus que le maximum");
+        assertEquals(10, a.cachetteSec());
+        assertEquals(1, a.coupsPourTrouver());
+        assertEquals(null, a.carte());
+        assertTrue(a.defense());
+        String all = String.join("\n", w);
+        assertTrue(all.contains("jeux.cachecache.joueurs-min (12) est plus grand que joueurs-max (5) : 5 utilisé"), all);
+        assertTrue(all.contains("jeux.cachecache.carte doit valoir auto, village, manoir ou entrepot (« chateau »)"), all);
+        assertEquals(5, w.size(), all);
+        c.set("jeux.cachecache.carte", "manoir");
+        fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache b = MiniJeuxSettings.from(c, x -> { }).cachecache();
+        assertEquals(fr.leqg.minijeux.jeux.cachecache.CarteCacheCache.MANOIR, b.carte());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuBlockPartyLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty m = MiniJeuxSettings.from(shipped(), x -> { }).blockparty();
         assertEquals(fr.leqg.minijeux.jeux.blockparty.ReglagesBlockParty.defaut(), m,

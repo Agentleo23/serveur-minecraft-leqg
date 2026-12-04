@@ -70,7 +70,9 @@ final class PublishedConfigs {
                     // 2.7.0 : TNT Run (la 2.8.0 ajoute le Meurtre au QG, jeux.meurtre)
                     "129e3817f6e1433fb68f22f2899c237d9e32eb7f54daa9249d9b34e86f879c09", // 56fe3c6 (2.7.0)
                     // 2.8.0 : Meurtre au QG (la 2.9.0 ajoute le Block Party, jeux.blockparty)
-                    "80043f9eb79460fa35eceab42c4c8cea23f342ead7a62089f07b86fded4d405a" // 63c229e (2.8.0)
+                    "80043f9eb79460fa35eceab42c4c8cea23f342ead7a62089f07b86fded4d405a", // 63c229e (2.8.0)
+                    // 2.9.0 : Block Party (la 2.10.0 ajoute le Cache-cache, jeux.cachecache)
+                    "99434a1de8d53e7120cb8f98676b1b00110248a38320c1dff29c7af8cfd6aeb2" // 885b509 (2.9.0)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

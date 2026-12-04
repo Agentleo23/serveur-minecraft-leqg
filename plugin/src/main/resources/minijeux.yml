@@ -365,6 +365,46 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  # ── Cache-cache déguisé ──────────────────────────────────────
+  # Les cacheurs se déguisent en un objet du décor (un tonneau, une
+  # citrouille…) et se cachent ; immobiles quelques secondes, ils
+  # deviennent un vrai bloc. Les chercheurs attendent enfermés, puis les
+  # cherchent à l'épée ; un cacheur trouvé devient chercheur. Les
+  # cacheurs gagnent s'il en reste un à la fin du temps.
+  cachecache:
+    # false : le Cache-cache n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut visiter la carte seul) et
+    # joueurs au plus (de 2 à 16).
+    joueurs-min: 4
+    joueurs-max: 15
+    # Temps pour se cacher, pendant que les chercheurs attendent, aveuglés
+    # (de 10 à 120 secondes), puis durée de la chasse (de 60 à 900).
+    temps-pour-se-cacher-secondes: 40
+    duree-secondes: 360
+    # Un seul chercheur au départ, ou deux à partir de ce nombre de
+    # joueurs (de 3 à 17 ; 17 : toujours un seul).
+    deux-chercheurs-a-partir-de: 9
+    # Secondes immobile avant qu'un cacheur devienne un vrai bloc (1 à 10).
+    secondes-pour-se-figer: 4
+    # Coups d'épée d'un chercheur pour trouver un cacheur (de 1 à 10).
+    coups-pour-trouver: 4
+    # Les cacheurs ont une épée en bois pour repousser un chercheur (elle
+    # ne fait pas de mal).
+    epee-en-bois: true
+    # Dans la seconde moitié de la chasse, chaque cacheur fait un petit
+    # bruit toutes les … secondes (de 0 à 120 ; 0 : jamais).
+    bruit-toutes-les-secondes: 20
+    # true : un cacheur trouvé devient chercheur ; false : il regarde la
+    # fin de la partie.
+    trouve-devient-chercheur: true
+    # La carte : auto (au hasard, ou d'après le vote), village, manoir ou
+    # entrepot.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

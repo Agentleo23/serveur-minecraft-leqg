@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa290_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.10.0 : le Cache-cache déguisé (jeux.cachecache)
+        assertUpdatedFrom("2.9.0", List.of("minijeux.yml"));
+        String old = new String(published("2.9.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("cachecache:"));
+        assertTrue(old.contains("\n  blockparty:\n"), "la 2.9.0 avait déjà le Block Party");
+        assertTrue(now.contains("\n  cachecache:\n") && now.contains("temps-pour-se-cacher-secondes: 40")
+                && now.contains("coups-pour-trouver: 4") && now.contains("deux-chercheurs-a-partir-de: 9"));
+    }
+
+    @Test
     void miseAJourDepuisLa280_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.9.0 : le Block Party (jeux.blockparty)
         assertUpdatedFrom("2.8.0", List.of("minijeux.yml"));
