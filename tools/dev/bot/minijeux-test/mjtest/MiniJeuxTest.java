@@ -338,6 +338,49 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     p.teleport(new org.bukkit.Location(p.getWorld(), best.getX() + 0.5, y + 1, best.getZ() + 0.5, l.getYaw(), l.getPitch()));
                     s.sendMessage("couleur " + m.name().toLowerCase(Locale.ROOT) + " " + best.getX() + "," + best.getZ());
                 }
+                case "coffres" -> {
+                    // mjtest coffres <joueur> <rayon> (banc du Sky Wars) : chaque coffre à moins de <rayon> blocs (à
+                    // l'horizontale, 12 en hauteur) du joueur : « coffres x,y,z=type*n+type*n ; … » (vide : « x,y,z=- »)
+                    int r = args.length > 2 ? Integer.parseInt(args[2]) : 12;
+                    List<String> out = new ArrayList<>();
+                    var l = p.getLocation();
+                    for (int dx = -r; dx <= r; dx++) {
+                        for (int dz = -r; dz <= r; dz++) {
+                            for (int dy = -12; dy <= 12; dy++) {
+                                Block b = p.getWorld().getBlockAt(l.getBlockX() + dx, l.getBlockY() + dy, l.getBlockZ() + dz);
+                                if (b.getType() != Material.CHEST || !(b.getState(false) instanceof org.bukkit.block.Chest c)) {
+                                    continue;
+                                }
+                                List<String> it = new ArrayList<>();
+                                for (ItemStack x : c.getBlockInventory().getContents()) {
+                                    if (x != null && !x.isEmpty()) {
+                                        it.add(x.getType().name().toLowerCase(Locale.ROOT) + "*" + x.getAmount());
+                                    }
+                                }
+                                out.add(b.getX() + "," + b.getY() + "," + b.getZ() + "=" + (it.isEmpty() ? "-" : String.join("+", it)));
+                            }
+                        }
+                    }
+                    s.sendMessage("coffres " + String.join(" ; ", out));
+                }
+                case "autour" -> {
+                    // mjtest autour <joueur> <rayon> (banc du Sky Wars) : les blocs non vides dans un cube autour des
+                    // pieds du joueur, comptés par type : « autour type=n … »
+                    int r = args.length > 2 ? Integer.parseInt(args[2]) : 2;
+                    Map<String, Integer> n = new TreeMap<>();
+                    var l = p.getLocation();
+                    for (int dx = -r; dx <= r; dx++) {
+                        for (int dz = -r; dz <= r; dz++) {
+                            for (int dy = -1; dy <= r + 1; dy++) {
+                                Material m = p.getWorld().getBlockAt(l.getBlockX() + dx, l.getBlockY() + dy, l.getBlockZ() + dz).getType();
+                                if (!m.isAir()) {
+                                    n.merge(m.name().toLowerCase(Locale.ROOT), 1, Integer::sum);
+                                }
+                            }
+                        }
+                    }
+                    s.sendMessage("autour " + n);
+                }
                 case "cachette" -> {
                     // mjtest cachette <joueur> (captures du Cache-cache) : le bloc du déguisement (case 9 de la barre)
                     // le plus proche dans le décor, avec une case libre à côté (vide, tête libre, vrai sol) : le

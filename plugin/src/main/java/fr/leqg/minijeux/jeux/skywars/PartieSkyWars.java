@@ -1032,6 +1032,37 @@ final class PartieSkyWars extends Jeu {
             }
         }
         heureVue.clear();
+        // la revanche : proposée au salon à ceux qui ont joué jusqu'au bout (une vraie partie seulement)
+        Cycle.Issue issue = partie.issue();
+        if (!solo && debut >= 0 && (issue == Cycle.Issue.GAGNANT || issue == Cycle.Issue.TEMPS)) {
+            List<UUID> joueurs = new ArrayList<>();
+            for (Player p : partie.joueursDansLArene()) {
+                Participant part = partie.participant(p.getUniqueId());
+                if (part != null && part.statut() != Participant.Statut.PARTI) {
+                    joueurs.add(p.getUniqueId());
+                }
+            }
+            if (!joueurs.isEmpty() && partie.cadre().plugin().isEnabled()) {
+                Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> proposerRevanche(joueurs), 40);
+            }
+        }
+    }
+
+    private void proposerRevanche(List<UUID> joueurs) {
+        Location salon = partie.cadre().salon();
+        if (salon == null || salon.getWorld() == null) {
+            return;
+        }
+        for (UUID id : joueurs) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline() || !Espaces.isMiniJeux(p)
+                    || !p.getWorld().getUID().equals(salon.getWorld().getUID())) {
+                continue;
+            }
+            partie.cadre().msg().send(p, "<gray>Une revanche ? <click:run_command:'/qg rejoindre " + SkyWars.ID + "'>"
+                    + "<hover:show_text:'<gray>Rejoindre la file du Sky Wars'><green>[Rejouer au Sky Wars]</green>"
+                    + "</hover></click>");
+        }
     }
 
     private void annoncer(String text) {
