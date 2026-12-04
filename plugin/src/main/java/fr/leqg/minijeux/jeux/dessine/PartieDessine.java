@@ -949,7 +949,7 @@ final class PartieDessine extends Jeu {
         }
         UUID id = p.getUniqueId();
         int rang = trouveurs.size();
-        int g = Points.trouveur(rang, mot.difficulte());
+        int g = Points.trouveur(rang + 1, mot.difficulte());
         trouveurs.add(id);
         gainsDuDessin.put(id, g);
         points.merge(id, g, Integer::sum);
@@ -1210,6 +1210,9 @@ final class PartieDessine extends Jeu {
         }
         if (solo) {
             return "<gray>Entraînement terminé : à toi les vraies parties !";
+        }
+        if (phase != Phase.FINIE) {
+            return null; // arrêtée avant la fin (admin) : pas de place ni de points à annoncer
         }
         List<Points.Ligne> c = classement();
         int[] places = Points.places(c);

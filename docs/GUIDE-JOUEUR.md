@@ -642,7 +642,54 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu retrouves ta
   survie avec tes affaires (rien du Sky Wars ne passe en survie). S'il ne reste qu'un joueur, il gagne.
 
-D'autres jeux (Dessine et devine, Capture du drapeau…) arriveront avec les prochaines mises à jour du serveur. L'admin
+### 🎨 Dessine et devine (3 à 12 joueurs, trois salles)
+
+**Chacun son tour dessine un mot au tableau ; les autres le devinent dans le chat.** Une partie dure **8 à 15
+minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
+
+- **Rejoindre** : au salon, boussole → Dessine et devine (ou `/qg rejoindre dessine`). Dès que vous êtes trois, la
+  partie démarre après le compte à rebours. Seul, l'admin peut te lancer un **entraînement** (tu dessines ce que tu
+  veux pendant 10 minutes, une idée t'est proposée, rien n'est compté).
+- **À toi de dessiner** : tu montes sur l'estrade devant le **grand tableau blanc** et un menu te propose **trois
+  mots** : **facile** (vert), **moyen** (jaune) ou **difficile** (rouge, il rapporte plus). Clique celui que tu
+  veux (15 secondes ; sans choix, c'est le moyen). Tu as ensuite **80 secondes** pour le faire deviner.
+- **Tes outils** (dans ta barre) :
+  - le **pinceau** (la teinture de ta couleur) : vise le tableau et **garde le clic droit** pour peindre, même de
+    loin ; les traits sont continus ;
+  - la **taille** (boule de slime) : 1, 3 ou 5 cases ;
+  - le **pot de peinture** : remplit une zone de ta couleur ;
+  - la **gomme** : efface (à la taille du pinceau) ;
+  - la **palette** : les 16 couleurs (ou **accroupis-toi et tourne la molette** avec le pinceau en main) ;
+  - **annuler** (flèche) : défait le dernier trait ; **tout effacer** (barrière) : deux clics ;
+  - les **réactions** (livre) : « Oui ! », « Tu chauffes ! », « C'est un animal »… ; et ton **mot** (étiquette),
+    pour le relire.
+  Tu ne peux **rien écrire** pendant ton dessin, sauf de petites réactions sans lettre (« ?! », « :) », « <3 »).
+- **Deviner** : assis sur les gradins, écris tes idées **dans le chat**. Les accents, les majuscules, les espaces et
+  les pluriels ne comptent pas (« ÉPOUVANTAILS » = « épouvantail »). Si c'est le mot, **personne ne le voit** : les
+  autres lisent seulement « ✔ Toi a trouvé ! ». Une seule lettre de travers ? « **presque !** », pour toi seul.
+  Ceux qui ont trouvé parlent entre eux (les autres ne les lisent pas) ; au micro, ils entendent tout le monde sans
+  être entendus de ceux qui cherchent.
+- **Les indices** : le nombre de lettres dès le début (`_ _ _ _ _ _`, en bas de l'écran) ; à partir de la moitié du
+  temps, des lettres se dévoilent une à une (jamais tout le mot).
+- **Les points** : le **premier** qui trouve marque **10 points**, puis 8, 7, 6… (+2 pour un mot moyen, +4 pour un
+  difficile). Le **dessinateur** marque **2 points par joueur qui trouve** (plus le même bonus). Si personne ne
+  trouve, le mot est révélé à la fin du temps. Quand tout le monde a trouvé, on passe tout de suite au suivant.
+- **Gagner** : le plus de points à la fin. **Podium** pour les trois premiers (or, fer, cuivre), « BRAVO » au
+  tableau, le classement complet dans le chat, ton bilan (mots trouvés, points, place), puis retour au salon et une
+  revanche (**[Rejouer au Dessine et devine]**).
+- **Le tableau à droite** : le classement en direct, le dessin en cours (2/6) et qui dessine ; la barre en haut, le
+  temps qui reste.
+- **Trois salles**, au vote dans le menu :
+  - **L'Atelier du QG** : un atelier d'artiste sous une grande verrière, chevalets et pots de peinture, gradins en
+    bois autour de la toile géante.
+  - **Le Cinéma du QG** : fauteuils rouges, rideaux de velours, plafond étoilé : le grand écran devient le tableau.
+  - **La Salle de classe** : un amphi lumineux, des pupitres en gradins et le grand tableau du professeur.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
+  affaires (aucun outil de dessin ne passe en survie). Si le dessinateur part, on passe au suivant ; s'il ne reste
+  qu'un joueur, la partie s'arrête. Ce que tu écris pendant la partie reste dans la partie : le chat de la survie ne
+  voit ni les propositions ni le mot.
+
+D'autres jeux (Capture du drapeau, Défense du QG…) arriveront avec les prochaines mises à jour du serveur. L'admin
 peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)
