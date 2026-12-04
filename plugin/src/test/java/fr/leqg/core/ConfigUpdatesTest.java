@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa260_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.7.0 : le TNT Run (jeux.tntrun)
+        assertUpdatedFrom("2.6.0", List.of("minijeux.yml"));
+        String old = new String(published("2.6.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("tntrun:"));
+        assertTrue(old.contains("\n  loupgarou:\n"), "la 2.6.0 avait déjà le Loup-Garou en rond");
+        assertTrue(now.contains("\n  tntrun:\n") && now.contains("delai-chute-ms: 500")
+                && now.contains("sol-solide-secondes: 3") && now.contains("doubles-sauts: 2"));
+    }
+
+    @Test
     void miseAJourDepuisLa253_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.6.0 : le Loup-Garou en rond (jeux.loupgarou) ; minijeux.yml n'avait pas changé de la 2.4.1 à la 2.5.3
         assertUpdatedFrom("2.5.3", List.of("minijeux.yml"));

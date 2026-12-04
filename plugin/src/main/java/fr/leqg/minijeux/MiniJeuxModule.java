@@ -24,6 +24,8 @@ import fr.leqg.minijeux.jeux.bedwars.BedWars;
 import fr.leqg.minijeux.jeux.buildbattle.BuildBattle;
 import fr.leqg.minijeux.jeux.buildbattle.EcouteurBuildBattle;
 import fr.leqg.minijeux.jeux.loupgarou.EcouteurLoupGarou;
+import fr.leqg.minijeux.jeux.tntrun.EcouteurTntRun;
+import fr.leqg.minijeux.jeux.tntrun.TntRun;
 import fr.leqg.minijeux.jeux.loupgarou.LoupGarouTranquille;
 import fr.leqg.minijeux.jeux.loupgarou.PartieLoupGarou;
 import fr.leqg.minijeux.jeux.essai.JeuEssai;
@@ -83,6 +85,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private EcouteurJeux listener;
     private EcouteurBuildBattle ecouteurBuildBattle;
     private EcouteurLoupGarou ecouteurLoupGarou;
+    private EcouteurTntRun ecouteurTntRun;
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
@@ -153,6 +156,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.getServer().getPluginManager().registerEvents(ecouteurBuildBattle, plugin);
             ecouteurLoupGarou = new EcouteurLoupGarou(this::partieDuMonde);
             plugin.getServer().getPluginManager().registerEvents(ecouteurLoupGarou, plugin);
+            ecouteurTntRun = new EcouteurTntRun(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurTntRun, plugin);
             // le chat des salons du Loup-Garou en rond (les loups la nuit, les morts…)
             plugin.sallesJeu().ecrivain((p, texte) -> {
                 Partie pa = partieDuMonde(p.getWorld());
@@ -209,6 +214,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             HandlerList.unregisterAll(ecouteurLoupGarou);
             ecouteurLoupGarou = null;
         }
+        if (ecouteurTntRun != null) {
+            HandlerList.unregisterAll(ecouteurTntRun);
+            ecouteurTntRun = null;
+        }
         if (plugin.sallesJeu() != null) {
             plugin.sallesJeu().ecrivain(null);
             plugin.sallesJeu().retirerSi(s -> true);
@@ -246,6 +255,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new BedWars(settings.bedwars()));
         fresh.enregistrer(new BuildBattle(settings.buildBattle()));
         fresh.enregistrer(new LoupGarouTranquille(settings.loupGarou()));
+        fresh.enregistrer(new TntRun(settings.tntrun()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }
@@ -586,7 +596,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         p.setGameMode(GameMode.ADVENTURE);
         p.setAllowFlight(false);
         if (!salonWorldContains(p)) {
-            p.teleport(at);
+            p.teleport(autourDe(at));
+        } else if (p.getLocation().distanceSquared(at) < 1.0) {
+            // arrivé de la survie sur le point d'arrivée : on ne s'empile pas sur le même bloc que les autres
+            p.teleport(autourDe(at));
         }
         ObjetsSalon.donner(p);
         tempsEtMeteo(p);
@@ -594,6 +607,32 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         p.sendPlayerListHeaderAndFooter(Msg.mm("\n<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <gray>— mini-jeux</gray>\n"),
                 Msg.mm("\n<gray>/minijeux : choisir un jeu · /survie : retour en survie</gray>\n\n"
                         + VersionServeur.ligneTab(plugin.getPluginMeta().getVersion(), Bukkit.getMinecraftVersion())));
+    }
+
+    /** Tour de la ronde des retours au salon (chacun à une place différente). */
+    private int rondeSalon;
+
+    /**
+     * Une place libre en cercle (3 ou 4 blocs) autour du point d'arrivée (au retour d'une partie, tout le monde n'arrive pas sur le
+     * même bloc) ; le point d'arrivée lui-même si la place n'est pas libre (mur, fontaine…).
+     */
+    private Location autourDe(Location at) {
+        int i = rondeSalon++ & 0xFFFF;
+        if (i % 9 == 0) {
+            return at;
+        }
+        double a = (i % 9) * (2 * Math.PI / 8) + (i / 9 % 2) * (Math.PI / 8);
+        double r = 3.0 + (i / 9 % 2);
+        Location l = at.clone().add(Math.round(Math.cos(a) * r), 0, Math.round(Math.sin(a) * r));
+        org.bukkit.block.Block pieds = l.getBlock();
+        if (!pieds.isPassable() || pieds.isLiquid() || !pieds.getRelative(0, 1, 0).isPassable()
+                || !pieds.getRelative(0, -1, 0).getType().isSolid()) {
+            return at;
+        }
+        // face au centre du salon
+        l.setYaw((float) Math.toDegrees(Math.atan2(l.getX() - at.getX(), at.getZ() - l.getZ())));
+        l.setPitch(0f);
+        return l;
     }
 
     private void tempsEtMeteo(Player p) {
@@ -712,7 +751,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fr.leqg.minijeux.jeu.AvecCartes.Choix c = carte == null ? null : ac.carte(carte);
         if (c == null) {
             v.remove(p.getUniqueId());
-            plugin.msg().send(p, "<gray>Pas de préférence : la carte sera choisie selon le nombre de joueurs.</gray>");
+            plugin.msg().send(p, "<gray>Pas de préférence : " + Msg.mini().escapeTags(ac.phrasePasDePreference())
+                    + "</gray>");
             return;
         }
         v.put(p.getUniqueId(), c.id());

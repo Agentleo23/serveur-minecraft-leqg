@@ -1,6 +1,4 @@
-package fr.leqg.minijeux.jeux.spleef;
-
-import fr.leqg.minijeux.jeu.Participant;
+package fr.leqg.minijeux.jeu;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -8,10 +6,11 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Les manches du Spleef (logique pure, testée) : quand une manche est finie, qui la gagne, et quand la partie est
- * jouée (plus de manche à jouer, ou le premier ne peut plus être rattrapé). Un point par manche gagnée.
+ * Les manches d'un jeu où le dernier debout gagne la manche (Spleef, TNT Run ; logique pure, testée) : quand une
+ * manche est finie, qui la gagne, et quand la partie est jouée (plus de manche à jouer, ou le premier ne peut plus
+ * être rattrapé). Un point par manche gagnée.
  */
-final class Manches {
+public final class Manches {
 
     private Manches() {
     }
@@ -20,7 +19,7 @@ final class Manches {
      * La manche est finie : il ne reste qu'un joueur debout (ou plus personne), ou le temps est écoulé. Seul
      * (entraînement), la manche dure jusqu'à ce qu'on tombe tout en bas.
      */
-    static boolean finie(int vivants, boolean solo, boolean tempsEcoule) {
+    public static boolean finie(int vivants, boolean solo, boolean tempsEcoule) {
         if (tempsEcoule) {
             return true;
         }
@@ -31,7 +30,7 @@ final class Manches {
      * Les gagnants d'une manche finie : le dernier debout ; au temps, tous ceux encore debout ; si les derniers sont
      * tombés ensemble (plus personne debout), ceux tombés en dernier. Les joueurs partis ne gagnent rien.
      */
-    static List<Participant> gagnants(Collection<Participant> all) {
+    public static List<Participant> gagnants(Collection<Participant> all) {
         List<Participant> alive = all.stream().filter(Participant::enVie).toList();
         if (!alive.isEmpty()) {
             return alive;
@@ -52,7 +51,7 @@ final class Manches {
      * @param jouees manches déjà jouées
      * @param total  manches prévues
      */
-    static boolean jouee(List<Integer> points, int jouees, int total) {
+    public static boolean jouee(List<Integer> points, int jouees, int total) {
         if (jouees >= total || points.size() < 2) {
             return true;
         }

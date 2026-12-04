@@ -400,12 +400,21 @@ public final class Partie implements Presence.Inscrite {
                 continue;
             }
             Location l = p.getLocation();
-            if (Math.abs(l.getX() - plan.centreX()) > half || Math.abs(l.getZ() - plan.centreZ()) > half
+            boolean hors = false;
+            try {
+                hors = jeu.spectateurHorsLimite(l);
+            } catch (Throwable t) {
+                // la limite du jeu ne doit jamais casser la partie
+            }
+            if (hors || Math.abs(l.getX() - plan.centreX()) > half || Math.abs(l.getZ() - plan.centreZ()) > half
                     || l.getY() < plan.yElimination() - 32 || l.getY() > world.getMaxHeight()) {
                 p.teleport(pointSpectateurs());
             }
         }
     }
+
+    /** Un titre de fin plus long que ça passe en sous-titre (sous « Fini ! »). */
+    static final int TITRE_COURT = 14;
 
     private void terminer(Classement.@Nullable Resultat fin) {
         Cycle.Issue issue = cycle.issue();
@@ -435,6 +444,12 @@ public final class Partie implements Presence.Inscrite {
             case ANNULEE -> "<gray>pas assez de joueurs";
             default -> "";
         };
+        if (issue == Cycle.Issue.GAGNANT && equipe == null && resultat.gagnants().isEmpty()
+                && resultat.texte() != null && resultat.texte().length() > TITRE_COURT) {
+            // une phrase longue (« Entraînement terminé ») passerait sous le tableau : en sous-titre
+            title = "<gold>Fini !";
+            sub = "<white>" + Msg.mini().escapeTags(resultat.texte());
+        }
         for (Player p : joueursDansLArene()) {
             cadre.msg().title(p, title, sub, 5, 60, 20);
             boolean won = resultat.gagnants().contains(p.getName());
@@ -640,8 +655,7 @@ public final class Partie implements Presence.Inscrite {
         departs.remove(part.id());
         if (wasAlive && cycle.etat() == Cycle.Etat.EN_COURS) {
             compter(part.id(), "abandons", 1);
-            String text = "<gray><white>" + Msg.mini().escapeTags(part.nom()) + "</white> abandonne. "
-                    + Classement.enVie(vivants()) + ".";
+            String text = texteAbandon(part.nom(), entracte, vivants());
             for (Player x : joueursDansLArene()) {
                 if (!x.getUniqueId().equals(part.id())) {
                     cadre.msg().send(x, text);
@@ -653,6 +667,15 @@ public final class Partie implements Presence.Inscrite {
                 cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : abandon", t);
             }
         }
+    }
+
+    /**
+     * « Alice abandonne. 2 joueurs en vie. » ; entre deux manches, sans le compte (tout le monde est debout ou
+     * spectateur : « 0 joueur en vie » ne voulait rien dire).
+     */
+    static String texteAbandon(String nom, boolean entreDeuxManches, int vivants) {
+        return "<gray><white>" + Msg.mini().escapeTags(nom) + "</white> abandonne."
+                + (entreDeuxManches ? "" : " " + Classement.enVie(vivants) + ".");
     }
 
     /** Un joueur du salon vient regarder (spectateur dans l'arène). */
@@ -764,8 +787,9 @@ public final class Partie implements Presence.Inscrite {
             }
             lines.add(Component.empty());
             Participant part = participants.get(p.getUniqueId());
-            lines.add(Msg.mm(part != null && part.enVie() ? "<gray>/qg quitter : abandonner"
-                    : "<gray>/qg quitter : retour au salon"));
+            // la commande en blanc : lisible même sur un ciel clair
+            lines.add(Msg.mm(part != null && part.enVie() ? "<white>/qg quitter</white> <gray>: abandonner"
+                    : "<white>/qg quitter</white> <gray>: retour au salon"));
             cadre.tableau().afficher(p, title, lines);
         }
     }

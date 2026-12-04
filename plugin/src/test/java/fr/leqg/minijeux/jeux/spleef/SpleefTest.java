@@ -1,5 +1,6 @@
 package fr.leqg.minijeux.jeux.spleef;
 
+import fr.leqg.minijeux.jeu.Manches;
 import fr.leqg.minijeux.jeu.JoueursDeTest;
 import fr.leqg.minijeux.jeu.Participant;
 import fr.leqg.minijeux.jeu.PlanArene;

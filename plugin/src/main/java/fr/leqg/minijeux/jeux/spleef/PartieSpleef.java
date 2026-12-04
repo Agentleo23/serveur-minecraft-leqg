@@ -5,6 +5,7 @@ import fr.leqg.core.Msg;
 import fr.leqg.core.TextUtil;
 import fr.leqg.minijeux.jeu.Classement;
 import fr.leqg.minijeux.jeu.Jeu;
+import fr.leqg.minijeux.jeu.Manches;
 import fr.leqg.minijeux.jeu.Participant;
 import fr.leqg.minijeux.jeu.Partie;
 import fr.leqg.minijeux.monde.Generateur;

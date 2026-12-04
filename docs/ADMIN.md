@@ -867,8 +867,9 @@ neuf ; ses mutes, eux, restent.
 `world/dimensions/leqg/minijeux/`), avec une grande plateforme flottante. Chaque partie se joue dans une **arène**
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
-affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes) et le **Build Battle** (2 à 6
-joueurs), détails plus bas ;
+affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes), le **Build Battle** (2 à 6
+joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs) et le **TNT Run** (2 à 15 joueurs, trois cartes), détails
+plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1019,6 +1020,34 @@ touche jamais au monde de survie, et les deux ne partagent que les rôles et leu
 
 **Essayer** : il faut au moins 4 joueurs (`joueurs-min: 4`). Pour une partie plus courte, baisse les temps
 (`debat-secondes: 30`…), puis `leqg reload`.
+
+### Le TNT Run
+De 2 à 15 joueurs (réglable : `jeux.tntrun` dans `minijeux.yml`), quelques minutes. Quatre étages (2 à 4 : `etages`)
+de sable, de gravier ou de poudre de béton, chacun posé sur une couche de **TNT** ; **chaque bloc où passe un joueur
+tombe 0,5 s après** (`delai-chute-ms`), avec la TNT dessous, **sans explosion ni physique** : rien d'autre ne bouge, rien
+n'est abîmé (la TNT ne s'allume jamais). Rester immobile ne sauve pas : le bloc sous les pieds tombe quand même (pas de
+camping). Au début de chaque manche, le sol tient 3 s (`sol-solide-secondes`). Qui passe sous le dernier étage est
+**éliminé de la manche** (spectateur) ; le dernier debout la gagne. Manches enchaînées comme au Spleef (3 par défaut,
+une manche dure au plus 2 min : au bout, ceux encore debout la gagnent ensemble), étages remis à neuf entre deux
+manches. **Doubles sauts** : 2 par manche (`doubles-sauts`), avec la **plume** que donne le jeu (double Espace ou clic
+droit) ; elle disparaît à la fin de chaque manche et ne va jamais en survie.
+- **Trois cartes** dessinées par le plugin à chaque partie (en arrière-plan), au **vote** dans le menu des jeux comme au
+  BedWars (`carte: auto` et `vote-de-la-carte: true`), ou imposées (`carte: qg|mine|nuages`, ou `leqg minijeux lancer
+  tntrun <graine> <carte>`) : **le QG** (en plein jour, étages aux couleurs du QG tenus par quatre tours, jardin du QG
+  en dessous, enseigne « LEQG »), **la Mine** (une caverne fermée : minerais, améthyste, stalactites, lac souterrain,
+  échafaudage de mine) et **les Nuages** (au coucher du soleil, étages en nuages, montgolfières, arc-en-ciel). Les
+  étages grandissent avec le nombre de joueurs. Un mur invisible entoure chaque étage : aucune cachette.
+- **Affichage** : barre de boss (le temps de la manche, « Le sol tient encore… »), ligne au-dessus de la barre (l'étage
+  et les doubles sauts restants), tableau à droite (ce qu'il reste de chaque étage, les manches gagnées).
+- **À la fin** : bilan de chacun, retour au salon, et une **revanche** proposée dans le chat (un clic remet dans la
+  file). Stats : `mj.tntrun.parties`, `victoires`, `manches`, `blocs` (blocs que le joueur a fait tomber),
+  `doubles-sauts`, `plus-longue-manche` (en secondes, le maximum) ; comptées **à la fin** d'une partie jouée jusqu'au
+  bout, jamais dans les stats de survie.
+- **Partir** (`/qg quitter`, `/survie`, déconnexion) : abandon ; s'il ne reste qu'un joueur, il gagne.
+
+**Essayer seul** : au salon, `/qg rejoindre tntrun`, puis `leqg minijeux lancer tntrun` : un **entraînement** (une manche,
+jusqu'à ce que tu tombes sous le dernier étage, puis ton temps et tes blocs). Pour que tout le monde puisse s'entraîner
+seul : `joueurs-min: 1`.
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

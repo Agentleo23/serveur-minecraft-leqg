@@ -2162,3 +2162,130 @@ Résultats (Paper 26.3 build 264, serveurs `--prod` sur les ports 28300-28360, d
 | `lg1-preparation.js` | 55/55 |
 
 Pas rejoué : le vrai client (aucun affichage n'a changé), le guide § 14 (aucun fichier de réglages n'a changé).
+
+## Le TNT Run (2.7.0)
+
+Jeu `tntrun` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.tntrun`) : `Effondrement` (le sol qui tombe, logique pure),
+`PartieTntRun` (manches, double saut, affichage, stats), `EcouteurTntRun` (double Espace), trois cartes dessinées par
+le code (`DessinQG`, `DessinMine`, `DessinNuages`, outils communs `Plateaux`, `Pieces`), choix et vote de la carte
+(`CarteTntRun`), réglages `minijeux.yml` `jeux.tntrun` (`ReglagesTntRun`). Le compte des manches est commun avec le
+Spleef (`fr.leqg.minijeux.jeu.Manches`).
+
+**Hors jeu** : `TntRunTest` (19 tests : le sol tombe une seule fois, après le délai, même sous un joueur immobile, et
+pas en plein saut ; les blocs sous les pieds au bord d'un bloc ; lecture, choix et dépouillement du vote des cartes ;
+réglages ; taille des étages selon le nombre de joueurs ; pour les trois cartes et plusieurs graines : aucun état de
+bloc inconnu de Minecraft, étages dans l'ordre et d'un seul tenant, colonne de jeu vide au-dessus de chaque étage, mur
+invisible autour, apparitions sur l'étage du haut et écartées, spectateurs dans l'air au-dessus, décor riche (au
+moins 30 matières, plus de 20 000 blocs), caractère propre à chaque carte, dessin en moins de 8 s ; depuis les retouches du directeur artistique (28 tests) : qui gagne une manche (`IssueManche` : le dernier debout, ceux tombés au dernier tick, manche nulle si tout le monde tombe au même tick, jamais de point sans bloc tombé, ordre de chute), quatre couleurs franches aux étages du QG, décor lointain et panneau « QG » au sud, Mine éclairée et ouverte au sud, spectateurs de la Mine qui ne traversent pas la paroi, mer de nuages basse et grande, sans gris),
+`MondesEtReglagesTest` (`jeux.tntrun` livré et abîmé : valeurs bornées, carte inconnue → `auto`),
+`ConfigUpdatesTest` (`minijeux.yml` 2.6.0 jamais modifié → remplacé ; empreinte 2.6.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/tntrun-banc.js <port> <rcon> <dossier> <jar> tout` (serveur `--prod` avec
+`MiniJeuxTest.jar` dans `plugins/`, `LEQG_TEST_CACHE` défini pour le redémarrage de T4). Les bots courent en se
+téléportant sur des blocs encore pleins ; le double saut se fait comme un vrai client (paquet « je vole » du double
+Espace) ou par la plume (clic droit).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| T1 (4 bots, « Le QG ») | file, arène, attente immobile, plume ; le sol tient au début de la manche (double saut refusé pendant ce temps, « Attends que le sol tombe ! », plume gardée ; barre « TNT Run · Manche 1 sur 3 ») ; ensuite rester immobile ne sauve pas (on traverse les quatre étages) ; sable et TNT disparaissent sans explosion (aucune TNT allumée, aucun dégât) ; double saut à la plume et au double Espace (vol annulé, bond) ; éliminations ; pas de ligne de chat à chaque chute (la ligne d'action l'annonce), « Ordre de chute : … » à la fin de la manche ; manche gagnée par le dernier debout ; « Manche 2 sur 3 : c'est reparti ! » sans répéter les règles ; manche 2 : étages remis à neuf ; 2 à 0 : partie gagnée ; bilan ; salon ; revanche proposée ; stats `mj.tntrun.*` ; survie identique (copie NBT et relevé), aucune plume, aucune tombe |
+| T2 (1 bot, « La Mine ») | entraînement lancé par l'admin : carte annoncée, chute jusqu'en bas en restant immobile, « Entraînement terminé. », bilan, salon, pas de revanche, survie identique |
+| T3 (3 bots) | déconnexion en pleine manche puis reconnexion (survie identique), `/survie` du suivant : le dernier gagne par forfait |
+| T4 (2 bots, « Les Nuages ») | `save-all` puis `kill -9` en pleine partie : au redémarrage, l'arène restée sur le disque est supprimée, chacun retrouve sa survie à la connexion |
+| T5 | les trois cartes : chacune se crée sans état de bloc inconnu, annonce son nom, le bon sol sous les pieds ; un joueur du salon regarde (`/qg regarder`) depuis le point des spectateurs |
+| T6 | réglages changés à chaud (sol solide 10 s, une manche de 30 s) : barre de boss « Le sol tient encore… » ; deux doubles sauts puis plus rien (la plume disparaît) ; au temps, les deux encore debout gagnent ensemble ; un double saut pendant que le sol tient est refusé et ne compte pas |
+| T7 (3 bots immobiles, 1 manche) | jamais plusieurs gagnants à la fois quand tout le monde tombe : un seul (le dernier tombé, au tick près) ou manche nulle ; si personne n'a de point : « Personne n'a gagné de manche » ; « Ordre de chute » |
+
+Pièges du banc : les compteurs sont écrits en arrière-plan (et chaque minute) : le banc attend jusqu'à 75 s que
+`mj.tntrun.parties` ait augmenté de 1 avant de lire les autres ; un bot « riche » (`mjtest remplir`) a plus de 20 de
+vie (bonus de vie max de ses affaires de survie) : le banc vérifie « au moins 20 » ; les deux doubles sauts de T1 se
+font pendant que le sol tient (sinon le bot tombe déjà).
+
+**Vrai client 26.3** (portablemc + Xvfb, `lang:fr_fr`, distance d'affichage 10, réglages du banc : `joueurs-min: 1`,
+`sol-solide-secondes: 10`, `duree-manche-secondes: 600`) : un bot lance un entraînement et attend sur un bloc de
+barrière au-dessus de l'arène pendant que le client regarde (`/qg regarder`), puis le client joue lui-même un
+entraînement. Vu : la barre de boss (« Le sol tient encore 4 secondes : écarte-toi des autres ! », puis « TNT Run ·
+Entraînement · 9:45 »), la ligne d'action (« Étage Sable · Doubles sauts ✦✦ »), la plume dans la main, le tableau
+(« Entraînement : 9:54 », « 1 joueur en vie », sol restant de chaque étage, « Blocs tombés »), le titre « C'est
+parti ! », la chute jusqu'en bas en restant immobile (« LEQGTest est tombé sous le dernier étage. », « Entraînement
+terminé », « Entraînement : tu as tenu 0:15 et fait tomber 4 blocs. »), le retour au salon. Retouches faites après ces
+captures (le directeur artistique, c'était nous) : enseigne du QG plus grande et au-dessus des toits, consoles et
+lanternes sur les tours à la place des chaînes en marches (qui faisaient des pointillés), alcôve devant l'enseigne de
+la Mine (la paroi cachait le L et le G), reflets blancs aux Nuages (les bleus ressemblaient à des trous), nuages hauts
+abaissés (vus d'en dessous ils paraissaient gris d'orage), points des spectateurs du QG et des Nuages reculés.
+Captures finales : `<scratchpad>/tntrun/qg-ensemble.png`, `qg-joueur.png`, `qg-jardin.png`, `mine-ensemble.png`,
+`mine-joueur.png`, `mine-joueur-manche.png`, `mine-joueur-chute.png`, `nuages-ensemble.png`, `nuages-joueur.png`.
+
+À savoir : en arrivant au point des spectateurs (loin au sud), le client n'a pas toujours reçu les chunks les plus
+lointains du décor (le L de l'enseigne du QG, l'arc-en-ciel des Nuages) ; ils arrivent dès qu'il s'est approché du
+centre (ce qui est le cas de tout joueur éliminé). Les captures « ensemble » ont été prises après un aller-retour.
+
+**Retouches du directeur artistique (second passage, 28 points)** : un directeur artistique a joué les trois cartes
+au vrai client (captures « avant » dans `<scratchpad>/tntrun/da/`) ; tout a été repris, puis revu au vrai client
+(captures « après » dans `<scratchpad>/tntrun/apres/`, planches `avant-apres-qg.png`, `avant-apres-mine.png`,
+`avant-apres-nuages.png`, `avant-apres-vote.png`). Vu au vrai client après les retouches : infobulle du menu (« Cartes :
+le QG, la Mine et les Nuages (au vote) »), « Pas de préférence : la carte sera tirée au sort parmi les trois. », plume
+sans nom qui s'affiche, « Attends que le sol tombe ! » (double saut refusé pendant que le sol tient, plume gardée),
+« Le sol tombe ! », « Ami4 est tombé · 2 joueurs en vie », « Éliminé ! », « Manche 1 : Ami1 ! » puis « Ordre de
+chute : … » et « Manche 2 sur 3 : c'est reparti ! », « Ami1 gagne ! » sans nouvelle périmée dans la barre d'action, salon
+en cercle (à l'arrivée de la survie et au retour d'une partie, chacun face au centre). Le QG : quatre couleurs franches
+(bleu ciel, jaune, rose, violet), bandes de couleur sur les tours, enseigne entière au-dessus des toits, îles au loin,
+dirigeable à l'ouest (au nord-ouest, il doublait l'enseigne). La Mine : éclairée (lichen, fissures, géodes), fenêtre
+ouverte au sud, enseigne remontée et avancée (l'étage du haut cachait le milieu des lettres) et alcôve refermée (elle
+s'ouvrait sur le ciel), plus de poutre du haut au nord, spectateurs juste au-dessus de l'étage du haut. Les Nuages : mer
+basse, étoiles et bord bleu à l'étage du haut, montgolfière bleue à l'est-nord-est (au sud-est, elle cachait les
+étages). Captures de jeu prises avec `ffmpeg -f x11grab` (2 à 4 images par seconde) : `import` est trop lent pour un
+titre de 1,6 s.
+
+Résultats du 03/12/2026 (Paper 26.3 build 264, serveurs `--prod`, plugin 2.7.0) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 827/827 |
+| JUnit après les retouches du directeur artistique | 836/836 |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 |
+| `tntrun-banc.js tout` (jar final, après les retouches des cartes) | 155/157 : les deux erreurs, « plus aucun coffre en cours » (T1, T4), venaient des deux joueurs des captures au vrai client, partis du serveur en étant aux mini-jeux (leur coffre attendait leur retour, comme prévu) ; après leur reconnexion (rentrés en survie, coffres rendus), T1 + T4 relancés : 78/78. Détail : T1 63, T2 13, T3 17, T4 15, T5 37, T6 12 = **157/157**. Premier passage (avant les retouches) : 155/157, les deux erreurs étaient les stats lues trop tôt (le banc attend maintenant) |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, jar d'avant les retouches des cartes : seul le décor a changé depuis) | 137/137 |
+| `tntrun-banc.js tout` après les retouches du directeur artistique (jar final) | **176/176** : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 13. Premier passage : 171/176, les cinq erreurs venaient du banc (le chemin du dossier contenait « tntrun », pris pour une tombe de joueur ; l'annonce de la carte lue avant d'arriver ; le point des spectateurs de la Mine est maintenant sous la voûte, sur la corniche du sud) |
+| `minijeux-banc.js tout` (B1-B12) après les retouches (salon en cercle, titre court, tableau, menu) | 137/137 |
+| Mise à jour 2.6.0 → 2.7.0 comme au guide § 14 (`maj-a-chaud.js`, jar 2.6.0 du pack publié `3d6aa2b`, `LEQG.jar` écrasé sur place serveur allumé, avec une partie de Spleef et une de Loup-Garou en cours, `YML=minijeux.yml`) | 40/41 : « Nouvelle version de LEQG posée (2.7.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)` (copie dans `anciens/`), « 6 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, essai) », survie de chacun intacte. La seule erreur : le `leqg diag` lancé juste après la relance disait « 1 avertissement » (la machine faisait tourner un autre serveur et ses bots en même temps : TPS, comme à la 2.6.0) ; relancé sur le même dossier : `Tout est en ordre ✔` |
+
+### Contre-vérification sceptique du TNT Run, puis vérification finale (04/12/2026)
+
+Relecture du code et attaques des cas limites (commits `d15dac7` et `4ae2a3a`). Réparé, chacun avec son test :
+
+| Problème trouvé | Réparation | Test |
+|---|---|---|
+| Accroupi au bord d'un trou, sur un bloc touché de moins d'un millième de bloc, un joueur ne faisait jamais tomber son bloc (on pouvait attendre là toute la manche) | si aucun bloc sous la boîte n'est encore là, on cherche avec la vraie largeur du joueur (`Effondrement.porteurs`, `DEMI_LARGE`) | `TntRunTest.accroupiAuBordDUnTrouLeBlocQuiLePorteTombeQuandMeme`, T8 |
+| Un client trafiqué, toujours « en l'air », gardait son bloc au bord d'un trou | des pieds pile sur le dessus d'un bloc comptent comme posés (`Effondrement.pose`) | `TntRunTest.unClientQuiSeDitEnLAirAuBordDUnTrouFaitQuandMemeTomberSonBloc`, T8 |
+| En enchaînant les doubles sauts en l'air, on passait par-dessus le mur invisible pour se poser sur le décor | plus de double saut à plus de 2 blocs au-dessus de l'étage du haut (`Arene.sautPermis`) | `TntRunTest.leDoubleSautNeFaitPasPasserParDessusLeMurInvisible`, T8 |
+| Partie arrêtée en pleine manche : « vol » permis et plume gardés pendant les résultats | plumes et vol retirés à la fin | T8 |
+| Entraînement abandonné (déconnexion) : les blocs tombés étaient comptés dans `mj.tntrun.*` | partie désertée : aucune stat | T9 |
+| `joueurs-min: 1` : l'autre part pendant le compte à rebours, la partie finissait d'office (« personne ne gagne ») | elle devient un entraînement | T11 |
+| « X abandonne. 0 joueur en vie. » entre deux manches | « X abandonne. » seul entre deux manches (cadre commun, `Partie.texteAbandon`) | `MancheEtRangsTest.unAbandonEntreDeuxManchesNeCompteSansRienVouloirDire`, T9 |
+| Étages remis à neuf le sable d'abord (sable un instant au-dessus du vide) | la TNT d'abord | (relu ; T1 manche 2) |
+| À quinze, la ligne des points prenait trois lignes du chat | au-delà de six joueurs : « Alice 1, les autres 0 » | `TntRunTest.lesPointsRestentCourtsAQuinze`, T12 |
+| Bilan de l'entraînement avec doubles sauts mal tourné | « tu as tenu 0:15, fait tomber 4 blocs et fait 2 doubles sauts. » | (relu) |
+
+Nouveaux scénarios de `tntrun-banc.js` : T8 (tricheries), T9 (partir au mauvais moment), T10 (deux parties en même
+temps et `leqg reload`), T11 (`joueurs-min: 1`), T12 (quinze joueurs).
+
+**Vérification finale** (après un redémarrage du conteneur qui avait coupé les bancs du sceptique ; jar construit
+depuis `4ae2a3a`, Paper 26.3 build 264, serveurs `--prod` sur les ports 29101/29111, vocal 29150, un seul serveur à la
+fois) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 841/841 |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 |
+| `tntrun-banc.js tout` | **304/304** : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 12, T8 14, T9 31, T10 20, T11 13, T12 51 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`) | 137/137 |
+| `lg1-preparation.js` | 55/55 |
+| Mise à jour 2.6.0 → 2.7.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.6.0 publié, `YML=minijeux.yml`) | 7 passages : 41/41 ×5, 40/41 ×2 avant la correction du banc (voir ci-dessous) ; à chaque fois « Nouvelle version de LEQG posée (2.7.0) », `minijeux.yml mis à jour …`, survie intacte, `Tout est en ordre ✔` |
+
+**Banc corrigé** (`maj-a-chaud.js`, M15) : le « 1 avertissement » déjà vu à la 2.6.0 et au premier passage de la
+2.7.0 n'était pas la charge de la machine mais le **TPS du démarrage** : le banc lance `leqg diag` dans la première
+seconde, quand Paper n'a mesuré que 4 à 12 ticks, dont un tick lent du démarrage (« ⚠ TPS 18.5 … pire tick récent
+108 ms (1 tick > 50 ms sur les 12 derniers) — le serveur rame un peu »). Il disparaît en 2 secondes. Le banc montre
+maintenant les lignes ⚠ quand M15 échoue, et si le TPS est le **seul** avertissement il redemande `leqg diag` pendant
+60 s au plus (le propriétaire le tape après avoir lu « prêt »), en notant le délai. Tout autre avertissement fait
+toujours échouer M15.

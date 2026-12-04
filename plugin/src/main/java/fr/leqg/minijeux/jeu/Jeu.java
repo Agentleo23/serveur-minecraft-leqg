@@ -74,6 +74,14 @@ public abstract class Jeu {
         return false;
     }
 
+    /**
+     * Un spectateur de l'arène est-il sorti de là où il peut regarder (dans une caverne : à travers la paroi) ? Il
+     * revient alors au point des spectateurs. Par défaut : jamais (seule la bordure compte).
+     */
+    public boolean spectateurHorsLimite(org.bukkit.Location l) {
+        return false;
+    }
+
     /** Tous les 5 ticks pendant le jeu. */
     public void tick(long now) {
     }

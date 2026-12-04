@@ -89,4 +89,13 @@ class MancheEtRangsTest {
         assertEquals(List.of("Alice"), copy.gagnants(), "liste copiée");
         assertThrows(UnsupportedOperationException.class, () -> copy.gagnants().add("Chloé"));
     }
+
+    @Test
+    void unAbandonEntreDeuxManchesNeCompteSansRienVouloirDire() {
+        // contre-vérification du TNT Run : un joueur parti pendant les résultats d'une manche était annoncé
+        // « Finb2 abandonne. 0 joueur en vie. » (entre deux manches, tout le monde est debout ou spectateur)
+        assertEquals("<gray><white>Alice</white> abandonne. 2 joueurs en vie.", Partie.texteAbandon("Alice", false, 2));
+        assertEquals("<gray><white>Alice</white> abandonne. 1 joueur en vie.", Partie.texteAbandon("Alice", false, 1));
+        assertEquals("<gray><white>Alice</white> abandonne.", Partie.texteAbandon("Alice", true, 0));
+    }
 }

@@ -211,6 +211,35 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (nuit) — **TNT Run 2.7.0 : contre-vérification sceptique faite et vérification finale au vert** (branche
+  locale `leqg36/tntrun`, /home/user/wt-jeu, rien de publié ni poussé). Réparé (`d15dac7`, `4ae2a3a`) : bloc jamais tombé
+  accroupi au bord d'un trou (et client qui se dit « en l'air »), doubles sauts par-dessus le mur invisible, vol et plume
+  pendant les résultats, stats d'un entraînement abandonné, `joueurs-min: 1` (l'autre part au compte à rebours →
+  entraînement), « X abandonne. » entre deux manches, étages remis la TNT d'abord, points courts à plus de six joueurs.
+  Bancs (TESTING.md, « Contre-vérification sceptique du TNT Run ») : JUnit 841, Python 130 · check-config 69,
+  `tntrun-banc.js tout` 304/304 (T1-T12), B1-B12 137/137, LG1 55/55, mise à jour 2.6.0 → 2.7.0 41/41 (« Tout est en
+  ordre ✔ »). Le « 1 avertissement » parfois vu juste après la relance = TPS mesuré sur 4 à 12 ticks du démarrage,
+  parti en 2 s : banc `maj-a-chaud.js` corrigé. **Reste** : publier avec l'accord du propriétaire (build-pack, liens).
+- **04/12/2026** (plus tard) — **TNT Run : les 28 retouches du directeur artistique faites** (même branche
+  `leqg36/tntrun`, rien de publié ni poussé) : manche jugée au tick près (`IssueManche` : plus jamais plusieurs gagnants
+  quand tout le monde tombe ; manche nulle si tous tombent ensemble ; pas de point sans bloc tombé ; « Personne n'a
+  gagné de manche »), « Le sol tombe ! », double saut refusé pendant que le sol tient, ordre de chute en fin de manche,
+  nouvelles dans la barre d'action, salon en cercle (cadre commun), titre « Fini ! » pour un long résultat ; cartes : QG
+  aux quatre couleurs franches + décor lointain + panneau « QG » au sud, Mine éclairée et ouverte au sud (enseigne
+  entière au-dessus de l'étage du haut, limite des spectateurs), Nuages à la mer basse. Revu au vrai client (captures
+  avant/après). Bancs : JUnit 836, `tntrun-banc.js tout` 176/176 (nouveau T7), B1-B12 137/137. **Reste** : sceptique,
+  publier avec l'accord du propriétaire.
+- **04/12/2026** — **2.7.0 (plugin, branche locale `leqg36/tntrun`, /home/user/wt-jeu, rien de publié ni poussé)** : le
+  **TNT Run** aux mini-jeux (jeu `tntrun`, `fr.leqg.minijeux.jeux.tntrun`) : étages de sable posés sur la TNT, chaque bloc
+  où l'on passe tombe 0,5 s après (sans explosion), anti-camping, sol solide 3 s au début de chaque manche, 3 manches,
+  2 doubles sauts par manche (plume ou double Espace), barre de boss, tableau, bilan, revanche proposée, entraînement
+  seul ; **trois cartes dessinées par le code** au vote : **le QG** (étages aux couleurs du QG, quatre tours, jardin,
+  enseigne LEQG), **la Mine** (caverne, minerais, lac, échafaudage) et **les Nuages** (coucher de soleil, montgolfières,
+  arc-en-ciel) ; stats `mj.tntrun.*` ; réglages `minijeux.yml` `jeux.tntrun` (remplacé tout seul s'il n'a pas été
+  modifié). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.6.0 à la 2.7.0 », DISCORD (stats), TESTING.
+  Bancs : JUnit 827, `tntrun-banc.js tout` 157/157, B1-B12 137/137, mise à jour 2.6.0 → 2.7.0 rejouée
+  (`maj-a-chaud.js`, « Tout est en ordre ✔ »), vrai client (les trois cartes, retouchées après les captures).
+  **Reste** : directeur artistique, sceptique, publier avec l'accord du propriétaire ; puis Meurtre au QG (2.8.0).
 - **04/12/2026** — **Décision du propriétaire : les 12 mini-jeux proposés** (`docs/dev/minijeux/propositions-2026-12.md`),
   **un par un, sans s'arrêter**, en commençant par **TNT Run**, puis dans l'ordre de la liste : Meurtre au QG, Block Party,
   Cache-cache déguisé, Sky Wars, Dessine et devine, Capture du drapeau, Défense du QG, Death Run, Le Mur, Parkour et

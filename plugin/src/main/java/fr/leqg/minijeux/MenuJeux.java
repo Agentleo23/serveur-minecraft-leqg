@@ -79,6 +79,15 @@ final class MenuJeux implements InventoryHolder {
             boolean in = f != null && f.contient(viewer.getUniqueId());
             List<String> lore = new ArrayList<>();
             lore.add("<gray>" + Msg.mini().escapeTags(t.description()));
+            if (t instanceof AvecCartes ac && ac.voteOuvert() && ac.cartes().size() > 1) {
+                List<String> noms = new ArrayList<>();
+                for (AvecCartes.Choix c : ac.cartes()) {
+                    String n = c.nom();
+                    noms.add(n.isEmpty() ? n : Character.toLowerCase(n.charAt(0)) + n.substring(1));
+                }
+                lore.add("<gray>Cartes : <white>" + Msg.mini().escapeTags(fr.leqg.minijeux.jeu.Classement.liste(noms))
+                        + "</white> (au vote)");
+            }
             lore.add("");
             lore.add("<gray>Joueurs : <white>" + (t.minJoueurs() == t.maxJoueurs() ? String.valueOf(t.minJoueurs())
                     : t.minJoueurs() + " à " + t.maxJoueurs()));
@@ -170,9 +179,13 @@ final class MenuJeux implements InventoryHolder {
                 slot++;
             }
             if (slot <= 8) {
-                inventory.setItem(slot, bouton(Material.STRUCTURE_VOID, "<gray>Pas de préférence", List.of(
-                        "<gray>La carte dépend du nombre de joueurs :", "<gray>la grande carte quand on est nombreux.",
-                        "", monVote == null ? "<yellow>C'est ton choix" : "<green>Clic : retirer ton vote")));
+                List<String> pasDePref = new ArrayList<>();
+                for (String l : ac.textePasDePreference()) {
+                    pasDePref.add("<gray>" + Msg.mini().escapeTags(l));
+                }
+                pasDePref.add("");
+                pasDePref.add(monVote == null ? "<yellow>C'est ton choix" : "<green>Clic : retirer ton vote");
+                inventory.setItem(slot, bouton(Material.STRUCTURE_VOID, "<gray>Pas de préférence", pasDePref));
                 actions.put(slot, p -> {
                     m.voterCarte(p, t, null);
                     dessiner(m, p);

@@ -60,6 +60,18 @@ public final class Nuage {
         return new double[]{bas, haut};
     }
 
+    /**
+     * Le nuage dans cette colonne, pour qui le pose lui-même avec ses propres blocs : {base, dessus}, ou null.
+     */
+    public double @org.jetbrains.annotations.Nullable [] hauteurs(int x, int z) {
+        return colonne(x, z);
+    }
+
+    /** Les bornes horizontales du nuage, pour qui le pose lui-même : {x1, z1, x2, z2}. */
+    public int[] bornes() {
+        return boite();
+    }
+
     /** Les bornes horizontales du nuage : {x1, z1, x2, z2}. */
     int[] boite() {
         double x1 = Double.MAX_VALUE;

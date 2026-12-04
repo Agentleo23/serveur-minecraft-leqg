@@ -12,6 +12,7 @@
 // Usage (le banc démarre et arrête lui-même le serveur ; aucun serveur ne doit tourner dans <dossier>) :
 //   python3 tools/dev/jar-autre-version.py plugin/target/LEQG-2.4.1.jar /tmp/nouveau.jar 2.4.2-test
 //   LEQG_TEST_CACHE=<cache> PORT=25881 RCON=25981 node tools/dev/bot/maj-a-chaud.js <dossier> <avant.jar> <nouveau.jar> sur-place|remplacer
+// YML=a.yml,b.yml : vérifie que ces fichiers de réglages, jamais modifiés, sont mis à jour au démarrage suivant.
 // ANCIEN=1 : le jar « avant » est une version qui ne charge pas tout au démarrage (2.4.0) : les erreurs à l'arrêt sont
 // comptées et affichées (pour la doc) au lieu de faire échouer le banc ; tout le reste est vérifié pareil.
 const L = require('./bot-lib');
@@ -191,9 +192,25 @@ const AFFAIRES = { MajSurvie: 11, MajMj1: 12, MajMj2: 13, LgAlex: 14, LgBea: 15,
   const j2 = journal();
   check(j2.includes(`Enabling LEQG v${V_NOUVEAU}`), 'M14 c\'est la nouvelle version qui démarre', (j2.match(/Enabling LEQG.*/) || [''])[0]);
   check(/LEQG en mémoire : \d+ classes/.test(j2), 'M14 la nouvelle version lit tout son jar au démarrage');
-  const diag2 = L.rcon('leqg diag');
+  let diag2 = L.rcon('leqg diag');
+  // Juste après le démarrage, Paper mesure le TPS sur une dizaine de ticks : un seul tick lent du démarrage donne
+  // « ⚠ TPS 18.4 … le serveur rame un peu » (vu une fois sur trois, aussi à la 2.6.0). Le propriétaire tape leqg diag
+  // après avoir lu « prêt » : si le TPS est le seul avertissement, on redemande pendant 60 s au plus.
+  const seulTps = (d) => { const w = d.split('\n').filter((l) => /⚠|✘/.test(l)); return w.length > 0 && w.every((l) => /⚠ TPS /.test(l)); };
+  if (!/Tout est en ordre ✔/.test(diag2) && seulTps(diag2)) {
+    const t0 = Date.now();
+    console.log('   (diag juste après le démarrage : ' + diag2.split('\n').find((l) => /⚠ TPS /.test(l)).trim() + ')');
+    while (Date.now() - t0 < 60000 && !/Tout est en ordre ✔/.test(diag2) && seulTps(diag2)) { await sleep(2000); diag2 = L.rcon('leqg diag'); }
+    console.log(`   (TPS du démarrage : « Tout est en ordre » ${/Tout est en ordre ✔/.test(diag2) ? 'au bout de ' + Math.round((Date.now() - t0) / 1000) + ' s' : 'toujours pas après 60 s'})`);
+  }
   check(!/Nouvelle version de LEQG posée/.test(diag2), 'M15 leqg diag : plus de « nouvelle version posée »');
   check(diag2.includes(`plugin LEQG ${V_NOUVEAU}`), 'M15 leqg diag : version ' + V_NOUVEAU);
+  check(/Tout est en ordre ✔/.test(diag2), 'M15 leqg diag : « Tout est en ordre ✔ »',
+    diag2.split('\n').filter((l) => /⚠|✘/.test(l)).concat(diag2.split('\n').slice(-2)).join(' | '));
+  // YML=minijeux.yml,config.yml : ces fichiers de réglages (jamais modifiés) doivent être mis à jour au démarrage
+  for (const f of (process.env.YML || '').split(',').filter(Boolean)) {
+    check(j2.includes(`${f} mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`), `M15 ${f} mis à jour tout seul`);
+  }
   for (const n of Object.keys(AFFAIRES)) await connecter(n);
   await sleep(2500);
   for (const n of MJ) {
