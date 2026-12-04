@@ -110,6 +110,8 @@ public final class PartieCacheCache extends Jeu {
     private final PlanCache carte;
     private final SplittableRandom hasard;
     private final Map<String, Integer> exemplaires = new HashMap<>();
+    /** Pour le menu : les meilleurs coins de la carte pour chaque déguisement. */
+    private Map<String, PlanCache.Cachettes> cachettes = Map.of();
 
     private @Nullable Traque traque;
     private long debut = -1;
@@ -122,6 +124,10 @@ public final class PartieCacheCache extends Jeu {
     private final Map<UUID, Long> dernierCoup = new HashMap<>();
     private final Map<UUID, Location> derniereLoc = new HashMap<>();
     private final Set<UUID> aMasquer = new HashSet<>();
+    /** Jusqu'à quand la barre d'action d'un joueur garde un message ponctuel (« Touché ! ») avant l'état permanent. */
+    private final Map<UUID, Long> barreTenue = new HashMap<>();
+    /** Les chercheurs déjà tout près de chaque cacheur figé (pour compter les « frôlé »). */
+    private final Map<UUID, Set<UUID>> pres = new HashMap<>();
 
     private final BossBar barre = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW,
             BossBar.Overlay.PROGRESS);
@@ -139,6 +145,7 @@ public final class PartieCacheCache extends Jeu {
         this.carte = carte;
         this.hasard = new SplittableRandom(partie.graine() ^ 0xCACEL);
         carte.maquette().pourChaque((x, y, z, etat) -> exemplaires.merge(etat, 1, Integer::sum));
+        cachettes = carte.cachettes();
     }
 
     @Nullable Traque traque() {
@@ -317,11 +324,12 @@ public final class PartieCacheCache extends Jeu {
             partie.cadre().msg().send(p, "<aqua>Cache-cache</aqua> <gray>: visite de la carte. Essaie les déguisements "
                     + "(le bloc dans ta main) et reste immobile " + TextUtil.count(reglages.solideSec(), "seconde",
                     "secondes") + " pour devenir un vrai bloc.");
+            ouvrirMenu(p);
         } else {
             partie.cadre().msg().title(p, "<green>Cache-toi !", "<gray>Tu as " + TextUtil.count(sec, "seconde",
                     "secondes"), 5, 60, 10);
             partie.cadre().msg().send(p, "<green>Tu es cacheur.</green> <gray>Tu es déguisé en <white>"
-                    + d.nom() + "</white> (clic droit sur le bloc dans ta main pour en changer, pendant le temps pour se "
+                    + d.simple() + "</white> (clic droit sur le bloc dans ta main pour en changer, pendant le temps pour se "
                     + "cacher). Mets-toi parmi des objets pareils et reste immobile " + TextUtil.count(
                     reglages.solideSec(), "seconde", "secondes") + " : tu deviens un vrai bloc. Tu gagnes si tu n'es pas "
                     + "trouvé à la fin.");
@@ -367,13 +375,19 @@ public final class PartieCacheCache extends Jeu {
                         x.setViewRange(1.5f);
                     });
         }
-        t.deguiser(id, d.nom());
+        t.deguiser(id, d.simple());
         p.getInventory().setItem(CASE_DEGUISEMENT, objetDeguisement(d));
         aMasquer.add(id);
         if (annoncer) {
-            partie.cadre().msg().actionBar(p, 2500, "<gray>Te voilà déguisé en <white>" + d.nom() + "</white>.");
+            annonce(p, 2500, "<gray>Te voilà déguisé en <white>" + d.simple() + "</white>.");
             p.playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.7f, 1.3f);
         }
+    }
+
+    /** Un message ponctuel dans la barre d'action, gardé {@code ms} avant que l'état permanent ne revienne. */
+    private void annonce(Player p, long ms, String texte) {
+        partie.cadre().msg().actionBar(p, ms, texte);
+        barreTenue.put(p.getUniqueId(), System.currentTimeMillis() + ms);
     }
 
     /** Le menu des déguisements de la carte. */
@@ -390,7 +404,7 @@ public final class PartieCacheCache extends Jeu {
         boolean ok = t != null && enJeu(p) && t.cacheur(p.getUniqueId()) && resultat == null
                 && (t.phase() == Traque.Phase.CACHETTE || t.solo());
         if (!ok && dire && t != null && t.cacheur(p.getUniqueId())) {
-            partie.cadre().msg().actionBar(p, 2500, "<gray>Trop tard : on ne change plus de déguisement pendant la "
+            annonce(p, 2500, "<gray>Trop tard : on ne change plus de déguisement pendant la "
                     + "chasse.");
         }
         return ok;
@@ -398,6 +412,11 @@ public final class PartieCacheCache extends Jeu {
 
     int exemplaires(Deguisement d) {
         return exemplaires.getOrDefault(d.etat(), 0);
+    }
+
+    List<String> coins(Deguisement d) {
+        PlanCache.Cachettes c = cachettes.get(d.id());
+        return c == null ? List.of() : c.coins();
     }
 
     @Nullable Deguisement deguisementDe(UUID id) {
@@ -460,15 +479,19 @@ public final class PartieCacheCache extends Jeu {
             } else if (ch == Camouflage.Changement.MOBILE) {
                 // le camouflage n'est déjà plus solide : le faux bloc est retiré ici
                 redevenirMobile(p, c, true);
-                partie.cadre().msg().actionBar(p, 1500, "<yellow>Tu bouges : tu n'es plus un vrai bloc.");
+                annonce(p, 1500, "<yellow>Tu bouges : tu n'es plus un vrai bloc.");
             }
             if (c.camouflage.solide()) {
                 if (c.dernierTick > 0 && t.phase() == Traque.Phase.CHASSE) {
                     t.solide(c.id, now - c.dernierTick);
                 }
                 c.dernierTick = now;
+                if (ticks % 5 == 0 && t.phase() == Traque.Phase.CHASSE) {
+                    compterFrolements(t, c);
+                }
             } else {
                 c.dernierTick = -1;
+                pres.remove(c.id);
                 if (c.vue != null && c.vue.isValid()) {
                     c.vue.teleport(new Location(l.getWorld(), l.getX() - 0.5, l.getY(), l.getZ() - 0.5));
                 }
@@ -477,6 +500,30 @@ public final class PartieCacheCache extends Jeu {
             float prog = c.camouflage.progres(now);
             p.setExp(Math.min(0.999f, prog));
             p.setLevel(c.camouflage.solide() ? 1 : 0);
+        }
+    }
+
+    /**
+     * Les chercheurs qui passent à moins de 3 blocs d'un cacheur figé sans le trouver : chacun compte une fois par
+     * passage (il doit s'éloigner à plus de 4 blocs pour compter de nouveau).
+     */
+    private void compterFrolements(Traque t, Cache c) {
+        Set<UUID> deja = pres.computeIfAbsent(c.id, k -> new HashSet<>());
+        double cx = c.camouflage.x() + 0.5;
+        double cy = c.camouflage.y();
+        double cz = c.camouflage.z() + 0.5;
+        for (Player o : partie.joueursDansLArene()) {
+            if (!t.chercheur(o.getUniqueId()) || !enJeu(o)) {
+                continue;
+            }
+            Location ol = o.getLocation();
+            double d2 = (ol.getX() - cx) * (ol.getX() - cx) + (ol.getY() - cy) * (ol.getY() - cy)
+                    + (ol.getZ() - cz) * (ol.getZ() - cz);
+            if (d2 <= 9 && deja.add(o.getUniqueId())) {
+                t.froler(c.id);
+            } else if (d2 > 16) {
+                deja.remove(o.getUniqueId());
+            }
         }
     }
 
@@ -533,7 +580,7 @@ public final class PartieCacheCache extends Jeu {
             c.vue.teleport(bl);
             c.vue.setTeleportDuration(2);
         }
-        partie.cadre().msg().actionBar(p, 2500, "<green>■ Tu es un vrai bloc</green> <gray>: ne bouge plus !");
+        annonce(p, 2500, "<green>■ Tu es un vrai bloc</green> <gray>: ne bouge plus !");
         p.playSound(p.getLocation(), Sound.BLOCK_STONE_BUTTON_CLICK_ON, 0.5f, 1.6f);
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.3f, 0.8f);
     }
@@ -752,9 +799,13 @@ public final class PartieCacheCache extends Jeu {
         }
         double vie = Math.max(1, 20.0 - c.coups * 20.0 / Math.max(1, reglages.coupsPourTrouver()));
         cible.setHealth(Math.min(cible.getHealth(), vie));
-        partie.cadre().msg().actionBar(cible, 2000, "<red>Tu es touché ! <gray>Encore " + TextUtil.count(reste, "coup",
+        annonce(cible, 2200, "<red>Tu es touché ! <gray>Encore " + TextUtil.count(reste, "coup",
                 "coups") + " et tu es trouvé.");
-        partie.cadre().msg().actionBar(ch, 2000, "<green>Touché !</green> <gray>Encore " + TextUtil.count(reste, "coup",
+        partie.cadre().msg().title(cible, "", "<red>Touché ! <gray>Encore " + TextUtil.count(reste, "coup", "coups"),
+                0, 22, 6);
+        cible.playSound(cible.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.5f);
+        cible.playSound(cible.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.8f, 0.7f);
+        annonce(ch, 2000, "<green>Touché !</green> <gray>Encore " + TextUtil.count(reste, "coup",
                 "coups") + ".");
         ch.playSound(ch.getLocation(), Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1.2f);
     }
@@ -855,24 +906,36 @@ public final class PartieCacheCache extends Jeu {
         if (volontaire) {
             long attente = t.attenteProvocation(p.getUniqueId(), now);
             if (t.phase() != Traque.Phase.CHASSE) {
-                partie.cadre().msg().actionBar(p, 2000, "<gray>Attends que la chasse commence pour provoquer.");
+                annonce(p, 2000, "<gray>Attends que la chasse commence pour provoquer.");
                 return;
             }
             if (!t.provoquer(p.getUniqueId(), now)) {
                 if (attente > 0) {
-                    partie.cadre().msg().actionBar(p, 1500, "<gray>Encore " + TextUtil.count((attente + 999) / 1000,
+                    annonce(p, 1500, "<gray>Encore " + TextUtil.count((attente + 999) / 1000,
                             "seconde", "secondes") + " avant de provoquer.");
                 }
                 return;
             }
-            partie.cadre().msg().actionBar(p, 2000, "<light_purple>Provocation !</light_purple> <gray>+"
+            annonce(p, 2000, "<light_purple>Provocation !</light_purple> <gray>+"
                     + TextUtil.count(Traque.POINTS_PROVOCATION, "point", "points"));
+            partie.cadre().msg().title(p, "", "<light_purple>Provocation ! <gray>+" + TextUtil.count(
+                    Traque.POINTS_PROVOCATION, "point", "points"), 0, 30, 6);
             p.setCooldown(Material.GOAT_HORN, ATTENTE_PROVOCATION_SEC * 20);
         }
         Location l = p.getLocation().add(0, 0.6, 0);
         Sound s = BRUITS[hasard.nextInt(BRUITS.length)];
         partie.world().playSound(l, s, 1.6f, 0.8f + (float) hasard.nextDouble() * 0.5f);
-        partie.world().spawnParticle(Particle.NOTE, l.clone().add(0, 0.9, 0), 3, 0.3, 0.2, 0.3, 1);
+        // des notes bien visibles au-dessus de lui (les chercheurs les voient de loin), plus une petite gerbe
+        for (int i = 0; i < 4; i++) {
+            final int k = i;
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> {
+                if (resultat == null && partie.dansLArene(p)) {
+                    Location ll = p.getLocation().add(0, 1.4 + k * 0.25, 0);
+                    partie.world().spawnParticle(Particle.NOTE, ll, 4, 0.35, 0.25, 0.35, 1);
+                }
+            }, i * 5L);
+        }
+        partie.world().spawnParticle(Particle.WAX_OFF, l.clone().add(0, 0.9, 0), 10, 0.3, 0.4, 0.3, 0.5);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -1049,7 +1112,7 @@ public final class PartieCacheCache extends Jeu {
             cacherLesPseudos(p);
             if (enJeu(p)) {
                 String ab = barreAction(p, t, now);
-                if (!ab.isEmpty()) {
+                if (!ab.isEmpty() && barreTenue.getOrDefault(id, 0L) <= now) {
                     partie.cadre().msg().actionBar(p, ab);
                 }
             }
@@ -1266,15 +1329,35 @@ public final class PartieCacheCache extends Jeu {
             out.add("<gray>Meilleur chercheur : <white>" + Msg.mini().escapeTags(Classement.liste(meilleurs))
                     + "</white> (" + TextUtil.count(t.maxTrouves(), "cacheur trouvé", "cacheurs trouvés") + ").");
         }
-        Map.Entry<String, Long> survie = t.plusLongueSurvie(now);
+        Map.Entry<List<String>, Long> survie = t.plusLonguesSurvies(now);
         if (survie != null && survie.getValue() > 0) {
-            out.add("<gray>Plus longue cachette : <white>" + Msg.mini().escapeTags(survie.getKey()) + "</white> ("
-                    + minutes(survie.getValue() / 1000) + ").");
+            List<String> noms = survie.getKey();
+            String qui = "<white>" + Msg.mini().escapeTags(Classement.liste(noms)) + "</white>";
+            boolean bout = t.cacheursGagnent() && survie.getValue() >= t.chasseMs() - 1000;
+            if (bout) {
+                out.add("<gray>Jusqu'au bout : " + qui + (noms.size() > 1 ? " ont tenu " : " a tenu ")
+                        + "toute la chasse (" + minutes(survie.getValue() / 1000) + ").");
+            } else {
+                out.add("<gray>Plus longue cachette : " + qui + " (" + minutes(survie.getValue() / 1000) + ").");
+            }
         }
-        Map.Entry<String, String> deg = t.meilleurDeguisement();
-        if (deg != null) {
-            out.add("<gray>Meilleur déguisement : <white>" + Msg.mini().escapeTags(deg.getKey()) + "</white>, en "
-                    + Msg.mini().escapeTags(deg.getValue()) + ".");
+        List<Traque.Recompense> degs = t.meilleursDeguisements();
+        if (!degs.isEmpty()) {
+            List<String> parts = new ArrayList<>();
+            for (Traque.Recompense r : degs) {
+                parts.add("<white>" + Msg.mini().escapeTags(r.nom()) + "</white> (" + Msg.mini().escapeTags(
+                        r.deguisement()) + ")");
+            }
+            out.add("<gray>Meilleur" + (degs.size() > 1 ? "s déguisements" : " déguisement") + " : "
+                    + String.join(", ", parts) + ", " + minutes(degs.getFirst().solideMs() / 1000)
+                    + " en vrai bloc sans bouger.");
+        }
+        Map.Entry<List<String>, Integer> froles = t.plusFroles();
+        if (froles != null) {
+            List<String> noms = froles.getKey();
+            out.add("<gray>Sang-froid : <white>" + Msg.mini().escapeTags(Classement.liste(noms)) + "</white>, frôlé"
+                    + (noms.size() > 1 ? "s" : "") + " " + TextUtil.count(froles.getValue(), "fois", "fois")
+                    + " par un chercheur sans " + (noms.size() > 1 ? "être trouvés." : "être trouvé."));
         }
         if (!t.journal().isEmpty()) {
             out.add("<gray>Ce qui s'est passé :");
@@ -1302,6 +1385,9 @@ public final class PartieCacheCache extends Jeu {
         long now = finA > 0 ? finA : System.currentTimeMillis();
         int points = t.points(id, now);
         String pts = TextUtil.count(points, "point", "points");
+        if (now < t.debutChasse()) {
+            return "<gray>Partie arrêtée avant la chasse : rien n'est compté.";
+        }
         if (t.chercheurDuDebut(id)) {
             return "<gray>Tu cherchais : " + TextUtil.count(t.trouves(id), "cacheur trouvé", "cacheurs trouvés") + " · "
                     + pts + ".";
@@ -1309,6 +1395,9 @@ public final class PartieCacheCache extends Jeu {
         String tenu = "tu as tenu <white>" + minutes(t.survieMs(id, now) / 1000) + "</white>";
         String prises = t.trouves(id) > 0 ? ", puis " + TextUtil.count(t.trouves(id), "cacheur trouvé",
                 "cacheurs trouvés") : "";
+        if (!t.trouve(id)) {
+            tenu = "T" + tenu.substring(1);
+        }
         return "<gray>" + (t.trouve(id) ? "Trouvé : " : "<green>Jamais trouvé !</green> <gray>") + tenu + prises
                 + (t.provocations(id) > 0 ? ", " + TextUtil.count(t.provocations(id), "provocation", "provocations") : "")
                 + " · " + pts + ".";
@@ -1332,7 +1421,7 @@ public final class PartieCacheCache extends Jeu {
     /** Les statistiques (seulement une vraie partie, jouée jusqu'au bout). */
     private void compterStats() {
         Traque t = traque;
-        if (statsComptees || !compte || t == null || t.solo()) {
+        if (statsComptees || !compte || t == null || t.solo() || finA > 0 && finA < t.debutChasse()) {
             return;
         }
         statsComptees = true;

@@ -77,6 +77,8 @@ public final class Traque {
         long derniereProvocation = Long.MIN_VALUE / 2;
         long prochaineAuto = Long.MAX_VALUE;
         long solideMs;
+        /** Combien de fois un chercheur est passé tout près sans le trouver (pendant qu'il était un vrai bloc). */
+        int frolements;
         @Nullable String deguisement;
 
         Fiche(UUID id, String nom, Role role) {
@@ -304,6 +306,39 @@ public final class Traque {
         }
     }
 
+    /** Un chercheur vient de passer tout près de ce cacheur figé sans le trouver. */
+    public void froler(UUID id) {
+        Fiche f = fiches.get(id);
+        if (f != null && f.cache() && phase == Phase.CHASSE) {
+            f.frolements++;
+        }
+    }
+
+    public int frolements(UUID id) {
+        Fiche f = fiches.get(id);
+        return f == null ? 0 : f.frolements;
+    }
+
+    /** Ceux qui ont été frôlés le plus souvent sans être trouvés (vide si personne), et ce nombre. */
+    public @Nullable Map.Entry<List<String>, Integer> plusFroles() {
+        int max = 0;
+        for (Fiche f : fiches.values()) {
+            if (!f.chercheurDuDebut && f.trouveA < 0 && !f.elimine) {
+                max = Math.max(max, f.frolements);
+            }
+        }
+        if (max == 0) {
+            return null;
+        }
+        List<String> noms = new ArrayList<>();
+        for (Fiche f : fiches.values()) {
+            if (!f.chercheurDuDebut && f.trouveA < 0 && !f.elimine && f.frolements == max) {
+                noms.add(f.nom);
+            }
+        }
+        return Map.entry(noms, max);
+    }
+
     /** Le déguisement choisi par ce cacheur (pour les récompenses). */
     public void deguiser(UUID id, String nom) {
         Fiche f = fiches.get(id);
@@ -472,6 +507,50 @@ public final class Traque {
             }
         }
         return mieux == null ? null : Map.entry(mieux.nom, max);
+    }
+
+    /** Les cacheurs qui ont tenu le plus longtemps, à égalité (à la seconde près), et ce temps ; null sans cacheur. */
+    public @Nullable Map.Entry<List<String>, Long> plusLonguesSurvies(long now) {
+        long max = -1;
+        for (Fiche f : fiches.values()) {
+            if (!f.chercheurDuDebut) {
+                max = Math.max(max, survieMs(f.id, now) / 1000);
+            }
+        }
+        if (max < 0) {
+            return null;
+        }
+        List<String> noms = new ArrayList<>();
+        for (Fiche f : fiches.values()) {
+            if (!f.chercheurDuDebut && survieMs(f.id, now) / 1000 == max) {
+                noms.add(f.nom);
+            }
+        }
+        return Map.entry(noms, max * 1000);
+    }
+
+    /** Un déguisement récompensé : qui, en quoi, combien de temps en vrai bloc. */
+    public record Recompense(String nom, String deguisement, long solideMs) {
+    }
+
+    /**
+     * Les meilleurs déguisements : ceux qui sont restés le plus longtemps en vrai bloc (au moins 5 s), à égalité à la
+     * seconde près.
+     */
+    public List<Recompense> meilleursDeguisements() {
+        long max = -1;
+        for (Fiche f : fiches.values()) {
+            if (f.solideMs >= 5000 && f.deguisement != null) {
+                max = Math.max(max, f.solideMs / 1000);
+            }
+        }
+        List<Recompense> out = new ArrayList<>();
+        for (Fiche f : fiches.values()) {
+            if (f.solideMs >= 5000 && f.deguisement != null && f.solideMs / 1000 == max) {
+                out.add(new Recompense(f.nom, f.deguisement, f.solideMs));
+            }
+        }
+        return out;
     }
 
     /** Le meilleur déguisement : celui qui est resté le plus longtemps en vrai bloc (au moins 5 s). */

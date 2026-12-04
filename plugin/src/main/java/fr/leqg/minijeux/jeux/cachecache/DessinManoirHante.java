@@ -48,6 +48,9 @@ final class DessinManoirHante {
     static final int E2 = Y + 12;
     static final int CAVE = Y - 6;
 
+    /** Aucune case où l'on marche à l'abri n'est plus sombre que ça (des lanternes sont accrochées sinon). */
+    static final int ECLAIRAGE = 7;
+
     private final Atelier a;
 
     private DessinManoirHante(long graine) {
@@ -79,13 +82,15 @@ final class DessinManoirHante {
         d.a.sortie(-8, Y, 20, 0f);
         d.a.sortie(8, Y, 20, 0f);
         d.a.sortie(0, Y, -18, 180f);
+        d.a.eclairerLeNoir(new int[]{-G + 1, CAVE + 1, -G + 1, G - 1, Y_PLAFOND - 1, G - 1}, false, ECLAIRAGE, "lantern");
+        d.a.degagerDeparts();
         d.a.b.enclos(-G, Y + 1, -G, G, Y_PLAFOND, G);
         d.a.m.relier();
         d.a.b.orienter(0, 24);
         PlanArene.Point spect = new PlanArene.Point(0.5, Y + 34, 54.5, 180f, 35f);
         return new PlanCache(CarteCacheCache.MANOIR, d.a.m, d.a.b.departs, d.a.salle, d.a.sorties, spect, 13600,
                 new int[]{-G + 1, CAVE + 1, -G + 1, G - 1, Y_PLAFOND - 1, G - 1},
-                java.util.List.copyOf(d.a.deguisements.values()), d.a.b.ornements);
+                java.util.List.copyOf(d.a.deguisements.values()), d.a.b.ornements, d.a.zones);
     }
 
     private void deguisements() {

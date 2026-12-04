@@ -10,6 +10,9 @@ import java.util.List;
  */
 public sealed interface Ornement {
 
+    /** Au début d'une ligne de pancarte : la ligne est écrite en gras (le reste est du texte simple, jamais balisé). */
+    String GRAS = "<bold>";
+
     int x();
 
     int y();
@@ -17,7 +20,8 @@ public sealed interface Ornement {
     int z();
 
     /**
-     * Le texte d'une pancarte murale (le bloc est posé par la carte) : quatre lignes au plus (MiniMessage), qui
+     * Le texte d'une pancarte murale (le bloc est posé par la carte) : quatre lignes au plus (texte simple ; une
+     * ligne qui commence par {@link #GRAS} est en gras), qui
      * brillent dans le noir si {@code lumineux}.
      */
     record Pancarte(int x, int y, int z, List<String> lignes, String couleur, boolean lumineux) implements Ornement {

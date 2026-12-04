@@ -20,10 +20,18 @@ import java.util.List;
  * @param jeu         le pavé où l'on joue (dans les murs invisibles) : {minX, minY, minZ, maxX, maxY, maxZ}
  * @param deguisements les déguisements proposés, dans l'ordre du menu
  * @param ornements   texte des pancartes, tableaux, cadres (posés par la partie)
+ * @param zones       les coins de la carte, avec leur nom (« le marché ») : pour dire où chaque déguisement se cache bien
  */
 public record PlanCache(CarteCacheCache carte, Maquette maquette, List<PlanArene.Point> departs, PlanArene.Point salle,
                         List<PlanArene.Point> sorties, PlanArene.Point spectateurs, long heure, int[] jeu,
-                        List<Deguisement> deguisements, List<Ornement> ornements) {
+                        List<Deguisement> deguisements, List<Ornement> ornements, List<Zone> zones) {
+
+    /** Un coin de la carte (« le marché »), de {@code x1..x2 × z1..z2}, à toutes les hauteurs. */
+    public record Zone(String nom, int x1, int z1, int x2, int z2) {
+        public boolean contient(int x, int z) {
+            return x >= Math.min(x1, x2) && x <= Math.max(x1, x2) && z >= Math.min(z1, z2) && z <= Math.max(z1, z2);
+        }
+    }
 
     public PlanCache {
         if (departs.isEmpty() || sorties.isEmpty() || deguisements.isEmpty()) {
@@ -33,6 +41,7 @@ public record PlanCache(CarteCacheCache carte, Maquette maquette, List<PlanArene
         sorties = List.copyOf(sorties);
         deguisements = List.copyOf(deguisements);
         ornements = List.copyOf(ornements);
+        zones = List.copyOf(zones);
     }
 
     /** Le plus loin du centre où il y a du décor (blocs). */
@@ -58,6 +67,46 @@ public record PlanCache(CarteCacheCache carte, Maquette maquette, List<PlanArene
     /** Ce point (pieds) est-il dans le pavé du jeu ? */
     public boolean dansLeJeu(double x, double y, double z) {
         return x >= jeu[0] && x < jeu[3] + 1 && y >= jeu[1] && y < jeu[4] + 1 && z >= jeu[2] && z < jeu[5] + 1;
+    }
+
+    /**
+     * Combien d'objets pareils à chaque déguisement la carte contient (dans le jeu), et les coins où il y en a le plus
+     * (deux au plus, au moins trois objets chacun) : « bonnes cachettes : le marché, la cave ».
+     */
+    public java.util.Map<String, Cachettes> cachettes() {
+        java.util.Map<String, Deguisement> parEtat = new java.util.HashMap<>();
+        for (Deguisement d : deguisements) {
+            parEtat.put(d.etat(), d);
+        }
+        java.util.Map<String, int[]> total = new java.util.HashMap<>();
+        java.util.Map<String, java.util.Map<String, Integer>> parZone = new java.util.HashMap<>();
+        maquette.pourChaque((x, y, z, etat) -> {
+            Deguisement d = parEtat.get(etat);
+            if (d == null || !dansLeJeu(x + 0.5, y, z + 0.5)) {
+                return;
+            }
+            total.computeIfAbsent(d.id(), k -> new int[1])[0]++;
+            for (Zone zo : zones) {
+                if (zo.contient(x, z)) {
+                    parZone.computeIfAbsent(d.id(), k -> new java.util.LinkedHashMap<>()).merge(zo.nom(), 1,
+                            Integer::sum);
+                    break;
+                }
+            }
+        });
+        java.util.Map<String, Cachettes> out = new java.util.LinkedHashMap<>();
+        for (Deguisement d : deguisements) {
+            java.util.Map<String, Integer> z = parZone.getOrDefault(d.id(), java.util.Map.of());
+            List<String> meilleurs = z.entrySet().stream().filter(e -> e.getValue() >= 3)
+                    .sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(2)
+                    .map(java.util.Map.Entry::getKey).toList();
+            out.put(d.id(), new Cachettes(total.getOrDefault(d.id(), new int[1])[0], meilleurs));
+        }
+        return out;
+    }
+
+    /** Combien d'objets pareils dans la carte, et les meilleurs coins pour s'y cacher. */
+    public record Cachettes(int nombre, List<String> coins) {
     }
 
     /** Le déguisement de cet identifiant (« tonneau »), ou null. */

@@ -51,6 +51,7 @@ final class Atelier {
     final SplittableRandom r;
     final List<PlanArene.Point> sorties = new ArrayList<>();
     final Map<String, Deguisement> deguisements = new LinkedHashMap<>();
+    final List<PlanCache.Zone> zones = new ArrayList<>();
     PlanArene.Point salle;
 
     Atelier(long graine) {
@@ -60,6 +61,11 @@ final class Atelier {
     /** Un déguisement proposé sur cette carte (dans l'ordre du menu). */
     void deguisement(String id, String nom, String etat) {
         deguisements.put(id, new Deguisement(id, nom, etat));
+    }
+
+    /** Un coin de la carte, avec son nom (« le marché ») : les premiers posés l'emportent s'ils se chevauchent. */
+    void zone(String nom, int x1, int z1, int x2, int z2) {
+        zones.add(new PlanCache.Zone(nom, x1, z1, x2, z2));
     }
 
     void bloc(int x, int y, int z, String etat) {
@@ -152,6 +158,300 @@ final class Atelier {
             int z = z1 == z2 ? z1 : Math.min(z1, z2) + i;
             m.poser(x, y, z, vitre);
             m.poser(x, y + 1, z, vitre);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Façades : portes encadrées, volets, jardinières, boiseries
+    // ════════════════════════════════════════════════════════════
+
+    /** Le pas le long d'un mur droit de ({@code x1}, {@code z1}) à ({@code x2}, {@code z2}) : {dx, dz}. */
+    private static int[] long_(int x1, int z1, int x2, int z2) {
+        return x1 == x2 ? new int[]{0, 1} : new int[]{1, 0};
+    }
+
+    /**
+     * Encadre une porte percée dans un mur droit ({@code x1..x2 × z1..z2}, de {@code y + 1} à {@code y + h}) : deux
+     * montants et un linteau en {@code poteau} (une bûche), un auvent de dalles côté dehors ({@code ox}, {@code oz}) et
+     * une lanterne sous l'auvent.
+     */
+    void cadrePorte(int x1, int z1, int x2, int z2, int y, int h, String bois, int ox, int oz) {
+        int[] d = long_(x1, z1, x2, z2);
+        int ax = Math.min(x1, x2) - d[0];
+        int az = Math.min(z1, z2) - d[1];
+        int bx = Math.max(x1, x2) + d[0];
+        int bz = Math.max(z1, z2) + d[1];
+        String poteau = "stripped_" + bois + "_log";
+        for (int yy = y + 1; yy <= y + h; yy++) {
+            m.poser(ax, yy, az, Etats.axe(poteau, 'y'));
+            m.poser(bx, yy, bz, Etats.axe(poteau, 'y'));
+        }
+        char axe = d[0] != 0 ? 'x' : 'z';
+        for (int i = 0; ; i++) {
+            int x = ax + d[0] * i;
+            int z = az + d[1] * i;
+            m.poser(x, y + h + 1, z, Etats.axe(poteau, axe));
+            if (!m.vide(x + ox, y + h + 1, z + oz) && i > 0) {
+                // déjà quelque chose dehors (un autre auvent) : on n'écrase pas
+            } else {
+                m.poser(x + ox, y + h + 1, z + oz, Etats.dalle(bois + "_slab", "bottom"));
+            }
+            if (x == bx && z == bz) {
+                break;
+            }
+        }
+        if (m.vide(bx + ox, y + h, bz + oz)) {
+            m.poser(bx + ox, y + h, bz + oz, Etats.lanterne("lantern", true));
+        }
+    }
+
+    /**
+     * Des volets (trappes ouvertes contre le mur) de chaque côté des fenêtres d'un mur droit, et une jardinière fleurie
+     * sous chacune. {@code y} : la hauteur du bas des fenêtres ; ({@code ox}, {@code oz}) : vers dehors.
+     */
+    void volets(int x1, int z1, int x2, int z2, int y, int ox, int oz, String bois, boolean jardinieres) {
+        int[] d = long_(x1, z1, x2, z2);
+        String face = ox > 0 ? "east" : ox < 0 ? "west" : oz > 0 ? "south" : "north";
+        int n = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1));
+        int x0 = Math.min(x1, x2);
+        int z0 = Math.min(z1, z2);
+        String[] fleurs = {"poppy", "cornflower", "oxeye_daisy", "allium", "dandelion", "azure_bluet"};
+        for (int i = 0; i <= n; i++) {
+            int x = x0 + d[0] * i;
+            int z = z0 + d[1] * i;
+            if (!vitre(m.id(x, y, z))) {
+                continue;
+            }
+            for (int s = -1; s <= 1; s += 2) {
+                int vx = x + d[0] * s;
+                int vz = z + d[1] * s;
+                if (vitre(m.id(vx, y, vz))) {
+                    continue; // la fenêtre continue
+                }
+                for (int yy = y; yy <= y + 1; yy++) {
+                    if (m.vide(vx + ox, yy, vz + oz) && !m.vide(vx, yy, vz)) {
+                        m.poser(vx + ox, yy, vz + oz, Etats.trappe(bois + "_trapdoor", face, false, true));
+                    }
+                }
+            }
+            if (jardinieres && m.vide(x + ox, y - 1, z + oz) && m.vide(x + ox, y, z + oz)
+                    && !m.vide(x + ox, y - 2, z + oz)) {
+                m.poser(x + ox, y - 1, z + oz, "composter[level=7]");
+                m.poser(x + ox, y, z + oz, fleurs[r.nextInt(fleurs.length)]);
+            }
+        }
+    }
+
+    private static boolean vitre(String id) {
+        return id != null && (id.endsWith("_pane") || id.endsWith("glass"));
+    }
+
+    /**
+     * Un soubassement : le bas des murs d'une pièce ({@code x1..x2 × z1..z2}, la rangée {@code y + 1}) refait en
+     * {@code bas}, là où le mur est en {@code mur}.
+     */
+    void soubassement(int x1, int z1, int x2, int z2, int y, String mur, String bas) {
+        String n = fr.leqg.minijeux.monde.maquette.Maquette.norme(mur);
+        for (int x = x1; x <= x2; x++) {
+            for (int z = z1; z <= z2; z++) {
+                boolean bord = x == x1 || x == x2 || z == z1 || z == z2;
+                if (bord && n.equals(m.etat(x, y + 1, z))) {
+                    m.poser(x, y + 1, z, bas);
+                }
+            }
+        }
+    }
+
+    /** Des poutres sous le plafond {@code yPlafond} d'une pièce, tous les {@code pas} blocs, là où il n'y a rien. */
+    void poutres(int x1, int z1, int x2, int z2, int yPlafond, String bois, boolean selonX, int pas) {
+        for (int a = (selonX ? z1 : x1) + 1; a < (selonX ? z2 : x2); a += pas) {
+            for (int l = (selonX ? x1 : z1) + 1; l < (selonX ? x2 : z2); l++) {
+                int x = selonX ? l : a;
+                int z = selonX ? a : l;
+                if (m.vide(x, yPlafond - 1, z) && !m.vide(x, yPlafond, z)) {
+                    m.poser(x, yPlafond - 1, z, Etats.axe("stripped_" + bois + "_log", selonX ? 'x' : 'z'));
+                }
+            }
+        }
+    }
+
+    /**
+     * Un toit brisé (à la Mansart, comme une grange) : deux pentes raides en bas, deux douces en haut ; même
+     * convention que {@link #toit}.
+     */
+    void toitBrise(int x1, int z1, int x2, int z2, int y, String marche, String plein, String pignon, boolean selonX) {
+        int a1 = selonX ? z1 : x1;
+        int a2 = selonX ? z2 : x2;
+        int l1 = selonX ? x1 : z1;
+        int l2 = selonX ? x2 : z2;
+        int demi = (a2 - a1 + 2) / 2;
+        java.util.function.IntUnaryOperator h = i -> i <= 2 ? 2 * i : 4 + (i - 2);
+        for (int i = 0; i <= demi; i++) {
+            int bas = a1 - 1 + i;
+            int haut = a2 + 1 - i;
+            if (bas > haut) {
+                break;
+            }
+            int top = y + h.applyAsInt(i);
+            int dessous = i == 0 ? top : y + h.applyAsInt(i - 1);
+            for (int l = l1 - 1; l <= l2 + 1; l++) {
+                if (bas == haut) {
+                    for (int yy = dessous; yy < top; yy++) {
+                        poserT(selonX, l, yy, bas, plein);
+                    }
+                    String dalle = dalleDe(plein);
+                    poserT(selonX, l, top, bas, dalle == null ? plein : Etats.dalle(dalle, "bottom"));
+                    continue;
+                }
+                for (int yy = dessous; yy < top; yy++) {
+                    poserT(selonX, l, yy, bas, plein);
+                    poserT(selonX, l, yy, haut, plein);
+                }
+                poserT(selonX, l, top, bas, Etats.escalier(marche, selonX ? "south" : "east", false));
+                poserT(selonX, l, top, haut, Etats.escalier(marche, selonX ? "north" : "west", false));
+            }
+        }
+        // les pignons, jusque sous les tuiles
+        for (int a = a1; a <= a2; a++) {
+            int i = Math.min(a - (a1 - 1), (a2 + 1) - a);
+            int top = y + h.applyAsInt(i);
+            for (int yy = y; yy < top; yy++) {
+                poserT(selonX, l1, yy, a, pignon);
+                poserT(selonX, l2, yy, a, pignon);
+            }
+        }
+    }
+
+    /** Un toit pointu (pyramide de marches) au-dessus d'un carré {@code x1..x2 × z1..z2}, posé sur {@code y}. */
+    void toitPointu(int x1, int z1, int x2, int z2, int y, String marche, String plein) {
+        for (int i = 0; ; i++) {
+            int a = x1 - 1 + i;
+            int b2 = x2 + 1 - i;
+            int c = z1 - 1 + i;
+            int d = z2 + 1 - i;
+            if (a > b2 || c > d) {
+                break;
+            }
+            int yy = y + i;
+            if (a == b2 || c == d) {
+                for (int x = a; x <= b2; x++) {
+                    for (int z = c; z <= d; z++) {
+                        m.poser(x, yy, z, plein);
+                        m.poser(x, yy + 1, z, Etats.dalle(dalleDe(plein) == null ? "spruce_slab" : dalleDe(plein),
+                                "bottom"));
+                    }
+                }
+                break;
+            }
+            for (int x = a; x <= b2; x++) {
+                m.poser(x, yy, c, Etats.escalier(marche, "south", false));
+                m.poser(x, yy, d, Etats.escalier(marche, "north", false));
+            }
+            for (int z = c + 1; z < d; z++) {
+                m.poser(a, yy, z, Etats.escalier(marche, "east", false));
+                m.poser(b2, yy, z, Etats.escalier(marche, "west", false));
+            }
+            if (i > 0) {
+                b.p.cadre(a, c, b2, d, yy - 1, plein);
+            }
+        }
+    }
+
+    /**
+     * Une tourelle ronde fermée (décor) de rayon {@code r}, murs de {@code y + 1} à {@code y + h}, coiffée d'un cône de
+     * marches et d'une flèche.
+     */
+    void tourelle(int cx, int cz, int y, int h, double r, String mur, String marche, String plein) {
+        int ri = (int) Math.ceil(r);
+        for (int yy = y + 1; yy <= y + h; yy++) {
+            for (int x = -ri; x <= ri; x++) {
+                for (int z = -ri; z <= ri; z++) {
+                    double dd = Math.sqrt(x * x + z * z);
+                    if (dd <= r + 0.01) {
+                        m.poser(cx + x, yy, cz + z, dd > r - 1.0 ? mur : null);
+                    }
+                }
+            }
+        }
+        // une couronne qui déborde
+        for (int x = -ri - 1; x <= ri + 1; x++) {
+            for (int z = -ri - 1; z <= ri + 1; z++) {
+                double dd = Math.sqrt(x * x + z * z);
+                if (dd <= r + 1.01 && dd > r - 0.3) {
+                    m.poser(cx + x, y + h + 1, cz + z, plein);
+                }
+            }
+        }
+        // le cône
+        double rr = r + 0.6;
+        int yy = y + h + 2;
+        while (rr > 0.6) {
+            int k = (int) Math.ceil(rr);
+            for (int x = -k; x <= k; x++) {
+                for (int z = -k; z <= k; z++) {
+                    double dd = Math.sqrt(x * x + z * z);
+                    if (dd > rr + 0.01) {
+                        continue;
+                    }
+                    boolean bord = dd > rr - 1.0;
+                    String f = Math.abs(x) >= Math.abs(z) ? (x > 0 ? "west" : "east") : (z > 0 ? "north" : "south");
+                    m.poser(cx + x, yy, cz + z, bord ? Etats.escalier(marche, f, false) : plein);
+                }
+            }
+            rr -= 0.75;
+            yy++;
+        }
+        m.poser(cx, yy, cz, plein);
+        m.poser(cx, yy + 1, cz, "lightning_rod[facing=up,powered=false,waterlogged=false]");
+    }
+
+    /**
+     * Une enseigne suspendue à une potence : une barrière qui sort du mur ({@code x}, {@code y}, {@code z} : le bloc du
+     * mur) vers {@code face}, et une pancarte suspendue dessous, lisible depuis la rue. La première ligne est en gras.
+     */
+    void enseigne(int x, int y, int z, String face, String bois, String couleur, String... lignes) {
+        int dx = Etats.dx(face);
+        int dz = Etats.dz(face);
+        m.poser(x + dx, y, z + dz, bois + "_fence");
+        m.poser(x + 2 * dx, y, z + 2 * dz, bois + "_fence");
+        m.poser(x + dx, y - 1, z + dz, Etats.lanterne("lantern", true));
+        int rot = switch (face) {
+            case "north" -> 8;
+            case "west" -> 4;
+            case "east" -> 12;
+            default -> 0;
+        };
+        // la pancarte pend en travers de la rue : on la lit en longeant la façade
+        int travers = (rot + 4) % 16;
+        m.poser(x + 2 * dx, y - 1, z + 2 * dz, bois + "_hanging_sign[attached=false,rotation=" + travers
+                + ",waterlogged=false]");
+        List<String> l = new ArrayList<>();
+        for (int i = 0; i < lignes.length; i++) {
+            l.add(i == 0 ? fr.leqg.minijeux.jeux.meurtre.Ornement.GRAS + lignes[i] : lignes[i]);
+        }
+        b.ornements.add(new fr.leqg.minijeux.jeux.meurtre.Ornement.Pancarte(x + 2 * dx, y - 1, z + 2 * dz, l,
+                couleur, true));
+    }
+
+    /** Du lierre (vigne vierge) collé à un mur droit, côté dehors ({@code ox}, {@code oz}), en taches, de y1 à y2. */
+    void lierre(int x1, int z1, int x2, int z2, int y1, int y2, int ox, int oz, double chance) {
+        int[] d = long_(x1, z1, x2, z2);
+        int n = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1));
+        String cote = ox > 0 ? "west" : ox < 0 ? "east" : oz > 0 ? "north" : "south";
+        String etat = "vine[east=" + cote.equals("east") + ",north=" + cote.equals("north") + ",south="
+                + cote.equals("south") + ",up=false,west=" + cote.equals("west") + "]";
+        for (int i = 0; i <= n; i++) {
+            if (r.nextDouble() >= chance) {
+                continue;
+            }
+            int x = Math.min(x1, x2) + d[0] * i;
+            int z = Math.min(z1, z2) + d[1] * i;
+            int bas = y1 + r.nextInt(Math.max(1, (y2 - y1) / 2));
+            for (int yy = bas; yy <= y2; yy++) {
+                if (!m.vide(x, yy, z) && !vitre(m.id(x, yy, z)) && m.vide(x + ox, yy, z + oz)) {
+                    m.poser(x + ox, yy, z + oz, etat);
+                }
+            }
         }
     }
 
@@ -349,6 +649,148 @@ final class Atelier {
         b.tableau(cx - 5, y + 3, cz, "east", "wanderer");
         b.tableau(cx + 5, y + 3, cz, "west", "kebab");
         salle = new PlanArene.Point(cx + 0.5, y + 1, cz + 0.5, 180f, 0f);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Pas de cachette dans le noir
+    // ════════════════════════════════════════════════════════════
+
+    /**
+     * Accroche des lanternes au plafond partout où l'on marche à l'abri dans une lumière sous {@code seuil} (un faux
+     * bloc dans le noir serait introuvable : injuste pour les chercheurs). Les lanternes pendent au moins un bloc
+     * au-dessus des têtes. Rend le nombre de lanternes ajoutées.
+     *
+     * @param boite {minX, minY, minZ, maxX, maxY, maxZ} : où regarder
+     * @param ciel  la lumière du jour compte (cartes de jour)
+     */
+    int eclairerLeNoir(int[] boite, boolean ciel, int seuil, String lanterne) {
+        Eclairage e = new Eclairage(m, boite, ciel);
+        int force = Eclairage.source(lanterne);
+        List<int[]> noirs = new ArrayList<>();
+        for (int x = boite[0]; x <= boite[3]; x++) {
+            for (int z = boite[2]; z <= boite[5]; z++) {
+                for (int y = boite[1]; y <= boite[4]; y++) {
+                    if (e.place(x, y, z) && e.couvert(x, y, z) && e.vue(x, y, z) < seuil) {
+                        noirs.add(new int[]{x, y, z});
+                    }
+                }
+            }
+        }
+        noirs.sort(java.util.Comparator.<int[]>comparingInt(p -> e.vue(p[0], p[1], p[2])).thenComparingInt(p -> p[1])
+                .thenComparingInt(p -> p[0]).thenComparingInt(p -> p[2]));
+        int n = 0;
+        for (int[] p : noirs) {
+            if (e.vue(p[0], p[1], p[2]) >= seuil) {
+                continue;
+            }
+            int[] ou = accroche(e, p[0], p[1], p[2]);
+            if (ou == null) {
+                continue;
+            }
+            int chaines = Math.max(0, ou[1] - 1 - (ou[3] + 3));
+            b.suspension(ou[0], ou[1], ou[2], chaines, lanterne);
+            if (Boolean.getBoolean("cachecache.lumiere")) {
+                System.out.println("  lanterne " + ou[0] + " " + (ou[1] - chaines - 1) + " " + ou[2] + " plafond "
+                        + m.id(ou[0], ou[1], ou[2]));
+            }
+            e.ajouter(ou[0], ou[1] - chaines - 1, ou[2], force);
+            n++;
+        }
+        if (Boolean.getBoolean("cachecache.lumiere")) {
+            System.out.println("lanternes ajoutées : " + n + " / " + noirs.size() + " places sombres");
+        }
+        return n;
+    }
+
+    /**
+     * Où accrocher une lanterne pour éclairer la place ({@code x}, {@code y}, {@code z}) : elle-même, ou une place
+     * voisine (2 blocs) au plafond assez haut. Rend {x, yPlafond, z, yPieds} ou null.
+     */
+    private int @org.jetbrains.annotations.Nullable [] accroche(Eclairage e, int x, int y, int z) {
+        for (int r2 = 0; r2 <= 2; r2++) {
+            for (int ax = -r2; ax <= r2; ax++) {
+                for (int az = -r2; az <= r2; az++) {
+                    if (Math.max(Math.abs(ax), Math.abs(az)) != r2) {
+                        continue;
+                    }
+                    for (int ay = -1; ay <= 1; ay++) {
+                        int px = x + ax;
+                        int py = y + ay;
+                        int pz = z + az;
+                        if (!e.place(px, py, pz)) {
+                            continue;
+                        }
+                        int c = py + 2;
+                        while (c <= py + 12 && m.vide(px, c, pz)) {
+                            c++;
+                        }
+                        String plafond = String.valueOf(m.id(px, c, pz));
+                        if (c >= py + 3 && c <= py + 12 && !m.vide(px, c, pz) && !plafond.endsWith("lantern")
+                                && !plafond.endsWith("chain") && !plafond.endsWith("_sign") && !plafond.endsWith("vine")) {
+                            return new int[]{px, c, pz, py};
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Une case où l'on passe sans se cogner (air, herbe, fleurs, tapis). */
+    boolean degagee(int x, int y, int z) {
+        String id = m.id(x, y, z);
+        if (id == null) {
+            return true;
+        }
+        String n = id.substring(id.indexOf(':') + 1);
+        return n.equals("short_grass") || n.equals("fern") || n.endsWith("_carpet") || n.endsWith("_tulip")
+                || n.equals("dandelion") || n.equals("poppy") || n.equals("allium") || n.equals("cornflower")
+                || n.equals("azure_bluet") || n.equals("oxeye_daisy") || n.equals("lily_of_the_valley")
+                || n.equals("blue_orchid") || n.equals("dead_bush") || n.equals("pink_petals");
+    }
+
+    /** Un départ bien dégagé : les huit cases autour, aux pieds et à la tête, sont libres (personne n'a le nez dans un étal). */
+    boolean departDegage(int x, int yPieds, int z) {
+        for (int ax = -1; ax <= 1; ax++) {
+            for (int az = -1; az <= 1; az++) {
+                if (!degagee(x + ax, yPieds, z + az) || !degagee(x + ax, yPieds + 1, z + az)) {
+                    return false;
+                }
+            }
+        }
+        return !m.vide(x, yPieds - 1, z);
+    }
+
+    /**
+     * Pousse chaque départ collé à un meuble vers la place bien dégagée la plus proche (4 blocs au plus, jamais sur un
+     * autre départ). À appeler avant {@code orienter}.
+     */
+    void degagerDeparts() {
+        List<PlanArene.Point> out = new ArrayList<>();
+        java.util.Set<Long> pris = new java.util.HashSet<>();
+        for (PlanArene.Point d : b.departs) {
+            int x = (int) Math.floor(d.x());
+            int y = (int) Math.floor(d.y());
+            int z = (int) Math.floor(d.z());
+            int[] mieux = null;
+            for (int r2 = 0; r2 <= 4 && mieux == null; r2++) {
+                for (int ax = -r2; ax <= r2 && mieux == null; ax++) {
+                    for (int az = -r2; az <= r2 && mieux == null; az++) {
+                        if (Math.max(Math.abs(ax), Math.abs(az)) == r2 && departDegage(x + ax, y, z + az)
+                                && !pris.contains(((long) (x + ax) << 32) ^ ((z + az) & 0xffffffffL))) {
+                            mieux = new int[]{x + ax, z + az};
+                        }
+                    }
+                }
+            }
+            if (mieux == null) {
+                mieux = new int[]{x, z};
+            }
+            pris.add(((long) mieux[0] << 32) ^ (mieux[1] & 0xffffffffL));
+            out.add(new PlanArene.Point(mieux[0] + 0.5, d.y(), mieux[1] + 0.5, d.yaw(), d.pitch()));
+        }
+        b.departs.clear();
+        b.departs.addAll(out);
     }
 
     /** D'où partent les chercheurs (pieds en {@code y + 1}). */

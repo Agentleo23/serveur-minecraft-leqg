@@ -27,6 +27,12 @@ public record Deguisement(String id, String nom, String etat) {
         return n.isEmpty() ? n : Character.toUpperCase(n.charAt(0)) + n.substring(1);
     }
 
+    /** Le nom sans article, en minuscules (« botte de foin ») : « Tu es déguisé en botte de foin ». */
+    public String simple() {
+        String t = titre();
+        return t.isEmpty() ? t : Character.toLowerCase(t.charAt(0)) + t.substring(1);
+    }
+
     /** L'identifiant du bloc sans propriétés (« minecraft:barrel »). */
     public String bloc() {
         return Maquette.id(etat);

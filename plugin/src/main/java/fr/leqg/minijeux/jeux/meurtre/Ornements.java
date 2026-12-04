@@ -55,7 +55,12 @@ public final class Ornements {
         List<String> l = p.lignes();
         for (int i = 0; i < 4; i++) {
             String t = i < l.size() ? l.get(i) : "";
-            side.line(i, t.isEmpty() ? Msg.mm("") : Msg.mm("<" + p.couleur() + ">" + Msg.mini().escapeTags(t)));
+            boolean gras = t.startsWith(Ornement.GRAS);
+            if (gras) {
+                t = t.substring(Ornement.GRAS.length());
+            }
+            side.line(i, t.isEmpty() ? Msg.mm("") : Msg.mm("<" + p.couleur() + ">" + (gras ? "<bold>" : "")
+                    + Msg.mini().escapeTags(t)));
         }
         side.setGlowingText(p.lumineux());
         sign.setWaxed(true);
