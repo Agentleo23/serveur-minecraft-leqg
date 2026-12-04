@@ -868,8 +868,8 @@ neuf ; ses mutes, eux, restent.
 créée par le plugin pour l'occasion (`leqg:partie_<jeu>_<n>`) et supprimée à la fin : il n'y a aucune carte à
 télécharger ni à envoyer sur le serveur. `/survie` ramène le joueur exactement là où il était, avec exactement ses
 affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 joueurs, trois cartes), le **Build Battle** (2 à 6
-joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes) et le
-**Meurtre au QG** (3 à 15 joueurs, trois cartes), détails plus bas ;
+joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes), le
+**Meurtre au QG** (3 à 15 joueurs, trois cartes) et le **Block Party** (2 à 15 joueurs, trois cartes), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1085,6 +1085,33 @@ connaissent et ne peuvent pas se tuer.
 
 **Essayer seul** : au salon, `/qg rejoindre meurtre`, puis `leqg minijeux lancer meurtre` : un **entraînement** (l'arc
 du détective et l'or, pour visiter la carte ; `leqg minijeux arreter tout` pour finir).
+
+### Le Block Party
+De 2 à 15 joueurs (réglable : `jeux.blockparty` dans `minijeux.yml`, au plus 16), 3 à 5 minutes. Une piste de carrés
+de couleur (béton, laine, puis terre cuite vers la fin : `terre-cuite: true`), un motif différent à chaque manche ;
+la musique joue entre `danse-min-secondes: 3` et `danse-max-secondes: 7`, puis s'arrête : une couleur s'affiche
+(titre, ligne au-dessus de la barre, un bloc de la couleur dans les 9 cases de la barre d'objets, barre de boss qui se
+vide). Le temps pour la trouver va de `temps-debut-ms: 5000` à `temps-fin-ms: 1500` (il raccourcit à chaque manche).
+Ensuite tous les autres carrés disparaissent : qui tombe est éliminé (spectateur). Pas de coups, pas de dégâts de
+chute.
+- **Musique** : `musique: notes` (des airs joués aux blocs musicaux, notre composition), `disques` (les disques de
+  Minecraft) ou `aucune`.
+- **Bonus** (`bonus: true`, `bonus-pourcent: 35` de chance à chaque manche, dès la manche `bonus-a-partir-de: 2`) :
+  Super saut, Vitesse, Double saut, Gel (ralentit les autres), Sursis (les carrés autour du joueur tiennent 2 s de
+  plus à la chute suivante) ; ramassés en marchant dessus.
+- **La fin** : le dernier debout gagne ; ceux encore debout après la dernière manche (`manches: 25`) gagnent
+  ensemble ; si les derniers tombent à la même manche, ils gagnent ensemble aussi. Classement dans l'ordre des chutes,
+  feux d'artifice, bilan, revanche. S'il ne reste qu'un joueur (les autres partis), il gagne.
+- **Trois cartes** dessinées par le plugin (taille de la piste selon le nombre de joueurs), au **vote** dans le menu
+  (`carte: auto`, `vote-de-la-carte: true`) ou imposées (`carte: boite|foire|plage`, ou `leqg minijeux lancer
+  blockparty <graine> <carte>`) : **la Boîte de nuit du QG**, **la Fête foraine** et **la Plage au coucher du
+  soleil**. Le DJ et la foule sont des mannequins (sans IA, retirés avec l'arène).
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour un entraînement) : `mj.blockparty.parties`,
+  `victoires`, `elimine`, `abandons`, `manches` (manches tenues), `meilleure-manche` (la plus grande) et `bonus`
+  (ramassés).
+
+**Essayer seul** : au salon, `/qg rejoindre blockparty`, puis `leqg minijeux lancer blockparty` : un
+**entraînement** (on joue jusqu'à tomber).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

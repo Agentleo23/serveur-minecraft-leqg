@@ -503,7 +503,43 @@ Comment ça se passe :
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu sors de la
   partie et retrouves ta survie avec tes affaires. Si c'est le meurtrier qui part, les innocents gagnent.
 
-D'autres jeux (Block Party, Cache-cache, Sky Wars…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
+### 🪩 Le Block Party (2 à 15 joueurs, trois cartes)
+
+**Danse, et file sur la bonne couleur !** Tout le monde est sur une grande piste de carrés de couleur. La musique
+joue… puis s'arrête d'un coup : une couleur s'affiche (en grand au milieu de l'écran, et un bloc de cette couleur
+dans **toute ta barre d'objets**). Tu as quelques secondes (la barre en haut se vide) pour courir sur **un carré de
+cette couleur**. Ensuite, **tous les autres carrés disparaissent** : si tu n'es pas sur la bonne couleur, tu tombes
+et tu es éliminé (tu regardes la suite en spectateur). Le sol revient, la musique repart, et ainsi de suite.
+
+- **Rejoindre** : au salon, boussole → Block Party (ou `/qg rejoindre blockparty`). Dès que vous êtes deux, la partie
+  démarre après le compte à rebours. Seul, l'admin peut te lancer un **entraînement**.
+- **De plus en plus dur** : à la première manche tu as 5 secondes, puis un peu moins à chaque manche, jusqu'à
+  1,5 seconde. La piste change de **motif** à chaque manche (carrés, rayures, damier, cible, spirale, cœur, étoile,
+  note de musique, le logo du QG…), en béton ou en laine, et vers la fin en **terre cuite**, aux couleurs qui se
+  ressemblent : ouvre l'œil ! Un tic-tac de plus en plus rapide annonce la chute.
+- **Les bonus** : de temps en temps, un objet flotte au-dessus de la piste ; **marche dessus** pour le ramasser :
+  **Super saut** (10 s), **Vitesse** (10 s), **Double saut** (appuie deux fois sur Espace pour bondir, même en
+  tombant !), **Gel** (les autres sont ralentis 4 s) et **Sursis** (à la prochaine chute, les carrés autour de toi
+  tiennent 2 secondes de plus).
+- **Pas de coups, pas de dégâts** : on ne peut pas se taper, et tomber ne fait pas mal.
+- **Gagner** : le **dernier debout** gagne. Si plusieurs tiennent jusqu'à la **dernière manche** (la 25e), ils
+  gagnent ensemble ; si les derniers tombent tous en même temps, ils gagnent ensemble aussi. À la fin, le
+  **classement** (dans l'ordre où chacun est tombé), des feux d'artifice, ton bilan (« Tu as tenu 12 manches et
+  ramassé 2 bonus. Tu es tombé à la manche 13. »), retour au salon et une **revanche** proposée
+  (**[Rejouer au Block Party]**).
+- **Le tableau à droite** : la manche, les joueurs encore en jeu, le temps pour trouver la couleur, le motif, et
+  tes manches tenues.
+- **Trois cartes**, au vote dans le menu :
+  - **La Boîte de nuit du QG** : une piste lumineuse dans une grande salle, la scène du DJ et ses enceintes, des
+    gradins où danse la foule, une boule à facettes et des lumières qui changent de couleur en rythme.
+  - **La Fête foraine** : à la tombée de la nuit, sur une place pavée au milieu des stands, d'une grande roue, d'un
+    manège, d'un chapiteau, d'une piscine à balles et du kiosque du DJ, sous les guirlandes.
+  - **La Plage au coucher du soleil** : une piste sur un ponton au-dessus de la mer, la scène du DJ et son soleil de
+    lumières, une paillote, des palmiers et des parasols, un phare et un voilier au loin.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion), c'est un abandon : tu retrouves ta
+  survie avec tes affaires. S'il ne reste qu'un joueur, il gagne.
+
+D'autres jeux (Cache-cache, Sky Wars…) arriveront avec les prochaines mises à jour du serveur. L'admin peut
 fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)

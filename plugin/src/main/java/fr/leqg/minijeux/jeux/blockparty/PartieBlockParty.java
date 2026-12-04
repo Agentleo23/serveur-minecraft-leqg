@@ -1151,12 +1151,12 @@ final class PartieBlockParty extends Jeu {
             tache = null;
         }
         retirerBonus();
-        if (compte) {
+        if (compte && !solo()) {
             compterStats();
         }
     }
 
-    /** Les statistiques du Block Party (seulement une partie jouée jusqu'au bout). */
+    /** Les statistiques du Block Party (seulement une vraie partie jouée jusqu'au bout, jamais un entraînement). */
     private void compterStats() {
         try {
             for (Participant part : partie.participants()) {

@@ -1153,7 +1153,9 @@ fait tomber), `mj.tntrun.doubles-sauts` et `mj.tntrun.plus-longue-manche` (s, pl
 partie jouée jusqu'au bout (pas pour un entraînement seul ni une partie arrêtée), depuis la 2.8.0 `meurtre` (le Meurtre
 au QG) aussi, avec `mj.meurtre.role.<meurtrier|detective|innocent>`, `mj.meurtre.victoires.<rôle>`,
 `mj.meurtre.meurtres` (victimes du meurtrier), `mj.meurtre.heros` (a abattu le meurtrier) et `mj.meurtre.or` (lingots
-ramassés), comptés eux aussi **à la fin** seulement,
+ramassés), comptés eux aussi **à la fin** seulement, depuis la 2.9.0 `blockparty` (le Block Party) aussi, avec
+`mj.blockparty.manches` (manches tenues), `mj.blockparty.meilleure-manche` (plus grande) et `mj.blockparty.bonus`
+(bonus ramassés), comptés **à la fin** d'une vraie partie (jamais pour un entraînement),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
 `lg.victoires.village|loups`, `lg.role.<role>`, `lg.morts.<cause>`, `lg.survies` (loup-garou : **à la fin** de la
 partie seulement ; une partie arrêtée ne compte pas). Comptés depuis la 2.5.1. Depuis la 2.5.3, pour les trophées du

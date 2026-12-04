@@ -296,6 +296,48 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     }
                     s.sendMessage("objets " + String.join(" ; ", out));
                 }
+                case "couleur" -> {
+                    // mjtest couleur <joueur> <oui|non> (banc du Block Party) : lit la couleur demandée (le bloc dans la
+                    // barre d'objets) et téléporte le joueur sur le carré le plus proche de cette couleur (oui) ou d'une
+                    // autre (non), sous ses pieds ; « couleur aucune » quand la musique joue encore
+                    Material m = null;
+                    for (int i = 0; i < 9; i++) {
+                        var it = p.getInventory().getItem(i);
+                        if (it != null && it.getType().isBlock()) {
+                            m = it.getType();
+                            break;
+                        }
+                    }
+                    if (m == null) {
+                        s.sendMessage("couleur aucune");
+                        return;
+                    }
+                    boolean oui = args.length < 3 || !args[2].equalsIgnoreCase("non");
+                    int y = p.getLocation().getBlockY() - 1;
+                    int px = p.getLocation().getBlockX();
+                    int pz = p.getLocation().getBlockZ();
+                    Block best = null;
+                    double bd = Double.MAX_VALUE;
+                    for (int dx = -14; dx <= 14; dx++) {
+                        for (int dz = -14; dz <= 14; dz++) {
+                            Block b = p.getWorld().getBlockAt(px + dx, y, pz + dz);
+                            Material t = b.getType();
+                            boolean ok = oui ? t == m : !t.isAir() && t != m && b.getRelative(0, 1, 0).getType().isAir();
+                            double d = dx * dx + dz * dz;
+                            if (ok && d < bd) {
+                                bd = d;
+                                best = b;
+                            }
+                        }
+                    }
+                    if (best == null) {
+                        s.sendMessage("couleur " + m.name().toLowerCase(Locale.ROOT) + " introuvable");
+                        return;
+                    }
+                    var l = p.getLocation();
+                    p.teleport(new org.bukkit.Location(p.getWorld(), best.getX() + 0.5, y + 1, best.getZ() + 0.5, l.getYaw(), l.getPitch()));
+                    s.sendMessage("couleur " + m.name().toLowerCase(Locale.ROOT) + " " + best.getX() + "," + best.getZ());
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {
