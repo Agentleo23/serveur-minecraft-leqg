@@ -68,6 +68,11 @@ final class Atelier {
         zones.add(new PlanCache.Zone(nom, x1, z1, x2, z2));
     }
 
+    /** Un coin de la carte entre deux hauteurs (une pièce d'un étage). */
+    void zone(String nom, int x1, int z1, int x2, int z2, int y1, int y2) {
+        zones.add(new PlanCache.Zone(nom, x1, z1, x2, z2, y1, y2));
+    }
+
     void bloc(int x, int y, int z, String etat) {
         m.poser(x, y, z, etat);
     }
@@ -646,9 +651,53 @@ final class Atelier {
         b.suspension(cx + 3, y + 5, cz + 2, 1, "lantern");
         b.pancarte(cx, y + 3, cz - 4, "dark_oak", "south", "gold", "<bold>Chercheurs", "Patiente ici,",
                 "les autres se", "cachent…");
-        b.tableau(cx - 5, y + 3, cz, "east", "wanderer");
-        b.tableau(cx + 5, y + 3, cz, "west", "kebab");
+        b.tableau(cx - 4, y + 3, cz, "east", "wanderer");
+        b.tableau(cx + 4, y + 3, cz, "west", "kebab");
         salle = new PlanArene.Point(cx + 0.5, y + 1, cz + 0.5, 180f, 0f);
+    }
+
+    /**
+     * La même, à l'image de la carte : {@code "cave"} (tonneaux, toiles d'araignée, bougies), {@code "bureau"} (bureaux,
+     * chaises, horloge, plans), {@code "grange"} (foin, outils, lanterne). Le milieu (où l'on arrive) reste libre.
+     */
+    void salleAttente(int cx, int y, int cz, String mur, String sol, String theme) {
+        salleAttente(cx, y, cz, mur, sol);
+        switch (theme) {
+            case "cave" -> {
+                for (int[] c : new int[][]{{-4, -3}, {4, -3}, {-4, 3}, {4, 3}}) {
+                    m.poser(cx + c[0], y + 4, cz + c[1], "cobweb");
+                }
+                for (int z = -2; z <= 2; z++) {
+                    m.poser(cx - 4, y + 1, cz + z, "barrel[facing=east,open=false]");
+                    m.poser(cx + 4, y + 1, cz + z, "barrel[facing=west,open=false]");
+                }
+                m.poser(cx - 4, y + 2, cz - 1, "barrel[facing=east,open=false]");
+                m.poser(cx - 4, y + 2, cz + 1, "barrel[facing=east,open=false]");
+                m.poser(cx + 4, y + 2, cz - 1, "barrel[facing=west,open=false]");
+                b.bougies(cx - 4, y + 3, cz - 1, "white", 3);
+                b.bougies(cx + 4, y + 3, cz - 1, "black", 2);
+            }
+            case "bureau" -> {
+                b.longueTable(cx - 4, cz - 2, cx - 4, cz + 2, y, "smooth_stone_slab");
+                b.longueTable(cx + 4, cz - 2, cx + 4, cz + 2, y, "smooth_stone_slab");
+                b.chaise(cx - 3, y, cz - 1, "spruce", "west");
+                b.chaise(cx + 3, y, cz + 1, "spruce", "east");
+                b.cadre(cx, y + 3, cz + 4, "north", "clock");
+                b.cadre(cx - 4, y + 3, cz - 2, "east", "map");
+                b.cadre(cx + 4, y + 3, cz + 2, "west", "map");
+                m.poser(cx - 4, y + 2, cz + 2, "lantern[hanging=false,waterlogged=false]");
+            }
+            case "grange" -> {
+                for (int z = -2; z <= 2; z++) {
+                    m.poser(cx - 4, y + 1, cz + z, "hay_block[axis=z]");
+                    m.poser(cx + 4, y + 1, cz + z, z == 0 ? "crafting_table" : "hay_block[axis=z]");
+                }
+                m.poser(cx - 4, y + 2, cz, "hay_block[axis=x]");
+                m.poser(cx + 4, y + 2, cz - 1, "composter[level=4]");
+            }
+            default -> {
+            }
+        }
     }
 
     // ════════════════════════════════════════════════════════════
@@ -689,15 +738,8 @@ final class Atelier {
             }
             int chaines = Math.max(0, ou[1] - 1 - (ou[3] + 3));
             b.suspension(ou[0], ou[1], ou[2], chaines, lanterne);
-            if (Boolean.getBoolean("cachecache.lumiere")) {
-                System.out.println("  lanterne " + ou[0] + " " + (ou[1] - chaines - 1) + " " + ou[2] + " plafond "
-                        + m.id(ou[0], ou[1], ou[2]));
-            }
             e.ajouter(ou[0], ou[1] - chaines - 1, ou[2], force);
             n++;
-        }
-        if (Boolean.getBoolean("cachecache.lumiere")) {
-            System.out.println("lanternes ajoutées : " + n + " / " + noirs.size() + " places sombres");
         }
         return n;
     }

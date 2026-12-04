@@ -128,9 +128,12 @@ final class Eclairage {
         return Math.max(niveau(x, y, z), niveau(x, y + 1, z));
     }
 
-    /** Un toit au-dessus de la tête (on est à l'abri du ciel). */
+    /**
+     * Un toit pas trop haut au-dessus de la tête : on est dans une pièce ou sous un auvent. (Sous un grand avant-toit à
+     * dix blocs de haut, la nuit tombe comme dehors : ça ne compte pas.)
+     */
     boolean couvert(int x, int y, int z) {
-        for (int yy = y + 2; yy <= m.maxY(); yy++) {
+        for (int yy = y + 2; yy <= Math.min(m.maxY(), y + 9); yy++) {
             String id = m.id(x, yy, z);
             if (id != null && !id.endsWith("barrier") && !laissePasser(id)) {
                 return true;

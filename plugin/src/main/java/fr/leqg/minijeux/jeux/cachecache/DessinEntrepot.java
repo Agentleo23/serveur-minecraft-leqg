@@ -67,8 +67,10 @@ final class DessinEntrepot {
         d.mezzanine();
         d.stand();
         d.cour();
+        d.dehors();
+        d.zones();
         d.departs();
-        d.a.salleAttente(0, Y - 20, 0, "polished_andesite", "smooth_stone");
+        d.a.salleAttente(0, Y - 20, 0, "polished_andesite", "smooth_stone", "bureau");
         d.a.sortie(0, Y, -2, 180f);
         d.a.sortie(-20, Y, -2, 180f);
         d.a.sortie(20, Y, -2, 180f);
@@ -203,8 +205,8 @@ final class DessinEntrepot {
         }
         a.b.passage(X1, 8, X1, 9, Y + 1, 3);
         a.b.passage(X2, -16, X2, -15, Y + 1, 3);
-        a.b.pancarte(-1, Y + 7, Z2 + 1, "spruce", "south", "gold", "<bold>Entrepôt", "du QG", "",
-                "Quai de chargement");
+        a.b.pancarte(-1, Y + 3, Z2 + 1, "spruce", "south", "gold", "<bold>Entrepôt", "du QG",
+                "Quais de", "chargement");
     }
 
     // ════════════════════════════════════════════════════════════
@@ -268,7 +270,7 @@ final class DessinEntrepot {
 
     private void expedition() {
         conteneur(-17, 4, 7, "blue", "east", new String[]{TONNEAU, MELON, COMPOSTEUR});
-        conteneur(-17, 14, 7, "red", "east", new String[]{FOIN, ALGUES, TONNEAU});
+        conteneur(-17, 14, 7, "red", "east", new String[]{FOIN, ALGUES, TONNEAU}, true);
         conteneur(11, 4, 7, "green", "west", new String[]{MELON, TONNEAU, ALGUES});
         conteneur(11, 14, 7, "orange", "west", new String[]{COMPOSTEUR, FOIN, LANTERNE});
         // des palettes entassées au milieu
@@ -288,21 +290,66 @@ final class DessinEntrepot {
      * des nervures, ouvert à un bout ({@code ouvert} : « east » ou « west ») ; des marchandises le long des parois.
      */
     private void conteneur(int x, int z, int longueur, String couleur, String ouvert, String[] objets) {
+        conteneur(x, z, longueur, couleur, ouvert, objets, false);
+    }
+
+    /**
+     * Le même, et {@code flanc} : grand ouvert aussi sur son long côté sud, plein de marchandises jusqu'en haut (on
+     * le voit de loin : un bon coin pour se fondre dans le tas).
+     */
+    private void conteneur(int x, int z, int longueur, String couleur, String ouvert, String[] objets,
+                           boolean flanc) {
         int x2 = x + longueur - 1;
         a.b.boite(x, Y + 1, z - 2, x2, Y + 4, z + 2, couleur + "_concrete");
+        // des nervures sur toute la hauteur, une sur deux
         for (int xx = x; xx <= x2; xx += 2) {
             for (int zz : new int[]{z - 2, z + 2}) {
-                a.bloc(xx, Y + 2, zz, couleur + "_terracotta");
-                a.bloc(xx, Y + 3, zz, couleur + "_terracotta");
+                a.b.p.colonne(xx, zz, Y + 1, Y + 4, couleur + "_terracotta");
             }
         }
+        for (int zz = z - 2; zz <= z + 2; zz += 2) {
+            a.b.p.colonne(x, zz, Y + 1, Y + 4, couleur + "_terracotta");
+            a.b.p.colonne(x2, zz, Y + 1, Y + 4, couleur + "_terracotta");
+        }
+        // un rebord sur le toit
+        for (int xx = x; xx <= x2; xx++) {
+            a.bloc(xx, Y + 5, z - 2, Etats.dalle("smooth_stone_slab", "bottom"));
+            a.bloc(xx, Y + 5, z + 2, Etats.dalle("smooth_stone_slab", "bottom"));
+        }
+        for (int zz = z - 1; zz <= z + 1; zz++) {
+            a.bloc(x, Y + 5, zz, Etats.dalle("smooth_stone_slab", "bottom"));
+            a.bloc(x2, Y + 5, zz, Etats.dalle("smooth_stone_slab", "bottom"));
+        }
         int bout = "east".equals(ouvert) ? x2 : x;
+        int ferme = "east".equals(ouvert) ? x : x2;
+        int sens = "east".equals(ouvert) ? 1 : -1;
         a.b.vider(x + 1, Y + 1, z - 1, x2 - 1, Y + 3, z + 1);
         a.b.vider(bout, Y + 1, z - 1, bout, Y + 3, z + 1);
-        a.bloc(bout, Y + 3, z - 1, "iron_bars");
-        a.bloc(bout, Y + 3, z + 1, "iron_bars");
+        // les deux battants grands ouverts
+        for (int zz : new int[]{z - 2, z + 2}) {
+            int dz = zz < z ? -1 : 1;
+            for (int yy = Y + 1; yy <= Y + 4; yy++) {
+                a.bloc(bout + sens, yy, zz + dz, couleur + "_terracotta");
+            }
+        }
+        // les portes fermées de l'autre bout, avec leurs barres de verrouillage
+        for (int zz : new int[]{z - 1, z + 1}) {
+            for (int yy = Y + 1; yy <= Y + 3; yy++) {
+                a.bloc(ferme - sens, yy, zz, "lightning_rod[facing=up,powered=false,waterlogged=false]");
+            }
+        }
+        a.bloc(ferme - sens, Y + 2, z, "iron_bars");
         int fond = "east".equals(ouvert) ? x + 1 : x2 - 1;
-        int sens = "east".equals(ouvert) ? 1 : -1;
+        if (flanc) {
+            a.b.vider(x + 1, Y + 1, z + 2, x2 - 1, Y + 3, z + 2);
+            for (int xx = x + 1; xx <= x2 - 1; xx++) {
+                a.pile(xx, Y, z - 1, objets[a.r.nextInt(objets.length)], 3);
+                if ((xx & 1) == 0) {
+                    a.pile(xx, Y, z, objets[a.r.nextInt(objets.length)], 1 + a.r.nextInt(2));
+                }
+            }
+            return;
+        }
         for (int i = 0; i < longueur - 3; i++) {
             int xx = fond + sens * i;
             if (i % 2 == 0) {
@@ -554,6 +601,160 @@ final class DessinEntrepot {
             a.siVide(x, Y + 1, Z1 - 2, x % 2 == 0 ? TONNEAU : FOIN);
             a.siVide(x + 2, Y + 1, Z1 - 3, LANTERNE);
         }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le dehors : quais, grandes lettres, toit, château d'eau, palettes, portail
+    // ════════════════════════════════════════════════════════════
+
+    /** Les lettres de 3 × 5 (de haut en bas, « # » : un bloc). */
+    private static final java.util.Map<Character, String[]> LETTRES = java.util.Map.ofEntries(
+            java.util.Map.entry('E', new String[]{"###", "#..", "##.", "#..", "###"}),
+            java.util.Map.entry('N', new String[]{"#.#", "###", "###", "#.#", "#.#"}),
+            java.util.Map.entry('T', new String[]{"###", ".#.", ".#.", ".#.", ".#."}),
+            java.util.Map.entry('R', new String[]{"##.", "#.#", "##.", "#.#", "#.#"}),
+            java.util.Map.entry('P', new String[]{"##.", "#.#", "##.", "#..", "#.."}),
+            java.util.Map.entry('O', new String[]{"###", "#.#", "#.#", "#.#", "###"}),
+            java.util.Map.entry('D', new String[]{"##.", "#.#", "#.#", "#.#", "##."}),
+            java.util.Map.entry('U', new String[]{"#.#", "#.#", "#.#", "#.#", "###"}),
+            java.util.Map.entry('Q', new String[]{"###", "#.#", "#.#", "###", "..#"}),
+            java.util.Map.entry('G', new String[]{"###", "#..", "#.#", "#.#", "###"}));
+
+    /** La largeur en blocs d'un texte en grandes lettres (3 par lettre, 1 entre deux, 3 pour une espace). */
+    static int largeur(String texte) {
+        int l = 0;
+        for (char c : texte.toCharArray()) {
+            l += c == ' ' ? 3 : 4;
+        }
+        return l - 1;
+    }
+
+    /** Un texte en grandes lettres sur le mur sud ({@code z} constant), lu depuis le sud, le bas à {@code y}. */
+    private void lettres(String texte, int y, int z, String bloc) {
+        int x = -largeur(texte) / 2;
+        for (char c : texte.toCharArray()) {
+            if (c == ' ') {
+                x += 3;
+                continue;
+            }
+            boolean chapeau = c == 'Ô';
+            String[] l = LETTRES.get(chapeau ? 'O' : c);
+            for (int r = 0; r < 5; r++) {
+                for (int k = 0; k < 3; k++) {
+                    if (l[r].charAt(k) == '#') {
+                        a.bloc(x + k, y + 4 - r, z, bloc);
+                    }
+                }
+            }
+            if (chapeau) {
+                a.bloc(x, y + 6, z, bloc);
+                a.bloc(x + 1, y + 7, z, bloc);
+                a.bloc(x + 2, y + 6, z, bloc);
+            }
+            x += 4;
+        }
+    }
+
+    private void dehors() {
+        // ── les quais : des rideaux de fer relevés, des bandes jaunes et noires, des butoirs ──
+        for (int x : new int[]{-30, -12, 10, 26}) {
+            for (int xx = x; xx <= x + 3; xx++) {
+                a.bloc(xx, Y + 4, Z2, "iron_trapdoor[facing=south,half=top,open=false,powered=false,"
+                        + "waterlogged=false]");
+                a.bloc(xx, Y, Z2 + 1, (xx & 1) == 0 ? "yellow_concrete" : "black_concrete");
+            }
+            for (int xx : new int[]{x - 1, x + 4}) {
+                for (int yy = Y + 1; yy <= Y + 4; yy++) {
+                    a.bloc(xx, yy, Z2, (yy & 1) == 0 ? "yellow_concrete" : "black_concrete");
+                }
+                a.bloc(xx, Y + 1, Z2 + 1, "black_concrete");
+            }
+            a.bloc(x + 4, Y + 4, Z2 + 1, LANTERNE);
+        }
+        // ── « ENTREPÔT DU QG » en grandes lettres sur la façade (les fenêtres de ce côté laissent la place) ──
+        for (int x = X1 + 1; x <= X2 - 1; x++) {
+            for (int y = Y + 7; y <= Y + 14; y++) {
+                if (!a.m.vide(x, y, Z2)) {
+                    a.bloc(x, y, Z2, Math.floorMod(x - X1, 8) == 0 ? "mud_bricks" : "bricks");
+                }
+            }
+        }
+        lettres("ENTREPÔT DU QG", Y + 7, Z2, "white_concrete");
+        // ── le toit : des aérateurs et des tuyaux ──
+        for (int x = X1 + 3; x <= X2 - 3; x += 12) {
+            for (int z : new int[]{Z1 + 3, Z2 - 3}) {
+                a.bloc(x, Y + H + 2, z, "hopper[enabled=true,facing=down]");
+                a.bloc(x, Y + H + 3, z, "iron_trapdoor[facing=north,half=bottom,open=false,powered=false,"
+                        + "waterlogged=false]");
+            }
+        }
+        for (int z = Z1 + 2; z <= Z2 - 2; z++) {
+            a.bloc(X1 + 2, Y + H + 2, z, "lightning_rod[facing=north,powered=false,waterlogged=false]");
+        }
+        for (int z : new int[]{Z1 + 5, Z2 - 5}) {
+            a.b.p.colonne(X1 - 1, z, Y + 1, Y + H + 1, "lightning_rod[facing=up,powered=false,waterlogged=false]");
+            a.b.p.colonne(X2 + 1, z, Y + 1, Y + H + 1, "lightning_rod[facing=up,powered=false,waterlogged=false]");
+        }
+        // ── le château d'eau (nord-est, derrière l'entrepôt) ──
+        int cx = 32;
+        int cz = -39;
+        for (int[] p : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) {
+            a.b.p.colonne(cx + p[0], cz + p[1], Y + 1, Y + 7, "stripped_spruce_log[axis=y]");
+        }
+        for (int yy = Y + 8; yy <= Y + 12; yy++) {
+            a.b.p.cylindre(cx, cz, yy, yy, 2.8, yy == Y + 8 || yy == Y + 11 ? "dark_oak_planks" : "spruce_planks");
+        }
+        a.toitPointu(cx - 2, cz - 2, cx + 2, cz + 2, Y + 13, "dark_oak_stairs", "dark_oak_planks");
+        a.b.p.colonne(cx + 3, cz, Y + 1, Y + 7, "iron_bars");
+        // ── des îlots de palettes, dans la cour et derrière l'entrepôt ──
+        palettes(-36, 36, new String[]{TONNEAU, FOIN});
+        palettes(-14, 38, new String[]{MELON, COMPOSTEUR});
+        palettes(22, 38, new String[]{FOIN, ALGUES});
+        palettes(-30, -38, new String[]{TONNEAU, COMPOSTEUR});
+        palettes(-10, -39, new String[]{MELON, FOIN});
+        palettes(10, -38, new String[]{ALGUES, TONNEAU});
+        // ── un chariot élévateur dehors, prêt à charger ──
+        chariot(30, 28, "north");
+        // ── le portail d'entrée (fermé) dans le grillage du sud ──
+        for (int x : new int[]{-4, 4}) {
+            a.b.p.colonne(x, G, Y + 1, Y + 4, "stone_bricks");
+            a.bloc(x, Y + 5, G, LANTERNE);
+        }
+        for (int x = -3; x <= 3; x++) {
+            a.bloc(x, Y + 1, G, "spruce_fence_gate[facing=south,in_wall=false,open=false,powered=false]");
+            a.bloc(x, Y + 2, G, "spruce_fence_gate[facing=south,in_wall=false,open=false,powered=false]");
+            a.m.effacer(x, Y + 3, G);
+        }
+    }
+
+    /** Un îlot de palettes (dalles d'épicéa) chargé de marchandises en piles. */
+    private void palettes(int x, int z, String[] objets) {
+        for (int xx = x; xx <= x + 4; xx++) {
+            for (int zz = z; zz <= z + 2; zz++) {
+                if (!a.m.vide(xx, Y + 1, zz) || !a.m.vide(xx, Y + 2, zz)) {
+                    continue;
+                }
+                boolean charge = (xx + zz & 1) == 0 || a.r.nextDouble() < 0.3;
+                if (charge) {
+                    a.pile(xx, Y, zz, objets[a.r.nextInt(objets.length)], 1 + a.r.nextInt(2));
+                } else {
+                    a.bloc(xx, Y + 1, zz, Etats.dalle("spruce_slab", "bottom"));
+                }
+            }
+        }
+    }
+
+    private void zones() {
+        a.zone("la mezzanine", 21, 2, X2, 17, MEZ, Y + H);
+        a.zone("les rayonnages", X1, Z1, X2, -8);
+        a.zone("l'atelier", X1, 1, -22, 12);
+        a.zone("la couture", X1, 13, -22, Z2);
+        a.zone("la salle de pause", 21, 2, X2, 17);
+        a.zone("le stand de tir", 23, 18, X2, Z2);
+        a.zone("la zone d'expédition", -21, -7, 20, Z2);
+        a.zone("le château d'eau", 26, -43, 38, -33);
+        a.zone("la cour de chargement", -G, Z2 + 1, G, G);
+        a.zone("derrière l'entrepôt", -G, -G, G, G);
     }
 
     /** Un camion (vers le sud) dont la caisse est ouverte côté entrepôt (nord), avec son chargement. */

@@ -26,10 +26,19 @@ public record PlanCache(CarteCacheCache carte, Maquette maquette, List<PlanArene
                         List<PlanArene.Point> sorties, PlanArene.Point spectateurs, long heure, int[] jeu,
                         List<Deguisement> deguisements, List<Ornement> ornements, List<Zone> zones) {
 
-    /** Un coin de la carte (« le marché »), de {@code x1..x2 × z1..z2}, à toutes les hauteurs. */
-    public record Zone(String nom, int x1, int z1, int x2, int z2) {
+    /** Un coin de la carte (« le marché »), de {@code x1..x2 × z1..z2}, entre les hauteurs {@code y1..y2}. */
+    public record Zone(String nom, int x1, int z1, int x2, int z2, int y1, int y2) {
+        /** Un coin à toutes les hauteurs. */
+        public Zone(String nom, int x1, int z1, int x2, int z2) {
+            this(nom, x1, z1, x2, z2, Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
+
         public boolean contient(int x, int z) {
             return x >= Math.min(x1, x2) && x <= Math.max(x1, x2) && z >= Math.min(z1, z2) && z <= Math.max(z1, z2);
+        }
+
+        public boolean contient(int x, int y, int z) {
+            return contient(x, z) && y >= y1 && y <= y2;
         }
     }
 
@@ -87,7 +96,7 @@ public record PlanCache(CarteCacheCache carte, Maquette maquette, List<PlanArene
             }
             total.computeIfAbsent(d.id(), k -> new int[1])[0]++;
             for (Zone zo : zones) {
-                if (zo.contient(x, z)) {
+                if (zo.contient(x, y, z)) {
                     parZone.computeIfAbsent(d.id(), k -> new java.util.LinkedHashMap<>()).merge(zo.nom(), 1,
                             Integer::sum);
                     break;

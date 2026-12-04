@@ -72,7 +72,7 @@ final class DessinVillage {
         d.ruelles();
         d.zones();
         d.departs();
-        d.a.salleAttente(0, Y - 14, 0, "stone_bricks", "spruce_planks");
+        d.a.salleAttente(0, Y - 14, 0, "stone_bricks", "spruce_planks", "grange");
         d.a.sortie(0, Y, -4, 180f);
         d.a.sortie(0, Y, 4, 0f);
         d.a.sortie(-4, Y, 0, 90f);

@@ -67,6 +67,8 @@ final class DessinManoirHante {
         d.cave();
         d.etage();
         d.grenier();
+        d.facade();
+        d.meubler();
         d.champ();
         d.cimetiere();
         d.serre();
@@ -76,8 +78,9 @@ final class DessinManoirHante {
         d.labyrinthe();
         d.cour();
         d.bords();
+        d.zones();
         d.departs();
-        d.a.salleAttente(0, Y - 24, 0, "deepslate_bricks", "dark_oak_planks");
+        d.a.salleAttente(0, Y - 24, 0, "deepslate_bricks", "dark_oak_planks", "cave");
         d.a.sortie(0, Y, 18, 0f);
         d.a.sortie(-8, Y, 20, 0f);
         d.a.sortie(8, Y, 20, 0f);
@@ -88,7 +91,7 @@ final class DessinManoirHante {
         d.a.m.relier();
         d.a.b.orienter(0, 24);
         PlanArene.Point spect = new PlanArene.Point(0.5, Y + 34, 54.5, 180f, 35f);
-        return new PlanCache(CarteCacheCache.MANOIR, d.a.m, d.a.b.departs, d.a.salle, d.a.sorties, spect, 13600,
+        return new PlanCache(CarteCacheCache.MANOIR, d.a.m, d.a.b.departs, d.a.salle, d.a.sorties, spect, 13200,
                 new int[]{-G + 1, CAVE + 1, -G + 1, G - 1, Y_PLAFOND - 1, G - 1},
                 java.util.List.copyOf(d.a.deguisements.values()), d.a.b.ornements, d.a.zones);
     }
@@ -221,10 +224,10 @@ final class DessinManoirHante {
         for (int x = -3; x <= 3; x++) {
             for (int z = Z2 + 1; z <= Z2 + 3; z++) {
                 a.bloc(x, Y, z, "polished_andesite");
+                // le porche porte un balcon (on y sort par la porte de la galerie de l'étage)
+                a.bloc(x, Y + 5, z, "dark_oak_planks");
+                a.bloc(x, E1, z, (x + z & 1) == 0 ? "polished_deepslate" : "deepslate_tiles");
             }
-            a.bloc(x, Y + 5, Z2 + 3, Etats.escalier("deepslate_tile_stairs", "north", false));
-            a.bloc(x, Y + 5, Z2 + 2, "deepslate_tiles");
-            a.bloc(x, Y + 5, Z2 + 1, "deepslate_tiles");
         }
         for (int x : new int[]{-3, 3}) {
             a.b.p.colonne(x, Z2 + 3, Y + 1, Y + 4, "stone_brick_wall");
@@ -232,8 +235,8 @@ final class DessinManoirHante {
         a.bloc(-2, Y + 1, Z2 + 2, CITROUILLE_LUMINEUSE);
         a.bloc(2, Y + 1, Z2 + 2, CITROUILLE_LUMINEUSE);
         a.b.suspension(0, Y + 5, Z2 + 2, 1, "soul_lantern");
-        a.b.pancarte(0, Y + 4, Z2 + 1, "dark_oak", "south", "light_purple", "<bold>Manoir", "du QG", "",
-                "Entrez si vous l'osez");
+        a.b.pancarte(0, Y + 4, Z2 + 1, "dark_oak", "south", "light_purple", "<bold>Manoir", "du QG",
+                "Entrez si", "vous l'osez");
         // le grand escalier du hall (rez → étage)
         a.b.escalier(-1, 5, Y, "north", 3, 6, "dark_oak_stairs", "dark_oak_planks");
         rambarde(-2, -1, 2, 6, E1, "north");
@@ -280,8 +283,8 @@ final class DessinManoirHante {
         // les murs entre le hall et les ailes, et entre les pièces des ailes
         a.b.mur(-5, Z1 + 1, -5, Z2 - 1, y + 1, E1 - 1, "stone_bricks");
         a.b.mur(5, Z1 + 1, 5, Z2 - 1, y + 1, E1 - 1, "stone_bricks");
-        a.b.mur(X1 + 1, -1, -6, -1, y + 1, E1 - 1, "stone_bricks");
-        a.b.mur(6, -1, X2 - 1, -1, y + 1, E1 - 1, "stone_bricks");
+        a.b.mur(X1 + 1, -1, -6, -1, y + 1, E1 - 1, "mud_bricks");
+        a.b.mur(6, -1, X2 - 1, -1, y + 1, E1 - 1, "crimson_planks");
         a.b.passage(-5, 6, -5, 8, y + 1, 3);
         a.b.passage(-5, -8, -5, -6, y + 1, 3);
         a.b.passage(5, 6, 5, 8, y + 1, 3);
@@ -544,6 +547,210 @@ final class DessinManoirHante {
         // une lucarne ronde de chaque côté
         a.b.fenetre(X1, y + 3, -2, X1, y + 4, 0, "purple_stained_glass");
         a.b.fenetre(X2, y + 3, -2, X2, y + 4, 0, "purple_stained_glass");
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  La silhouette : tourelles, balcon, fenêtres, lierre
+    // ════════════════════════════════════════════════════════════
+
+    private void facade() {
+        // deux tourelles pointues aux coins de devant (pleines : on ne fait que les voir)
+        for (int cx : new int[]{X1 - 2, X2 + 2}) {
+            int cz = Z2 + 2;
+            a.tourelle(cx, cz, Y, E2 - Y + 2, 2.0, "stone_bricks", "deepslate_tile_stairs", "deepslate_tiles");
+            a.b.boite(cx - 1, Y + 1, cz, cx + 1, E2 + 2, cz, "stone_bricks");
+            a.b.boite(cx, Y + 1, cz - 1, cx, E2 + 2, cz + 1, "stone_bricks");
+            for (int yy : new int[]{Y + 3, E1 + 2, E2 + 1}) {
+                // une fenêtre allumée (une lueur derrière une vitre jaune)
+                a.bloc(cx, yy, cz + 1, "glowstone");
+                a.bloc(cx, yy, cz + 2, "yellow_stained_glass_pane");
+            }
+            a.b.p.colonne(cx + (cx < 0 ? -2 : 2), cz, Y + 1, Y + 2, "mossy_stone_bricks");
+        }
+        // le balcon au-dessus du porche, sa porte, et son pignon pointu
+        for (int x = -3; x <= 3; x++) {
+            a.bloc(x, E1 + 1, Z2 + 3, "dark_oak_fence");
+        }
+        for (int z = Z2 + 1; z <= Z2 + 2; z++) {
+            a.bloc(-3, E1 + 1, z, "dark_oak_fence");
+            a.bloc(3, E1 + 1, z, "dark_oak_fence");
+        }
+        for (int x : new int[]{-3, 3}) {
+            a.bloc(x, E1 + 2, Z2 + 3, "dark_oak_fence");
+            a.bloc(x, E1 + 3, Z2 + 3, "dark_oak_fence");
+        }
+        a.b.porte(0, E1 + 1, Z2, "dark_oak", "south", true, false);
+        a.toit(-3, Z2 + 2, 3, Z2 + 3, E1 + 4, "deepslate_tile_stairs", "deepslate_tiles", "dark_oak_planks", false);
+        a.bloc(0, E1 + 6, Z2 + 3, "orange_stained_glass");
+        a.bloc(0, E1 + 6, Z2 + 2, "glowstone");
+        a.b.suspension(0, E1 + 5, Z2 + 2, 1, "soul_lantern");
+        // des fenêtres qui racontent quelque chose : allumées, noires, cassées
+        for (int y = Y + 1; y < E2; y++) {
+            for (int i = X1; i <= X2; i++) {
+                vieilleVitre(i, y, Z1);
+                vieilleVitre(i, y, Z2);
+            }
+            for (int i = Z1; i <= Z2; i++) {
+                vieilleVitre(X1, y, i);
+                vieilleVitre(X2, y, i);
+            }
+        }
+        // le lierre (assez haut : on ne grimpe pas dessus)
+        a.lierre(X1, Z1, X2, Z1, Y + 4, E2 - 1, 0, -1, 0.25);
+        a.lierre(X1, Z1, X1, Z2, Y + 4, E2 - 1, -1, 0, 0.25);
+        a.lierre(X2, Z1, X2, Z2, Y + 4, E2 - 1, 1, 0, 0.25);
+        a.lierre(X1, Z2, -6, Z2, Y + 4, E2 - 1, 0, 1, 0.3);
+        a.lierre(6, Z2, X2, Z2, Y + 4, E2 - 1, 0, 1, 0.3);
+    }
+
+    /** Une fenêtre de la façade (prise par sa vitre du bas), tirée au sort : allumée, noire, cassée, ou grise. */
+    private void vieilleVitre(int x, int y, int z) {
+        String vitre = "gray_stained_glass_pane";
+        if (!a.m.est(x, y, z, vitre) || a.m.est(x, y - 1, z, vitre) || !a.m.est(x, y + 1, z, vitre)) {
+            return;
+        }
+        int t = Math.floorMod(x * 73 + z * 151 + y * 37, 20);
+        if (t < 8) {
+            a.bloc(x, y, z, "yellow_stained_glass_pane");
+            a.bloc(x, y + 1, z, "yellow_stained_glass_pane");
+        } else if (t < 11) {
+            a.bloc(x, y, z, "black_stained_glass_pane");
+            a.bloc(x, y + 1, z, "black_stained_glass_pane");
+        } else if (t < 14) {
+            a.m.effacer(x, y + 1, z); // un carreau cassé (en haut : on ne passe pas par là)
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les meubles : des pièces habitées, des déguisements en groupes
+    // ════════════════════════════════════════════════════════════
+
+    /** Une armoire : deux tonneaux couchés vers la pièce, une trappe sombre dessus. */
+    private void armoire(int x, int y, int z, String face) {
+        if (!a.placeLibre(x, y, z) || !a.m.vide(x, y + 3, z)) {
+            return;
+        }
+        a.bloc(x, y + 1, z, "barrel[facing=" + face + ",open=false]");
+        a.bloc(x, y + 2, z, "barrel[facing=" + face + ",open=false]");
+        a.bloc(x, y + 3, z, "dark_oak_trapdoor[facing=" + face + ",half=bottom,open=false,powered=false,"
+                + "waterlogged=false]");
+    }
+
+    /** Un meuble sous un drap blanc (laine et tapis blancs), d'un ou deux blocs de haut. */
+    private void drap(int x, int y, int z, int h) {
+        if (!a.placeLibre(x, y, z)) {
+            return;
+        }
+        for (int i = 1; i <= h; i++) {
+            a.bloc(x, y + i, z, "white_wool");
+        }
+        a.siVide(x, y + h + 1, z, "white_carpet");
+    }
+
+    /** Un coffre. */
+    private void coffre(int x, int y, int z, String face) {
+        if (a.placeLibre(x, y, z)) {
+            a.bloc(x, y + 1, z, "chest[facing=" + face + ",type=single,waterlogged=false]");
+        }
+    }
+
+    /** Une table de chevet (tonneau debout) avec ses bougies. */
+    private void chevet(int x, int y, int z) {
+        if (a.placeLibre(x, y, z)) {
+            a.bloc(x, y + 1, z, TONNEAU);
+            a.b.bougies(x, y + 2, z, "white", 2);
+        }
+    }
+
+    /** Un groupe de 3 ou 4 objets pareils (un bon coin pour se fondre parmi eux). */
+    private void groupe(int x, int y, int z, String etat, int n) {
+        int[][] pas = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+        for (int i = 0; i < n; i++) {
+            a.siVide(x + pas[i][0], y + 1, z + pas[i][1], etat);
+        }
+    }
+
+    private void meubler() {
+        // des toiles d'araignée dans les coins hauts des pièces
+        for (int[] c : new int[][]{{X1 + 1, Z1 + 1}, {X1 + 1, Z2 - 1}, {X2 - 1, Z1 + 1}, {X2 - 1, Z2 - 1}, {-6, -2},
+                {6, -2}, {-6, 0}, {6, 0}, {-4, Z1 + 1}, {4, Z1 + 1}}) {
+            a.siVide(c[0], E1 - 1, c[1], "cobweb");
+            a.siVide(c[0], E2 - 1, c[1], "cobweb");
+        }
+        // ── rez : la bibliothèque (bougies sur un vrai plateau), la cuisine, le salon ──
+        a.bloc(-7, Y + 2, 5, Etats.dalle("dark_oak_slab", "top"));
+        a.b.tapis(-15, 9, -9, 10, Y, "brown", "black");
+        coffre(-17, Y, -13, "east");
+        groupe(-16, Y, -9, CITROUILLE, 3);
+        a.b.chaise(-12, Y, -7, "spruce", "south");
+        a.b.chaise(-12, Y, -10, "spruce", "north");
+        armoire(16, Y, -12, "west");
+        groupe(7, Y, -12, POT_MORT, 3);
+        a.b.tableau(11, Y + 3, -1, "north", "skeleton");
+        a.b.bougies(10, Y + 2, 4, "white", 2);
+        // ── le hall : deux coffres de voyage ──
+        coffre(-2, Y, -12, "south");
+        coffre(2, Y, -12, "south");
+        // ── étage : la chambre du nord-ouest ──
+        int y = E1;
+        coffre(-16, y, 5, "south");
+        coffre(-14, y, 5, "south");
+        chevet(-15, y, 3);
+        chevet(-17, y, 3);
+        armoire(-10, y, 11, "north");
+        armoire(-9, y, 11, "north");
+        a.b.tableau(-12, y + 3, 1, "south", "graham");
+        a.b.table(-8, y, 8, "dark_oak");
+        a.b.chaise(-8, y, 9, "dark_oak", "north");
+        // ── étage : la chambre du sud-ouest ──
+        coffre(-16, y, -11, "south");
+        chevet(-15, y, -13);
+        chevet(-17, y, -13);
+        armoire(-17, y, -5, "east");
+        armoire(-17, y, -4, "east");
+        a.b.tapis(-15, -10, -11, -6, y, "red", "black");
+        a.b.table(-9, y, -9, "dark_oak");
+        a.b.chaise(-9, y, -8, "dark_oak", "north");
+        a.b.chaise(-8, y, -9, "dark_oak", "west");
+        groupe(-8, y, -6, TONNEAU, 3);
+        a.b.tableau(-12, y + 3, -1, "north", "wither");
+        // ── étage : la galerie de lecture et la réserve ──
+        a.b.table(8, y, 1, "spruce");
+        a.b.chaise(9, y, 1, "spruce", "west");
+        a.b.bougies(8, y + 3, 1, "black", 1);
+        drap(7, y, -5, 1);
+        drap(8, y, -5, 2);
+        drap(7, y, -4, 1);
+        coffre(11, y, -9, "south");
+        groupe(10, y, -12, CITROUILLE, 3);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les coins du manoir (pour dire où chaque déguisement se cache bien)
+    // ════════════════════════════════════════════════════════════
+
+    private void zones() {
+        int h = Integer.MAX_VALUE;
+        a.zone("la cave", X1, Z1, X2, Z2, Integer.MIN_VALUE, Y - 1);
+        a.zone("le grenier", X1, Z1, X2, Z2, E2, h);
+        a.zone("la bibliothèque", X1, 0, -5, Z2, Y, E1 - 1);
+        a.zone("la cuisine", X1, Z1, -5, -1, Y, E1 - 1);
+        a.zone("la salle à manger", 5, 0, X2, Z2, Y, E1 - 1);
+        a.zone("le salon", 5, Z1, X2, -1, Y, E1 - 1);
+        a.zone("le hall", -4, Z1, 4, Z2, Y, E1 - 1);
+        a.zone("les chambres", X1, Z1, -5, Z2, E1, E2 - 1);
+        a.zone("la galerie de lecture", 5, 0, X2, Z2, E1, E2 - 1);
+        a.zone("la réserve", 5, Z1, X2, -1, E1, E2 - 1);
+        a.zone("la galerie de l'étage", -4, Z1, 4, Z2, E1, E2 - 1);
+        a.zone("le champ de citrouilles", -40, 16, -21, 39);
+        a.zone("le cimetière", 20, 16, 40, 40);
+        a.zone("la serre", -40, -40, -23, -24);
+        a.zone("le bûcher", 22, -40, 40, -25);
+        a.zone("le kiosque", -38, -11, -24, 3);
+        a.zone("la chapelle", 24, -12, 38, 6);
+        a.zone("le labyrinthe", -19, -39, 19, -19);
+        a.zone("la cour", -20, 13, 20, 41);
+        a.zone("le parc", -41, -41, 41, 41);
     }
 
     // ════════════════════════════════════════════════════════════
