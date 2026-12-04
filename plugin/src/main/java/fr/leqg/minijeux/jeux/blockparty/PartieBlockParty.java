@@ -258,6 +258,13 @@ final class PartieBlockParty extends Jeu {
                 retirerLesObjets();
                 arreterMusique();
                 retirerBonus();
+                // la barre de boss ne reste pas sur « Le sol tombe ! » ou « Va sur… » pendant les résultats
+                phase = Phase.FINIE;
+                try {
+                    afficher(System.currentTimeMillis());
+                } catch (Throwable t) {
+                    partie.cadre().plugin().getLogger().log(Level.FINE, "Block Party : barre de fin", t);
+                }
             }
             return;
         }

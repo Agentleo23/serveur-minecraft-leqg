@@ -23,9 +23,9 @@ public final class Piste {
     /** La fosse sous la piste : vide sur cette profondeur (on est éliminé bien avant d'en toucher le fond). */
     public static final int FOSSE = 6;
     /** Écart entre deux lumières invisibles au-dessus de la piste. */
-    static final int LUMIERE_PAS = 5;
+    static final int LUMIERE_PAS = 3;
     /** Hauteur des lumières invisibles au-dessus de la piste. */
-    static final int LUMIERE_HAUT = 6;
+    static final int LUMIERE_HAUT = 2;
 
     private Piste() {
     }
@@ -91,8 +91,8 @@ public final class Piste {
                 }
             }
         }
-        for (int x = a + 2; x < a + cote; x += LUMIERE_PAS) {
-            for (int z = a + 2; z < a + cote; z += LUMIERE_PAS) {
+        for (int x = a + 1; x < a + cote; x += LUMIERE_PAS) {
+            for (int z = a + 1; z < a + cote; z += LUMIERE_PAS) {
                 m.poser(x, SOL + LUMIERE_HAUT, z, "light[level=15,waterlogged=false]");
             }
         }
