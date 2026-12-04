@@ -211,6 +211,18 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (nuit, plus tard) — **2.8.0 (plugin, branche locale `leqg37/meurtre`, /home/user/wt-meurtre, rien de
+  publié ni poussé)** : le **Meurtre au QG** aux mini-jeux (jeu `meurtre`, `fr.leqg.minijeux.jeux.meurtre`) : 3 à 15
+  joueurs, rôles secrets (meurtrier, détective, innocents ; deux meurtriers en option à partir de 12), armes au bout de
+  10 s, épée lancée qui revient, bavure du détective (les deux meurent, l'arc tombe et brille, un innocent peut le
+  ramasser), 10 lingots d'or = un arc, boussole du meurtrier à la fin, pseudos cachés, morts spectateurs muets pour les
+  vivants (chat et vocal des morts), corps allongés, dénouement et bilans, stats `mj.meurtre.*` ; **trois cartes
+  dessinées par le code** au vote : le Manoir du QG, le Train de nuit, la Base secrète ; réglages `minijeux.yml`
+  `jeux.meurtre` (remplacé tout seul s'il n'a pas été modifié, empreinte 2.7.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9,
+  guide § 14 « Passer de la 2.7.0 à la 2.8.0 », DISCORD (stats), TESTING. Bancs : JUnit 866, `meurtre-banc.js tout`
+  226/226 (M1-M7, dont 15 bots et kill -9), B1-B12 137/137, mise à jour 2.7.0 → 2.8.0 41/41 (« Tout est en ordre ✔ »),
+  vrai client (les trois cartes, rôles, corps, arc au sol ; Base retouchée après les captures). **Reste** : directeur
+  artistique (Manoir sombre à minuit, salles de la Base peu meublées), sceptique, publier avec l'accord du propriétaire.
 - **04/12/2026** (nuit, publication) — **2.7.0 publiée** (pack `a0382e40…`) : TNT Run aux mini-jeux (3 cartes : le QG,
   la Mine, les Nuages ; vote ; double saut ; anti-camping), contre-vérifié (10 réparations), bancs tntrun 304/304,
   B1-B12 137/137, LG1 55/55, mise à jour 2.6.0 → 2.7.0 rejouée. Liens donnés. Suite : **Meurtre au QG (2.8.0)**,

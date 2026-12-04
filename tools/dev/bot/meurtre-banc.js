@@ -40,7 +40,10 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const rcon = (...c) => { try { return L.rcon(...c); } catch (e) { return String(e.stdout || e.message); } };
 const COFFRES = path.join(DIR, 'plugins/LEQG/minijeux/coffres');
-const pending = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
+const coffresDisque = () => fs.existsSync(COFFRES) ? fs.readdirSync(COFFRES).filter((f) => f.endsWith('.json')) : [];
+// les coffres laissés par d'autres essais avant le banc (un joueur parti du salon) ne comptent pas
+const DEJA_LA = new Set(coffresDisque());
+const pending = () => coffresDisque().filter((f) => !DEJA_LA.has(f));
 const dim = (n) => { const m = rcon(`data get entity ${n} Dimension`).match(/"([a-z0-9_:]+)"/); return m ? m[1] : null; };
 const mode = (n) => { const m = rcon(`data get entity ${n} playerGameType`).match(/: (\d+)$/m); return m ? Number(m[1]) : -1; };
 const pos = (n) => L.serverPos(n);

@@ -2289,3 +2289,74 @@ seconde, quand Paper n'a mesuré que 4 à 12 ticks, dont un tick lent du démarr
 maintenant les lignes ⚠ quand M15 échoue, et si le TPS est le **seul** avertissement il redemande `leqg diag` pendant
 60 s au plus (le propriétaire le tape après avoir lu « prêt »), en notant le délai. Tout autre avertissement fait
 toujours échouer M15.
+
+## Le Meurtre au QG (2.8.0)
+
+Jeu `meurtre` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.meurtre`) : `Enquete` (rôles, or, arcs, coups, fin :
+logique pure), `PartieMeurtre` (armes, épée lancée, flèche qui revient, or posé et ramassé en marchant dessus, corps,
+arc du détective au sol, boussole, pseudos cachés, salon des morts, affichage, dénouement, stats), `EcouteurMeurtre`
+(pas d'autre main, pas de flèche ni d'objet ramassé à la main), trois cartes dessinées par le code (`DessinManoir`,
+`DessinTrain`, `DessinBase`, outils communs `Bati`), choix et vote de la carte (`CarteMeurtre`), réglages
+`minijeux.yml` `jeux.meurtre` (`ReglagesMeurtre`).
+
+**Hors jeu** : `EnqueteTest` (16 tests : distribution des rôles selon la graine, un ou deux meurtriers, coups permis
+et refusés, bavure du détective (les deux meurent, l'arc tombe), arc gagné avec l'or, arc du détective ramassé par un
+innocent et jamais par le meurtrier, départs, toutes les fins et leurs phrases, réglages, lecture, choix et
+dépouillement du vote des cartes), `CartesMeurtreTest` (6 tests : pour les trois cartes et plusieurs graines, aucun
+état de bloc inconnu ; au moins 16 départs bien écartés (6 blocs, ou un étage d'écart) et au moins 30 points d'or ;
+un **marcheur** (`Parcours`) qui part du premier départ, ne sort jamais du pavé du jeu et doit atteindre tous les
+départs et tous les lingots, et revenir de partout (escaliers, échelles, portes ; aucun cul-de-sac ni piège) ; décor
+riche et varié ; chaque carte a son caractère ; dessin en moins de 3 s), `ImagesCartesTest` (plans
+PNG de chaque étage, avec `-Dmeurtre.images=<dossier>`), `MondesEtReglagesTest` (`jeux.meurtre` livré et abîmé :
+valeurs bornées, carte inconnue → `auto`), `ConfigUpdatesTest` (`minijeux.yml` 2.7.0 jamais modifié → remplacé ;
+empreinte 2.7.0 dans `PublishedConfigs`). Total JUnit : **866**.
+
+**Sur un vrai serveur** : `tools/dev/bot/meurtre-banc.js <port> <rcon> <dossier> <jar> tout` (serveur `--prod` avec
+`MiniJeuxTest.jar` dans `plugins/`, `LEQG_TEST_CACHE` défini pour le redémarrage de M5). Les rôles sont lus dans le
+chat de chaque bot ; pour les duels, le banc dégage une petite piste dans l'arène et y place les joueurs
+(`frapper` : coup d'épée, `tirer` : arc bandé 1,3 s, `lancerEpee` : clic droit).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| M1 (4 bots, « Le Manoir du QG ») | file, arène, carte sans état de bloc inconnu ; un meurtrier, un détective, deux innocents, chacun ne connaît que son rôle ; carte annoncée ; aventure ; tenue grise ; pas d'arme avant 10 s, barre « Les armes arrivent dans… » ; or ramassé en marchant dessus (case 9) ; épée et arc + flèche distribués, rien aux innocents ; barre « Temps restant » ; un coup de poing ne fait rien ; coup d'épée : la victime devient spectatrice, « Tu es mort d'un coup d'épée », corps allongé (mannequin), elle regarde depuis là où elle est tombée, aucune ligne de chat pour les vivants ; le chat du mort n'arrive qu'aux morts ; la flèche du détective tue le meurtrier : « Les innocents gagnent ! », dénouement (héros, rôles, qui a tué qui, durée), bilans ; plus d'armes ; salon ; arène supprimée ; chat des morts dans la console à la fin ; aucune erreur ; stats `mj.meurtre.*` ; survie identique (relevé et copie NBT), aucun objet du jeu en survie |
+| M2 (4 bots, « Le Train de nuit ») | épée lancée : elle quitte la main, tue à 10 blocs (« d'une épée lancée »), revient au bout de 5 s ; bavure : le détective tire sur un innocent, les deux meurent, l'arc tombe au sol (entité qui brille) ; le meurtrier ne le ramasse pas ; plus d'innocent : « Le meurtrier gagne ! » ; dénouement : « (par erreur) », l'épée lancée ; bilan du meurtrier (1 victime : la bavure n'est pas à lui) ; survie identique |
+| M3 (3 bots, « La Base secrète », réglages changés à chaud) | armes après 3 s ; dix lingots = un arc et sa flèche ; la boussole du meurtrier pour la fin (pas pour l'innocent), barre rouge « Le meurtrier a une boussole », la boussole pointe un joueur ; au temps : « Les innocents ont tenu ! », « Le temps est écoulé : 2 innocents ont survécu. » ; survie identique |
+| M4 (4 bots, déconnexions) | le détective se déconnecte : son arc tombe, la partie continue ; un innocent le ramasse ; le meurtrier se déconnecte : « Les innocents gagnent ! », « Le meurtrier a quitté la partie. », dénouement avec ceux qui sont partis ; reconnexion des deux en survie, survie identique ; coffres rendus |
+| M5 (3 bots, « Le Train de nuit ») | `save-all` puis `kill -9` en pleine partie : au redémarrage, l'arène est supprimée, chacun retrouve sa survie à la connexion, coffres rendus |
+| M6 | les trois cartes : chacune annoncée, sans état de bloc inconnu, départs distincts ; un joueur du salon regarde (`/qg regarder`, spectateur) et n'écrit pas aux vivants ; aucune erreur ; entraînement seul (annoncé, l'arc arrive) |
+| M7 (15 bots, « La Base secrète », `deux-meurtriers: true`) | les 15 dans l'arène ; deux meurtriers, un détective, douze innocents ; chaque meurtrier connaît son complice, les innocents rien ; quinze départs distincts ; un meurtrier ne peut pas tuer son complice ; les meurtriers tuent tout le monde : « Les meurtriers gagnent ! », « Les meurtriers étaient … et … » ; aucune erreur ; survie identique |
+
+Pièges du banc : les bots (protocole 1.20.4 par ViaBackwards) voient le corps (mannequin de Minecraft 26) sans
+problème ; « `data get entity … Inventory[{Slot:3b}]` » ne répond rien quand l'objet a beaucoup de composants : la
+boussole se vérifie par « `execute if data entity … components."minecraft:lodestone_tracker".target` » ; la tenue est
+dans `equipment` (plus dans `Inventory`) ; le chat d'un mort est écrit dans la console sous l'id de la partie
+(`meurtre_1`), pas sous le nom du monde.
+
+**Vrai client 26.3** (portablemc + Xvfb `:292`, `lang:fr_fr`, distance d'affichage 6, « Non » au pack de ressources ;
+trois bots avec lui ; script de capture : le client tape `/minijeux` et `/qg rejoindre meurtre`, l'admin lance la
+carte, un bot meurtrier tue un bot innocent devant lui, le détective est tué par `/kill` pour faire tomber l'arc).
+Vu : « Tu es dans la file de Meurtre au QG », compte à rebours, titre « Tu es innocent » / « Survis, et ramasse de
+l'or », la ligne du chat du rôle, « Carte : Le Manoir du QG », barre jaune « Les armes arrivent dans 6 s » puis bleue
+« Temps restant · 5:18 », tableau (« Ton rôle : Innocent », « Innocents en vie : 3 », « Or : 0/10 », « Arc du
+détective : en main » puis « au sol ! », « Carte : … »), ligne d'action « Or : 0/10 » puis « 1/10 » après être passé
+sur un lingot, la tenue grise (points d'armure), **aucun pseudo au-dessus des joueurs**, le meurtrier épée en main,
+le **corps allongé** de la victime (son skin), « L'arc du détective est tombé ! », l'arc qui brille en bleu avec son
+rayon de lumière. Les trois cartes vues de l'intérieur (manoir : hall, bibliothèque, salle de bal, cave, étage,
+grenier, jardin, terrasse ; train : locomotive, voiture-restaurant, bar, voiture-lits, panoramique, quai, gare, bureau
+du chef de gare, plaine ; base : salle de contrôle, bureau, labo, entrepôt, serveurs, dortoir, cantine, serre,
+hangar, passerelle) et d'en haut (manoir et train), et l'atrium du réacteur. Retouches faites après ces captures :
+la Base était trop sombre (lumières au plafond tous les 3 blocs dans les salles, 4 dans les couloirs, une couronne
+de lumières au-dessus de la passerelle) et ses spectateurs arrivaient dans un couloir (maintenant sur la passerelle,
+face au réacteur) ; un joueur tombé dans le vide laisse aussi un corps. Captures :
+`<scratchpad>/meurtre/captures/` et planches `manoir-*.png`, `train-*.png`, `base-*.png`.
+
+**Pour le directeur artistique** : le Manoir est à minuit (heure 18000) : les pièces sont sombres en dehors des
+bougies et lanternes ; plusieurs salles de la Base sont encore peu meublées (cantine, dortoir, salle des serveurs) et
+le hangar reste sombre.
+
+| Banc (jar final 2.8.0) | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **866**, 0 échec |
+| `meurtre-banc.js tout` | **226/226** : M1 55, M2 30, M3 19, M4 24, M5 16, M6 26, M7 56 (M4 et M5 relancés après une correction du banc : un coffre laissé au salon par un bot de capture avant le banc était compté ; le banc ignore maintenant les coffres déjà là au départ) |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, jar d'avant la retouche de la Base et du corps tombé dans le vide : rien de commun avec B) | **137/137** |
+| Mise à jour 2.7.0 → 2.8.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.7.0 du pack publié `56fe3c6`, `YML=minijeux.yml`) | **41/41** : « Nouvelle version de LEQG posée (2.8.0) », relance, `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 7 jeux (spleef, bedwars, buildbattle, loupgarou, tntrun, meurtre, essai) », survie de chacun intacte, `Tout est en ordre ✔` |
