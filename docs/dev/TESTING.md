@@ -2708,3 +2708,43 @@ près d'un objet pareil à leur déguisement (`mjtest cachette`) : salle d'atten
 lanterne, composteur et four cachés parmi les vrais, « Touché ! Encore 3 coups. », puis le cacheur trouvé devient
 chercheur (tenue rouge, « Cacheurs : 2 · Chercheurs : 2 »). Le Manoir est volontairement sombre (minuit) : à revoir
 par le directeur artistique ; quelques vues tombent dans un mur ou une haie (auberge, cave, labyrinthe, atelier).
+
+**Contre-vérification sceptique (2.10.0, avant publication)**. Relecture de tout le code du jeu, puis attaques. Trouvé
+et réparé :
+
+- un cacheur **promu chercheur pendant le temps pour se cacher** (le chercheur est parti, il reste au moins deux
+  cacheurs) sortait tout de suite, sans aveuglement et avec son épée : il voyait où les autres se cachaient. Il attend
+  maintenant dans la salle, aveuglé et ralenti, sans épée, et sort avec les autres à la chasse ;
+- **un camp vide avant la chasse** (à deux, le chercheur part ; ou tous les cacheurs partent) : « Les cacheurs
+  gagnent ! », une partie et une victoire comptées, alors que le bilan disait « rien n'est compté ». La partie est
+  maintenant arrêtée (« Plus aucun chercheur avant la chasse : la partie s'arrête, rien n'est compté. »), sans stat
+  (`Traque.injouableAvantLaChasse`) ;
+- l'équipe « pseudos cachés » restait dans le tableau d'un **spectateur** (`/qg regarder`) reparti au salon : il ne
+  voyait plus les pseudos de ces joueurs. Elle est retirée dès qu'il quitte l'arène, et à la fin ;
+- immobile sur **un tapis ou une dalle**, la barre d'expérience se remplissait mais on ne devenait jamais un bloc (on se
+  croyait caché) : la barre reste vide et la barre d'action dit « Pas ici : il faut une case vide, sur un sol plein… »
+  (`Camouflage.coince`) ;
+- visite sans aucun joueur : le récapitulatif ne plante plus.
+
+Hors jeu : `TraqueTest` +2 (`unCampVideAvantLaChasse`, `coinceSurUneCaseImpossible`). Nouveau banc
+`cachecache-banc.js` **C8a-C8d** :
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| C8a (2 bots) | le chercheur se déconnecte pendant le temps pour se cacher : message, « partie arrêtée », bilan « rien n'est compté », pas de « Les cacheurs gagnent ! », aucune stat (ni partie, ni victoire), journal du serveur, salon propre, arène supprimée ; reconnexion : survie identique |
+| C8b (3 bots + 1 spectateur) | le spectateur reçoit l'équipe des pseudos cachés, puis la perd en repartant au salon ; un cacheur sur un tapis : « Pas ici », niveau 0, barre d'expérience vide ; tapis retiré : vrai bloc ; le chercheur rentre par `/survie` pendant le temps pour se cacher : un cacheur promu, aveuglé, ralenti, dans la salle, sans épée, tenue rouge, plus déguisé ; les autres prévenus ; à la chasse il sort avec son épée ; survies identiques, coffres rendus |
+| C8c (4 bots) | deux parties en même temps (Village et Entrepôt) : chacun n'entend que la sienne ; un vrai bloc dans chacune ; `leqg reload` au milieu : les deux continuent ; `leqg minijeux arreter <partie A>` : A au salon, B intacte ; puis B ; aucune erreur, arènes supprimées, survies identiques |
+| C8d (2 bots, chasse d'une minute) | « Les cacheurs gagnent ! » au temps, puis pendant les résultats le cacheur se déconnecte et le chercheur rentre en survie : aucune erreur, arène supprimée, survies identiques, la victoire du cacheur et « survécu » comptés |
+
+Attaques déjà couvertes par C1-C7 et rejouées : `/survie` et déconnexion en pleine chasse (C3), `kill -9` (C4),
+regarder et arrêt (C5), seul (C6), 15 joueurs (C7) ; réglages abîmés (`MondesEtReglagesTest`). Vu en relisant, sans
+réparation : le vol est permis (pour tenir debout sur un faux bloc) mais refusé dès qu'il commence ; la salle d'attente
+se vérifie fermée (`CartesCacheCacheTest`, portes comprises) ; les blocs qui suivent ne sont jamais sauvegardés
+(`setPersistent(false)`) et l'arène est supprimée au démarrage après un `kill -9` ; un spectateur voit les cacheurs en
+transparence (comme dans Minecraft) : sans importance, il ne joue pas.
+
+Résultats sur la version finale : JUnit **942/942** (dont `TraqueTest` 17), tests Python 130 OK, `check-config` 69/69 ;
+`cachecache-banc.js` C1 C2 **136/136**, C3-C8d **306/306** (C3 à C7 168, C8a-C8d 138) ; B1-B12 **137/137** ; mise à
+jour 2.9.0 → 2.10.0 (`maj-a-chaud.js`) **41/41** ; LG1 **55/55** (un premier passage à 54/55 : LG1-50b, la radio rouge
+du loup restée en attente quand le loup tiré au sort est LgBea, dont l'inventaire est plein ; rien à voir avec le
+Cache-cache, relancé : 55/55).
