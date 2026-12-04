@@ -72,6 +72,11 @@ public final class Calendrier {
         this.etapes = List.copyOf(e);
     }
 
+    /** Le même calendrier sans la bordure (un entraînement : seul, on n'a pas à rejoindre le centre). */
+    public Calendrier sansBordure() {
+        return new Calendrier(remplissageMs, 0, 0, dureeMs);
+    }
+
     public List<Etape> etapes() {
         return etapes;
     }

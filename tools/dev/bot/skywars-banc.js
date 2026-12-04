@@ -18,6 +18,11 @@
 //      et chacun retrouve sa survie à la connexion
 //   W6 les trois cartes à 12 joueurs (le maximum) : points de départ distincts, une cage chacun, arrêt par l'admin
 //      (« rien n'est compté »), aucune erreur
+//   W7 (contre-vérification sceptique) /survie au compte à rebours, leqg reload en pleine partie, seau d'eau dans un
+//      bloc de la carte refusé (posé et repris sur le sol), chute mortelle « s'est écrasé », menu des spectateurs
+//      vers le salon refusé, deux morts au même moment : égalité, /survie aux résultats ; entraînement : pas de
+//      bordure, aucune stat même en abandonnant
+//   W8 deux parties de Sky Wars en même temps : chacune finit de son côté
 // Usage : node skywars-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <W1 W2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de W5).
@@ -667,6 +672,166 @@ S.W6 = async () => {
   check(ok, 'W6 aucune erreur', err);
   check(!/(état|etat).* de bloc inconnu/.test(logText().slice(l0)), 'W6 aucun état de bloc inconnu');
   for (const x of bots) await retour(x);
+  for (const x of bots) await quit(x);
+};
+
+// ── contre-vérification sceptique ──
+
+S.W7 = async () => {
+  const l0 = logText().length;
+  const names = ['Sc1', 'Sc2', 'Sc3', 'Sc4', 'Sc5'];
+  const { bots, avant } = await preparer(names, ['Sc2']);
+  const [a, b, c, d, e] = bots;
+  const uu = Object.fromEntries(names.map((n) => [n, uuidOf(n)]));
+  const s0 = {};
+  for (const n of names) s0[n] = await compteurs(uu[n]);
+  for (const x of bots) await depart(x);
+  const joueurs = [a, b, c, d];
+  const r0 = reperes(joueurs);
+  const arena = await lancer(joueurs, 'archipel', 13);
+  check(/^leqg:partie_skywars_/.test(arena || ''), 'W7 partie lancée (4 joueurs)', arena);
+  // Sc4 rentre en survie pendant le compte à rebours : la partie continue à trois (pas un entraînement)
+  await sleep(800);
+  await retour(d);
+  check(dim('Sc4') === 'minecraft:overworld', 'W7 /survie pendant le compte à rebours : Sc4 en survie', dim('Sc4'));
+  comparerSurvie('Sc4', avant.Sc4, 'W7-compte', 2400, 1500);
+  check(await attendreDepart([a, b, c], r0), 'W7 départ à trois');
+  check(said(a, /Sky Wars : carte L'Archipel du QG/, r0.Sc1) && !said(a, /entraînement/, r0.Sc1), 'W7 une vraie partie (pas un entraînement)', a.inbox.slice(r0.Sc1).join(' | '));
+  await sleep(1500);
+  // leqg reload en pleine partie : rien ne casse
+  rcon('leqg reload');
+  await sleep(1500);
+  check(['Sc1', 'Sc2', 'Sc3'].every((n) => dim(n) === arena && mode(n) === 0), 'W7 leqg reload en pleine partie : tout le monde encore en jeu');
+  // un seau d'eau dans un bloc de la carte (une dalle) : refusé ; sur le sol : posé, puis repris
+  const socle = socleLibre(a);
+  check(socle, 'W7 un endroit libre sur l\'île de Sc1');
+  if (socle) {
+    const s = socle.position;
+    rcon(`execute in ${arena} run setblock ${s.x} ${s.y + 1} ${s.z} minecraft:oak_slab`, 'give Sc1 minecraft:water_bucket 1');
+    await sleep(800);
+    await tenir(a, 'water_bucket');
+    const nb = a.actionBars.length;
+    // un seau se vide par « utiliser l'objet » (le serveur vise lui-même le bloc regardé)
+    await a.lookAt(new Vec3(s.x + 0.5, s.y + 1.5, s.z + 0.5), true);
+    await sleep(300);
+    a.activateItem();
+    await sleep(800);
+    check(est(arena, s.x, s.y + 1, s.z, 'minecraft:oak_slab[waterlogged=false]'), 'W7 seau d\'eau dans une dalle de la carte : refusé', rcon(`execute in ${arena} run data get block ${s.x} ${s.y + 1} ${s.z}`));
+    check(barre(a, /Pas dans un bloc de la carte/, nb), 'W7 barre d\'action « Pas dans un bloc de la carte. »', a.actionBars.slice(nb).join(' | '));
+    check(hasItem('Sc1', 'minecraft:water_bucket'), 'W7 le seau reste plein');
+    try { await a.dig(a.blockAt(s.offset(0, 1, 0)), true); } catch (x) { /* refusé */ }
+    await sleep(600);
+    check(est(arena, s.x, s.y + 1, s.z, 'minecraft:oak_slab'), 'W7 la dalle de la carte ne se casse toujours pas');
+    rcon(`execute in ${arena} run setblock ${s.x} ${s.y + 1} ${s.z} minecraft:air`);
+    await sleep(600);
+    await tenir(a, 'water_bucket');
+    await a.lookAt(new Vec3(s.x + 0.5, s.y + 1.0, s.z + 0.5), true);
+    await sleep(300);
+    a.activateItem();
+    await sleep(800);
+    check(est(arena, s.x, s.y + 1, s.z, 'minecraft:water[level=0]'), 'W7 seau d\'eau sur le sol : l\'eau est posée', rcon(`execute in ${arena} run data get block ${s.x} ${s.y + 1} ${s.z}`));
+    await a.lookAt(new Vec3(s.x + 0.5, s.y + 1.2, s.z + 0.5), true);
+    await sleep(300);
+    a.activateItem();
+    await sleep(800);
+    check(!est(arena, s.x, s.y + 1, s.z, 'minecraft:water[level=0]') && hasItem('Sc1', 'minecraft:water_bucket'), 'W7 l\'eau posée se reprend au seau');
+  }
+  // une chute mortelle sur son île : « s'est écrasé » (plus « est mort »)
+  const t1 = b.inbox.length;
+  // (un bot ne prend pas de dégâts de chute fiables : le coup de chute est donné par la commande damage)
+  rcon('damage Sc1 100 minecraft:fall');
+  check(await saidSoon(b, /Sc1 s'est écrasé\. 2 joueurs en vie\./, t1, 12000), 'W7 « Sc1 s\'est écrasé. 2 joueurs en vie. »', b.inbox.slice(t1).join(' | '));
+  await sleep(800);
+  check(mode('Sc1') === 3 && dim('Sc1') === arena, 'W7 Sc1 spectateur dans l\'arène');
+  // un spectateur ne se téléporte pas vers un joueur du salon (menu des spectateurs)
+  try { a._client.write('spectate', { target: uu.Sc5 }); } catch (x) { console.log('   (paquet spectate : ' + x.message + ')'); }
+  await sleep(1500);
+  check(dim('Sc1') === arena && dim('Sc5') === 'leqg:minijeux', 'W7 menu des spectateurs : pas de téléportation vers le salon', `${dim('Sc1')} ${dim('Sc5')}`);
+  // les deux derniers tombent ensemble : égalité (plus « Personne ne gagne »)
+  const t2 = b.inbox.length; const t2c = c.inbox.length;
+  rcon('tag Sc2 add swx', 'tag Sc3 add swx');
+  rcon(`execute in ${arena} run kill @a[tag=swx]`);
+  rcon('tag Sc2 remove swx', 'tag Sc3 remove swx');
+  check(await saidSoon(b, /Sky Wars : Égalité entre Sc[23] et Sc[23] !/, t2, 6000), 'W7 deux morts au même moment : « Égalité entre Sc2 et Sc3 ! »', b.inbox.slice(t2).join(' | '));
+  check(!said(b, /Personne ne gagne/, t2) && !said(c, /Personne ne gagne/, t2c), 'W7 plus de « Personne ne gagne »');
+  // Sc2 rentre en survie pendant les résultats
+  await retour(b);
+  check(dim('Sc2') === 'minecraft:overworld', 'W7 /survie pendant les résultats : Sc2 en survie');
+  comparerSurvie('Sc2', avant.Sc2, 'W7-resultats', 2400, 1500);
+  await waitFor(() => ['Sc1', 'Sc3'].every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
+  for (const n of ['Sc1', 'Sc3']) propreAuSalon(n, 'W7');
+  const s1 = {};
+  for (const n of ['Sc1', 'Sc2', 'Sc3']) {
+    s1[n] = await compteurs(uu[n], 'mj.skywars.parties', (s0[n]['mj.skywars.parties'] || 0) + 1, [['mj.skywars.morts', (s0[n]['mj.skywars.morts'] || 0) + 1]]);
+  }
+  check(['Sc2', 'Sc3'].every((n) => dl(s0[n], s1[n], 'mj.skywars.victoires') === 1) && dl(s0.Sc1, s1.Sc1, 'mj.skywars.victoires') === 0,
+    'W7 stats : une victoire pour chacun des deux derniers, pas pour Sc1', JSON.stringify(s1));
+  // l'entraînement (Sc1 seul) : pas de bordure, aucune stat même en abandonnant
+  const remettre = await regler({ 'bordure-secondes': 12, 'bordure-duree-secondes': 10 });
+  try {
+    const se = await compteurs(uu.Sc1);
+    const re = reperes([a]);
+    const ar2 = await lancer([a], 'glaces', 4);
+    check(await attendreDepart([a], re), 'W7 entraînement de Sc1');
+    await sleep(17000);
+    check(tailleBordure(ar2) >= 999 && !said(a, /La bordure rétrécit/, re.Sc1), 'W7 entraînement : la bordure ne rétrécit pas', String(tailleBordure(ar2)));
+    check(!titresBarres(a).some((t) => /bordure/i.test(t)), 'W7 entraînement : la barre ne parle pas de bordure', titresBarres(a).join(' | '));
+    a.chat('/qg quitter');
+    check(await waitFor(() => dim('Sc1') === 'leqg:minijeux', 8000, 300), 'W7 entraînement : /qg quitter');
+    // les compteurs sont écrits sur le disque chaque minute : on attend une écriture complète
+    await sleep(65000);
+    const sf = await compteurs(uu.Sc1);
+    check(['parties', 'abandons', 'elimine', 'victoires', 'morts', 'coffres'].every((k) => !dl(se, sf, `mj.skywars.${k}`)), 'W7 entraînement abandonné : aucune stat (pas même un abandon)', JSON.stringify(sf));
+  } finally { await remettre(); }
+  for (const x of [a, c, e]) await retour(x);
+  for (const n of ['Sc1', 'Sc3', 'Sc5']) comparerSurvie(n, avant[n], 'W7', 2400, 1500);
+  await waitFor(() => arenaDirs().length === 0, 15000, 500);
+  check(arenaDirs().length === 0, 'W7 arènes supprimées');
+  check(pending().length === 0, 'W7 coffres de survie rendus');
+  const [ok, err] = sansErreur(l0);
+  check(ok, 'W7 aucune erreur', err);
+  for (const x of bots) await quit(x);
+};
+
+S.W8 = async () => {
+  const l0 = logText().length;
+  const names = ['Dx1', 'Dx2', 'Dx3', 'Dx4'];
+  const { bots, avant } = await preparer(names);
+  const uu = Object.fromEntries(names.map((n) => [n, uuidOf(n)]));
+  const s0 = {};
+  for (const n of names) s0[n] = await compteurs(uu[n]);
+  for (const x of bots) await depart(x);
+  const [p1, p2, p3, p4] = bots;
+  const ra = reperes([p1, p2]);
+  const A = await lancer([p1, p2], 'archipel', 31);
+  const rb = reperes([p3, p4]);
+  const B = await lancer([p3, p4], 'glaces', 32);
+  check(A && B && A !== B && /^leqg:partie_skywars_/.test(A) && /^leqg:partie_skywars_/.test(B), 'W8 deux parties de Sky Wars en même temps, deux arènes', `${A} ${B}`);
+  check(await attendreDepart([p1, p2], ra) && await attendreDepart([p3, p4], rb), 'W8 départ des deux parties');
+  await sleep(1500);
+  const t = p3.inbox.length;
+  rcon('kill Dx1');
+  check(await saidSoon(p2, /Dx2 gagne !/, ra.Dx2, 6000), 'W8 partie A : « Dx2 gagne ! »', p2.inbox.slice(ra.Dx2).join(' | '));
+  await sleep(1500);
+  check(!said(p3, /Dx1|Dx2 gagne/, t) && dim('Dx3') === B && dim('Dx4') === B && mode('Dx3') === 0 && mode('Dx4') === 0, 'W8 partie B : rien vu, toujours en jeu', p3.inbox.slice(t).join(' | '));
+  const q4 = pos('Dx4');
+  rcon(`execute in ${B} run tp Dx4 ${q4.x} -10 ${q4.z}`);
+  check(await saidSoon(p3, /Dx3 gagne !/, t, 6000), 'W8 partie B : « Dx3 gagne ! »', p3.inbox.slice(t).join(' | '));
+  await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
+  for (const n of names) propreAuSalon(n, 'W8');
+  const s1 = {};
+  for (const n of names) {
+    const k = ['Dx2', 'Dx3'].includes(n) ? 'mj.skywars.victoires' : 'mj.skywars.morts';
+    s1[n] = await compteurs(uu[n], 'mj.skywars.parties', (s0[n]['mj.skywars.parties'] || 0) + 1, [[k, (s0[n][k] || 0) + 1]]);
+  }
+  check(dl(s0.Dx2, s1.Dx2, 'mj.skywars.victoires') === 1 && dl(s0.Dx3, s1.Dx3, 'mj.skywars.victoires') === 1
+    && !dl(s0.Dx1, s1.Dx1, 'mj.skywars.victoires') && !dl(s0.Dx4, s1.Dx4, 'mj.skywars.victoires'), 'W8 une victoire dans chaque partie', JSON.stringify(s1));
+  for (const x of bots) await retour(x);
+  for (const n of names) comparerSurvie(n, avant[n], 'W8', 2400, 1500);
+  await waitFor(() => arenaDirs().length === 0, 15000, 500);
+  check(arenaDirs().length === 0, 'W8 arènes supprimées');
+  const [ok, err] = sansErreur(l0);
+  check(ok, 'W8 aucune erreur', err);
   for (const x of bots) await quit(x);
 };
 

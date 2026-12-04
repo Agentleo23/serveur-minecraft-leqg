@@ -75,6 +75,15 @@ public abstract class Jeu {
     }
 
     /**
+     * Les stats communes du QG ({@code mj.<jeu>.parties}, {@code victoires}, {@code elimine}, {@code eliminations},
+     * {@code abandons}) sont-elles comptées pour cette partie ? false pour un entraînement (seul sur la carte). Par
+     * défaut : oui.
+     */
+    public boolean compteLesStats() {
+        return true;
+    }
+
+    /**
      * Une créature apparaît dans l'arène pendant le jeu (œuf d'apparition, support d'armure…) : true pour la laisser
      * apparaître. Par défaut, aucune : seules celles que le code fait apparaître (raison CUSTOM ou COMMAND) passent.
      */

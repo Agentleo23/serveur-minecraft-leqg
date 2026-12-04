@@ -107,6 +107,33 @@ public final class Groupes {
         return out;
     }
 
+    /**
+     * Plus personne n'est debout (les derniers sont tombés ensemble, au même passage de la boucle) : les groupes des
+     * derniers éliminés, qui gagnent ensemble. Aucun si le dernier à sortir est parti (un abandon ne fait gagner
+     * personne derrière lui) ou si personne n'a été éliminé.
+     *
+     * @param groupeDe groupe de chaque joueur
+     * @param rangs    rang d'élimination de chaque joueur (0 : jamais éliminé) ; un départ a aussi son rang
+     * @param partis   les joueurs partis (ils ne gagnent jamais)
+     */
+    public static <K> Set<Integer> derniersTombes(Map<K, Integer> groupeDe, Map<K, Integer> rangs, Set<K> partis) {
+        int max = 0;
+        for (int r : rangs.values()) {
+            max = Math.max(max, r);
+        }
+        Set<Integer> out = new LinkedHashSet<>();
+        if (max == 0) {
+            return out;
+        }
+        for (Map.Entry<K, Integer> e : rangs.entrySet()) {
+            Integer g = groupeDe.get(e.getKey());
+            if (e.getValue() == max && !partis.contains(e.getKey()) && g != null) {
+                out.add(g);
+            }
+        }
+        return out;
+    }
+
     /** Les membres d'un groupe, dans l'ordre. */
     public static <K> List<K> membres(Map<K, Integer> groupeDe, int groupe) {
         List<K> out = new ArrayList<>();

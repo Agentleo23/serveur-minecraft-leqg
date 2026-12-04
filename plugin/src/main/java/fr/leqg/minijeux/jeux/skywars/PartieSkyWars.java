@@ -76,12 +76,16 @@ final class PartieSkyWars extends Jeu {
     private final ReglagesSkyWars reglages;
     private final PlanSkyWars carte;
     private final Terrain terrain;
-    private final Calendrier calendrier;
+    /** Le programme de la partie (sans la bordure pour un entraînement : fixé au départ). */
+    private Calendrier calendrier;
     private final int parEquipe;
     private final Map<UUID, Integer> groupeDe = new LinkedHashMap<>();
     private final Set<Integer> groupesTombes = new HashSet<>();
     private final Map<UUID, long[]> dernierCoup = new HashMap<>();
     private final Map<UUID, UUID> dernierCoupDe = new HashMap<>();
+    /** La cause des derniers dégâts de chaque joueur et quand (un coup mortel annulé n'est pas gardé par Minecraft). */
+    private final Map<UUID, EntityDamageEvent.DamageCause> derniereCause = new HashMap<>();
+    private final Map<UUID, Long> derniereCauseA = new HashMap<>();
     private final Set<String> coffresDeLaCarte = new HashSet<>();
     private final Set<String> ouverts = new HashSet<>();
     private final Map<UUID, Integer> coffresOuverts = new HashMap<>();
@@ -420,6 +424,9 @@ final class PartieSkyWars extends Jeu {
         debut = System.currentTimeMillis();
         // l'autre est parti pendant le compte à rebours : un entraînement
         solo = groupesPresents().size() <= 1;
+        if (solo) {
+            calendrier = calendrier.sansBordure(); // seul, rien ne pousse vers le centre (on reviendrait dehors)
+        }
         ouvrirLesCages();
         boolean temps = partie.cadre().tempsDuMonde();
         for (Player p : partie.joueursDansLArene()) {
@@ -618,24 +625,16 @@ final class PartieSkyWars extends Jeu {
         }
         dernierCoup.remove(id);
         dernierCoupDe.remove(id);
-        String pourquoi;
-        if (bord) {
-            pourquoi = "a été rattrapé par la bordure";
-        } else if (vide) {
-            pourquoi = tueur != null ? "a été poussé dans le vide" : "est tombé dans le vide";
-        } else if (tueur != null) {
-            pourquoi = "a été tué";
-        } else {
-            EntityDamageEvent der = p.getLastDamageCause();
-            EntityDamageEvent.DamageCause dc = der == null ? null : der.getCause();
-            pourquoi = dc == null ? "est mort" : switch (dc) {
-                case LAVA -> "a fini dans la lave";
-                case FIRE, FIRE_TICK -> "a brûlé";
-                case FALL -> "s'est écrasé";
-                case STARVATION -> "est mort de faim";
-                default -> "est mort";
-            };
+        EntityDamageEvent.DamageCause dc = null;
+        Long quand = derniereCauseA.get(id);
+        if (quand != null && now - quand <= CAUSE_MS) {
+            dc = derniereCause.get(id); // le coup mortel (annulé par le cadre : Minecraft ne l'a pas retenu)
+        } else if (p.getLastDamageCause() != null) {
+            dc = p.getLastDamageCause().getCause();
         }
+        derniereCause.remove(id);
+        derniereCauseA.remove(id);
+        String pourquoi = pourquoi(bord, vide, tueur != null, dc);
         if (!vide) {
             lacherInventaire(p);
             partie.world().strikeLightningEffect(p.getLocation());
@@ -646,6 +645,40 @@ final class PartieSkyWars extends Jeu {
             tueur.playSound(tueur.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.2f);
         }
         return true;
+    }
+
+    /** Un coup reçu il y a moins que ça est la cause de la mort. */
+    static final long CAUSE_MS = 1_000;
+
+    /** La phrase de la mort (« est tombé dans le vide », « s'est écrasé »…), d'après ce qui l'a causée. */
+    static String pourquoi(boolean bordure, boolean vide, boolean tueur, EntityDamageEvent.@Nullable DamageCause dc) {
+        if (bordure) {
+            return "a été rattrapé par la bordure";
+        }
+        if (vide) {
+            return tueur ? "a été poussé dans le vide" : "est tombé dans le vide";
+        }
+        if (dc == EntityDamageEvent.DamageCause.PROJECTILE && tueur) {
+            return "a été abattu";
+        }
+        if (tueur) {
+            return "a été tué";
+        }
+        return dc == null ? "est mort" : switch (dc) {
+            case LAVA -> "a fini dans la lave";
+            case FIRE, FIRE_TICK, CAMPFIRE -> "a brûlé";
+            case FALL -> "s'est écrasé";
+            case STARVATION -> "est mort de faim";
+            default -> "est mort";
+        };
+    }
+
+    /** Des dégâts reçus par un joueur en jeu (avant que le cadre annule un coup mortel) : on en retient la cause. */
+    void degats(Player p, EntityDamageEvent.DamageCause cause) {
+        if (partie.participant(p.getUniqueId()) != null && partie.dansLArene(p)) {
+            derniereCause.put(p.getUniqueId(), cause);
+            derniereCauseA.put(p.getUniqueId(), System.currentTimeMillis());
+        }
     }
 
     /** Les affaires de la victime tombent là où elle est morte (pas dans le vide : elles sont perdues). */
@@ -660,6 +693,17 @@ final class PartieSkyWars extends Jeu {
         ItemStack curseur = p.getItemOnCursor();
         if (!curseur.getType().isAir()) {
             tout.add(curseur.clone());
+        }
+        // la petite grille d'artisanat de l'inventaire (cases 1 à 4 ; la case 0 est le résultat)
+        Inventory haut = p.getOpenInventory().getTopInventory();
+        if (haut.getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
+            for (int i = 1; i < haut.getSize(); i++) {
+                ItemStack it = haut.getItem(i);
+                if (it != null && !it.getType().isAir()) {
+                    tout.add(it.clone());
+                    haut.setItem(i, null);
+                }
+            }
         }
         p.getInventory().clear();
         p.setItemOnCursor(null);
@@ -720,7 +764,7 @@ final class PartieSkyWars extends Jeu {
             return null;
         }
         if (restent.isEmpty()) {
-            return Classement.Resultat.aucun();
+            return tombesEnsemble();
         }
         return gagnants(List.copyOf(restent), false);
     }
@@ -732,9 +776,29 @@ final class PartieSkyWars extends Jeu {
         }
         List<Integer> restent = new ArrayList<>(groupesEnVie());
         if (restent.isEmpty()) {
-            return Classement.Resultat.aucun();
+            return tombesEnsemble();
         }
         return gagnants(restent, restent.size() > 1);
+    }
+
+    /**
+     * Plus personne debout : les derniers sont tombés ensemble (deux coups mortels au même moment, deux chutes dans le
+     * vide…) et gagnent ensemble ; personne si le dernier debout est parti.
+     */
+    private Classement.Resultat tombesEnsemble() {
+        Map<UUID, Integer> rangs = new HashMap<>();
+        Set<UUID> partis = new HashSet<>();
+        for (Participant p : partie.participants()) {
+            rangs.put(p.id(), p.rangElimination());
+            if (p.statut() == Participant.Statut.PARTI) {
+                partis.add(p.id());
+            }
+        }
+        Set<Integer> g = Groupes.derniersTombes(groupeDe, rangs, partis);
+        if (g.isEmpty()) {
+            return Classement.Resultat.aucun();
+        }
+        return gagnants(List.copyOf(g), g.size() > 1);
     }
 
     /** Le résultat pour ces groupes : leurs joueurs (pas ceux partis), avec la phrase des équipes par deux. */
@@ -983,6 +1047,12 @@ final class PartieSkyWars extends Jeu {
             e.setCancelled(true);
             return;
         }
+        if (b.getBlockData() instanceof org.bukkit.block.data.Waterlogged && !terrain.posee(b.getX(), b.getY(), b.getZ())) {
+            // de l'eau dans un bloc de la carte (une dalle, une barrière, un feu de camp) : il deviendrait cassable
+            e.setCancelled(true);
+            partie.cadre().msg().actionBar(p, "<gray>Pas dans un bloc de la carte.");
+            return;
+        }
         Terrain.Pose pose = terrain.peutPoser(b.getX(), b.getY(), b.getZ());
         if (pose != Terrain.Pose.OK) {
             e.setCancelled(true);
@@ -995,8 +1065,12 @@ final class PartieSkyWars extends Jeu {
     /** Un seau rempli : seulement l'eau ou la lave posée par un joueur (jamais la lave du volcan). */
     void remplir(PlayerBucketFillEvent e) {
         Block b = e.getBlockClicked();
-        if (!enJeu(e.getPlayer()) || !terrain.retire(b.getX(), b.getY(), b.getZ())) {
+        if (!enJeu(e.getPlayer()) || !terrain.posee(b.getX(), b.getY(), b.getZ())) {
             e.setCancelled(true);
+            return;
+        }
+        if (b.isLiquid()) {
+            terrain.retire(b.getX(), b.getY(), b.getZ()); // la source part ; un bloc posé qui avait de l'eau reste posé
         }
     }
 
@@ -1026,6 +1100,12 @@ final class PartieSkyWars extends Jeu {
     // ════════════════════════════════════════════════════════════
     //  Tableau, barre de boss, couleurs
     // ════════════════════════════════════════════════════════════
+
+    /** Un entraînement (seul sur la carte) ne compte aucune stat, pas même un abandon. */
+    @Override
+    public boolean compteLesStats() {
+        return !solo;
+    }
 
     @Override
     public @Nullable String compteVivants(int vivants) {
@@ -1123,6 +1203,7 @@ final class PartieSkyWars extends Jeu {
                     if (heureVue.remove(id)) {
                         pl.resetPlayerTime();
                     }
+                    retirerEquipes(pl); // un spectateur reparti au salon ne garde pas les couleurs des équipes
                 }
                 barreVue.remove(id);
             }

@@ -1159,9 +1159,11 @@ dans la cour et un en hauteur). Les coffres portent un nom (« Coffre de l'île 
 - **Les événements** : `remplissage-secondes: 210` (3:30) → « Les coffres se remplissent ! » (annoncé 30 s avant ;
   0 : jamais) ; `bordure-secondes: 360` (6:00) → la bordure rétrécit autour de l'île du centre en
   `bordure-duree-secondes: 150` ; dehors, elle retire un cœur par seconde (0 : jamais). Au bout de la durée, les
-  joueurs encore debout gagnent ensemble.
+  joueurs encore debout gagnent ensemble (et les derniers tombés au même moment aussi). Un entraînement n'a pas de
+  bordure.
 - **Les règles du terrain** : on ne casse que les blocs posés par les joueurs (et les plantes, sans butin) ; pas de TNT ; pas de feu qui se
-  propage ; la lave et l'eau des seaux se posent et se reprennent (la lave de la carte ne se prend pas) ; une perle
+  propage ; la lave et l'eau des seaux se posent et se reprennent (la lave de la carte ne se prend pas ;
+  pas d'eau dans un bloc de la carte, une dalle par exemple : il deviendrait cassable) ; une perle
   ou un fruit de chorus ne fait jamais sortir de l'arène. Pas de réapparition : vide, bordure ou mort → spectateur ;
   le dernier à avoir frappé (10 s) a l'élimination. À la mort (hors vide), les objets tombent sur place.
 - **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
@@ -1170,7 +1172,7 @@ dans la cour et un en hauteur). Les coffres portent un nom (« Coffre de l'île 
   que d'îles, c'est l'Archipel.
 - **Rien ne reste** : l'arène (îles, blocs posés, lave, eau) est supprimée à la fin ; les objets du Sky Wars ne
   passent jamais en survie (le coffre de survie remet tout au retour, même après un `kill -9`).
-- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour un entraînement) : `mj.skywars.parties`,
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour un entraînement, pas même un abandon) : `mj.skywars.parties`,
   `victoires`, `eliminations` (joueurs éliminés), `elimine`, `morts`, `abandons` et `coffres` (coffres ouverts).
 
 **Essayer seul** : au salon, `/qg rejoindre skywars`, puis `leqg minijeux lancer skywars` : un **entraînement**

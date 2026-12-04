@@ -471,4 +471,56 @@ class LogiqueSkyWarsTest {
             assertFalse(Socle.plante(id), id);
         }
     }
+
+    // ════════════════════════════════════════════════════════════
+    //  Contre-vérification sceptique
+    // ════════════════════════════════════════════════════════════
+
+    /** Les deux derniers tombent ensemble (deux /kill au même moment) : ils gagnent ensemble, plus « Personne ». */
+    @Test
+    void lesDerniersTombesEnsembleGagnentEnsemble() {
+        Map<String, Integer> groupe = Map.of("a", 0, "b", 1, "c", 2);
+        // c éliminé d'abord (rang 1), a et b ensemble ensuite (rang 2)
+        assertEquals(Set.of(0, 1), Groupes.derniersTombes(groupe, Map.of("a", 2, "b", 2, "c", 1), Set.of()));
+        // un seul dernier
+        assertEquals(Set.of(1), Groupes.derniersTombes(groupe, Map.of("a", 1, "b", 2, "c", 1), Set.of()));
+        // le dernier debout est parti (abandon, rang le plus haut) : personne
+        assertEquals(Set.of(), Groupes.derniersTombes(groupe, Map.of("a", 1, "b", 3, "c", 2), Set.of("b")));
+        // personne d'éliminé
+        assertEquals(Set.of(), Groupes.derniersTombes(groupe, Map.of("a", 0, "b", 0, "c", 0), Set.of()));
+        // par deux : les deux équipes des derniers tombés, une seule fois chacune
+        Map<String, Integer> duo = Map.of("a1", 0, "a2", 0, "b1", 1, "b2", 1);
+        assertEquals(Set.of(0, 1), Groupes.derniersTombes(duo, Map.of("a1", 1, "a2", 3, "b1", 2, "b2", 3), Set.of()));
+    }
+
+    /** Un entraînement n'a pas de bordure (seul, tomber dehors ramenait sur son île… dehors, en boucle). */
+    @Test
+    void lEntrainementNaPasDeBordure() {
+        Calendrier c = ReglagesSkyWars.defaut().calendrier();
+        assertTrue(c.bordureMs() > 0);
+        Calendrier s = c.sansBordure();
+        assertEquals(0, s.bordureMs());
+        assertEquals(c.remplissageMs(), s.remplissageMs());
+        assertEquals(c.dureeMs(), s.dureeMs());
+        assertFalse(s.bordureEnMouvement(c.bordureMs() + 1000));
+        for (Calendrier.Etape e : s.etapes()) {
+            assertTrue(e.sorte() != Calendrier.Sorte.BORDURE, e.toString());
+        }
+    }
+
+    /** La phrase de la mort vient du coup mortel (une chute, la lave), même si Minecraft ne l'a pas retenu. */
+    @Test
+    void laPhraseDeLaMortSuitLaCause() {
+        var dc = org.bukkit.event.entity.EntityDamageEvent.DamageCause.class;
+        assertEquals("s'est écrasé", PartieSkyWars.pourquoi(false, false, false, Enum.valueOf(dc, "FALL")));
+        assertEquals("a fini dans la lave", PartieSkyWars.pourquoi(false, false, false, Enum.valueOf(dc, "LAVA")));
+        assertEquals("a brûlé", PartieSkyWars.pourquoi(false, false, false, Enum.valueOf(dc, "FIRE_TICK")));
+        assertEquals("est mort", PartieSkyWars.pourquoi(false, false, false, null));
+        assertEquals("est mort", PartieSkyWars.pourquoi(false, false, false, Enum.valueOf(dc, "KILL")));
+        assertEquals("a été abattu", PartieSkyWars.pourquoi(false, false, true, Enum.valueOf(dc, "PROJECTILE")));
+        assertEquals("a été tué", PartieSkyWars.pourquoi(false, false, true, Enum.valueOf(dc, "ENTITY_ATTACK")));
+        assertEquals("a été poussé dans le vide", PartieSkyWars.pourquoi(false, true, true, null));
+        assertEquals("est tombé dans le vide", PartieSkyWars.pourquoi(false, true, false, Enum.valueOf(dc, "FALL")));
+        assertEquals("a été rattrapé par la bordure", PartieSkyWars.pourquoi(true, false, true, null));
+    }
 }

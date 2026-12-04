@@ -504,8 +504,17 @@ public final class Partie implements Presence.Inscrite {
 
     /** Ajoute {@code n} au compteur {@code mj.<jeu>.<quoi>} d'un participant de cette partie. */
     private void compter(UUID id, String quoi, long n) {
-        if (participants.containsKey(id) && !"essai".equals(type.id())) {
+        if (participants.containsKey(id) && !"essai".equals(type.id()) && jeuCompte()) {
             fr.leqg.core.stats.Compteurs.ajouter(id, "mj." + type.id() + "." + quoi, n);
+        }
+    }
+
+    /** Le jeu compte-t-il les stats de cette partie (jamais pour un entraînement) ? Une erreur du jeu : non. */
+    private boolean jeuCompte() {
+        try {
+            return jeu.compteLesStats();
+        } catch (Throwable t) {
+            return false;
         }
     }
 

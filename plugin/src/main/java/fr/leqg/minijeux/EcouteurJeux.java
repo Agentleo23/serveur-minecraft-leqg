@@ -210,6 +210,22 @@ final class EcouteurJeux implements Listener {
         blocs.removeIf(b -> !keep.contains(b));
     }
 
+    /**
+     * Le menu des spectateurs (touches 1 à 9) téléporte vers n'importe quel joueur, même dans un autre monde : un
+     * spectateur d'une arène irait ainsi dans une autre partie ou au salon en mode spectateur. Jamais hors de son arène.
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSpectate(org.bukkit.event.player.PlayerTeleportEvent event) {
+        if (event.getCause() != org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.SPECTATE) {
+            return;
+        }
+        World from = event.getFrom().getWorld();
+        World to = event.getTo().getWorld();
+        if (from != null && Espaces.isMiniJeux(from) && (to == null || !to.getUID().equals(from.getUID()))) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onFood(FoodLevelChangeEvent event) {
         if (!(event.getEntity() instanceof Player p) || !Espaces.isMiniJeux(p)) {

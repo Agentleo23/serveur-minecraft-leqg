@@ -2807,3 +2807,43 @@ tableau, barre de boss), l'île vue de dos, quatre vues d'ensemble (dessus, sud,
 de la bordure : dehors, l'écran est rouge et rayé) et cinq vues joueur (son île, vers le centre, le milieu, le centre,
 le centre vu d'en haut) ; une partie sur l'Archipel avec trois bots (cage jaune, « Sois le dernier debout ! », coffre
 ouvert, chute annoncée, « Coffres remplis ! », bordure qui arrive, « LEQGTest gagne ! », revanche au salon).
+
+### Contre-vérification sceptique du Sky Wars (2.11.0)
+
+Relecture complète du jeu (`PartieSkyWars`, `EcouteurSkyWars`, `SkyWars`, réglages, cadre) et attaques sur un vrai
+serveur. Réparé (chaque réparation a son contrôle, et **le même banc rejoué avec le jar d'avant échoue sur chacun**) :
+
+| Trouvé | Réparation | Vérifié par |
+|---|---|---|
+| Deux morts au même moment (deux `kill`, deux chutes) : « Personne ne gagne cette fois. », aucune victoire | les derniers tombés ensemble (même passage de la boucle, `Rangs`) gagnent ensemble ; personne si le dernier debout est parti (`Groupes.derniersTombes`) | `lesDerniersTombesEnsembleGagnentEnsemble`, W7 « Égalité entre Sc2 et Sc3 ! », victoires comptées |
+| **Menu des spectateurs** (touches 1 à 9, tous les jeux) : un spectateur d'une arène se téléportait vers un joueur du salon (ou d'une autre partie) et y restait **en mode spectateur, en vol, sans la boussole** | téléportation `SPECTATE` qui change de monde depuis le monde des mini-jeux refusée (`EcouteurJeux.onSpectate`) | W7 (paquet `spectate` vers un bot du salon) |
+| Entraînement : la bordure rétrécissait quand même ; dehors, on « mourait », on revenait sur son île… dehors, en boucle | un entraînement n'a pas de bordure (`Calendrier.sansBordure`) | `lEntrainementNaPasDeBordure`, W7 (bordure ≥ 999, barre sans bordure) |
+| Entraînement : `/qg quitter` comptait un abandon (et une partie finie au temps comptait `parties`), alors que la doc dit « jamais pour un entraînement » | nouveau `Jeu.compteLesStats()` (le cadre ne compte rien quand il dit non) ; Sky Wars : pas en entraînement | W7 (après une écriture complète des compteurs, 65 s) |
+| Un seau d'eau vidé dans un bloc de la carte (dalle, barrière, feu de camp) le rendait « posé » : on pouvait ensuite le casser ; et reprendre l'eau d'un bloc posé l'oubliait | refusé (« Pas dans un bloc de la carte. ») ; reprendre l'eau n'oublie que la source | W7 (dalle refusée et intacte, eau posée puis reprise au seau) |
+| Une chute mortelle disait « est mort » : le coup mortel annulé par le cadre n'est pas gardé par Minecraft | la cause des derniers dégâts est retenue par l'écouteur avant le cadre (`PartieSkyWars.pourquoi`) : « s'est écrasé », « a fini dans la lave », « a brûlé », « a été abattu » (à l'arc) | `laPhraseDeLaMortSuitLaCause`, W7 « Sc1 s'est écrasé. » |
+| Les objets de la petite grille d'artisanat ne tombaient pas à la mort | ils tombent avec le reste | relecture |
+| Un spectateur venu regarder gardait les couleurs des équipes (par deux) au salon | retirées quand il quitte l'arène | relecture |
+
+Nouveaux scénarios du banc : **W7** (5 bots) `/survie` pendant le compte à rebours (la partie continue à trois),
+`leqg reload` en pleine partie, seau d'eau, chute mortelle, menu des spectateurs, deux `kill` dans la même commande,
+`/survie` pendant les résultats, puis un entraînement (pas de bordure, aucune stat même en abandonnant) ; **W8** deux
+parties de Sky Wars en même temps (Archipel et Glaces) : chacune finit de son côté, rien ne passe de l'une à l'autre.
+
+Relu sans défaut : règle d'or (`dansLArene` avant de toucher un joueur, `Presence`, `quitterLesParties` du cadre),
+perles et chorus (jamais hors de l'arène, retirées à l'élimination et à la fin), feu (rien ne s'allume), lave et eau
+(jamais sous `yPoseMin` ni au-delà du bord), TNT, coffres (remplis au départ et une fois, comptés une fois par
+remplissage), stats (une vraie partie seulement), réglages abîmés (bornes, avertissements), textes et accords.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 976 tests, 0 échec (3 nouveaux) |
+| Tests Python · `check-config.py` | 130 OK · 69 OK |
+| `skywars-banc.js tout` (W1 110, W2 23, W3 54, W4 28, W5 15, W6 107, W7 60, W8 48) | 445/445 |
+| W7 seul, banc final (attente de l'écriture des compteurs) | 60/60 ; avec le jar d'avant : 45/60 (toutes les réparations détectées) |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf `--prod`) | 55/55 |
+| Mise à jour 2.10.0 → 2.11.0 sur place (`maj-a-chaud.js`, jar 2.10.0 du pack publié `1620281`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.11.0) », `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 10 jeux », `Tout est en ordre ✔` |
+
+Note pour les bancs : un bot mineflayer ne prend pas de dégâts de chute fiables (le serveur les calcule d'après le
+client) : la chute mortelle est donnée par `damage <joueur> 100 minecraft:fall` ; un seau se vide par « utiliser
+l'objet » (`activateItem` en regardant le bloc), pas par `activateBlock`.

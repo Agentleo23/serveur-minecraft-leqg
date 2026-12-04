@@ -601,7 +601,7 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
 
 - **Rejoindre** : au salon, boussole → Sky Wars (ou `/qg rejoindre skywars`). Dès que vous êtes deux, la partie
   démarre après le compte à rebours. Seul, l'admin peut te lancer un **entraînement** (si tu tombes, tu reviens sur
-  ton île).
+  ton île ; pas de bordure, et rien n'est compté dans tes stats).
 - **Le départ** : chacun attend dans une **cage de verre** (plancher, toit et montants à sa couleur), sur son île,
   elle-même peinte à sa couleur (toits, bannières, tapis). À la fin du compte à rebours, la cage vole en éclats :
   c'est parti !
@@ -612,7 +612,8 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   du centre** a le meilleur (diamant, enchantements, une ou deux pommes d'or) : quatre coffres dans la cour et un
   cinquième en hauteur.
 - **Construire** : pose des blocs pour aller d'île en île. Tu ne peux casser **que les blocs posés par les joueurs**
-  (pas les îles ; l'herbe et les fleurs se fauchent). Pas de TNT. Les seaux d'eau et de lave des coffres se vident et se reprennent comme d'habitude.
+  (pas les îles ; l'herbe et les fleurs se fauchent). Pas de TNT. Les seaux d'eau et de lave des coffres se vident et se reprennent comme d'habitude
+  (mais pas dans un bloc de l'île, une dalle ou une barrière par exemple).
 - **Les événements** (le tableau à droite et la barre en haut disent ce qui arrive et dans combien de temps) :
   - à **3:30**, **« Les coffres se remplissent ! »** : tous les coffres de la carte ont un nouveau butin (prévenu
     30 secondes avant ; les coffres pétillent de vert quelques secondes) ;
@@ -622,8 +623,8 @@ yeux bandés, pendant que les cacheurs filent se cacher. Puis la **chasse** dure
   spectateur. Si quelqu'un t'a frappé juste avant ta chute, c'est lui qui a l'élimination (« … a été poussé dans le
   vide (par …) »). À ta mort, tes objets tombent sur place.
 - **Gagner** : le **dernier debout** gagne (barre dorée « Victoire de … ! » et feux d'artifice). Si plusieurs joueurs
-  tiennent jusqu'au bout des 10 minutes, ils gagnent
-  ensemble. Puis ton bilan (joueurs éliminés, coffres ouverts), retour au salon et une **revanche** proposée
+  tiennent jusqu'au bout des 10 minutes, ils gagnent ensemble ; si les derniers tombent au même moment, ils gagnent
+  ensemble aussi. Puis ton bilan (joueurs éliminés, coffres ouverts), retour au salon et une **revanche** proposée
   (**[Rejouer au Sky Wars]**).
 - **Par deux** (si l'admin le règle) : deux coéquipiers sur la même île, la même couleur, et on ne peut pas se taper
   entre coéquipiers ; la **dernière équipe debout** gagne.

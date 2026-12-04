@@ -73,6 +73,20 @@ public final class EcouteurSkyWars implements Listener {
         }
     }
 
+    /**
+     * Des dégâts reçus par un joueur d'une arène du Sky Wars : la cause est retenue avant que le cadre annule un coup
+     * mortel (« s'est écrasé », « a fini dans la lave »).
+     */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDegats(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (event.getEntity() instanceof org.bukkit.entity.Player p) {
+            PartieSkyWars j = jeu(p.getWorld());
+            if (j != null) {
+                j.degats(p, event.getCause());
+            }
+        }
+    }
+
     /** Rien ne s'allume (la lave à côté du bois, une flèche…) et rien ne brûle dans une arène du Sky Wars. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onAllume(BlockIgniteEvent event) {

@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (nuit) — **Contre-vérification sceptique du Sky Wars 2.11.0** (même branche `leqg40/skywars`, rien
+  de publié ni poussé). Réparé : deux morts au même moment → « Personne ne gagne » (maintenant les derniers tombés
+  ensemble gagnent ensemble, `Groupes.derniersTombes`) ; **menu des spectateurs (tous les jeux)** : un spectateur
+  pouvait se téléporter au salon ou dans une autre partie en mode spectateur, sans boussole → refusé
+  (`EcouteurJeux.onSpectate`) ; entraînement : plus de bordure, plus rien de compté (`Jeu.compteLesStats`) ; seau d'eau
+  dans un bloc de la carte refusé ; phrase de la mort selon la cause (« s'est écrasé », « a fini dans la lave »…) ;
+  grille d'artisanat lâchée à la mort ; couleurs d'équipe retirées au spectateur parti. Bancs : JUnit 976,
+  `skywars-banc.js tout` 445/445 (nouveaux W7 60, W8 48 ; W7 avec l'ancien jar 45/60), maj 2.10.0 → 2.11.0 41/41,
+  B1-B12 137/137, LG1 55/55 (détails dans `docs/dev/TESTING.md`, « Contre-vérification sceptique du Sky Wars »). **Reste** : publier.
 - **05/12/2026** (encore plus tard) — **Retouches du directeur artistique du Sky Wars 2.11.0** (même branche
   `leqg40/skywars`, rien de publié ni poussé). Jeu : menu de la boussole à 45 cases (21 jeux, il n'y avait plus de
   place : 3 jeux étaient cachés) ; bordure invisible (1 000) jusqu'à son rétrécissement ; plantes fauchées sans message
