@@ -211,7 +211,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
-- **05/12/2026** — **2.8.0 publiée** (pack `b5f24eac…`) : Meurtre au QG (Manoir, Train de nuit, Base secrète ; meurtrier,
+- **04/12/2026** (nuit, plus tard) — **2.8.0 publiée** (pack `b5f24eac…`) : Meurtre au QG (Manoir, Train de nuit, Base secrète ; meurtrier,
   détective, or → arc, pseudos cachés, morts muets), retouches du directeur artistique, sceptique (6 réparations dont `/g`
   d'un mort, aussi au Loup-Garou en rond). Bancs : JUnit 874, meurtre M1-M11, B1-B12 137/137, LG1 55/55, maj 2.7.0 → 2.8.0
   41/41. Note banc : un `⚠ GravesX désactivé` au démarrage = Maven Central en 429 (téléchargement de bstats), pas nous.
