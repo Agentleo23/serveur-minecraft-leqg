@@ -211,6 +211,20 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **04/12/2026** (soir) — **2.10.0 (plugin, branche locale `leqg39/cachecache`, /home/user/wt-cachecache, rien de
+  publié ni poussé)** : le **Cache-cache déguisé** aux mini-jeux (jeu `cachecache`, `fr.leqg.minijeux.jeux.cachecache`) :
+  4 à 15 joueurs (seul = visite de la carte), 1 chercheur (2 à partir de 9), menu des déguisements, 40 s pour se cacher
+  pendant que les chercheurs attendent aveuglés sous la carte, cacheurs invisibles sans pseudo ni objet en main, bloc
+  qui les suit, **immobiles 4 s → vrai bloc aligné** (faux bloc envoyé aux autres, son, barre d'action, niveau d'XP),
+  4 coups d'épée pour trouver, épée en bois pour se défendre, provocations (corne, +3 points) et bruit automatique,
+  trouvé → chercheur, chasse de 6 min, cacheurs gagnants si l'un tient ; récapitulatif (meilleur chercheur, plus longue
+  cachette, meilleur déguisement), bilans, revanche, stats `mj.cachecache.*` ; **trois cartes dessinées par le code** au
+  vote : le Village du QG, le Manoir hanté, l'Entrepôt du QG ; réglages `minijeux.yml` `jeux.cachecache` (remplacé tout
+  seul s'il n'a pas été modifié, empreinte 2.9.0). Docs : GUIDE-JOUEUR, ADMIN, guide § 14 « Passer de la 2.9.0 à la
+  2.10.0 », DISCORD (stats), TESTING. Bancs : JUnit 930, `cachecache-banc.js` C1-C4 198 + C5-C7 96/96 (dont 15 bots et
+  kill -9), B1-B12 137/137, mise à jour 2.9.0 → 2.10.0 41/41 (« Tout est en ordre ✔ »), vrai client (les trois cartes,
+  une chasse au Village). **Reste** : directeur artistique (Manoir sombre), sceptique, publier avec l'accord du
+  propriétaire ; puis Sky Wars.
 - **04/12/2026** (nuit, encore plus tard) — **2.9.0 publiée** (pack `f3a56ecf…`) : Block Party (Boîte de nuit, Fête foraine,
   Plage ; 15 motifs, airs aux blocs musicaux, 5 bonus, 25 manches), retouches du directeur artistique, sceptique (triche
   « flotter », chutes annoncées, barre de fin en survie, disques qui suivent le joueur). Bancs : JUnit 905, P1-P9 257/257,

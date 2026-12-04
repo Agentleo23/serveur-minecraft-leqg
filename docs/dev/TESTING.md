@@ -2615,3 +2615,75 @@ Nouveaux scénarios de `blockparty-banc.js` :
 | `minijeux-banc.js tout` (B1-B12, serveur neuf, `jeux.essai.visible: true`) | **137/137** |
 | `lg1-preparation.js` (LG1, serveur neuf) | **55/55** |
 | Mise à jour 2.8.0 → 2.9.0 comme au guide § 14 (`maj-a-chaud.js … sur-place`, jar 2.8.0 du pack publié `63c229e`, `YML=minijeux.yml`) | **41/41** : `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
+
+## Le Cache-cache déguisé (2.10.0)
+
+Jeu `cachecache` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.cachecache`) : logique pure (`Traque` : rôles tirés au
+sort, temps pour se cacher puis chasse, prises, trouvé → chercheur, départs, provocations volontaires et automatiques,
+verdicts et récompenses : meilleur chercheur, plus longue cachette, meilleur déguisement, points ; `Camouflage` : immobile
+N secondes sur une case libre → vrai bloc aligné, rayon d'un coup d'épée contre une boîte), `PartieCacheCache`
+(chercheurs enfermés et aveuglés dans une salle sous la carte, cacheurs invisibles et sans pseudo, bloc d'affichage qui
+les suit, faux bloc envoyé aux autres seulement quand ils sont figés, mains vides vues des autres, coups vus par le
+geste du bras, défense à l'épée en bois, corne pour provoquer, barre de boss, tableau, récapitulatif, bilans, stats,
+revanche), `MenuDeguisement`, `EcouteurCacheCache`, trois cartes dessinées par le code (`DessinVillage`,
+`DessinManoirHante`, `DessinEntrepot`, outils `Atelier`), choix et vote de la carte (`CarteCacheCache`), réglages
+`minijeux.yml` `jeux.cachecache` (`ReglagesCacheCache`).
+
+**Hors jeu** : `TraqueTest` (15 tests : tirage des chercheurs ; temps pour se cacher puis chasse ; un trouvé devient
+chercheur ; au temps les cacheurs gagnent ; un seul survivant ; les chercheurs partent (un cacheur est promu, ou le
+dernier gagne) ; les cacheurs partent ; trouvé sans devenir chercheur ; provocations (pas avant la chasse, attente,
+points) ; seul c'est une visite ; meilleur déguisement ; camouflage ; rayon ; lecture des cartes ; titres des
+déguisements), `CartesCacheCacheTest` (7 tests : chaque état est un vrai bloc, **sans propriétés sur un bloc qui n'en a
+pas** ; départs et sorties ; tout se rejoint sans sortir de la carte ni se coincer (parcours à pied : marches, échelles,
+chutes de 6 blocs au plus), la salle d'attente fermée ; **chaque déguisement a au moins 12 exemplaires et 8 cachettes**
+(cases libres sur un vrai sol, à côté d'un objet pareil) ; décor riche (≥ 70 sortes de blocs, > 40 000 blocs, ≥ 40
+lumières) ; caractère propre à chaque carte ; dessin rapide), `ImagesCartesTest` (plans en images avec
+`-Dcachecache.images=<dossier>`), `MondesEtReglagesTest` (`jeux.cachecache` livré = valeurs du code ; abîmé : bornes,
+carte inconnue), `ConfigUpdatesTest` (`minijeux.yml` 2.9.0 jamais modifié → remplacé ; empreinte 2.9.0 dans
+`PublishedConfigs`). Total JUnit : **930**.
+
+**Sur un vrai serveur** : `tools/dev/bot/cachecache-banc.js <port> <rcon> <dossier> <jar> tout` (serveur `--prod` avec
+`MiniJeuxTest.jar` dans `plugins/`, `LEQG_TEST_CACHE` défini pour le redémarrage de C4). Les bots frappent comme un
+joueur : le chercheur est posé à 1-3 blocs du cacheur, dans l'axe, sans obstacle, vise la case (ou le cacheur qui
+bouge) et fait le geste du bras. Le faux bloc est lu dans le monde **du bot chercheur** (`bot.blockAt`) : il y voit
+un bloc là où le serveur n'a que de l'air. Nouveau dans le plugin de test : `mjtest cachette <joueur>` pose le joueur
+sur la case libre la plus proche d'un objet pareil à son déguisement (captures).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| C1 (4 bots, « Le Village du QG », 15 s pour se cacher) | file, arène, aventure ; un chercheur, trois cacheurs ; carte annoncée ; le chercheur dans la salle sous la carte, aveuglé et ralenti, sans épée, en tenue rouge ; les cacheurs invisibles, épée en bois, corne, déguisement ; le menu des déguisements s'ouvre à l'arrivée et un clic change le déguisement (et le bloc en main) ; vu d'un autre bot : rien dans la main d'un cacheur ; immobiles : niveau 1 et « Tu es un vrai bloc » ; la chasse : le chercheur sort avec son épée, titre ; **le chercheur voit le faux bloc du déguisement choisi là où le serveur a de l'air** ; un coup : « Touché ! Encore 3 coups. » / « Tu es touché ! … », le cacheur n'est plus un bloc, le faux bloc disparaît ; trouvé au bout des coups, annoncé à tous (« 2 cacheurs restent cachés. ») ; le trouvé devient chercheur (visible, tenue, épée, plus de déguisement) et en trouve un autre, qui bougeait ; le dernier : « Les chercheurs gagnent ! Tout le monde a été trouvé. », meilleur chercheur, plus longue cachette, meilleur déguisement, journal des trois prises, bilans, titre de fin, tout le monde visible ; au salon : plus d'effet, plus de vol permis, niveau 0, la boussole ; revanche ; arène supprimée ; stats `mj.cachecache.*` (victoire du trouvé comptée avec les chercheurs) ; survie identique (relevé et copie NBT), ni invisible ni aveuglé, pas de vol, aucune tombe, aucune erreur |
+| C2 (2 bots, « L'Entrepôt du QG », chasse d'une minute, bruit toutes les 6 s) | corne refusée avant la chasse ; « Provocation ! +3 points », la suivante attend ; le cacheur figé bouge : « Tu bouges… », **son faux bloc disparaît chez le chercheur** ; barre violette « Les cacheurs font du bruit » à la moitié ; « Les cacheurs gagnent ! Duo1 n'a jamais été trouvé. » au temps ; bilans (« Jamais trouvé ! tu as tenu 1:00, 1 provocation · … points. », « Tu cherchais : 0 cacheur trouvé · 0 point. ») ; stats (survécu, victoire du cacheur, provocation) ; survie identique |
+| C3 (3 bots, « Le Manoir hanté ») | le chercheur se déconnecte en pleine chasse : un cacheur devient chercheur (titre, « Les chercheurs sont partis : … cherche maintenant. », épée, tenue) ; reconnexion en survie identique ; le nouveau chercheur rentre par `/survie` : « Les cacheurs gagnent ! Les chercheurs sont partis. », « … et … ont quitté la partie. » ; puis à deux (C3b) : le cacheur part : « Les chercheurs gagnent ! Les cacheurs sont partis. » ; survies identiques, arènes supprimées, coffres rendus |
+| C4 (3 bots) | `save-all` puis `kill -9` en pleine chasse, un cacheur figé : au redémarrage, l'arène est supprimée, chacun retrouve sa survie à la connexion (ni invisible, ni aveuglé, pas de vol), coffres rendus |
+| C5 | les trois cartes : arène, « Carte : … », aucun état de bloc inconnu ni ornement raté, chercheur dans la salle sous le cacheur, mur invisible tout autour ; un joueur du salon regarde (`/qg regarder`) ; arrêt par l'admin : retour au salon sans rien du jeu |
+| C6 (1 bot) | « Il manque encore 3 joueurs. » ; visite lancée par l'admin : « Visite de la carte », pas de corne ; clic droit sur le bloc en main : le menu, nouveau déguisement ; un vrai bloc ; « Visite terminée : … en vrai bloc. » ; salon sans rien du jeu ; pas de revanche ; aucune stat |
+| C7 (15 bots, Village) | deux chercheurs et treize cacheurs, départs distincts, la plupart se figent, la chasse commence ; arrêt par l'admin : tous au salon, plus personne d'invisible ; aucune erreur ; arène supprimée, coffres rendus |
+
+Pièges du banc : la réponse de `data get entity … active_effects` est abrégée (`...`) dès qu'elle est longue : le banc
+demande `execute if data entity … active_effects[{id:"minecraft:blindness"}]` ; en 26.x, l'armure n'est plus dans
+`Inventory` (cases 100-103) mais dans `equipment` (`equipment.chest.id`) ; les effets de survie s'écoulent pendant
+qu'un joueur est en survie entre deux parties : l'état « avant » est repris avant la deuxième (C3b).
+
+**Résultats sur la version finale (2.10.0)** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 930 tests, 0 échec |
+| `cachecache-banc.js` C1-C4 | C1 97, C2 35, C3 42, C4 24 : 198 réussis, aucun échec |
+| `cachecache-banc.js` C5 C6 C7 | 96/96 (C5 65, C6 20, C7 10) |
+| B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.9.0 → 2.10.0 sur place (`maj-a-chaud.js`, `minijeux.yml`) | 41/41, « Tout est en ordre ✔ » |
+
+Réparé grâce au banc : la revanche n'était pas proposée (elle est propre à chaque jeu : ajoutée dans `nettoyer()`) ;
+un cacheur trouvé gagnait comme cacheur (il gagne maintenant avec son camp final, les chercheurs) ; **le faux bloc
+d'un cacheur figé restait chez les autres quand il se remettait à marcher** ; le toit de la chapelle du Manoir posait
+`blackstone[type=bottom]` (dalle demandée pour un bloc plein sans dalle : `Atelier.dalleDe`, et le test des cartes
+refuse maintenant toute propriété sur un bloc qui n'en a pas).
+
+**Au vrai client** (écran virtuel, portablemc, pack de ressources refusé) : pour chaque carte, le compte à rebours, la
+visite (tableau, barre de boss, « Tu es un vrai bloc »), la vue de dos, le menu des déguisements, trois vues d'ensemble
+et huit à dix vues à hauteur de joueur ; une partie au Village avec le client en chercheur et trois bots cacheurs posés
+près d'un objet pareil à leur déguisement (`mjtest cachette`) : salle d'attente aveugle, « À toi de chercher ! »,
+lanterne, composteur et four cachés parmi les vrais, « Touché ! Encore 3 coups. », puis le cacheur trouvé devient
+chercheur (tenue rouge, « Cacheurs : 2 · Chercheurs : 2 »). Le Manoir est volontairement sombre (minuit) : à revoir
+par le directeur artistique ; quelques vues tombent dans un mur ou une haie (auberge, cave, labyrinthe, atelier).
