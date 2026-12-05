@@ -36,8 +36,9 @@ public final class Chantier {
         }
         for (PlanDrapeau.Base b : plan.bases()) {
             PlanDrapeau.Bloc s = b.socle();
-            if (Math.abs(x - s.x()) <= RAYON_SOCLE && Math.abs(z - s.z()) <= RAYON_SOCLE && y >= s.y() - 2
-                    && y <= s.y() + 4) {
+            // au-dessus aussi, jusqu'au ciel : un toit couperait le faisceau de la balise (on ne verrait plus si le
+            // drapeau est chez lui) et ferait éclater les fusées des captures sur la tête des joueurs
+            if (Math.abs(x - s.x()) <= RAYON_SOCLE && Math.abs(z - s.z()) <= RAYON_SOCLE && y >= s.y() - 2) {
                 return Pose.SOCLE;
             }
             if (b.depart().contient(x, y, z)) {

@@ -232,6 +232,19 @@ final class PartieDrapeau extends Jeu {
                 accueillir();
             }, 10L, 10L);
         }
+        // pendant les résultats, le jeu n'a plus de tick : celui qui part alors (en survie, au salon) n'emporte pas la
+        // barre de boss ni l'heure de la carte
+        if (partie.cadre().plugin().isEnabled()) {
+            Bukkit.getScheduler().runTaskTimer(partie.cadre().plugin(), tache -> {
+                if (partie.nettoyee()) {
+                    tache.cancel();
+                    return;
+                }
+                if (partie.etat() != Cycle.Etat.EN_COURS) {
+                    seulementDansLArene();
+                }
+            }, 5L, 5L);
+        }
     }
 
     /**
@@ -353,13 +366,15 @@ final class PartieDrapeau extends Jeu {
         annoncer("<gold>Capture du drapeau</gold> <gray>: carte <aqua>" + plan.carte().nom() + "</aqua>.");
         if (solo) {
             annoncer("<gray>Entraînement : vole le drapeau <blue>Bleu</blue> (touche-le) et ramène-le à ton socle"
-                    + " <red>rouge</red>. La partie dure " + reglages.dureeMin() + " minutes au plus :"
+                    + " <red>rouge</red>. La partie dure " + TextUtil.count(reglages.dureeMin(), "minute", "minutes")
+                    + " au plus :"
                     + " <white>/qg quitter</white> pour arrêter.");
         } else {
             annoncer("<gray>Vole le drapeau ennemi en le <white>touchant</white>, ramène-le à <white>ton socle</white> :"
                     + " un point, <white>seulement si ton propre drapeau est à sa place</white>. La première équipe à "
                     + TextUtil.count(reglages.captures(), "capture", "captures") + " gagne"
-                    + " (sinon, celle qui mène au bout de " + reglages.dureeMin() + " minutes).");
+                    + " (sinon, celle qui mène au bout de "
+                    + TextUtil.count(reglages.dureeMin(), "minute", "minutes") + ").");
             annoncer("<gray>Le porteur brille et va moins vite. Tué, il lâche le drapeau : <white>touche ton drapeau"
                     + " tombé</white> pour le renvoyer chez toi." + (reglages.classes()
                     ? " <yellow>Étoile</yellow> (clic droit) : changer de classe." : ""));
@@ -420,11 +435,15 @@ final class PartieDrapeau extends Jeu {
         p.removePotionEffect(PotionEffectType.SPEED);
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         if (c == Classe.ECLAIREUR) {
-            p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, true, false,
-                    true));
+            vitesse(p);
         }
         p.setGlowing(false);
         boussoles.remove(p.getUniqueId());
+    }
+
+    /** La vitesse de l'Éclaireur (sauf quand il porte un drapeau). */
+    private static void vitesse(Player p) {
+        p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, PotionEffect.INFINITE_DURATION, 0, true, false, true));
     }
 
     /** Le choix d'une classe dans le menu de l'étoile. */
@@ -660,6 +679,8 @@ final class PartieDrapeau extends Jeu {
         }
         p.getInventory().setHelmet(Objets.banniere(drapeau));
         p.setGlowing(true);
+        // l'Éclaireur aussi ralentit (sa vitesse annulait la lenteur : il était le porteur idéal)
+        p.removePotionEffect(PotionEffectType.SPEED);
         p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, PotionEffect.INFINITE_DURATION, 0, true, false,
                 true));
         protection.remove(p.getUniqueId());
@@ -676,6 +697,9 @@ final class PartieDrapeau extends Jeu {
             p.getInventory().setHelmet(Objets.casque(classe(p), e));
         }
         p.removePotionEffect(PotionEffectType.SLOWNESS);
+        if (e != null && classe(p) == Classe.ECLAIREUR) {
+            vitesse(p);
+        }
         p.setGlowing(false);
     }
 
@@ -996,6 +1020,11 @@ final class PartieDrapeau extends Jeu {
                 p.setPlayerTime(plan.heure(), false);
             }
         }
+        seulementDansLArene();
+    }
+
+    /** Ce que le jeu montre (barre, heure, couleurs) ne suit jamais un joueur sorti de l'arène. */
+    private void seulementDansLArene() {
         for (UUID id : new ArrayList<>(barreVue.keySet())) {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null || !partie.dansLArene(pl)) {
@@ -1262,6 +1291,10 @@ final class PartieDrapeau extends Jeu {
     @Override
     public Classement.@Nullable Resultat fin() {
         Arbitre a = arbitre;
+        if (solo && tempsFini) {
+            // l'entraînement s'arrête au temps annoncé (le cadre, lui, compte aussi la mort subite)
+            return Classement.Resultat.sansGagnant("Entraînement terminé");
+        }
         if (solo || debut < 0 || a == null) {
             return null;
         }
@@ -1336,8 +1369,8 @@ final class PartieDrapeau extends Jeu {
         }
         barreDeFin("<gold>Victoire de l'équipe " + g.nomEnCouleur() + " <gold>! " + scoreTexte(), BossBar.Color.YELLOW);
         feuxDArtifice(g);
-        return new String[]{"<" + g.balise() + ">L'équipe " + g.nom() + " gagne !", score + " <gray>"
-                + plan.carte().lieu()};
+        return new String[]{"<" + g.balise() + ">L'équipe " + g.nom() + " gagne !", forfait
+                ? "<gray>Les autres sont partis" : score + " <gray>" + plan.carte().lieu()};
     }
 
     /** Les meilleurs joueurs de la partie, dans le chat. */
@@ -1531,12 +1564,15 @@ final class PartieDrapeau extends Jeu {
             partie.cadre().msg().actionBar(attaquant, "<gray>Il vient de réapparaître : protégé encore un instant.");
             return;
         }
-        if (plan.base(ev).depart().contient(victime.getX(), victime.getY(), victime.getZ())) {
+        // le porteur d'un drapeau n'est protégé nulle part : ni dans sa zone de départ, ni dans celle de l'adversaire
+        // (sinon il s'y cache avec le drapeau, et plus personne ne marque)
+        boolean porteur = a.porte(victime.getUniqueId()) != null;
+        if (!porteur && plan.base(ev).depart().contient(victime.getX(), victime.getY(), victime.getZ())) {
             e.setCancelled(true);
             partie.cadre().msg().actionBar(attaquant, "<gray>Il est dans sa zone de départ : protégé.");
             return;
         }
-        if (plan.base(ea).depart().contient(attaquant.getX(), attaquant.getY(), attaquant.getZ())) {
+        if (!porteur && plan.base(ea).depart().contient(attaquant.getX(), attaquant.getY(), attaquant.getZ())) {
             e.setCancelled(true);
             partie.cadre().msg().actionBar(attaquant, "<gray>Sors de ta zone de départ pour attaquer.");
             return;
@@ -1589,7 +1625,7 @@ final class PartieDrapeau extends Jeu {
         if (a == null || solo) {
             return null;
         }
-        return "<green>●</green> <white>" + a.membres(Equipe.ROUGE).size() + " contre " + a.membres(Equipe.BLEUE).size();
+        return "<green>●</green> <white>" + presents(Equipe.ROUGE) + " contre " + presents(Equipe.BLEUE);
     }
 
     @Override
@@ -1598,7 +1634,22 @@ final class PartieDrapeau extends Jeu {
         if (a == null || solo) {
             return null;
         }
-        return a.membres(Equipe.ROUGE).size() + " contre " + a.membres(Equipe.BLEUE).size();
+        return presents(Equipe.ROUGE) + " contre " + presents(Equipe.BLEUE);
+    }
+
+    /**
+     * Les joueurs encore là d'une équipe. Le cadre annonce « X abandonne. 2 contre 1. » avant de prévenir le jeu : celui
+     * qui part est encore dans son équipe à ce moment, il ne doit pas être compté.
+     */
+    private int presents(Equipe e) {
+        int n = 0;
+        for (UUID id : arbitre.membres(e)) {
+            Participant part = partie.participant(id);
+            if (part != null && part.statut() != Participant.Statut.PARTI) {
+                n++;
+            }
+        }
+        return n;
     }
 
     @Override
@@ -1668,8 +1719,8 @@ final class PartieDrapeau extends Jeu {
     public @Nullable String bilan(Player viewer) {
         UUID id = viewer.getUniqueId();
         Arbitre a = arbitre;
-        if (partie.participant(id) == null || a == null) {
-            return null;
+        if (partie.participant(id) == null || a == null || debut < 0) {
+            return null; // (une partie annulée pendant le compte à rebours n'a pas eu lieu : pas de bilan)
         }
         Arbitre.Fiche f = a.fiche(id);
         if (solo) {

@@ -1230,7 +1230,8 @@ gagne (« les autres sont partis »).
   égalité, mort subite pendant `mort-subite-minutes: 3` au plus (la prochaine capture gagne ; 0 : égalité tout de
   suite).
 - **Les morts** : réapparition dans sa base au bout de `reapparition-secondes: 5` (`reapparition-porteur-secondes: 8`
-  pour un porteur), protégé `protection-secondes: 3`. Pas de coup entre coéquipiers ni dans les zones de départ.
+  pour un porteur), protégé `protection-secondes: 3`. Pas de coup entre coéquipiers ni dans les zones de départ (sauf
+  contre un porteur : il n'y est jamais protégé).
 - **Les classes** (`classes: true`) : Guerrier, Archer, Éclaireur, Constructeur, au choix (l'étoile ; le menu s'ouvre
   tout seul pendant le compte à rebours, et la classe de chacun est gardée d'une partie à l'autre jusqu'au prochain
   redémarrage) ; `false` : tout le monde a l'équipement du Guerrier. Armes et armures sont incassables.
@@ -1243,7 +1244,7 @@ gagne (« les autres sont partis »).
   `victoires`, `abandons`, `captures`, `retours` (son drapeau renvoyé chez soi), `vols`, `eliminations` et `morts`.
 
 **Essayer seul** : au salon, `/qg rejoindre drapeau`, puis `leqg minijeux lancer drapeau` : un **entraînement**
-(`/qg quitter` pour arrêter).
+(il s'arrête au bout de `duree-minutes`, sans mort subite ; `/qg quitter` pour arrêter avant).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

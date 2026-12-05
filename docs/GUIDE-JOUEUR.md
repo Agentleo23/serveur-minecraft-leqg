@@ -707,8 +707,8 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
 - **Les drapeaux** : chaque base a son drapeau, une bannière posée sur un **socle** (une petite estrade où l'on monte
   à pied, un pilier de verre de sa couleur et une balise : le rayon se voit de loin ; il devient **blanc** quand le
   drapeau n'est pas chez lui). Pour voler le drapeau ennemi, **touche-le** (monte sur l'estrade). Tu le portes alors **sur la
-  tête** : tu **brilles** (tout le monde te voit à travers les murs), tu vas **un peu moins vite** et tu te soignes
-  mal ; une barre en haut te rappelle ce que tu dois faire. Ramène-le à **ton socle** : **un point**, mais **seulement si ton propre drapeau est à sa place** (« Ton drapeau
+  tête** : tu **brilles** (tout le monde te voit à travers les murs), tu vas **un peu moins vite** (l'Éclaireur aussi : il
+  perd sa vitesse tant qu'il porte le drapeau) et tu te soignes mal ; une barre en haut te rappelle ce que tu dois faire. Ramène-le à **ton socle** : **un point**, mais **seulement si ton propre drapeau est à sa place** (« Ton drapeau
   n'est pas à sa place : récupère-le d'abord ! »).
 - **Le porteur tué lâche le drapeau** au sol (il tourne, brille, fait une colonne d'étincelles et dit « retour à sa
   base dans 18 s »). Un **défenseur** qui le touche le
@@ -719,7 +719,7 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
   sol ! Touche-le avant 18 s », « Léa a le drapeau ennemi : escorte-le ! »).
 - **Mourir** : tu regardes la partie pendant **5 secondes** (8 si tu portais le drapeau), puis tu réapparais dans ta
   base avec ton équipement, protégé 3 secondes. Pas de coup entre coéquipiers ; personne ne se bat dans les zones de
-  départ.
+  départ, **sauf contre le porteur d'un drapeau** : il n'est protégé nulle part (pas question d'aller s'y cacher avec).
 - **Les classes** (l'**étoile**, clic droit ; le menu s'ouvre tout seul pendant le compte à rebours, et ta classe
   est gardée pour la partie suivante) : **Guerrier** (épée en fer, casque et jambières en fer, plastron de cuir à la
   couleur de l'équipe, renforcé : il défend et escorte),
@@ -727,7 +727,8 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
   il court voler le drapeau), **Constructeur** (48 blocs de laine, hache, cisailles : il bouche les passages et bâtit
   des murs). Dans ta base, ta nouvelle classe compte tout de suite ; ailleurs, à ta prochaine réapparition.
 - **Les blocs** : tu ne peux **casser que les blocs posés par les joueurs** (la carte ne se casse pas). On ne pose
-  rien **autour d'un drapeau** (on ne l'enferme pas) ni dans les zones de départ.
+  rien **autour d'un drapeau** (on ne l'enferme pas, et rien au-dessus non plus : son rayon doit se voir) ni dans les
+  zones de départ.
 - **Gagner** : 3 captures, ou l'équipe qui mène à la fin du temps. À égalité, **mort subite** (3 minutes au plus) :
   la prochaine capture gagne ; toujours rien ? égalité. À la fin, « **Les meilleurs de la partie** » (meilleur
   porteur, défenseur, combattant), ton bilan (« Tu as ramené 2 drapeaux, renvoyé 1 fois ton drapeau chez toi et

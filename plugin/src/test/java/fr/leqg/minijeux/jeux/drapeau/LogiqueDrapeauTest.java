@@ -300,6 +300,29 @@ class LogiqueDrapeauTest {
     //  Le chantier
     // ════════════════════════════════════════════════════════════
 
+    /**
+     * Sceptique : on ne pose rien au-dessus d'un socle, jusqu'au plus haut qu'on puisse poser (avant : seulement jusqu'à
+     * 4 blocs ; un toit au-dessus coupait le faisceau de la balise et faisait éclater les fusées des captures sur les
+     * joueurs).
+     */
+    @Test
+    void rienAuDessusDUnSocleJusquAuCiel() {
+        for (CarteDrapeau carte : CarteDrapeau.values()) {
+            PlanDrapeau d = carte.dessiner(5);
+            Chantier c = new Chantier(d);
+            for (Equipe e : Arbitre.EQUIPES) {
+                PlanDrapeau.Bloc s = d.base(e).socle();
+                for (int y = s.y() + 1; y <= d.yPoseMax(); y++) {
+                    for (int dx = -Chantier.RAYON_SOCLE; dx <= Chantier.RAYON_SOCLE; dx++) {
+                        assertEquals(Chantier.Pose.SOCLE, c.peutPoser(s.x() + dx, y, s.z() + dx / 2),
+                                carte + " " + e + " : rien au-dessus du socle à y " + y);
+                    }
+                }
+                assertEquals(Chantier.Pose.TROP_HAUT, c.peutPoser(s.x(), d.yPoseMax() + 1, s.z()));
+            }
+        }
+    }
+
     @Test
     void onNePosePasNImporteOu() {
         PlanDrapeau d = CarteDrapeau.FORTS.dessiner(3);

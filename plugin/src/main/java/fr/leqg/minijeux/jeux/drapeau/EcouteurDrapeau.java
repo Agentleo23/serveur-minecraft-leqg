@@ -10,6 +10,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -19,9 +20,9 @@ import java.util.function.Function;
 
 /**
  * Ce que la Capture du drapeau écoute en plus du cadre (thread principal) : l'étoile des classes pendant le compte à
- * rebours (pendant la partie, c'est le jeu qui s'en occupe), les soins du porteur (il se soigne peu),
- * le feu (rien ne brûle, rien ne s'allume) et les perles de l'Ender (personne n'en a : on les refuse quand même). La
- * survie, le salon et les autres jeux ne passent jamais par ici.
+ * rebours (pendant la partie, c'est le jeu qui s'en occupe), les soins du porteur (il se soigne peu), le feu (rien ne
+ * brûle, rien ne s'allume), les feux d'artifice (sans dégâts) et les perles de l'Ender (personne n'en a : on les refuse
+ * quand même). La survie, le salon et les autres jeux ne passent jamais par ici.
  */
 public final class EcouteurDrapeau implements Listener {
 
@@ -59,6 +60,17 @@ public final class EcouteurDrapeau implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBrule(BlockBurnEvent event) {
         if (jeu(event.getBlock().getWorld()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    /**
+     * Les feux d'artifice des captures (et de la fin) sont un décor : ils ne blessent personne (une fusée qui éclatait sur
+     * les joueurs autour du socle leur enlevait jusqu'à quatre cœurs, et pouvait même tuer le porteur suivant).
+     */
+    @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
+    public void onFusee(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof org.bukkit.entity.Firework && jeu(event.getEntity().getWorld()) != null) {
             event.setCancelled(true);
         }
     }

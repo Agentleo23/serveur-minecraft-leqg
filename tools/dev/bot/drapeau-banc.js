@@ -15,6 +15,12 @@
 //   D8 seize bots sur les trois cartes : deux équipes de huit, chacun dans sa base, arrêt par l'admin
 //   D9 à pied (sans téléportation ni saut) jusqu'au socle ennemi puis au sien, sur les trois cartes ; menu des classes
 //      au compte à rebours, classe gardée d'une partie à l'autre, barre du porteur, boussole, faisceau blanc
+//   D10 (sceptique) porteur frappé dans les zones de départ (la sienne et l'adverse), les autres y restent protégés ;
+//      l'Éclaireur porteur ralentit ; une fusée ne blesse pas ; « X abandonne. 2 contre 1. » ; /survie pendant les
+//      résultats sans barre de boss du jeu
+//   D11 (sceptique) entraînement arrêté au temps annoncé (« 1 minute ») ; forfait dans le titre ; duel annulé pendant
+//      le compte à rebours, sans bilan
+//   D12 (sceptique) deux duels en même temps et un `leqg reload` en pleine partie
 // Usage : node drapeau-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <D1 D2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de D6).
@@ -783,6 +789,216 @@ S.D9 = async () => {
   const [ok, err] = sansErreur(l0);
   check(ok, 'D9 aucune erreur', err);
   await quit(a);
+};
+
+/** Le milieu de la zone de départ d'une équipe sur les Deux Forts (zone rouge : x -75 à -67, z -9 à 8, pieds à 66). */
+const ZONE_FORTS = { Rouge: [-70.5, 66, -0.5], Bleue: [69.5, 66, -0.5] };
+
+// D10 (sceptique) : le porteur n'est plus intouchable dans une zone de départ (la sienne, ni celle de l'adversaire :
+// avant, il s'y cachait avec le drapeau sans fin) ; les autres y restent protégés ; l'Éclaireur porteur perd sa vitesse
+// (il ralentit comme les autres) et la retrouve après la capture ; une fusée ne blesse personne ; « X abandonne. 2
+// contre 1. » (le compte sans celui qui part) ; /survie pendant les résultats : plus de barre de boss du jeu en survie.
+S.D10 = async () => {
+  const l0 = logText().length;
+  const names = ['Sc1', 'Sc2', 'Sc3', 'Sc4'];
+  const { bots, avant } = await preparer(names, ['Sc1']);
+  const B = Object.fromEntries(bots.map((b) => [b.username, b]));
+  for (const x of bots) await depart(x);
+  const r0 = reperes(bots);
+  const w = await lancer(bots, 'forts', 13);
+  check(await attendreDepart(bots, r0), 'D10 départ');
+  const E = equipes(bots[0], r0.Sc1);
+  if (E.Rouge.length !== 2 || E.Bleue.length !== 2) { check(false, 'D10 deux équipes de deux', JSON.stringify(E)); return; }
+  const [R1, R2] = E.Rouge; const [B1, B2] = E.Bleue;
+  const temoin = B[R1];
+  await sleep(3500);
+  // l'Éclaireur porteur : plus de vitesse tant qu'il porte le drapeau
+  const C = B[R2];
+  C.setQuickBarSlot(7);
+  await sleep(400);
+  const nf = C.fenetres.length;
+  C.activateItem();
+  if (await waitFor(() => C.fenetres.length > nf, 3000, 100)) {
+    try { await C.clickWindow(14, 0, 0); } catch (e) { /* vérifié ci-dessous */ }
+  }
+  check(await waitFor(() => aEffet(R2, 'speed'), 3000, 200), `D10 ${R2} Éclaireur dans sa base : vitesse`, effets(R2));
+  let t = temoin.inbox.length;
+  tp(w, R2, aCote('forts', 'Bleue'));
+  check(await waitFor(() => tete(R2) === 'blue_banner', 3000, 100), `D10 ${R2} (Éclaireur) porte le drapeau Bleu`);
+  await sleep(400);
+  check(!aEffet(R2, 'speed') && aEffet(R2, 'slowness'), `D10 l'Éclaireur porteur ralentit comme les autres (plus de vitesse)`, effets(R2));
+  tp(w, R2, aCote('forts', 'Rouge'));
+  check(await saidSoon(temoin, /Rouge 1 – 0 Bleue/, t, 3000), 'D10 capture de l\'Éclaireur', temoin.inbox.slice(t).join(' | '));
+  check(await waitFor(() => aEffet(R2, 'speed') && !aEffet(R2, 'slowness'), 3000, 200), 'D10 après la capture : l\'Éclaireur retrouve sa vitesse', effets(R2));
+  // le porteur dans SA zone de départ : on peut le frapper
+  tp(w, R1, aCote('forts', 'Bleue'));
+  check(await waitFor(() => tete(R1) === 'blue_banner', 3000, 100), `D10 ${R1} porte le drapeau Bleu`);
+  const [zx, zy, zz] = ZONE_FORTS.Rouge;
+  tp(w, R1, [zx, zy, zz]); tp(w, B1, [zx + 1.5, zy, zz]);
+  await sleep(800);
+  let v0 = vie(R1);
+  rcon(`damage ${R1} 4 minecraft:player_attack by ${B1}`);
+  await sleep(500);
+  check(vie(R1) < v0, `D10 le porteur n'est pas protégé dans sa zone de départ (vie ${v0} → ${vie(R1)})`);
+  // le porteur dans la zone de départ ADVERSE : les défenseurs, chez eux, peuvent le frapper
+  const [bx2, by2, bz2] = ZONE_FORTS.Bleue;
+  tp(w, R1, [bx2, by2, bz2]); tp(w, B2, [bx2 - 1.5, by2, bz2]);
+  await sleep(800);
+  v0 = vie(R1);
+  rcon(`damage ${R1} 4 minecraft:player_attack by ${B2}`);
+  await sleep(500);
+  check(vie(R1) < v0, `D10 le porteur caché dans la zone adverse : les défenseurs le frappent (vie ${v0} → ${vie(R1)})`);
+  // un joueur qui ne porte rien reste protégé dans sa zone de départ
+  tp(w, R2, [zx, zy, zz + 2]); tp(w, B1, [zx + 1.5, zy, zz + 2]);
+  await sleep(800);
+  v0 = vie(R2);
+  rcon(`damage ${R2} 4 minecraft:player_attack by ${B1}`);
+  await sleep(500);
+  check(vie(R2) === v0, `D10 sans drapeau, toujours protégé dans sa zone de départ (vie ${v0} → ${vie(R2)})`);
+  // capture 2 – 0
+  t = temoin.inbox.length;
+  tp(w, R1, aCote('forts', 'Rouge'));
+  check(await saidSoon(temoin, /Rouge 2 – 0 Bleue/, t, 3000), 'D10 deuxième capture', temoin.inbox.slice(t).join(' | '));
+  // une fusée qui éclate sur un joueur ne le blesse pas
+  tp(w, R2, loin('forts', 'Rouge'));
+  await sleep(800);
+  v0 = vie(R2);
+  const p2 = pos(R2);
+  rcon(`execute in ${w} run summon minecraft:firework_rocket ${p2.x} ${p2.y + 1} ${p2.z} {LifeTime:0,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{flight_duration:1,explosions:[{shape:"large_ball",colors:[I;16711680]},{shape:"star",colors:[I;255]},{shape:"burst",colors:[I;65280]}]}}}}`);
+  await sleep(1200);
+  check(vie(R2) === v0, `D10 une fusée ne blesse personne (vie ${v0} → ${vie(R2)})`);
+  // un Bleu abandonne : « 2 contre 1 » (sans lui)
+  t = temoin.inbox.length;
+  B[B2].chat('/qg quitter');
+  check(await saidSoon(temoin, new RegExp(`${B2} abandonne\\. 2 contre 1\\.`), t, 4000), `D10 « ${B2} abandonne. 2 contre 1. » (le compte sans lui)`, temoin.inbox.slice(t).join(' | '));
+  // troisième capture : victoire ; B1 rentre en survie pendant les résultats
+  t = temoin.inbox.length;
+  tp(w, R2, aCote('forts', 'Bleue'));
+  await waitFor(() => tete(R2) === 'blue_banner', 3000, 100);
+  tp(w, R2, aCote('forts', 'Rouge'));
+  check(await saidSoon(temoin, /L'équipe Rouge gagne !/, t, 4000), 'D10 troisième capture : victoire', temoin.inbox.slice(t).join(' | '));
+  await sleep(300);
+  check(dim(B1) !== 'leqg:minijeux' && /leqg:partie_drapeau/.test(dim(B1) || ''), `D10 ${B1} encore dans l'arène pendant les résultats`, dim(B1));
+  await retour(B[B1]);
+  await sleep(700);
+  check(dim(B1) === 'minecraft:overworld', `D10 ${B1} en survie pendant les résultats`, dim(B1));
+  check(/barres=0/.test(infos(B1)), `D10 /survie pendant les résultats : plus de barre de boss du jeu en survie`, infos(B1));
+  comparerSurvie(B1, avant[B1], 'D10', 2400, 1500);
+  await waitFor(() => [R1, R2].every((n) => dim(n) === 'leqg:minijeux'), 25000, 500);
+  for (const n of [R1, R2]) propreAuSalon(n, 'D10');
+  for (const n of [R1, R2, B2]) await retour(B[n]);
+  for (const n of [R1, R2, B2]) comparerSurvie(n, avant[n], 'D10', 2400, 1500);
+  await waitFor(() => arenaDirs().length === 0, 15000, 500);
+  check(arenaDirs().length === 0, 'D10 arène supprimée');
+  check(pending().length === 0, 'D10 coffres de survie rendus');
+  const [ok, err] = sansErreur(l0);
+  check(ok, 'D10 aucune erreur', err);
+  for (const x of bots) await quit(x);
+};
+
+// D11 (sceptique) : un entraînement dure le temps annoncé (avant : temps + mort subite), « 1 minute » au singulier ;
+// un duel gagné par forfait le dit dans le titre (« Les autres sont partis ») ; un duel dont l'un part pendant le compte
+// à rebours est annulé, sans bilan « Pas de capture… » (la partie n'a pas eu lieu).
+S.D11 = async () => {
+  const remettre = await regler({ 'duree-minutes': 1, 'mort-subite-minutes': 3 });
+  const l0 = logText().length;
+  try {
+    const { bots, avant } = await preparer(['Ent1', 'Ff1', 'Ff2']);
+    const [a, f1, f2] = bots;
+    for (const x of bots) await depart(x); // tous au salon tout de suite (la survie ne compte plus le temps)
+    let r0 = reperes([a]);
+    const w = await lancer([a], 'ville', 4);
+    check(await attendreDepart([a], r0), 'D11 entraînement lancé');
+    check(said(a, /La partie dure 1 minute au plus/, r0.Ent1), 'D11 « La partie dure 1 minute au plus »', a.inbox.slice(r0.Ent1).join(' | '));
+    const t0 = Date.now();
+    check(await saidSoon(a, /Capture du drapeau : Entraînement terminé/, r0.Ent1, 80000), `D11 l'entraînement s'arrête au bout du temps annoncé (${((Date.now() - t0) / 1000).toFixed(0)} s)`, a.inbox.slice(r0.Ent1).join(' | '));
+    void w;
+    await waitFor(() => dim('Ent1') === 'leqg:minijeux', 25000, 500);
+    propreAuSalon('Ent1', 'D11');
+    // le duel gagné par forfait
+    r0 = reperes([f1, f2]);
+    await lancer([f1, f2], 'canyon', 8);
+    check(await attendreDepart([f1, f2], r0), 'D11 duel lancé');
+    await sleep(2000);
+    const tt = f1.titres.length; const t1 = f1.inbox.length;
+    await retour(f2);
+    check(await saidSoon(f1, /gagne : les autres sont partis !/, t1, 6000), 'D11 forfait annoncé', f1.inbox.slice(t1).join(' | '));
+    await sleep(500);
+    check(f1.titres.slice(tt).some((x) => /Les autres sont partis/.test(x)), 'D11 forfait : le titre le dit (« Les autres sont partis »)', f1.titres.slice(tt).join(' | '));
+    await waitFor(() => dim('Ff1') === 'leqg:minijeux', 25000, 500);
+    propreAuSalon('Ff1', 'D11');
+    // l'un part pendant le compte à rebours : partie annulée, sans bilan
+    await depart(f2);
+    r0 = reperes([f1, f2]);
+    for (const b of [f1, f2]) b.chat('/qg rejoindre drapeau');
+    await sleep(1200);
+    rcon('leqg minijeux lancer drapeau 6 forts');
+    await waitFor(() => ['Ff1', 'Ff2'].every((n) => /^leqg:partie_drapeau_/.test(dim(n) || '')), 40000, 400);
+    await sleep(1500);
+    await retour(f2);
+    check(await saidSoon(f1, /Capture du drapeau : partie annulée/, r0.Ff1, 40000), 'D11 parti pendant le compte à rebours : partie annulée', f1.inbox.slice(r0.Ff1).join(' | '));
+    await sleep(1000);
+    check(!said(f1, /Pas de capture, de retour ni d'élimination|Tu as (ramené|renvoyé|éliminé)/, r0.Ff1), 'D11 partie annulée : pas de bilan (elle n\'a pas eu lieu)', f1.inbox.slice(r0.Ff1).join(' | '));
+    check(await waitFor(() => dim('Ff1') === 'leqg:minijeux', 25000, 300), 'D11 retour au salon');
+    await sleep(1000);
+    propreAuSalon('Ff1', 'D11');
+    for (const x of [a, f1, f2]) await retour(x);
+    for (const n of ['Ent1', 'Ff1', 'Ff2']) comparerSurvie(n, avant[n], 'D11', 2400, 1500);
+    await waitFor(() => arenaDirs().length === 0, 15000, 500);
+    check(arenaDirs().length === 0, 'D11 arènes supprimées');
+    const [ok, err] = sansErreur(l0);
+    check(ok, 'D11 aucune erreur', err);
+    for (const x of bots) await quit(x);
+  } finally { await remettre(); }
+};
+
+// D12 (sceptique) : deux duels en même temps (les Forts et la Ville), un `leqg reload` en pleine partie : chaque partie
+// garde ses drapeaux et ses annonces, les deux finissent (l'équipe qui mène gagne au temps), survie identique.
+S.D12 = async () => {
+  const remettre = await regler({ 'duree-minutes': 1 });
+  const l0 = logText().length;
+  try {
+    const names = ['Dx1', 'Dx2', 'Dy1', 'Dy2'];
+    const { bots, avant } = await preparer(names);
+    const B = Object.fromEntries(bots.map((b) => [b.username, b]));
+    for (const x of bots) await depart(x);
+    const rA = reperes([B.Dx1, B.Dx2]);
+    const wA = await lancer([B.Dx1, B.Dx2], 'forts', 21);
+    const rB = reperes([B.Dy1, B.Dy2]);
+    const wB = await lancer([B.Dy1, B.Dy2], 'ville', 22);
+    check(wA && wB && wA !== wB, 'D12 deux arènes en même temps', `${wA} ${wB}`);
+    check(await attendreDepart([B.Dx1, B.Dx2], rA) && await attendreDepart([B.Dy1, B.Dy2], rB), 'D12 les deux duels démarrent');
+    const EA = equipes(B.Dx1, rA.Dx1); const EB = equipes(B.Dy1, rB.Dy1);
+    await sleep(3500);
+    const tA = B.Dx1.inbox.length; const tB = B.Dy1.inbox.length;
+    tp(wA, EA.Rouge[0], aCote('forts', 'Bleue'));
+    await waitFor(() => tete(EA.Rouge[0]) === 'blue_banner', 3000, 100);
+    tp(wA, EA.Rouge[0], aCote('forts', 'Rouge'));
+    check(await saidSoon(B.Dx1, /Rouge 1 – 0 Bleue/, tA, 3000), 'D12 capture dans le premier duel');
+    await sleep(800);
+    check(!said(B.Dy1, /Capture !|vole le drapeau/, tB) && !said(B.Dy2, /Capture !|vole le drapeau/, tB), 'D12 rien de la première partie chez les joueurs de la seconde');
+    const [bx, by, bz] = socle('ville', 'Bleue');
+    check(est(wB, bx, by, bz, 'minecraft:blue_banner'), 'D12 le drapeau bleu de la seconde partie est toujours chez lui');
+    rcon('leqg reload');
+    await sleep(2000);
+    const tB2 = B.Dy1.inbox.length;
+    tp(wB, EB.Bleue[0], aCote('ville', 'Rouge'));
+    await waitFor(() => tete(EB.Bleue[0]) === 'red_banner', 3000, 100);
+    tp(wB, EB.Bleue[0], aCote('ville', 'Bleue'));
+    check(await saidSoon(B.Dy1, /Rouge 0 – 1 Bleue/, tB2, 3000), 'D12 après le reload : capture dans le second duel', B.Dy1.inbox.slice(tB2).join(' | '));
+    check(await saidSoon(B.Dx1, /L'équipe Rouge gagne !/, tA, 75000), 'D12 premier duel : les Rouges gagnent au temps', B.Dx1.inbox.slice(tA).join(' | '));
+    check(await saidSoon(B.Dy1, /L'équipe Bleue gagne !/, tB, 20000), 'D12 second duel : les Bleus gagnent au temps', B.Dy1.inbox.slice(tB).join(' | '));
+    await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
+    for (const n of names) propreAuSalon(n, 'D12');
+    for (const x of bots) await retour(x);
+    for (const n of names) comparerSurvie(n, avant[n], 'D12', 3000, 2000);
+    await waitFor(() => arenaDirs().length === 0, 15000, 500);
+    check(arenaDirs().length === 0, 'D12 arènes supprimées');
+    check(pending().length === 0, 'D12 coffres de survie rendus');
+    const [ok, err] = sansErreur(l0);
+    check(ok, 'D12 aucune erreur', err);
+    for (const x of bots) await quit(x);
+  } finally { await remettre(); }
 };
 
 (async () => {
