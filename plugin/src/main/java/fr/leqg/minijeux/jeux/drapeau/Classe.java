@@ -8,8 +8,8 @@ import java.util.Locale;
 
 /**
  * Les classes de la Capture du drapeau (logique pure) : chacune a son équipement, donné au départ et à chaque
- * réapparition ({@link Objets#equiper}). On en change au menu (la boussole… non : l'étoile de la barre d'objets) ; le
- * changement compte à la prochaine réapparition, ou tout de suite si on est dans sa zone de départ.
+ * réapparition ({@link Objets#equiper}). On en change au menu (l'étoile de la barre d'objets) ; le changement compte à la
+ * prochaine réapparition, ou tout de suite si on est dans sa zone de départ.
  */
 public enum Classe {
 
