@@ -848,7 +848,7 @@ jeux:
     # 2 = un duel) et joueurs au plus (de 2 à 16 : deux équipes de 8).
     joueurs-min: 2
     joueurs-max: 16
-    # Durée du temps de jeu (de 3 à 30 minutes) : à la fin, l'équipe qui a
+    # Durée du temps de jeu (de 1 à 30 minutes) : à la fin, l'équipe qui a
     # le plus de captures gagne.
     duree-minutes: 12
     # Captures pour gagner tout de suite (de 1 à 10).

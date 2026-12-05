@@ -103,7 +103,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
             porteur = reapparition;
         }
         return new ReglagesDrapeau(r.bool("jeux.drapeau.visible", d.visible()), min, max,
-                r.integer("jeux.drapeau.duree-minutes", d.dureeMin(), 3, 30),
+                r.integer("jeux.drapeau.duree-minutes", d.dureeMin(), 1, 30),
                 r.integer("jeux.drapeau.captures", d.captures(), 1, 10),
                 r.integer("jeux.drapeau.mort-subite-minutes", d.mortSubiteMin(), 0, 10),
                 reapparition, porteur,
