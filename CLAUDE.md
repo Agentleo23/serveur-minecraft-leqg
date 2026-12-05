@@ -211,6 +211,21 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (nuit, encore plus tard) — **2.13.0 (plugin, branche locale `leqg42/drapeau`, /home/user/wt-drapeau, rien
+  de publié ni poussé)** : la **Capture du drapeau** aux mini-jeux (jeu `drapeau`, `fr.leqg.minijeux.jeux.drapeau`) :
+  Rouges contre Bleus, 2 à 16 joueurs (mieux à partir de 4 ; seul = entraînement), équipes égales et rééquilibrées
+  quand quelqu'un part ; drapeau (bannière) sur un socle à balise, volé en le touchant ; porteur : bannière sur la tête,
+  brille, lenteur, se soigne mal, dans la barre de boss et la boussole des défenseurs ; capture seulement si son drapeau
+  est à sa place ; drapeau tombé : un défenseur le renvoie, un coéquipier le reprend, sinon retour tout seul (25 s) ;
+  réapparition 5 s (8 s pour un porteur) avec la classe (Guerrier, Archer, Éclaireur, Constructeur) et 3 s de
+  protection ; seuls les blocs posés se cassent ; 3 captures ou le meneur à 12 min, mort subite à égalité ; meilleurs
+  joueurs, bilans, revanche, stats `mj.drapeau.*` ; **trois cartes symétriques dessinées par le code** au vote : les
+  Deux Forts, la Ville du QG, le Canyon ; réglages `jeux.drapeau` (remplacé tout seul s'il n'a pas été modifié,
+  empreinte 2.12.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.12.0 à la 2.13.0 », DISCORD
+  (stats), TESTING. Bancs : JUnit 1034, `drapeau-banc.js tout` 386/388 puis D1 108/108 (compteurs attendus plus
+  longtemps), B1-B12 137/137, mise à jour 2.12.0 → 2.13.0 41/41 (« Tout est en ordre ✔ »), vrai client (les trois
+  cartes, porteur vu de face). **Reste** : directeur artistique, sceptique, publier avec l'accord du propriétaire ;
+  puis Défense du QG.
 - **05/12/2026** (encore plus tard) — **2.12.0 publiée** (pack `beed1f5b…`) : Dessine et devine (Atelier, Cinéma, Salle de
   classe ; tableau 32×18, pinceau à distance, 16 couleurs, pot, 372 mots dans minijeux.yml, mot jamais montré, indices,
   podium), retouches du directeur artistique, sceptique (fuites du mot bouchées : lettres déguisées, micro pendant le

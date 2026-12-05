@@ -1470,7 +1470,8 @@ final class PartieDrapeau extends Jeu {
         Equipe moi = a.equipe(viewer.getUniqueId());
         for (Equipe e : Arbitre.EQUIPES) {
             if (solo && e == Equipe.BLEUE) {
-                out.add("<blue><bold>B</bold> Bleue</blue> " + etatCourt(e, now) + " <gray>(à voler)");
+                out.add("<blue><bold>B</bold> Bleue</blue> " + etatCourt(e, now)
+                        + (a.drapeau(e).lieu() == Arbitre.Lieu.BASE ? " <gray>(à voler)" : ""));
                 continue;
             }
             out.add("<" + e.balise() + "><bold>" + e.lettre() + "</bold> " + e.nom() + "</" + e.balise() + "> <white>"

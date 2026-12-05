@@ -597,6 +597,33 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.12.0 à la 2.13.0 (la Capture du drapeau aux mini-jeux)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.13.0) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.13.0 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.drapeau`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (2 à 16 joueurs, 3 captures, 12 minutes, classes, carte au vote). Pour
+     faire disparaître l'avertissement : copie la partie `drapeau:` de `plugins/LEQG/modeles/minijeux.yml` dans le
+     tien (sous `jeux:`, juste avant `essai:`, avec les mêmes espaces au début des lignes), enregistre, puis
+     `leqg reload`.
+
+C'est tout. Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, la **Capture du drapeau** :
+Rouges contre Bleus, chaque équipe a son drapeau sur un socle au milieu de sa base ; on vole celui de l'ennemi en le
+touchant et on le ramène chez soi (un point, seulement si son propre drapeau est à sa place). Le porteur brille et va
+moins vite ; tué, il lâche le drapeau (un défenseur le renvoie chez lui, un coéquipier le reprend, sinon il revient
+tout seul). Quatre classes au choix (Guerrier, Archer, Éclaireur, Constructeur), réapparition au bout de 5 secondes,
+première équipe à 3 captures (ou celle qui mène au bout de 12 minutes ; à égalité, mort subite). Trois cartes au
+vote : **les Deux Forts**, **la Ville du QG** et **le Canyon**. De 2 à 16 joueurs (mieux à partir de 4 ; seul : un
+entraînement). Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi : `ADMIN.md` § 9.
+
 ### Passer de la 2.11.0 à la 2.12.0 (le Dessine et devine aux mini-jeux)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
