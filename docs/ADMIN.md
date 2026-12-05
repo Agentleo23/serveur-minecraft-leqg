@@ -1224,14 +1224,16 @@ gagne (« les autres sont partis »).
   propre drapeau est à sa place. Le porteur a la bannière sur la tête, brille, va un peu moins vite et se soigne
   quatre fois moins vite. Tué, il lâche le drapeau : un défenseur le renvoie chez lui en le touchant, un attaquant le
   reprend, sinon il revient tout seul (`retour-drapeau-secondes: 25`). Tombé dans le vide ou la lave, il rentre tout
-  de suite.
+  de suite. Le socle est une petite estrade où l'on monte à pied ; son rayon devient blanc quand le drapeau n'y est
+  pas, et un drapeau tombé brille et fait une colonne d'étincelles avec son compte à rebours.
 - **Le temps** : `captures: 3` pour gagner tout de suite, sinon l'équipe qui mène au bout de `duree-minutes: 12` ; à
   égalité, mort subite pendant `mort-subite-minutes: 3` au plus (la prochaine capture gagne ; 0 : égalité tout de
   suite).
 - **Les morts** : réapparition dans sa base au bout de `reapparition-secondes: 5` (`reapparition-porteur-secondes: 8`
   pour un porteur), protégé `protection-secondes: 3`. Pas de coup entre coéquipiers ni dans les zones de départ.
-- **Les classes** (`classes: true`) : Guerrier, Archer, Éclaireur, Constructeur, au choix (l'étoile) ; `false` : tout
-  le monde a l'équipement du Guerrier. Armes et armures sont incassables.
+- **Les classes** (`classes: true`) : Guerrier, Archer, Éclaireur, Constructeur, au choix (l'étoile ; le menu s'ouvre
+  tout seul pendant le compte à rebours, et la classe de chacun est gardée d'une partie à l'autre jusqu'au prochain
+  redémarrage) ; `false` : tout le monde a l'équipement du Guerrier. Armes et armures sont incassables.
 - **Les blocs** : seuls ceux posés par les joueurs se cassent ; on ne pose rien autour d'un drapeau ni dans les zones
   de départ. Pas de feu, pas de perle de l'Ender, pas de faim.
 - **Trois cartes** dessinées par le plugin, symétriques (la base bleue est la rouge tournée d'un demi-tour), au

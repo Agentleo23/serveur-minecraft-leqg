@@ -21,7 +21,7 @@ public enum CarteDrapeau {
     VILLE("ville", "La Ville du QG", "dans la Ville du QG", "Avenue, ruelles, toits reliés et métro : la ville"
             + " des LEQG au coucher du soleil.", Material.BRICKS),
     CANYON("canyon", "Le Canyon", "dans le Canyon", "Mesas rouges, ponts de corde au-dessus du ravin"
-            + " et rivière tout au fond.",
+            + " et rivière tout au fond. Gare aux chutes : seule l'eau les amortit !",
             Material.RED_SANDSTONE);
 
     private final String id;

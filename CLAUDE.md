@@ -211,6 +211,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (matin) — **Retouches du directeur artistique de la Capture du drapeau** (même branche
+  `leqg42/drapeau`, rien de publié ni poussé) : socle en estrade où l'on monte à pied, rayon blanc quand le drapeau est
+  parti, drapeau tombé qui brille avec compte à rebours, Guerrier en cuir teint et fer garni, barre du porteur, classe
+  gardée et menu ouvert au compte à rebours, métro de la Ville refait (néons, salle, station, rame, panneaux),
+  lampadaires seuls, falaises des Forts, bord du Canyon fermé. Banc D9 (marche à pied), JUnit 1037, vrai client vu
+  (détails dans `docs/dev/TESTING.md`). **Reste** : sceptique, puis publier avec l'accord du propriétaire.
 - **05/12/2026** (nuit, encore plus tard) — **2.13.0 (plugin, branche locale `leqg42/drapeau`, /home/user/wt-drapeau, rien
   de publié ni poussé)** : la **Capture du drapeau** aux mini-jeux (jeu `drapeau`, `fr.leqg.minijeux.jeux.drapeau`) :
   Rouges contre Bleus, 2 à 16 joueurs (mieux à partir de 4 ; seul = entraînement), équipes égales et rééquilibrées

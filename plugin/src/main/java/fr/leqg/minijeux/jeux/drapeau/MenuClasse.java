@@ -51,6 +51,16 @@ final class MenuClasse implements MenuDeJeu {
         }
     }
 
+    /** L'icône d'une classe ; celle du Constructeur est la laine de son équipe (ses blocs). */
+    private Material icone(Classe c, Player p) {
+        if (c == Classe.CONSTRUCTEUR) {
+            Arbitre a = jeu.arbitre();
+            fr.leqg.minijeux.jeux.bedwars.Equipe e = a == null ? null : a.equipe(p.getUniqueId());
+            return e == null ? Material.WHITE_WOOL : e.laine();
+        }
+        return c.icone();
+    }
+
     void dessiner(Player p) {
         inventory.clear();
         ItemStack vide = Objets.bouton(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
@@ -68,7 +78,7 @@ final class MenuClasse implements MenuDeJeu {
             }
             lore.add("");
             lore.add(c == a ? "<green>C'est ta classe." : "<yellow>Clic : choisir cette classe");
-            ItemStack it = Objets.bouton(c.icone(), c.couleur() + "<bold>" + c.nom(), lore);
+            ItemStack it = Objets.bouton(icone(c, p), c.couleur() + "<bold>" + c.nom(), lore);
             if (c == a) {
                 it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
             }

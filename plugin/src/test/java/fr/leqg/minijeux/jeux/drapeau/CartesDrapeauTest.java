@@ -117,7 +117,7 @@ class CartesDrapeauTest {
                 assertEquals("minecraft:beacon", m.id(k.x(), k.y(), k.z()), d.carte().nom());
                 assertEquals(s.x(), k.x());
                 assertEquals(s.z(), k.z());
-                assertEquals(s.y() - 2, k.y());
+                assertEquals(s.y() - 3, k.y());
                 // la pyramide de fer
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
@@ -125,16 +125,19 @@ class CartesDrapeauTest {
                     }
                 }
                 assertTrue(m.id(s.x(), s.y() - 1, s.z()).endsWith("_stained_glass"), d.carte().nom());
+                assertTrue(m.id(s.x(), s.y() - 2, s.z()).endsWith("_stained_glass"), d.carte().nom());
                 for (int y = s.y() + 1; y <= 319; y++) {
                     assertTrue(m.vide(s.x(), y, s.z()), d.carte().nom() + " : faisceau coupé en " + y + " par "
                             + m.id(s.x(), y, s.z()));
                 }
-                // de la place autour du drapeau
+                // de la place autour du drapeau (sur l'estrade, on se tient un bloc sous la bannière)
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx != 0 || dz != 0) {
-                            assertTrue(m.vide(s.x() + dx, s.y(), s.z() + dz) && m.vide(s.x() + dx, s.y() + 1, s.z() + dz),
-                                    d.carte().nom() + " : pas de place à côté du drapeau");
+                            for (int y = s.y() - 1; y <= s.y() + 1; y++) {
+                                assertTrue(m.vide(s.x() + dx, y, s.z() + dz), d.carte().nom()
+                                        + " : pas de place à côté du drapeau");
+                            }
                         }
                     }
                 }
@@ -214,8 +217,8 @@ class CartesDrapeauTest {
             Marche marche = new Marche(d);
             PlanDrapeau.Bloc r = d.bases().get(0).socle();
             PlanDrapeau.Bloc b = d.bases().get(1).socle();
-            BitSet vus = marche.depuis(r.x() + 1, r.y(), r.z());
-            assertTrue(marche.atteint(vus, b.x() - 1, b.y(), b.z()) || marche.atteint(vus, b.x() + 1, b.y(), b.z()),
+            BitSet vus = marche.depuis(r.x() + 1, r.y() - 1, r.z());
+            assertTrue(marche.atteint(vus, b.x() - 1, b.y() - 1, b.z()) || marche.atteint(vus, b.x() + 1, b.y() - 1, b.z()),
                     d.carte().nom() + " : on ne va pas d'un drapeau à l'autre");
             for (PlanDrapeau.Bloc c : d.chemins()) {
                 assertTrue(marche.atteint(vus, c.x(), c.y(), c.z()), d.carte().nom() + " : chemin " + c + " injoignable ("
@@ -228,9 +231,113 @@ class CartesDrapeauTest {
                 PlanArene.Point p = base.apparitions().get(0);
                 BitSet v = marche.depuis((int) Math.floor(p.x()), (int) Math.floor(p.y()), (int) Math.floor(p.z()));
                 PlanDrapeau.Bloc s = base.socle();
-                assertTrue(marche.atteint(v, s.x() + 1, s.y(), s.z()) || marche.atteint(v, s.x() - 1, s.y(), s.z()),
+                assertTrue(marche.atteint(v, s.x() + 1, s.y() - 1, s.z()) || marche.atteint(v, s.x() - 1, s.y() - 1, s.z()),
                         d.carte().nom() + " : on ne sort pas de la salle de réapparition " + base.equipe());
             }
+        }
+    }
+
+    /**
+     * La hauteur où l'on a les pieds sur cette colonne, en comptant les demi-blocs (dalles du bas, escaliers comptés
+     * pleins), en cherchant le sol sous {@code depuis}.
+     */
+    static double pieds(Maquette m, int x, int depuis, int z) {
+        for (int y = depuis; y > depuis - 8; y--) {
+            String id = m.id(x, y, z);
+            if (id == null || CartesDrapeauTest.Marche.passe(id)) {
+                continue;
+            }
+            String e = m.etat(x, y, z);
+            boolean dalleDuBas = id.endsWith("_slab") && e != null && e.contains("type=bottom");
+            return y + (dalleDuBas ? 0.5 : 1.0);
+        }
+        return Double.NaN;
+    }
+
+    /**
+     * On monte sur l'estrade du drapeau en marchant, sans sauter (des marches d'un demi-bloc au plus), depuis le sol
+     * tout autour, par les quatre côtés ; et une fois sur l'estrade, on est assez près pour toucher le drapeau.
+     */
+    @Test
+    void onMonteSurLEstradeDuDrapeauEnMarchant() {
+        for (PlanDrapeau d : TOUTES) {
+            Maquette m = d.maquette();
+            for (PlanDrapeau.Base b : d.bases()) {
+                PlanDrapeau.Bloc s = b.socle();
+                double estrade = s.y() - 1;
+                for (int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    double avant = Double.NaN;
+                    for (int k = 5; k >= 1; k--) {
+                        int x = s.x() + v[0] * k;
+                        int z = s.z() + v[1] * k;
+                        double h = pieds(m, x, s.y() + 1, z);
+                        String ou = d.carte().nom() + " " + b.equipe() + " côté " + v[0] + "," + v[1] + " à " + k;
+                        assertFalse(Double.isNaN(h), ou + " : pas de sol");
+                        int ib = (int) Math.ceil(h - 1e-9);
+                        assertTrue(Marche.passe(m.id(x, ib, z)) && Marche.passe(m.id(x, ib + 1, z)), ou + " : obstacle ("
+                                + m.id(x, ib, z) + " / " + m.id(x, ib + 1, z) + ")");
+                        if (!Double.isNaN(avant)) {
+                            assertTrue(h - avant <= 0.5 + 1e-9, ou + " : marche de " + (h - avant) + " bloc");
+                            assertTrue(avant - h <= 0.5 + 1e-9, ou + " : trou de " + (avant - h) + " bloc");
+                        }
+                        avant = h;
+                    }
+                    assertEquals(estrade, avant, 1e-9, d.carte().nom() + " : on finit sur l'estrade");
+                    // le bord de l'estrade (à 2 blocs du centre, un joueur s'y tient à 2,2 au plus) touche le drapeau
+                    assertTrue(2.2 < PartieDrapeau.RAYON_SOCLE && PartieDrapeau.RAYON_SOCLE < 2.5);
+                }
+            }
+        }
+    }
+
+    /** Les lampadaires de la Ville (trois barrières, une lanterne) ne se relient à rien : pas d'« arête de poisson ». */
+    @Test
+    void lesLampadairesNeSeRelientARien() {
+        for (PlanDrapeau d : TOUTES) {
+            if (d.carte() != CarteDrapeau.VILLE) {
+                continue;
+            }
+            Maquette m = d.maquette();
+            int[] vus = {0};
+            m.pourChaque((x, y, z, e) -> {
+                if (!Maquette.id(e).equals("minecraft:lantern") || e.contains("hanging=true")) {
+                    return;
+                }
+                for (int k = 1; k <= 3; k++) {
+                    if (!"minecraft:dark_oak_fence".equals(m.id(x, y - k, z))) {
+                        return;
+                    }
+                }
+                if ("minecraft:dark_oak_fence".equals(m.id(x, y - 4, z)) || m.vide(x, y - 4, z)) {
+                    return; // un mât plus haut (fanions), pas un lampadaire
+                }
+                vus[0]++;
+                for (int k = 1; k <= 3; k++) {
+                    String poteau = m.etat(x, y - k, z);
+                    assertFalse(poteau.contains("=true"), d.carte().nom() + " : lampadaire relié en " + x + " "
+                            + (y - k) + " " + z + " : " + poteau);
+                }
+            });
+            assertTrue(vus[0] >= 20, d.carte().nom() + " : " + vus[0] + " lampadaires seulement");
+        }
+    }
+
+    /** Le métro de la Ville : on descend de la place, on traverse le couloir et la station, on remonte en face. */
+    @Test
+    void leMetroDeLaVilleSeTraverse() {
+        for (PlanDrapeau d : TOUTES) {
+            if (d.carte() != CarteDrapeau.VILLE) {
+                continue;
+            }
+            Marche marche = new Marche(d);
+            // en haut des marches (sur la place, côté rouge)
+            BitSet vus = marche.depuis(-53, DessinVille.SOL + 1, -12);
+            assertTrue(marche.atteint(vus, -43, DessinVille.METRO, -10 + 0), "palier du bas");
+            assertTrue(marche.atteint(vus, -26, DessinVille.METRO, -8), "salle du milieu");
+            assertTrue(marche.atteint(vus, -4, DessinVille.METRO, -8), "station");
+            assertTrue(marche.atteint(vus, 52, DessinVille.SOL + 1, 11), "en haut des marches d'en face");
+            // un vrai panneau de chaque côté
+            assertEquals(6, d.enseignes().size());
         }
     }
 

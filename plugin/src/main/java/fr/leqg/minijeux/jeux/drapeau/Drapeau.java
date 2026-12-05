@@ -30,6 +30,8 @@ public final class Drapeau implements TypeDeJeu, AvecCartes {
     public static final String ID = "drapeau";
 
     private final ReglagesDrapeau reglages;
+    /** La dernière classe choisie par chaque joueur (en mémoire : on la retrouve à la partie suivante). */
+    private final Map<UUID, Classe> classes = new java.util.concurrent.ConcurrentHashMap<>();
 
     public Drapeau(ReglagesDrapeau reglages) {
         this.reglages = reglages;
@@ -171,6 +173,6 @@ public final class Drapeau implements TypeDeJeu, AvecCartes {
 
     @Override
     public Jeu nouveau(Partie partie) {
-        return new PartieDrapeau(partie, reglages, carte(partie.plan()));
+        return new PartieDrapeau(partie, reglages, carte(partie.plan()), classes);
     }
 }

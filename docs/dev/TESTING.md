@@ -3048,3 +3048,44 @@ rouge, côté bleu, de côté), le socle bleu de près (étiquette « Drapeau Bl
 porteur à la première personne (« Ramène le drapeau à ton socle ! ») et de face (bannière sur la tête, contour
 lumineux). Réparé après les captures : le tableau d'un entraînement écrivait « volé (à voler) ».
 
+### Retouches du directeur artistique (Capture du drapeau 2.13.0)
+
+Appliquées : socle en **estrade** où l'on monte à pied (anneau de dalles au niveau du sol, estrade d'une marche, pilier
+de verre, bannière à hauteur des yeux, `RAYON_SOCLE` 2,4) sur les trois cartes ; rayon de la balise **blanc** quand le
+drapeau n'est pas chez lui (verres changés) ; étiquette du socle décalée à côté du rayon (« volé par X ! ») et cachée
+quand le drapeau tombé est à moins de 8 blocs ; drapeau tombé qui **brille** à la couleur de son équipe, colonne
+d'étincelles, « Drapeau X tombé / retour à sa base dans N s » ; Guerrier en plastron de cuir teint (Protection II), casque
+et jambières en fer garnis (ornement des sentinelles, redstone ou lapis) ; barre de boss du **porteur** (« Tu as le drapeau
+X ! Ramène-le à ton socle », ou « … tiens bon » si son drapeau n'est pas chez lui) ; barre d'action vidée à la capture, à
+la mort et à la fin ; titre du compte à rebours tenu jusqu'au chiffre suivant (même nombre que le tableau) ; points de
+départ en éventail ; classe **gardée** d'une partie à l'autre ; menu des classes ouvert **pendant le compte à rebours** ;
+icône du Constructeur en laine de l'équipe ; boussole nommée (« Boussole du drapeau », puis « Boussole : le drapeau X »
+selon ce qu'elle montre). Cartes : lampadaires de la Ville posés seuls (plus de barrière reliée à un mur) ; métro de la
+Ville refait (escalier à 8 blocs du socle, palier, couloir aux néons tous les 4 blocs et frise, salle de correspondance,
+station blanche, rails en contrebas, rame, panneaux « M Métro / Station de l'Horloge », bancs) ; fanions de la place plus
+hauts ; sorties des départs plus loin ; Canyon : départ bleu en béton, bord fermé tout autour, rivière élargie (5 blocs
+sous les ponts) et chutes annoncées dans le menu ; Forts : falaises en strates (andésite, tuf, pierre, ardoise des
+abîmes, mousse en haut) et chicane dans la cour. Le porteur brillait déjà (R12 : rien à faire).
+
+**Hors jeu** : `CartesDrapeauTest` + `onMonteSurLEstradeDuDrapeauEnMarchant` (4 directions, marches de 0,5 au plus, sur
+les trois cartes), `lesLampadairesNeSeRelientARien`, `leMetroDeLaVilleSeTraverse` (de la rue à la station, puis à la base
+bleue, 6 panneaux).
+
+**Banc** : nouveau **D9** (Pied1 seul, entraînement sur les trois cartes) : menu des classes ouvert pendant le compte à
+rebours, choix de l'Éclaireur gardé aux cartes suivantes, boussole nommée, **à pied sans sauter** jusqu'au socle bleu
+(vol, sur l'estrade, rayon blanc, barre du porteur), puis à pied jusqu'à son socle (capture, rayon rendu, barre du porteur
+enlevée), salon propre, survie identique.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1037 tests, 0 échec |
+| `drapeau-banc.js tout` (machine chargée : vrai client en même temps) | 437/442 : `réglages` (valeur déjà posée par un passage interrompu), D5 1 compteur de survie du Warden avancé de 602 ticks (marge 600, joueur resté en survie), D9 × 3 (le banc lisait la boussole par une ligne tronquée) ; rejoués seuls : D1 110/110, D5 42/42, D9 52/52 |
+| B1-B12 (`jeux.essai.visible: true`) | 137/137 |
+
+**Au vrai client** (avant : captures du directeur artistique ; après : nouvelles captures) : compte à rebours avec le menu
+des classes ouvert et « Départ dans 3 s » au tableau ; socle rouge à pied (anneau, estrade, pilier, bannière) et son
+étiquette à côté du rayon ; montée à pied sur le socle bleu, vol, rayon blanc, barre du porteur ; porteur de face (cuir
+rouge, jambières garnies) ; drapeau tombé (contour, étincelles, « retour à sa base dans 14 s ») ; infobulles de la
+boussole et des jambières ; falaises des Forts, chicane ; place de la Ville, entrée du métro, couloir, salle, station
+(rame, rails, panneau, bancs) ; bord du Canyon, rivière, départ bleu, socle rouge.
+

@@ -67,8 +67,11 @@ final class PartieDrapeau extends Jeu {
 
     /** Qui a frappé un joueur dans ces dernières millisecondes est compté s'il tombe dans le vide. */
     static final long DERNIER_COUP_MS = 10_000;
-    /** On touche un socle à moins de ce rayon (horizontal, blocs) ; un drapeau au sol, à moins de {@link #RAYON_SOL}. */
-    static final double RAYON_SOCLE = 1.8;
+    /**
+     * On touche un socle à moins de ce rayon (horizontal, blocs : il suffit de monter sur le bord de l'estrade, qui fait
+     * 2,5 blocs de rayon) ; un drapeau au sol, à moins de {@link #RAYON_SOL}.
+     */
+    static final double RAYON_SOCLE = 2.4;
     static final double RAYON_SOL = 1.5;
 
     private final ReglagesDrapeau reglages;
@@ -85,6 +88,10 @@ final class PartieDrapeau extends Jeu {
     private boolean fini;
 
     private final Map<UUID, Classe> classes = new HashMap<>();
+    /** La dernière classe choisie par chacun (gardée par le jeu d'une partie à l'autre). */
+    private final Map<UUID, Classe> memoire;
+    /** Ceux à qui le menu des classes a été ouvert pendant le compte à rebours. */
+    private final Set<UUID> menuVu = new HashSet<>();
     /** Les morts qui attendent leur réapparition : quand. */
     private final Map<UUID, Long> attente = new HashMap<>();
     /** Protégé jusqu'à (réapparition). */
@@ -103,6 +110,8 @@ final class PartieDrapeau extends Jeu {
     private final Map<Equipe, TextDisplay> etiquettes = new EnumMap<>(Equipe.class);
 
     private final Map<Equipe, BossBar> barres = new EnumMap<>(Equipe.class);
+    /** La barre du porteur de ce drapeau (lui seul la voit : ce qu'il doit faire). */
+    private final Map<Equipe, BossBar> barresPorteur = new EnumMap<>(Equipe.class);
     private final BossBar barreNeutre = BossBar.bossBar(Msg.mm("<gold>Capture du drapeau"), 1f, BossBar.Color.YELLOW,
             BossBar.Overlay.PROGRESS);
     /** La barre que chacun voit (sa couleur d'équipe, ou la neutre). */
@@ -112,13 +121,20 @@ final class PartieDrapeau extends Jeu {
     private float angle;
 
     PartieDrapeau(Partie partie, ReglagesDrapeau reglages, PlanDrapeau plan) {
+        this(partie, reglages, plan, new HashMap<>());
+    }
+
+    PartieDrapeau(Partie partie, ReglagesDrapeau reglages, PlanDrapeau plan, Map<UUID, Classe> memoire) {
         super(partie);
         this.reglages = reglages;
         this.plan = plan;
+        this.memoire = memoire;
         this.chantier = new Chantier(plan);
         for (Equipe e : Arbitre.EQUIPES) {
             barres.put(e, BossBar.bossBar(Msg.mm("<gold>Capture du drapeau"), 1f, e == Equipe.ROUGE ? BossBar.Color.RED
                     : BossBar.Color.BLUE, BossBar.Overlay.PROGRESS));
+            barresPorteur.put(e, BossBar.bossBar(Msg.mm("<gold>Tu as le drapeau !"), 1f, BossBar.Color.YELLOW,
+                    BossBar.Overlay.PROGRESS));
         }
     }
 
@@ -142,7 +158,7 @@ final class PartieDrapeau extends Jeu {
         arbitre = new Arbitre(solo ? 1000 : reglages.captures(), reglages.retourAutoSec() * 1000L);
         for (Participant p : partie.participants()) {
             arbitre.inscrire(p.id(), Arbitre.EQUIPES.get(Repartir.equipe(p.numero(), total)));
-            classes.putIfAbsent(p.id(), Classe.GUERRIER);
+            classes.putIfAbsent(p.id(), memoire.getOrDefault(p.id(), Classe.GUERRIER));
         }
     }
 
@@ -181,9 +197,7 @@ final class PartieDrapeau extends Jeu {
             }
         });
         for (Equipe e : Arbitre.EQUIPES) {
-            PlanDrapeau.Bloc s = plan.base(e).socle();
-            Location at = new Location(w, s.x() + 0.5, s.y() + 2.3, s.z() + 0.5);
-            etiquettes.put(e, w.spawn(at, TextDisplay.class, t -> {
+            etiquettes.put(e, w.spawn(lieuEtiquette(e), TextDisplay.class, t -> {
                 t.text(Msg.mm(texteSocle(e)));
                 t.setBillboard(Display.Billboard.CENTER);
                 t.setPersistent(false);
@@ -193,6 +207,71 @@ final class PartieDrapeau extends Jeu {
                 t.setViewRange(1.2f);
             }));
         }
+        // les panneaux de la carte (« Métro »…)
+        for (PlanDrapeau.Enseigne en : plan.enseignes()) {
+            Location at = new Location(w, en.x(), en.y(), en.z(), en.yaw(), 0f);
+            w.spawn(at, TextDisplay.class, t -> {
+                t.text(Msg.mm(en.texte()));
+                t.setBillboard(Display.Billboard.FIXED);
+                t.setPersistent(false);
+                t.setShadowed(true);
+                t.setBackgroundColor(Color.fromARGB(200, 20, 24, 40));
+                t.setAlignment(TextDisplay.TextAlignment.CENTER);
+                t.setBrightness(new Display.Brightness(15, 15));
+                t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
+                        new Vector3f(en.taille(), en.taille(), en.taille()), new AxisAngle4f()));
+            });
+        }
+        // le menu des classes, ouvert à chacun dès son arrivée (pendant le compte à rebours)
+        if (reglages.classes() && partie.cadre().plugin().isEnabled()) {
+            Bukkit.getScheduler().runTaskTimer(partie.cadre().plugin(), tache -> {
+                if (partie.nettoyee() || partie.etat() != Cycle.Etat.ATTENTE) {
+                    tache.cancel();
+                    return;
+                }
+                accueillir();
+            }, 10L, 10L);
+        }
+    }
+
+    /**
+     * Pendant le compte à rebours : chaque joueur de la partie arrivé dans l'arène reçoit l'étoile des classes en main,
+     * et le menu des classes s'ouvre une fois pour lui (il peut le fermer : l'étoile le rouvre).
+     */
+    private void accueillir() {
+        for (Player p : partie.joueursDansLArene()) {
+            Participant part = partie.participant(p.getUniqueId());
+            if (part == null || part.statut() == Participant.Statut.PARTI) {
+                continue;
+            }
+            ItemStack main = p.getInventory().getItem(0);
+            if (!"classes".equals(Objets.role(main))) {
+                p.getInventory().setItem(0, Objets.etoile(classe(p)));
+                p.getInventory().setHeldItemSlot(0);
+            }
+            if (menuVu.add(p.getUniqueId())) {
+                p.openInventory(new MenuClasse(this, p).getInventory());
+                p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+            }
+        }
+    }
+
+    /** Ouvre le menu des classes (l'étoile, clic droit), pendant le compte à rebours comme pendant la partie. */
+    void ouvrirMenu(Player p) {
+        if (reglages.classes() && partie.dansLArene(p) && partie.participant(p.getUniqueId()) != null) {
+            p.openInventory(new MenuClasse(this, p).getInventory());
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+        }
+    }
+
+    /**
+     * Où flotte l'étiquette d'un socle : au-dessus de l'estrade, un peu à côté du faisceau de la balise (sinon le
+     * faisceau la coupe en deux).
+     */
+    private Location lieuEtiquette(Equipe e) {
+        PlanDrapeau.Bloc s = plan.base(e).socle();
+        double cote = e == Equipe.ROUGE ? 1.7 : -1.7;
+        return new Location(partie.world(), s.x() + 0.5, s.y() + 2.1, s.z() + 0.5 + cote);
     }
 
     private String texteSocle(Equipe e) {
@@ -202,7 +281,7 @@ final class PartieDrapeau extends Jeu {
             Arbitre.Drapeau d = a.drapeau(e);
             etat = switch (d.lieu()) {
                 case BASE -> "<green>à sa place";
-                case PORTE -> "<gold>volé !";
+                case PORTE -> "<gold>volé par " + nomDe(d.porteur()) + "<gold> !";
                 case SOL -> "<yellow>tombé au sol";
             };
         }
@@ -256,6 +335,10 @@ final class PartieDrapeau extends Jeu {
             Participant part = partie.participant(p.getUniqueId());
             if (part == null || part.statut() == Participant.Statut.PARTI || a.equipe(p.getUniqueId()) == null) {
                 continue;
+            }
+            // le menu des classes du compte à rebours se ferme : c'est parti
+            if (p.getOpenInventory().getTopInventory().getHolder(false) instanceof MenuClasse) {
+                p.closeInventory();
             }
             // chacun repart du point de sa base (rééquilibrage pendant le compte à rebours compris)
             p.teleport(loc(pointDe(p.getUniqueId())));
@@ -351,6 +434,16 @@ final class PartieDrapeau extends Jeu {
         }
         Classe avant = classe(p);
         classes.put(p.getUniqueId(), c);
+        memoire.put(p.getUniqueId(), c);
+        if (debut < 0) {
+            // pendant le compte à rebours : on partira avec
+            if ("classes".equals(Objets.role(p.getInventory().getItem(0)))) {
+                p.getInventory().setItem(0, Objets.etoile(c));
+            }
+            partie.cadre().msg().actionBar(p, "<green>Tu commenceras en " + c.couleur() + c.nom() + "<green>.");
+            p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 1f);
+            return;
+        }
         Equipe e = arbitre == null ? null : arbitre.equipe(p.getUniqueId());
         boolean base = e != null && plan.base(e).depart().contient(p.getX(), p.getY(), p.getZ());
         if (enJeu(p) && base && arbitre.porte(p.getUniqueId()) == null) {
@@ -549,6 +642,11 @@ final class PartieDrapeau extends Jeu {
         rafraichirEtiquettes();
     }
 
+    /** Efface la barre d'action de ce joueur (un avis du porteur qui n'a plus lieu d'être). */
+    private void effacerBarreDAction(Player p) {
+        p.sendActionBar(net.kyori.adventure.text.Component.empty());
+    }
+
     private void son(Sound s, float hauteur) {
         for (Player x : partie.joueursDansLArene()) {
             x.playSound(x.getLocation(), s, 0.6f, hauteur);
@@ -572,6 +670,7 @@ final class PartieDrapeau extends Jeu {
         if (!partie.dansLArene(p) || p.getGameMode() != GameMode.SURVIVAL || arbitre == null) {
             return;
         }
+        effacerBarreDAction(p);
         Equipe e = arbitre.equipe(p.getUniqueId());
         if (e != null) {
             p.getInventory().setHelmet(Objets.casque(classe(p), e));
@@ -584,6 +683,7 @@ final class PartieDrapeau extends Jeu {
         PlanDrapeau.Bloc s = plan.base(e).socle();
         Block b = partie.world().getBlockAt(s.x(), s.y(), s.z());
         b.setType(Material.AIR, false);
+        verres(e, false);
         partie.world().spawnParticle(Particle.CLOUD, b.getLocation().add(0.5, 0.6, 0.5), 12, 0.2, 0.3, 0.2, 0.02);
     }
 
@@ -598,7 +698,24 @@ final class PartieDrapeau extends Jeu {
         }
         Block b = partie.world().getBlockAt(s.x(), s.y(), s.z());
         b.setBlockData(d, false);
+        verres(e, true);
         partie.world().spawnParticle(Particle.END_ROD, b.getLocation().add(0.5, 0.8, 0.5), 20, 0.3, 0.6, 0.3, 0.03);
+    }
+
+    /**
+     * Les deux verres sous la bannière (le faisceau de la balise passe au travers) : à la couleur de l'équipe quand le
+     * drapeau est chez lui, blancs quand il n'y est pas (un faisceau blanc se voit de partout : « drapeau parti »).
+     */
+    private void verres(Equipe e, boolean couleur) {
+        PlanDrapeau.Bloc s = plan.base(e).socle();
+        Material m = !couleur ? Material.WHITE_STAINED_GLASS : e == Equipe.ROUGE ? Material.RED_STAINED_GLASS
+                : Material.BLUE_STAINED_GLASS;
+        for (int dy = 1; dy <= 2; dy++) {
+            Block v = partie.world().getBlockAt(s.x(), s.y() - dy, s.z());
+            if (v.getType().name().endsWith("_STAINED_GLASS")) {
+                v.setType(m, false);
+            }
+        }
     }
 
     /** Le drapeau tombé au sol : la bannière qui tourne, et le temps avant son retour. */
@@ -613,6 +730,10 @@ final class PartieDrapeau extends Jeu {
             d.setBrightness(new Display.Brightness(15, 15));
             d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(1.1f, 1.1f, 1.1f),
                     new AxisAngle4f()));
+            // il brille (on le voit à travers les murs, à la couleur de son équipe)
+            d.setGlowing(true);
+            d.setGlowColorOverride(e.cuir());
+            d.setViewRange(2f);
         }));
         auSolTexte.put(e, w.spawn(at.clone().add(0, 1.5, 0), TextDisplay.class, t -> {
             t.text(Msg.mm(texteSol(e, System.currentTimeMillis())));
@@ -626,8 +747,8 @@ final class PartieDrapeau extends Jeu {
 
     private String texteSol(Equipe e, long now) {
         long s = arbitre == null ? 0 : (arbitre.avantRetour(e, now) + 999) / 1000;
-        return "<" + e.balise() + "><bold>Drapeau " + masculin(e) + "</bold></" + e.balise() + ">\n<yellow>retour dans "
-                + s + " s";
+        return "<" + e.balise() + "><bold>Drapeau " + masculin(e) + " tombé</bold></" + e.balise()
+                + ">\n<yellow>retour à sa base dans " + s + " s";
     }
 
     private void retirerSol(Equipe e) {
@@ -643,10 +764,26 @@ final class PartieDrapeau extends Jeu {
 
     private void rafraichirEtiquettes() {
         for (Map.Entry<Equipe, TextDisplay> en : etiquettes.entrySet()) {
-            if (en.getValue().isValid()) {
-                en.getValue().text(Msg.mm(texteSocle(en.getKey())));
+            TextDisplay t = en.getValue();
+            if (t.isValid()) {
+                boolean cache = cacheParLeSol(en.getKey());
+                t.text(cache ? net.kyori.adventure.text.Component.empty() : Msg.mm(texteSocle(en.getKey())));
+                t.setBackgroundColor(Color.fromARGB(cache ? 0 : 90, 0, 0, 0));
             }
         }
+    }
+
+    /** Le drapeau est tombé tout près de son socle : son étiquette à lui suffit (les deux se chevaucheraient). */
+    private boolean cacheParLeSol(Equipe e) {
+        Arbitre a = arbitre;
+        if (a == null || a.drapeau(e).lieu() != Arbitre.Lieu.SOL) {
+            return false;
+        }
+        Arbitre.Drapeau d = a.drapeau(e);
+        PlanDrapeau.Bloc s = plan.base(e).socle();
+        double dx = d.x() - (s.x() + 0.5);
+        double dz = d.z() - (s.z() + 0.5);
+        return dx * dx + dz * dz < 64;
     }
 
     /** Des particules : autour des porteurs et au-dessus des drapeaux tombés (on les voit de loin). */
@@ -662,8 +799,10 @@ final class PartieDrapeau extends Jeu {
                     w.spawnParticle(Particle.DUST, p.getLocation().add(0, 2.3, 0), 4, 0.25, 0.25, 0.25, 0, dust);
                 }
             } else if (d.lieu() == Arbitre.Lieu.SOL) {
-                for (int i = 0; i < 6; i++) {
-                    w.spawnParticle(Particle.DUST, d.x(), d.y() + 1 + i * 1.2, d.z(), 1, 0.08, 0.2, 0.08, 0, dust);
+                // une colonne de poussière à sa couleur, haute de 14 blocs : on la voit de loin
+                for (int i = 0; i < 12; i++) {
+                    w.spawnParticle(Particle.DUST, d.x(), d.y() + 1.8 + i * 1.2, d.z(), 1, 0.06, 0.2, 0.06, 0, dust,
+                            true);
                 }
             }
         }
@@ -705,8 +844,11 @@ final class PartieDrapeau extends Jeu {
             }
             Equipe moi = a.equipe(p.getUniqueId());
             boolean maison = moi != null && a.drapeau(moi).lieu() == Arbitre.Lieu.BASE;
-            partie.cadre().msg().actionBar(p, maison ? "<gold>⚑ Ramène le drapeau à ton socle !"
-                    : "<red>⚑ Ton drapeau n'est pas à sa place : on ne marque pas tant qu'il n'est pas revenu.");
+            // (la barre du haut lui dit déjà quoi faire ; en bas, seulement l'avertissement)
+            if (!maison) {
+                partie.cadre().msg().actionBar(p, "<red>⚑ Ton drapeau n'est pas à sa place : on ne marque pas tant"
+                        + " qu'il n'est pas revenu.");
+            }
         }
         boussoles(now);
         afficherBarre(now);
@@ -766,7 +908,7 @@ final class PartieDrapeau extends Jeu {
                 cm.setLodestone(l);
                 cm.setLodestoneTracked(false);
             });
-            Objets.nom(b, nom);
+            Objets.nomFixe(b, nom);
             p.getInventory().setItem(Objets.CASE_BOUSSOLE, b);
         }
     }
@@ -825,9 +967,23 @@ final class PartieDrapeau extends Jeu {
         }
         barreNeutre.name(Msg.mm(texteBarre(null, now)));
         barreNeutre.progress(progres);
+        for (Equipe d : Arbitre.EQUIPES) {
+            Arbitre.Drapeau dr = arbitre.drapeau(d);
+            Equipe moi = Arbitre.adverse(d);
+            boolean maison = arbitre.drapeau(moi).lieu() == Arbitre.Lieu.BASE;
+            BossBar b = barresPorteur.get(d);
+            b.progress(progres);
+            if (dr.lieu() == Arbitre.Lieu.PORTE) {
+                b.name(Msg.mm(maison ? "<gold><bold>Tu as le drapeau " + drapeauEnCouleur(d) + "<gold> !</bold> <gray>Ramène-le"
+                        + " à ton socle" : "<gold><bold>Tu as le drapeau !</bold> <red>Mais le tien n'est pas chez toi :"
+                        + " tiens bon, tes coéquipiers vont le chercher"));
+                b.color(maison ? BossBar.Color.YELLOW : BossBar.Color.RED);
+            }
+        }
         for (Player p : partie.joueursDansLArene()) {
             Equipe e = partie.participant(p.getUniqueId()) == null ? null : arbitre.equipe(p.getUniqueId());
-            BossBar voulue = e == null ? barreNeutre : barres.get(e);
+            Arbitre.Drapeau porte = e == null ? null : arbitre.porte(p.getUniqueId());
+            BossBar voulue = e == null ? barreNeutre : porte != null ? barresPorteur.get(porte.equipe()) : barres.get(e);
             BossBar vue = barreVue.get(p.getUniqueId());
             if (vue != voulue) {
                 if (vue != null) {
@@ -960,6 +1116,7 @@ final class PartieDrapeau extends Jeu {
         dernierSol.remove(id);
         if (partie.dansLArene(p)) {
             p.setGlowing(false);
+            effacerBarreDAction(p);
             Partie.remettreAZero(p, GameMode.SPECTATOR);
             p.teleport(loc(plan.base(moi).attente()));
             partie.cadre().msg().title(p, "<red>Tu es mort !", "<yellow>Réapparition dans " + delai + " s", 0, 25, 0);
@@ -1211,7 +1368,12 @@ final class PartieDrapeau extends Jeu {
     }
 
     private void barreDeFin(String nom, BossBar.Color couleur) {
-        for (BossBar b : barres.values()) {
+        for (Player p : partie.joueursDansLArene()) {
+            effacerBarreDAction(p);
+        }
+        List<BossBar> toutes = new ArrayList<>(barres.values());
+        toutes.addAll(barresPorteur.values());
+        for (BossBar b : toutes) {
             b.name(Msg.mm(nom));
             b.progress(1f);
             b.color(couleur);

@@ -13,13 +13,14 @@ import java.util.Locale;
  */
 public enum Classe {
 
-    GUERRIER("guerrier", "Guerrier", Material.IRON_SWORD, "<white>", List.of("Épée en fer, plastron en fer.",
+    GUERRIER("guerrier", "Guerrier", Material.IRON_SWORD, "<white>", List.of("Épée en fer, casque et jambières en fer,",
+            "plastron renforcé (Protection II).",
             "Solide au corps à corps : il défend la base", "et escorte le porteur.")),
     ARCHER("archer", "Archer", Material.BOW, "<yellow>", List.of("Arc, 24 flèches, épée en pierre.",
             "Il arrête le porteur ennemi de loin.")),
     ECLAIREUR("eclaireur", "Éclaireur", Material.FEATHER, "<aqua>", List.of("Rapide (Vitesse I), épée en pierre,",
             "peu d'armure : il court voler le drapeau.")),
-    CONSTRUCTEUR("constructeur", "Constructeur", Material.BRICKS, "<gold>", List.of("48 blocs de laine, une hache en pierre,",
+    CONSTRUCTEUR("constructeur", "Constructeur", Material.WHITE_WOOL, "<gold>", List.of("48 blocs de laine, une hache en pierre,",
             "des cisailles : il bouche les passages", "et bâtit des murs."));
 
     private final String id;

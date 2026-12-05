@@ -94,7 +94,33 @@ final class Objets {
 
     /** Le casque de la classe (remis quand le porteur rend la bannière). */
     static ItemStack casque(Classe c, Equipe e) {
-        return armure(c == Classe.GUERRIER ? "CHAINMAIL" : "LEATHER", "HELMET", e);
+        return c == Classe.GUERRIER ? garni(armure("IRON", "HELMET", e), e) : armure("LEATHER", "HELMET", e);
+    }
+
+    /**
+     * Une garniture à la couleur de l'équipe sur une pièce de fer ou de mailles (redstone pour les Rouges, lapis pour
+     * les Bleus) : on reconnaît son équipe même de loin.
+     */
+    static ItemStack garni(ItemStack it, Equipe e) {
+        try {
+            it.editMeta(org.bukkit.inventory.meta.ArmorMeta.class, am -> am.setTrim(new org.bukkit.inventory.meta.trim
+                    .ArmorTrim(e == Equipe.ROUGE ? org.bukkit.inventory.meta.trim.TrimMaterial.REDSTONE
+                    : org.bukkit.inventory.meta.trim.TrimMaterial.LAPIS,
+                    org.bukkit.inventory.meta.trim.TrimPattern.SENTRY)));
+        } catch (Throwable ignore) {
+            // sans garniture : le plastron en cuir teint suffit à reconnaître l'équipe
+        }
+        return it;
+    }
+
+    /** Le plastron de toutes les classes : en cuir à la couleur de l'équipe (on se reconnaît dans la mêlée). */
+    private static ItemStack plastron(Equipe e, boolean protection) {
+        ItemStack it = armure("LEATHER", "CHESTPLATE", e);
+        if (protection) {
+            it.addUnsafeEnchantment(org.bukkit.enchantments.Enchantment.PROTECTION, 2);
+            it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, false); // pas de reflet : la couleur se voit
+        }
+        return it;
     }
 
     /**
@@ -106,14 +132,15 @@ final class Objets {
         inv.setHelmet(casque(c, e));
         switch (c) {
             case GUERRIER -> {
-                inv.setChestplate(armure("IRON", "CHESTPLATE", e));
-                inv.setLeggings(armure("CHAINMAIL", "LEGGINGS", e));
+                // le cuir teint (et enchanté) au plastron, le fer au casque et aux jambières : aussi solide qu'avant
+                inv.setChestplate(plastron(e, true));
+                inv.setLeggings(garni(armure("IRON", "LEGGINGS", e), e));
                 inv.setBoots(armure("LEATHER", "BOOTS", e));
                 inv.setItem(0, arme(Material.IRON_SWORD, "epee"));
             }
             case ARCHER -> {
-                inv.setChestplate(armure("CHAINMAIL", "CHESTPLATE", e));
-                inv.setLeggings(armure("LEATHER", "LEGGINGS", e));
+                inv.setChestplate(plastron(e, false));
+                inv.setLeggings(garni(armure("CHAINMAIL", "LEGGINGS", e), e));
                 inv.setBoots(armure("LEATHER", "BOOTS", e));
                 inv.setItem(0, arme(Material.STONE_SWORD, "epee"));
                 inv.setItem(1, arme(Material.BOW, "arc"));
@@ -126,8 +153,8 @@ final class Objets {
                 inv.setItem(0, arme(Material.STONE_SWORD, "epee"));
             }
             case CONSTRUCTEUR -> {
-                inv.setChestplate(armure("CHAINMAIL", "CHESTPLATE", e));
-                inv.setLeggings(armure("LEATHER", "LEGGINGS", e));
+                inv.setChestplate(plastron(e, false));
+                inv.setLeggings(garni(armure("CHAINMAIL", "LEGGINGS", e), e));
                 inv.setBoots(armure("LEATHER", "BOOTS", e));
                 inv.setItem(0, arme(Material.STONE_AXE, "hache"));
                 inv.setItem(1, marquer(ItemStack.of(e.laine(), 48), "bloc"));
@@ -152,9 +179,17 @@ final class Objets {
 
     static ItemStack boussole() {
         ItemStack it = ItemStack.of(Material.COMPASS);
-        nom(it, "<white>Boussole");
-        lore(it, List.of("Elle montre le drapeau qui compte :", "le tien s'il est volé, sinon celui de l'ennemi."));
+        nomFixe(it, "<white>Boussole du drapeau");
+        lore(it, List.of("Montre le drapeau ennemi,", "ou le tien s'il a été volé ou s'il est tombé."));
         return marquer(it, "boussole");
+    }
+
+    /**
+     * Un nom qui reste même quand Minecraft en donne un autre à l'objet (une boussole qui pointe un lieu s'appelle
+     * sinon « Boussole magnétisée »).
+     */
+    static void nomFixe(ItemStack it, String mm) {
+        it.setData(DataComponentTypes.CUSTOM_NAME, Msg.mm("<!i>" + mm));
     }
 
     /** La bannière d'une équipe (sur la tête du porteur, ou au sol). */

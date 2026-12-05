@@ -188,6 +188,40 @@ final class Paysage {
         m.poser(x, y + h + 1, z, Etats.lanterne("lantern", false));
     }
 
+    /**
+     * Un lampadaire à l'écart de tout (à poser une fois la carte construite) : le poteau est une barrière, qui se relie
+     * à ses voisins ; posé contre un mur, il ferait une « arête de poisson ». On essaie ici, puis un bloc à côté ; rien
+     * si aucune place n'est libre (sol plein dessous, rien sur la hauteur du poteau ni tout autour).
+     *
+     * @return true si le lampadaire est posé
+     */
+    static boolean lampadaireLibre(Maquette m, int x, int y, int z, int h, String poteau) {
+        for (int[] d : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int px = x + d[0];
+            int pz = z + d[1];
+            if (m.vide(px, y, pz) || !libre(m, px, y, pz, h)) {
+                continue;
+            }
+            lampadaire(m, px, y, pz, h, poteau);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean libre(Maquette m, int x, int y, int z, int h) {
+        for (int yy = y + 1; yy <= y + h + 2; yy++) {
+            if (!m.vide(x, yy, z)) {
+                return false;
+            }
+            for (int[] v : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                if (!m.vide(x + v[0], yy, z + v[1])) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** Des créneaux sur le dessus d'un mur (un bloc sur deux), le long d'une ligne de (x1, z1) à (x2, z2). */
     static void creneaux(Maquette m, int x1, int z1, int x2, int z2, int y, String pierre) {
         int n = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1));
@@ -239,10 +273,12 @@ final class Paysage {
     }
 
     /**
-     * Le socle du drapeau : une estrade de 5 × 5 en pierre taillée, les marches, la balise sur son lit de fer (sous le
-     * sol), un bloc de verre teinté à la couleur de l'équipe au milieu (le faisceau passe au travers) et la bannière
-     * de l'équipe dessus ({@code banniere} : rotation 0 à 15). {@code y} : le dessus de l'estrade (on marche à
-     * {@code y + 1}, la bannière est en {@code y + 1}).
+     * Le socle du drapeau : une estrade de 5 × 5 en pierre taillée (un bloc au-dessus du sol), bordée d'un anneau de
+     * dalles du bas posées sur le sol (on monte en marchant : un demi-bloc, puis un autre), la balise sur son lit de
+     * fer (sous le sol), un bloc de verre teinté à la couleur de l'équipe dans l'estrade et un autre au-dessus, comme un
+     * petit pilier (le faisceau passe au travers), et la bannière de l'équipe sur ce pilier ({@code banniere} :
+     * rotation 0 à 15). {@code y} : le dessus de l'estrade (le sol est en {@code y - 1}, on marche sur l'estrade à
+     * {@code y + 1}, la bannière est en {@code y + 2}).
      *
      * @return le bloc de la bannière
      */
@@ -250,16 +286,18 @@ final class Paysage {
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 int a = Math.max(Math.abs(dx), Math.abs(dz));
+                for (int yy = y + 1; yy <= y + 7; yy++) {
+                    m.effacer(x + dx, yy, z + dz);
+                }
                 if (a == 3) {
-                    m.poser(x + dx, y - 1, z + dz, bord);
+                    // l'anneau : une dalle du bas sur le sol (un demi-bloc, qui se monte en marchant)
+                    m.poser(x + dx, y - 1, z + dz, "stone_bricks");
+                    m.poser(x + dx, y, z + dz, bord);
                     continue;
                 }
                 m.poser(x + dx, y, z + dz, a == 2 ? "{c}_glazed_terracotta" : pierre);
                 for (int yy = y - 1; yy >= y - 3; yy--) {
                     m.poser(x + dx, yy, z + dz, "stone_bricks");
-                }
-                for (int yy = y + 1; yy <= y + 6; yy++) {
-                    m.effacer(x + dx, yy, z + dz);
                 }
             }
         }
@@ -276,8 +314,9 @@ final class Paysage {
         }
         m.poser(x, y - 1, z, "beacon");
         m.poser(x, y, z, "{c}_stained_glass");
-        m.poser(x, y + 1, z, Etats.banniere("{c}", banniere));
-        return new PlanDrapeau.Bloc(x, y + 1, z);
+        m.poser(x, y + 1, z, "{c}_stained_glass");
+        m.poser(x, y + 2, z, Etats.banniere("{c}", banniere));
+        return new PlanDrapeau.Bloc(x, y + 2, z);
     }
 
     // ════════════════════════════════════════════════════════════

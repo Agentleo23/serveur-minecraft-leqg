@@ -50,22 +50,26 @@ final class DessinVille {
         toits(m);
         metro(m);
         bordure(m);
+        lampadaires(m);
         Paysage.murInvisible(m, LIMITE, LIMITE.y1(), LIMITE.y2());
         m = Paysage.finir(m);
 
-        PlanDrapeau.Bloc socle = new PlanDrapeau.Bloc(-52, SOL + 2, -1);
+        PlanDrapeau.Bloc socle = new PlanDrapeau.Bloc(-50, SOL + 3, -1);
         List<PlanArene.Point> app = new ArrayList<>();
+        // en éventail devant les arches du QG
         for (int i = 0; i < 8; i++) {
-            app.add(new PlanArene.Point(-66.5 + (i % 2) * 2, SOL + 1, -6.5 + (i / 2) * 3.5, -90f, 0f));
+            double z = -7.5 + i * 2;
+            app.add(new PlanArene.Point(-63.5 - Math.round(Math.abs(z + 0.5) / 3.0), SOL + 1, z, -90f, 0f));
         }
         PlanDrapeau.Base rouge = new PlanDrapeau.Base(Equipe.ROUGE, socle, app,
                 new PlanArene.Point(-56.5, SOL + 22, -0.5, -90f, 35f),
-                new PlanDrapeau.Zone(-68, SOL, -8, -62, SOL + 6, 7), new PlanDrapeau.Bloc(-52, SOL, -1));
+                new PlanDrapeau.Zone(-68, SOL, -8, -62, SOL + 6, 7), new PlanDrapeau.Bloc(-50, SOL, -1));
         List<PlanDrapeau.Bloc> chemins = List.of(new PlanDrapeau.Bloc(-20, SOL + 1, -1),
                 new PlanDrapeau.Bloc(-20, SOL + 1, -20), new PlanDrapeau.Bloc(-4, METRO + 1, 0),
                 new PlanDrapeau.Bloc(-34, TOIT_BAS + 1, 0), new PlanDrapeau.Bloc(-25, TOIT_BAS + 1, -11));
         return new PlanDrapeau(CarteDrapeau.VILLE, m, List.of(rouge, rouge.tournee(Equipe.BLEUE)),
-                new PlanArene.Point(0.5, 104, -52.5, 0f, 40f), 12300, LIMITE, METRO, SOL + 22, BAS + 2, chemins);
+                new PlanArene.Point(0.5, 104, -52.5, 0f, 40f), 12300, LIMITE, METRO, SOL + 22, BAS + 2, chemins,
+                enseignes());
     }
 
     // ════════════════════════════════════════════════════════════
@@ -110,19 +114,33 @@ final class DessinVille {
         rue(m, -43, -37, -40, 36, 'z');         // première rue en travers
         rue(m, -27, -37, -24, 36, 'z');         // deuxième rue en travers
         rue(m, -11, -22, -11, 21, 'z');         // le bord de la place de l'Horloge
-        // les lampadaires le long des rues
+    }
+
+    /**
+     * Les lampadaires des rues, de la place et du bord, posés une fois tout construit : à l'écart des murs (sinon le
+     * poteau se relie aux façades).
+     */
+    private static void lampadaires(Maquette m) {
         for (int x = -58; x <= -2; x += 7) {
             for (int z : new int[]{-23, -17, 16, 22}) {
                 if (m.est(x, SOL, z, "polished_andesite")) {
-                    Paysage.lampadaire(m, x, SOL, z, 3, "dark_oak_fence");
+                    Paysage.lampadaireLibre(m, x, SOL, z, 3, "dark_oak_fence");
                 }
             }
         }
         for (int z = -34; z <= 34; z += 8) {
             for (int x : new int[]{-44, -39, -28, -23}) {
                 if (m.est(x, SOL, z, "polished_andesite")) {
-                    Paysage.lampadaire(m, x, SOL, z, 3, "dark_oak_fence");
+                    Paysage.lampadaireLibre(m, x, SOL, z, 3, "dark_oak_fence");
                 }
+            }
+        }
+        for (int[] p : new int[][]{{-59, -14}, {-59, 13}, {-46, 13}, {-46, -5}, {-46, 4}}) {
+            Paysage.lampadaireLibre(m, p[0], SOL, p[1], 3, "dark_oak_fence");
+        }
+        for (int x = LIMITE.x1() + 4; x < -2; x += 9) {
+            for (int z : new int[]{LIMITE.z1() + 2, LIMITE.z2() - 2}) {
+                Paysage.lampadaireLibre(m, x, SOL, z, 3, "dark_oak_fence");
             }
         }
     }
@@ -406,7 +424,7 @@ final class DessinVille {
         int z2 = 14;
         for (int x = x1; x <= x2; x++) {
             for (int z = z1; z <= z2; z++) {
-                double r = Math.hypot(x + 52, z + 0.5);
+                double r = Math.hypot(x + 50, z + 0.5);
                 String e;
                 if (r < 6.5) {
                     e = ((int) r & 1) == 0 ? "polished_andesite" : "smooth_stone";
@@ -422,7 +440,7 @@ final class DessinVille {
                 m.poser(x, SOL, z, "{c}_concrete");
             }
         }
-        Paysage.socle(m, -52, SOL + 1, -1, 12, "chiseled_stone_bricks", "polished_andesite_slab[type=bottom,waterlogged=false]");
+        Paysage.socle(m, -50, SOL + 1, -1, 12, "chiseled_stone_bricks", "polished_andesite_slab[type=bottom,waterlogged=false]");
         // des parterres et des arbres aux quatre coins
         for (int[] c : new int[][]{{-57, -12}, {-57, 11}, {-48, -12}, {-48, 11}}) {
             for (int dx = -1; dx <= 1; dx++) {
@@ -435,25 +453,23 @@ final class DessinVille {
             Paysage.chene(m, b, c[0], SOL, c[1], 4);
         }
         // des bancs face au drapeau
-        for (int x = -55; x <= -49; x++) {
-            if (x == -52) {
+        for (int x = -53; x <= -47; x++) {
+            if (x == -50) {
                 continue;
             }
             m.poser(x, SOL + 1, -8, Etats.escalier("spruce_stairs", "north", false));
             m.poser(x, SOL + 1, 7, Etats.escalier("spruce_stairs", "south", false));
         }
-        // des lampadaires autour
-        for (int[] p : new int[][]{{-59, -14}, {-59, 13}, {-46, -14}, {-46, 13}, {-46, -5}, {-46, 4}}) {
-            Paysage.lampadaire(m, p[0], SOL, p[1], 3, "dark_oak_fence");
-        }
-        // des fanions aux couleurs de l'équipe au-dessus de l'entrée de la place
+        // des fanions aux couleurs de l'équipe, bien au-dessus de l'entrée de la place (ils ne cachent pas le drapeau)
         for (int z = -3; z <= 2; z++) {
-            m.poser(-45, SOL + 6, z, (z & 1) == 0 ? "{c}_wool" : "white_wool");
+            m.poser(-45, SOL + 9, z, (z & 1) == 0 ? "{c}_wool" : "white_wool");
         }
-        for (int y = SOL + 1; y <= SOL + 6; y++) {
+        for (int y = SOL + 1; y <= SOL + 9; y++) {
             m.poser(-45, y, -4, "dark_oak_fence");
             m.poser(-45, y, 3, "dark_oak_fence");
         }
+        m.poser(-45, SOL + 10, -4, Etats.lanterne("lantern", false));
+        m.poser(-45, SOL + 10, 3, Etats.lanterne("lantern", false));
     }
 
     // ════════════════════════════════════════════════════════════
@@ -612,12 +628,13 @@ final class DessinVille {
 
     private static void metro(Maquette m) {
         int sol = METRO;
-        // l'escalier qui descend depuis la place (vers l'est), le long de z de -9 à -7
+        // l'escalier qui descend depuis le coin nord-est de la place (vers l'est), entre z -13 et -11 : à une dizaine
+        // de blocs du drapeau, face à la défense (on remonte en vue de tous)
         for (int i = 0; i <= 6; i++) {
             int x = -51 + i;
             int y = SOL - i;
-            for (int z = -10; z <= -6; z++) {
-                boolean mur = z == -10 || z == -6;
+            for (int z = -14; z <= -10; z++) {
+                boolean mur = z == -14 || z == -10;
                 for (int yy = y; yy <= SOL + 3; yy++) {
                     if (yy <= SOL - 1 || !mur) {
                         m.effacer(x, yy, z);
@@ -634,21 +651,48 @@ final class DessinVille {
                 } else {
                     m.poser(x, y - 1, z, i == 6 ? "polished_andesite" : Etats.escalier("stone_brick_stairs", "west", false));
                     if (i < 6) {
-                        m.poser(x, y - 1, z, Etats.escalier("stone_brick_stairs", "west", false));
                         m.poser(x, y - 2, z, "stone_bricks");
                     }
                 }
             }
         }
-        for (int z = -9; z <= -7; z++) {
-            m.poser(-52, SOL + 1, z, "iron_bars");
+        // en bas des marches, le palier est couvert : on rebouche au-dessus et on met une rambarde au bout de la trémie
+        for (int z = -13; z <= -11; z++) {
+            for (int y = sol + 4; y < SOL; y++) {
+                m.poser(-45, y, z, y == sol + 4 ? "smooth_stone" : "dirt");
+            }
+            m.poser(-45, SOL, z, "polished_andesite");
+            m.poser(-45, SOL + 1, z, "iron_bars");
         }
-        // l'enseigne « métro » : une lanterne et des panneaux de verre bleu
-        m.poser(-52, SOL + 2, -10, "iron_bars");
-        m.poser(-52, SOL + 3, -10, Etats.lanterne("lantern", false));
-        // le couloir, sous les immeubles, de l'escalier à la station
-        for (int x = -45; x <= -7; x++) {
+        // l'entrée : deux lampadaires de métro (barreaux et lanternes) de part et d'autre
+        for (int z : new int[]{-14, -10}) {
+            m.poser(-52, SOL + 1, z, "iron_bars");
+            m.poser(-52, SOL + 2, z, "iron_bars");
+            m.poser(-52, SOL + 3, z, Etats.lanterne("lantern", false));
+        }
+        // le palier du bas (une petite salle), puis le couloir jusqu'à la station
+        for (int x = -41; x <= -7; x++) {
             couloir(m, x, -9, -7, sol);
+        }
+        salle(m, -45, -13, -42, -7, sol, false);
+        for (int y = sol; y <= sol + 3; y++) {
+            for (int z = -13; z <= -11; z++) {
+                m.effacer(-46, y, z); // l'arrivée des marches
+            }
+            for (int z = -9; z <= -7; z++) {
+                m.effacer(-41, y, z); // le départ du couloir
+            }
+        }
+        for (int z = -13; z <= -11; z++) {
+            m.poser(-46, sol, z, Etats.escalier("stone_brick_stairs", "west", false));
+        }
+        // à mi-chemin, sous la rue en travers : une salle avec ses colonnes et ses bancs (on s'y croise, on s'y bat)
+        salle(m, -28, -12, -24, -4, sol, true);
+        for (int y = sol; y <= sol + 3; y++) {
+            for (int z = -9; z <= -7; z++) {
+                m.effacer(-29, y, z);
+                m.effacer(-23, y, z);
+            }
         }
         // la station, sous la place de l'Horloge
         for (int x = -7; x <= -1; x++) {
@@ -659,7 +703,8 @@ final class DessinVille {
                         m.poser(x, y, z, y == sol - 1 ? (((x + z) & 1) == 0 ? "white_concrete" : "light_gray_concrete")
                                 : "smooth_stone");
                     } else if (mur) {
-                        m.poser(x, y, z, y == sol + 1 ? "{c}_glazed_terracotta" : "white_terracotta");
+                        m.poser(x, y, z, y == sol ? "smooth_quartz" : y == sol + 3 ? "{c}_glazed_terracotta"
+                                : "white_concrete");
                     } else {
                         m.effacer(x, y, z);
                     }
@@ -668,15 +713,27 @@ final class DessinVille {
         }
         for (int z = -8; z <= 7; z += 3) {
             m.poser(-4, sol + 5, z, "sea_lantern");
+            m.poser(-1, sol + 5, z, "sea_lantern");
         }
-        // les quais et les voies (décor : des rails au fond d'une petite fosse)
-        for (int x = -3; x <= -1; x++) {
-            for (int z = -9; z <= 8; z++) {
-                if (x == -1) {
-                    m.poser(x, sol - 1, z, "gravel");
-                    m.poser(x, sol - 2, z, "stone");
-                }
-            }
+        // le bord du quai (une ligne jaune), la voie dans sa fosse d'un bloc, avec de vrais rails
+        for (int z = -9; z <= 8; z++) {
+            m.poser(-2, sol - 1, z, "yellow_concrete");
+            m.poser(-1, sol - 1, z, "rail[shape=north_south,waterlogged=false]");
+            m.poser(-1, sol - 2, z, "gravel");
+            m.poser(-1, sol - 3, z, "stone");
+        }
+        // une rame à quai (décor, au milieu : on passe la voie devant ou derrière elle)
+        for (int z = -4; z <= 3; z++) {
+            boolean bout = z == -4 || z == 3;
+            m.poser(-1, sol - 1, z, "polished_blackstone");
+            m.poser(-1, sol, z, "light_gray_concrete");
+            m.poser(-1, sol + 1, z, bout ? "light_gray_concrete" : "glass");
+            m.poser(-1, sol + 2, z, "{c}_concrete");
+            m.poser(-1, sol + 3, z, Etats.dalle("smooth_stone_slab", "bottom"));
+        }
+        // des bancs sur le quai, le dos au mur
+        for (int z = 2; z <= 4; z++) {
+            m.poser(-6, sol, z, Etats.escalier("spruce_stairs", "west", false));
         }
         // l'escalier qui remonte sur la place de l'Horloge (vers l'ouest, le long de z -6..-5)
         for (int i = 0; i <= 6; i++) {
@@ -722,21 +779,71 @@ final class DessinVille {
         m.effacer(-10, SOL + 1, -5);
     }
 
+    /** Les panneaux du métro (côté rouge ; la symétrie fait l'autre côté). */
+    static List<PlanDrapeau.Enseigne> enseignes() {
+        return PlanDrapeau.desDeuxCotes(List.of(
+                // au-dessus de l'entrée, côté place (on la lit en venant du drapeau)
+                new PlanDrapeau.Enseigne(-52.5, SOL + 3.4, -11.5, 90f, "<white><bold><gold>M</gold> Métro</bold>\n<gray>Station de l'Horloge", 1.2f),
+                // sur le mur du fond de la station, face aux quais
+                new PlanDrapeau.Enseigne(-5.95, METRO + 1.6, -0.5, -90f, "<white><bold><gold>M</gold> Station de l'Horloge</bold>\n<gray>Ligne du QG", 1.4f),
+                // dans la salle du milieu
+                new PlanDrapeau.Enseigne(-25.5, METRO + 2.2, -11.95, 0f, "<white><bold><gold>M</gold> Correspondance</bold>\n<gray>← QG · Horloge →", 1.0f)));
+    }
+
+    /**
+     * Une salle souterraine (intérieur de x1..x2, z1..z2) : sol en damier, murs blancs avec une frise aux couleurs de
+     * l'équipe, plafond lumineux ; avec {@code colonnes} : des colonnes et des bancs le long des murs du nord et du sud.
+     */
+    private static void salle(Maquette m, int x1, int z1, int x2, int z2, int sol, boolean colonnes) {
+        for (int x = x1 - 1; x <= x2 + 1; x++) {
+            for (int z = z1 - 1; z <= z2 + 1; z++) {
+                boolean mur = x == x1 - 1 || x == x2 + 1 || z == z1 - 1 || z == z2 + 1;
+                for (int y = sol - 1; y <= sol + 4; y++) {
+                    if (y == sol - 1) {
+                        m.poser(x, y, z, ((x + z) & 1) == 0 ? "white_concrete" : "light_gray_concrete");
+                    } else if (y == sol + 4) {
+                        m.poser(x, y, z, !mur && Math.floorMod(x - x1, 2) == 0 && Math.floorMod(z - z1, 3) == 1
+                                ? "sea_lantern" : "smooth_stone");
+                    } else if (mur) {
+                        m.poser(x, y, z, y == sol ? "smooth_quartz" : y == sol + 2 ? "{c}_glazed_terracotta"
+                                : "white_concrete");
+                    } else {
+                        m.effacer(x, y, z);
+                    }
+                }
+            }
+        }
+        if (!colonnes) {
+            return;
+        }
+        for (int x : new int[]{x1 + 1, x2 - 1}) {
+            for (int z : new int[]{z1 + 1, z2 - 1}) {
+                for (int y = sol; y <= sol + 3; y++) {
+                    m.poser(x, y, z, "quartz_pillar[axis=y]");
+                }
+            }
+        }
+        for (int x = x1 + 2; x <= x2 - 2; x++) {
+            m.poser(x, sol, z1, Etats.escalier("spruce_stairs", "north", false));
+            m.poser(x, sol, z2, Etats.escalier("spruce_stairs", "south", false));
+        }
+    }
+
+    /** Un bout du couloir du métro : murs blancs, frise aux couleurs de l'équipe, un néon tous les 4 blocs. */
     private static void couloir(Maquette m, int x, int z1, int z2, int sol) {
         for (int z = z1 - 1; z <= z2 + 1; z++) {
             boolean mur = z == z1 - 1 || z == z2 + 1;
             for (int y = sol - 1; y <= sol + 4; y++) {
                 if (y == sol - 1) {
-                    m.poser(x, y, z, "polished_andesite");
-                } else if (y == sol + 4 || mur) {
-                    m.poser(x, y, z, mur && y == sol + 1 ? "{c}_terracotta" : "stone_bricks");
+                    m.poser(x, y, z, z == (z1 + z2) / 2 ? "light_gray_concrete" : "polished_andesite");
+                } else if (y == sol + 4) {
+                    m.poser(x, y, z, !mur && z == (z1 + z2) / 2 && Math.floorMod(x, 4) == 0 ? "sea_lantern" : "smooth_stone");
+                } else if (mur) {
+                    m.poser(x, y, z, y == sol ? "polished_andesite" : y == sol + 2 ? "{c}_glazed_terracotta" : "white_concrete");
                 } else {
                     m.effacer(x, y, z);
                 }
             }
-        }
-        if (Math.floorMod(x, 6) == 0) {
-            m.poser(x, sol + 4, (z1 + z2) / 2, "sea_lantern");
         }
     }
 
@@ -756,13 +863,6 @@ final class DessinVille {
         }
         for (int z = LIMITE.z1() + 1; z <= LIMITE.z2() - 1; z++) {
             m.poser(LIMITE.x1() + 1, SOL + 1, z, "stone_brick_wall");
-        }
-        for (int x = LIMITE.x1() + 4; x < -2; x += 9) {
-            for (int z : new int[]{LIMITE.z1() + 2, LIMITE.z2() - 2}) {
-                if (m.vide(x, SOL + 1, z)) {
-                    Paysage.lampadaire(m, x, SOL, z, 3, "dark_oak_fence");
-                }
-            }
         }
     }
 }

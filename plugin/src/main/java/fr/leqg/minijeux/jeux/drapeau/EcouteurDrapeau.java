@@ -1,6 +1,7 @@
 package fr.leqg.minijeux.jeux.drapeau;
 
 import fr.leqg.core.espace.Espaces;
+import fr.leqg.minijeux.jeu.Cycle;
 import fr.leqg.minijeux.jeu.Partie;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -10,13 +11,15 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
 
 /**
- * Ce que la Capture du drapeau écoute en plus du cadre (thread principal) : les soins du porteur (il se soigne peu),
+ * Ce que la Capture du drapeau écoute en plus du cadre (thread principal) : l'étoile des classes pendant le compte à
+ * rebours (pendant la partie, c'est le jeu qui s'en occupe), les soins du porteur (il se soigne peu),
  * le feu (rien ne brûle, rien ne s'allume) et les perles de l'Ender (personne n'en a : on les refuse quand même). La
  * survie, le salon et les autres jeux ne passent jamais par ici.
  */
@@ -71,5 +74,20 @@ public final class EcouteurDrapeau implements Listener {
         if (jeu(event.getFrom().getWorld()) != null) {
             event.setCancelled(true);
         }
+    }
+
+    /** L'étoile des classes pendant le compte à rebours (le cadre ne passe les gestes au jeu qu'une fois parti). */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onEtoile(PlayerInteractEvent event) {
+        Player p = event.getPlayer();
+        if (!event.getAction().isRightClick() || !"classes".equals(Objets.role(event.getItem()))) {
+            return;
+        }
+        PartieDrapeau j = jeu(p.getWorld());
+        if (j == null || j.partie().etat() != Cycle.Etat.ATTENTE) {
+            return;
+        }
+        event.setCancelled(true);
+        j.ouvrirMenu(p);
     }
 }

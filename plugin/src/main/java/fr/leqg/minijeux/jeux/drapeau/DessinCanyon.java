@@ -50,13 +50,16 @@ final class DessinCanyon {
         cheminees(m, b, h);
         village(m, b);
         decor(m, b, h);
+        tranche(m, b);
         Paysage.murInvisible(m, LIMITE, LIMITE.y1(), LIMITE.y2());
         m = Paysage.finir(m);
 
-        PlanDrapeau.Bloc socle = new PlanDrapeau.Bloc(-55, PLATEAU + 2, -1);
+        PlanDrapeau.Bloc socle = new PlanDrapeau.Bloc(-55, PLATEAU + 3, -1);
         List<PlanArene.Point> app = new ArrayList<>();
+        // en éventail devant les arches de la grande maison
         for (int i = 0; i < 8; i++) {
-            app.add(new PlanArene.Point(-70.5 + (i % 2) * 2, PLATEAU + 1, -6.5 + (i / 2) * 3.5, -90f, 0f));
+            double z = -7.5 + i * 2;
+            app.add(new PlanArene.Point(-67.5 - Math.round(Math.abs(z + 0.5) / 3.0), PLATEAU + 1, z, -90f, 0f));
         }
         PlanDrapeau.Base rouge = new PlanDrapeau.Base(Equipe.ROUGE, socle, app,
                 new PlanArene.Point(-59.5, PLATEAU + 20, -0.5, -90f, 35f),
@@ -108,6 +111,23 @@ final class DessinCanyon {
         return base;
     }
 
+    /**
+     * La tranche de la carte, au nord et au sud (ce que voient les spectateurs) : une falaise pleine, sans trou de
+     * sentier ni bout de rivière coupé net.
+     */
+    private static void tranche(Maquette m, Bruit b) {
+        for (int x = -75; x < 0; x++) {
+            for (int z : new int[]{LIMITE.z1() + 1, LIMITE.z2() - 1}) {
+                int top = hauteur(b, x, z);
+                for (int y = BAS; y <= top; y++) {
+                    if (m.vide(x, y, z)) {
+                        m.poser(x, y, z, y == top ? "red_sandstone" : strate(y, x, z));
+                    }
+                }
+            }
+        }
+    }
+
     private static String strate(int y, int x, int z) {
         return STRATES[Math.floorMod(y + (int) Math.floor(Math.sin((x + z) / 23.0) * 1.5), STRATES.length)];
     }
@@ -138,7 +158,9 @@ final class DessinCanyon {
                     m.poser(x, y, z, e);
                 }
                 // la rivière
-                if (ax < 3.2 && bord(x, z) >= 0) {
+                // (plus large sous le pont de cordes : on peut y tomber sans se tuer ; fermée au bord de la carte)
+                double large = Math.abs(z + 0.5) < 7 ? 5.2 : 3.2;
+                if (ax < large && bord(x, z) >= 2) {
                     int fond = FOND - 2 - (ax < 1.5 ? 1 : 0);
                     for (int y = fond + 1; y <= FOND; y++) {
                         m.poser(x, y, z, "water");
@@ -459,7 +481,7 @@ final class DessinCanyon {
                 boolean bord = x == x1 || x == x2 || z == z1 || z == z2;
                 for (int yy = y; yy <= y + 6; yy++) {
                     if (yy == y) {
-                        m.poser(x, yy, z, ((x + z) & 1) == 0 ? "{c}_terracotta" : "smooth_red_sandstone");
+                        m.poser(x, yy, z, ((x + z) & 1) == 0 ? "{c}_concrete" : "smooth_red_sandstone");
                     } else if (yy == y + 6) {
                         m.poser(x, yy, z, "mud_bricks");
                     } else if (bord) {

@@ -22,9 +22,37 @@ import java.util.List;
  * @param yPoseMax    plus haut bloc qu'un joueur peut poser
  * @param yVide       sous cette hauteur, un joueur est tombé de la carte
  * @param chemins     les points de passage d'une base à l'autre (pour les tests : on peut aller d'un socle à l'autre)
+ * @param enseignes   les panneaux de la carte (textes posés à plat contre un mur : « Métro »…), des deux côtés
  */
 public record PlanDrapeau(CarteDrapeau carte, Maquette maquette, List<Base> bases, PlanArene.Point spectateurs,
-                          long heure, Zone limite, int yPoseMin, int yPoseMax, int yVide, List<Bloc> chemins) {
+                          long heure, Zone limite, int yPoseMin, int yPoseMax, int yVide, List<Bloc> chemins,
+                          List<Enseigne> enseignes) {
+
+    /** Une carte sans panneaux. */
+    public PlanDrapeau(CarteDrapeau carte, Maquette maquette, List<Base> bases, PlanArene.Point spectateurs, long heure,
+                       Zone limite, int yPoseMin, int yPoseMax, int yVide, List<Bloc> chemins) {
+        this(carte, maquette, bases, spectateurs, heure, limite, yPoseMin, yPoseMax, yVide, chemins, List.of());
+    }
+
+    /**
+     * Un panneau : un texte (MiniMessage) posé à plat, à la taille {@code taille}. {@code yaw} : le côté vers lequel le
+     * texte est tourné, comme le regard d'un joueur (0 : vers le sud, 90 : vers l'ouest, -90 : vers l'est).
+     */
+    public record Enseigne(double x, double y, double z, float yaw, String texte, float taille) {
+        /** Le même panneau de l'autre côté (demi-tour). */
+        public Enseigne tourne() {
+            return new Enseigne(Symetrie.x(x), y, Symetrie.z(z), Symetrie.yaw(yaw), texte, taille);
+        }
+    }
+
+    /** Ces panneaux (côté rouge) et leurs jumeaux du côté bleu. */
+    public static List<Enseigne> desDeuxCotes(List<Enseigne> rouges) {
+        List<Enseigne> out = new ArrayList<>(rouges);
+        for (Enseigne e : rouges) {
+            out.add(e.tourne());
+        }
+        return out;
+    }
 
     /** Un bloc. */
     public record Bloc(int x, int y, int z) {
@@ -100,6 +128,7 @@ public record PlanDrapeau(CarteDrapeau carte, Maquette maquette, List<Base> base
         }
         bases = List.copyOf(bases);
         chemins = List.copyOf(chemins);
+        enseignes = List.copyOf(enseignes);
     }
 
     public Base base(Equipe e) {

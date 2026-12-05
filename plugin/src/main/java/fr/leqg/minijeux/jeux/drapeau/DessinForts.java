@@ -49,6 +49,7 @@ final class DessinForts {
         terrain(m, b, h);
         route(m, h);
         sentiers(m, h);
+        falaises(m, b, h);
         fort(m, b);
         pont(m);
         foret(m, b, h);
@@ -56,10 +57,12 @@ final class DessinForts {
         Paysage.murInvisible(m, LIMITE, LIMITE.y1(), LIMITE.y2());
         m = Paysage.finir(m);
 
-        PlanDrapeau.Bloc socle = new PlanDrapeau.Bloc(-58, COUR + 2, -1);
+        PlanDrapeau.Bloc socle = new PlanDrapeau.Bloc(-58, COUR + 3, -1);
         List<PlanArene.Point> app = new ArrayList<>();
+        // en éventail devant les arches du donjon (personne ne bouche la vue de personne)
         for (int i = 0; i < 8; i++) {
-            app.add(new PlanArene.Point(-72.5 + (i % 2) * 2, COUR + 1, -6.5 + (i / 2) * 3.5, -90f, 0f));
+            double z = -7.5 + i * 2;
+            app.add(new PlanArene.Point(-69.5 - Math.round(Math.abs(z + 0.5) / 3.0), COUR + 1, z, -90f, 0f));
         }
         PlanDrapeau.Base rouge = new PlanDrapeau.Base(Equipe.ROUGE, socle, app,
                 new PlanArene.Point(-62.5, COUR + 24, -0.5, -90f, 35f),
@@ -153,6 +156,59 @@ final class DessinForts {
                 Paysage.colonne(m, x, z, BAS, top, dessus, "dirt", 3, "stone");
             }
         }
+    }
+
+    /**
+     * Les faces extérieures de l'île (ce que voient les spectateurs) : une vraie falaise, en couches irrégulières de
+     * pierre, d'andésite, de tuf et de pierre moussue, plus sombre vers le bas, de la mousse et de l'herbe vers le haut.
+     */
+    private static void falaises(Maquette m, Bruit b, int[][] h) {
+        for (int x = -80; x < 0; x++) {
+            for (int z = -46; z <= 45; z++) {
+                if (bord(x, z) > 2 || lit(x, z) >= 0) {
+                    continue;
+                }
+                int top = h[x + 80][z + 46];
+                for (int y = BAS; y < top; y++) {
+                    String e = m.etat(x, y, z);
+                    if (e == null || e.contains("water")) {
+                        continue;
+                    }
+                    m.poser(x, y, z, roche(b, x, y, z, top));
+                }
+            }
+        }
+    }
+
+    /** Un bloc de la falaise à cette hauteur ({@code top} : le dessus de la colonne). */
+    static String roche(Bruit b, int x, int y, int z, int top) {
+        double r = b.hasard(x * 3 + 1, y, z * 3 - 2);
+        int haut = top - y;
+        if (haut <= 2) {
+            return r < 0.45 ? "moss_block" : r < 0.7 ? "mossy_cobblestone" : r < 0.85 ? "dirt" : "stone";
+        }
+        if (y <= BAS + 1) {
+            return r < 0.6 ? "deepslate" : "cobbled_deepslate";
+        }
+        // des couches un peu ondulées
+        int couche = Math.floorMod(y + (int) Math.round(b.lisse(x + z * 0.7, z - x * 0.3, 9) * 4), 9);
+        String base = switch (couche) {
+            case 0, 1 -> "andesite";
+            case 3 -> "tuff";
+            case 5, 6 -> "stone";
+            case 7 -> haut < 8 ? "stone" : "deepslate";
+            default -> "stone";
+        };
+        if (r < 0.08) {
+            return "cobblestone";
+        }
+        if (r < 0.14 && haut < 9) {
+            return "mossy_cobblestone";
+        }
+        if (r < 0.18) {
+            return "gravel".equals(base) ? "stone" : "diorite";
+        }
+        return base;
     }
 
     // ════════════════════════════════════════════════════════════
@@ -365,6 +421,18 @@ final class DessinForts {
         donjon(m);
         // le socle du drapeau au milieu de la cour
         Paysage.socle(m, -58, COUR + 1, -1, 12, "chiseled_stone_bricks", Etats.dalle("stone_brick_slab", "bottom"));
+        // une chicane entre la porte et le drapeau : un muret crénelé qui casse la ligne de tir de la porte au socle
+        for (int z = -3; z <= 2; z++) {
+            m.poser(-50, COUR + 1, z, (z & 1) == 0 ? "mossy_stone_bricks" : "stone_bricks");
+            m.poser(-50, COUR + 2, z, "stone_bricks");
+            if (((z + 3) & 1) == 0) {
+                m.poser(-50, COUR + 3, z, Etats.dalle("stone_brick_slab", "bottom"));
+            }
+        }
+        for (int z : new int[]{-4, 3}) {
+            m.poser(-50, COUR + 1, z, "mossy_cobblestone_wall");
+            m.poser(-50, COUR + 2, z, Etats.lanterne("lantern", false));
+        }
         // le décor de la cour : baraquements, meules, tonneaux, cibles, un puits
         baraque(m, -66, FZ1 + 2, 2);
         baraque(m, -66, FZ2 - 2, 0);

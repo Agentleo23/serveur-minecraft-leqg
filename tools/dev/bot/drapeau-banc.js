@@ -13,6 +13,8 @@
 //   D6 kill -9 après save-all pendant une partie (porteur) : arène supprimée, survie rendue à la connexion
 //   D7 entraînement seul (admin) : on vole et on ramène, pas de victoire, /qg quitter, aucune stat
 //   D8 seize bots sur les trois cartes : deux équipes de huit, chacun dans sa base, arrêt par l'admin
+//   D9 à pied (sans téléportation ni saut) jusqu'au socle ennemi puis au sien, sur les trois cartes ; menu des classes
+//      au compte à rebours, classe gardée d'une partie à l'autre, barre du porteur, boussole, faisceau blanc
 // Usage : node drapeau-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <D1 D2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de D6).
@@ -244,12 +246,12 @@ async function attendreDepart (bots, since, ms = 40000) {
   return waitFor(() => bots.every((b) => said(b, /Capture du drapeau : carte/, since[b.username] || 0)), ms, 200);
 }
 /** Les socles (bloc de la bannière) de chaque carte : la base bleue est la rouge tournée d'un demi-tour. */
-const SOCLES = { forts: [-58, 67, -1], ville: [-52, 66, -1], canyon: [-55, 72, -1] };
+const SOCLES = { forts: [-58, 68, -1], ville: [-50, 67, -1], canyon: [-55, 73, -1] };
 const CHEMIN = { forts: [-30, 65, -1], ville: [-20, 65, -1], canyon: [-20, 65, -1] };
 const tourne = ([x, y, z]) => [-1 - x, y, -1 - z];
 const socle = (carte, eq) => eq === 'Rouge' ? SOCLES[carte] : tourne(SOCLES[carte]);
-/** Juste à côté du socle d'une équipe, côté milieu de la carte. */
-const aCote = (carte, eq) => { const [x, y, z] = socle(carte, eq); return eq === 'Rouge' ? [x + 1.5, y, z + 0.5] : [x - 0.5, y, z + 0.5]; };
+/** Juste à côté du socle d'une équipe, côté milieu de la carte (debout sur l'estrade, un bloc sous la bannière). */
+const aCote = (carte, eq) => { const [x, y, z] = socle(carte, eq); return eq === 'Rouge' ? [x + 1.5, y - 1, z + 0.5] : [x - 0.5, y - 1, z + 0.5]; };
 /** Un point de passage loin des deux socles (côté rouge ou bleu). */
 const loin = (carte, eq) => { const p = CHEMIN[carte]; const [x, y, z] = eq === 'Rouge' ? p : tourne(p); return [x + 0.5, y, z + 0.5]; };
 const tp = (w, n, [x, y, z]) => rcon(`execute in ${w} run tp ${n} ${x} ${y} ${z}`);
@@ -292,11 +294,11 @@ S.D1 = async () => {
     const [R1, R2] = E.Rouge; const [B1, B2] = E.Bleue;
     check(E.Rouge.every((n) => pos(n).x < -40) && E.Bleue.every((n) => pos(n).x > 40), 'D1 chacun dans le donjon de sa base', names.map((n) => `${n}:${pos(n).x.toFixed(0)}`).join(' '));
     // l'équipement du Guerrier (par défaut), la boussole, l'étoile des classes
-    check(slotId(R1, 0) === 'iron_sword' && porte(R1, 'chest') === 'iron_chestplate' && slotId(R1, 8) === 'compass' && slotId(R1, 7) === 'nether_star',
-      'D1 Guerrier : épée et plastron en fer, boussole, étoile des classes', `${slotId(R1, 0)} ${porte(R1, 'chest')} ${slotId(R1, 7)} ${slotId(R1, 8)}`);
+    check(slotId(R1, 0) === 'iron_sword' && porte(R1, 'chest') === 'leather_chestplate' && porte(R1, 'head') === 'iron_helmet' && slotId(R1, 8) === 'compass' && slotId(R1, 7) === 'nether_star',
+      'D1 Guerrier : épée en fer, plastron en cuir teint, casque en fer, boussole, étoile des classes', `${slotId(R1, 0)} ${porte(R1, 'chest')} ${slotId(R1, 7)} ${slotId(R1, 8)}`);
     const [rx, ry, rz] = socle('forts', 'Rouge'); const [bx, by, bz] = socle('forts', 'Bleue');
     check(est(w, rx, ry, rz, 'minecraft:red_banner') && est(w, bx, by, bz, 'minecraft:blue_banner'), 'D1 les deux bannières sur leurs socles');
-    check(est(w, rx, ry - 2, rz, 'minecraft:beacon') && est(w, rx, ry - 1, rz, 'minecraft:red_stained_glass') && est(w, bx, by - 1, bz, 'minecraft:blue_stained_glass'), 'D1 sous chaque bannière : verre teinté et balise');
+    check(est(w, rx, ry - 3, rz, 'minecraft:beacon') && est(w, rx, ry - 1, rz, 'minecraft:red_stained_glass') && est(w, rx, ry - 2, rz, 'minecraft:red_stained_glass') && est(w, bx, by - 1, bz, 'minecraft:blue_stained_glass'), 'D1 sous chaque bannière : deux verres teintés et la balise');
     check(await waitFor(() => titresBarres(a).some((t) => /premier à/.test(t)), 3000, 200), 'D1 barre de boss : le score « premier à 3 »', titresBarres(a).join(' | '));
     await sleep(3500); // fin de la protection du départ
     // pas de coup entre coéquipiers
@@ -312,6 +314,7 @@ S.D1 = async () => {
     check(await waitFor(() => tete(R1) === 'blue_banner', 3000, 100), `D1 ${R1} touche le drapeau Bleu : la bannière sur sa tête`, String(tete(R1)));
     check(await saidSoon(a, new RegExp(`${R1} vole le drapeau Bleu !`), t1), `D1 « ${R1} vole le drapeau Bleu ! »`, a.inbox.slice(t1).join(' | '));
     check(air(w, bx, by, bz), 'D1 le socle bleu est vide');
+    check(est(w, bx, by - 1, bz, 'minecraft:white_stained_glass') && est(w, bx, by - 2, bz, 'minecraft:white_stained_glass'), 'D1 drapeau parti : les verres (et le faisceau) deviennent blancs');
     check(brille(R1) && aEffet(R1, 'slowness'), 'D1 le porteur brille et va moins vite', effets(R1));
     check(await waitFor(() => titresBarres(B[B1]).some((t) => /Ton drapeau est volé/.test(t)), 3000, 200), 'D1 barre de boss des Bleus : « Ton drapeau est volé ! »', titresBarres(B[B1]).join(' | '));
     check(B[B1].titres.slice(-6).some((t) => /Ton drapeau est volé/.test(t)), 'D1 titre des Bleus : « Ton drapeau est volé ! »', B[B1].titres.slice(-4).join(' | '));
@@ -321,7 +324,8 @@ S.D1 = async () => {
     check(await saidSoon(a, new RegExp(`Capture ! ${R1} ramène le drapeau Bleu : Rouge 1 – 0 Bleue\\.`), t2), `D1 « Capture ! ${R1} … Rouge 1 – 0 Bleue »`, a.inbox.slice(t2).join(' | '));
     await sleep(400);
     check(est(w, bx, by, bz, 'minecraft:blue_banner'), 'D1 le drapeau Bleu est revenu sur son socle');
-    check(tete(R1) === 'chainmail_helmet' && !brille(R1) && !aEffet(R1, 'slowness'), 'D1 le porteur reprend son casque, ne brille plus', `${tete(R1)} ${effets(R1)}`);
+    check(est(w, bx, by - 1, bz, 'minecraft:blue_stained_glass'), 'D1 le faisceau bleu revient avec le drapeau');
+    check(tete(R1) === 'iron_helmet' && !brille(R1) && !aEffet(R1, 'slowness'), 'D1 le porteur reprend son casque, ne brille plus', `${tete(R1)} ${effets(R1)}`);
     // maison vide : on ne marque pas si son propre drapeau n'est pas là
     tp(w, B1, aCote('forts', 'Rouge'));
     check(await waitFor(() => tete(B1) === 'red_banner', 3000, 100), `D1 ${B1} vole le drapeau Rouge`);
@@ -427,14 +431,14 @@ S.D1 = async () => {
       check(said(C, /ne peux casser que les blocs posés/, tc) || C.actionBars.some((x) => /ne peux casser que/.test(x)), '« Tu ne peux casser que les blocs posés par les joueurs. »', C.actionBars.slice(-3).join(' | '));
     }
     // on ne mure pas un drapeau
-    tp(w, R2, [rx + 2.5, ry, rz + 0.5]);
+    tp(w, R2, [rx + 2.5, ry - 1, rz + 0.5]);
     await sleep(800);
-    const pres = C.blockAt(new Vec3(rx + 2, ry - 1, rz));
+    const pres = C.blockAt(new Vec3(rx + 2, ry - 2, rz));
     if (pres) {
       await tenir(C, 'red_wool');
       try { await C.placeBlock(pres, new Vec3(0, 1, 0)); } catch (e) { /* refusé */ }
       await sleep(700);
-      check(!est(w, rx + 2, ry, rz, 'minecraft:red_wool'), 'D1 pas de bloc posé à côté du socle');
+      check(!est(w, rx + 2, ry - 1, rz, 'minecraft:red_wool'), 'D1 pas de bloc posé à côté du socle');
     }
     tp(w, R2, loin('forts', 'Rouge'));
     // troisième capture : victoire
@@ -692,6 +696,93 @@ S.D8 = async () => {
   check(ok, 'D8 aucune erreur', err);
   for (const x of bots) await retour(x);
   for (const x of bots) await quit(x);
+};
+
+/**
+ * Marche tout droit (sans sauter, sans téléportation) vers ce point jusqu'à moins de {@code proche} blocs ; rend la
+ * plus petite distance atteinte.
+ */
+async function marcher (bot, [tx, , tz], proche = 0.6, ms = 9000) {
+  const fin = Date.now() + ms;
+  let mini = Infinity;
+  bot.setControlState('jump', false);
+  while (Date.now() < fin) {
+    const p = bot.entity.position;
+    const d = Math.hypot(tx - p.x, tz - p.z);
+    mini = Math.min(mini, d);
+    if (d < proche) break;
+    await bot.lookAt(new Vec3(tx, p.y + bot.entity.height * 0.9, tz), true);
+    bot.setControlState('forward', true);
+    await sleep(100);
+  }
+  bot.clearControlStates();
+  await sleep(300);
+  return mini;
+}
+const AXE = { forts: -7, ville: -7, canyon: -7 };
+
+// D9 retouches du directeur artistique : à pied (sans téléportation ni saut), on monte sur l'estrade du socle ennemi, on
+//    vole, on monte sur la sienne et on marque, sur les trois cartes ; le menu des classes s'ouvre pendant le compte à
+//    rebours et la classe choisie est gardée d'une partie à l'autre ; la barre du porteur ; la boussole du drapeau ; le
+//    faisceau blanc quand le drapeau est parti ; le Guerrier en cuir teint.
+S.D9 = async () => {
+  const l0 = logText().length;
+  const { bots, avant } = await preparer(['Pied1']);
+  const [a] = bots;
+  await depart(a);
+  let premiere = true;
+  for (const carte of ['forts', 'ville', 'canyon']) {
+    const r0 = reperes(bots);
+    const nf = a.fenetres.length;
+    const w = await lancer(bots, carte, 5);
+    check(/^leqg:partie_drapeau_/.test(w || ''), `D9 ${carte} : entraînement lancé`, w);
+    check(await waitFor(() => a.fenetres.length > nf, 6000, 100), `D9 ${carte} : le menu des classes s'ouvre pendant le compte à rebours`);
+    const f = a.fenetres[a.fenetres.length - 1];
+    if (premiere && f) {
+      check(/Choisis ta classe/.test(JSON.stringify(f.title)), 'D9 menu « Choisis ta classe »');
+      try { await a.clickWindow(14, 0, 0); } catch (e) { /* vérifié au départ */ }
+      await sleep(600);
+      check(a.actionBars.slice(-3).some((x) => /Tu commenceras en Éclaireur/.test(x)), 'D9 « Tu commenceras en Éclaireur. »', a.actionBars.slice(-3).join(' | '));
+    } else if (f) {
+      try { a.closeWindow(f); } catch (e) { /* rien */ }
+    }
+    check(await attendreDepart(bots, r0), `D9 ${carte} : départ`);
+    await sleep(800);
+    check(aEffet('Pied1', 'speed') && porte('Pied1', 'chest') === 'leather_chestplate', `D9 ${carte} : parti en Éclaireur${premiere ? '' : ' (classe gardée de la partie d\'avant)'}`, `${porte('Pied1', 'chest')} ${effets('Pied1')}`);
+    const nomB = rcon('data get entity Pied1 Inventory[{Slot:8b}].components."minecraft:custom_name".text');
+    check(/Boussole/.test(nomB) && !/magnétisée/.test(nomB), `D9 ${carte} : la boussole s'appelle « Boussole … »`, nomB.slice(0, 200));
+    premiere = false;
+    await sleep(3000);
+    const [bx, by, bz] = socle(carte, 'Bleue'); const [rx, ry, rz] = socle(carte, 'Rouge');
+    // vers le socle bleu, depuis son côté (7 blocs), à pied
+    const db = AXE[carte];
+    tp(w, 'Pied1', [bx + 0.5 - db, by - 2, bz + 0.5]);
+    await sleep(1200);
+    const y0 = a.entity.position.y;
+    const m1 = await marcher(a, [bx + 0.5, 0, bz + 0.5], 0.8);
+    check(await waitFor(() => tete('Pied1') === 'blue_banner', 2500, 100), `D9 ${carte} : à pied jusqu'au socle bleu, sans sauter : drapeau volé`, `plus près ${m1.toFixed(2)} ; y ${y0.toFixed(2)} → ${a.entity.position.y.toFixed(2)} ; ${JSON.stringify(pos('Pied1'))}`);
+    check(a.entity.position.y >= by - 1 - 0.01, `D9 ${carte} : monté sur l'estrade (y ${a.entity.position.y.toFixed(2)})`);
+    check(est(w, bx, by - 1, bz, 'minecraft:white_stained_glass'), `D9 ${carte} : faisceau blanc, le drapeau est parti`);
+    check(await waitFor(() => titresBarres(a).some((t) => /Tu as le drapeau/.test(t)), 3000, 200), `D9 ${carte} : barre du porteur « Tu as le drapeau ! Ramène-le à ton socle »`, titresBarres(a).join(' | '));
+    // vers son socle, à pied
+    const t = a.inbox.length;
+    tp(w, 'Pied1', [rx + 0.5 + db, ry - 2, rz + 0.5]);
+    await sleep(1200);
+    const m2 = await marcher(a, [rx + 0.5, 0, rz + 0.5], 0.8);
+    check(await saidSoon(a, /Capture ! Pied1 ramène le drapeau Bleu/, t, 3000), `D9 ${carte} : à pied jusqu'à son socle : capture`, `plus près ${m2.toFixed(2)} ; ${a.inbox.slice(t).join(' | ')}`);
+    check(est(w, bx, by - 1, bz, 'minecraft:blue_stained_glass'), `D9 ${carte} : le faisceau bleu revient`);
+    check(await waitFor(() => !titresBarres(a).some((t2) => /Tu as le drapeau/.test(t2)), 3000, 200), `D9 ${carte} : plus de barre du porteur après la capture`, titresBarres(a).join(' | '));
+    a.chat('/qg quitter');
+    check(await waitFor(() => dim('Pied1') === 'leqg:minijeux', 8000, 300), `D9 ${carte} : /qg quitter`);
+    await waitFor(() => arenaDirs().length === 0, 15000, 500);
+    await sleep(1500);
+  }
+  propreAuSalon('Pied1', 'D9');
+  await retour(a);
+  comparerSurvie('Pied1', avant.Pied1, 'D9', 2400, 1500);
+  const [ok, err] = sansErreur(l0);
+  check(ok, 'D9 aucune erreur', err);
+  await quit(a);
 };
 
 (async () => {

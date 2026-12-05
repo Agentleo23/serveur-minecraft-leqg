@@ -287,7 +287,8 @@ public final class Partie implements Presence.Inscrite {
                 afficher(now);
                 if (s <= 5 || s % 5 == 0) {
                     for (Player p : joueursDansLArene()) {
-                        cadre.msg().title(p, "<yellow>" + s, "<gray>" + type.nom(), 0, 25, 0);
+                        // (de 5 en 5, le titre reste juste une seconde : il ne survit pas au chiffre suivant du tableau)
+                        cadre.msg().title(p, "<yellow>" + s, "<gray>" + type.nom(), 0, s <= 5 ? 25 : 20, 0);
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.2f);
                     }
                 }
