@@ -211,6 +211,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** — **Contre-vérification sceptique de la Capture du drapeau (2.13.0)** (branche locale `leqg42/drapeau`,
+  rien de publié ni poussé). Réparé : porteur caché dans une zone de départ (la sienne ou celle d'en face : intouchable) →
+  les zones ne protègent plus le porteur ; Éclaireur porteur pas ralenti → vitesse retirée ; feux d'artifice qui
+  blessaient → sans dégâts ; « 2 contre 2 » à un abandon ; barre de boss suivie en survie pendant les résultats ;
+  entraînement plus long que le temps annoncé ; « 1 minutes » ; titre de forfait ; bilan d'une partie annulée ; toit
+  possible au-dessus d'un socle. Bancs : JUnit 1038, `drapeau-banc.js tout` 584/584 (nouveaux D10-D12), B1-B12 137/137,
+  LG1 55/55, mise à jour 2.12.0 → 2.13.0 41/41 (tableau dans `docs/dev/TESTING.md`). **Verdict : prêt à publier.**
 - **05/12/2026** (matin) — **Retouches du directeur artistique de la Capture du drapeau** (même branche
   `leqg42/drapeau`, rien de publié ni poussé) : socle en estrade où l'on monte à pied, rayon blanc quand le drapeau est
   parti, drapeau tombé qui brille avec compte à rebours, Guerrier en cuir teint et fer garni, barre du porteur, classe

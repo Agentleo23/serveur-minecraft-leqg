@@ -3089,3 +3089,46 @@ rouge, jambières garnies) ; drapeau tombé (contour, étincelles, « retour à 
 boussole et des jambières ; falaises des Forts, chicane ; place de la Ville, entrée du métro, couloir, salle, station
 (rame, rails, panneau, bancs) ; bord du Canyon, rivière, départ bleu, socle rouge.
 
+
+### Contre-vérification sceptique de la Capture du drapeau (2.13.0)
+
+Relecture complète du jeu (`PartieDrapeau`, `EcouteurDrapeau`, `Chantier`, logique pure, réglages, cadre) et attaques
+sur un vrai serveur. Réparé (chaque réparation a son contrôle, et **D10/D11 rejoués avec le jar d'avant échouent sur
+chacune** : 66/81) :
+
+| Trouvé | Réparation | Vérifié par |
+|---|---|---|
+| **Le porteur se cachait dans une zone de départ** : dans la sienne (on ne pouvait plus le frapper, il attendait que son drapeau revienne) comme dans celle d'en face (les défenseurs ne pouvaient rien contre lui) | les zones de départ protègent tout le monde **sauf le porteur** | D10 (vie 20 → 20 avant, frappé après, dans les deux zones ; un non-porteur reste protégé) |
+| **L'Éclaireur porteur gardait sa vitesse** : sa lenteur de porteur et sa vitesse s'annulaient | la vitesse est retirée quand il prend le drapeau, rendue quand il le lâche ou le ramène | D10 (effets lus par `data get`) |
+| **Les feux d'artifice blessaient** : la fusée d'une capture enlevait jusqu'à quatre cœurs autour du socle (et pouvait tuer le porteur suivant) | `EcouteurDrapeau.onFusee` : aucune fusée ne fait de dégâts dans une arène du drapeau | D10 (vie 24 → 16,5 avant, inchangée après) |
+| « X abandonne. **2 contre 2.** » : le compte d'abandon comptait encore celui qui partait | `ligneVivants` et `compteVivants` ne comptent que les présents | D10 (« Sc4 abandonne. 2 contre 1. ») |
+| `/survie` **pendant l'écran des résultats** : la barre de boss du jeu suivait le joueur en survie (le jeu ne reçoit plus de tick) | une tâche retire barre et heure à qui n'est plus dans l'arène hors partie | D10 (`mjtest infos` en survie : `barres=0` ; avant : `barres=1`) |
+| **L'entraînement durait plus que le temps annoncé** (temps + mort subite) | seul, la partie s'arrête au bout de `duree-minutes`, « Entraînement terminé », sans mort subite | D11 (arrêté à 1 min, encore en jeu après 80 s avant) |
+| « 1 minutes » (annonce de l'entraînement, règle « au bout de ») | `TextUtil.count` | D11 (« La partie dure 1 minute au plus ») |
+| Forfait : titre « X gagne ! » avec le score, sans dire pourquoi | sous-titre « Les autres sont partis » | D11 |
+| Partie **annulée** (un des deux part pendant le compte à rebours) : l'autre recevait le bilan « Pas de capture… » | pas de bilan pour une partie qui n'a pas commencé | D11 (« partie annulée », pas de bilan) |
+| Un toit pouvait être posé au-dessus d'un socle (la zone SOCLE s'arrêtait 5 blocs plus haut) : il cachait le rayon et le drapeau | rien ne se pose au-dessus d'un socle, jusqu'à la hauteur de pose maximale | `rienAuDessusDUnSocleJusquAuCiel` (trois cartes, deux bases) |
+
+Nouveaux scénarios du banc : **D10** (4 joueurs, Forts) Éclaireur porteur ralenti puis vitesse rendue, porteur frappé
+dans sa zone et dans la zone adverse, non-porteur protégé, fusée invoquée sans dégâts, abandon et compte, `/survie`
+pendant les résultats, salon propre et survie identique ; **D11** entraînement d'une minute arrêté au temps annoncé,
+forfait et son titre, duel annulé pendant le compte à rebours (sans bilan) ; **D12** deux duels en même temps (Forts et
+Ville) avec `leqg reload` en pleine partie : chacun reste chez lui, chacun gagné au temps.
+
+Relu sans défaut : règle d'or (`dansLArene`, `Presence`, `quitterLesParties` du cadre), objets du jeu (ni jetés, ni
+déplacés, ni dans l'artisanat, armure non retirable, rendus au coffre de survie au retour), drapeau qui retourne à sa
+base (mort, déconnexion, vide, eau, `/survie`), deux parties (blocs et drapeaux par partie), réglages abîmés (bornes de
+`MiniJeuxSettings`, avertissements), stats (une vraie partie seulement), textes et accords.
+
+**Pas réparé (à savoir, hors du jeu)** : la santé maximale (attribut) d'un joueur qui en a plus en survie (24) le suit
+dans les mini-jeux (cadre commun) ; il retrouve sa survie à l'identique au retour.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1038 tests, 0 échec (1 nouveau) |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 OK |
+| `drapeau-banc.js tout` (D1-D12, réglages) | 584/584 |
+| D10 + D11 avec le jar d'avant (commit `cd04342`) | 66/81 : les réparations détectées (les deux relevés de survie de D11 dérivaient parce que le banc d'avant laissait attendre Ff1 et Ff2 en survie, corrigé depuis) |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf `--prod`) | 55/55 |
+| Mise à jour 2.12.0 → 2.13.0 sur place (`maj-a-chaud.js`, jar 2.12.0 du pack publié, SHA-256 `6033d139…`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.13.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
