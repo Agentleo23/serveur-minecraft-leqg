@@ -214,6 +214,34 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 - **05/12/2026** (matin) — Le propriétaire : « termine ta tâche en cours, arrête-toi, et reprends mardi à 7 h ». Rappel
   programmé pour le **mardi 08/12/2026 à 7 h** (heure de Paris). Après la Capture du drapeau (2.13.0), il reste : 2.14.0
   Défense du QG, 2.15.0 Death Run, 2.16.0 Le Mur, 2.17.0 Parkour et Dropper, 2.18.0 Manhunt (workflow-jeu.md).
+- **05/12/2026** — **Contre-vérification sceptique de la Capture du drapeau (2.13.0)** (branche locale `leqg42/drapeau`,
+  rien de publié ni poussé). Réparé : porteur caché dans une zone de départ (la sienne ou celle d'en face : intouchable) →
+  les zones ne protègent plus le porteur ; Éclaireur porteur pas ralenti → vitesse retirée ; feux d'artifice qui
+  blessaient → sans dégâts ; « 2 contre 2 » à un abandon ; barre de boss suivie en survie pendant les résultats ;
+  entraînement plus long que le temps annoncé ; « 1 minutes » ; titre de forfait ; bilan d'une partie annulée ; toit
+  possible au-dessus d'un socle. Bancs : JUnit 1038, `drapeau-banc.js tout` 584/584 (nouveaux D10-D12), B1-B12 137/137,
+  LG1 55/55, mise à jour 2.12.0 → 2.13.0 41/41 (tableau dans `docs/dev/TESTING.md`). **Verdict : prêt à publier.**
+- **05/12/2026** (matin) — **Retouches du directeur artistique de la Capture du drapeau** (même branche
+  `leqg42/drapeau`, rien de publié ni poussé) : socle en estrade où l'on monte à pied, rayon blanc quand le drapeau est
+  parti, drapeau tombé qui brille avec compte à rebours, Guerrier en cuir teint et fer garni, barre du porteur, classe
+  gardée et menu ouvert au compte à rebours, métro de la Ville refait (néons, salle, station, rame, panneaux),
+  lampadaires seuls, falaises des Forts, bord du Canyon fermé. Banc D9 (marche à pied), JUnit 1037, vrai client vu
+  (détails dans `docs/dev/TESTING.md`). **Reste** : sceptique, puis publier avec l'accord du propriétaire.
+- **05/12/2026** (nuit, encore plus tard) — **2.13.0 (plugin, branche locale `leqg42/drapeau`, /home/user/wt-drapeau, rien
+  de publié ni poussé)** : la **Capture du drapeau** aux mini-jeux (jeu `drapeau`, `fr.leqg.minijeux.jeux.drapeau`) :
+  Rouges contre Bleus, 2 à 16 joueurs (mieux à partir de 4 ; seul = entraînement), équipes égales et rééquilibrées
+  quand quelqu'un part ; drapeau (bannière) sur un socle à balise, volé en le touchant ; porteur : bannière sur la tête,
+  brille, lenteur, se soigne mal, dans la barre de boss et la boussole des défenseurs ; capture seulement si son drapeau
+  est à sa place ; drapeau tombé : un défenseur le renvoie, un coéquipier le reprend, sinon retour tout seul (25 s) ;
+  réapparition 5 s (8 s pour un porteur) avec la classe (Guerrier, Archer, Éclaireur, Constructeur) et 3 s de
+  protection ; seuls les blocs posés se cassent ; 3 captures ou le meneur à 12 min, mort subite à égalité ; meilleurs
+  joueurs, bilans, revanche, stats `mj.drapeau.*` ; **trois cartes symétriques dessinées par le code** au vote : les
+  Deux Forts, la Ville du QG, le Canyon ; réglages `jeux.drapeau` (remplacé tout seul s'il n'a pas été modifié,
+  empreinte 2.12.0). Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.12.0 à la 2.13.0 », DISCORD
+  (stats), TESTING. Bancs : JUnit 1034, `drapeau-banc.js tout` 386/388 puis D1 108/108 (compteurs attendus plus
+  longtemps), B1-B12 137/137, mise à jour 2.12.0 → 2.13.0 41/41 (« Tout est en ordre ✔ »), vrai client (les trois
+  cartes, porteur vu de face). **Reste** : directeur artistique, sceptique, publier avec l'accord du propriétaire ;
+  puis Défense du QG.
 - **05/12/2026** (encore plus tard) — **2.12.0 publiée** (pack `beed1f5b…`) : Dessine et devine (Atelier, Cinéma, Salle de
   classe ; tableau 32×18, pinceau à distance, 16 couleurs, pot, 372 mots dans minijeux.yml, mot jamais montré, indices,
   podium), retouches du directeur artistique, sceptique (fuites du mot bouchées : lettres déguisées, micro pendant le

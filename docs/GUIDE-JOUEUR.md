@@ -695,7 +695,57 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
   qu'un joueur, la partie s'arrête. Ce que tu écris pendant la partie reste dans la partie : le chat de la survie ne
   voit ni les propositions ni le mot.
 
-D'autres jeux (Capture du drapeau, Défense du QG…) arriveront avec les prochaines mises à jour du serveur. L'admin
+### 🚩 Capture du drapeau (4 à 16 joueurs, trois cartes)
+
+**Rouges contre Bleus : vole le drapeau ennemi et ramène-le chez toi, sans te faire voler le tien.** Une partie dure
+**12 minutes** au plus ; la **première équipe à 3 captures** gagne tout de suite.
+
+- **Rejoindre** : au salon, boussole → Capture du drapeau (ou `/qg rejoindre drapeau`). Dès que vous êtes deux, la
+  partie démarre après le compte à rebours (à deux, c'est un duel ; c'est mieux à partir de quatre). Les équipes
+  sont faites toutes seules, à parts égales (une de plus au plus). Seul, l'admin peut te lancer un **entraînement**
+  (tu visites la carte et tu t'entraînes à voler le drapeau Bleu, rien n'est compté).
+- **Les drapeaux** : chaque base a son drapeau, une bannière posée sur un **socle** (une petite estrade où l'on monte
+  à pied, un pilier de verre de sa couleur et une balise : le rayon se voit de loin ; il devient **blanc** quand le
+  drapeau n'est pas chez lui). Pour voler le drapeau ennemi, **touche-le** (monte sur l'estrade). Tu le portes alors **sur la
+  tête** : tu **brilles** (tout le monde te voit à travers les murs), tu vas **un peu moins vite** (l'Éclaireur aussi : il
+  perd sa vitesse tant qu'il porte le drapeau) et tu te soignes mal ; une barre en haut te rappelle ce que tu dois faire. Ramène-le à **ton socle** : **un point**, mais **seulement si ton propre drapeau est à sa place** (« Ton drapeau
+  n'est pas à sa place : récupère-le d'abord ! »).
+- **Le porteur tué lâche le drapeau** au sol (il tourne, brille, fait une colonne d'étincelles et dit « retour à sa
+  base dans 18 s »). Un **défenseur** qui le touche le
+  **renvoie à sa base** ; un **attaquant** le **reprend** ; personne ? il revient **tout seul** au bout de 25 secondes.
+  Tombé dans le vide ou dans la lave avec le drapeau : il rentre tout de suite chez lui.
+- **La boussole du drapeau** (case 9) montre le drapeau qui compte : **le tien** s'il est volé ou tombé, sinon celui de
+  l'ennemi. La barre du haut dit le score et prévient (« Ton drapeau est volé ! Porté par … », « Ton drapeau est au
+  sol ! Touche-le avant 18 s », « Léa a le drapeau ennemi : escorte-le ! »).
+- **Mourir** : tu regardes la partie pendant **5 secondes** (8 si tu portais le drapeau), puis tu réapparais dans ta
+  base avec ton équipement, protégé 3 secondes. Pas de coup entre coéquipiers ; personne ne se bat dans les zones de
+  départ, **sauf contre le porteur d'un drapeau** : il n'est protégé nulle part (pas question d'aller s'y cacher avec).
+- **Les classes** (l'**étoile**, clic droit ; le menu s'ouvre tout seul pendant le compte à rebours, et ta classe
+  est gardée pour la partie suivante) : **Guerrier** (épée en fer, casque et jambières en fer, plastron de cuir à la
+  couleur de l'équipe, renforcé : il défend et escorte),
+  **Archer** (arc, 24 flèches, épée en pierre : il arrête le porteur de loin), **Éclaireur** (rapide, peu d'armure :
+  il court voler le drapeau), **Constructeur** (48 blocs de laine, hache, cisailles : il bouche les passages et bâtit
+  des murs). Dans ta base, ta nouvelle classe compte tout de suite ; ailleurs, à ta prochaine réapparition.
+- **Les blocs** : tu ne peux **casser que les blocs posés par les joueurs** (la carte ne se casse pas). On ne pose
+  rien **autour d'un drapeau** (on ne l'enferme pas, et rien au-dessus non plus : son rayon doit se voir) ni dans les
+  zones de départ.
+- **Gagner** : 3 captures, ou l'équipe qui mène à la fin du temps. À égalité, **mort subite** (3 minutes au plus) :
+  la prochaine capture gagne ; toujours rien ? égalité. À la fin, « **Les meilleurs de la partie** » (meilleur
+  porteur, défenseur, combattant), ton bilan (« Tu as ramené 2 drapeaux, renvoyé 1 fois ton drapeau chez toi et
+  éliminé 3 joueurs. »), des feux d'artifice, puis retour au salon et une revanche (**[Rejouer]**).
+- **Si quelqu'un part**, les équipes se rééquilibrent toutes seules (« X passe dans l'équipe Bleue pour
+  équilibrer. ») ; le drapeau qu'il portait rentre chez lui. S'il ne reste qu'une équipe, elle gagne.
+- **Le tableau à droite** : le score et l'état de chaque drapeau (⚑ à sa place, volé, au sol), ta classe, tes
+  captures, retours et éliminations, la carte.
+- **Trois cartes**, au vote dans le menu :
+  - **Les Deux Forts** : deux châteaux face à face, une rivière, trois ponts et la forêt au milieu.
+  - **La Ville du QG** : une avenue, des ruelles, des toits reliés et un métro, au coucher du soleil.
+  - **Le Canyon** : des mesas rouges, des ponts de corde au-dessus du ravin et une rivière tout au fond (seule l'eau
+    amortit une chute !).
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
+  affaires (rien du jeu, ni bannière ni épée, ne passe en survie).
+
+D'autres jeux (Défense du QG, Death Run…) arriveront avec les prochaines mises à jour du serveur. L'admin
 peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)

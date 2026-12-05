@@ -2992,3 +2992,143 @@ un joueur peut toujours dessiner des lettres au tableau (comme à Hypixel, c'est
 | B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
 | LG1 (`lg1-preparation.js`, serveur neuf `--prod`) | 55/55 (un premier passage 54/55 sur LG1-50b, radio lue avant la distribution des objets, sans lien avec le Dessine ; rejoué : 55/55) |
 | Mise à jour 2.11.0 → 2.12.0 sur place (`maj-a-chaud.js`, jar 2.11.0 du pack publié `8764d4f`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.12.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
+
+## La Capture du drapeau (2.13.0)
+
+Jeu `drapeau` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.drapeau`) : logique pure (`Arbitre` : drapeaux à la base,
+portés ou au sol, vols, reprises, retours, captures seulement si son drapeau est à sa place, retour tout seul,
+objectif, fin du temps, mort subite, fiches des joueurs ; `Repartir` : équipes égales, rééquilibrage ; `Chantier` : où
+l'on pose et ce que l'on casse ; `Symetrie` ; `ReglagesDrapeau` ; `Classe`), `PartieDrapeau` (départ, touches des
+drapeaux, porteur, morts et réapparitions, classes, blocs, barres de boss par équipe, tableau, boussole, titres, sons,
+particules, meilleurs joueurs, bilans, stats, revanche), `Objets`, `MenuClasse`, `EcouteurDrapeau` (soins du porteur,
+feu, perles), trois cartes dessinées par le code (`DessinForts`, `DessinVille`, `DessinCanyon` ; communes : `Paysage`,
+`Rep`, `PlanDrapeau`), choix et vote de la carte (`CarteDrapeau`), réglages `minijeux.yml` `jeux.drapeau`.
+
+**Hors jeu** : `LogiqueDrapeauTest` (17 tests : vol puis capture ; pas de point sans son drapeau à la maison ; reprise
+d'un drapeau tombé ; retour tout seul ; le porteur qui part rend le drapeau ; objectif ; fin du temps, meneur ou mort
+subite ; morts et éliminations ; un seul drapeau à la fois ; équipes égales et amis ensemble ; rééquilibrage ;
+symétrie ; bases ; où l'on pose ; cartes ; réglages ; classes), `CartesDrapeauTest` (8 tests : vrais blocs ; les deux
+moitiés sont la même carte tournée d'un demi-tour ; couleurs de chaque côté ; les balises voient le ciel ; points de
+réapparition libres et dans la zone de départ ; l'eau ne coule pas ; un mur invisible fait le tour ; **on va à pied
+d'un drapeau à l'autre, et par chaque chemin**), `ImagesDrapeauTest` (plans vus du dessus, pour relire les cartes),
+`MondesEtReglagesTest` (`jeux.drapeau` livré = valeurs du code ; abîmé : bornes, carte inconnue), `ConfigUpdatesTest`
+(`minijeux.yml` 2.12.0 jamais modifié → remplacé ; empreinte 2.12.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/drapeau-banc.js <port> <rcon> <dossier> <jar> tout` (serveur déjà allumé,
+`--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de D6). Les morts
+sont provoquées par `damage <joueur> 100 minecraft:player_attack by <tueur>` (le jeu voit un vrai coup d'un joueur).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| D1 (4 bots, les Deux Forts, retour tout seul à 10 s) | deux équipes de deux annoncées, chacun dans sa base ; équipement du Guerrier, boussole, étoile ; bannières sur verre teinté et balise ; barre « premier à 3 » ; pas de coup entre coéquipiers ; vol (« X vole le drapeau Bleu ! », bannière sur la tête, brille, lenteur, socle vide, barre et titre « Ton drapeau est volé ! » chez les Bleus) ; capture « Rouge 1 – 0 Bleue », drapeau remis, casque rendu ; drapeau rouge volé : pas de capture, titre « Ton drapeau n'est pas à sa place » ; porteur tué (« a été tué par », « lâche le drapeau », spectateur) ; un défenseur le renvoie ; réapparition au bout de 8 s, dans sa base, équipé ; reprise par un coéquipier puis 2 – 0 ; barre « Ton drapeau est au sol ! Touche-le avant … s » ; retour tout seul au bout de 10 s ; menu des classes → Constructeur dans sa base (laine et hache tout de suite) ; poser et casser sa laine, la carte ne se casse pas (message), rien posé à côté d'un socle ; 3e capture : « L'équipe Rouge gagne ! », titre 3 – 0, meilleurs joueurs, bilan, barre de fin ; salon propre (ni effet, ni lueur, ni objet du jeu, ni barre) ; revanche ; arène supprimée ; stats `mj.drapeau.*` (parties, victoires, captures, retours, éliminations, morts) ; survie identique ; aucune tombe ; aucune erreur |
+| D2 (duel d'une minute, la Ville) | une capture ne suffit pas ; à la fin du temps, l'équipe qui mène gagne ; victoire comptée |
+| D3 (duel, le Canyon, mort subite d'une minute) | 0 – 0 : « Mort subite ! », barre « MORT SUBITE » ; la première capture gagne |
+| D4 (duel, mort subite à 0) | « Égalité : aucune capture ! », titre « Égalité ! » |
+| D5 (4 bots) | le porteur se déconnecte : « abandonne », « Le drapeau Bleu revient à sa base. », bannière remise ; à la reconnexion, survie identique, aucune bannière ; le dernier Rouge rentre en survie : un Bleu passe chez les Rouges (« … pour équilibrer. ») et réapparaît dans la base rouge ; il quitte : « … gagne : les autres sont partis ! » ; salon propre ; coffres rendus |
+| D6 (2 bots) | `kill -9` après `save-all` pendant qu'un porteur tient le drapeau : arène supprimée au redémarrage, chacun en survie identique, aucune bannière |
+| D7 (seul, le Canyon) | entraînement lancé par l'admin : « Entraînement : vole le drapeau Bleu … », vol et capture, pas de victoire ; `/qg quitter` ; aucune stat (après une écriture des compteurs) |
+| D8 (16 bots) | les trois cartes à seize : deux équipes de huit, chacun dans sa base ; arrêt par l'admin : retour au salon, pas de revanche, arène supprimée |
+
+**Résultats (2.13.0)** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1034 tests, 0 échec |
+| `drapeau-banc.js tout` | 386/388 (D1 106/108 : les compteurs du jeu, écrits à la fin du nettoyage, arrivent une écriture plus tard que `parties` ; le banc les attend maintenant), puis D1 seul **108/108** ; D2 29, D3 28, D4 27, D5 42, D6 17, D7 18, D8 119 |
+| B1-B12 (cadre des mini-jeux, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.12.0 → 2.13.0 sur place (`maj-a-chaud.js`, jar 2.12.0 du pack publié `7eb8ea6`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.13.0) », `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`, « 12 jeux (… dessine, drapeau, essai) », `Tout est en ordre ✔` |
+
+Réparé grâce au banc : les bannières murales de la Ville étaient reposées avec un nom de bloc doublé
+(« minecraft:minecraft:blue_wall_banner », avertissement « bloc illisible » dans la console).
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, pack de ressources refusé, entraînement seul lancé
+par l'admin, chat vidé par F3+D avant chaque capture) : pour chaque carte, le départ (titre « Équipe Rouge », barre
+« Entraînement », tableau), le joueur devant son socle, le milieu vers les Bleus, quatre vues d'ensemble (du ciel, côté
+rouge, côté bleu, de côté), le socle bleu de près (étiquette « Drapeau Bleu / à sa place », rayon de la balise), le
+porteur à la première personne (« Ramène le drapeau à ton socle ! ») et de face (bannière sur la tête, contour
+lumineux). Réparé après les captures : le tableau d'un entraînement écrivait « volé (à voler) ».
+
+### Retouches du directeur artistique (Capture du drapeau 2.13.0)
+
+Appliquées : socle en **estrade** où l'on monte à pied (anneau de dalles au niveau du sol, estrade d'une marche, pilier
+de verre, bannière à hauteur des yeux, `RAYON_SOCLE` 2,4) sur les trois cartes ; rayon de la balise **blanc** quand le
+drapeau n'est pas chez lui (verres changés) ; étiquette du socle décalée à côté du rayon (« volé par X ! ») et cachée
+quand le drapeau tombé est à moins de 8 blocs ; drapeau tombé qui **brille** à la couleur de son équipe, colonne
+d'étincelles, « Drapeau X tombé / retour à sa base dans N s » ; Guerrier en plastron de cuir teint (Protection II), casque
+et jambières en fer garnis (ornement des sentinelles, redstone ou lapis) ; barre de boss du **porteur** (« Tu as le drapeau
+X ! Ramène-le à ton socle », ou « … tiens bon » si son drapeau n'est pas chez lui) ; barre d'action vidée à la capture, à
+la mort et à la fin ; titre du compte à rebours tenu jusqu'au chiffre suivant (même nombre que le tableau) ; points de
+départ en éventail ; classe **gardée** d'une partie à l'autre ; menu des classes ouvert **pendant le compte à rebours** ;
+icône du Constructeur en laine de l'équipe ; boussole nommée (« Boussole du drapeau », puis « Boussole : le drapeau X »
+selon ce qu'elle montre). Cartes : lampadaires de la Ville posés seuls (plus de barrière reliée à un mur) ; métro de la
+Ville refait (escalier à 8 blocs du socle, palier, couloir aux néons tous les 4 blocs et frise, salle de correspondance,
+station blanche, rails en contrebas, rame, panneaux « M Métro / Station de l'Horloge », bancs) ; fanions de la place plus
+hauts ; sorties des départs plus loin ; Canyon : départ bleu en béton, bord fermé tout autour, rivière élargie (5 blocs
+sous les ponts) et chutes annoncées dans le menu ; Forts : falaises en strates (andésite, tuf, pierre, ardoise des
+abîmes, mousse en haut) et chicane dans la cour. Le porteur brillait déjà (R12 : rien à faire).
+
+**Hors jeu** : `CartesDrapeauTest` + `onMonteSurLEstradeDuDrapeauEnMarchant` (4 directions, marches de 0,5 au plus, sur
+les trois cartes), `lesLampadairesNeSeRelientARien`, `leMetroDeLaVilleSeTraverse` (de la rue à la station, puis à la base
+bleue, 6 panneaux).
+
+**Banc** : nouveau **D9** (Pied1 seul, entraînement sur les trois cartes) : menu des classes ouvert pendant le compte à
+rebours, choix de l'Éclaireur gardé aux cartes suivantes, boussole nommée, **à pied sans sauter** jusqu'au socle bleu
+(vol, sur l'estrade, rayon blanc, barre du porteur), puis à pied jusqu'à son socle (capture, rayon rendu, barre du porteur
+enlevée), salon propre, survie identique.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1037 tests, 0 échec |
+| `drapeau-banc.js tout` (machine chargée : vrai client en même temps) | 437/442 : `réglages` (valeur déjà posée par un passage interrompu), D5 1 compteur de survie du Warden avancé de 602 ticks (marge 600, joueur resté en survie), D9 × 3 (le banc lisait la boussole par une ligne tronquée) ; rejoués seuls : D1 110/110, D5 42/42, D9 52/52 |
+| B1-B12 (`jeux.essai.visible: true`) | 137/137 |
+
+**Au vrai client** (avant : captures du directeur artistique ; après : nouvelles captures) : compte à rebours avec le menu
+des classes ouvert et « Départ dans 3 s » au tableau ; socle rouge à pied (anneau, estrade, pilier, bannière) et son
+étiquette à côté du rayon ; montée à pied sur le socle bleu, vol, rayon blanc, barre du porteur ; porteur de face (cuir
+rouge, jambières garnies) ; drapeau tombé (contour, étincelles, « retour à sa base dans 14 s ») ; infobulles de la
+boussole et des jambières ; falaises des Forts, chicane ; place de la Ville, entrée du métro, couloir, salle, station
+(rame, rails, panneau, bancs) ; bord du Canyon, rivière, départ bleu, socle rouge.
+
+
+### Contre-vérification sceptique de la Capture du drapeau (2.13.0)
+
+Relecture complète du jeu (`PartieDrapeau`, `EcouteurDrapeau`, `Chantier`, logique pure, réglages, cadre) et attaques
+sur un vrai serveur. Réparé (chaque réparation a son contrôle, et **D10/D11 rejoués avec le jar d'avant échouent sur
+chacune** : 66/81) :
+
+| Trouvé | Réparation | Vérifié par |
+|---|---|---|
+| **Le porteur se cachait dans une zone de départ** : dans la sienne (on ne pouvait plus le frapper, il attendait que son drapeau revienne) comme dans celle d'en face (les défenseurs ne pouvaient rien contre lui) | les zones de départ protègent tout le monde **sauf le porteur** | D10 (vie 20 → 20 avant, frappé après, dans les deux zones ; un non-porteur reste protégé) |
+| **L'Éclaireur porteur gardait sa vitesse** : sa lenteur de porteur et sa vitesse s'annulaient | la vitesse est retirée quand il prend le drapeau, rendue quand il le lâche ou le ramène | D10 (effets lus par `data get`) |
+| **Les feux d'artifice blessaient** : la fusée d'une capture enlevait jusqu'à quatre cœurs autour du socle (et pouvait tuer le porteur suivant) | `EcouteurDrapeau.onFusee` : aucune fusée ne fait de dégâts dans une arène du drapeau | D10 (vie 24 → 16,5 avant, inchangée après) |
+| « X abandonne. **2 contre 2.** » : le compte d'abandon comptait encore celui qui partait | `ligneVivants` et `compteVivants` ne comptent que les présents | D10 (« Sc4 abandonne. 2 contre 1. ») |
+| `/survie` **pendant l'écran des résultats** : la barre de boss du jeu suivait le joueur en survie (le jeu ne reçoit plus de tick) | une tâche retire barre et heure à qui n'est plus dans l'arène hors partie | D10 (`mjtest infos` en survie : `barres=0` ; avant : `barres=1`) |
+| **L'entraînement durait plus que le temps annoncé** (temps + mort subite) | seul, la partie s'arrête au bout de `duree-minutes`, « Entraînement terminé », sans mort subite | D11 (arrêté à 1 min, encore en jeu après 80 s avant) |
+| « 1 minutes » (annonce de l'entraînement, règle « au bout de ») | `TextUtil.count` | D11 (« La partie dure 1 minute au plus ») |
+| Forfait : titre « X gagne ! » avec le score, sans dire pourquoi | sous-titre « Les autres sont partis » | D11 |
+| Partie **annulée** (un des deux part pendant le compte à rebours) : l'autre recevait le bilan « Pas de capture… » | pas de bilan pour une partie qui n'a pas commencé | D11 (« partie annulée », pas de bilan) |
+| Un toit pouvait être posé au-dessus d'un socle (la zone SOCLE s'arrêtait 5 blocs plus haut) : il cachait le rayon et le drapeau | rien ne se pose au-dessus d'un socle, jusqu'à la hauteur de pose maximale | `rienAuDessusDUnSocleJusquAuCiel` (trois cartes, deux bases) |
+
+Nouveaux scénarios du banc : **D10** (4 joueurs, Forts) Éclaireur porteur ralenti puis vitesse rendue, porteur frappé
+dans sa zone et dans la zone adverse, non-porteur protégé, fusée invoquée sans dégâts, abandon et compte, `/survie`
+pendant les résultats, salon propre et survie identique ; **D11** entraînement d'une minute arrêté au temps annoncé,
+forfait et son titre, duel annulé pendant le compte à rebours (sans bilan) ; **D12** deux duels en même temps (Forts et
+Ville) avec `leqg reload` en pleine partie : chacun reste chez lui, chacun gagné au temps.
+
+Relu sans défaut : règle d'or (`dansLArene`, `Presence`, `quitterLesParties` du cadre), objets du jeu (ni jetés, ni
+déplacés, ni dans l'artisanat, armure non retirable, rendus au coffre de survie au retour), drapeau qui retourne à sa
+base (mort, déconnexion, vide, eau, `/survie`), deux parties (blocs et drapeaux par partie), réglages abîmés (bornes de
+`MiniJeuxSettings`, avertissements), stats (une vraie partie seulement), textes et accords.
+
+**Pas réparé (à savoir, hors du jeu)** : la santé maximale (attribut) d'un joueur qui en a plus en survie (24) le suit
+dans les mini-jeux (cadre commun) ; il retrouve sa survie à l'identique au retour.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1038 tests, 0 échec (1 nouveau) |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 OK |
+| `drapeau-banc.js tout` (D1-D12, réglages) | 584/584 |
+| D10 + D11 avec le jar d'avant (commit `cd04342`) | 66/81 : les réparations détectées (les deux relevés de survie de D11 dérivaient parce que le banc d'avant laissait attendre Ff1 et Ff2 en survie, corrigé depuis) |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf `--prod`) | 55/55 |
+| Mise à jour 2.12.0 → 2.13.0 sur place (`maj-a-chaud.js`, jar 2.12.0 du pack publié, SHA-256 `6033d139…`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.13.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |

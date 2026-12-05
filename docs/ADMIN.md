@@ -871,7 +871,7 @@ affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 jou
 joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes), le
 **Meurtre au QG** (3 à 15 joueurs, trois cartes), le **Block Party** (2 à 15 joueurs, trois cartes), le **Cache-cache
 déguisé** (4 à 15 joueurs, trois cartes), le **Sky Wars** (2 à 12 joueurs, trois cartes) et le **Dessine et
-devine** (3 à 12 joueurs, trois salles), détails plus bas ;
+devine** (3 à 12 joueurs, trois salles) et la **Capture du drapeau** (2 à 16 joueurs, trois cartes), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1214,6 +1214,37 @@ dévoilent (`indices: true`).
 
 **Essayer seul** : au salon, `/qg rejoindre dessine`, puis `leqg minijeux lancer dessine` : un **entraînement**
 (`/qg quitter` pour arrêter).
+
+### La Capture du drapeau
+De 2 à 16 joueurs (réglable : `jeux.drapeau` dans `minijeux.yml` ; à deux, c'est un duel, et `joueurs-min: 1` permet
+un entraînement seul : la carte, les drapeaux, rien de compté). Deux équipes, Rouge et Bleue, faites toutes seules à
+parts égales ; si quelqu'un part, un joueur change d'équipe pour rééquilibrer, et s'il ne reste qu'une équipe, elle
+gagne (« les autres sont partis »).
+- **Les règles** : on vole le drapeau ennemi en le touchant ; on marque en le ramenant à son socle, seulement si son
+  propre drapeau est à sa place. Le porteur a la bannière sur la tête, brille, va un peu moins vite et se soigne
+  quatre fois moins vite. Tué, il lâche le drapeau : un défenseur le renvoie chez lui en le touchant, un attaquant le
+  reprend, sinon il revient tout seul (`retour-drapeau-secondes: 25`). Tombé dans le vide ou la lave, il rentre tout
+  de suite. Le socle est une petite estrade où l'on monte à pied ; son rayon devient blanc quand le drapeau n'y est
+  pas, et un drapeau tombé brille et fait une colonne d'étincelles avec son compte à rebours.
+- **Le temps** : `captures: 3` pour gagner tout de suite, sinon l'équipe qui mène au bout de `duree-minutes: 12` ; à
+  égalité, mort subite pendant `mort-subite-minutes: 3` au plus (la prochaine capture gagne ; 0 : égalité tout de
+  suite).
+- **Les morts** : réapparition dans sa base au bout de `reapparition-secondes: 5` (`reapparition-porteur-secondes: 8`
+  pour un porteur), protégé `protection-secondes: 3`. Pas de coup entre coéquipiers ni dans les zones de départ (sauf
+  contre un porteur : il n'y est jamais protégé).
+- **Les classes** (`classes: true`) : Guerrier, Archer, Éclaireur, Constructeur, au choix (l'étoile ; le menu s'ouvre
+  tout seul pendant le compte à rebours, et la classe de chacun est gardée d'une partie à l'autre jusqu'au prochain
+  redémarrage) ; `false` : tout le monde a l'équipement du Guerrier. Armes et armures sont incassables.
+- **Les blocs** : seuls ceux posés par les joueurs se cassent ; on ne pose rien autour d'un drapeau ni dans les zones
+  de départ. Pas de feu, pas de perle de l'Ender, pas de faim.
+- **Trois cartes** dessinées par le plugin, symétriques (la base bleue est la rouge tournée d'un demi-tour), au
+  **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou imposées (`carte: forts|ville|canyon`, ou
+  `leqg minijeux lancer drapeau <graine> <carte>`) : **les Deux Forts**, **la Ville du QG** et **le Canyon**.
+- **Stats** (comptées **à la fin** d'une vraie partie, jamais pour un entraînement) : `mj.drapeau.parties`,
+  `victoires`, `abandons`, `captures`, `retours` (son drapeau renvoyé chez soi), `vols`, `eliminations` et `morts`.
+
+**Essayer seul** : au salon, `/qg rejoindre drapeau`, puis `leqg minijeux lancer drapeau` : un **entraînement**
+(il s'arrête au bout de `duree-minutes`, sans mort subite ; `/qg quitter` pour arrêter avant).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.

@@ -1161,7 +1161,9 @@ ramassés), comptés eux aussi **à la fin** seulement, depuis la 2.9.0 `blockpa
 comptés **à la fin** d'une vraie partie (jamais pour une visite seul), depuis la 2.11.0 `skywars` (le Sky Wars) avec
 `mj.skywars.morts` (tombé ou mort, éliminé) et `mj.skywars.coffres` (coffres ouverts), depuis la 2.12.0 `dessine`
 (le Dessine et devine) avec `mj.dessine.mots-trouves`, `mj.dessine.premiers` (premier à trouver un mot),
-`mj.dessine.dessins-devines` (ses dessins trouvés par au moins un joueur) et `mj.dessine.points`, en plus des `parties`,
+`mj.dessine.dessins-devines` (ses dessins trouvés par au moins un joueur) et `mj.dessine.points`, depuis la 2.13.0
+`drapeau` (la Capture du drapeau) avec `mj.drapeau.captures`, `mj.drapeau.retours` (son drapeau renvoyé chez soi),
+`mj.drapeau.vols`, `mj.drapeau.eliminations` (joueurs tués) et `mj.drapeau.morts`, en plus des `parties`,
 `victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
 (jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
