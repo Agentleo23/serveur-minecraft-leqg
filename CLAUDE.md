@@ -211,6 +211,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (encore plus tard) — **2.12.0 publiée** (pack `beed1f5b…`) : Dessine et devine (Atelier, Cinéma, Salle de
+  classe ; tableau 32×18, pinceau à distance, 16 couleurs, pot, 372 mots dans minijeux.yml, mot jamais montré, indices,
+  podium), retouches du directeur artistique, sceptique (fuites du mot bouchées : lettres déguisées, micro pendant le
+  choix, spectateur qui souffle). Smoke : GravesX désactivé une fois (Maven Central refuse le téléchargement), relancé OK.
+  Suite : **Capture du drapeau (2.13.0)**, `leqg42/drapeau`.
 - **05/12/2026** (nuit, plus tard) — **Contre-vérification sceptique du Dessine et devine 2.12.0** (même branche
   `leqg41/dessine`, rien de publié ni poussé). Réparé : le dessinateur écrivait le mot en lettres « déguisées »
   (`ⓒⓗⓐⓣ`, `𝐜𝐡𝐚𝐭`, `🇨`…) → refusées ; pendant le **choix** du mot, il écrivait librement (« chaaat » puis ce mot) et
