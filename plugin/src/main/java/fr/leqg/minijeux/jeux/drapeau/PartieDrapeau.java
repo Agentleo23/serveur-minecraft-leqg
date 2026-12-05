@@ -174,7 +174,7 @@ final class PartieDrapeau extends Jeu {
             if (id.endsWith("banner") || id.equals("beacon") || id.equals("chest") || id.endsWith("campfire")
                     || id.equals("barrel") || id.equals("lectern") || id.endsWith("_sign") || id.equals("decorated_pot")) {
                 try {
-                    w.getBlockAt(x, y, z).setBlockData(Bukkit.createBlockData("minecraft:" + etat), false);
+                    w.getBlockAt(x, y, z).setBlockData(Bukkit.createBlockData(etat.contains(":") ? etat : "minecraft:" + etat), false);
                 } catch (IllegalArgumentException e) {
                     partie.cadre().plugin().getLogger().warning("[drapeau] bloc illisible : " + etat);
                 }
