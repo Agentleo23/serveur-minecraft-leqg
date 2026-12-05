@@ -211,6 +211,9 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (matin) — Le propriétaire : « termine ta tâche en cours, arrête-toi, et reprends mardi à 7 h ». Rappel
+  programmé pour le **mardi 08/12/2026 à 7 h** (heure de Paris). Après la Capture du drapeau (2.13.0), il reste : 2.14.0
+  Défense du QG, 2.15.0 Death Run, 2.16.0 Le Mur, 2.17.0 Parkour et Dropper, 2.18.0 Manhunt (workflow-jeu.md).
 - **05/12/2026** (encore plus tard) — **2.12.0 publiée** (pack `beed1f5b…`) : Dessine et devine (Atelier, Cinéma, Salle de
   classe ; tableau 32×18, pinceau à distance, 16 couleurs, pot, 372 mots dans minijeux.yml, mot jamais montré, indices,
   podium), retouches du directeur artistique, sceptique (fuites du mot bouchées : lettres déguisées, micro pendant le
