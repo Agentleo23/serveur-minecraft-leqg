@@ -89,6 +89,8 @@ final class PartieDessine extends Jeu {
     private @Nullable Mots.Mot mot;
     private final Set<String> dejaJoues = new HashSet<>();
     private final LinkedHashSet<UUID> trouveurs = new LinkedHashSet<>();
+    /** Les spectateurs (pas des joueurs de la partie) qui ont trouvé le mot de ce dessin : ils ne parlent qu'à ceux qui savent. */
+    private final Set<UUID> spectateursSachants = new HashSet<>();
     private final Map<UUID, Integer> gainsDuDessin = new HashMap<>();
     private TreeSet<Integer> devoilees = new TreeSet<>();
 
@@ -122,6 +124,8 @@ final class PartieDessine extends Jeu {
     /** Le chat d'un dessin, écrit dans le journal du serveur à la fin du dessin (il contient le mot). */
     private final List<String> journal = new ArrayList<>();
     private Classement.@Nullable Resultat resultat;
+    /** La partie s'est arrêtée parce que les autres sont partis : le dernier gagne, sans « meilleur artiste ». */
+    private boolean forfait;
     private final List<Block> podium = new ArrayList<>();
 
     PartieDessine(Partie partie, ReglagesDessine reglages, PlanDessine carte) {
@@ -243,6 +247,7 @@ final class PartieDessine extends Jeu {
 
     private void prochainDessin() {
         trouveurs.clear();
+        spectateursSachants.clear();
         gainsDuDessin.clear();
         devoilees = new TreeSet<>();
         mot = null;
@@ -618,7 +623,7 @@ final class PartieDessine extends Jeu {
         switch (phase) {
             case CHOIX -> {
                 if (dessinateur == null || !present(dessinateur)) {
-                    annoncer("<gray>Le dessinateur est parti : on passe au suivant.");
+                    annoncer(departDuDessinateur());
                     prochainDessin();
                 } else if (now >= phaseFin) {
                     Mots.Mot m = propositions.size() > 1 ? propositions.get(1) : propositions.getFirst();
@@ -631,7 +636,7 @@ final class PartieDessine extends Jeu {
                         phase = Phase.FINIE;
                     }
                 } else if (dessinateur == null || !present(dessinateur)) {
-                    finDessin("Le dessinateur est parti : on passe au suivant.");
+                    finDessin(departDuDessinateur());
                 } else if (now >= phaseFin) {
                     finDessin(null);
                 } else if (!trouveurs.isEmpty() && tousOntTrouve() && now - phaseDebut > 500) {
@@ -655,6 +660,8 @@ final class PartieDessine extends Jeu {
             case REVELATION -> {
                 if (now >= phaseFin) {
                     if (presents().size() < 2) {
+                        annoncer("<gray>Il ne reste qu'un joueur : la partie s'arrête.");
+                        forfait = true;
                         terminer();
                     } else {
                         prochainDessin();
@@ -666,11 +673,22 @@ final class PartieDessine extends Jeu {
         }
         if (!solo && phase != Phase.FINIE && presents().size() < 2) {
             annoncer("<gray>Il ne reste qu'un joueur : la partie s'arrête.");
+            forfait = true;
             terminer();
         }
         garderLesPlaces();
         poserSalles();
         afficher(now);
+    }
+
+    /** « Le dessinateur est parti : on passe au suivant. », ou seulement « … est parti. » s'il n'y a plus de dessin. */
+    private String departDuDessinateur() {
+        boolean suite = false;
+        for (int k = index; k < totalDessins() && !suite; k++) {
+            UUID u = ordre.get(k % ordre.size());
+            suite = present(u) && presents().size() >= 2;
+        }
+        return "<gray>Le dessinateur est parti" + (suite ? " : on passe au suivant." : ".");
     }
 
     /** Tous ceux qui cherchaient (présents) ont trouvé. */
@@ -750,7 +768,15 @@ final class PartieDessine extends Jeu {
     // ════════════════════════════════════════════════════════════
 
     private void peindre() {
-        if (partie.nettoyee() || phase != Phase.DESSIN || dessinateur == null) {
+        if (partie.nettoyee()) {
+            return;
+        }
+        if (partie.etat() != Cycle.Etat.EN_COURS) {
+            // les résultats : le jeu n'a plus de tick, mais celui qui part n'emporte ni la barre ni l'heure
+            seulementDansLArene();
+            return;
+        }
+        if (phase != Phase.DESSIN || dessinateur == null) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -1032,29 +1058,25 @@ final class PartieDessine extends Jeu {
         }
         UUID id = p.getUniqueId();
         boolean joueur = partie.participant(id) != null && partie.participant(id).statut() != Participant.Statut.PARTI;
-        if (phase == Phase.CHOIX && estDessinateur(p)) {
-            for (Mots.Mot m : propositions) {
-                if (Devinette.verdict(t, m.texte()) != Devinette.Verdict.RIEN) {
-                    partie.cadre().msg().send(p, "<red>Pas les mots proposés dans le chat !");
-                    return;
-                }
+        if (!solo && estDessinateur(p) && (phase == Phase.CHOIX || (phase == Phase.DESSIN && mot != null))) {
+            // son tour : rien que de petites réactions (pendant le choix aussi : « chaaat » ou « ⓒⓗⓐⓣ » puis ce mot-là)
+            List<Mots.Mot> secrets = phase == Phase.CHOIX ? propositions : List.of(mot);
+            if (reactionPermise(t, secrets)) {
+                diffuser(ligne("<gold>✎ </gold>", p.getName(), t, "<yellow>"), null, p, t);
+            } else {
+                partie.cadre().msg().send(p, phase == Phase.CHOIX
+                        ? "<red>C'est ton tour : pas de mots, seulement de petites réactions (« ?! », « :) »…)."
+                        : "<red>Tu dessines : pas de mots, seulement de petites réactions (« ?! », « :) »…) ou le livre"
+                        + " des réactions.");
             }
+            return;
         }
         if (phase != Phase.DESSIN || mot == null || solo) {
             diffuser(ligne(estDessinateur(p) ? "<gold>✎ </gold>" : "", p.getName(), t, "<white>"), null, p, t);
             return;
         }
-        if (estDessinateur(p)) {
-            if (Devinette.reaction(t) && Devinette.verdict(t, mot.texte()) == Devinette.Verdict.RIEN) {
-                diffuser(ligne("<gold>✎ </gold>", p.getName(), t, "<yellow>"), null, p, t);
-            } else {
-                partie.cadre().msg().send(p, "<red>Tu dessines : pas de mots, seulement de petites réactions ("
-                        + "« ?! », « :) »…) ou le livre des réactions.");
-            }
-            return;
-        }
-        if (trouveurs.contains(id)) {
-            // entre ceux qui savent
+        if (trouveurs.contains(id) || spectateursSachants.contains(id)) {
+            // entre ceux qui savent (un spectateur qui a trouvé aussi : il ne le souffle pas aux autres)
             diffuser(ligne("<green>✔ </green>", p.getName(), t, "<gray>"), Set.copyOf(sachants()), p, t);
             return;
         }
@@ -1063,8 +1085,10 @@ final class PartieDessine extends Jeu {
             if (joueur) {
                 trouve(p);
             } else {
+                spectateursSachants.add(id);
                 partie.cadre().msg().send(p, "<green>Bien vu !</green> <gray>(tu regardes : pas de points, et personne"
-                        + " ne l'a vu)");
+                        + " ne l'a vu ; tu ne parles plus qu'à ceux qui savent)");
+                poserSalles();
             }
             journal.add("[Dessine et devine " + partie.id() + "] " + p.getName() + " : " + t + " (trouvé)");
             espionner(Msg.mm("<green><n> a trouvé</green> <gray>(« <m> »)", Msg.p("n", p.getName()), Msg.p("m", texte)),
@@ -1082,9 +1106,26 @@ final class PartieDessine extends Jeu {
         diffuser(ligne("", p.getName(), t, "<white>"), null, p, t);
     }
 
-    /** Le dessinateur et ceux qui ont trouvé (les joueurs qui savent le mot). */
+    /**
+     * Une réaction du dessinateur passe-t-elle ? Sans lettre ni chiffre (même déguisés), et rien qui ressemble à l'un
+     * de ses mots secrets (le mot qu'il dessine, ou les trois qu'on lui propose).
+     */
+    static boolean reactionPermise(String texte, List<Mots.Mot> secrets) {
+        if (!Devinette.reaction(texte)) {
+            return false;
+        }
+        for (Mots.Mot m : secrets) {
+            if (Devinette.verdict(texte, m.texte()) != Devinette.Verdict.RIEN) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Le dessinateur et ceux qui ont trouvé (les joueurs qui savent le mot, spectateurs compris). */
     private List<UUID> sachants() {
         List<UUID> out = new ArrayList<>(trouveurs);
+        out.addAll(spectateursSachants);
         if (dessinateur != null) {
             out.add(dessinateur);
         }
@@ -1175,8 +1216,11 @@ final class PartieDessine extends Jeu {
         for (Player p : partie.joueursDansLArene()) {
             UUID id = p.getUniqueId();
             String nom;
-            if (phase == Phase.DESSIN && !solo) {
-                if (saitLeMot(id) && partie.participant(id) != null) {
+            if (phase == Phase.CHOIX && !solo && id.equals(dessinateur)) {
+                // il choisit son mot : il entend tout le monde, personne ne l'entend (il ne lit pas ses mots à voix haute)
+                nom = prefixe + "morts";
+            } else if (phase == Phase.DESSIN && !solo) {
+                if ((saitLeMot(id) && partie.participant(id) != null) || spectateursSachants.contains(id)) {
                     nom = prefixe + "morts";
                 } else {
                     nom = reglages.vocalDevineurs() ? prefixe + "devine" : prefixe + "devine/" + id;
@@ -1272,6 +1316,14 @@ final class PartieDessine extends Jeu {
                         + couleur.enCouleur() + " <dark_gray>· <gray>taille " + taille);
             }
         }
+        seulementDansLArene();
+    }
+
+    /**
+     * La barre de boss, l'heure de la salle et le salon de chat ne suivent jamais un joueur sorti de l'arène (retour en
+     * survie, au salon), même pendant l'écran des résultats où le jeu ne reçoit plus de tick.
+     */
+    private void seulementDansLArene() {
         for (UUID id : new ArrayList<>(barreVue)) {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null || !partie.dansLArene(pl)) {
@@ -1438,6 +1490,9 @@ final class PartieDessine extends Jeu {
             if (r.gagnants().contains(nom(id))) {
                 pts = points.getOrDefault(id, 0);
             }
+        }
+        if (forfait && !r.egalite()) {
+            return new String[]{"<gold>" + esc(r.gagnants().getFirst()) + " gagne !", "<gray>Les autres sont partis"};
         }
         if (r.egalite()) {
             return new String[]{"<gold>Égalité !", "<white>" + esc(Classement.liste(r.gagnants())) + " <gray>· <gold>"

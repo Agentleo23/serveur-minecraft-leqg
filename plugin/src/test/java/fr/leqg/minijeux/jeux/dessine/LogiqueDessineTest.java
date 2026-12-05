@@ -84,6 +84,31 @@ class LogiqueDessineTest {
         assertFalse(Devinette.reaction("!!!!!!!!!!!!!!!!!!!!!!!!!"), "pas de longs messages");
     }
 
+    @Test
+    void leDessinateurNePeutPasEcrireDeLettresDeguisees() {
+        // contre-vérification : des lettres qui ne sont pas des « lettres » pour Java passaient (le mot s'écrivait)
+        for (String deguise : List.of("ⓒⓗⓐⓣ", "𝐜𝐡𝐚𝐭", "𝓬𝓱𝓪𝓽", "ｃｈａｔ", "🅒🅗🅐🅣", "🄲🄷🄰🅃", "🇨🇭🇦🇹", "ᶜʰᵃᵗ", "ⅽⅼⅿ",
+                "①②", "²³", "℃", "ᴄʜᴀᴛ")) {
+            assertFalse(Devinette.reaction(deguise), deguise);
+        }
+        assertTrue(Devinette.reaction("😂😂"));
+        assertTrue(Devinette.reaction("?! :( ^^"));
+        assertFalse(Devinette.reaction("?! :o"), "« :o » : un « o » est une lettre");
+    }
+
+    @Test
+    void pendantSonTourLeDessinateurNeDitQueDesReactions() {
+        List<Mots.Mot> choix = List.of(new Mots.Mot("chat", Mots.Difficulte.FACILE),
+                new Mots.Mot("talkie-walkie", Mots.Difficulte.MOYEN), new Mots.Mot("danser", Mots.Difficulte.DIFFICILE));
+        assertTrue(PartieDessine.reactionPermise(":)", choix));
+        assertTrue(PartieDessine.reactionPermise("?!", choix));
+        // pendant le choix, plus de « chaaat » ni de « je prends le premier » avant de choisir
+        assertFalse(PartieDessine.reactionPermise("chaaat", choix));
+        assertFalse(PartieDessine.reactionPermise("je prends le premier", choix));
+        assertFalse(PartieDessine.reactionPermise("ⓒⓗⓐⓣ", choix));
+        assertFalse(PartieDessine.reactionPermise("chat", choix));
+    }
+
     // ── le mot caché ──
 
     @Test

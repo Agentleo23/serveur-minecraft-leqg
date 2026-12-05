@@ -211,6 +211,17 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (nuit, plus tard) — **Contre-vérification sceptique du Dessine et devine 2.12.0** (même branche
+  `leqg41/dessine`, rien de publié ni poussé). Réparé : le dessinateur écrivait le mot en lettres « déguisées »
+  (`ⓒⓗⓐⓣ`, `𝐜𝐡𝐚𝐭`, `🇨`…) → refusées ; pendant le **choix** du mot, il écrivait librement (« chaaat » puis ce mot) et
+  tout le monde l'entendait au micro → rien que des réactions pendant tout son tour, et au micro il n'est pas entendu
+  pendant le choix ; un **spectateur** qui trouvait le mot parlait ensuite à tous → il ne parle plus qu'à ceux qui
+  savent ; `/survie` pendant les **résultats** emportait la barre de boss en survie → retirée ; forfait : « X gagne ! /
+  Les autres sont partis » ; « Le dessinateur est parti. » sans « on passe au suivant » au dernier dessin. Bancs :
+  JUnit 1006, Python 130 · check-config 69, `dessine-banc.js tout` 380/380 (nouveaux D6 66, D7 56 ; D6/D7 avec le jar
+  d'avant : 112/122, toutes les réparations détectées), B1-B12 137/137, LG1 55/55, mise à jour 2.11.0 → 2.12.0
+  41/41 (« Tout est en ordre ✔ ») ; détails dans TESTING (« Contre-vérification sceptique du Dessine et devine »).
+  **Reste** : publier avec l'accord du propriétaire ; puis Capture du drapeau.
 - **05/12/2026** (nuit) — **Retouches du directeur artistique du Dessine et devine** (même branche `leqg41/dessine`,
   rien de publié ni poussé) : tableau de droite rétréci pendant un dessin (crochets `Jeu.ligneQuitter`/`titreTableau`),
   mots cliquables dans le chat, titres plus francs, indices en or dans la barre de boss, ligne droite (accroupi, deux

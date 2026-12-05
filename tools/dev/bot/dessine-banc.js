@@ -19,6 +19,12 @@
 //   D4 kill -9 en plein dessin (après une sauvegarde) : au redémarrage, l'arène est supprimée, chacun retrouve sa
 //      survie à la connexion
 //   D5 les trois salles à douze joueurs (le maximum) : douze places distinctes, arrêt par l'admin, aucune erreur
+//   D6 (contre-vérification) le dessinateur n'écrit pas de mots pendant le choix, ni de lettres déguisées (ⓒⓗⓐⓣ,
+//      𝐜𝐡𝐚𝐭) ; un spectateur qui trouve ne parle plus qu'à ceux qui savent ; /msg, /me et /g de celui qui a trouvé ;
+//      leqg reload en plein dessin ; /survie en plein dessin ; le dessinateur part au salon (/qg quitter) ; /survie
+//      pendant les résultats sans barre ni heure du jeu ; un témoin en survie ne voit rien
+//   D7 (contre-vérification) deux parties en même temps (mots, chat, tableaux séparés) ; forfait de l'une : « … gagne ! /
+//      Les autres sont partis », l'autre continue ; arrêt par l'admin
 // Usage : node dessine-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <D1 D2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de D4).
@@ -221,7 +227,7 @@ function partieDe (n) {
   o.peintes = Number(o.peintes || 0);
   o.pts = {};
   for (const x of (o.points || '').split(',').filter(Boolean)) { const [k, v] = x.split(':'); o.pts[k] = Number(v); }
-  o.trouves = (o.trouveurs || '').replace(/^\[|\]$/g, '').split(/[, ]+/).filter(Boolean);
+  o.trouves = (o.trouveurs || '').replace(/^\[|\]$/g, '').split(/[, ]+/).filter((x) => x && x !== '-');
   return o;
 }
 const peindre = (n, ms, gomme = false) => /dessine peindre true/.test(rcon(`mjtest dessine ${n} peindre ${ms}${gomme ? ' gomme' : ''}`));
@@ -597,6 +603,207 @@ S.D5 = async () => {
   const [ok, err] = sansErreur(l0);
   check(ok, 'D5 aucune erreur', err);
   for (const x of bots) await quit(x);
+};
+
+// ═════ Contre-vérification sceptique (2.12.0) ═════
+
+/** Les lignes reçues par ce bot depuis ce repère contiennent-elles ce texte (sans accents ni majuscules) ? */
+const recu = (bot, txt, since) => bot.inbox.slice(since).some((l) => sansAccents(l).includes(sansAccents(txt)));
+
+S.D6 = async () => {
+  // le chat pendant son tour, un spectateur qui trouve, /msg, /me, /g, leqg reload, /survie et /qg quitter en plein
+  // dessin, /survie pendant les résultats (ni barre ni heure du jeu en survie)
+  const remettre = await regler({ tours: 1, 'dessin-secondes': 40, 'choix-secondes': 6 });
+  const l0 = logText().length;
+  try {
+    const names = ['Sk1', 'Sk2', 'Sk3', 'Sk4'];
+    const { bots, avant } = await preparer([...names, 'SkVue'], ['Sk2']);
+    const byName = Object.fromEntries(bots.map((b) => [b.username, b]));
+    const vue = byName.SkVue;
+    const temoin = await join('SkSurvie');
+    await settle('SkSurvie', 300);
+    for (const x of bots) await depart(x);
+    const joueurs = names.map((n) => byName[n]);
+    const rt = temoin.inbox.length;
+    const arena = await lancer(joueurs, 'atelier', 21);
+    check(/^leqg:partie_dessine_/.test(arena || ''), 'D6 partie lancée à quatre', arena);
+    check(await attendrePhase('Sk1', 'CHOIX', 30000), 'D6 choix du premier mot');
+    let e = partieDe('Sk1');
+    const d = byName[e.dessinateur];
+    const autres = joueurs.filter((b) => b !== d);
+    await sleep(600);
+    // pendant le choix, le dessinateur ne peut pas écrire de mots (« chaaat » puis ce mot-là)
+    let rr = reperes(joueurs);
+    d.chat('je prends le premier zqx');
+    check(await saidSoon(d, /C'est ton tour : pas de mots/, rr[d.username], 3000), 'D6 choix : le dessinateur ne peut pas écrire de mots', d.inbox.slice(rr[d.username]).join(' | '));
+    d.chat(':)');
+    check(await saidSoon(autres[0], new RegExp(`${d.username} : :\\)`), rr[autres[0].username], 3000), 'D6 choix : une réaction passe');
+    check(!autres.some((b) => said(b, /zqx/, rr[b.username])), 'D6 choix : ses mots ne sont montrés à personne');
+    // un joueur du salon vient regarder
+    vue.chat('/qg regarder');
+    check(await waitFor(() => dim('SkVue') === arena, 10000, 300), 'D6 SkVue regarde la partie', dim('SkVue'));
+    check(await attendrePhase('Sk1', 'DESSIN', 15000), 'D6 le dessin commence');
+    e = partieDe('Sk1');
+    const mot = e.mot;
+    peindre(d.username, 1200);
+    rr = reperes([...joueurs, vue]);
+    // des lettres déguisées : refusées
+    d.chat('ⓒⓗⓐⓣ');
+    check(await saidSoon(d, /Tu dessines : pas de mots/, rr[d.username], 3000), 'D6 lettres entourées (ⓒⓗⓐⓣ) refusées au dessinateur', d.inbox.slice(rr[d.username]).join(' | '));
+    d.chat('𝐜𝐡𝐚𝐭');
+    check(await saidSoon(d, /Tu dessines : pas de mots/, rr[d.username] + 1, 3000), 'D6 lettres en gras mathématique refusées');
+    check(!autres.some((b) => said(b, /ⓒ|𝐜/, rr[b.username])), 'D6 personne ne les voit');
+    // le spectateur trouve : « Bien vu », puis il ne parle plus qu'à ceux qui savent
+    vue.chat(brut(mot));
+    check(await saidSoon(vue, /Bien vu/, rr.SkVue, 3000), 'D6 le spectateur trouve : « Bien vu ! »', vue.inbox.slice(rr.SkVue).join(' | '));
+    vue.chat(`psst zqzq ${brut(mot)}aa`);
+    check(await saidSoon(d, /psst zqzq/, rr[d.username], 3000), 'D6 le spectateur qui sait parle au dessinateur', d.inbox.slice(rr[d.username]).join(' | '));
+    await sleep(500);
+    check(!autres.some((b) => said(b, /psst zqzq/, rr[b.username])), 'D6 … mais pas à ceux qui cherchent', autres.map((b) => b.inbox.slice(rr[b.username]).join(' | ')).join(' || '));
+    check(!autres.some((b) => voitLeMot(b.inbox.slice(rr[b.username]), mot)), 'D6 le mot n\'est montré à aucun joueur qui cherche');
+    // un joueur trouve : /msg et /me refusés, /g ne va qu'à ceux qui savent
+    const [g1, g2, g3] = autres;
+    g1.chat(brut(mot));
+    check(await saidSoon(g1, /Tu as trouvé/, rr[g1.username], 3000), `D6 ${g1.username} trouve`);
+    const r2 = reperes([...joueurs, vue]);
+    g1.chat(`/msg ${g2.username} ${sansAccents(mot)}`);
+    g1.chat(`/me ${sansAccents(mot)} zzme`);
+    g1.chat('/g secret qqq');
+    await sleep(1500);
+    check(!said(g2, /zzme/, r2[g2.username]) && !voitLeMot(g2.inbox.slice(r2[g2.username]), mot), 'D6 /msg et /me de celui qui a trouvé : refusés', g2.inbox.slice(r2[g2.username]).join(' | '));
+    check(said(d, /secret qqq/, r2[d.username]) && !said(g2, /secret qqq/, r2[g2.username]) && !said(g3, /secret qqq/, r2[g3.username]), 'D6 /g de celui qui a trouvé : à ceux qui savent seulement', d.inbox.slice(r2[d.username]).join(' | '));
+    // leqg reload en plein dessin : rien ne casse, le mot reste caché
+    rcon('leqg reload');
+    await sleep(1500);
+    check(partieDe('Sk1').phase === 'DESSIN' && joueurs.every((b) => dim(b.username) === arena), 'D6 leqg reload en plein dessin : la partie continue', JSON.stringify(partieDe('Sk1')));
+    const r3 = reperes([g2, g3]);
+    g2.chat(`!${brut(mot)}`);
+    check(await saidSoon(g2, /Tu as trouvé/, r3[g2.username], 3000), `D6 après le reload, « !mot » : ${g2.username} trouve`, g2.inbox.slice(r3[g2.username]).join(' | '));
+    check(!voitLeMot(g3.inbox.slice(r3[g3.username]), mot), 'D6 … sans le montrer à celui qui cherche');
+    // /survie de celui qui cherche encore, en plein dessin : sa survie, sans barre ni heure du jeu
+    await retour(g3);
+    check(dim(g3.username) === 'minecraft:overworld', `D6 /survie en plein dessin : ${g3.username} en survie`);
+    await sleep(1000);
+    check(/barres=0/.test(infos(g3.username)) && /temps=relatif\/0/.test(infos(g3.username)), 'D6 en survie : ni barre ni heure du jeu', infos(g3.username));
+    comparerSurvie(g3.username, avant[g3.username], 'D6-dessin');
+    check(await saidSoon(g1, /Tout le monde a trouvé/, rr[g1.username], 6000), 'D6 les autres ont tous trouvé : fin du dessin');
+    // dessin 2 : le dessinateur part au salon (/qg quitter) en plein dessin
+    check(await waitFor(() => { const x = partieDe('Sk1'); return x.phase === 'DESSIN' && x.dessinateur !== d.username; }, 25000, 250), 'D6 dessin 2');
+    e = partieDe('Sk1');
+    const d2 = byName[e.dessinateur];
+    const restent = [d, g1, g2].filter((b) => b !== d2);
+    const r4 = reperes(restent);
+    d2.chat('/qg quitter');
+    check(await waitFor(() => dim(d2.username) === 'leqg:minijeux', 10000, 250), `D6 le dessinateur ${d2.username} part au salon`);
+    await sleep(800);
+    propreAuSalon(d2.username, 'D6');
+    check(await saidSoon(restent[0], /Le dessinateur est parti/, r4[restent[0].username], 4000), 'D6 « Le dessinateur est parti »', restent[0].inbox.slice(r4[restent[0].username]).join(' | '));
+    // la suite : chacun devine vite jusqu'à la fin
+    const t0 = Date.now();
+    let fini = false;
+    while (Date.now() - t0 < 150000) {
+      const x = partieDe(restent[0].username);
+      if (!x.phase || x.phase === 'FINIE' || dim(restent[0].username) !== arena) { fini = true; break; }
+      if (x.phase === 'DESSIN' && x.mot && x.mot !== '-') {
+        for (const b of restent) if (b.username !== x.dessinateur && !x.trouves.includes(b.username)) b.chat(brut(x.mot));
+      }
+      if (restent.some((b) => said(b, /Classement/, r4[b.username]))) { fini = true; break; }
+      await sleep(700);
+    }
+    const r5 = reperes(restent);
+    check(await waitFor(() => restent.some((b) => said(b, /Classement/, r4[b.username])), 20000, 100) || fini, 'D6 la partie va jusqu\'au classement');
+    // pendant les résultats, l'un rentre en survie : il n'emporte ni la barre de boss ni l'heure de la salle
+    const [x1, x2] = restent;
+    await retour(x1);
+    check(dim(x1.username) === 'minecraft:overworld', `D6 /survie pendant les résultats : ${x1.username} en survie`);
+    await sleep(700);
+    const inf = infos(x1.username);
+    check(/barres=0/.test(inf) && /temps=relatif\/0/.test(inf), 'D6 /survie pendant les résultats : ni barre ni heure du jeu en survie', inf);
+    check(dim(x2.username) === arena || dim(x2.username) === 'leqg:minijeux', `D6 ${x2.username} toujours aux résultats ou au salon`);
+    await waitFor(() => dim(x2.username) === 'leqg:minijeux', 30000, 500);
+    propreAuSalon(x2.username, 'D6');
+    void r5;
+    // le témoin resté en survie n'a rien vu ; le journal a le mot après le dessin
+    const vuT = temoin.inbox.slice(rt);
+    check(!voitLeMot(vuT, mot) && !vuT.some((l) => /psst|secret qqq|zzme|zqx/.test(l)), 'D6 le témoin en survie ne voit rien de la partie', vuT.slice(-5).join(' | '));
+    check(/secret qqq/.test(logDepuis(l0)), 'D6 le chat de la partie est dans le journal du serveur');
+    // retour de tout le monde en survie, à l'identique
+    for (const b of [d, g1, g2, vue]) if (dim(b.username) !== 'minecraft:overworld') await retour(b);
+    // (le spectateur est resté longtemps : les compteurs qui avancent tout seuls ont plus de marge)
+    for (const n of [d.username, g1.username, g2.username, 'SkVue']) comparerSurvie(n, avant[n], 'D6', 3600, 3000);
+    await waitFor(() => arenaDirs().length === 0, 20000, 500);
+    check(arenaDirs().length === 0, 'D6 arène supprimée');
+    check(pending().length === 0, 'D6 coffres de survie rendus');
+    const [ok, err] = sansErreur(l0);
+    check(ok, 'D6 aucune erreur', err);
+    for (const b of [...bots, temoin]) await quit(b);
+  } finally {
+    await remettre();
+  }
+};
+
+S.D7 = async () => {
+  // deux parties en même temps : chacune son mot, son chat et son tableau ; forfait de l'une (« Les autres sont partis »)
+  const remettre = await regler({ tours: 1, 'dessin-secondes': 60, 'choix-secondes': 5 });
+  const l0 = logText().length;
+  try {
+    const na = ['Pa1', 'Pa2', 'Pa3'];
+    const nb = ['Pb1', 'Pb2'];
+    const { bots, avant } = await preparer([...na, ...nb]);
+    const byName = Object.fromEntries(bots.map((b) => [b.username, b]));
+    for (const x of bots) await depart(x);
+    const A = na.map((n) => byName[n]);
+    const B = nb.map((n) => byName[n]);
+    const arenaA = await lancer(A, 'cinema', 31);
+    const arenaB = await lancer(B, 'classe', 32);
+    check(arenaA && arenaB && arenaA !== arenaB, 'D7 deux parties en même temps', `${arenaA} ${arenaB}`);
+    check(await attendrePhase('Pa1', 'DESSIN', 30000) && await attendrePhase('Pb1', 'DESSIN', 30000), 'D7 les deux dessinent');
+    const ea = partieDe('Pa1');
+    const eb = partieDe('Pb1');
+    check(ea.tableau !== undefined && ea.mot !== '-' && eb.mot !== '-', 'D7 deux mots', `${ea.mot} / ${eb.mot}`);
+    const gA = A.find((b) => b.username !== ea.dessinateur);
+    const gB = B.find((b) => b.username !== eb.dessinateur);
+    const rr = reperes(bots);
+    if (sansAccents(ea.mot) !== sansAccents(eb.mot)) {
+      gB.chat(brut(ea.mot));
+      await sleep(1200);
+      check(!said(gB, /Tu as trouvé/, rr[gB.username]) && partieDe('Pb1').trouves.length === 0, 'D7 le mot de l\'autre partie ne compte pas', JSON.stringify(partieDe('Pb1')));
+      check(!A.some((b) => recu(b, brut(ea.mot), rr[b.username])), 'D7 ce que l\'on écrit dans une partie n\'arrive pas dans l\'autre');
+    }
+    gA.chat(brut(ea.mot));
+    check(await saidSoon(gA, /Tu as trouvé/, rr[gA.username], 3000), 'D7 trouvé dans la partie A');
+    await sleep(800);
+    check(!B.some((b) => said(b, new RegExp(`${gA.username} a trouvé`), rr[b.username])), 'D7 « a trouvé » reste dans la partie A');
+    const pA = partieDe('Pa1').peintes;
+    peindre(eb.dessinateur, 1500);
+    await sleep(1800);
+    check(partieDe('Pa1').peintes === pA, 'D7 peindre dans B ne touche pas au tableau de A', `${pA} → ${partieDe('Pa1').peintes}`);
+    // forfait de B : il ne reste qu'un joueur
+    const [p1, p2] = B;
+    const t = p1.inbox.length;
+    const nt = p1.titres.length;
+    await retour(p2);
+    check(await saidSoon(p1, /Il ne reste qu'un joueur : la partie s'arrête\./, t, 6000), 'D7 B : « Il ne reste qu\'un joueur »', p1.inbox.slice(t).join(' | '));
+    check(await waitFor(() => p1.titres.slice(nt).some((x) => /Les autres sont partis/.test(x)), 6000, 200), 'D7 B : titre « … gagne ! / Les autres sont partis »', p1.titres.slice(nt).join(' | '));
+    check(!p1.titres.slice(nt).some((x) => /meilleur artiste/.test(x)), 'D7 B : pas de « meilleur artiste » pour un forfait');
+    check(A.every((b) => dim(b.username) === arenaA) && partieDe('Pa1').phase !== 'FINIE', 'D7 la partie A continue');
+    comparerSurvie('Pb2', avant.Pb2, 'D7', 3600, 3000);
+    await waitFor(() => dim('Pb1') === 'leqg:minijeux', 30000, 500);
+    propreAuSalon('Pb1', 'D7');
+    rcon('leqg minijeux arreter tout');
+    await waitFor(() => na.every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
+    for (const n of na) propreAuSalon(n, 'D7');
+    for (const b of [...A, p1]) await retour(b);
+    for (const n of [...na, 'Pb1']) comparerSurvie(n, avant[n], 'D7', 3600, 3000);
+    await waitFor(() => arenaDirs().length === 0, 20000, 500);
+    check(arenaDirs().length === 0, 'D7 arènes supprimées');
+    check(pending().length === 0, 'D7 coffres de survie rendus');
+    const [ok, err] = sansErreur(l0);
+    check(ok, 'D7 aucune erreur', err);
+    for (const b of bots) await quit(b);
+  } finally {
+    await remettre();
+  }
 };
 
 (async () => {

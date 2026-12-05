@@ -2945,3 +2945,50 @@ blocs de profondeur, et la maquette n'écrit pas de texte de panneau) ; le recta
 l'accroupissement, ou l'œil plus bas visait hors du tableau) : aucun délai dans le jeu. Les chaises de la Classe
 restent des dalles (des escaliers feraient glisser les joueurs posés dessus).
 
+
+### Contre-vérification sceptique du Dessine et devine (2.12.0)
+
+Relecture complète du jeu (`PartieDessine`, `Devinette`, `Mots`, `Points`, `Planche`, `MenuDessine`, `Outils`,
+`EcouteurDessine`, `PorteDessine`, réglages, routage du chat et du vocal par `SallesJeu`, cadre) et attaques sur un
+vrai serveur. Réparé (chaque réparation a son contrôle, et **D6/D7 rejoués avec le jar d'avant échouent sur chacune**) :
+
+| Trouvé | Réparation | Vérifié par |
+|---|---|---|
+| **Le dessinateur pouvait écrire le mot** avec des lettres « déguisées » qui ne sont pas des lettres pour Java : entourées (`ⓒⓗⓐⓣ`, `🅒`), gras mathématique (`𝐜𝐡𝐚𝐭`), lettres régionales (`🇨`), exposants, chiffres romains… | `Devinette.reaction` normalise (NFKD) et refuse lettres, chiffres, nombres et les blocs « alphanumériques entourés » et « symboles de lettres » (les emojis passent toujours) | `leDessinateurNePeutPasEcrireDeLettresDeguisees`, D6 (`ⓒⓗⓐⓣ`, `𝐜𝐡𝐚𝐭` refusés, personne ne les voit) |
+| **Pendant le choix du mot**, le dessinateur écrivait librement (seuls les trois mots exacts étaient refusés) : « chaaat » ou « je prends le premier » puis ce mot-là ; au micro, tout le monde l'entendait lire ses mots | pendant tout son tour (choix compris), rien que des réactions (`PartieDessine.reactionPermise`) ; au micro, pendant le choix, il entend tout le monde sans être entendu (salon « …/morts ») | `pendantSonTourLeDessinateurNeDitQueDesReactions`, D6 (« C'est ton tour : pas de mots », personne ne lit « zqx », « :) » passe) |
+| **Un spectateur** (`/qg regarder`) qui trouvait le mot (« Bien vu ! ») parlait ensuite à tout le monde (« chaaat », lettres déguisées…) et au micro aux devineurs | il rejoint ceux qui savent pour ce dessin : chat et vocal avec eux seulement | D6 (« psst … » lu par le dessinateur, par aucun devineur) |
+| `/survie` (ou `/qg quitter`) **pendant l'écran des résultats** : la barre de boss « Victoire de … » suivait le joueur en survie jusqu'au nettoyage (le jeu ne reçoit plus de tick) | le pinceau (tâche de chaque tick) retire barre, heure et salon de chat à qui n'est plus dans l'arène pendant les résultats | D6 (`mjtest infos` en survie : `barres=0`) ; jar d'avant : `barres=1` |
+| Forfait (il ne reste qu'un joueur) : « X gagne ! · 0 point · meilleur artiste du QG » | « X gagne ! / Les autres sont partis » ; l'annonce « Il ne reste qu'un joueur » aussi quand ça arrive pendant la révélation | D7 |
+| « Le dessinateur est parti : on passe au suivant. » même quand c'était le dernier dessin | « Le dessinateur est parti. » s'il n'y a plus de dessin | relecture (D3 et D6 gardent la phrase complète) |
+
+Nouveaux scénarios du banc : **D6** (4 joueurs, un spectateur, un témoin en survie) chat du dessinateur pendant le
+choix et le dessin, lettres déguisées, spectateur qui trouve, `/msg` et `/me` de celui qui a trouvé (refusés), `/g`
+de celui qui a trouvé (à ceux qui savent seulement), `leqg reload` en plein dessin (la partie continue, « !mot »
+trouve sans rien montrer), `/survie` en plein dessin (survie identique, ni barre ni heure du jeu), le dessinateur part
+au salon (`/qg quitter`, sans outil), partie jusqu'au classement, `/survie` pendant les résultats, le témoin ne voit
+rien, le chat est dans le journal ; **D7** deux parties en même temps (Cinéma et Classe) : le mot de l'une ne compte
+pas dans l'autre, « a trouvé » et le chat restent chez eux, peindre dans l'une ne touche pas le tableau de l'autre ;
+forfait de l'une (l'autre continue), arrêt par l'admin.
+
+Relu sans défaut : règle d'or (`dansLArene` avant chaque geste, `Presence`, `quitterLesParties` du cadre), le mot
+dans le chat (une phrase qui le contient, collé, pluriel, `/g`, `!` : jamais montré), `/msg` et `/me` refusés dans un
+salon, le chat de la survie ne reçoit rien (salon posé à chaque tick, chat d'un joueur dans un salon jamais routé
+vers la proximité), outils (marqués, ni jetés, ni déplacés, ni gardés : barre vidée à chaque fin de tour et au
+salon, coffre de survie au retour), clics de menu ou de chat arrivés trop tard (phase et dessinateur vérifiés),
+tableau borné (pot, ligne, gomme), deux parties (salons de chat préfixés par la partie), réglages abîmés (bornes,
+listes de mots trop courtes ou sans lettre, avertissements), stats (une vraie partie seulement, pas après un arrêt),
+textes et accords.
+
+**Pas réparé (à savoir)** : un mot très court de la liste (« lag », « main ») peut être « trouvé » par hasard dans
+une phrase (« ça lag ») : c'est voulu (une phrase qui contient le mot le trouve, pour qu'il ne s'affiche jamais) ;
+un joueur peut toujours dessiner des lettres au tableau (comme à Hypixel, c'est une règle entre amis).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1006 tests, 0 échec (2 nouveaux) |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 OK |
+| `dessine-banc.js tout` (D1 108, D2 20, D3 30, D4 23, D5 77, D6 66, D7 56) | 380/380 |
+| D6 + D7 avec le jar d'avant (commit `0746ed5`) | 112/122 : les 9 réparations détectées (+ 1 compteur de survie qui avance tout seul, marge élargie depuis) |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf `--prod`) | 55/55 (un premier passage 54/55 sur LG1-50b, radio lue avant la distribution des objets, sans lien avec le Dessine ; rejoué : 55/55) |
+| Mise à jour 2.11.0 → 2.12.0 sur place (`maj-a-chaud.js`, jar 2.11.0 du pack publié `8764d4f`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.12.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |

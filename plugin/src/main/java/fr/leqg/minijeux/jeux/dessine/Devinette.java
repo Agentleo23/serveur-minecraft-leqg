@@ -216,20 +216,29 @@ public final class Devinette {
     }
 
     /**
-     * Un message du dessinateur est-il une simple réaction (sans lettre ni chiffre : « ?! », « :) », « <3 », « ^^ ») ?
-     * Il ne peut écrire que ça pendant qu'il dessine.
+     * Un message du dessinateur est-il une simple réaction (sans lettre ni chiffre : « ?! », « :) », « <3 », « ^^ »,
+     * un emoji) ? Il ne peut écrire que ça pendant son tour. Les lettres déguisées comptent aussi comme des lettres :
+     * entourées (« ⓒⓗⓐⓣ », « 🅒 »), en gras mathématique (« 𝐜𝐡𝐚𝐭 »), pleine chasse, en exposant, chiffres romains,
+     * lettres régionales (« 🇨 ») : sinon le dessinateur pourrait écrire le mot.
      */
     public static boolean reaction(String message) {
         String s = message.strip();
-        if (s.isEmpty() || s.length() > 16) {
+        if (s.isEmpty() || s.codePointCount(0, s.length()) > 16) {
             return false;
         }
         if (s.equals("<3") || s.equals("</3")) {
             return true; // un cœur
         }
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (Character.isLetterOrDigit(c)) {
+        String n = Normalizer.normalize(s, Normalizer.Form.NFKD);
+        for (int i = 0; i < n.length(); ) {
+            int c = n.codePointAt(i);
+            i += Character.charCount(c);
+            int type = Character.getType(c);
+            Character.UnicodeBlock bloc = Character.UnicodeBlock.of(c);
+            if (Character.isLetterOrDigit(c) || type == Character.LETTER_NUMBER || type == Character.OTHER_NUMBER
+                    || bloc == Character.UnicodeBlock.ENCLOSED_ALPHANUMERICS
+                    || bloc == Character.UnicodeBlock.ENCLOSED_ALPHANUMERIC_SUPPLEMENT
+                    || bloc == Character.UnicodeBlock.LETTERLIKE_SYMBOLS) {
                 return false;
             }
         }

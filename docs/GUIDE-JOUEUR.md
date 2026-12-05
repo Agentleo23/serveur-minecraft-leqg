@@ -665,12 +665,14 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
   - **annuler** (flèche) : défait le dernier trait ; **tout effacer** (barrière) : deux clics ;
   - les **réactions** (livre) : « Oui ! », « Tu chauffes ! », « C'est un animal »… ; et ton **mot** (étiquette),
     pour le relire.
-  Tu ne peux **rien écrire** pendant ton dessin, sauf de petites réactions sans lettre (« ?! », « :) », « <3 »).
+  Tu ne peux **rien écrire** pendant ton tour (le choix du mot compris), sauf de petites réactions sans lettre
+  (« ?! », « :) », « <3 ») ; au micro, pendant ton tour, tu entends tout le monde mais personne ne t'entend.
 - **Deviner** : assis sur les gradins, écris tes idées **dans le chat**. Les accents, les majuscules, les espaces et
   les pluriels ne comptent pas (« ÉPOUVANTAILS » = « épouvantail »). Si c'est le mot, **personne ne le voit** : les
   autres lisent seulement « ✔ Toi a trouvé ! ». Une seule lettre de travers ? « **presque !** », pour toi seul.
   Ceux qui ont trouvé parlent entre eux (les autres ne les lisent pas) ; au micro, ils entendent tout le monde sans
-  être entendus de ceux qui cherchent.
+  être entendus de ceux qui cherchent. Un spectateur (`/qg regarder`) qui trouve le mot ne parle plus, lui aussi,
+  qu'à ceux qui savent.
 - **Les indices** : le nombre de lettres dès le début (`_ _ _ _ _ _`, en bas de l'écran et dans la barre du haut) ;
   à partir de la moitié du temps, des lettres se dévoilent une à une, en or, avec un petit carillon (jamais tout le
   mot).
