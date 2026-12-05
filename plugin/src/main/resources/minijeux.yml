@@ -841,6 +841,41 @@ jeux:
         - "potion d'invisibilité"
         - village de PNJ
 
+  drapeau:
+    # false : la Capture du drapeau n'est plus proposée dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut visiter la carte seul,
+    # 2 = un duel) et joueurs au plus (de 2 à 16 : deux équipes de 8).
+    joueurs-min: 2
+    joueurs-max: 16
+    # Durée du temps de jeu (de 3 à 30 minutes) : à la fin, l'équipe qui a
+    # le plus de captures gagne.
+    duree-minutes: 12
+    # Captures pour gagner tout de suite (de 1 à 10).
+    captures: 3
+    # À égalité à la fin du temps : la mort subite (la prochaine capture
+    # gagne) dure au plus ce temps (de 0 à 10 minutes ; 0 : égalité tout de
+    # suite).
+    mort-subite-minutes: 3
+    # Secondes avant de réapparaître dans sa base (de 1 à 30), et quand on
+    # portait le drapeau (un peu plus).
+    reapparition-secondes: 5
+    reapparition-porteur-secondes: 8
+    # Un drapeau tombé au sol revient tout seul à sa base au bout de ce
+    # temps (de 10 à 60 secondes).
+    retour-drapeau-secondes: 25
+    # Protection juste après la réapparition (de 0 à 10 secondes).
+    protection-secondes: 3
+    # true : chacun choisit sa classe (Guerrier, Archer, Éclaireur,
+    # Constructeur) ; false : tout le monde a l'équipement du Guerrier.
+    classes: true
+    # La carte : auto (au hasard, ou d'après le vote), forts, ville ou
+    # canyon.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

@@ -1,0 +1,75 @@
+package fr.leqg.minijeux.jeux.drapeau;
+
+import fr.leqg.core.espace.Espaces;
+import fr.leqg.minijeux.jeu.Partie;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Function;
+
+/**
+ * Ce que la Capture du drapeau écoute en plus du cadre (thread principal) : les soins du porteur (il se soigne peu),
+ * le feu (rien ne brûle, rien ne s'allume) et les perles de l'Ender (personne n'en a : on les refuse quand même). La
+ * survie, le salon et les autres jeux ne passent jamais par ici.
+ */
+public final class EcouteurDrapeau implements Listener {
+
+    private final Function<World, @Nullable Partie> parties;
+
+    public EcouteurDrapeau(Function<World, @Nullable Partie> parties) {
+        this.parties = parties;
+    }
+
+    private @Nullable PartieDrapeau jeu(@Nullable World w) {
+        if (w == null || !Espaces.isMiniJeux(w)) {
+            return null;
+        }
+        Partie partie = parties.apply(w);
+        return partie != null && partie.jeu() instanceof PartieDrapeau j ? j : null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onSoin(EntityRegainHealthEvent event) {
+        if (event.getEntity() instanceof Player p) {
+            PartieDrapeau j = jeu(p.getWorld());
+            if (j != null) {
+                j.soin(p, event);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onAllume(BlockIgniteEvent event) {
+        if (jeu(event.getBlock().getWorld()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onBrule(BlockBurnEvent event) {
+        if (jeu(event.getBlock().getWorld()) != null) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Pas de perle de l'Ender ni de chorus à la Capture du drapeau (on ne se téléporte pas avec le drapeau). */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onTeleport(PlayerTeleportEvent event) {
+        PlayerTeleportEvent.TeleportCause c = event.getCause();
+        if (c != PlayerTeleportEvent.TeleportCause.ENDER_PEARL && c != PlayerTeleportEvent.TeleportCause.CONSUMABLE_EFFECT
+                && c != PlayerTeleportEvent.TeleportCause.CHORUS_FRUIT) {
+            return;
+        }
+        if (jeu(event.getFrom().getWorld()) != null) {
+            event.setCancelled(true);
+        }
+    }
+}

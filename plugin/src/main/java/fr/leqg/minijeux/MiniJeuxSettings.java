@@ -8,6 +8,8 @@ import fr.leqg.minijeux.jeux.cachecache.ReglagesCacheCache;
 import fr.leqg.minijeux.jeux.dessine.CarteDessine;
 import fr.leqg.minijeux.jeux.dessine.Mots;
 import fr.leqg.minijeux.jeux.dessine.ReglagesDessine;
+import fr.leqg.minijeux.jeux.drapeau.CarteDrapeau;
+import fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau;
 import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
 import fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
@@ -51,6 +53,7 @@ import java.util.function.Consumer;
  * @param cachecache         les réglages du Cache-cache déguisé
  * @param skywars            les réglages du Sky Wars
  * @param dessine            les réglages du Dessine et devine
+ * @param drapeau            les réglages de la Capture du drapeau
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -59,7 +62,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesBuildBattle buildBattle, ReglagesLoupGarou loupGarou,
                                ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
                                ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
-                               ReglagesSkyWars skywars, ReglagesDessine dessine) {
+                               ReglagesSkyWars skywars, ReglagesDessine dessine,
+                               ReglagesDrapeau drapeau) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -69,7 +73,45 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
                 ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
-                ReglagesDessine.defaut());
+                ReglagesDessine.defaut(), ReglagesDrapeau.defaut());
+    }
+
+    /** Les réglages de la Capture du drapeau ({@code jeux.drapeau}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesDrapeau drapeau(Reader r, Consumer<String> warn) {
+        ReglagesDrapeau d = ReglagesDrapeau.defaut();
+        int min = r.integer("jeux.drapeau.joueurs-min", d.joueursMin(), 1, ReglagesDrapeau.JOUEURS_MAX);
+        int max = r.integer("jeux.drapeau.joueurs-max", d.joueursMax(), 2, ReglagesDrapeau.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.drapeau.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.drapeau.carte", "auto");
+        CarteDrapeau carte = null;
+        if (!nomCarte.strip().equalsIgnoreCase("auto")) {
+            carte = CarteDrapeau.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.drapeau.carte doit valoir auto, forts, ville ou canyon (« "
+                        + nomCarte + " ») : auto utilisé");
+            }
+        }
+        int reapparition = r.integer("jeux.drapeau.reapparition-secondes", d.reapparitionSec(), 1, 30);
+        int porteur = r.integer("jeux.drapeau.reapparition-porteur-secondes", d.reapparitionPorteurSec(), 1, 60);
+        if (porteur < reapparition) {
+            warn.accept("minijeux.yml : jeux.drapeau.reapparition-porteur-secondes (" + porteur + ") est plus petit que"
+                    + " reapparition-secondes (" + reapparition + ") : " + reapparition + " utilisé");
+            porteur = reapparition;
+        }
+        return new ReglagesDrapeau(r.bool("jeux.drapeau.visible", d.visible()), min, max,
+                r.integer("jeux.drapeau.duree-minutes", d.dureeMin(), 3, 30),
+                r.integer("jeux.drapeau.captures", d.captures(), 1, 10),
+                r.integer("jeux.drapeau.mort-subite-minutes", d.mortSubiteMin(), 0, 10),
+                reapparition, porteur,
+                r.integer("jeux.drapeau.retour-drapeau-secondes", d.retourAutoSec(), 10, 60),
+                r.integer("jeux.drapeau.protection-secondes", d.protectionSec(), 0, 10),
+                r.bool("jeux.drapeau.classes", d.classes()),
+                carte,
+                r.bool("jeux.drapeau.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du Dessine et devine ({@code jeux.dessine}), avec des valeurs sûres et un avertissement si besoin. */
@@ -421,7 +463,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 blockparty(r, warn),
                 cachecache(r, warn),
                 skywars(r, warn),
-                dessine(r, c, warn));
+                dessine(r, c, warn),
+                drapeau(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

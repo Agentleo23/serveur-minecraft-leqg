@@ -496,6 +496,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2120_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.13.0 : la Capture du drapeau (jeux.drapeau)
+        assertUpdatedFrom("2.12.0", List.of("minijeux.yml"));
+        String old = new String(published("2.12.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("drapeau:"));
+        assertTrue(old.contains("\n  dessine:\n"), "la 2.12.0 avait déjà le Dessine et devine");
+        assertTrue(now.contains("\n  drapeau:\n") && now.contains("retour-drapeau-secondes: 25")
+                && now.contains("mort-subite-minutes: 3") && now.contains("reapparition-porteur-secondes: 8"));
+    }
+
+    @Test
     void miseAJourDepuisLa2110_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.12.0 : le Dessine et devine (jeux.dessine)
         assertUpdatedFrom("2.11.0", List.of("minijeux.yml"));

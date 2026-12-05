@@ -316,6 +316,44 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuDrapeauLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau m = MiniJeuxSettings.from(shipped(), x -> { }).drapeau();
+        assertEquals(fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(2, m.joueursMin());
+        assertEquals(16, m.joueursMax());
+        assertEquals(3, m.captures());
+        assertTrue(m.classes());
+        assertTrue(m.voteOuvert());
+        assertEquals(12 * 60 + 3 * 60 + 2, m.dureeMaxSec());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.drapeau.joueurs-min", 12);
+        c.set("jeux.drapeau.joueurs-max", 6);
+        c.set("jeux.drapeau.captures", 50);
+        c.set("jeux.drapeau.reapparition-secondes", 10);
+        c.set("jeux.drapeau.reapparition-porteur-secondes", 4);
+        c.set("jeux.drapeau.carte", "lune");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau a = MiniJeuxSettings.from(c, w::add).drapeau();
+        String all = String.join("\n", w);
+        assertEquals(6, a.joueursMin());
+        assertEquals(10, a.captures());
+        assertEquals(10, a.reapparitionPorteurSec());
+        assertEquals(null, a.carte());
+        assertTrue(all.contains("jeux.drapeau.joueurs-min (12) est plus grand que joueurs-max (6)"), all);
+        assertTrue(all.contains("jeux.drapeau.carte doit valoir auto, forts, ville ou canyon (« lune »)"), all);
+        assertTrue(all.contains("reapparition-porteur-secondes (4) est plus petit que reapparition-secondes (10)"), all);
+        c.set("jeux.drapeau.carte", "Château");
+        c.set("jeux.drapeau.classes", false);
+        fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau b = MiniJeuxSettings.from(c, x -> { }).drapeau();
+        assertFalse(b.classes());
+        c.set("jeux.drapeau.carte", "canyon");
+        b = MiniJeuxSettings.from(c, x -> { }).drapeau();
+        assertEquals(fr.leqg.minijeux.jeux.drapeau.CarteDrapeau.CANYON, b.carte());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuSkyWarsLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars m = MiniJeuxSettings.from(shipped(), x -> { }).skywars();
         assertEquals(fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars.defaut(), m, "minijeux.yml livré = valeurs du code");
