@@ -211,6 +211,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (midi) — **2.13.0 publiée** (pack `d1412771…`) : Capture du drapeau (Deux Forts, Ville du QG, Canyon ;
+  Rouges contre Bleus, 4 classes, 3 captures, mort subite), retouches du directeur artistique, sceptique (porteur plus
+  protégé nulle part, Éclaireur porteur ralenti, feux d'artifice sans dégâts). Liens donnés. **En pause jusqu'au mardi
+  08/12 à 7 h** (rappel programmé) ; suite : 2.14.0 Défense du QG (`leqg43/defense`, ports 298).
 - **05/12/2026** (matin) — Le propriétaire : « termine ta tâche en cours, arrête-toi, et reprends mardi à 7 h ». Rappel
   programmé pour le **mardi 08/12/2026 à 7 h** (heure de Paris). Après la Capture du drapeau (2.13.0), il reste : 2.14.0
   Défense du QG, 2.15.0 Death Run, 2.16.0 Le Mur, 2.17.0 Parkour et Dropper, 2.18.0 Manhunt (workflow-jeu.md).
