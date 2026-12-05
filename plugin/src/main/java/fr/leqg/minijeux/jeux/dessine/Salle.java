@@ -205,7 +205,7 @@ final class Salle {
 
     /**
      * Les places des joueurs : sur la moitié avant de chaque rang, tournées vers le centre du tableau, à deux blocs
-     * l'une de l'autre ; les meilleures (rangs du milieu, au centre) d'abord.
+     * l'une de l'autre ; les meilleures (rangs 3 et 4, au centre) d'abord.
      */
     void places(Habillage h) {
         List<double[]> c = new ArrayList<>();
@@ -224,7 +224,8 @@ final class Salle {
                 if (Math.abs(x) > 18) {
                     continue;
                 }
-                double score = Math.abs(x + 0.5) * 0.7 + Math.abs(r - 2) * 3;
+                // les rangs 3 et 4 d'abord : de là, le tableau tient dans l'écran sans passer sous le tableau de droite
+                double score = Math.abs(x + 0.5) * 0.7 + Math.abs(r - 3.5) * 3;
                 c.add(new double[]{x, z, r, score});
             }
         }
@@ -259,7 +260,7 @@ final class Salle {
 
     PlanDessine plan(CarteDessine carte, long heure, PlanArene.Point spectateurs) {
         m.relier();
-        PlanArene.Point dessinateur = new PlanArene.Point(0.5, SOL + 1, 13.5, 180f, -30f);
+        PlanArene.Point dessinateur = new PlanArene.Point(0.5, SOL + 1, 13.5, 180f, -25f);
         PlanDessine.Boite scene = new PlanDessine.Boite(X0 + 1, SOL + 1, 4, X1 - 1, SOL + 6, Z_RAMBARDE - 1);
         PlanDessine.Boite gradins = new PlanDessine.Boite(xMin, SOL + 1, Z_GRADINS, xMax, plafond - 1, zFond - 1);
         PlanDessine.Boite salle = new PlanDessine.Boite(xMin, SOL + 1, 1, xMax, plafond - 1, zFond - 1);

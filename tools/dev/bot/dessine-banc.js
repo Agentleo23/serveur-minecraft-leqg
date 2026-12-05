@@ -276,7 +276,8 @@ S.D1 = async () => {
     let e = partieDe('Dw1');
     const d1 = byName[e.dessinateur];
     ordre.push(e.dessinateur);
-    check(d1 && said(d1, /Dessin 1 sur 4 : c'est à \w+ de dessiner\./, r0[d1.username]), 'D1 « Dessin 1 sur 4 : c\'est à … de dessiner. »', d1 && d1.inbox.slice(-3).join(' | '));
+    check(d1 && await saidSoon(d1, /Dessin 1 sur 4 : c'est à \w+ de dessiner\./, r0[d1.username], 4000), 'D1 « Dessin 1 sur 4 : c\'est à … de dessiner. »', d1 && d1.inbox.slice(-3).join(' | '));
+    check(d1 && await saidSoon(d1, /Choisis ton mot \(clique\) : \[Facile\] .+ \[Moyen\] .+ \[Difficile\] /, r0[d1.username], 4000), 'D1 les trois mots aussi dans le chat du dessinateur, cliquables', d1 && d1.inbox.slice(-3).join(' | '));
     check(await waitFor(() => d1.fenetres.length > 0, 4000, 100), 'D1 le menu des trois mots s\'ouvre chez le dessinateur');
     const menu = d1.fenetres[d1.fenetres.length - 1];
     const noms = [11, 13, 15].map((s) => menu.slots[s] && menu.slots[s].name);

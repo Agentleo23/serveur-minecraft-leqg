@@ -652,10 +652,12 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
   veux pendant 10 minutes, une idée t'est proposée, rien n'est compté).
 - **À toi de dessiner** : tu montes sur l'estrade devant le **grand tableau blanc** et un menu te propose **trois
   mots** : **facile** (vert), **moyen** (jaune) ou **difficile** (rouge, il rapporte plus). Clique celui que tu
-  veux (15 secondes ; sans choix, c'est le moyen). Tu as ensuite **80 secondes** pour le faire deviner.
+  veux, dans le menu ou dans le chat (les trois mots y sont aussi, cliquables) : 15 secondes ; sans choix, c'est le
+  moyen. Tu as ensuite **80 secondes** pour le faire deviner.
 - **Tes outils** (dans ta barre) :
   - le **pinceau** (la teinture de ta couleur) : vise le tableau et **garde le clic droit** pour peindre, même de
-    loin ; les traits sont continus ;
+    loin ; les traits sont continus ; **ligne droite** : accroupis-toi, clique au début de la ligne, vise la fin et
+    clique encore (toujours accroupi) ; tu te relèves avant le 2e clic ? la ligne est annulée ;
   - la **taille** (boule de slime) : 1, 3 ou 5 cases ;
   - le **pot de peinture** : remplit une zone de ta couleur ;
   - la **gomme** : efface (à la taille du pinceau) ;
@@ -669,16 +671,18 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
   autres lisent seulement « ✔ Toi a trouvé ! ». Une seule lettre de travers ? « **presque !** », pour toi seul.
   Ceux qui ont trouvé parlent entre eux (les autres ne les lisent pas) ; au micro, ils entendent tout le monde sans
   être entendus de ceux qui cherchent.
-- **Les indices** : le nombre de lettres dès le début (`_ _ _ _ _ _`, en bas de l'écran) ; à partir de la moitié du
-  temps, des lettres se dévoilent une à une (jamais tout le mot).
+- **Les indices** : le nombre de lettres dès le début (`_ _ _ _ _ _`, en bas de l'écran et dans la barre du haut) ;
+  à partir de la moitié du temps, des lettres se dévoilent une à une, en or, avec un petit carillon (jamais tout le
+  mot).
 - **Les points** : le **premier** qui trouve marque **10 points**, puis 8, 7, 6… (+2 pour un mot moyen, +4 pour un
   difficile). Le **dessinateur** marque **2 points par joueur qui trouve** (plus le même bonus). Si personne ne
   trouve, le mot est révélé à la fin du temps. Quand tout le monde a trouvé, on passe tout de suite au suivant.
-- **Gagner** : le plus de points à la fin. **Podium** pour les trois premiers (or, fer, cuivre), « BRAVO » au
-  tableau, le classement complet dans le chat, ton bilan (mots trouvés, points, place), puis retour au salon et une
+- **Gagner** : le plus de points à la fin. **Podium** pour les trois premiers (or, fer, cuivre), un trophée et le
+  nom du gagnant (ou « BRAVO ») au tableau, des feux d'artifice, le classement complet dans le chat, ton bilan (mots trouvés, points, place), puis retour au salon et une
   revanche (**[Rejouer au Dessine et devine]**).
-- **Le tableau à droite** : le classement en direct, le dessin en cours (2/6) et qui dessine ; la barre en haut, le
-  temps qui reste.
+- **Le tableau à droite** : le classement en direct, le dessin en cours (2/6) et qui dessine ; pendant un dessin, il
+  se fait tout petit (les cinq premiers, et toi) pour ne pas cacher le tableau ; la barre en haut, le mot à trouver
+  et le temps qui reste.
 - **Trois salles**, au vote dans le menu :
   - **L'Atelier du QG** : un atelier d'artiste sous une grande verrière, chevalets et pots de peinture, gradins en
     bois autour de la toile géante.

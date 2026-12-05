@@ -20,7 +20,8 @@ final class DessinCinema {
 
     static final int DEMI = 25;
     static final int FOND = 34;
-    static final int PLAFOND = 98;
+    /** Assez haut pour que l'enseigne se lise tout entière sous les caissons. */
+    static final int PLAFOND = 101;
 
     private final Salle s;
 
@@ -143,13 +144,14 @@ final class DessinCinema {
         String texte = "CINEMA QG";
         int w = Lettres.largeur(texte);
         int x = -w / 2;
+        // un fond noir d'un bloc tout autour des lettres, dans un cadre d'or ; le bas du cadre derrière le lambrequin
         for (int xx = x - 2; xx <= x + w + 1; xx++) {
-            for (int y = Y1 + 8; y <= Y1 + 14; y++) {
-                boolean bord = xx == x - 2 || xx == x + w + 1 || y == Y1 + 8 || y == Y1 + 14;
+            for (int y = Y1 + 6; y <= Y1 + 14; y++) {
+                boolean bord = xx == x - 2 || xx == x + w + 1 || y == Y1 + 6 || y == Y1 + 14;
                 s.m.poser(xx, y, Z, bord ? "gold_block" : "black_concrete");
             }
         }
-        Lettres.ecrire(s.m, texte, x, Y1 + 13, Z + 1, 1, 0, "ochre_froglight", "ochre_froglight", "ochre_froglight",
+        Lettres.ecrire(s.m, texte, x, Y1 + 12, Z + 1, 1, 0, "ochre_froglight", "ochre_froglight", "ochre_froglight",
                 "ochre_froglight", "ochre_froglight", "ochre_froglight", "pearlescent_froglight", "pearlescent_froglight");
     }
 
@@ -165,14 +167,16 @@ final class DessinCinema {
             s.m.poser(x, SOL, 14, "polished_blackstone");
         }
         s.rambarde("polished_blackstone_wall");
-        // des petits projecteurs au bord de la scène, tournés vers l'écran (sans éclairer le tableau de travers)
-        for (int x = X0; x <= X1; x += 5) {
-            s.m.poser(x, SOL + 1, 13, Etats.lanterne("lantern", false));
+        // la rampe d'avant-scène : une marche d'acacia sur le bord de la scène et sur ses côtés, des feux de rampe
+        // (lumière ocre) encastrés à fleur tous les quatre blocs
+        for (int x = X0 - 2; x <= X1 + 2; x++) {
+            s.m.poser(x, SOL + 1, 14, Math.floorMod(x, 4) == 2 ? "ochre_froglight"
+                    : Etats.escalier("acacia_stairs", "north", false));
         }
-        // des cordons rouges entre poteaux dorés de chaque côté de la scène
-        for (int z = 3; z <= 12; z++) {
-            for (int x : new int[]{X0 - 2, X1 + 2}) {
-                s.m.poser(x, SOL + 1, z, z % 3 == 0 ? "gold_block" : "red_carpet");
+        for (int z = 3; z <= 13; z++) {
+            for (int[] c : new int[][]{{X0 - 2, 1}, {X1 + 2, -1}}) {
+                s.m.poser(c[0], SOL + 1, z, Math.floorMod(z, 4) == 1 ? "ochre_froglight"
+                        : Etats.escalier("acacia_stairs", c[1] > 0 ? "west" : "east", false));
             }
         }
     }
@@ -193,11 +197,12 @@ final class DessinCinema {
 
             @Override
             public String siege(int x, int z, int rang) {
-                // les accoudoirs (bouts de rangée) en velours, les fauteuils en palétuvier rouge
+                // un fauteuil de velours rouge vif derrière chaque place, un accoudoir noir entre deux fauteuils
                 if (allee(x - 1, z) || allee(x + 1, z) || x == s.xMin || x == s.xMax) {
-                    return "red_wool";
+                    return Etats.dalle("polished_blackstone_slab", "bottom");
                 }
-                return Etats.escalier("mangrove_stairs", "south", false);
+                return Math.floorMod(x - s.xMin, 2) == 0 ? "red_wool"
+                        : Etats.dalle("polished_blackstone_slab", "bottom");
             }
 
             @Override
@@ -325,8 +330,20 @@ final class DessinCinema {
                 s.m.poser(c[0], SOL + 14, z, Etats.lanterne("lantern", false));
             }
         }
-        // une lumière tamisée régulière (on voit les fauteuils, la salle reste sombre)
-        s.lumiereAmbiante(9, 5, SOL + 10);
-        s.lumiereAmbiante(8, 6, SOL + 3);
+        // des appliques sur chaque pilastre et entre deux pilastres, à hauteur d'homme au-dessus du sol (qui monte avec
+        // les gradins)
+        for (int z = 2; z < FOND - 1; z += 3) {
+            int r = s.rang(0, z);
+            int y = (r < 0 ? SOL + 1 : Salle.yMarche(r) + 1) + 3;
+            for (int[] c : new int[][]{{s.xMin, 1}, {s.xMax, -1}}) {
+                if (s.m.vide(c[0], y, z) && s.m.vide(c[0], y + 1, z)) {
+                    s.m.poser(c[0], y, z, Etats.dalle("polished_blackstone_slab", "top"));
+                    s.m.poser(c[0], y + 1, z, Etats.lanterne("lantern", false));
+                }
+            }
+        }
+        // une lumière tamisée régulière : la salle reste sombre, mais on voit les fauteuils
+        s.lumiereAmbiante(11, 5, SOL + 10);
+        s.lumiereAmbiante(10, 6, SOL + 3);
     }
 }

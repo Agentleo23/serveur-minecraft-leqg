@@ -211,6 +211,12 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **05/12/2026** (nuit) — **Retouches du directeur artistique du Dessine et devine** (même branche `leqg41/dessine`,
+  rien de publié ni poussé) : tableau de droite rétréci pendant un dessin (crochets `Jeu.ligneQuitter`/`titreTableau`),
+  mots cliquables dans le chat, titres plus francs, indices en or dans la barre de boss, ligne droite (accroupi, deux
+  clics), trophée et feux d'artifice à la fin, trois salles embellies (Atelier meublé, Cinéma éclairé, Classe en plein
+  jour avec de vrais pupitres). Bancs : JUnit 1004, `dessine-banc.js tout` 258/258, vrai client avant/après. Pas fait :
+  numéros de rangée du Cinéma (voir TESTING). **Reste** : sceptique, publier avec l'accord du propriétaire.
 - **05/12/2026** (soir) — **2.12.0 (plugin, branche locale `leqg41/dessine`, /home/user/wt-dessine, rien de publié ni
   poussé)** : le **Dessine et devine** aux mini-jeux (jeu `dessine`, `fr.leqg.minijeux.jeux.dessine`) : 3 à 12 joueurs
   (seul = entraînement libre), chacun son tour choisit un mot parmi trois (facile, moyen, difficile ; sans choix, le

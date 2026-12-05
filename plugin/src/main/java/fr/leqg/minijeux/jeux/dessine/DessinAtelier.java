@@ -23,6 +23,8 @@ final class DessinAtelier {
     /** Haut des murs ; la verrière monte au-dessus jusqu'au faîte. */
     static final int MURS = 92;
     static final int FAITE = 99;
+    /** La traverse du chevalet géant ; l'enseigne est entre elle et le haut du cadre. */
+    static final int TRAVERSE = Y1 + 7;
 
     private static final String[] TAPIS = {"red", "orange", "yellow", "lime", "light_blue", "magenta"};
     private static final String[] PEINTURES = {"red", "orange", "yellow", "lime", "cyan", "light_blue", "blue",
@@ -44,6 +46,9 @@ final class DessinAtelier {
         d.scene();
         d.gradins();
         d.decor();
+        d.coinsDesGradins();
+        d.ilots();
+        d.murDuFond();
         d.lumieres();
         PlanArene.Point spect = new PlanArene.Point(0.5, 80, 29.5, 180f, 18f);
         return d.s.plan(CarteDessine.ATELIER, 6500, spect);
@@ -133,16 +138,13 @@ final class DessinAtelier {
             s.m.poser(X0 - 1, y, Z, Etats.axe(bois, 'y'));
             s.m.poser(X1 + 1, y, Z, Etats.axe(bois, 'y'));
         }
-        // la traverse du haut et le mât du milieu qui dépasse
+        // la traverse du haut, au-dessus de l'enseigne (sous la première poutre : on la voit de partout)
         for (int x = X0 - 4; x <= X1 + 4; x++) {
-            s.m.poser(x, Y1 + 3, Z, Etats.axe("dark_oak_log", 'x'));
+            s.m.poser(x, TRAVERSE, Z, Etats.axe("dark_oak_log", 'x'));
         }
-        s.p.colonne(-1, Z, Y1 + 2, Y1 + 6, Etats.axe("dark_oak_log", 'y'));
-        s.p.colonne(0, Z, Y1 + 2, Y1 + 6, Etats.axe("dark_oak_log", 'y'));
-        s.m.poser(-1, Y1 + 2, Z, Etats.axe("dark_oak_log", 'y'));
         // les deux pieds en biais : du haut de la traverse jusqu'au sol, trois blocs en avant
-        for (int y = SOL + 1; y <= Y1 + 3; y++) {
-            int dz = (int) Math.round((Y1 + 3 - y) * 3.0 / (Y1 + 3 - SOL - 1));
+        for (int y = SOL + 1; y <= TRAVERSE; y++) {
+            int dz = (int) Math.round((TRAVERSE - y) * 3.0 / (TRAVERSE - SOL - 1));
             for (int x : new int[]{X0 - 4, X1 + 4}) {
                 s.m.poser(x, y, Z + dz, Etats.axe("dark_oak_log", 'y'));
             }
@@ -178,7 +180,7 @@ final class DessinAtelier {
         }
     }
 
-    /** « ATELIER QG » au-dessus de la toile, chaque lettre d'une couleur de la palette. */
+    /** « ATELIER QG » juste au-dessus de la toile, chaque lettre d'une couleur de la palette. */
     private void enseigne() {
         String texte = "ATELIER QG";
         int w = Lettres.largeur(texte);
@@ -187,14 +189,13 @@ final class DessinAtelier {
         for (int i = 0; i < blocs.length; i++) {
             blocs[i] = PEINTURES[(i * 3) % PEINTURES.length] + "_concrete";
         }
-        // sur un panneau de bois clair accroché au pignon
+        // sur un panneau de bois clair entre le haut du cadre et la traverse : sous les poutres, lisible des gradins
         for (int xx = x - 2; xx <= x + w + 1; xx++) {
-            for (int y = MURS + 1; y <= MURS + 7; y++) {
+            for (int y = Y1 + 1; y < TRAVERSE; y++) {
                 s.m.poser(xx, y, Z - 1, "birch_planks");
             }
-            s.m.poser(xx, MURS + 1, Z, Etats.dalle("spruce_slab", "top"));
         }
-        Lettres.ecrire(s.m, texte, x, MURS + 6, Z, 1, 0, blocs);
+        Lettres.ecrire(s.m, texte, x, TRAVERSE - 1, Z, 1, 0, blocs);
     }
 
     // ── la scène ──
@@ -257,7 +258,9 @@ final class DessinAtelier {
 
             @Override
             public String avant(int x, int z, int rang) {
-                return TAPIS[rang % TAPIS.length] + "_carpet";
+                // une toile écrue sur chaque rang, et un liseré de couleur (une par rang) au bord des allées
+                boolean bord = allee(x - 1, z) || allee(x + 1, z) || x == s.xMin || x == s.xMax;
+                return (bord ? TAPIS[rang % TAPIS.length] : "white") + "_carpet";
             }
 
             @Override
@@ -382,6 +385,179 @@ final class DessinAtelier {
                     c = coucher ? (dy > 4 ? "purple" : "orange") : "light_blue";
                 }
                 s.m.poser(x + dx, y + dy, z, bord ? c : c + "_concrete");
+            }
+        }
+    }
+
+    /**
+     * Les côtés du couloir du haut, derrière l'arc des gradins (un grand parquet nu) : des coins d'artiste. Contre les
+     * murs, des toiles posées, des tonneaux et des tables à dessin ; un peu plus loin, des chevalets et des plantes. Un
+     * passage de trois blocs reste libre le long du haut des gradins.
+     */
+    private void coinsDesGradins() {
+        int y = Salle.yMarche(Salle.RANGS) + 1;
+        for (int side : new int[]{-1, 1}) {
+            int mur = side < 0 ? s.xMin : s.xMax;
+            String face = side < 0 ? "east" : "west";
+            for (int z = Salle.Z_GRADINS; z <= FOND - 1; z++) {
+                if (!libreAuCouloir(mur, z, 3) || (z >= 29 && z <= 31)) {
+                    continue; // l'évier et ses tonneaux
+                }
+                int k = Math.floorMod(z, 6);
+                switch (k) {
+                    case 0 -> { // une toile posée contre le mur : deux cases de laine dans un cadre de bois
+                        s.m.poser(mur, y, z, "stripped_dark_oak_wood");
+                        String c = PEINTURES[Math.floorMod(z * 3 + side, PEINTURES.length)];
+                        s.m.poser(mur, y + 1, z, c + "_wool");
+                        s.m.poser(mur, y + 2, z, PEINTURES[Math.floorMod(z * 5 + 1, PEINTURES.length)] + "_wool");
+                        s.m.poser(mur, y + 3, z, Etats.dalle("dark_oak_slab", "bottom"));
+                    }
+                    case 1 -> { // un tonneau de pigments et des bougies-tubes
+                        s.m.poser(mur, y, z, Etats.tourne("barrel", "up"));
+                        s.m.poser(mur, y + 1, z, Etats.bougies(PEINTURES[Math.floorMod(z, PEINTURES.length)]
+                                + "_candle", 3, false));
+                    }
+                    case 2 -> { // la table à dessin, un pot de pinceaux dessus
+                        s.m.poser(mur, y, z, "cartography_table");
+                        s.m.poser(mur, y + 1, z, "decorated_pot[cracked=false,facing=" + face
+                                + ",waterlogged=false]");
+                    }
+                    case 3 -> { // une plante en pot
+                        s.m.poser(mur, y, z, "moss_block");
+                        s.m.poser(mur, y + 1, z, "potted_flowering_azalea_bush");
+                    }
+                    case 4 -> { // un établi et des pots de peinture
+                        s.m.poser(mur, y, z, "crafting_table");
+                        s.m.poser(mur, y + 1, z, "flower_pot");
+                    }
+                    default -> {
+                    }
+                }
+                // un pas plus loin du mur : un chevalet de temps en temps, un tabouret
+                int x2 = mur - side;
+                if (libreAuCouloir(x2, z, 3) && Math.floorMod(z, 6) == 3) {
+                    s.m.poser(x2, y, z, "dark_oak_fence");
+                    s.m.poser(x2, y + 1, z, PEINTURES[Math.floorMod(z * 7, PEINTURES.length)] + "_concrete");
+                } else if (libreAuCouloir(x2, z, 3) && Math.floorMod(z, 6) == 0) {
+                    s.m.poser(x2, y, z, Etats.dalle("spruce_slab", "bottom"));
+                }
+            }
+        }
+    }
+
+    /**
+     * Un coin de travail au milieu de chaque grand côté libre : un tapis, deux tables d'artiste, un pot de pinceaux,
+     * des bougies, un tabouret et un chevalet.
+     */
+    private void ilots() {
+        int y = Salle.yMarche(Salle.RANGS) + 1;
+        for (int side : new int[]{-1, 1}) {
+            int mur = side < 0 ? s.xMin : s.xMax;
+            int bx = 0;
+            int bz = 0;
+            double best = Double.MAX_VALUE;
+            for (int x = s.xMin; x <= s.xMax; x++) {
+                for (int z = Salle.Z_GRADINS; z < FOND - 2; z++) {
+                    if (Integer.signum(x) != side || Math.abs(x - mur) < 3 || !libreAuCouloir(x, z, 4)
+                            || !libreAuCouloir(x + 1, z, 4) || !libreAuCouloir(x, z + 1, 4)) {
+                        continue;
+                    }
+                    double d = Math.hypot(x - side * (DEMI - 7), z - 26);
+                    if (d < best) {
+                        best = d;
+                        bx = x;
+                        bz = z;
+                    }
+                }
+            }
+            if (best == Double.MAX_VALUE) {
+                continue;
+            }
+            for (int dx = -1; dx <= 2; dx++) {
+                for (int dz = -1; dz <= 2; dz++) {
+                    if (s.m.vide(bx + dx, y, bz + dz)) {
+                        s.m.poser(bx + dx, y, bz + dz, (side < 0 ? "light_blue" : "orange") + "_carpet");
+                    }
+                }
+            }
+            s.m.poser(bx, y, bz, "fletching_table");
+            s.m.poser(bx + 1, y, bz, "cartography_table");
+            s.m.poser(bx, y + 1, bz, "decorated_pot[cracked=false,facing=south,waterlogged=false]");
+            s.m.poser(bx + 1, y + 1, bz, Etats.bougies(side < 0 ? "magenta_candle" : "lime_candle", 3, false));
+            s.m.poser(bx, y, bz + 1, Etats.dalle("spruce_slab", "bottom"));
+            s.m.poser(bx + 1, y, bz + 1, Etats.escalier("oak_stairs", "south", false));
+            s.m.poser(bx - 1, y, bz - 1, "dark_oak_fence");
+            s.m.poser(bx - 1, y + 1, bz - 1, (side < 0 ? "pink" : "cyan") + "_concrete");
+            s.m.poser(bx + 2, y, bz + 2, "potted_azalea_bush");
+        }
+    }
+
+    /** Ce bloc du couloir du haut est-il à plus de {@code marge} blocs du haut des gradins (et hors des allées) ? */
+    private boolean libreAuCouloir(int x, int z, int marge) {
+        if (s.rang(x, z) != Salle.RANGS) {
+            return false;
+        }
+        for (int dx = -marge; dx <= marge; dx++) {
+            for (int dz = -marge; dz <= marge; dz++) {
+                int r = s.rang(x + dx, z + dz);
+                if (r >= 0 && r < Salle.RANGS) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Le grand mur du fond (le pignon sud) : deux toiles de plus au-dessus des grandes, des bibliothèques et des
+     * lanternes murales au ras du couloir, de chaque côté de la rosace.
+     */
+    private void murDuFond() {
+        int y = Salle.yMarche(Salle.RANGS) + 1;
+        // des bibliothèques basses contre le mur, sous les toiles (le couloir reste libre devant)
+        for (int x = s.xMin + 3; x <= s.xMax - 3; x++) {
+            if (Math.abs(x + 0.5) < 8 || !s.m.vide(x, y, FOND - 1)) {
+                continue; // la porte du milieu, sous la rosace
+            }
+            boolean ciselee = Math.floorMod(x, 5) == 0;
+            s.m.poser(x, y, FOND - 1, ciselee ? "chiseled_bookshelf[facing=north,slot_0_occupied=true,"
+                    + "slot_1_occupied=true,slot_2_occupied=false,slot_3_occupied=true,slot_4_occupied=false,"
+                    + "slot_5_occupied=true]" : "bookshelf");
+            s.m.poser(x, y + 1, FOND - 1, Math.floorMod(x, 4) == 1 ? Etats.bougies(
+                    PEINTURES[Math.floorMod(x, PEINTURES.length)] + "_candle", 2, false) : null);
+        }
+        // deux petites toiles de plus, en hauteur, et des lanternes murales entre les toiles
+        toilePetite(-17, 87, 0);
+        toilePetite(13, 87, 1);
+        for (int x : new int[]{-23, -7, 6, 22}) {
+            s.m.poser(x, 77, FOND - 1, "dark_oak_fence");
+            s.m.poser(x, 76, FOND - 1, Etats.lanterne("lantern", true));
+        }
+    }
+
+    /** Une petite toile (5 × 4) : des fleurs ou une nature morte, dans un cadre de bois sombre. */
+    private void toilePetite(int x, int y, int sorte) {
+        String[] fleurs = {"lllll", "lrlyl", "glglg", "ggggg"};
+        String[] fruits = {"bbbbb", "brobb", "royob", "wwwww"};
+        String[] d = sorte == 0 ? fleurs : fruits;
+        for (int dx = -1; dx <= 5; dx++) {
+            for (int dy = -1; dy <= 4; dy++) {
+                boolean bord = dx == -1 || dx == 5 || dy == -1 || dy == 4;
+                String b;
+                if (bord) {
+                    b = "stripped_dark_oak_wood";
+                } else {
+                    b = switch (d[3 - dy].charAt(dx)) {
+                        case 'l' -> "light_blue_concrete";
+                        case 'r' -> "red_concrete";
+                        case 'y' -> "yellow_concrete";
+                        case 'g' -> "lime_concrete";
+                        case 'o' -> "orange_concrete";
+                        case 'w' -> "white_concrete";
+                        default -> "blue_concrete";
+                    };
+                }
+                s.m.poser(x + dx, y + dy, FOND - 1, b);
             }
         }
     }

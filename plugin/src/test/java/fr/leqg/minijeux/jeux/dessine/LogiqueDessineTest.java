@@ -324,4 +324,49 @@ class LogiqueDessineTest {
         assertTrue(r.voteOuvert());
         assertEquals(12, r.joueursMaxEffectif());
     }
+
+    // ── retouches du directeur artistique ──
+
+    @Test
+    void lettresACoinsCarresEtTropheeDeFin() {
+        for (char c : "CGOQ".toCharArray()) {
+            assertTrue(Lettres.plein(c, 0, 0) && Lettres.plein(c, 2, 0), c + " : coins du haut carrés");
+        }
+        Couleur[][] t = Lettres.trophee();
+        assertEquals(11, t.length);
+        for (Couleur[] l : t) {
+            assertEquals(11, l.length);
+        }
+        // le trophée et le texte tiennent ensemble sur le tableau (texte en bas, une ligne d'écart)
+        assertTrue(t.length + 1 + Lettres.HAUTEUR <= PlanDessine.HAUTEUR);
+        assertEquals("ALICE", Lettres.texteDeFin(List.of("Alice"), 30));
+        assertEquals("BRAVO", Lettres.texteDeFin(List.of("Alice", "Bob"), 30), "égalité");
+        assertEquals("BRAVO", Lettres.texteDeFin(List.of("Bartholomeus"), 30), "trop long");
+        assertEquals("BRAVO", Lettres.texteDeFin(List.of("Le_Roi"), 30), "un signe inconnu");
+        assertTrue(Lettres.largeur(Lettres.texteDeFin(List.of("Peintre12"), 30)) <= 30);
+    }
+
+    @Test
+    void masqueEnCouleurEtNomsCourts() {
+        assertEquals("<white>_ _ <gold>a<white> _", PartieDessine.masqueEnCouleur("chat", Set.of(2), "<white>"));
+        assertEquals("<white>_ _ _ _", PartieDessine.masqueEnCouleur("chat", Set.of(), "<white>"));
+        assertEquals("Peintre1", PartieDessine.court("Peintre1", 10));
+        assertEquals("Bartholom…", PartieDessine.court("Bartholomeus", 10));
+        assertEquals(10, PartieDessine.court("Bartholomeus", 10).length());
+    }
+
+    @Test
+    void lesPremieresPlacesSontAuxRangs3Et4() {
+        for (CarteDessine c : CarteDessine.values()) {
+            PlanDessine d = c.dessiner(7);
+            // les quatre premières places : rangs 3 ou 4 (de là, le tableau ne passe pas sous le tableau de droite)
+            for (int i = 0; i < 4; i++) {
+                double y = d.places().get(i).y();
+                int marche = (int) Math.floor(y - 0.6); // debout sur la marche, ou sur un siège (une dalle)
+                int rang = marche - Salle.SOL - 1;
+                assertTrue(rang == 3 || rang == 4, c.nom() + " place " + i + " au rang " + rang);
+            }
+            assertEquals(-25f, d.dessinateur().pitch(), 1e-6);
+        }
+    }
 }

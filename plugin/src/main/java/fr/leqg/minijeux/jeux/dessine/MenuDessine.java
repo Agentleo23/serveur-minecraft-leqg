@@ -66,7 +66,8 @@ final class MenuDessine implements MenuDeJeu {
     }
 
     private void dessiner() {
-        ItemStack vide = ItemStack.of(Material.WHITE_STAINED_GLASS_PANE);
+        ItemStack vide = ItemStack.of(sorte == Sorte.MOTS ? Material.GRAY_STAINED_GLASS_PANE
+                : Material.WHITE_STAINED_GLASS_PANE);
         vide.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().hideTooltip(true).build());
         for (int i = 0; i < inventory.getSize(); i++) {
             inventory.setItem(i, vide);

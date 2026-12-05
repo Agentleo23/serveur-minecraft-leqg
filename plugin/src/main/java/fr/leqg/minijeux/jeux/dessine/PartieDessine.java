@@ -61,6 +61,11 @@ final class PartieDessine extends Jeu {
     /** Tout le monde a trouvé : on laisse admirer le dessin un instant. */
     static final long TOUS_TROUVE_MS = 1_500;
     static final long CONFIRMER_EFFACER_MS = 3_000;
+    /** Le titre « Trouvé ! » et celui de la révélation restent peu : on revoit vite le dessin. */
+    static final int TITRE_TICKS = 30;
+    /** Au tableau de droite pendant un dessin : 5 joueurs au plus, noms coupés à 10 caractères (il cache le dessin). */
+    static final int TABLEAU_JOUEURS = 5;
+    static final int TABLEAU_NOM = 10;
 
     private final ReglagesDessine reglages;
     private final PlanDessine carte;
@@ -102,6 +107,12 @@ final class PartieDessine extends Jeu {
     private long confirmerEffacer;
     private long dernierPot;
     private long derniereAnnulation;
+    /** La ligne droite : son point de départ (cases du tableau), posé par un premier clic accroupi. */
+    private double @Nullable [] debutLigne;
+    /** Le dernier clic accroupi (le client répète le clic gardé : un seul point par appui). */
+    private long dernierClicLigne;
+    /** Après un changement de couleur à la molette : le nom de l'objet s'affiche au-dessus de la barre ; on se tait. */
+    private long barreMuetteJusqua;
     private @Nullable BukkitTask pinceau;
 
     private final Set<UUID> barreVue = new HashSet<>();
@@ -268,6 +279,7 @@ final class PartieDessine extends Jeu {
         p.getInventory().setHeldItemSlot(0);
         aLaScene(p);
         p.openInventory(new MenuDessine(this, MenuDessine.Sorte.MOTS, propositions).getInventory());
+        envoyerChoix(p);
         String n = esc(nom(u));
         for (Player x : partie.joueursDansLArene()) {
             if (x.equals(p)) {
@@ -281,12 +293,39 @@ final class PartieDessine extends Jeu {
                 + "</white> de dessiner.");
     }
 
-    /** Le dessinateur a choisi (depuis le menu). */
+    /**
+     * Les trois mots aussi dans le chat du dessinateur, cliquables (le menu cache les mots dans les bulles d'aide).
+     * Un clic ne vaut que pour ce choix-ci : {@link #index} change à chaque dessin.
+     */
+    private void envoyerChoix(Player p) {
+        int choix = index;
+        Component l = Msg.mm("<gold>✎ Choisis ton mot</gold> <gray>(clique) :");
+        for (Mots.Mot m : propositions) {
+            Component bouton = Msg.mm(" <dark_gray>[</dark_gray><" + m.difficulte().balise() + ">" + m.difficulte().nom()
+                    + "</" + m.difficulte().balise() + "><dark_gray>]</dark_gray> <white><bold><m></bold></white>",
+                    Msg.p("m", m.texte()))
+                    .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Msg.mm("<gray>"
+                            + m.difficulte().nom() + " · " + Devinette.longueur(m.texte()) + "<newline><gray>Jusqu'à <white>"
+                            + Points.premier(m.difficulte()) + " points</white> pour le premier qui trouve<newline><yellow>Clic :"
+                            + " je dessine ce mot")))
+                    .clickEvent(net.kyori.adventure.text.event.ClickEvent.callback(a -> {
+                        if (a instanceof Player pl && index == choix) {
+                            choisir(pl, m);
+                        }
+                    }, o -> o.uses(1).lifetime(java.time.Duration.ofSeconds(Math.max(5, reglages.choixSec() + 5)))));
+            l = l.append(bouton);
+        }
+        p.sendMessage(l);
+    }
+
+    /** Le dessinateur a choisi (depuis le menu ou le chat). */
     void choisir(Player p, Mots.Mot m) {
         if (phase != Phase.CHOIX || !estDessinateur(p) || !partie.dansLArene(p) || !propositions.contains(m)) {
             return;
         }
-        p.closeInventory();
+        if (p.getOpenInventory().getTopInventory().getHolder(false) instanceof MenuDessine) {
+            p.closeInventory();
+        }
         commencerDessin(m);
     }
 
@@ -302,6 +341,8 @@ final class PartieDessine extends Jeu {
         peintJusqua = 0;
         dernier = null;
         gomme = false;
+        debutLigne = null;
+        barreMuetteJusqua = 0;
         appliquer(planche.neuf());
         UUID u = dessinateur;
         Player p = u == null ? null : Bukkit.getPlayer(u);
@@ -316,7 +357,8 @@ final class PartieDessine extends Jeu {
             } else {
                 partie.cadre().msg().title(p, "<gold>Dessine !", "<white>" + esc(m.texte()), 0, 50, 10);
                 partie.cadre().msg().send(p, "<gray>Ton mot : <gold>" + esc(m.texte()) + "</gold> (" + m.difficulte().nom()
-                        .toLowerCase(java.util.Locale.ROOT) + "). Vise le tableau et garde le clic droit.");
+                        .toLowerCase(java.util.Locale.ROOT) + "). Vise le tableau et garde le clic droit ; accroupi,"
+                        + " deux clics font une ligne droite.");
             }
         }
         if (!solo) {
@@ -370,6 +412,7 @@ final class PartieDessine extends Jeu {
         phaseFin = now + REVELATION_MS;
         peintJusqua = 0;
         dernier = null;
+        debutLigne = null;
         Player p = u == null ? null : Bukkit.getPlayer(u);
         if (p != null && partie.dansLArene(p) && partie.participant(u) != null) {
             p.getInventory().clear();
@@ -394,7 +437,7 @@ final class PartieDessine extends Jeu {
             annoncer("<gray>Le mot était " + leMot + ". Trouvé par " + String.join("<gray>, ", l) + "<gray>." + texteGain);
         }
         for (Player x : partie.joueursDansLArene()) {
-            partie.cadre().msg().title(x, "<gray>Le mot était", leMot, 0, 50, 10);
+            partie.cadre().msg().title(x, "<gold><bold>" + esc(m.texte()), "<dark_gray>Le mot était…", 0, TITRE_TICKS, 8);
             x.playSound(x.getLocation(), n == 0 ? Sound.BLOCK_NOTE_BLOCK_BASS : Sound.ENTITY_PLAYER_LEVELUP, 0.6f,
                     n == 0 ? 0.7f : 1.2f);
         }
@@ -438,11 +481,14 @@ final class PartieDessine extends Jeu {
                     + TextUtil.count(c.get(i).points(), "point", "points"));
         }
         poserPodium(c, places);
-        Couleur[][] bravo = Lettres.image("BRAVO", Couleur.ROUGE, Couleur.ORANGE, Couleur.JAUNE, Couleur.VERT,
-                Couleur.BLEU);
+        // au tableau : un trophée, et le nom du gagnant dessous (ou « BRAVO »)
         appliquer(planche.neuf());
-        int w = bravo[0].length;
-        appliquer(planche.image(bravo, (PlanDessine.LARGEUR - w) / 2, (PlanDessine.HAUTEUR - Lettres.HAUTEUR) / 2 + 1));
+        Couleur[][] coupe = Lettres.trophee();
+        appliquer(planche.image(coupe, (PlanDessine.LARGEUR - coupe[0].length) / 2, Lettres.HAUTEUR + 2));
+        Couleur[][] texte = Lettres.image(Lettres.texteDeFin(gagnants, PlanDessine.LARGEUR - 2), Couleur.ROUGE,
+                Couleur.ORANGE, Couleur.VERT, Couleur.BLEU, Couleur.VIOLET);
+        appliquer(planche.image(texte, (PlanDessine.LARGEUR - texte[0].length) / 2, 1));
+        feuxDArtifice();
         for (Player x : partie.joueursDansLArene()) {
             x.getInventory().clear();
             x.playSound(x.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.6f, 1f);
@@ -478,6 +524,29 @@ final class PartieDessine extends Jeu {
                 }
             }
         }
+        // une estrade de quartz sous les trois marches, deux bannières de chaque côté
+        if (!carte.podium().isEmpty()) {
+            PlanArene.Point un = carte.podium().getFirst();
+            int y = (int) Math.floor(un.y()) - hauteurs[0];
+            int z = (int) Math.floor(un.z());
+            int xa = Integer.MAX_VALUE;
+            int xb = Integer.MIN_VALUE;
+            for (PlanArene.Point pt : carte.podium()) {
+                xa = Math.min(xa, (int) Math.floor(pt.x()));
+                xb = Math.max(xb, (int) Math.floor(pt.x()));
+            }
+            for (int x = xa - 2; x <= xb + 2; x++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    poserDecor(w.getBlockAt(x, y, z + dz), "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]");
+                }
+            }
+            String[] couleurs = {"yellow", "orange"};
+            for (int k = 0; k < 2; k++) {
+                for (int x : new int[]{xa - 3 - k, xb + 3 + k}) {
+                    poserDecor(w.getBlockAt(x, y, z), "minecraft:" + couleurs[k] + "_banner[rotation=0]");
+                }
+            }
+        }
         for (int i = 0; i < c.size() && i < 3; i++) {
             Player p = Bukkit.getPlayerExact(c.get(i).nom());
             int marche = Math.min(2, places[i] - 1);
@@ -486,6 +555,54 @@ final class PartieDessine extends Jeu {
                 PlanArene.Point pt = carte.podium().get(Math.min(marche, carte.podium().size() - 1));
                 p.teleport(new Location(w, pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch()));
             }
+        }
+    }
+
+    /** Un bloc de décor de la fin, seulement là où il n'y a rien. */
+    private void poserDecor(Block b, String etat) {
+        if (!b.getType().isAir() && b.getType() != Material.LIGHT) {
+            return;
+        }
+        try {
+            b.setBlockData(Bukkit.createBlockData(etat), false);
+            podium.add(b);
+        } catch (IllegalArgumentException e) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Dessine et devine : décor " + etat, e);
+        }
+    }
+
+    /** Quelques fusées au-dessus du premier, l'une après l'autre (sans dégâts : pas de combat ici). */
+    private void feuxDArtifice() {
+        if (carte.podium().isEmpty()) {
+            return;
+        }
+        PlanArene.Point un = carte.podium().getFirst();
+        for (int k = 0; k < 4; k++) {
+            Location at = new Location(partie.world(), un.x() + (k % 2 == 0 ? -2.5 : 2.5), un.y() + 1, un.z() - 1.5);
+            int n = k;
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> fusee(at, n), 10L + 14L * k);
+        }
+    }
+
+    private void fusee(Location at, int n) {
+        if (partie.nettoyee() || at.getWorld() == null) {
+            return;
+        }
+        try {
+            at.getWorld().spawn(at, org.bukkit.entity.Firework.class, fw -> {
+                org.bukkit.inventory.meta.FireworkMeta meta = fw.getFireworkMeta();
+                org.bukkit.Color[] cs = {org.bukkit.Color.fromRGB(0xffc81e), org.bukkit.Color.fromRGB(0xff5a5a),
+                        org.bukkit.Color.fromRGB(0x7fd6ff), org.bukkit.Color.fromRGB(0x9be15d)};
+                meta.addEffect(org.bukkit.FireworkEffect.builder()
+                        .with(n % 2 == 0 ? org.bukkit.FireworkEffect.Type.BALL_LARGE : org.bukkit.FireworkEffect.Type.STAR)
+                        .withColor(cs[n % cs.length], org.bukkit.Color.WHITE).withFade(cs[(n + 1) % cs.length])
+                        .trail(true).build());
+                meta.setPower(1);
+                fw.setFireworkMeta(meta);
+                fw.setPersistent(false);
+            });
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Dessine et devine : feu d'artifice", t);
         }
     }
 
@@ -641,6 +758,7 @@ final class PartieDessine extends Jeu {
         if (p == null || !partie.dansLArene(p)) {
             return;
         }
+        montrerDebutLigne(p);
         if (now >= peintJusqua) {
             if (planche.enGeste()) {
                 planche.finir();
@@ -716,6 +834,11 @@ final class PartieDessine extends Jeu {
         long now = System.currentTimeMillis();
         switch (o) {
             case PINCEAU -> {
+                if (p.isSneaking()) {
+                    ligneDroite(p, now);
+                    return;
+                }
+                debutLigne = null;
                 if (gomme && planche.enGeste()) {
                     planche.finir();
                     dernier = null;
@@ -787,6 +910,60 @@ final class PartieDessine extends Jeu {
         }
     }
 
+    /**
+     * La ligne droite (accroupi + clic droit avec le pinceau) : un premier clic pose le début là où l'on vise, un second
+     * trace la ligne jusqu'à la fin (un seul geste : « Annuler » la défait d'un coup). Le client répète le clic tant
+     * qu'on le garde : un appui ne compte qu'une fois.
+     */
+    private void ligneDroite(Player p, long now) {
+        boolean nouvelAppui = now - dernierClicLigne > PINCEAU_MS;
+        dernierClicLigne = now;
+        if (!nouvelAppui) {
+            return;
+        }
+        peintJusqua = 0;
+        if (planche.enGeste()) {
+            planche.finir();
+        }
+        dernier = null;
+        double[] uv = vise(p);
+        if (uv == null) {
+            partie.cadre().msg().actionBar(p, "<gray>Vise le tableau pour la ligne droite.");
+            return;
+        }
+        if (debutLigne == null) {
+            debutLigne = uv;
+            barreMuetteJusqua = now + 2_000;
+            partie.cadre().msg().actionBar(p, "<aqua>Ligne droite : <white>vise la fin et clique encore</white>"
+                    + " <gray>(toujours accroupi)");
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.4f, 1.6f);
+            return;
+        }
+        double[] a = debutLigne;
+        debutLigne = null;
+        planche.commencer();
+        List<Planche.Case> k = planche.trait(a[0], a[1], uv[0], uv[1], taille, gomme ? Couleur.FOND : couleur);
+        planche.finir();
+        appliquer(k);
+        p.playSound(p.getLocation(), Sound.ITEM_DYE_USE, 0.5f, 1.0f);
+    }
+
+    /** Le point de départ de la ligne droite brille, tant qu'on n'a pas cliqué la fin. */
+    private void montrerDebutLigne(Player p) {
+        double[] a = debutLigne;
+        if (a == null) {
+            return;
+        }
+        if (!p.isSneaking()) {
+            debutLigne = null;
+            partie.cadre().msg().actionBar(p, "<gray>Ligne droite annulée.");
+            return;
+        }
+        Location l = new Location(partie.world(), carte.x0() + a[0], carte.y0() + a[1], carte.zTableau() + 1.15);
+        p.spawnParticle(org.bukkit.Particle.DUST, l, 3, 0.05, 0.05, 0.0, 0,
+                new org.bukkit.Particle.DustOptions(org.bukkit.Color.fromRGB(0x00e5ff), 1.6f));
+    }
+
     /** Accroupi, la molette change la couleur du pinceau (l'écouteur annule le changement d'objet). */
     boolean molette(Player p, int de, int vers) {
         if (phase != Phase.DESSIN || !estDessinateur(p) || !p.isSneaking() || !partie.dansLArene(p)
@@ -805,7 +982,14 @@ final class PartieDessine extends Jeu {
         gomme = false;
         couleur = c;
         p.getInventory().setItem(Outils.Outil.PINCEAU.slot, Outils.pinceau(couleur, taille));
-        partie.cadre().msg().actionBar(p, "<gray>Couleur : " + c.enCouleur());
+        if (p.getInventory().getHeldItemSlot() == Outils.Outil.PINCEAU.slot) {
+            // le nom du pinceau (« Pinceau · Orange ») s'affiche déjà au-dessus de la barre : la barre d'action se tait
+            // un instant pour ne pas le chevaucher
+            barreMuetteJusqua = System.currentTimeMillis() + 1_800;
+            partie.cadre().msg().actionBar(p, "");
+        } else {
+            partie.cadre().msg().actionBar(p, "<gray>Couleur : " + c.enCouleur());
+        }
         p.playSound(p.getLocation(), Sound.ITEM_DYE_USE, 0.5f, 1.2f);
     }
 
@@ -962,8 +1146,8 @@ final class PartieDessine extends Jeu {
             if (x.equals(p)) {
                 x.sendMessage(Msg.mm("<green>✔ Tu as trouvé : <gold><m></gold> <green>(+" + g + ")", Msg.p("m",
                         mot.texte())));
-                partie.cadre().msg().title(x, "<green>Trouvé !", "<gold>+" + g + " <gray>· " + esc(mot.texte()), 0, 30,
-                        10);
+                partie.cadre().msg().title(x, "<dark_green><bold>Trouvé !", "<gold>+" + g + " · " + esc(mot.texte()), 0,
+                        TITRE_TICKS, 8);
                 x.playSound(x.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
             } else {
                 x.sendMessage(Msg.mm("<green>✔ " + n + " a trouvé !" + (rang == 0 ? " <gray>(le premier)" : "")));
@@ -1035,8 +1219,9 @@ final class PartieDessine extends Jeu {
                 c = BossBar.Color.BLUE;
             }
             case DESSIN -> {
-                nom = solo ? "<gold>Entraînement <gray>· <white>" + duree(phaseFin - now)
-                        : "<gold>✎ <white>" + n + " <gray>dessine · <white>" + duree(phaseFin - now);
+                nom = solo || mot == null ? "<gold>Entraînement <gray>· <white>" + duree(phaseFin - now)
+                        : "<gold>✎ <white>" + n + " <dark_gray>· " + masqueEnCouleur(mot.texte(), devoilees, "<white>")
+                        + " <dark_gray>· <white>" + duree(phaseFin - now);
                 progres = (float) (phaseFin - now) / Math.max(1, phaseFin - phaseDebut);
                 c = phaseFin - now < 10_000 ? BossBar.Color.RED : BossBar.Color.YELLOW;
             }
@@ -1069,16 +1254,20 @@ final class PartieDessine extends Jeu {
                 p.setPlayerTime(carte.heure(), false);
             }
             if (phase == Phase.DESSIN && mot != null && !solo) {
+                if (id.equals(dessinateur) && now < barreMuetteJusqua) {
+                    continue; // le nom du pinceau, ou l'aide de la ligne droite, s'affiche : on ne le chevauche pas
+                }
                 if (id.equals(dessinateur)) {
                     partie.cadre().msg().actionBar(p, "<gray>Ton mot : <gold>" + esc(mot.texte()) + " <dark_gray>· "
                             + couleur.enCouleur() + " <dark_gray>· <gray>taille " + taille);
                 } else if (trouveurs.contains(id)) {
                     partie.cadre().msg().actionBar(p, "<green>✔ Trouvé : <gold>" + esc(mot.texte()));
                 } else {
-                    partie.cadre().msg().actionBar(p, "<white>" + Devinette.masque(mot.texte(), devoilees)
-                            + "   <gray>" + Devinette.longueur(mot.texte()));
+                    partie.cadre().msg().actionBar(p, "<bold>" + masqueEnCouleur(mot.texte(), devoilees, "<white>")
+                            + "</bold>   <yellow>" + Devinette.longueur(mot.texte()));
                 }
-            } else if (phase == Phase.DESSIN && solo && id.equals(dessinateur) && mot != null) {
+            } else if (phase == Phase.DESSIN && solo && id.equals(dessinateur) && mot != null
+                    && now >= barreMuetteJusqua) {
                 partie.cadre().msg().actionBar(p, "<gray>Une idée : <white>" + esc(mot.texte()) + " <dark_gray>· "
                         + couleur.enCouleur() + " <dark_gray>· <gray>taille " + taille);
             }
@@ -1104,6 +1293,23 @@ final class PartieDessine extends Jeu {
         }
     }
 
+    /** Le masque « _ _ a _ _ e », les tirets dans cette couleur, les lettres dévoilées en or. */
+    static String masqueEnCouleur(String mot, Set<Integer> devoilees, String couleurTirets) {
+        String m = Devinette.masque(mot, devoilees);
+        StringBuilder b = new StringBuilder(couleurTirets);
+        boolean or = false;
+        for (int i = 0; i < m.length(); i++) {
+            char c = m.charAt(i);
+            boolean lettre = c != '_' && c != ' ';
+            if (lettre != or) {
+                b.append(lettre ? "<gold>" : couleurTirets);
+                or = lettre;
+            }
+            b.append(c == '<' ? "\\<" : String.valueOf(c));
+        }
+        return b.toString();
+    }
+
     @Override
     public @Nullable String ligneVivants(int vivants) {
         return null;
@@ -1119,6 +1325,26 @@ final class PartieDessine extends Jeu {
         };
     }
 
+    /** Pendant un dessin, le tableau de droite reste étroit : sans « /qg quitter » (il cacherait le bord du dessin). */
+    private boolean tableauEtroit() {
+        return !solo && phase == Phase.DESSIN;
+    }
+
+    @Override
+    public boolean ligneQuitter(Player viewer) {
+        return !tableauEtroit();
+    }
+
+    @Override
+    public @Nullable String titreTableau(Player viewer) {
+        return tableauEtroit() ? "<gradient:#8ec5fc:#e0c3fc><bold>Dessine</bold></gradient>" : null;
+    }
+
+    /** Un nom coupé pour le tableau étroit (« Bartholome… »). */
+    static String court(String nom, int max) {
+        return nom.length() <= max ? nom : nom.substring(0, max - 1) + "…";
+    }
+
     @Override
     public List<String> lignes(Player viewer) {
         List<String> out = new ArrayList<>();
@@ -1128,25 +1354,44 @@ final class PartieDessine extends Jeu {
             out.add("<gray>Salle : <white>" + carte.carte().nom());
             return out;
         }
+        boolean etroit = tableauEtroit();
         out.add("<gray>Dessin <white>" + Math.max(1, Math.min(totalDessins(), dessinsFaits
                 + (phase == Phase.CHOIX || phase == Phase.DESSIN ? 1 : 0))) + "<gray>/" + totalDessins()
-                + (tours > 1 ? " <dark_gray>· <gray>tour <white>" + tourActuel() + "<gray>/" + tours : ""));
-        if (dessinateur != null && (phase == Phase.CHOIX || phase == Phase.DESSIN)) {
+                + (tours > 1 && !etroit ? " <dark_gray>· <gray>tour <white>" + tourActuel() + "<gray>/" + tours : ""));
+        if (etroit && viewer.getUniqueId().equals(dessinateur) && mot != null) {
+            // le dessinateur : son mot, rien d'autre (il dessine jusqu'au bord droit)
+            out.add("<gray>Mot : <gold>" + esc(court(mot.texte(), 14)));
+            return out;
+        }
+        if (dessinateur != null && phase == Phase.CHOIX) {
             out.add("<gold>✎ <white>" + esc(nom(dessinateur)));
         }
         out.add("");
         List<Points.Ligne> c = classement();
         int[] places = Points.places(c);
-        int montres = 0;
-        for (int i = 0; i < c.size() && montres < 8; i++, montres++) {
-            Points.Ligne lg = c.get(i);
+        boolean personne = c.stream().allMatch(l -> l.points() == 0);
+        int max = etroit ? TABLEAU_JOUEURS : 8;
+        int moi = -1;
+        for (int i = 0; i < c.size(); i++) {
+            if (c.get(i).nom().equals(viewer.getName())) {
+                moi = i;
+            }
+        }
+        for (int i = 0; i < c.size(); i++) {
+            boolean dernierePlace = i == max - 1 && moi >= max;
+            if (i >= max) {
+                break;
+            }
+            int k = dernierePlace ? moi : i; // on se voit toujours, même hors des premiers
+            Points.Ligne lg = c.get(k);
             Player x = Bukkit.getPlayerExact(lg.nom());
             UUID id = x == null ? null : x.getUniqueId();
             String marque = id != null && id.equals(dessinateur) && phase == Phase.DESSIN ? "<gold>✎ "
                     : id != null && trouveurs.contains(id) && phase == Phase.DESSIN ? "<green>✔ " : "";
-            boolean moi = lg.nom().equals(viewer.getName());
-            out.add("<gray>" + places[i] + ". " + marque + (moi ? "<yellow>" : "<white>") + esc(lg.nom()) + " <gold>"
-                    + lg.points());
+            boolean lui = k == moi;
+            String rang = personne ? "<dark_gray>– " : "<gray>" + places[k] + ". ";
+            String n = etroit ? court(lg.nom(), TABLEAU_NOM) : lg.nom();
+            out.add(rang + marque + (lui ? "<yellow>" : "<white>") + esc(n) + " <gold>" + lg.points());
         }
         return out;
     }

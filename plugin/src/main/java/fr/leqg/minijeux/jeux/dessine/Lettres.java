@@ -7,7 +7,8 @@ import java.util.Map;
 
 /**
  * Une petite police de 3 × 5 cases (logique pure, testée) : les enseignes des salles (« ATELIER QG ») et les mots
- * posés sur le tableau à la fin (« BRAVO »). Lettres capitales sans accents, chiffres, quelques signes.
+ * posés sur le tableau à la fin (le nom du gagnant, ou « BRAVO »). Lettres capitales sans accents, chiffres, quelques
+ * signes ; C, G, O et Q à coins carrés (en 3 × 5, les coins arrondis les rendaient illisibles).
  */
 public final class Lettres {
 
@@ -17,11 +18,11 @@ public final class Lettres {
     private static final Map<Character, String[]> G = Map.ofEntries(
             Map.entry('A', new String[]{".X.", "X.X", "XXX", "X.X", "X.X"}),
             Map.entry('B', new String[]{"XX.", "X.X", "XX.", "X.X", "XX."}),
-            Map.entry('C', new String[]{".XX", "X..", "X..", "X..", ".XX"}),
+            Map.entry('C', new String[]{"XXX", "X..", "X..", "X..", "XXX"}),
             Map.entry('D', new String[]{"XX.", "X.X", "X.X", "X.X", "XX."}),
             Map.entry('E', new String[]{"XXX", "X..", "XX.", "X..", "XXX"}),
             Map.entry('F', new String[]{"XXX", "X..", "XX.", "X..", "X.."}),
-            Map.entry('G', new String[]{".XX", "X..", "X.X", "X.X", ".XX"}),
+            Map.entry('G', new String[]{"XXX", "X..", "X.X", "X.X", "XXX"}),
             Map.entry('H', new String[]{"X.X", "X.X", "XXX", "X.X", "X.X"}),
             Map.entry('I', new String[]{"XXX", ".X.", ".X.", ".X.", "XXX"}),
             Map.entry('J', new String[]{"..X", "..X", "..X", "X.X", ".X."}),
@@ -29,9 +30,9 @@ public final class Lettres {
             Map.entry('L', new String[]{"X..", "X..", "X..", "X..", "XXX"}),
             Map.entry('M', new String[]{"X.X", "XXX", "XXX", "X.X", "X.X"}),
             Map.entry('N', new String[]{"XX.", "X.X", "X.X", "X.X", "X.X"}),
-            Map.entry('O', new String[]{".X.", "X.X", "X.X", "X.X", ".X."}),
+            Map.entry('O', new String[]{"XXX", "X.X", "X.X", "X.X", "XXX"}),
             Map.entry('P', new String[]{"XX.", "X.X", "XX.", "X..", "X.."}),
-            Map.entry('Q', new String[]{".X.", "X.X", "X.X", "XX.", ".XX"}),
+            Map.entry('Q', new String[]{"XXX", "X.X", "X.X", "XXX", "..X"}),
             Map.entry('R', new String[]{"XX.", "X.X", "XX.", "X.X", "X.X"}),
             Map.entry('S', new String[]{".XX", "X..", ".X.", "..X", "XX."}),
             Map.entry('T', new String[]{"XXX", ".X.", ".X.", ".X.", ".X."}),
@@ -126,5 +127,52 @@ public final class Lettres {
         Couleur[][] out = new Couleur[HAUTEUR][largeur(texte)];
         pourChaque(texte, (x, y, rang) -> out[y][x] = couleurs[rang % couleurs.length]);
         return out;
+    }
+
+    /** Le trophée peint au tableau à la fin (11 × 11 cases, du haut vers le bas ; null = case vide). */
+    public static Couleur[][] trophee() {
+        String[] d = {
+                "YYYYYYYYYYO",
+                "Y.YWYYYYO.O",
+                "Y.YWYYYYO.O",
+                ".YYWYYYYYO.",
+                "..YYYYYYO..",
+                "...YYYYO...",
+                "....YYO....",
+                ".....Y.....",
+                ".....O.....",
+                "...MMMMM...",
+                "..MMMMMMM.."};
+        Couleur[][] out = new Couleur[d.length][d[0].length()];
+        for (int y = 0; y < d.length; y++) {
+            for (int x = 0; x < d[y].length(); x++) {
+                out[y][x] = switch (d[y].charAt(x)) {
+                    case 'Y' -> Couleur.JAUNE;
+                    case 'O' -> Couleur.ORANGE;
+                    case 'W' -> Couleur.BLANC;
+                    case 'M' -> Couleur.MARRON;
+                    default -> null;
+                };
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Le mot écrit sous le trophée : le nom du gagnant s'il est seul, s'écrit avec cette police et tient sur le tableau
+     * ({@code largeurMax} cases) ; sinon « BRAVO ».
+     */
+    public static String texteDeFin(java.util.List<String> gagnants, int largeurMax) {
+        if (gagnants.size() == 1) {
+            String n = gagnants.getFirst().toUpperCase(Locale.ROOT);
+            boolean ok = !n.isBlank() && largeur(n) <= largeurMax;
+            for (int i = 0; i < n.length() && ok; i++) {
+                ok = n.charAt(i) != ' ' && connait(n.charAt(i));
+            }
+            if (ok) {
+                return n;
+            }
+        }
+        return "BRAVO";
     }
 }

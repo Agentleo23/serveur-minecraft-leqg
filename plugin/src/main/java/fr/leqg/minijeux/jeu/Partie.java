@@ -792,8 +792,17 @@ public final class Partie implements Presence.Inscrite {
     // ════════════════════════════════════════════════════════════
 
     private void afficher(long now) {
-        Component title = Msg.mm("<gradient:#8ec5fc:#e0c3fc><bold>" + type.nom() + "</bold></gradient>");
+        Component titreJeu = Msg.mm("<gradient:#8ec5fc:#e0c3fc><bold>" + type.nom() + "</bold></gradient>");
         for (Player p : joueursDansLArene()) {
+            Component title = titreJeu;
+            try {
+                String t = cycle.etat() == Cycle.Etat.EN_COURS ? jeu.titreTableau(p) : null;
+                if (t != null) {
+                    title = Msg.mm(t);
+                }
+            } catch (Throwable t) {
+                // le titre du cadre
+            }
             List<Component> lines = new ArrayList<>();
             lines.add(Component.empty());
             switch (cycle.etat()) {
@@ -832,11 +841,19 @@ public final class Partie implements Presence.Inscrite {
             } catch (Throwable t) {
                 // le tableau ne doit jamais casser la partie
             }
-            lines.add(Component.empty());
             Participant part = participants.get(p.getUniqueId());
-            // la commande en blanc : lisible même sur un ciel clair
-            lines.add(Msg.mm(part != null && part.enVie() ? "<white>/qg quitter</white> <gray>: abandonner"
-                    : "<white>/qg quitter</white> <gray>: retour au salon"));
+            boolean quitter;
+            try {
+                quitter = cycle.etat() != Cycle.Etat.EN_COURS || jeu.ligneQuitter(p);
+            } catch (Throwable t) {
+                quitter = true;
+            }
+            if (quitter) {
+                lines.add(Component.empty());
+                // la commande en blanc : lisible même sur un ciel clair
+                lines.add(Msg.mm(part != null && part.enVie() ? "<white>/qg quitter</white> <gray>: abandonner"
+                        : "<white>/qg quitter</white> <gray>: retour au salon"));
+            }
             cadre.tableau().afficher(p, title, lines);
         }
     }

@@ -2911,3 +2911,37 @@ vus de loin viennent de la géométrie (regard à pitch constant sur un plan ver
 
 **Pas testé ici** : le vocal réel (`vocal-des-devineurs`), la molette accroupie et le pot de peinture au vrai client
 (testés hors jeu et par la sonde du banc), l'avis des joueurs sur la longueur des mots difficiles.
+
+### Retouches du directeur artistique (Dessine et devine, 2.12.0)
+
+**Jeu** : tableau de droite rétréci pendant un dessin (titre « Dessine », les cinq premiers et toi, noms coupés à 10
+lettres, « – » au lieu des rangs tant que tout le monde a 0 point, pas de ligne `/qg quitter` ; le dessinateur ne voit
+que le temps, le dessin et son mot) grâce à deux crochets du cadre (`Jeu.ligneQuitter`, `Jeu.titreTableau`) ; les trois
+mots aussi dans le chat du dessinateur, cliquables (`ClickEvent.callback`, un clic, valable pour ce choix seulement),
+menu des mots sur fond gris ; « Trouvé ! » vert foncé gras et « +10 · mot » en or (1,5 s) ; le mot en titre à la
+révélation ; masque des devineurs en gras, lettres dévoilées en or, masque dans la barre de boss, carillon à chaque
+indice ; **ligne droite** (accroupi : clic au début, clic à la fin ; un seul geste pour « annuler » ; repère cyan au
+début ; annulée si on se relève) ; plus de barre d'action par-dessus le nom de l'objet quand on change de couleur ;
+fin : trophée et nom du gagnant (ou « BRAVO ») au tableau, feux d'artifice, estrade en quartz et bannières au podium ;
+regard du dessinateur à -25° ; premières places aux rangs 3 et 4 (au milieu des gradins). Lettres C, G, O, Q à coins
+carrés. **Cartes** : Atelier (enseigne au-dessus du tableau, sur un panneau en bouleau ; tapis blancs à liserés ;
+coins meublés : toiles, chevalets, établis, plantes, un îlot de travail de chaque côté ; mur du fond : bibliothèques,
+toiles, lanternes) ; Cinéma (plafond relevé, enseigne entière dans un cadre doré, rampe de lumière au bord de la
+scène, fauteuils rouges à accoudoirs, appliques, plus clair) ; Classe (en plein jour, bandes lumineuses au plafond,
+vrais pupitres en trappes de bouleau sur des chaises en dalles, cadre en chêne noir, rebord à craie, objets sur les
+pupitres sans jamais cacher le tableau). Nouveaux tests : `lettresACoinsCarresEtTropheeDeFin`,
+`masqueEnCouleurEtNomsCourts`, `lesPremieresPlacesSontAuxRangs3Et4` ; banc D1 : « les trois mots aussi dans le chat du
+dessinateur, cliquables » (et l'annonce du dessin attendue 4 s : elle peut arriver juste après le changement de phase).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1004 tests, 0 échec |
+| `dessine-banc.js tout` | 258/258 (D1 à D5 ; une course réparée dans le banc) |
+| Vrai client, avant/après | les trois salles (gradins, premier rang, tableau vers les gradins, dessinateur de dos), coins de l'Atelier, partie entière à 4 dans l'Atelier (choix au chat cliqué à la souris, « Trouvé ! », révélation, indices, tableau étroit, trophée et feux d'artifice), lignes droites (diagonale, verticale, horizontale) |
+
+**Pas fait, et pourquoi** : les numéros de rangée du Cinéma (la police 3 × 5 ne tient pas sur des rangées de deux
+blocs de profondeur, et la maquette n'écrit pas de texte de panneau) ; le rectangle et le cercle (facultatifs). Le
+« premier clic perdu » vu par le directeur artistique venait de son script (le serveur n'avait pas encore vu
+l'accroupissement, ou l'œil plus bas visait hors du tableau) : aucun délai dans le jeu. Les chaises de la Classe
+restent des dalles (des escaliers feraient glisser les joueurs posés dessus).
+

@@ -118,6 +118,19 @@ public abstract class Jeu {
         return new Classement.Resultat(alive, alive.size() > 1);
     }
 
+    /**
+     * La ligne « /qg quitter » en bas du tableau est-elle montrée à ce joueur ? Un jeu dont le tableau doit rester
+     * étroit (il cacherait le jeu) peut la retirer par moments. Par défaut : toujours.
+     */
+    public boolean ligneQuitter(Player viewer) {
+        return true;
+    }
+
+    /** Le titre du tableau pour ce joueur (MiniMessage), ou null pour le nom du jeu. Par défaut : null. */
+    public @Nullable String titreTableau(Player viewer) {
+        return null;
+    }
+
     /** Lignes du tableau pendant le jeu (MiniMessage), sous le temps et les joueurs en vie. */
     public List<String> lignes(Player viewer) {
         return List.of();

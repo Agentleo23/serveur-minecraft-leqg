@@ -41,7 +41,7 @@ final class DessinClasse {
         d.fond();
         d.lumieres();
         PlanArene.Point spect = new PlanArene.Point(0.5, 80, 28.5, 180f, 16f);
-        return d.s.plan(CarteDessine.CLASSE, 4000, spect);
+        return d.s.plan(CarteDessine.CLASSE, 6000, spect); // midi : le soleil entre par les fenêtres
     }
 
     // ── murs, sol, plafond ──
@@ -78,27 +78,30 @@ final class DessinClasse {
         }
     }
 
-    /** Le cadre du tableau blanc : de l'aluminium (fer) et un bandeau gris, au ras du mur. */
+    /**
+     * Le cadre du tableau : du chêne noir (le blanc du quartz se confondait avec le tableau), et le rebord à craies
+     * en bouleau, bien en dessous du tableau (pas d'ombre sur les cases du bas), avec ses craies et son éponge.
+     */
     private void cadre() {
         for (int x = X0 - 2; x <= X1 + 2; x++) {
             for (int y = Y0 - 2; y <= Y1 + 2; y++) {
                 if (x < X0 || x > X1 || y < Y0 || y > Y1) {
                     boolean ext = x == X0 - 2 || x == X1 + 2 || y == Y0 - 2 || y == Y1 + 2;
-                    s.m.poser(x, y, Z, ext ? "light_gray_concrete" : "iron_block");
+                    s.m.poser(x, y, Z, ext ? "dark_oak_planks" : "stripped_dark_oak_wood");
                 }
             }
         }
-        // la rigole à feutres, bien en dessous du tableau (pas d'ombre sur les cases du bas)
-        for (int x = X0 + 2; x <= X1 - 2; x++) {
-            s.m.poser(x, Y0 - 3, Z + 1, Etats.dalle("smooth_stone_slab", "top"));
+        for (int x = X0 - 1; x <= X1 + 1; x++) {
+            s.m.poser(x, Y0 - 3, Z + 1, Etats.dalle("birch_slab", "top"));
+            s.m.poser(x, Y0 - 3, Z + 2, Etats.dalle("birch_slab", "top"));
         }
-        String[] feutres = {"red_candle", "blue_candle", "green_candle", "black_candle"};
-        for (int i = 0; i < feutres.length; i++) {
-            s.m.poser(X0 + 6 + i * 3, Y0 - 2, Z + 2, Etats.bougies(feutres[i], 1, false));
-            s.m.poser(X0 + 6 + i * 3, Y0 - 3, Z + 2, Etats.dalle("smooth_stone_slab", "top"));
+        // les craies (bougies blanches, une jaune, une rose) et l'éponge, sur le rebord
+        String[] craies = {"white_candle", "white_candle", "yellow_candle", "white_candle", "pink_candle",
+                "white_candle"};
+        for (int i = 0; i < craies.length; i++) {
+            s.m.poser(X0 + 4 + i * 4, Y0 - 2, Z + 2, Etats.bougies(craies[i], 1 + i % 2, false));
         }
-        s.m.poser(X1 - 5, Y0 - 2, Z + 2, "white_carpet"); // l'éponge
-        s.m.poser(X1 - 5, Y0 - 3, Z + 2, Etats.dalle("smooth_stone_slab", "top"));
+        s.m.poser(X1 - 3, Y0 - 2, Z + 2, "yellow_carpet"); // l'éponge
     }
 
     /** L'horloge au-dessus du tableau : un disque blanc cerclé de noir, deux aiguilles. */
@@ -234,7 +237,7 @@ final class DessinClasse {
         Salle.Habillage h = new Salle.Habillage() {
             @Override
             public String marche(int x, int y, int z, int rang) {
-                return rang >= Salle.RANGS ? "spruce_planks" : Math.floorMod(x, 2) == 0 ? "oak_planks" : "birch_planks";
+                return rang >= Salle.RANGS ? "spruce_planks" : "oak_planks";
             }
 
             @Override
@@ -244,12 +247,14 @@ final class DessinClasse {
 
             @Override
             public String siege(int x, int z, int rang) {
-                return Etats.dalle("birch_slab", "bottom");
+                // la chaise : une assise de chêne, un ton plus sombre que les pupitres
+                return Etats.dalle("oak_slab", "bottom");
             }
 
             @Override
             public String avant(int x, int z, int rang) {
-                return Etats.dalle("spruce_slab", "top");
+                // le pupitre : un plateau de bouleau clair, à hauteur de table
+                return Etats.trappe("birch_trapdoor", "north", true, false);
             }
 
             @Override
@@ -269,6 +274,70 @@ final class DessinClasse {
         };
         s.gradins(h);
         s.places(h);
+        surLesPupitres(h);
+    }
+
+    /** De temps en temps, sur un pupitre : un livre, un crayon (une bougie de couleur), une pomme, une plante. */
+    private void surLesPupitres(Salle.Habillage h) {
+        String[] crayons = {"red_candle", "blue_candle", "green_candle", "yellow_candle", "orange_candle"};
+        for (int x = s.xMin; x <= s.xMax; x++) {
+            for (int z = Salle.Z_GRADINS; z < FOND; z++) {
+                int r = s.rang(x, z);
+                if (r < 0 || r >= Salle.RANGS || s.arriere(x, z) || h.allee(x, z)) {
+                    continue;
+                }
+                int y = Salle.yMarche(r) + 2;
+                double k = s.b.hasard(x, r, z);
+                String b = k < 0.05 ? Etats.bougies(crayons[(int) (k * 1000) % crayons.length], 1, false)
+                        : k < 0.08 ? "potted_red_tulip" : k < 0.10 ? "potted_cactus" : null;
+                if (b != null && s.m.vide(x, y, z) && !cacheLeTableau(x, y, z)) {
+                    s.m.poser(x, y, z, b);
+                }
+            }
+        }
+    }
+
+    /** Un objet dans ce bloc cacherait-il un bout du tableau à l'une des places (coins, milieux des bords, centre) ? */
+    private boolean cacheLeTableau(int bx, int by, int bz) {
+        for (fr.leqg.minijeux.jeu.PlanArene.Point p : s.places) {
+            double ex = p.x();
+            double ey = p.y() + 1.62;
+            double ez = p.z();
+            for (double u : new double[]{0.5, PlanDessine.LARGEUR / 2.0, PlanDessine.LARGEUR - 0.5}) {
+                for (double v : new double[]{0.5, PlanDessine.HAUTEUR / 2.0, PlanDessine.HAUTEUR - 0.5}) {
+                    if (traverse(ex, ey, ez, X0 + u, Y0 + v, Z + 1.02, bx, by, bz)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Le segment de (a) à (b) passe-t-il dans le bloc (marge de 0,1) ? */
+    static boolean traverse(double ax, double ay, double az, double bx, double by, double bz, int x, int y, int z) {
+        double t0 = 0;
+        double t1 = 1;
+        double[] a = {ax, ay, az};
+        double[] d = {bx - ax, by - ay, bz - az};
+        double[] lo = {x - 0.1, y - 0.1, z - 0.1};
+        double[] hi = {x + 1.1, y + 1.1, z + 1.1};
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(d[i]) < 1e-9) {
+                if (a[i] < lo[i] || a[i] > hi[i]) {
+                    return false;
+                }
+                continue;
+            }
+            double ta = (lo[i] - a[i]) / d[i];
+            double tb = (hi[i] - a[i]) / d[i];
+            t0 = Math.max(t0, Math.min(ta, tb));
+            t1 = Math.min(t1, Math.max(ta, tb));
+            if (t0 > t1) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ── le fond : la carte du monde, l'enseigne, les casiers ──
@@ -323,13 +392,36 @@ final class DessinClasse {
     // ── la lumière : du jour par les fenêtres, des dalles lumineuses au plafond ──
 
     private void lumieres() {
+        // des néons : de longues lignes de lumière perlée dans le plafond, entre les poutres
         for (int x = s.xMin + 2; x <= s.xMax - 2; x += 6) {
-            for (int z = 3; z < FOND; z += 7) {
-                s.m.poser(x, PLAFOND, z, "sea_lantern");
-                s.m.poser(x + 1, PLAFOND, z, "sea_lantern");
+            for (int z = 1; z < FOND; z++) {
+                if (Math.floorMod(z - 4, 7) == 0 || Math.floorMod(z - 4, 7) == 6 || Math.floorMod(z - 4, 7) == 1) {
+                    continue; // près des poutres
+                }
+                s.m.poser(x, PLAFOND, z, "pearlescent_froglight");
+                s.m.poser(x + 1, PLAFOND, z, "pearlescent_froglight");
             }
         }
-        s.lumiereAmbiante(14, 5, SOL + 12);
-        s.lumiereAmbiante(12, 6, SOL + 4);
+        // des lumières invisibles le long des murs, à deux hauteurs (plus de coins sombres)
+        for (int z = 2; z < FOND; z += 4) {
+            for (int x : new int[]{s.xMin + 1, s.xMax - 1}) {
+                for (int y : new int[]{SOL + 9, SOL + 18}) {
+                    int r = s.rang(x, z);
+                    int yy = Math.max(y, (r < 0 ? SOL + 1 : Salle.yMarche(r) + 1) + 3);
+                    if (s.m.vide(x, yy, z)) {
+                        s.m.poser(x, yy, z, Salle.lumiere(15));
+                    }
+                }
+            }
+        }
+        for (int x = s.xMin + 2; x <= s.xMax - 2; x += 4) {
+            for (int y : new int[]{SOL + 10, PLAFOND - 3}) {
+                if (s.m.vide(x, y, FOND - 1)) {
+                    s.m.poser(x, y, FOND - 1, Salle.lumiere(15));
+                }
+            }
+        }
+        s.lumiereAmbiante(15, 5, SOL + 12);
+        s.lumiereAmbiante(14, 6, SOL + 4);
     }
 }
