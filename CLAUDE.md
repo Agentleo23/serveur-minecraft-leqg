@@ -220,6 +220,11 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   simulés depuis le bord), nouveau banc **T13** (un bot court le bord de chaque étage puis saute dehors ; avec le jar
   2.13.0 : 25/58, il butait sur le mur). Docs : guide § 14 « Passer de la 2.13.0 à la 2.13.1 », GUIDE-JOUEUR, ADMIN,
   TESTING. **Reste** : publier avec l'accord du propriétaire ; puis Défense du QG.
+- **06/12/2026** (plus tard) — **Contre-vérification sceptique des murs du TNT Run (2.13.1)**, même branche, rien de
+  publié ni poussé : aucun autre mur invisible trouvé ; nouveau banc **T14** (2 et 15 joueurs, trois cartes : relevé
+  du monde, bord couru, doubles sauts vers l'extérieur) 133/133 ; `tntrun-banc.js tout` 494/495 (T7, instable déjà en
+  2.13.0), B1-B12 137/137, maj 2.13.0 → 2.13.1 40/40, vrai client (cartes belles, chute libre). Le mur ne se touche
+  qu'en plein vol après un double saut vers l'extérieur. **Verdict : prêt à publier.**
 - **05/12/2026** (midi) — **2.13.0 publiée** (pack `d1412771…`) : Capture du drapeau (Deux Forts, Ville du QG, Canyon ;
   Rouges contre Bleus, 4 classes, 3 captures, mort subite), retouches du directeur artistique, sceptique (porteur plus
   protégé nulle part, Éclaireur porteur ralenti, feux d'artifice sans dégâts). Liens donnés. **En pause jusqu'au mardi

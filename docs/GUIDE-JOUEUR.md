@@ -430,7 +430,8 @@ t'arrêter** : rester immobile ne sauve pas, le bloc sous tes pieds tombe quand 
   étage.
 - **Les bords** : rien d'invisible autour des étages. Tu peux courir le long du bord, sauter ou te laisser tomber par
   n'importe quel côté (pour rejoindre l'étage du dessous, par exemple). Un mur invisible, loin dans le vide (à cinq
-  blocs ou plus des étages), empêche seulement d'aller se poser sur le décor : on ne le touche qu'en tombant.
+  blocs ou plus des étages), empêche seulement d'aller se poser sur le décor : on ne le touche qu'en s'élançant loin
+  dans le vide (un double saut vers l'extérieur, par exemple).
 - **La plume : 2 doubles sauts par manche.** Appuie **deux fois sur Espace** (ou clic droit avec la plume) : un bond en
   avant, pour sauter par-dessus un trou ou rattraper un bloc. Une plume = un double saut : quand il n'y en a plus, la
   plume disparaît.

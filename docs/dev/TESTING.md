@@ -3192,3 +3192,35 @@ arc-en-ciel).
 
 **Pas fait** : rien de publié (pas de `build-pack.sh`, pas de zip). T7/T12 (joueurs immobiles qui ne tombent pas
 tous au même tick) restent instables comme avant : à regarder à part (le jeu ou le banc), sans rapport avec les murs.
+
+### Contre-vérification sceptique des murs du TNT Run (2.13.1)
+
+Relu : le diff depuis `45fd5ba` (`Plateaux.dehors/enceinte/mur`, décor reculé, tests). Autres sources possibles de
+murs invisibles cherchées dans le TNT Run : aucune (pas d'autre `barrier` dans le jeu ni ses cartes, pas d'entité qui
+bloque, lumières `light` sans collision, pas de limite horizontale pour les joueurs ; la limite de la Mine ne vise que
+les spectateurs, en mode spectateur). Le salon commun des mini-jeux a sa propre barrière au bord de sa plateforme
+(voulu, hors du TNT Run). Décor dans l'enceinte : 0 sur 1 728 cartes (3 cartes × 1 à 16 joueurs × 2 à 4 étages × 12
+graines, de `bas − 3` à `haut + 3` ; essai jetable, trop lent pour rester dans JUnit).
+
+**Nouveau scénario T14** (`tntrun-banc.js T14`, `T14_TAILLES="2 15"`, `T14_CARTES="qg mine nuages"`) : vraie partie à 2
+et à 15 joueurs (les autres mis en spectateur, toujours « en vie » pour le jeu ; manche de 10 min, chute à 2 s, sol
+solide 10 s, 5 doubles sauts) ; relevé du monde par le bot (barrière la plus proche à 5,00 blocs, rien d'autre que les
+étages et leur TNT à moins de 5 blocs, mur fermé à chaque hauteur), course le long du bord de chaque étage, et vols vers
+l'extérieur avec doubles sauts à la plume (un, deux enchaînés en l'air, deux sur place puis vers l'extérieur ; depuis
+le haut, le milieu et le bas). Résultat : aucun heurt en courant ; chaque vol tombe librement sous l'étage du bas ;
+pieds au plus 5,95 blocs au-dessus de l'étage du haut (le mur monte à 11) ; le mur n'est touché qu'en plein vol, après
+un double saut vers l'extérieur, à 3,2 à 4,1 blocs du bord (jamais en courant ni en se laissant tomber).
+
+**Vrai client 26.3** (adventure puis créatif sans gravité ; captures dans
+`/tmp/claude-0/-home-user/25227c42-db1f-55fd-8b6c-55ee2d524dee/scratchpad/murs/sc-captures/`, planches
+`<carte>-planche-a.png` et `-b.png`) : vues normales des trois cartes (QG, Mine, Nuages) intactes et belles ; barrières
+visibles seulement loin dans le vide (anneau vide autour des étages vu de dessus) ; saut réel en sprint vers l'extérieur
+depuis l'étage du haut : chute libre jusqu'à l'élimination (« Entraînement terminé ») ; vue de spectateur correcte.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1043 tests, 0 échec |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 OK |
+| `tntrun-banc.js tout` (T1-T14), serveur neuf `--prod` | 494/495 : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 11/12, T8 14, T9 31, T10 20, T11 13, T12 51, T13 58, **T14 133** ; l'échec est T7 « jamais plusieurs gagnants ensemble » (deux immobiles tombés au même tick gagnent ensemble, comme le prévoit `IssueManche`), déjà instable en 2.13.0 |
+| B1-B12 (`minijeux-banc.js tout`) | 137/137 |
+| Mise à jour 2.13.0 → 2.13.1 sur place (`maj-a-chaud.js`, jar 2.13.0 SHA-256 `939ed028…`) | 40/40 : « Nouvelle version de LEQG posée (2.13.1) », `Tout est en ordre ✔` |

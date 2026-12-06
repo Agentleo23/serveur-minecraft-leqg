@@ -25,6 +25,11 @@
 //   T13 (2.13.1) les murs invisibles : sur chaque carte, un bot court le long du bord de chaque étage (en serrant le
 //      bord) et saute vers l'extérieur depuis le bord : jamais bloqué par rien d'invisible, il tombe librement ; aucune
 //      barrière à moins de quatre blocs d'un étage ; depuis l'étage du bas, il tombe jusqu'à l'élimination
+//   T14 (2.13.1, contre-vérification) les trois cartes à 2 et à 15 joueurs (les autres mis spectateurs, « en vie ») :
+//      relevé du monde (barrière la plus proche à 5 blocs ou plus, rien d'autre que les étages et leur TNT à moins de
+//      5 blocs, mur fermé à chaque hauteur), course le long du bord de chaque étage, vols vers l'extérieur avec un ou
+//      deux doubles sauts à la plume (enchaînés en l'air, ou sur place puis vers l'extérieur) : on tombe librement,
+//      on ne se pose que sur un étage (ou plus bas), jamais plus haut que le mur ; T14_TAILLES, T14_CARTES
 // Usage : node tntrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <T1 T2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -1107,6 +1112,215 @@ S.T13 = async () => {
     const log = logText();
     check(!/TNT Run : erreur|\tat fr\.leqg/.test(log), 'T13 aucune erreur dans le journal');
     await quit(a);
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
+};
+
+// ── 2.13.1, contre-vérification : 2 et 15 joueurs, doubles sauts, rien d'invisible dans l'air autour des étages ──
+
+/** Les colonnes de tous les étages (Set « x,z »), lues dans le monde du bot. */
+function unionLue (bot) {
+  const u = new Set();
+  for (const y of ETAGES) for (const k of lireEtage(bot, y, 40)) u.add(k);
+  return u;
+}
+/** Distance du point (x, z) au carré de la colonne d'étage la plus proche. */
+function distUnion (u, x, z) {
+  let best = Infinity;
+  const cx = Math.floor(x); const cz = Math.floor(z);
+  for (let ux = cx - 14; ux <= cx + 14; ux++) {
+    for (let uz = cz - 14; uz <= cz + 14; uz++) {
+      if (!u.has(cle(ux, uz))) continue;
+      const ex = Math.max(ux - x, x - (ux + 1), 0); const ez = Math.max(uz - z, z - (uz + 1), 0);
+      best = Math.min(best, Math.hypot(ex, ez));
+    }
+  }
+  return best;
+}
+/**
+ * Relevé du monde autour des étages : les barrières (la plus proche, de centre à centre), tout ce qui n'est ni de
+ * l'air, ni une lumière, ni un étage (ou sa TNT) à moins de 5 blocs d'un étage, et le mur fermé (on ne sort pas du
+ * milieu en passant d'une colonne libre à sa voisine, à hauteur de chaque étage et au-dessus de celui du haut).
+ */
+function releveMonde (bot, u) {
+  const R = 46; const y0 = ETAGES[0] - 7; const y1 = HAUT + 11;
+  let barrieres = 0; let plusProche = Infinity; const intrus = [];
+  const murCol = new Set();
+  const dc = (x, z) => { let b = Infinity; for (const k of u) { const [a, c] = k.split(',').map(Number); b = Math.min(b, Math.hypot(x - a, z - c)); } return b; };
+  // colonnes à moins de 5 blocs (centre à centre) d'un étage
+  const pres = new Set();
+  for (const k of u) {
+    const [a, c] = k.split(',').map(Number);
+    for (let dx = -5; dx <= 5; dx++) for (let dz = -5; dz <= 5; dz++) if (dx * dx + dz * dz < 25) pres.add(cle(a + dx, c + dz));
+  }
+  const etage = new Set(ETAGES);
+  for (let x = -R; x <= R; x++) {
+    for (let z = -R; z <= R; z++) {
+      const k = cle(x, z);
+      for (let y = y0 - 2; y <= y1 + 3; y++) {
+        const b = bot.blockAt(new Vec3(x, y, z));
+        if (!b || ['air', 'cave_air', 'void_air', 'light'].includes(b.name)) continue;
+        if (b.name === 'barrier') {
+          barrieres++; murCol.add(k);
+          if (u.size < 4000) plusProche = Math.min(plusProche, dc(x, z));
+          continue;
+        }
+        if (!pres.has(k)) continue;
+        if (u.has(k) && ((etage.has(y)) || (etage.has(y + 1) && b.name === 'tnt'))) continue;
+        if (intrus.length < 12) intrus.push(`${x},${y},${z}:${b.name}`); else intrus.push('…');
+      }
+    }
+  }
+  // fermeture : à chaque hauteur de jeu, du milieu, sans traverser de barrière (voisines directes), on ne sort pas
+  const ouvert = [];
+  for (const y of [...ETAGES.map((e) => e + 1), ...ETAGES.map((e) => e + 4), HAUT + 6, HAUT + 10]) {
+    const vu = new Set(['0,0']); const file = [[0, 0]]; let sorti = null;
+    while (file.length && !sorti) {
+      const [x, z] = file.pop();
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx; const nz = z + dz; const k = cle(nx, nz);
+        if (vu.has(k)) continue;
+        if (Math.abs(nx) > R || Math.abs(nz) > R) { sorti = `${nx},${nz}`; break; }
+        const b = bot.blockAt(new Vec3(nx, y, nz));
+        if (b && b.name === 'barrier') continue;
+        vu.add(k); file.push([nx, nz]);
+      }
+    }
+    if (sorti) ouvert.push(`y=${y} par ${sorti}`);
+  }
+  return { barrieres, colonnes: murCol.size, plusProche, intrus, ouvert };
+}
+/**
+ * Un vol depuis une colonne du bord, tourné vers l'extérieur : élan du sprint (à partir du tick {@code avance}),
+ * saut au tick {@code saut}, doubles sauts à la plume aux ticks {@code djs}. Renvoie le plus haut atteint, le premier
+ * heurt d'un côté (distance aux étages), et où il se pose (ou s'il est rattrapé sous l'étage du bas).
+ */
+async function vol (bot, arena, u, y, c, { avance = 0, saut = 3, djs = [], ms = 6000 } = {}) {
+  await poser(bot, arena, c.x, y, c.z, c.nx, c.nz);
+  const plume = bot.inventory.items().find((i) => i.name === 'feather');
+  if (plume) { try { await bot.equip(plume, 'hand'); } catch (e) { /* tant pis */ } }
+  const x0 = c.x + 0.5; const z0 = c.z + 0.5;
+  await bot.lookAt(new Vec3(x0 + c.nx * 30, y + 1.62, z0 + c.nz * 30), true);
+  let t = 0; let maxY = -Infinity; let heurt = null; let parti = false; let pose = null; let bas = false; let loin = 0;
+  const tick = () => {
+    t++;
+    const p = bot.entity.position;
+    maxY = Math.max(maxY, p.y);
+    loin = Math.max(loin, (p.x - x0) * c.nx + (p.z - z0) * c.nz);
+    if (t === avance + 1) { bot.setControlState('forward', true); bot.setControlState('sprint', true); }
+    if (t === saut) bot.setControlState('jump', true);
+    if (t === saut + 2) bot.setControlState('jump', false);
+    if (djs.includes(t)) bot.activateItem();
+    if (bot.entity.isCollidedHorizontally && !heurt && parti) {
+      const autour = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let dy = 0; dy <= 1; dy++) {
+        const b = bot.blockAt(new Vec3(Math.floor(p.x) + dx, Math.floor(p.y) + dy, Math.floor(p.z) + dz));
+        if (b && b.name !== 'air') autour.push(b.name);
+      }
+      heurt = { d: distUnion(u, p.x, p.z), y: p.y, quoi: [...new Set(autour)].join('+') };
+    }
+    if (!bot.entity.onGround) parti = true; else if (parti && !pose && t > saut + 3) pose = { x: p.x, y: p.y, z: p.z };
+    if (p.y < ETAGES[0] - 1.5) bas = true;
+  };
+  bot.on('physicsTick', tick);
+  await waitFor(() => pose || bas, ms, 20);
+  bot.removeListener('physicsTick', tick);
+  bot.clearControlStates();
+  if (bas) { rcon(`execute in ${arena} run tp ${bot.username} 0.5 ${HAUT + 6} 0.5`); await sleep(500); }
+  const surEtage = pose && ETAGES.includes(Math.round(pose.y) - 1) && Math.abs(pose.y - Math.round(pose.y)) < 0.01;
+  return { maxY, heurt, pose, bas, surEtage, loin, t };
+}
+const montrerVol = (v) => `${v.bas ? 'tombé sous le bas' : v.pose ? `posé ${v.pose.x.toFixed(1)},${v.pose.y.toFixed(2)},${v.pose.z.toFixed(1)}${v.surEtage ? ' (étage)' : ' (PAS UN ÉTAGE)'}` : 'EN L\'AIR'} haut ${(v.maxY - HAUT - 1).toFixed(2)} loin ${v.loin.toFixed(1)}${v.heurt ? ` heurt ${v.heurt.quoi} à ${v.heurt.d.toFixed(2)} du bord y ${v.heurt.y.toFixed(1)}` : ''}`;
+
+S.T14 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  const tnt = orig.slice(orig.indexOf('\n  tntrun:'));
+  fs.writeFileSync(cfg, orig.replace(tnt, tnt.replace(/\n {4}manches: \d+/, '\n    manches: 9')
+    .replace(/duree-manche-secondes: \d+/, 'duree-manche-secondes: 600').replace(/delai-chute-ms: \d+/, 'delai-chute-ms: 2000')
+    .replace(/sol-solide-secondes: \d+/, 'sol-solide-secondes: 10').replace(/doubles-sauts: \d+/, 'doubles-sauts: 5')));
+  rcon('leqg reload');
+  const tailles = (process.env.T14_TAILLES || '2 15').split(' ').map(Number);
+  const cartes = (process.env.T14_CARTES || 'qg mine nuages').split(' ');
+  const names = Array.from({ length: Math.max(...tailles) }, (_, i) => `Mur${i + 1}`);
+  try {
+    const { bots, avant } = await preparer(names);
+    const a = bots[0];
+    for (const n of tailles) {
+      for (const carte of cartes) {
+        const grp = bots.slice(0, n);
+        const nm = grp.map((b) => b.username);
+        for (const b of grp) await depart(b, 12000);
+        const graine = 1000 + n * 17 + carte.length;
+        const arena = await lancer(grp, carte, graine);
+        const tag = `T14 ${carte} à ${n}`;
+        check(/^leqg:partie_tntrun_/.test(arena || ''), `${tag} : partie lancée`, arena);
+        await waitFor(() => nm.every((x) => mode(x) === 2), 30000, 300);
+        // les autres : spectateurs (encore « en vie » pour le jeu), loin au-dessus ; le coureur seul joue
+        const figer = () => { for (const x of nm.slice(1)) rcon(`gamemode spectator ${x}`, `execute in ${arena} run tp ${x} 0.5 ${HAUT + 14} 0.5`); };
+        figer();
+        check(await attendrePlume(['Mur1'], 40000), `${tag} : manche lancée`);
+        await waitFor(() => a.blockAt(new Vec3(0, HAUT, 0)) && a.blockAt(new Vec3(0, 100, 0)), 10000, 200);
+        await sleep(1500);
+        const u = unionLue(a);
+        const rel = releveMonde(a, u);
+        check(u.size > 300 && rel.barrieres > 0, `${tag} : étages et mur lus (${u.size} colonnes d'étage, ${rel.colonnes} colonnes de mur)`);
+        check(rel.plusProche >= 5, `${tag} : la barrière la plus proche est à ${rel.plusProche.toFixed(2)} blocs (centre à centre) d'un étage`);
+        check(rel.intrus.length === 0, `${tag} : rien d'autre que les étages, leur TNT et l'air à moins de 5 blocs d'un étage`, rel.intrus.join(' '));
+        check(rel.ouvert.length === 0, `${tag} : le mur est fermé à toutes les hauteurs`, rel.ouvert.join(' '));
+        // course le long du bord, chaque étage
+        for (const y of [...ETAGES].reverse()) {
+          const bord = bordDe(lireEtage(a, y, 40));
+          const course = await courirLeBord(a, arena, y, bord, { max: 60 });
+          check(course.atteintes >= course.cibles * 0.6 && course.barrieres === 0,
+            `${tag} étage ${y} : il court le long du bord sans buter sur rien d'invisible`, JSON.stringify(course));
+        }
+        // vols : du haut et du milieu, vers l'extérieur, avec doubles sauts (à la plume : enchaînés en l'air)
+        const essais = [
+          { y: HAUT, o: { djs: [8] } },
+          { y: HAUT, o: { djs: [8, 14] } },
+          { y: HAUT, o: { avance: 30, saut: 2, djs: [6, 12] } }, // deux doubles sauts sur place, puis vers l'extérieur
+          { y: ETAGES[1], o: { djs: [8, 16] } },
+          { y: ETAGES[0], o: { djs: [6] } }
+        ];
+        let reste = 5; let manche = 1;
+        const vols = [];
+        for (let i = 0; i < essais.length; i++) {
+          const e = essais[i];
+          const besoin = e.o.djs.length;
+          if (besoin > reste) {
+            if (n > 2) break; // à 15 : une manche seulement (les spectateurs « en vie » la font durer)
+            // à 2 : le coureur se laisse éliminer, l'autre gagne la manche ; la suivante redonne 5 doubles sauts
+            const t0 = a.inbox.length;
+            rcon(`execute in ${arena} run tp Mur1 0.5 ${ETAGES[0] - 20} 0.5`);
+            await saidSoon(a, /gagne la manche|manche \d+ sur \d+ nulle|Personne/, t0, 15000);
+            await waitFor(() => nm.every((x) => mode(x) === 2), 20000, 200);
+            figer();
+            check(await attendrePlume(['Mur1'], 30000), `${tag} : manche ${++manche}`);
+            await sleep(500);
+            reste = 5;
+          }
+          const bord = bordDe(lireEtage(a, e.y, 40));
+          if (!bord.length) continue;
+          const c = bord[Math.floor((i * 0.37 % 1) * bord.length)];
+          const v = await vol(a, arena, u, e.y, c, e.o);
+          reste -= besoin;
+          vols.push(v);
+          const ok = (v.bas || v.surEtage) && v.maxY < HAUT + 1 + 11 && (!v.heurt || v.heurt.d >= 3);
+          check(ok, `${tag} : vol ${i + 1} depuis l'étage ${e.y} (${besoin} double${besoin > 1 ? 's' : ''} saut${besoin > 1 ? 's' : ''}) : tombe librement, se pose sur un étage ou plus bas, jamais au-dessus du mur`, montrerVol(v));
+        }
+        console.log(`   ${tag} : ${vols.map(montrerVol).join(' || ')}`);
+        rcon('leqg minijeux arreter tout');
+        await waitFor(() => nm.every((x) => dim(x) === 'leqg:minijeux'), 30000, 500);
+        for (const b of grp) { rcon(`gamemode adventure ${b.username}`); await retour(b); }
+      }
+    }
+    for (const n of names) comparerSurvie(n, avant[n], 'T14', 30000, 30000);
+    const log = logText();
+    check(!/TNT Run : erreur|\tat fr\.leqg/.test(log), 'T14 aucune erreur dans le journal');
+    for (const b of bots) await quit(b);
   } finally {
     fs.writeFileSync(cfg, orig);
     rcon('leqg reload');
