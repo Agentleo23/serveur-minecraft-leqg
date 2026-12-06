@@ -211,6 +211,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **06/12/2026** — **2.13.1 publiée** (pack `7e896227…`) : plainte des joueurs (« masse murs invisibles » au TNT Run) →
+  le mur de barrières n'est plus collé au bord des étages (`Plateaux.ECART_MUR = 5`, enceinte + tour), décor reculé ;
+  bancs T13/T14, `MursInvisiblesTest`, B1-B12, maj 2.13.0 → 2.13.1. Toujours **en pause jusqu'au mardi 08/12 à 7 h**,
+  puis 2.14.0 Défense du QG.
 - **06/12/2026** — **2.13.1 (plugin, branche locale `leqg48/tntrun-murs`, /home/user/wt-murs, rien de publié ni
   poussé)** : le propriétaire signale « masse murs invisibles » au **TNT Run**. Cause : le mur de barrières était posé
   sur chaque colonne voisine des étages, donc **collé à leur bord** (on s'y cognait en longeant le bord ou en sautant
