@@ -428,6 +428,9 @@ t'arrêter** : rester immobile ne sauve pas, le bloc sous tes pieds tombe quand 
   que si tu passes sous le **dernier étage** : tu deviens spectateur et tu regardes la fin. La ligne au-dessus de ta
   barre te dit à quel étage tu es (chaque étage a sa couleur) ; le tableau à droite montre ce qu'il reste de chaque
   étage.
+- **Les bords** : rien d'invisible autour des étages. Tu peux courir le long du bord, sauter ou te laisser tomber par
+  n'importe quel côté (pour rejoindre l'étage du dessous, par exemple). Un mur invisible, loin dans le vide (à cinq
+  blocs ou plus des étages), empêche seulement d'aller se poser sur le décor : on ne le touche qu'en tombant.
 - **La plume : 2 doubles sauts par manche.** Appuie **deux fois sur Espace** (ou clic droit avec la plume) : un bond en
   avant, pour sauter par-dessus un trou ou rattraper un bloc. Une plume = un double saut : quand il n'y en a plus, la
   plume disparaît.

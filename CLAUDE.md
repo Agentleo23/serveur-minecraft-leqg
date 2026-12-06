@@ -211,6 +211,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **06/12/2026** — **2.13.1 (plugin, branche locale `leqg48/tntrun-murs`, /home/user/wt-murs, rien de publié ni
+  poussé)** : le propriétaire signale « masse murs invisibles » au **TNT Run**. Cause : le mur de barrières était posé
+  sur chaque colonne voisine des étages, donc **collé à leur bord** (on s'y cognait en longeant le bord ou en sautant
+  dehors). Réparé (`Plateaux.ECART_MUR = 5`) : le mur est à 5 blocs au moins de tout étage, toujours fermé et aussi
+  haut ; échafaudage de la Mine et tours du QG reculés pour ne pas être coupés ; aucun réglage ne change. Tests :
+  `MursInvisiblesTest` (aucune barrière près d'un étage ni dans l'enceinte, décor hors d'atteinte, 17 916 sauts
+  simulés depuis le bord), nouveau banc **T13** (un bot court le bord de chaque étage puis saute dehors ; avec le jar
+  2.13.0 : 25/58, il butait sur le mur). Docs : guide § 14 « Passer de la 2.13.0 à la 2.13.1 », GUIDE-JOUEUR, ADMIN,
+  TESTING. **Reste** : publier avec l'accord du propriétaire ; puis Défense du QG.
 - **05/12/2026** (midi) — **2.13.0 publiée** (pack `d1412771…`) : Capture du drapeau (Deux Forts, Ville du QG, Canyon ;
   Rouges contre Bleus, 4 classes, 3 captures, mort subite), retouches du directeur artistique, sceptique (porteur plus
   protégé nulle part, Éclaireur porteur ralenti, feux d'artifice sans dégâts). Liens donnés. **En pause jusqu'au mardi

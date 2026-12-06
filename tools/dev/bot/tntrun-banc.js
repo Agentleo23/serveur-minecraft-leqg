@@ -22,6 +22,9 @@
 //      résultats), départs au mauvais moment (désertion, résultats, compte à rebours), deux parties et reload
 //   T12 le maximum de joueurs (15) : points de départ distincts, plumes, manche jugée, aucune erreur
 //   T11 « joueurs-min: 1 » : l'autre part pendant le compte à rebours : un entraînement, pas une partie finie d'office
+//   T13 (2.13.1) les murs invisibles : sur chaque carte, un bot court le long du bord de chaque étage (en serrant le
+//      bord) et saute vers l'extérieur depuis le bord : jamais bloqué par rien d'invisible, il tombe librement ; aucune
+//      barrière à moins de quatre blocs d'un étage ; depuis l'étage du bas, il tombe jusqu'à l'élimination
 // Usage : node tntrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <T1 T2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrages).
@@ -864,6 +867,250 @@ S.T12 = async () => {
   for (const x of bots) await quit(x);
   await sleep(3000);
   check(arenaDirs().length === 0, 'T12 arène supprimée');
+};
+
+// ── 2.13.1 : les murs invisibles ──
+
+const { Vec3 } = L;
+/**
+ * Les colonnes (x, z) pleines de l'étage dont le dessus est à y, lues dans le monde du bot : la zone d'un seul tenant
+ * autour du milieu (le décor à la même hauteur, comme les bandes des tours du QG, n'en fait pas partie).
+ */
+function lireEtage (bot, y, R = 34) {
+  const tous = new Set();
+  for (let x = -R; x <= R; x++) {
+    for (let z = -R; z <= R; z++) {
+      const b = bot.blockAt(new Vec3(x, y, z));
+      if (b && !['air', 'cave_air', 'void_air', 'barrier', 'light'].includes(b.name)) tous.add(`${x},${z}`);
+    }
+  }
+  // la zone qui contient la colonne pleine la plus proche du milieu (la paroi de la Mine, plus grande, n'en est pas)
+  let depart = null;
+  for (let r = 0; r <= 12 && !depart; r++) {
+    for (let x = -r; x <= r && !depart; x++) for (let z = -r; z <= r && !depart; z++) if (tous.has(`${x},${z}`)) depart = `${x},${z}`;
+  }
+  const best = new Set();
+  if (!depart) return best;
+  best.add(depart);
+  const file = [depart];
+  while (file.length) {
+    const [x, z] = file.pop().split(',').map(Number);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${x + dx},${z + dz}`;
+      if (tous.has(k) && !best.has(k)) { best.add(k); file.push(k); }
+    }
+  }
+  return best;
+}
+const cle = (x, z) => `${x},${z}`;
+/** Les colonnes du bord (une voisine directe vide), triées par angle, avec leur direction vers l'extérieur. */
+function bordDe (plein) {
+  const out = [];
+  for (const k of plein) {
+    const [x, z] = k.split(',').map(Number);
+    let nx = 0; let nz = 0;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!plein.has(cle(x + dx, z + dz))) { nx += dx; nz += dz; }
+    if (nx === 0 && nz === 0) {
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => !plein.has(cle(x + dx, z + dz)))) { nx = x + 0.5; nz = z + 0.5; } else continue;
+    }
+    const l = Math.hypot(nx, nz);
+    out.push({ x, z, nx: nx / l, nz: nz / l, a: Math.atan2(z + 0.5, x + 0.5) });
+  }
+  out.sort((p, q) => p.a - q.a);
+  return out;
+}
+/** Barrières à moins de {@code d} blocs (écart de Tchebychev) d'une colonne de l'étage, de y+1 à y+3. */
+function barrieresPres (bot, plein, y, d = 3) {
+  const vues = new Set();
+  for (const k of plein) {
+    const [x, z] = k.split(',').map(Number);
+    for (let dx = -d; dx <= d; dx++) {
+      for (let dz = -d; dz <= d; dz++) {
+        const kk = cle(x + dx, z + dz);
+        if (vues.has(kk) || plein.has(kk)) continue;
+        for (let yy = y + 1; yy <= y + 3; yy++) {
+          const b = bot.blockAt(new Vec3(x + dx, yy, z + dz));
+          if (b && b.name === 'barrier') { vues.add(kk); break; }
+        }
+      }
+    }
+  }
+  return vues.size;
+}
+/** Le bot remis debout sur la colonne (x, z) de l'étage y, tourné vers (ox, oz). */
+async function poser (bot, arena, x, y, z, ox = 0, oz = 1) {
+  const yaw = Math.atan2(-ox, oz) * 180 / Math.PI;
+  bot.clearControlStates();
+  rcon(`execute in ${arena} run tp ${bot.username} ${x + 0.5} ${y + 1} ${z + 0.5} ${yaw.toFixed(1)} 0`);
+  await waitFor(() => bot.entity && Math.abs(bot.entity.position.x - x - 0.5) < 0.6 && Math.abs(bot.entity.position.z - z - 0.5) < 0.6 && Math.abs(bot.entity.position.y - y - 1) < 0.6, 2000, 30);
+  await sleep(250);
+}
+/**
+ * Court le long du bord (en serrant le bord, 0,35 bloc vers l'extérieur du milieu de chaque colonne) ; compte les
+ * ticks où le bot est arrêté par un côté alors qu'il est encore sur l'étage, et ceux où une barrière le touche presque.
+ */
+async function courirLeBord (bot, arena, y, bord, { max = 70, bas = false } = {}) {
+  const pas = Math.max(1, Math.floor(bord.length / max));
+  const route = bord.filter((_, i) => i % pas === 0);
+  const r = { cibles: 0, atteintes: 0, heurts: 0, barrieres: 0, chutes: 0 };
+  let i = 0;
+  const debut = route.find((c) => bot.blockAt(new Vec3(c.x, y, c.z))?.name !== 'air');
+  if (!debut) return r;
+  i = route.indexOf(debut);
+  await poser(bot, arena, debut.x, y, debut.z, debut.nz, -debut.nx);
+  let cible = null; let depuis = Date.now(); let fini = false; let enChute = false;
+  const suivante = () => {
+    i++;
+    if (i >= route.length || r.cibles >= route.length) { fini = true; return; }
+    cible = route[i]; depuis = Date.now(); r.cibles++;
+  };
+  suivante();
+  const tick = () => {
+    if (fini || enChute || !cible) return;
+    const p = bot.entity.position;
+    if (p.y < y - 0.5) { enChute = true; return; }
+    const tx = cible.x + 0.5 + cible.nx * 0.35; const tz = cible.z + 0.5 + cible.nz * 0.35;
+    bot.lookAt(new Vec3(tx, p.y + 1.62, tz), true);
+    bot.setControlState('forward', true); bot.setControlState('sprint', true);
+    if (bot.entity.isCollidedHorizontally && p.y >= y + 0.9) {
+      r.heurts++;
+      if (process.env.T13_DEBUG && r.heurts < 8) {
+        const autour = [];
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let dy = 0; dy <= 1; dy++) {
+          const b = bot.blockAt(new Vec3(Math.floor(p.x) + dx, Math.floor(p.y) + dy, Math.floor(p.z) + dz));
+          if (b && b.name !== 'air') autour.push(`${dx},${dy},${dz}:${b.name}`);
+        }
+        console.log(`   heurt en ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} vers ${tx.toFixed(2)},${tz.toFixed(2)} : ${autour.join(' ')}`);
+      }
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+        const b = bot.blockAt(new Vec3(Math.floor(p.x) + dx, Math.floor(p.y), Math.floor(p.z) + dz));
+        if (b && b.name === 'barrier') { r.barrieres++; dx = 2; break; }
+      }
+    }
+    if (Math.hypot(p.x - tx, p.z - tz) < 0.7) { r.atteintes++; suivante(); } else if (Date.now() - depuis > 1500) suivante();
+  };
+  bot.on('physicsTick', tick);
+  const fin = Date.now() + 90000;
+  while (!fini && Date.now() < fin) {
+    if (enChute) {
+      // tombé du bord (il est bosselé, ou le sable est tombé sous lui) : ce n'est pas un mur ; on le remet plus loin
+      r.chutes++;
+      bot.clearControlStates();
+      let k = i;
+      while (k < route.length && bot.blockAt(new Vec3(route[k].x, y, route[k].z))?.name === 'air') k++;
+      if (k >= route.length) { fini = true; break; }
+      i = k; cible = route[i];
+      await poser(bot, arena, cible.x, y, cible.z, cible.nz, -cible.nx);
+      suivante();
+      enChute = false;
+    }
+    await sleep(50);
+  }
+  bot.removeListener('physicsTick', tick);
+  bot.clearControlStates();
+  return r;
+}
+/**
+ * Saute vers l'extérieur depuis une colonne du bord (élan du sprint) : renvoie s'il est parti dans le vide et la
+ * distance parcourue avant le premier heurt d'un côté (Infinity : aucun heurt).
+ */
+async function sauterDehors (bot, arena, y, c, { remonter = true } = {}) {
+  await poser(bot, arena, c.x, y, c.z, c.nx, c.nz);
+  const x0 = c.x + 0.5; const z0 = c.z + 0.5;
+  await bot.lookAt(new Vec3(x0 + c.nx * 20, y + 2.62, z0 + c.nz * 20), true);
+  let heurt = Infinity; let tombe = false; let loin = 0;
+  const tick = () => {
+    const p = bot.entity.position;
+    const d = (p.x - x0) * c.nx + (p.z - z0) * c.nz;
+    loin = Math.max(loin, d);
+    if (bot.entity.isCollidedHorizontally && heurt === Infinity) heurt = d;
+    if (p.y < y - 1.5) tombe = true;
+  };
+  bot.on('physicsTick', tick);
+  bot.setControlState('forward', true); bot.setControlState('sprint', true);
+  await sleep(120);
+  bot.setControlState('jump', true);
+  await waitFor(() => tombe, 2500, 20);
+  bot.removeListener('physicsTick', tick);
+  bot.clearControlStates();
+  if (!tombe && process.env.T13_DEBUG) {
+    const p = bot.entity.position; const autour = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 2; dy++) {
+      const b = bot.blockAt(new Vec3(Math.floor(p.x) + dx, Math.floor(p.y) + dy, Math.floor(p.z) + dz));
+      if (b && b.name !== 'air') autour.push(`${dx},${dy},${dz}:${b.name}`);
+    }
+    console.log(`   resté en ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)} (départ ${c.x},${c.z} vers ${c.nx.toFixed(2)},${c.nz.toFixed(2)}) : ${autour.join(' ')}`);
+  }
+  if (tombe && remonter) {
+    // remonté tout de suite (sinon il serait éliminé et l'entraînement s'arrêterait)
+    rcon(`execute in ${arena} run tp ${bot.username} 0.5 ${HAUT + 6} 0.5`);
+    await sleep(400);
+  }
+  return { tombe, heurt, loin };
+}
+
+S.T13 = async () => {
+  const cfg = path.join(DIR, 'plugins/LEQG/minijeux.yml');
+  const orig = fs.readFileSync(cfg, 'utf8');
+  const tnt = orig.slice(orig.indexOf('\n  tntrun:'));
+  fs.writeFileSync(cfg, orig.replace(tnt, tnt.replace(/\n {4}manches: \d+/, '\n    manches: 1')
+    .replace(/duree-manche-secondes: \d+/, 'duree-manche-secondes: 600').replace(/delai-chute-ms: \d+/, 'delai-chute-ms: 2000')));
+  rcon('leqg reload');
+  try {
+    const { bots, avant } = await preparer(['Bordure1']);
+    const [a] = bots;
+    for (const carte of (process.env.T13_CARTES || 'qg mine nuages').split(' ')) {
+      await depart(a);
+      a.chat('/qg rejoindre tntrun');
+      await sleep(1200);
+      rcon(`leqg minijeux lancer tntrun 13 ${carte}`);
+      await waitFor(() => /^leqg:partie_tntrun_/.test(dim('Bordure1') || ''), 25000, 400);
+      const arena = dim('Bordure1');
+      check(await attendrePlume(['Bordure1']), `T13 ${carte} : entraînement lancé`);
+      // la plume retirée : un clic droit par mégarde ne doit pas lancer de double saut
+      rcon('clear Bordure1 minecraft:feather');
+      await waitFor(() => a.blockAt(new Vec3(0, HAUT, 0)) && a.blockAt(new Vec3(0, 100, 0)), 10000, 200);
+      const fixes = [];
+      for (const y of [...ETAGES].reverse()) {
+        const plein = lireEtage(a, y);
+        const bord = bordDe(plein);
+        const pres = barrieresPres(a, plein, y, 3);
+        check(plein.size > 250 && bord.length > 40, `T13 ${carte} étage ${y} lu (${plein.size} colonnes, ${bord.length} au bord)`);
+        check(pres === 0, `T13 ${carte} étage ${y} : aucune barrière à moins de 4 blocs d'une colonne de l'étage`, `${pres} colonnes de barrière`);
+        const course = await courirLeBord(a, arena, y, bord);
+        check(course.atteintes >= course.cibles * 0.6 && course.barrieres === 0,
+          `T13 ${carte} étage ${y} : il court le long du bord sans buter sur une barrière`, JSON.stringify(course));
+        // dix sauts vers l'extérieur, répartis tout autour (sur des colonnes encore pleines)
+        const encore = bordDe(lireEtage(a, y));
+        const sauts = [];
+        for (let k = 0; k < 10 && encore.length; k++) {
+          const c = encore[Math.floor(k * encore.length / 10)];
+          if (y === 100 && k === 9) break; // le dernier, plus bas
+          sauts.push(await sauterDehors(a, arena, y, c));
+        }
+        const libres = sauts.filter((s) => s.tombe && s.heurt > 2.5);
+        check(sauts.length >= 8 && libres.length === sauts.length,
+          `T13 ${carte} étage ${y} : sauté du bord vers l'extérieur, il tombe librement (${libres.length}/${sauts.length})`,
+          sauts.map((s) => `${s.tombe ? 'tombé' : 'RESTÉ'} heurt ${s.heurt === Infinity ? '-' : s.heurt.toFixed(2)} loin ${s.loin.toFixed(1)}`).join(' | '));
+        fixes.push(...sauts);
+      }
+      // depuis l'étage du bas : il tombe jusqu'à l'élimination (fin de l'entraînement)
+      const t0 = a.inbox.length;
+      const bas = bordDe(lireEtage(a, 100));
+      const dernier = bas.length ? await sauterDehors(a, arena, 100, bas[Math.floor(bas.length / 3)], { remonter: false }) : { tombe: false };
+      check(dernier.tombe && await waitFor(() => said(a, /TNT Run : Entraînement terminé\./, t0), 8000, 200),
+        `T13 ${carte} : sauté de l'étage du bas, il tombe jusqu'à l'élimination`, `${JSON.stringify(dernier)} ${a.inbox.slice(t0).join(' | ')}`);
+      await waitFor(() => dim('Bordure1') === 'leqg:minijeux', 20000, 500);
+      await retour(a);
+    }
+    comparerSurvie('Bordure1', avant.Bordure1, 'T13', 6000, 6000);
+    const log = logText();
+    check(!/TNT Run : erreur|\tat fr\.leqg/.test(log), 'T13 aucune erreur dans le journal');
+    await quit(a);
+  } finally {
+    fs.writeFileSync(cfg, orig);
+    rcon('leqg reload');
+  }
 };
 
 (async () => {

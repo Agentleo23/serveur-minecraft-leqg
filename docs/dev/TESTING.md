@@ -3132,3 +3132,63 @@ dans les mini-jeux (cadre commun) ; il retrouve sa survie à l'identique au reto
 | B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
 | LG1 (`lg1-preparation.js`, serveur neuf `--prod`) | 55/55 |
 | Mise à jour 2.12.0 → 2.13.0 sur place (`maj-a-chaud.js`, jar 2.12.0 du pack publié, SHA-256 `6033d139…`, `YML=minijeux.yml`) | 41/41 : « Nouvelle version de LEQG posée (2.13.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` |
+
+## TNT Run : plus de murs invisibles au bord des étages (2.13.1)
+
+**Signalé par le propriétaire** (06/12/2026) : « dans le TNT Run, il y a masse murs invisibles que l'on peut se
+prendre ». **Cause** : `Plateaux.mur` posait des barrières sur **chaque colonne voisine** (8 directions) de l'union des
+étages, de `bas − 7` à `haut + 11`. Le mur était donc **collé au bord** de chaque étage : on butait dessus en courant
+le long d'un bord, en sautant vers l'extérieur ou en tombant d'un étage du haut, surtout aux bords bosselés (étoiles
+des Nuages, bord en dents de la Mine).
+
+**Réparation** (`Plateaux`, commit `a6fb0a6`) : le mur est posé **à 5 blocs au moins** de tout étage
+(`ECART_MUR = 5`, distance de centre à centre). `enceinte` = tout ce qui est à moins de 5 blocs d'un étage (et ce qui
+y est enfermé) ; `mur` = le tour de l'enceinte ; rien d'autre que les étages, leur TNT et les lumières dans l'enceinte.
+Le mur reste aussi haut (on ne peut pas sauter par-dessus avec les doubles sauts) et fermé (les îles du décor restent
+hors d'atteinte). L'échafaudage de la Mine (`rayonEchafaudage = r + 15`) et les tours du QG (`r + 14`) ont reculé pour
+ne pas être coupés par l'enceinte. Aucun réglage ne change (`minijeux.yml` identique, empreintes inchangées).
+
+**Mesures** (graine 7, 4 étages ; colonnes de mur pour 2 / 6 / 10 / 15 joueurs) :
+
+| Carte | Avant (2.13.0) | Après (2.13.1) |
+|---|---|---|
+| QG | 100 / 124 / 148 / 172 colonnes, **toutes à ≤ 1 bloc** d'un étage ; étage du bas collé au mur sur tout son tour | 132 / 156 / 180 / 204 colonnes, **la plus proche à 5,0 blocs**, aucune colonne d'étage collée |
+| Mine | 106 / 131 / 156 / 178, toutes à ≤ 1 bloc ; étage du bas collé sur 57 à 104 colonnes | 134 / 160 / 186 / 206, la plus proche à 5,0 blocs |
+| Nuages | 90 / 114 / 140 / 164, toutes à ≤ 1 bloc ; 25 à 45 colonnes collées à chaque étage | 124 / 148 / 172 / 196, la plus proche à 5,0 blocs |
+
+Aucune poche (zone fermée hors du jeu) ni avant ni après.
+
+**Tests JUnit** (`MursInvisiblesTest`, trois cartes × 2, 6, 10, 15 joueurs × 2 à 4 étages) : aucune barrière à moins
+de 5 blocs (euclidien) ni à moins de 4 (Tchebychev) d'un étage ; aucune barrière dans l'enceinte ; enceinte d'un seul
+tenant avec tous les étages ; mur fermé et plus haut que le sommet d'un double saut ; décor (sans étages,
+`CarteTntRun.decorSeul`) jamais dans l'enceinte ; **17 916 sauts et chutes simulés** depuis le bord (boîte du joueur,
+gravité et frottement de Minecraft, trois élans) : tous finissent éliminés ou sur un étage, et une barrière n'est
+touchée qu'en pleine chute, à plus de 2,5 blocs des étages. `TntRunTest.lEnceinteNeContientQueLesEtages` remplace les
+deux anciens tests du mur collé.
+
+**Nouveau scénario du banc : T13** (`tntrun-banc.js T13`, `T13_CARTES="qg mine nuages"`, `T13_DEBUG=1` pour le
+détail) : un bot seul (entraînement, manche de 10 min, chute à 2 s) lit chaque étage, vérifie qu'aucune barrière
+n'est à moins de 4 blocs, **court tout le tour du bord** en sprint (0,35 bloc vers l'extérieur) en comptant les heurts,
+puis **saute vers l'extérieur** depuis au moins 8 points du bord : il doit tomber, et ne heurter une barrière (s'il en
+heurte une) qu'à plus de 2,5 blocs du bord. Enfin il saute de l'étage du bas (« Entraînement terminé ») et sa survie
+est comparée.
+
+**Captures au vrai client** (26.3, créatif sans gravité, barrière en main pour voir les barrières), dans
+`/tmp/claude-0/-home-user/25227c42-db1f-55fd-8b6c-55ee2d524dee/scratchpad/murs/captures/` : `avant-<carte>-*.png`
+(2.13.0 : barrières collées au bord, grosses à l'écran au pied du joueur) et `apres-<carte>-*.png` (2.13.1 : la
+première rangée de barrières à quelques blocs dans le vide ; `apres-qg-7-dessus-barrieres.png` : vue de dessus, un
+anneau de vide autour de l'étage avant le mur). Vues normales : les trois cartes intactes (tours, échafaudage,
+arc-en-ciel).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1044 tests, 0 échec (`MursInvisiblesTest` nouveau) |
+| Tests Python · `check-config.py` | 130 OK (3 sautés) · 69 OK |
+| `tntrun-banc.js tout` (T1-T13), serveur neuf `--prod` | 360/362 : T13 au vert sur les trois cartes ; les 2 échecs (T7 et T12 « jamais plusieurs gagnants » quand les joueurs immobiles ne tombent pas tous au même tick) existent aussi avec le jar 2.13.0 (T7 1 fois sur 4, T12 2 fois sur 3) : ils ne viennent pas de cette réparation. Rejoués avec la 2.13.1 : T7 2 fois sur 3, T12 1 fois sur 2 au vert |
+| T13 dans cette passe complète, jar 2.13.1 | 58/58 (QG, Mine, Nuages : bord couru sans heurt, chaque saut tombe librement) |
+| T13 avec le jar 2.13.0 | 25/58 : le bot bute sur le mur dès qu'il longe un bord (82 à 839 ticks de heurt par étage), sauts arrêtés net (0 à 8 sur 10 retombent sur l'étage) |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.13.0 → 2.13.1 sur place (`maj-a-chaud.js`, jar 2.13.0 du pack publié au commit `45fd5ba`, SHA-256 `939ed028…`, sans `YML` : aucun réglage ne change) | 40/40 : « Nouvelle version de LEQG posée (2.13.1) », `LEQG 2.13.1 prêt`, aucun fichier de réglages remplacé, `Tout est en ordre ✔` |
+
+**Pas fait** : rien de publié (pas de `build-pack.sh`, pas de zip). T7/T12 (joueurs immobiles qui ne tombent pas
+tous au même tick) restent instables comme avant : à regarder à part (le jeu ou le banc), sans rapport avec les murs.

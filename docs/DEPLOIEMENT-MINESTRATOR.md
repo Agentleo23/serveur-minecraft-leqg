@@ -597,6 +597,22 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.13.0 à la 2.13.1 (TNT Run : plus de murs invisibles au bord des étages)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée, aucun fichier de réglages ne change.
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.13.1) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.13.1 prêt (édition Survie)…` et `leqg diag` finit par **`Tout est en ordre ✔`**.
+
+C'est tout. Ce qui change : au **TNT Run**, le mur invisible qui était collé au bord des étages (on s'y cognait en
+courant le long du bord, et on ne pouvait pas se laisser tomber) est maintenant loin dans le vide, à cinq blocs ou plus
+de tout étage. On court le long du bord sans rien toucher et on tombe librement par n'importe quel côté ; le mur
+empêche seulement d'aller se poser sur le décor. Pour faire de la place, l'échafaudage de la Mine et les tours du QG
+sont un peu plus loin des étages.
+
 ### Passer de la 2.12.0 à la 2.13.0 (la Capture du drapeau aux mini-jeux)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).

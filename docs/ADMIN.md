@@ -1038,7 +1038,9 @@ droit) ; elle disparaît à la fin de chaque manche et ne va jamais en survie.
   tntrun <graine> <carte>`) : **le QG** (en plein jour, étages aux couleurs du QG tenus par quatre tours, jardin du QG
   en dessous, enseigne « LEQG »), **la Mine** (une caverne fermée : minerais, améthyste, stalactites, lac souterrain,
   échafaudage de mine) et **les Nuages** (au coucher du soleil, étages en nuages, montgolfières, arc-en-ciel). Les
-  étages grandissent avec le nombre de joueurs. Un mur invisible entoure chaque étage : aucune cachette.
+  étages grandissent avec le nombre de joueurs. Autour des étages, rien que du vide jusqu'à un mur invisible, à cinq
+  blocs ou plus de tout étage (depuis la 2.13.1 ; avant, il était collé au bord et les joueurs s'y cognaient) : on
+  court le long du bord et on se laisse tomber librement, mais on ne peut ni atteindre le décor ni s'y cacher.
 - **Affichage** : barre de boss (le temps de la manche, « Le sol tient encore… »), ligne au-dessus de la barre (l'étage
   et les doubles sauts restants), tableau à droite (ce qu'il reste de chaque étage, les manches gagnées).
 - **À la fin** : bilan de chacun, retour au salon, et une **revanche** proposée dans le chat (un clic remet dans la
