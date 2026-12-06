@@ -77,6 +77,11 @@ final class DessinMine {
     }
 
     static Arene dessiner(int joueurs, int nbEtages, long graine) {
+        return dessiner(joueurs, nbEtages, graine, true);
+    }
+
+    /** {@code etagesPoses} faux : le décor seul, sans les étages ni le mur (pour les tests). */
+    static Arene dessiner(int joueurs, int nbEtages, long graine, boolean etagesPoses) {
         int n = Math.max(ReglagesTntRun.ETAGES_MIN, Math.min(ReglagesTntRun.ETAGES_MAX, nbEtages));
         Bruit b = new Bruit(graine ^ 0x4D494E45L);
         int r = Plateaux.rayon(joueurs);
@@ -106,7 +111,9 @@ final class DessinMine {
         lanternesDeLaVoute(m, b, c, r, yHaut);
         habiller(m, b, c, surface);
         lumieres(m, c, union, decor, yHaut);
-        Plateaux.poser(m, etages, motifs, true);
+        if (etagesPoses) {
+            Plateaux.poser(m, etages, motifs, true);
+        }
         m.relier();
         List<PlanArene.Point> spawns = Plateaux.apparitions(etages.getLast(), joueurs, r);
         // les spectateurs : au sud, à hauteur des étages, devant la fenêtre de l'échafaudage ; l'enseigne dans l'axe
@@ -360,7 +367,7 @@ final class DessinMine {
      * étages.
      */
     static void echafaudage(Maquette m, Bruit b, int r, List<Etage> etages) {
-        int rs = r + 7;
+        int rs = rayonEchafaudage(r);
         int top = etages.getLast().y();
         int[][] pts = poteaux(rs);
         Pinceau p = new Pinceau(m);
@@ -409,6 +416,14 @@ final class DessinMine {
                 }
             }
         }
+    }
+
+    /**
+     * Le rayon du cercle des poteaux : les poutres (droites d'un poteau à l'autre) passent hors de l'enceinte, au-delà
+     * du mur invisible (avant la 2.13.1, à r + 7 : elles traversaient l'air autour des étages).
+     */
+    static int rayonEchafaudage(int r) {
+        return r + 15;
     }
 
     /** Les six poteaux en cercle ; le sud (z positif) tombe au milieu de deux poteaux. */
@@ -598,7 +613,7 @@ final class DessinMine {
      * sud : elles passeraient devant les spectateurs).
      */
     static void lanternesDeLaVoute(Maquette m, Bruit b, Caverne c, int r, int yHaut) {
-        double d = ((r + 7) + c.rh() * PAROI_MIN) / 2;
+        double d = (rayonEchafaudage(r) + c.rh() * PAROI_MIN) / 2;
         for (int k = 0; k < 7; k++) {
             double a = Math.toRadians(135 + 270.0 * k / 6);
             int x = (int) Math.round(Math.cos(a) * d);

@@ -40,6 +40,11 @@ final class DessinQG {
     }
 
     static Arene dessiner(int joueurs, int nbEtages, long graine) {
+        return dessiner(joueurs, nbEtages, graine, true);
+    }
+
+    /** {@code etagesPoses} faux : le décor seul, sans les étages ni le mur (pour les tests). */
+    static Arene dessiner(int joueurs, int nbEtages, long graine, boolean etagesPoses) {
         int n = Math.max(ReglagesTntRun.ETAGES_MIN, Math.min(ReglagesTntRun.ETAGES_MAX, nbEtages));
         Bruit b = new Bruit(graine);
         int r = Plateaux.rayon(joueurs);
@@ -63,7 +68,9 @@ final class DessinQG {
         panneauSud(m, r);
         nuages(m, b, r, top);
         lointain(m, b, r, top);
-        Plateaux.poser(m, etages, motifs, false);
+        if (etagesPoses) {
+            Plateaux.poser(m, etages, motifs, false);
+        }
         m.relier();
         List<PlanArene.Point> spawns = Plateaux.apparitions(etages.getLast(), joueurs, r);
         PlanArene.Point spect = new PlanArene.Point(0.5, top + 12, r + 33.5, 180f, 14f);
@@ -227,7 +234,7 @@ final class DessinQG {
     static void tours(Maquette m, Bruit b, int r, List<Etage> etages) {
         Pinceau p = new Pinceau(m);
         int top = etages.getLast().y();
-        int dist = r + 11;
+        int dist = r + 14; // les consoles et le balcon restent hors de l'enceinte, au-delà du mur invisible
         for (int k = 0; k < 4; k++) {
             double a = Math.PI / 4 + Math.PI / 2 * k;
             int tx = (int) Math.round(Math.cos(a) * dist);

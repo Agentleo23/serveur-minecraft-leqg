@@ -281,56 +281,40 @@ class TntRunTest {
     }
 
     /**
-     * La colonne de jeu ne contient que les étages (leur dessus et la TNT dessous), le mur invisible et des lumières
-     * invisibles : aucune cachette, rien d'autre sur quoi se poser.
+     * L'enceinte ne contient que les étages (leur dessus et la TNT dessous) et des lumières invisibles ; le mur
+     * invisible tout autour : aucune cachette, rien d'autre sur quoi se poser (détails : {@link MursInvisiblesTest}).
      */
     @Test
-    void laColonneDeJeuNeContientQueLesEtages() {
+    void lEnceinteNeContientQueLesEtages() {
         for (Arene a : TOUTES) {
             Masque union = Plateaux.union(a.etages());
-            int b = union.borne() + 3;
+            Masque enceinte = Plateaux.enceinte(union);
+            Masque mur = Plateaux.mur(union);
             int yb = Plateaux.bas(a.etages());
             int yh = Plateaux.haut(a.etages());
             Maquette m = a.maquette();
+            int b = mur.borne();
             for (int x = -b; x <= b; x++) {
                 for (int z = -b; z <= b; z++) {
-                    if (!Plateaux.pres(union, x, z, 2)) {
+                    boolean dedans = enceinte.contient(x, z);
+                    if (!dedans && !mur.contient(x, z)) {
                         continue;
                     }
                     for (int y = yb; y <= yh; y++) {
                         String s = etat(m, x, y, z);
                         String ou = quoi(a) + " en " + x + "," + y + "," + z + " : " + s;
-                        if (a.sol(x, y, z)) {
+                        if (!dedans) {
+                            assertEquals("barrier", s, ou);
+                        } else if (a.sol(x, y, z)) {
                             assertNotNull(s, ou);
                             assertFalse(s.startsWith("tnt") || s.startsWith("barrier") || s.startsWith("light["), ou);
                         } else if (a.sol(x, y + 1, z)) {
                             assertEquals("tnt[unstable=false]", s, ou);
                         } else {
-                            assertTrue(s == null || s.equals("barrier") || s.startsWith("light["), ou);
+                            assertTrue(s == null || s.startsWith("light["), ou);
                         }
                     }
                 }
-            }
-        }
-    }
-
-    @Test
-    void leMurInvisibleEntoureChaqueEtage() {
-        for (Arene a : TOUTES) {
-            Masque union = Plateaux.union(a.etages());
-            Masque mur = Plateaux.mur(union);
-            for (Etage e : a.etages()) {
-                e.masque().pourChaque((x, z) -> {
-                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                        int nx = x + d[0];
-                        int nz = z + d[1];
-                        if (!union.contient(nx, nz)) {
-                            assertTrue(mur.contient(nx, nz), quoi(a));
-                            assertEquals("barrier", etat(a.maquette(), nx, e.y() + 1, nz), quoi(a) + " : mur au bord");
-                            assertEquals("barrier", etat(a.maquette(), nx, e.y() + 2, nz), quoi(a) + " : mur au bord");
-                        }
-                    }
-                });
             }
             // le mur monte plus haut qu'un double saut depuis l'étage du haut
             assertTrue(Plateaux.MUR_AU_DESSUS >= 7);
@@ -555,7 +539,7 @@ class TntRunTest {
                 "des fissures de lumière et l'enseigne");
         assertEquals(0, n.getOrDefault("sea_lantern", 0), "plus de blocs pâles sous l'eau");
         // six poteaux, aucun dans le lac (ils sont posés sur des socles de roche)
-        int rs = mine.rayon() + 7;
+        int rs = DessinMine.rayonEchafaudage(mine.rayon());
         int[][] pts = DessinMine.poteaux(rs);
         assertEquals(6, pts.length);
         for (int[] p : pts) {

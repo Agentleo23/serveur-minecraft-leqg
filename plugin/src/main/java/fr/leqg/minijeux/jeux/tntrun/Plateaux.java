@@ -8,9 +8,11 @@ import java.util.List;
 
 /**
  * Ce que les trois cartes du TNT Run ont en commun (logique pure, testée) : la hauteur des étages, leur taille selon le
- * nombre de joueurs, et la colonne de jeu. Chaque carte dessine d'abord son décor, puis {@link #poser} vide la colonne
- * de jeu (les étages et deux blocs autour, sur toute la hauteur du jeu) et y pose les étages, leur TNT, des lumières
- * invisibles entre deux étages et un mur invisible (barrière) tout autour : on ne peut rien atteindre d'autre que le
+ * nombre de joueurs, et la colonne de jeu. Chaque carte dessine d'abord son décor, puis {@link #poser} vide l'enceinte
+ * (tout ce qui est à moins de {@link #ECART_MUR} blocs d'un étage, sur toute la hauteur du jeu) et y pose les étages,
+ * leur TNT et des lumières invisibles entre deux étages, puis un mur invisible (barrière) tout autour, loin des
+ * étages : en courant sur un étage, on ne le touche jamais, et on tombe librement par n'importe quel bord. Il empêche
+ * seulement d'aller se poser sur le décor (en enchaînant les doubles sauts) : on ne peut rien atteindre d'autre que le
  * sable, et rien d'autre ne peut servir de cachette.
  */
 public final class Plateaux {
@@ -27,6 +29,12 @@ public final class Plateaux {
     static final int LUMIERE_PAS = 5;
     /** Le mur invisible part d'ici sous l'étage du bas. */
     static final int MUR_SOUS = 7;
+    /**
+     * Le mur invisible n'est jamais à moins de ce nombre de blocs (de centre à centre) d'une colonne d'un étage : au
+     * moins quatre blocs d'air entre le bord d'un étage et le mur. Avant la 2.13.1, il était collé au bord des étages
+     * (on s'y cognait en courant le long du bord, et on ne pouvait pas se laisser tomber).
+     */
+    public static final int ECART_MUR = 5;
 
     /** Le dessus de chaque colonne d'un étage (motif, nuances…). */
     @FunctionalInterface
@@ -61,26 +69,94 @@ public final class Plateaux {
         return u;
     }
 
-    /** Les colonnes du mur invisible : hors des étages, collées à une colonne d'un étage (en diagonale aussi). */
-    public static Masque mur(Masque union) {
-        Masque m = new Masque(union.borne() + 1);
-        for (int x = -union.borne() - 1; x <= union.borne() + 1; x++) {
-            for (int z = -union.borne() - 1; z <= union.borne() + 1; z++) {
-                if (union.contient(x, z)) {
-                    continue;
-                }
-                boolean colle = false;
-                for (int dx = -1; dx <= 1 && !colle; dx++) {
-                    for (int dz = -1; dz <= 1 && !colle; dz++) {
-                        colle = union.contient(x + dx, z + dz);
+    /**
+     * Les colonnes loin des étages et reliées au dehors : à {@link #ECART_MUR} blocs ou plus de toute colonne d'un
+     * étage (de centre à centre), et joignables depuis le bord du carré en passant d'une colonne à sa voisine directe.
+     * Un trou au milieu des étages n'en fait jamais partie.
+     */
+    static Masque dehors(Masque union) {
+        int bo = union.borne() + ECART_MUR + 2;
+        int cote = 2 * bo + 1;
+        boolean[] loin = new boolean[cote * cote];
+        int e2 = ECART_MUR * ECART_MUR;
+        for (int x = -bo; x <= bo; x++) {
+            for (int z = -bo; z <= bo; z++) {
+                boolean l = true;
+                for (int dx = -ECART_MUR; dx <= ECART_MUR && l; dx++) {
+                    for (int dz = -ECART_MUR; dz <= ECART_MUR && l; dz++) {
+                        if (dx * dx + dz * dz < e2 && union.contient(x + dx, z + dz)) {
+                            l = false;
+                        }
                     }
                 }
-                if (colle) {
-                    m.mettre(x, z, true);
+                loin[(x + bo) * cote + (z + bo)] = l;
+            }
+        }
+        Masque out = new Masque(bo);
+        boolean[] vu = new boolean[cote * cote];
+        int[] pile = new int[cote * cote];
+        int n = 0;
+        for (int i = 0; i < cote; i++) {
+            for (int[] c : new int[][]{{i, 0}, {i, cote - 1}, {0, i}, {cote - 1, i}}) {
+                int k = c[0] * cote + c[1];
+                if (loin[k] && !vu[k]) {
+                    vu[k] = true;
+                    pile[n++] = k;
                 }
             }
         }
-        return m;
+        while (n > 0) {
+            int k = pile[--n];
+            int x = k / cote;
+            int z = k % cote;
+            out.mettre(x - bo, z - bo, true);
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                int nx = x + d[0];
+                int nz = z + d[1];
+                if (nx < 0 || nz < 0 || nx >= cote || nz >= cote) {
+                    continue;
+                }
+                int j = nx * cote + nz;
+                if (loin[j] && !vu[j]) {
+                    vu[j] = true;
+                    pile[n++] = j;
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * L'enceinte : les étages, les trous entre eux et tout l'air autour jusqu'au mur invisible (exclu). Rien n'y est
+     * posé d'autre que les étages, leur TNT et des lumières invisibles ; on y tombe librement.
+     */
+    public static Masque enceinte(Masque union) {
+        Masque d = dehors(union);
+        int bo = d.borne();
+        return Masque.de(bo, (x, z) -> Math.abs(x) < bo && Math.abs(z) < bo && !d.contient(x, z));
+    }
+
+    /**
+     * Les colonnes du mur invisible : la lisière du dehors (une colonne du dehors qui touche l'enceinte, en diagonale
+     * aussi). Un seul tour, fermé (on ne passe pas entre deux barrières), à {@link #ECART_MUR} blocs ou plus de tout
+     * étage, jamais au milieu des étages.
+     */
+    public static Masque mur(Masque union) {
+        Masque d = dehors(union);
+        int bo = d.borne();
+        return Masque.de(bo, (x, z) -> {
+            if (!d.contient(x, z)) {
+                return false;
+            }
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (Math.abs(x + dx) <= bo && Math.abs(z + dz) <= bo && !d.contient(x + dx, z + dz)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
     }
 
     /** Une colonne est-elle dans la colonne de jeu ou à moins de {@code marge} blocs (le décor n'y va pas) ? */
@@ -105,26 +181,26 @@ public final class Plateaux {
     }
 
     /**
-     * Vide la colonne de jeu (étages et deux blocs autour) puis y pose les étages et leur TNT, le mur invisible et des
-     * lumières invisibles entre deux étages (et au-dessus de l'étage du haut si {@code lumiereEnHaut} : sous terre).
+     * Vide l'enceinte (sur toute la hauteur du jeu ; les lumières invisibles du décor restent) puis y pose les étages et
+     * leur TNT, le mur invisible tout autour, loin des étages, et des lumières invisibles entre deux étages (et
+     * au-dessus de l'étage du haut si {@code lumiereEnHaut} : sous terre).
      *
      * @param motifs le dessus de chaque étage, du bas vers le haut
      */
     public static void poser(Maquette m, List<Etage> etages, List<Motif> motifs, boolean lumiereEnHaut) {
         Masque union = union(etages);
         Masque mur = mur(union);
+        Masque enceinte = enceinte(union);
         int yb = bas(etages);
         int yh = haut(etages);
-        int b = union.borne() + 3;
-        for (int x = -b; x <= b; x++) {
-            for (int z = -b; z <= b; z++) {
-                if (pres(union, x, z, 2)) {
-                    for (int y = yb; y <= yh; y++) {
-                        m.effacer(x, y, z);
-                    }
+        enceinte.pourChaque((x, z) -> {
+            for (int y = yb; y <= yh; y++) {
+                String s = m.etat(x, y, z);
+                if (s != null && !Maquette.id(s).equals("minecraft:light")) {
+                    m.effacer(x, y, z);
                 }
             }
-        }
+        });
         for (int i = 0; i < etages.size(); i++) {
             Etage e = etages.get(i);
             Motif motif = motifs.get(i);

@@ -59,6 +59,15 @@ public enum CarteTntRun {
         };
     }
 
+    /** Le décor seul, sans les étages ni le mur invisible (pour les tests). */
+    Arene decorSeul(int joueurs, int etages, long graine) {
+        return switch (this) {
+            case QG -> DessinQG.dessiner(joueurs, etages, graine, false);
+            case MINE -> DessinMine.dessiner(joueurs, etages, graine, false);
+            case NUAGES -> DessinNuages.dessiner(joueurs, etages, graine, false);
+        };
+    }
+
     /** « qg », « La Mine », « les nuages », « nuage »… → la carte, ou null. */
     public static @Nullable CarteTntRun lire(@Nullable String s) {
         if (s == null) {

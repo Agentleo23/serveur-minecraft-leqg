@@ -37,6 +37,11 @@ final class DessinNuages {
     }
 
     static Arene dessiner(int joueurs, int nbEtages, long graine) {
+        return dessiner(joueurs, nbEtages, graine, true);
+    }
+
+    /** {@code etagesPoses} faux : le décor seul, sans les étages ni le mur (pour les tests). */
+    static Arene dessiner(int joueurs, int nbEtages, long graine, boolean etagesPoses) {
         int n = Math.max(ReglagesTntRun.ETAGES_MIN, Math.min(ReglagesTntRun.ETAGES_MAX, nbEtages));
         Bruit b = new Bruit(graine ^ 0x4E554147L);
         int r = Plateaux.rayon(joueurs);
@@ -59,7 +64,9 @@ final class DessinNuages {
         montgolfieres(m, r, top);
         arcEnCiel(m, r);
         nuagesHauts(m, b, r, top, union);
-        Plateaux.poser(m, etages, motifs, false);
+        if (etagesPoses) {
+            Plateaux.poser(m, etages, motifs, false);
+        }
         m.relier();
         List<PlanArene.Point> spawns = Plateaux.apparitions(etages.getLast(), joueurs, r);
         PlanArene.Point spect = new PlanArene.Point(0.5, top + 11, r + 37.5, 180f, 14f);
