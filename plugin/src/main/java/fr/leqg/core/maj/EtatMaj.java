@@ -45,6 +45,8 @@ public final class EtatMaj {
     @Nullable String annoncee;
     /** Dernier retour en arrière : « 2.13.3 → 2.13.2 » (pour leqg diag). */
     String retourArriere = "";
+    /** Version de LEQG au dernier démarrage (pour voir un retour en arrière fait à la main). */
+    @Nullable String tourne;
 
     public long verifieLe() {
         return verifieLe;
@@ -104,6 +106,7 @@ public final class EtatMaj {
         e.precedente = vide(p.getProperty("precedente.version"));
         e.annoncee = vide(p.getProperty("annoncee"));
         e.retourArriere = p.getProperty("retour-arriere", "");
+        e.tourne = vide(p.getProperty("tourne.version"));
         return e;
     }
 
@@ -130,6 +133,7 @@ public final class EtatMaj {
         p.setProperty("precedente.version", precedente == null ? "" : precedente);
         p.setProperty("annoncee", annoncee == null ? "" : annoncee);
         p.setProperty("retour-arriere", retourArriere);
+        p.setProperty("tourne.version", tourne == null ? "" : tourne);
         try {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp");

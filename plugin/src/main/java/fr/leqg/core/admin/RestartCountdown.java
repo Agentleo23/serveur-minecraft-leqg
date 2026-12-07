@@ -200,7 +200,7 @@ public final class RestartCountdown implements Listener {
         return endOf(section());
     }
 
-    static End endOf(@Nullable ConfigurationSection cfg) {
+    public static End endOf(@Nullable ConfigurationSection cfg) {
         Object v = cfg == null ? null : cfg.get("fin");
         if (v instanceof String s) {
             String t = s.strip().toLowerCase(Locale.ROOT).replace("é", "e").replace("ê", "e");

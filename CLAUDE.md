@@ -205,6 +205,10 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   mismatched name and key identities ») : pour les mondes des mini-jeux, le nom et la clé doivent correspondre.
 - Mini-jeux : un joueur peut figurer dans deux parties ; seule `Presence.partieDe` (parties actives) fait foi.
   `setAllowFlight(false)` après `setGameMode(SPECTATOR)` retire le vol des spectateurs (ils tombent dans l'arène).
+- Mise à jour automatique (2.13.2) : au démarrage d'une version installée toute seule, LEQG compare ses modules actifs
+  à ceux de la version d'avant ; **une version qui retire ou renomme un module** (son id) est prise pour une version
+  qui démarre mal et **revient toute seule en arrière** chez le propriétaire : la publier en `auto=false`. Un jar
+  remis à la main plus ancien que celui du démarrage d'avant = version retirée, plus réinstallée toute seule.
 - Le tableau de droite donne à chaque joueur son propre scoreboard : les affichages vanilla `/scoreboard … setdisplay
   list|below_name` du scoreboard principal ne sont visibles que s'ils sont recopiés (voir la réparation P1).
 

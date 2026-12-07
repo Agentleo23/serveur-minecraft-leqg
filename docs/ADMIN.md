@@ -360,8 +360,10 @@ s'installera tout seul dès que plus personne ne joue… »), et de nouveau à c
   `verifier-toutes-les-heures` (1 à 168), `redemarrer` (`""` dès que le serveur est vide, `nuit` seulement à
   `heure-nuit` (heure de Paris), `jamais` : seulement à la main) et `heure-nuit`.
 - **Revenir à la main à la version d'avant** : serveur arrêté, copier `plugins/LEQG/maj/precedente/LEQG.jar` à la place
-  de `plugins/LEQG.jar`, démarrer, puis `leqg maj annuler` quand la version refusée est de nouveau prête (ou couper la
-  mise à jour automatique). Guide Minestrator § 14.
+  de `plugins/LEQG.jar`, démarrer. LEQG voit qu'il tourne dans une version plus ancienne qu'au démarrage d'avant : la
+  version retirée n'est plus installée toute seule (la suivante, si). Guide Minestrator § 14.
+- **Coupée** (`auto: false`) : rien n'est téléchargé tout seul ; `leqg maj verifier` dit seulement s'il existe une
+  nouvelle version, `leqg maj installer` l'installe.
 - La ligne du pack dans `leqg diag` et `leqg info` ajoute « LEQG mis à jour depuis : la 2.x.y tourne (le pack donnait
   la …) » : c'est normal, `leqg-pack.txt` décrit le pack installé à la main la dernière fois.
 - Le bot Discord voit passer les mises à jour comme avant (« jar en attente », puis « mise à jour » au démarrage).

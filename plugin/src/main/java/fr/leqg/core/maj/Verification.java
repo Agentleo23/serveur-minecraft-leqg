@@ -29,10 +29,12 @@ import java.util.function.Predicate;
  * @param ecartees        versions refusées par l'admin (leqg maj annuler)
  * @param forcer          leqg maj installer : passe outre « auto: false », les échecs et les refus
  * @param jarIntact       le jar en place est bien celui qui tourne (pas un autre posé à la main)
+ * @param telecharger     false = mise à jour automatique coupée (maj.auto: false) : on regarde seulement, rien n'est
+ *                        téléchargé (sauf {@code forcer})
  */
 public record Verification(String url, String versionEnPlace, File jarEnPlace, File dossierUpdate, File dossierMaj,
                            @Nullable String shaEnAttente, Set<String> echouees, Set<String> ecartees, boolean forcer,
-                           Predicate<File> jarIntact) {
+                           Predicate<File> jarIntact, boolean telecharger) {
 
     static final Duration DELAI_MANIFESTE = Duration.ofSeconds(30);
     static final Duration DELAI_JAR = Duration.ofMinutes(3);
@@ -49,6 +51,8 @@ public record Verification(String url, String versionEnPlace, File jarEnPlace, F
         ERREUR,
         /** La nouvelle version demande une étape à la main : on prévient seulement. */
         MANUELLE,
+        /** Mise à jour automatique coupée : une nouvelle version existe, rien n'est téléchargé. */
+        DISPONIBLE,
         /** Version déjà échouée ou refusée par l'admin. */
         IGNOREE,
         /** Cette version est déjà posée et attend le redémarrage. */
@@ -65,6 +69,33 @@ public record Verification(String url, String versionEnPlace, File jarEnPlace, F
         static Resultat de(Type t, @Nullable Manifeste m, String message) {
             return new Resultat(t, m, message, null);
         }
+    }
+
+    /** Nom d'un autre fichier .jar de {@code dossier} dont le plugin.yml dit « name: LEQG » (null si aucun). */
+    static @Nullable String autreLeqgDansUpdate(File dossier, File cible) {
+        File[] fichiers = dossier.listFiles();
+        if (fichiers == null) {
+            return null;
+        }
+        for (File f : fichiers) {
+            if (!f.isFile() || f.getName().equals(cible.getName())) {
+                continue;
+            }
+            try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(f)) {
+                java.util.zip.ZipEntry e = z.getEntry("plugin.yml");
+                if (e == null || e.getSize() > 1_000_000) {
+                    continue;
+                }
+                try (java.io.InputStream in = z.getInputStream(e)) {
+                    if ("LEQG".equals(JarLeqg.champ(new String(in.readAllBytes(), StandardCharsets.UTF_8), "name"))) {
+                        return f.getName();
+                    }
+                }
+            } catch (IOException | RuntimeException ignored) {
+                // pas un jar lisible : Paper l'ignorera aussi
+            }
+        }
+        return null;
     }
 
     public Resultat executer() {
@@ -100,6 +131,10 @@ public record Verification(String url, String versionEnPlace, File jarEnPlace, F
         if (JarEnMemoire.comparerVersions(m.version(), versionEnPlace) <= 0) {
             return Resultat.de(Type.A_JOUR, m, "la " + versionEnPlace + " est la dernière version");
         }
+        if (!telecharger && !forcer) {
+            return Resultat.de(Type.DISPONIBLE, m, "la " + m.version() + " est sortie (mise à jour automatique coupée : rien"
+                    + " n'est téléchargé)");
+        }
         if (!m.auto() && !forcer) {
             return Resultat.de(Type.MANUELLE, m, "la " + m.version() + " demande une étape à la main");
         }
@@ -120,6 +155,12 @@ public record Verification(String url, String versionEnPlace, File jarEnPlace, F
                 return Resultat.de(Type.BLOQUEE, m, "un autre LEQG.jar est déjà posé dans plugins/update/ : on n'y touche"
                         + " pas");
             }
+        }
+        String autre = autreLeqgDansUpdate(dossierUpdate, cible);
+        if (autre != null) {
+            // Paper met en place le premier LEQG qu'il trouve dans plugins/update/, quel que soit son nom
+            return Resultat.de(Type.BLOQUEE, m, "un autre LEQG est déjà posé dans plugins/update/ (" + autre + ") : on n'y"
+                    + " touche pas");
         }
         if (!jarIntact.test(jarEnPlace)) {
             return Resultat.de(Type.BLOQUEE, m, "plugins/LEQG.jar a été remplacé à la main et attend le redémarrage : on"
@@ -145,13 +186,25 @@ public record Verification(String url, String versionEnPlace, File jarEnPlace, F
         Path prec = dossierMaj.toPath().resolve(PRECEDENTE);
         Files.createDirectories(prec);
         Path tmpPrec = prec.resolve("LEQG.jar.tmp");
-        Files.copy(jarEnPlace.toPath(), tmpPrec, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        EtatMaj.deplacer(tmpPrec, prec.resolve("LEQG.jar"));
+        try {
+            Files.copy(jarEnPlace.toPath(), tmpPrec, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            EtatMaj.deplacer(tmpPrec, prec.resolve("LEQG.jar"));
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(tmpPrec);
+            return Resultat.de(Type.ERREUR, m, "impossible de garder la version en place dans plugins/LEQG/maj/precedente/"
+                    + " (disque plein ?) : rien n'est installé");
+        }
         Files.writeString(prec.resolve("version.txt"), versionEnPlace + "\n", StandardCharsets.UTF_8);
         Files.createDirectories(dossierUpdate.toPath());
         Path tmp = dossierMaj.toPath().resolve("telechargement.tmp");
-        Files.write(tmp, jar);
-        EtatMaj.deplacer(tmp, cible.toPath());
+        try {
+            Files.write(tmp, jar);
+            EtatMaj.deplacer(tmp, cible.toPath());
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(tmp); // disque plein : ne pas laisser un morceau de jar
+            return Resultat.de(Type.ERREUR, m, "impossible de poser le jar dans plugins/update/ (disque plein ?) : "
+                    + e.getClass().getSimpleName());
+        }
         String relu = JarLeqg.sha256(Files.readAllBytes(cible.toPath()));
         if (!relu.equals(m.sha256())) {
             Files.deleteIfExists(cible.toPath());

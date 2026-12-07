@@ -592,14 +592,15 @@ maj:
 
 **Couper la mise à jour automatique** : mets `auto: false` dans la section `maj:` de `plugins/LEQG/config.yml`, puis
 `leqg reload`. Tu repasses alors aux mises à jour à la main (les sections « Passer de … » ci-dessous) ;
-`leqg maj verifier` et `leqg maj installer` marchent toujours si tu veux t'en servir une fois.
+`leqg maj verifier` dit seulement s'il existe une nouvelle version (sans rien télécharger), et `leqg maj installer`
+l'installe si tu veux t'en servir une fois.
 
 **Revenir à la version d'avant à la main** (si quelque chose ne te plaît pas dans une nouvelle version) : arrête le
 serveur (bouton **Arrêter**), puis dans l'onglet **Fichiers** copie `plugins/LEQG/maj/precedente/LEQG.jar` à la place
-de `plugins/LEQG.jar` (le fichier `version.txt` à côté dit quelle version c'est), et **démarre**. Pour qu'elle ne se
-réinstalle pas trois heures plus tard, tape ensuite `leqg maj annuler` dès qu'elle est de nouveau prête, ou coupe la
-mise à jour automatique (ci-dessus). Si LEQG ne démarre plus du tout, c'est la même chose : la copie de
-`precedente/` est toujours là.
+de `plugins/LEQG.jar` (le fichier `version.txt` à côté dit quelle version c'est), et **démarre**. C'est tout : LEQG
+voit que tu es revenu en arrière et ne réinstallera plus tout seul la version que tu as retirée (la console l'écrit ;
+la version suivante, elle, s'installera normalement). Si LEQG ne démarre plus du tout, c'est la même chose : la copie
+de `precedente/` est toujours là.
 
 ### La façon simple, sans couper le jeu (quand le serveur a déjà la 2.4.1 ou plus)
 

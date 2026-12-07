@@ -87,7 +87,7 @@ class VerificationTest {
     private Verification.Resultat verifier(String url, String shaEnAttente, Set<String> echouees, Set<String> ecartees,
                                            boolean forcer, boolean intact) {
         return new Verification(url, "2.13.2", jarEnPlace, update, maj, shaEnAttente, echouees, ecartees, forcer,
-                f -> intact).executer();
+                f -> intact, true).executer();
     }
 
     private Verification.Resultat verifier() {
@@ -264,5 +264,58 @@ class VerificationTest {
         assertArrayEquals(j4, Files.readAllBytes(pose().toPath()));
         // la précédente reste celle qui tourne (2.13.2), pas la 2.13.3 jamais démarrée
         assertArrayEquals(ancien, Files.readAllBytes(maj.toPath().resolve("precedente/LEQG.jar")));
+    }
+
+    /** Sceptique : Paper met en place le premier LEQG qu'il trouve dans plugins/update/, quel que soit son nom. */
+    @Test
+    void unAutreLeqgSousUnAutreNomBloque() throws Exception {
+        publier("2.13.3", MajPurTest.jar("LEQG", "2.13.3", true), true);
+        Files.createDirectories(update.toPath());
+        byte[] autre = MajPurTest.jar("LEQG", "2.13.1", true);
+        Path f = update.toPath().resolve("LEQG (1).jar");
+        Files.write(f, autre);
+        Files.writeString(update.toPath().resolve("notes.txt"), "pas un jar");
+        Files.write(update.toPath().resolve("AutrePlugin.jar"), MajPurTest.jar("Autre", "1.0", true));
+        Verification.Resultat r = verifier();
+        assertEquals(Verification.Type.BLOQUEE, r.type(), r.message());
+        assertTrue(r.message().contains("LEQG (1).jar"), r.message());
+        rienPose();
+        // un autre plugin seul ne bloque rien
+        Files.delete(f);
+        assertEquals(Verification.Type.TELECHARGEE, verifier().type());
+    }
+
+    /** Sceptique : impossible d'écrire dans plugins/update/ (disque plein…) : rien de posé, aucun morceau laissé. */
+    @Test
+    void ecritureImpossibleNeLaisseRien() throws Exception {
+        publier("2.13.3", MajPurTest.jar("LEQG", "2.13.3", true), true);
+        // plugins/update/LEQG.jar est un dossier non vide : le déplacement final échoue
+        Files.createDirectories(update.toPath().resolve("LEQG.jar"));
+        Files.writeString(update.toPath().resolve("LEQG.jar").resolve("x"), "x");
+        Verification.Resultat r = verifier();
+        assertEquals(Verification.Type.ERREUR, r.type(), r.message());
+        assertFalse(new File(maj, "telechargement.tmp").exists(), "morceau de jar laissé");
+        assertTrue(pose().isDirectory());
+    }
+
+    /** Sceptique : mise à jour automatique coupée, « leqg maj verifier » regarde seulement (rien n'est téléchargé). */
+    @Test
+    void coupeeOnRegardeSansTelecharger() throws Exception {
+        publier("2.13.3", MajPurTest.jar("LEQG", "2.13.3", true), true);
+        String url = base() + "/maj/derniere.json";
+        Verification.Resultat r = new Verification(url, "2.13.2", jarEnPlace, update, maj, null, Set.of(), Set.of(), false,
+                f -> true, false).executer();
+        assertEquals(Verification.Type.DISPONIBLE, r.type(), r.message());
+        assertEquals("2.13.3", r.manifeste().version());
+        rienPose();
+        assertFalse(new File(maj, "precedente").exists());
+        // même version : à jour, comme d'habitude
+        publier("2.13.2", ancien, true);
+        assertEquals(Verification.Type.A_JOUR, new Verification(url, "2.13.2", jarEnPlace, update, maj, null, Set.of(),
+                Set.of(), false, f -> true, false).executer().type());
+        // leqg maj installer (forcer) télécharge quand même
+        publier("2.13.3", MajPurTest.jar("LEQG", "2.13.3", true), true);
+        assertEquals(Verification.Type.TELECHARGEE, new Verification(url, "2.13.2", jarEnPlace, update, maj, null,
+                Set.of(), Set.of(), true, f -> true, false).executer().type());
     }
 }

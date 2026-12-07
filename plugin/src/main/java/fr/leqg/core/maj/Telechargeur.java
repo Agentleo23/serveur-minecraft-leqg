@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Lit un fichier en HTTPS (le manifeste, puis le jar) : délais bornés, taille bornée, redirections suivies à la main
@@ -113,11 +114,25 @@ public final class Telechargeur {
      */
     public Reponse lire(URI origine, URI adresse, long max, Duration delai) {
         URI u = adresse;
-        try (HttpClient client = HttpClient.newBuilder()
+        HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(CONNEXION)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .proxy(ProxySelector.getDefault())
-                .build()) {
+                .build();
+        // délai total (en-têtes ET contenu) : le délai de la requête ne couvre que l'arrivée des en-têtes ; un site qui
+        // se tait en plein envoi bloquerait la lecture pour toujours (et plus aucune vérification n'aurait lieu)
+        AtomicBoolean expire = new AtomicBoolean();
+        Thread garde = Thread.ofVirtual().name("LEQG-maj-delai").unstarted(() -> {
+            try {
+                Thread.sleep(delai.plus(CONNEXION));
+                expire.set(true);
+                client.shutdownNow();
+            } catch (InterruptedException ignored) {
+                // lecture finie à temps
+            }
+        });
+        garde.start();
+        try {
             for (int saut = 0; saut <= REDIRECTIONS_MAX; saut++) {
                 if (!autorisee(origine, u)) {
                     return Reponse.echec(Echec.REFUSE, "adresse refusée (" + u.getScheme() + "://" + u.getHost() + ")");
@@ -159,14 +174,26 @@ public final class Telechargeur {
             }
             return Reponse.echec(Echec.REFUSE, "trop de redirections");
         } catch (InterruptedException e) {
+            if (expire.get()) {
+                return Reponse.echec(Echec.RESEAU, "délai dépassé");
+            }
             Thread.currentThread().interrupt();
             return Reponse.echec(Echec.RESEAU, "interrompu");
         } catch (java.net.http.HttpTimeoutException e) {
             return Reponse.echec(Echec.RESEAU, "délai dépassé");
         } catch (IOException e) {
+            if (expire.get()) {
+                return Reponse.echec(Echec.RESEAU, "délai dépassé");
+            }
             return Reponse.echec(Echec.RESEAU, "réseau injoignable (" + e.getClass().getSimpleName() + ")");
         } catch (RuntimeException e) {
+            if (expire.get()) {
+                return Reponse.echec(Echec.RESEAU, "délai dépassé");
+            }
             return Reponse.echec(Echec.REFUSE, "adresse invalide (" + e.getClass().getSimpleName() + ")");
+        } finally {
+            garde.interrupt();
+            client.shutdownNow(); // jamais close() : il attendrait une requête bloquée
         }
     }
 }

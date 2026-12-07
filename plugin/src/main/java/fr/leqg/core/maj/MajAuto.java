@@ -117,10 +117,25 @@ public final class MajAuto implements Listener {
      * @param modeSecurite  data.yml illisible : on ne revient pas en arrière (ce n'est pas la faute de la version)
      */
     public void demarrer(List<String> modulesActifs, boolean modeSecurite) {
+        EtatMaj.Attente avant = etat.attente;
         try {
             bilanAuDemarrage(modulesActifs, modeSecurite);
         } catch (Throwable t) {
             plugin.getLogger().log(Level.WARNING, "Mise à jour automatique : bilan du démarrage", t);
+        }
+        try {
+            // l'admin a remis une version plus ancienne à la main : celle qu'il a retirée ne revient pas toute seule
+            String v = version();
+            String retiree = revenueALaMain(etat.tourne, v, avant);
+            if (retiree != null && !etat.echouees.contains(retiree) && etat.ecartees.add(retiree)) {
+                plugin.getLogger().info("Mise à jour automatique : LEQG est revenu à la main de la " + retiree + " à la "
+                        + v + " ; la " + retiree + " ne sera plus installée toute seule (leqg maj installer pour la"
+                        + " reprendre ; les versions suivantes, oui).");
+            }
+            etat.tourne = v;
+            sauver();
+        } catch (Throwable t) {
+            plugin.getLogger().log(Level.WARNING, "Mise à jour automatique : version au démarrage", t);
         }
         long delai = Math.min(30, reglages.delaiSecondes());
         prochaineVerification = System.currentTimeMillis() + delai * 1000L;
@@ -173,7 +188,29 @@ public final class MajAuto implements Listener {
         // une autre version tourne : la mise à jour n'a pas pris (ou n'a pas encore eu de redémarrage)
         File up = fichierUpdate();
         if (up != null && up.isFile() && shaDe(up).equals(a.sha256())) {
-            return; // pas encore de redémarrage (rechargement du plugin) : elle attend toujours
+            if (!paperNeLaPasMiseEnPlace(true, jvmDemarreeLe(), a.date())) {
+                return; // pas encore de redémarrage (rechargement du plugin) : elle attend toujours
+            }
+            // le serveur a redémarré mais Paper n'a pas mis le fichier en place : sans ça, on redémarrerait en boucle
+            try {
+                Files.deleteIfExists(up.toPath());
+            } catch (IOException | RuntimeException ignored) {
+                // tant pis : sans attente, rien ne redémarre plus pour lui
+            }
+            if (a.retour()) {
+                plugin.getLogger().severe("⚠ Mise à jour automatique : le retour à la " + a.vers() + " n'a pas pris au"
+                        + " redémarrage (LEQG tourne toujours en " + v + ") : remets l'ancien LEQG.jar à la main (guide"
+                        + " Minestrator, partie 14, « Revenir en arrière »).");
+            } else {
+                etat.echouees.add(a.vers());
+                etat.retourArriere = a.vers() + " → " + v;
+                plugin.getLogger().warning("⚠ Mise à jour automatique : la " + a.vers() + " n'a pas été mise en place au"
+                        + " redémarrage (LEQG tourne toujours en " + v + ") ; elle ne sera plus installée toute seule"
+                        + " (leqg maj installer pour réessayer).");
+            }
+            etat.attente = null;
+            sauver();
+            return;
         }
         if (!a.retour() && JarEnMemoire.comparerVersions(v, a.vers()) < 0) {
             etat.echouees.add(a.vers());
@@ -183,6 +220,62 @@ public final class MajAuto implements Listener {
         }
         etat.attente = null;
         sauver();
+    }
+
+    /**
+     * Logique pure (testée) : LEQG tournait en {@code tourne} au démarrage d'avant et tourne maintenant en une version
+     * plus ancienne, sans retour en arrière automatique : l'admin a remis l'ancien jar à la main. @return la version
+     * qu'il a retirée (à ne plus installer toute seule), sinon null
+     */
+    static @Nullable String revenueALaMain(@Nullable String tourne, String v, @Nullable EtatMaj.Attente attente) {
+        if (tourne == null || JarEnMemoire.comparerVersions(v, tourne) >= 0) {
+            return null;
+        }
+        if (attente != null && attente.retour()) {
+            return null; // retour en arrière automatique : déjà noté « échouée »
+        }
+        return tourne;
+    }
+
+    /** L'hébergeur relance le serveur arrêté par LEQG (redemarrage.fin n'est pas « arret »). */
+    private static boolean hebergeurRelance(LeqgPlugin plugin) {
+        try {
+            return hebergeurRelance(plugin.getConfig().getConfigurationSection("redemarrage"));
+        } catch (Throwable ex) {
+            return true; // comme le fichier livré
+        }
+    }
+
+    /** Logique pure (testée) : avec « redemarrage.fin: arret », personne ne relancerait le serveur arrêté. */
+    static boolean hebergeurRelance(@Nullable org.bukkit.configuration.ConfigurationSection redemarrage) {
+        return RestartCountdown.endOf(redemarrage) != RestartCountdown.End.ARRET;
+    }
+
+    /**
+     * Logique pure (testée) : la version tout juste téléchargée a été refusée (leqg maj annuler) ou notée échouée
+     * pendant son téléchargement : on ne la garde pas (sauf leqg maj installer).
+     */
+    static boolean refuseePendantLeTelechargement(String version, boolean forcer, java.util.Set<String> ecartees,
+                                                  java.util.Set<String> echouees) {
+        return !forcer && (ecartees.contains(version) || echouees.contains(version));
+    }
+
+    /** Quand la machine Java (donc le serveur) a démarré, en ms. */
+    private static long jvmDemarreeLe() {
+        try {
+            return java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * Logique pure (testée) : notre fichier est encore dans plugins/update/ alors qu'une autre version tourne. Si le
+     * serveur a redémarré depuis qu'il y a été posé, Paper ne l'a pas mis en place (il ne le fera pas mieux la fois
+     * suivante) : on abandonne au lieu de redémarrer en boucle. Sinon c'est un simple rechargement du plugin.
+     */
+    static boolean paperNeLaPasMiseEnPlace(boolean notreFichierEncoreLa, long jvmDemarreeLe, long poseeLe) {
+        return notreFichierEncoreLa && jvmDemarreeLe > 0 && poseeLe > 0 && jvmDemarreeLe > poseeLe;
     }
 
     /**
@@ -244,6 +337,13 @@ public final class MajAuto implements Listener {
                 return;
             }
             etat.ecrire(dossier.resolve(ETAT));
+            if (!hebergeurRelance(plugin)) {
+                // redemarrage.fin: arret : l'hébergeur ne relancerait pas le serveur ; l'ancienne version sera en place
+                // au prochain démarrage fait par l'admin
+                plugin.getLogger().severe("⚠ redemarrage.fin: arret : le serveur ne s'arrête pas tout seul. Redémarre-le"
+                        + " quand tu veux : l'ancienne version de LEQG sera alors en place.");
+                return;
+            }
             Thread t = new Thread(() -> {
                 int vide = 0;
                 while (vide < 2) {
@@ -295,6 +395,7 @@ public final class MajAuto implements Listener {
         } else {
             videDepuis = -1;
         }
+        prochaineVerification = prochaineBornee(prochaineVerification, now, reglages.heures());
         if (reglages.auto() && !verificationEnCours && now >= prochaineVerification) {
             verifier(null, false, null);
         }
@@ -324,6 +425,14 @@ public final class MajAuto implements Listener {
             plugin.countdown().start(COMPTE_A_VIDE_SECONDES, raison(at), PAR,
                     RestartCountdown.Plan.simple(RestartCountdown.End.REDEMARRAGE));
         }
+    }
+
+    /**
+     * Logique pure (testée) : l'horloge de la machine a reculé (prochaine vérification plus loin que l'intervalle) :
+     * on vérifie maintenant au lieu d'attendre des jours.
+     */
+    static long prochaineBornee(long prochaine, long now, int heures) {
+        return prochaine - now > heures * 3_600_000L + 60_000L ? now : prochaine;
     }
 
     private static String raison(@Nullable EtatMaj.Attente a) {
@@ -402,7 +511,7 @@ public final class MajAuto implements Listener {
         Verification v = new Verification(reglages.url(), version(), jarEnPlace(), up, dossier.toFile(),
                 a == null || a.retour() ? null : a.sha256(), java.util.Set.copyOf(etat.echouees),
                 java.util.Set.copyOf(etat.ecartees), forcer,
-                f -> JarEnMemoire.surDisque(f).etat() == JarEnMemoire.Etat.PAREIL);
+                f -> JarEnMemoire.surDisque(f).etat() == JarEnMemoire.Etat.PAREIL, reglages.auto());
         // un retour en arrière en attente : on ne télécharge rien par-dessus
         if (a != null && a.retour()) {
             verificationEnCours = false;
@@ -418,7 +527,7 @@ public final class MajAuto implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 verificationEnCours = false;
                 try {
-                    appliquer(r, qui);
+                    appliquer(r, qui, forcer);
                     if (apres != null) {
                         apres.accept(r);
                     }
@@ -429,7 +538,7 @@ public final class MajAuto implements Listener {
         });
     }
 
-    private void appliquer(Verification.Resultat r, @Nullable CommandSender qui) {
+    private void appliquer(Verification.Resultat r, @Nullable CommandSender qui, boolean forcer) {
         long now = System.currentTimeMillis();
         etat.verifieLe = now;
         etat.verifieResultat = r.type().name();
@@ -449,6 +558,21 @@ public final class MajAuto implements Listener {
         Logger log = plugin.getLogger();
         switch (r.type()) {
             case TELECHARGEE -> {
+                if (refuseePendantLeTelechargement(m.version(), forcer, etat.ecartees, etat.echouees)) {
+                    // refusée (leqg maj annuler) pendant le téléchargement : on retire ce qui vient d'être posé
+                    File up = fichierUpdate();
+                    try {
+                        if (up != null && up.isFile() && shaDe(up).equals(r.sha256())) {
+                            Files.delete(up.toPath());
+                        }
+                    } catch (IOException | RuntimeException ignored) {
+                        // tant pis : sans attente, rien ne redémarre pour elle
+                    }
+                    log.info("Mise à jour automatique : la " + m.version() + " a été refusée pendant son téléchargement :"
+                            + " retirée de plugins/update/.");
+                    sauver();
+                    break;
+                }
                 etat.attente = new EtatMaj.Attente(version(), m.version(), r.sha256(), modulesActifs(), now, false);
                 etat.ecartees.remove(m.version());
                 etat.echouees.remove(m.version());
@@ -470,6 +594,14 @@ public final class MajAuto implements Listener {
                     log.info("Mise à jour automatique : la " + m.version() + " de LEQG est sortie mais demande une étape à"
                             + " la main (guide Minestrator, partie 14)" + (m.notes().isEmpty() ? "" : " : " + m.notes()) + ".");
                     annoncerAuxAdmins(ligneManuelle(m));
+                    etat.annoncee = m.version();
+                }
+                sauver();
+            }
+            case DISPONIBLE -> {
+                if (!m.version().equals(etat.annoncee)) {
+                    log.info("Mise à jour automatique coupée : la " + m.version() + " de LEQG est sortie (leqg maj installer"
+                            + " pour l'installer)" + (m.notes().isEmpty() ? "" : " : " + m.notes()) + ".");
                     etat.annoncee = m.version();
                 }
                 sauver();
@@ -506,6 +638,8 @@ public final class MajAuto implements Listener {
             case TELECHARGEE -> "la " + r.manifeste().version() + " est téléchargée et prête";
             case DEJA_PRETE -> "la " + r.manifeste().version() + " est déjà prête";
             case RESEAU -> "site injoignable (" + r.message() + "), nouvel essai plus tard";
+            case DISPONIBLE -> "la " + r.manifeste().version() + " est sortie ; la mise à jour automatique est coupée :"
+                    + " leqg maj installer pour l'installer";
             default -> r.message();
         };
     }
@@ -615,9 +749,12 @@ public final class MajAuto implements Listener {
             return new Diagnostics.Line(Diagnostics.Level.INFO, lignesAdmin().getFirst());
         }
         if (!reglages.auto()) {
+            String sortie = "DISPONIBLE".equals(etat.verifieResultat) && etat.vueVersion != null
+                    && JarEnMemoire.comparerVersions(etat.vueVersion, version()) > 0
+                    ? "la " + etat.vueVersion + " est sortie, leqg maj installer pour l'installer"
+                    : "leqg maj verifier pour regarder s'il y a une nouvelle version";
             return new Diagnostics.Line(Diagnostics.Level.INFO, "Mise à jour automatique coupée ("
-                    + (reglages.source().isEmpty() ? "config.yml, maj.auto: false" : reglages.source())
-                    + ") : leqg maj verifier pour regarder s'il y a une nouvelle version");
+                    + (reglages.source().isEmpty() ? "config.yml, maj.auto: false" : reglages.source()) + ") : " + sortie);
         }
         String quand = etat.verifieLe <= 0 ? "" : " (vérifié il y a " + duree(now - etat.verifieLe) + ")";
         if (etat.verifieLe <= 0) {
@@ -738,6 +875,7 @@ public final class MajAuto implements Listener {
             case "RESEAU" -> "site injoignable";
             case "ERREUR" -> "manifeste illisible ou adresse refusée";
             case "MANUELLE" -> "étape à la main";
+            case "DISPONIBLE" -> "nouvelle version, pas téléchargée (coupée)";
             case "IGNOREE" -> "version ignorée";
             case "DEJA_PRETE" -> "déjà prête";
             case "BLOQUEE" -> "un autre LEQG.jar attend déjà";
@@ -799,7 +937,9 @@ public final class MajAuto implements Listener {
         }
         EtatMaj.Attente a = etat.attente;
         if (a == null) {
-            plugin.msg().send(s, compte ? "<green>✔ Redémarrage automatique annulé." : "<gray>Aucune mise à jour en attente.");
+            plugin.msg().send(s, compte ? "<green>✔ Redémarrage automatique annulé." : verificationEnCours
+                    ? "<gold>Une vérification est en cours : refais <white>leqg maj annuler</white> dans un instant."
+                    : "<gray>Aucune mise à jour en attente.");
             return;
         }
         File up = fichierUpdate();

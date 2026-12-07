@@ -13,7 +13,12 @@
 //   G  la 2.13.4 démarre sans un module (-Dleqg.maj.test-panne=2.13.4:module) : retour tout seul à la 2.13.3,
 //      la 2.13.4 n'est plus jamais réinstallée toute seule
 //   H  la 2.13.5 plante au démarrage (-Dleqg.maj.test-panne=2.13.5:demarrage) : retour tout seul à la 2.13.3
-//   I  maj.auto: false dans config.yml : aucune requête, rien de posé, diag « coupée »
+//   I  maj.auto: false dans config.yml : aucune requête, rien de posé, diag « coupée » ; leqg maj verifier regarde
+//      seulement (rien n'est téléchargé), leqg maj installer installe
+//   J  (sceptique) Paper ne met pas en place le jar posé (nom du plugin changé) : au redémarrage, abandon propre, pas
+//      de boucle de redémarrages
+//   K  (sceptique) un autre LEQG sous un autre nom dans plugins/update/ : on n'y touche pas, rien de posé
+//   L  (sceptique) l'admin remet l'ancien jar à la main : la version retirée n'est plus réinstallée toute seule
 //
 // Usage (le banc démarre, relance et arrête lui-même le serveur ; rien ne doit tourner dans <dossier>) :
 //   [PACK=dist/leqg-server-pack.zip] LEQG_TEST_CACHE=<cache> PORT=29901 RCON=29902 LEQG_VOICE_PORT=29903 HTTP=29950 \
@@ -41,7 +46,7 @@ const JAR = path.join(DIR, 'plugins', 'LEQG.jar');
 const UPDATE = path.join(DIR, 'plugins', 'update', 'LEQG.jar');
 const MAJ = path.join(DIR, 'plugins', 'LEQG', 'maj');
 const URL_MANIFESTE = `http://127.0.0.1:${HTTPP}/dist/maj/derniere.json`;
-const SCENARIOS = QUOI === 'tout' ? 'ABCDEFGHI'.split('') : QUOI.split(',');
+const SCENARIOS = QUOI === 'tout' ? 'ABCDEFGHIJKL'.split('') : QUOI.split(',');
 const check = (cond, name, detail = '') => L.check(name, !!cond, detail);
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const versionDe = (f) => (execFileSync('unzip', ['-p', f, 'plugin.yml'], { encoding: 'utf8' }).match(/^version: '?([^'\n]+)'?/m) || [])[1];
@@ -371,10 +376,86 @@ const JOUEUR = 'MajJoueur';
     check(!posee() && version() === V0, 'I2 rien de posé, rien redémarré');
     const d = await diag();
     check(/Mise à jour automatique coupée \(config\.yml, maj\.auto: false\)/.test(d) && toutEnOrdre(d), 'I3 leqg diag : « coupée », sans alerte', ligneMaj(d));
-    check(await verifier() === 'TELECHARGEE', 'I4 leqg maj verifier marche quand même (et télécharge)');
-    await sleep(15000);
-    check(enMarche() && version() === V0, 'I5 coupée : pas de redémarrage tout seul');
+    check(await verifier() === 'DISPONIBLE' && !posee(), 'I4 leqg maj verifier regarde seulement : « DISPONIBLE », rien de téléchargé');
+    const d4 = await diag();
+    check(/coupée .*la 2\.13\.3 est sortie, leqg maj installer pour l'installer/.test(d4) && toutEnOrdre(d4), 'I4 leqg diag : « la 2.13.3 est sortie »', ligneMaj(d4));
+    const r4 = L.rcon('leqg maj installer 10m');
+    await waitFor(() => posee(), 20000, 300);
+    check(posee(), 'I5 leqg maj installer télécharge quand même', r4.slice(0, 160));
+    await sleep(2000);
+    L.rcon('leqg redemarrer annuler');
     L.rcon('leqg maj annuler');
+    await sleep(8000);
+    check(enMarche() && version() === V0 && !posee(), 'I6 coupée : pas de redémarrage tout seul, annulé proprement');
+  }
+
+  if (SCENARIOS.includes('J')) {
+    console.log('-- J : Paper ne met pas en place le jar posé → pas de boucle --');
+    remettre();
+    opts = `-Dleqg.maj.url=${URL_MANIFESTE} -Dleqg.maj.delai-secondes=5`;
+    // un LEQG 2.13.9 que Paper ne reconnaît pas (name: LEQGX), présenté comme posé par nous il y a une minute
+    const bizarre = DIR.replace(/\/$/, '') + '-LEQG-2.13.9-x.jar';
+    execFileSync('python3', [path.join(TOOLS, 'jar-autre-version.py'), JAR0, bizarre, '2.13.9']);
+    execFileSync('python3', ['-c', `import zipfile,sys
+src,dst=sys.argv[1],sys.argv[2]
+zi=zipfile.ZipFile(src); zo=zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED)
+for i in zi.infolist():
+    b=zi.read(i.filename)
+    if i.filename=='plugin.yml': b=b.replace(b'name: LEQG',b'name: LEQGX',1)
+    zo.writestr(i,b)
+zo.close()`, bizarre, bizarre + '.2']);
+    const jb = fs.readFileSync(bizarre + '.2');
+    fs.mkdirSync(path.dirname(UPDATE), { recursive: true });
+    fs.writeFileSync(UPDATE, jb);
+    fs.mkdirSync(MAJ, { recursive: true });
+    fs.writeFileSync(path.join(MAJ, 'etat.properties'), `attente.de=${V0}\nattente.vers=2.13.9\nattente.sha256=${sha256(jb)}\n`
+      + `attente.modules=survie\nattente.date=${Date.now() - 60000}\nattente.retour=false\ntourne.version=${V0}\n`);
+    site.manifeste = manifeste(V0);
+    check(demarrer(), 'J0 démarré (' + V0 + ') avec un jar 2.13.9 que Paper ne prend pas');
+    check(version() === V0, 'J1 Paper ne l\'a pas mis en place', version());
+    check(/la 2\.13\.9 n'a pas été mise en place au redémarrage \(LEQG tourne toujours en/.test(journal()), 'J2 console : « n\'a pas été mise en place au redémarrage »',
+      (journal().match(/.*2\.13\.9.*/) || [''])[0]);
+    check(!posee(), 'J3 notre fichier est retiré de plugins/update/');
+    check(/echouees=.*2\.13\.9/.test(etatMaj()), 'J3 la 2.13.9 est notée échouée');
+    await sleep(25000);
+    check(enMarche() && !/redémarrage dans 10 secondes/.test(journal()), 'J4 aucun redémarrage (pas de boucle) en 25 s, serveur vide');
+  }
+
+  if (SCENARIOS.includes('K')) {
+    console.log('-- K : un autre LEQG sous un autre nom dans plugins/update/ --');
+    remettre();
+    opts = `-Dleqg.maj.url=${URL_MANIFESTE} -Dleqg.maj.delai-secondes=5`;
+    site.manifeste = manifeste(V0);
+    check(demarrer(), 'K0 démarré');
+    await waitFor(() => /verifie\.resultat=/.test(etatMaj()), 30000, 500);
+    const autre = path.join(path.dirname(UPDATE), 'LEQG-copie.jar');
+    fs.mkdirSync(path.dirname(UPDATE), { recursive: true });
+    fs.writeFileSync(autre, JARS['2.13.3']);
+    site.manifeste = manifeste('2.13.4');
+    check(await verifier() === 'BLOQUEE', 'K1 → BLOQUEE');
+    check(/un autre LEQG est déjà posé dans plugins\/update\/ \(LEQG-copie\.jar\)/.test(journal()), 'K2 console : « un autre LEQG est déjà posé … (LEQG-copie.jar) »');
+    check(!posee() && fs.existsSync(autre), 'K3 rien de posé, le fichier de l\'admin n\'est pas touché');
+    fs.rmSync(autre);
+  }
+
+  if (SCENARIOS.includes('L')) {
+    console.log('-- L : retour en arrière à la main --');
+    remettre(DIR.replace(/\/$/, '') + '-LEQG-2.13.3.jar');
+    opts = `-Dleqg.maj.url=${URL_MANIFESTE} -Dleqg.maj.delai-secondes=5`;
+    site.manifeste = manifeste('2.13.3');
+    check(demarrer() && version() === '2.13.3', 'L0 la 2.13.3 tourne');
+    await waitFor(() => /tourne\.version=2\.13\.3/.test(etatMaj()), 30000, 500);
+    arreter();
+    fs.copyFileSync(JAR0, JAR); // l'admin remet l'ancien jar (plugins/LEQG/maj/precedente/LEQG.jar)
+    check(demarrer() && version() === V0, 'L1 la ' + V0 + ' remise à la main tourne');
+    check(/LEQG est revenu à la main de la 2\.13\.3 à la /.test(journal()), 'L2 console : « revenu à la main de la 2.13.3 »');
+    await waitFor(() => /verifie\.resultat=/.test(etatMaj().replace(/verifie\.resultat=A_JOUR/, '')), 30000, 500);
+    check(await verifier() === 'IGNOREE' && !posee(), 'L3 la 2.13.3 n\'est pas réinstallée toute seule');
+    site.manifeste = manifeste('2.13.4');
+    check(await verifier() === 'TELECHARGEE', 'L4 la version suivante (2.13.4), elle, est installée');
+    L.rcon('leqg maj annuler');
+    await sleep(1000);
+    check(enMarche() && version() === V0 && !posee(), 'L5 annulée, pas de redémarrage');
   }
 
   for (const b of Object.values(mineflayerBots)) await quitter(b);
