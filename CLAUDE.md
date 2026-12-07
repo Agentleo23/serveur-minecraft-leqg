@@ -218,6 +218,18 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **07/12/2026** — **2.13.2 (plugin, branche locale `leqg49/maj-auto`, /home/user/wt-majauto, rien de publié ni
+  poussé)** : demande du propriétaire (« rajoute le système de mise à jour… à 7 h quand tu reprendras, ça se mettra à
+  jour tout seul ») : **mise à jour automatique de LEQG** (`fr.leqg.core.maj`). Toutes les 3 h, lecture de
+  `dist/maj/derniere.json` (version, sha256, taille, url, notes, auto) ; jar vérifié (taille, SHA-256, plugin.yml)
+  puis posé dans `plugins/update/` ; redémarrage tout seul quand le serveur est vide (jamais pendant une maintenance,
+  un compte à rebours, un mini-jeu ou un Loup-Garou) ; ancienne version dans `plugins/LEQG/maj/precedente/`, retour
+  en arrière tout seul si la nouvelle plante ou perd un module ; versions échouées/refusées jamais reprises toutes
+  seules. `config.yml` section `maj:` (empreinte 2.13.1), `leqg maj [verifier|installer|annuler]`, ligne dans
+  `leqg diag`, ligne du pack sans fausse alerte. Publication : `plugin/maj-publication.properties` + `dist/maj/` écrit
+  par `build-pack.sh` (§ 5). Bancs : JUnit 1069, Python 137 · check-config 70, `maj-auto-banc.js tout` 92/92, B1-B12
+  137/137, mise à jour 2.13.1 → 2.13.2 41/41, vrai GitHub (404 → « aucune version publiée »). **Reste** : publier
+  (zip + `dist/maj/`) ; le propriétaire passe une dernière fois à la main à la 2.13.2 (guide § 14).
 - **06/12/2026** — **2.13.1 publiée** (pack `7e896227…`) : plainte des joueurs (« masse murs invisibles » au TNT Run) →
   le mur de barrières n'est plus collé au bord des étages (`Plateaux.ECART_MUR = 5`, enceinte + tour), décor reculé ;
   bancs T13/T14, `MursInvisiblesTest`, B1-B12, maj 2.13.0 → 2.13.1. Toujours **en pause jusqu'au mardi 08/12 à 7 h**,

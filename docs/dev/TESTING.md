@@ -3224,3 +3224,56 @@ depuis l'étage du haut : chute libre jusqu'à l'élimination (« Entraînement 
 | `tntrun-banc.js tout` (T1-T14), serveur neuf `--prod` | 494/495 : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 11/12, T8 14, T9 31, T10 20, T11 13, T12 51, T13 58, **T14 133** ; l'échec est T7 « jamais plusieurs gagnants ensemble » (deux immobiles tombés au même tick gagnent ensemble, comme le prévoit `IssueManche`), déjà instable en 2.13.0 |
 | B1-B12 (`minijeux-banc.js tout`) | 137/137 |
 | Mise à jour 2.13.0 → 2.13.1 sur place (`maj-a-chaud.js`, jar 2.13.0 SHA-256 `939ed028…`) | 40/40 : « Nouvelle version de LEQG posée (2.13.1) », `Tout est en ordre ✔` |
+
+## La mise à jour automatique (2.13.2)
+
+**Ce qui est testé.** Le plugin lit toutes les 3 h `dist/maj/derniere.json` (version, sha256, taille, url relative,
+publie, notes, auto), télécharge le jar (HTTPS, délais, taille bornée, redirections seulement vers le même site ou
+GitHub), le vérifie (taille, SHA-256, `plugin.yml` name LEQG + version exacte + classe principale), garde le jar en
+place dans `plugins/LEQG/maj/precedente/` et pose le nouveau d'un coup dans `plugins/update/LEQG.jar` ; redémarrage
+quand le serveur est vide (5 s de délai sur le banc, 60 s en vrai), jamais pendant une maintenance, un compte à
+rebours, une partie de mini-jeu ou de Loup-Garou ; retour en arrière tout seul si la nouvelle version plante au
+démarrage ou perd un module.
+
+**Bancs et options du serveur de test.** `start-test-server.sh` coupe la mise à jour automatique
+(`-Dleqg.maj.auto=false`) : aucun banc ne télécharge ni ne redémarre tout seul. `LEQG_MAJ_AUTO=1` garde le vrai
+comportement (config.yml, adresse GitHub), `LEQG_JAVA_OPTS` ajoute des options Java, `--garder-jar` garde
+`plugins/LEQG.jar` (relance après une mise à jour, comme Minestrator). Propriétés de banc : `-Dleqg.maj.url=…`
+(http:// seulement vers 127.0.0.1/localhost), `-Dleqg.maj.delai-secondes=5`, `-Dleqg.maj.test-panne=<version>:demarrage|module`
+(cette version plante à la fin du démarrage, ou démarre sans le module survie).
+
+**`maj-auto-banc.js`** : un petit serveur HTTP local joue GitHub (manifeste + jars 2.13.3, 2.13.4, 2.13.5 fabriqués
+par `jar-autre-version.py`), le banc relance le serveur quand LEQG l'arrête (comme Minestrator).
+
+```bash
+PACK=<leqg-server-pack.zip> LEQG_TEST_CACHE=<cache> PORT=29901 RCON=29902 LEQG_VOICE_PORT=29903 HTTP=29950 \
+  node tools/dev/bot/maj-auto-banc.js <dossier> plugin/target/LEQG-2.13.2.jar tout
+```
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| A | Rien de publié (404) : vérification toute seule 5 s après le démarrage, User-Agent `LEQG-maj/2.13.2`, diag « aucune version publiée pour l'instant », `Tout est en ordre ✔`, aucun avertissement. |
+| B | Même version publiée : « LEQG 2.13.2 est la dernière version », aucun jar demandé. |
+| C | Manifeste abîmé, page HTML, site éteint : ERREUR / RESEAU, diag « dernière vérification impossible » sans alerte, rien de posé, aucune exception. |
+| D | SHA-256 faux : « ⚠ … refusé : empreinte SHA-256 différente », rien de posé, pas de fichier temporaire. |
+| E | `auto: false` : l'admin en jeu est prévenu une fois (avec la phrase des notes), rappel à sa connexion, console sans répétition, diag en information, rien de posé ni redémarré. |
+| F | Bonne version, un admin et un joueur au salon des mini-jeux : posée octet pour octet, ancienne gardée dans `precedente/`, admin prévenu, pas de redémarrage tant qu'il y a du monde ; tout le monde part → compte de 10 s ; un joueur revient → annulé ; il repart → redémarrage, relance, 2.13.3 en marche, « ✔ Mise à jour automatique réussie », `Tout est en ordre ✔`, ligne du pack « LEQG mis à jour depuis : la 2.13.3 tourne (le pack donnait la 2.13.2) » sans alerte, joueur des mini-jeux revenu en survie avec ses affaires, pas de boucle. |
+| G | 2.13.4 sans le module survie : « démarre mal … l'ancienne version (2.13.3) est remise en place », redémarrage tout seul, 2.13.3 de nouveau, diag ⚠ « retour en arrière (2.13.4 → 2.13.3) », 2.13.4 plus jamais réinstallée, pas de boucle. |
+| H | 2.13.5 qui plante au démarrage : LEQG arrêté, le serveur redémarre tout seul une minute après (vide), 2.13.3 de nouveau, 2.13.5 ignorée ; `leqg maj installer` puis `leqg maj annuler`. |
+| I | `maj.auto: false` dans config.yml : aucune requête, diag « coupée (config.yml, maj.auto: false) » sans alerte ; `leqg maj verifier` télécharge quand même, pas de redémarrage tout seul. |
+
+Vérifié le 07/12/2026 (branche `leqg49/maj-auto`, Paper 26.3, pack construit dans le scratchpad, non commité) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`, dont `MajPurTest` et `VerificationTest` avec un serveur HTTP local) | 1069 tests, 0 échec |
+| Tests Python (dont `test_maj.py`) · `check-config.py` | 137 OK (4 sautés) · 70 OK |
+| `build-pack.sh` (vers le scratchpad) | pack + `maj/` (`LEQG-2.13.2-<sha12>.jar`, `derniere.json`), `--verifier` OK |
+| `maj-auto-banc.js tout` (A-I, avec `PACK`) | 92/92 |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.13.1 → 2.13.2 sur place selon le guide (`maj-a-chaud.js`, `YML=config.yml`, `LEQG_MAJ_AUTO=1`, jar 2.13.1 du pack de `b9d220d`) | 41/41 : config.yml remplacé tout seul, `Tout est en ordre ✔` |
+| Vrai GitHub (`LEQG_MAJ_AUTO=1`, adresse par défaut, `dist/maj/` pas encore publié) | 404 → ABSENT, diag « aucune version publiée pour l'instant », `Tout est en ordre ✔` |
+
+**Pas testé** : le vrai Minestrator (relance après un arrêt du plugin, vue sur ce banc comme une relance par le
+banc) ; un jar que Paper ne peut pas charger du tout (`plugin.yml` cassé : LEQG ne démarre pas, rien ne revient en
+arrière tout seul, retour à la main par `precedente/`) ; le choix `redemarrer: nuit` en vrai (logique testée en JUnit).
