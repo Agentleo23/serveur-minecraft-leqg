@@ -222,6 +222,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **07/12/2026** (soir) — **Contre-vérification sceptique de la 2.13.2** (même branche `leqg49/maj-auto`, rien de
+  publié ni poussé). Réparé : téléchargement bloqué pour toujours par un site muet ; **boucle de redémarrages** si Paper
+  ne met pas le jar en place ; autre LEQG sous un autre nom dans `plugins/update/` ; morceau de jar laissé (disque
+  plein) ; **retour en arrière à la main** suivi d'une réinstallation toute seule (LEQG retient la version du
+  démarrage d'avant) ; `maj.auto: false` + `leqg maj verifier` qui téléchargeait ; arrêt après plantage avec
+  `redemarrage.fin: arret` ; textes. Bancs : JUnit 1079, Python 137 · check-config 70, `maj-auto-banc.js tout`
+  110/110 (nouveaux J, K, L), B1-B12 137/137, maj 2.13.1 → 2.13.2 41/41, vrai GitHub (404 sans alerte).
+  **Verdict : prêt à publier** (étapes : § 5).
 - **07/12/2026** — **2.13.2 (plugin, branche locale `leqg49/maj-auto`, /home/user/wt-majauto, rien de publié ni
   poussé)** : demande du propriétaire (« rajoute le système de mise à jour… à 7 h quand tu reprendras, ça se mettra à
   jour tout seul ») : **mise à jour automatique de LEQG** (`fr.leqg.core.maj`). Toutes les 3 h, lecture de

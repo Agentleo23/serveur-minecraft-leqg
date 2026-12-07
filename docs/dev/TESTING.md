@@ -3260,7 +3260,10 @@ PACK=<leqg-server-pack.zip> LEQG_TEST_CACHE=<cache> PORT=29901 RCON=29902 LEQG_V
 | F | Bonne version, un admin et un joueur au salon des mini-jeux : posée octet pour octet, ancienne gardée dans `precedente/`, admin prévenu, pas de redémarrage tant qu'il y a du monde ; tout le monde part → compte de 10 s ; un joueur revient → annulé ; il repart → redémarrage, relance, 2.13.3 en marche, « ✔ Mise à jour automatique réussie », `Tout est en ordre ✔`, ligne du pack « LEQG mis à jour depuis : la 2.13.3 tourne (le pack donnait la 2.13.2) » sans alerte, joueur des mini-jeux revenu en survie avec ses affaires, pas de boucle. |
 | G | 2.13.4 sans le module survie : « démarre mal … l'ancienne version (2.13.3) est remise en place », redémarrage tout seul, 2.13.3 de nouveau, diag ⚠ « retour en arrière (2.13.4 → 2.13.3) », 2.13.4 plus jamais réinstallée, pas de boucle. |
 | H | 2.13.5 qui plante au démarrage : LEQG arrêté, le serveur redémarre tout seul une minute après (vide), 2.13.3 de nouveau, 2.13.5 ignorée ; `leqg maj installer` puis `leqg maj annuler`. |
-| I | `maj.auto: false` dans config.yml : aucune requête, diag « coupée (config.yml, maj.auto: false) » sans alerte ; `leqg maj verifier` télécharge quand même, pas de redémarrage tout seul. |
+| I | `maj.auto: false` dans config.yml : aucune requête, diag « coupée (config.yml, maj.auto: false) » sans alerte ; `leqg maj verifier` regarde seulement (« DISPONIBLE », rien de téléchargé, diag « la 2.13.3 est sortie ») ; `leqg maj installer` télécharge ; pas de redémarrage tout seul. |
+| J | (sceptique) Paper ne met pas en place le jar posé (plugin renommé `LEQGX`, attente notée avant le démarrage) : « n'a pas été mise en place au redémarrage », fichier retiré, version notée échouée, aucun redémarrage en 25 s. Avec le jar d'avant la contre-vérification : 3/7, le serveur repartait dans un redémarrage (boucle). |
+| K | (sceptique) un autre LEQG sous un autre nom dans `plugins/update/` : BLOQUEE, rien de posé, le fichier de l'admin intact. |
+| L | (sceptique) l'admin remet l'ancien jar à la main : « revenu à la main de la 2.13.3 », 2.13.3 ignorée, 2.13.4 installée. |
 
 Vérifié le 07/12/2026 (branche `leqg49/maj-auto`, Paper 26.3, pack construit dans le scratchpad, non commité) :
 
@@ -3273,6 +3276,41 @@ Vérifié le 07/12/2026 (branche `leqg49/maj-auto`, Paper 26.3, pack construit d
 | B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
 | Mise à jour 2.13.1 → 2.13.2 sur place selon le guide (`maj-a-chaud.js`, `YML=config.yml`, `LEQG_MAJ_AUTO=1`, jar 2.13.1 du pack de `b9d220d`) | 41/41 : config.yml remplacé tout seul, `Tout est en ordre ✔` |
 | Vrai GitHub (`LEQG_MAJ_AUTO=1`, adresse par défaut, `dist/maj/` pas encore publié) | 404 → ABSENT, diag « aucune version publiée pour l'instant », `Tout est en ordre ✔` |
+
+#### Contre-vérification sceptique de la mise à jour automatique (07/12/2026, soir)
+
+Relecture de tout le diff depuis `b9d220d` et attaques. Réparé (chaque fois avec un test) :
+
+- **Téléchargement bloqué pour toujours** : le délai de `HttpRequest` ne couvre que l'arrivée des en-têtes ; un site
+  qui se tait en plein envoi bloquait la lecture, et plus aucune vérification n'avait lieu jusqu'au redémarrage (et
+  `HttpClient.close()` aurait attendu). Délai total surveillé, `shutdownNow()` (`SceptiqueMajTest`, site muet).
+- **Boucle de redémarrages** : si Paper ne met pas en place le jar posé (le fichier reste dans `plugins/update/`), le
+  plugin croyait à un simple rechargement et redémarrait le serveur vide toutes les ~70 s. Maintenant : machine Java
+  démarrée après la pose → abandon, fichier retiré, version notée échouée (JUnit + banc J).
+- **Autre LEQG dans `plugins/update/` sous un autre nom** : Paper prend le premier LEQG trouvé, quel que soit son nom
+  → BLOQUEE (JUnit + banc K).
+- **Disque plein** : un morceau de jar restait dans `plugins/LEQG/maj/` ; retiré, message clair (JUnit).
+- **Retour en arrière à la main** : la version retirée se réinstallait toute seule 30 s après le démarrage (le guide
+  demandait un `leqg maj annuler` au bon moment). LEQG retient la version du démarrage d'avant (`tourne.version`) :
+  une version plus ancienne = retour à la main, la version retirée n'est plus installée toute seule (JUnit + banc L).
+- **Coupée** (`maj.auto: false`) : `leqg maj verifier` téléchargeait, et le prochain redémarrage installait une
+  version que l'admin voulait peut-être éviter. Il regarde seulement (`DISPONIBLE`) ; `leqg maj installer` installe.
+- **Retour après un plantage avec `redemarrage.fin: arret`** : le serveur s'arrêtait et ne repartait pas ; il reste
+  allumé, l'ancienne version sera en place au prochain démarrage (JUnit).
+- Horloge qui recule (vérification repoussée de jours) ; refus (`leqg maj annuler`) pendant un téléchargement ;
+  textes (« elle s'installera toute seule », « l'ancienne version sera remise… », pas de « .. » après les notes).
+
+Vérifié ensuite (jar final SHA-256 `f8ce3cfe…`, pack construit dans le scratchpad, non commité) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`, dont `SceptiqueMajTest`) | 1079 tests, 0 échec |
+| Tests Python · `check-config.py` | 137 OK (4 sautés) · 70 OK |
+| `build-pack.sh --output` (scratchpad) + `build-maj.py --verifier` | manifeste et jar de `maj/` = `plugins/LEQG.jar` du pack |
+| `maj-auto-banc.js tout` (A-L, avec `PACK`) | 110/110 (J avec le jar d'avant : 3/7, boucle) |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| Mise à jour 2.13.1 → 2.13.2 sur place selon le guide (`maj-a-chaud.js`, `YML=config.yml`, `LEQG_MAJ_AUTO=1`, jar 2.13.1 du pack de `b9d220d`, SHA-256 `89b1c8a8…`) | 41/41 |
+| Vrai GitHub (adresse par défaut, `dist/maj/` pas encore publié) | ABSENT, « aucune version publiée pour l'instant », `Tout est en ordre ✔` |
 
 **Pas testé** : le vrai Minestrator (relance après un arrêt du plugin, vue sur ce banc comme une relance par le
 banc) ; un jar que Paper ne peut pas charger du tout (`plugin.yml` cassé : LEQG ne démarre pas, rien ne revient en
