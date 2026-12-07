@@ -20,7 +20,7 @@ import java.util.Set;
  *
  * <p>moderation.yml (2.4.1) n'a encore jamais changé depuis sa première version publiée : il n'a pas d'entrée ici (le
  * fichier de suivi suffit). discord.yml de la 2.5.0 (pack f905751) a changé en 2.5.1 (liaison, stats). config.yml change en 2.5.3 (nouveau pack de
- * ressources : radio rouge de la meute).</p>
+ * ressources : radio rouge de la meute) et en 2.13.2 (mise à jour automatique, section « maj »).</p>
  */
 final class PublishedConfigs {
 
@@ -49,7 +49,10 @@ final class PublishedConfigs {
                     "6f4278d8d0c9f2096f82fc3d9f2c7ec419a07b9438c16f2b2a3d74d39b083554", // 309d2e9 (2.1.0) ... ac45ea8 (2.4.0)
                     // 2.4.1 à 2.5.2 : pack de ressources 746bfa95780a (la 2.5.3 annonce le pack 7322700884e6, qui ajoute
                     // la radio rouge de la meute du Loup-Garou)
-                    "42638c1a7171e67e480c0f04fa94368e285171ed20278ba5d90d6d565e6624d1" // 12570bf (2.4.1) ... 15bf89a (2.5.2)
+                    "42638c1a7171e67e480c0f04fa94368e285171ed20278ba5d90d6d565e6624d1", // 12570bf (2.4.1) ... 15bf89a (2.5.2)
+                    // 2.5.3 à 2.13.1 : pack de ressources 7322700884e6 (la 2.13.2 ajoute la section « maj » : mise à jour
+                    // automatique de LEQG)
+                    "772b8ead2e46de452bd3e5caa757ef9a766379e784c19c236b3e3f6a8b59bc4b" // cd2dd72 (2.5.3) ... b9d220d (2.13.1)
             )),
             // 2.0.0 : accueil « recette à l'établi » (la 2.0.1 donne la nouvelle recette du talkie-walkie)
             Map.entry("survie.yml", Set.of(

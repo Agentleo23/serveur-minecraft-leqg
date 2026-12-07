@@ -1105,6 +1105,11 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         return List.copyOf(parties);
     }
 
+    /** Parties pas encore finies et nettoyées (la mise à jour automatique n'interrompt jamais une partie). */
+    public int partiesEnCours() {
+        return (int) parties.stream().filter(p -> !p.nettoyee()).count();
+    }
+
     @Nullable FileAttente file(String id) {
         return files.get(id);
     }

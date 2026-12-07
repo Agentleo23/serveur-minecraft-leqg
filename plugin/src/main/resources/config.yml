@@ -68,6 +68,27 @@ redemarrage:
     depart-arret: "<gold>Le serveur s'arrête pour un moment.</gold><newline><gray>Tu pourras revenir dès que l'admin l'aura relancé. À bientôt !"
     depart-redemarrage: "<gold>Le serveur redémarre, reviens dans une minute !"
 
+# ── Mise à jour automatique de LEQG (depuis la 2.13.2) ──
+# Au démarrage du serveur, puis toutes les quelques heures, LEQG regarde sur le dépôt public s'il existe une
+# nouvelle version. Si oui, il la télécharge, vérifie qu'elle est intacte (empreinte SHA-256) et la pose dans
+# plugins/update/ ; le serveur redémarre alors tout seul dès que plus personne ne joue (Minestrator le relance),
+# jamais pendant une partie ni une maintenance. L'ancienne version est gardée dans plugins/LEQG/maj/precedente/ :
+# si la nouvelle démarre mal, LEQG y revient tout seul. Les admins sont prévenus en jeu. État : leqg maj.
+maj:
+  # true = en marche ; false = coupée (rien n'est téléchargé ; « leqg maj installer » marche toujours)
+  auto: true
+  # Adresse du petit fichier qui annonce la dernière version (ne change rien ici, sauf si on te le demande)
+  url: "https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/claude/peaceful-wright-kgx9pd/dist/maj/derniere.json"
+  # Une vérification toutes les combien d'heures (de 1 à 168)
+  verifier-toutes-les-heures: 3
+  # Quand redémarrer pour mettre la nouvelle version en place :
+  #   ""      : dès que plus personne ne joue (attendre une minute que le serveur reste vide)
+  #   nuit    : seulement à l'heure de nuit ci-dessous, si plus personne ne joue
+  #   jamais  : jamais tout seul (les admins sont prévenus ; « leqg maj installer » quand tu veux)
+  redemarrer: ""
+  # Heure (de 0 à 23, heure de Paris) du choix « nuit »
+  heure-nuit: 5
+
 # Lien vers le guide joueur (installation du mod vocal, etc.)
 lien-guide: "https://github.com/Agentleo23/serveur-minecraft-leqg/blob/HEAD/docs/GUIDE-JOUEUR.md"
 # Lien d'invitation Discord LEQG affiché en jeu (laisser vide pour ne rien afficher)

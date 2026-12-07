@@ -9,15 +9,20 @@
 #   --no-via          do not install ViaVersion/ViaBackwards (no mineflayer bots then)
 #   --sans-voicechat  start WITHOUT Simple Voice Chat (removes its jar from <dir>/plugins)
 #   --sans-gravesx    start WITHOUT GravesX (removes its jar from <dir>/plugins)
+#   --garder-jar      keep <dir>/plugins/LEQG.jar if it exists (relaunch after an automatic update, like Minestrator)
 #   --prod            production view/simulation distances (8/6, like server/leqg.env) instead of 6/4, AND the
 #                     production plugin configs of the server pack (server/pack/plugins: GravesX, voicechat),
 #                     copied when missing (so also right after --fresh, which wipes <dir>)
 # Environment: LEQG_TEST_XMX (default 2G) = Java heap, e.g. LEQG_TEST_XMX=4G like production (MEMORY=4G).
+#   LEQG's automatic update (2.13.2+) is switched OFF on test servers (-Dleqg.maj.auto=false), so that a bench never
+#   downloads a version from GitHub nor restarts on its own; LEQG_MAJ_AUTO=1 keeps the real behaviour (config.yml,
+#   real address). LEQG_JAVA_OPTS = extra JVM options (e.g. -Dleqg.maj.url=http://127.0.0.1:29950/derniere.json
+#   -Dleqg.maj.delai-secondes=5, see docs/dev/TESTING.md, maj-auto-banc.js).
 set -euo pipefail
 TOOLS=$(cd "$(dirname "$0")" && pwd); CACHE="${LEQG_TEST_CACHE:?définir LEQG_TEST_CACHE (dossier avec paper.jar, libraries/, mojang-cache/, plugins/, testplugins/)}"
 DIR=$1; PORT=$2; RCON=$3; JAR=$4; shift 4
-FRESH=0; VIA=1; NOVC=0; NOGRAVES=0; PROD=0
-for a in "$@"; do case $a in --fresh) FRESH=1;; --no-via) VIA=0;; --sans-voicechat) NOVC=1;; --sans-gravesx) NOGRAVES=1;; --prod) PROD=1;; esac; done
+FRESH=0; VIA=1; NOVC=0; NOGRAVES=0; PROD=0; KEEPJAR=0
+for a in "$@"; do case $a in --fresh) FRESH=1;; --no-via) VIA=0;; --sans-voicechat) NOVC=1;; --sans-gravesx) NOGRAVES=1;; --prod) PROD=1;; --garder-jar) KEEPJAR=1;; esac; done
 if [ "$FRESH" = 1 ]; then rm -rf "$DIR"; fi
 mkdir -p "$DIR/plugins/voicechat"
 if [ "$PROD" = 1 ]; then
@@ -31,7 +36,7 @@ cp "$CACHE"/plugins/*.jar "$DIR/plugins/"
 if [ "$NOVC" = 1 ]; then rm -f "$DIR"/plugins/voicechat-*.jar; fi
 if [ "$NOGRAVES" = 1 ]; then rm -f "$DIR"/plugins/GravesX-*.jar; fi
 if [ "$VIA" = 1 ]; then cp "$CACHE"/testplugins/*.jar "$DIR/plugins/"; else rm -f "$DIR"/plugins/ViaVersion*.jar "$DIR"/plugins/ViaBackwards*.jar; fi
-rm -f "$DIR"/plugins/LEQG*.jar; cp "$JAR" "$DIR/plugins/LEQG.jar"
+if [ "$KEEPJAR" = 1 ] && [ -f "$DIR/plugins/LEQG.jar" ]; then :; else rm -f "$DIR"/plugins/LEQG*.jar; cp "$JAR" "$DIR/plugins/LEQG.jar"; fi
 echo "eula=true" > "$DIR/eula.txt"
 if [ "$PROD" = 1 ]; then VIEW=8; SIM=6; else VIEW=6; SIM=4; fi
 if [ ! -f "$DIR/server.properties" ]; then
@@ -63,7 +68,9 @@ XMX="${LEQG_TEST_XMX:-2G}"
 # background child, so the "Done (" check could otherwise still read the previous run's log (READY too early).
 if [ -f server.log ]; then mv -f server.log server.log.prev; fi
 : > server.log
-nohup timeout 3600 /opt/jdk25/bin/java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -Xms512M "-Xmx$XMX" -jar paper.jar --nogui > server.log 2>&1 < /dev/null &
+MAJOPT="-Dleqg.maj.auto=false"; if [ "${LEQG_MAJ_AUTO:-0}" = 1 ]; then MAJOPT=""; fi
+# shellcheck disable=SC2086
+nohup timeout 3600 /opt/jdk25/bin/java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -Xms512M "-Xmx$XMX" $MAJOPT ${LEQG_JAVA_OPTS:-} -jar paper.jar --nogui > server.log 2>&1 < /dev/null &
 echo $! > server.pid
 # READY = "Done (" in this run's log, then RCON answers (port and password of server.properties; rcon.py exit
 # code 1 = not reachable yet, 2 = password refused, which still means RCON is up).

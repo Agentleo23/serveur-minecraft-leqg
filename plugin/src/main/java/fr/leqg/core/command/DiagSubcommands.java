@@ -311,6 +311,19 @@ public final class DiagSubcommands {
         for (String nouveauJar : plugin.lignesNouveauJar()) {
             d.info(nouveauJar);
         }
+        if (plugin.majAuto() != null) {
+            try {
+                Diagnostics.Line l = plugin.majAuto().ligneDiag();
+                switch (l.level()) {
+                    case OK -> d.ok(l.text());
+                    case INFO -> d.info(l.text());
+                    case WARN -> d.warn(l.text());
+                    case ERROR -> d.error(l.text());
+                }
+            } catch (Throwable t) {
+                d.error("Mise à jour automatique : le diagnostic a planté : " + t.getClass().getSimpleName());
+            }
+        }
         if (plugin.discord() != null) {
             try {
                 Diagnostics.Line l = plugin.discord().resume();

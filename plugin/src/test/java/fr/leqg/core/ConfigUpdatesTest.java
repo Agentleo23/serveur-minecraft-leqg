@@ -496,6 +496,19 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2131_configJamaisModifieEstRemplace() throws Exception {
+        // la 2.13.2 : la mise à jour automatique (section « maj ») ; config.yml n'avait pas changé depuis la 2.5.3
+        assertUpdatedFrom("2.13.1", List.of("config.yml"));
+        String old = new String(published("2.13.1", "config.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("config.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("\nmaj:\n"));
+        assertTrue(now.contains("\nmaj:\n  # true") && now.contains("  auto: true\n")
+                && now.contains("verifier-toutes-les-heures: 3") && now.contains("redemarrer: \"\"")
+                && now.contains("heure-nuit: 5") && now.contains(fr.leqg.core.maj.ReglagesMaj.URL_DEFAUT));
+        assertTrue(old.contains("leqg-ressources-7322700884e6.zip"), "la 2.13.1 annonçait déjà le pack 7322700884e6");
+    }
+
+    @Test
     void miseAJourDepuisLa2120_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.13.0 : la Capture du drapeau (jeux.drapeau)
         assertUpdatedFrom("2.12.0", List.of("minijeux.yml"));

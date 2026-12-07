@@ -28,7 +28,50 @@ public final class PackInfo {
     public static String describe(JavaPlugin plugin) {
         File plugins = plugin.getDataFolder().getAbsoluteFile().getParentFile();
         File server = plugins != null && plugins.getParentFile() != null ? plugins.getParentFile() : new File(".");
-        return describe(server, new File("").getAbsoluteFile());
+        return avecVersion(describe(server, new File("").getAbsoluteFile()), versionDuPack(server, new File("").getAbsoluteFile()),
+                plugin.getPluginMeta().getVersion());
+    }
+
+    /** Début de la ligne du plugin dans leqg-pack.txt : « Plugin LEQG : version 2.13.1 (plugins/LEQG.jar) ». */
+    static final String PLUGIN_PREFIX = "Plugin LEQG : version ";
+
+    /** Version du plugin livrée par le pack installé (null si inconnue). */
+    static @Nullable String versionDuPack(File... serverDirs) {
+        for (File dir : serverDirs) {
+            File f = new File(dir, FILE);
+            if (f.isFile()) {
+                try {
+                    return versionDuPack(Files.readAllLines(f.toPath(), StandardCharsets.UTF_8));
+                } catch (IOException | RuntimeException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    static @Nullable String versionDuPack(List<String> lines) {
+        for (String raw : lines) {
+            String line = raw.startsWith("\uFEFF") ? raw.substring(1) : raw;
+            if (line.startsWith(PLUGIN_PREFIX)) {
+                String reste = line.substring(PLUGIN_PREFIX.length()).strip();
+                int sp = reste.indexOf(' ');
+                return sp < 0 ? reste : reste.substring(0, sp);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Logique pure (testée) : la ligne du pack, complétée quand LEQG a été mis à jour depuis le pack (mise à jour
+     * automatique, ou jar posé à la main) : « construit le … ; LEQG mis à jour depuis : 2.13.3 tourne (le pack donnait
+     * la 2.13.2) ». Rien d'alarmant : c'est normal depuis la mise à jour automatique.
+     */
+    static String avecVersion(String ligne, @Nullable String versionPack, String versionEnPlace) {
+        if (versionPack == null || versionPack.equals(versionEnPlace)) {
+            return ligne;
+        }
+        return ligne + " ; LEQG mis à jour depuis : la " + versionEnPlace + " tourne (le pack donnait la " + versionPack + ")";
     }
 
     /**

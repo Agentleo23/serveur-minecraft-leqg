@@ -447,6 +447,24 @@ def main() -> int:
         except ImportError:
             r.ok(f"plugin : PyYAML absent, syntaxe de {name} non vérifiée")
 
+    # ── mise à jour automatique (2.13.2) : dist/maj/ correspond au jar du pack, et config.yml lit la bonne adresse ──
+    cfg_livre = ROOT / "plugin" / "src" / "main" / "resources" / "config.yml"
+    if cfg_livre.exists():
+        r.check('/dist/maj/derniere.json"' in cfg_livre.read_text(encoding="utf-8"),
+                "plugin : config.yml lit le manifeste de la mise à jour automatique (dist/maj/derniere.json)",
+                "plugin : config.yml doit donner maj.url vers dist/maj/derniere.json")
+    maj_dir = ROOT / "dist" / "maj"
+    if (maj_dir / "derniere.json").exists():
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("build_maj", ROOT / "scripts" / "build-maj.py")
+        bm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bm)
+        try:
+            m = bm.verifier_dossier(maj_dir, ROOT / "dist" / "leqg-server-pack.zip")
+            r.ok(f"dist/maj : LEQG {m['version']}, même jar que le pack serveur")
+        except bm.Erreur as e:
+            r.error(f"dist/maj : {e}")
+
     # ── documentation ──
     if doc_path.exists():
         doc = doc_path.read_text(encoding="utf-8")

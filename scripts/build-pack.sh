@@ -9,9 +9,14 @@
 #    leqg-pack.txt           description du pack (version, date et commit de construction,
 #                            empreintes SHA-256) ; leqg diag et leqg info en affichent la date
 #
-#  Usage :  scripts/build-pack.sh                 build Maven (avec tests) + zip
+#  Usage :  scripts/build-pack.sh                 build Maven (avec tests) + zip + dist/maj/
 #           scripts/build-pack.sh --skip-build    zip seulement (jar déjà construit)
-#           scripts/build-pack.sh --output F.zip  autre fichier de sortie
+#           scripts/build-pack.sh --output F.zip  autre fichier de sortie (le dossier maj/ est écrit à côté)
+#           scripts/build-pack.sh --sans-maj      sans le dossier maj/
+#
+#  Mise à jour automatique (2.13.2) : à côté du zip, maj/ reçoit le même LEQG.jar sous un nom tiré de son contenu
+#  (LEQG-<version>-<sha256 court>.jar, les anciens sont retirés) et son manifeste derniere.json, lus par chaque
+#  serveur LEQG. Notes et « auto » : plugin/maj-publication.properties (scripts/build-maj.py).
 #
 #  Le zip est reproductible (ordre des fichiers, dates et droits fixes) : mêmes sources →
 #  même contenu, à la ligne « Pack construit le … » de leqg-pack.txt près (date, commit).
@@ -22,13 +27,15 @@ set -euo pipefail
 . "$(dirname "$0")/lib/common.sh"
 
 SKIP_BUILD=0
+SANS_MAJ=0
 OUTPUT="$LEQG_ROOT/dist/leqg-server-pack.zip"
 while [ $# -gt 0 ]; do
   case "$1" in
     --skip-build) SKIP_BUILD=1 ;;
+    --sans-maj) SANS_MAJ=1 ;;
     --output) OUTPUT="$2"; shift ;;
     --output=*) OUTPUT="${1#--output=}" ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "Option inconnue : $1 (voir --help)" >&2; exit 2 ;;
   esac
   shift
@@ -204,3 +211,11 @@ python3 -I "$LEQG_ROOT/scripts/compare-packs.py" --check "$TMP_OUTPUT" || refuse
 mv -f "$TMP_OUTPUT" "$OUTPUT"
 SHA1="$(sha1sum "$OUTPUT" | cut -d' ' -f1)"
 echo "✔ Pack serveur : ${OUTPUT#"$LEQG_ROOT"/} ($(du -h "$OUTPUT" | cut -f1), SHA-1 $SHA1)"
+
+# 7. Mise à jour automatique : le même jar et son manifeste dans maj/, à côté du zip, puis vérification croisée
+#    (le plugins/LEQG.jar du pack est exactement le jar annoncé).
+if [ "$SANS_MAJ" = 0 ]; then
+  MAJ_DIR="$(dirname "$OUTPUT")/maj"
+  python3 -I "$LEQG_ROOT/scripts/build-maj.py" "$JAR" "$MAJ_DIR" "$LEQG_ROOT/plugin/maj-publication.properties" "$VERSION"
+  python3 -I "$LEQG_ROOT/scripts/build-maj.py" --verifier "$MAJ_DIR" "$OUTPUT" >/dev/null
+fi

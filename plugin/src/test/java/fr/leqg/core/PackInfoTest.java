@@ -70,4 +70,17 @@ class PackInfoTest {
             assertTrue(w.contains("scripts/compare-packs.py"), wf + " doit comparer les packs avec scripts/compare-packs.py");
         }
     }
+
+    @Test
+    void versionDuPackEtLigneApresUneMiseAJourAutomatique() {
+        assertEquals("1.0.0", PackInfo.versionDuPack(PACK));
+        assertEquals(null, PackInfo.versionDuPack(List.of("rien")));
+        String l = PackInfo.describe(PACK);
+        // même version : la ligne ne change pas
+        assertEquals(l, PackInfo.avecVersion(l, "1.0.0", "1.0.0"));
+        assertEquals(l, PackInfo.avecVersion(l, null, "2.13.3"));
+        // LEQG mis à jour tout seul depuis le pack : dit simplement, sans avertissement
+        assertEquals(l + " ; LEQG mis à jour depuis : la 2.13.3 tourne (le pack donnait la 1.0.0)",
+                PackInfo.avecVersion(l, "1.0.0", "2.13.3"));
+    }
 }

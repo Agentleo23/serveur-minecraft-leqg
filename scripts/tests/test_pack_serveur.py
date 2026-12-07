@@ -38,6 +38,18 @@ def load(name: str, file: str):
 
 compare = load("compare_packs", "compare-packs.py")
 
+
+def faux_leqg(version: str, nom: str = "LEQG", main: bool = True) -> bytes:
+    """Un petit jar qui ressemble à LEQG (plugin.yml, classe principale), reproductible."""
+    import io
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr(zipfile.ZipInfo("plugin.yml", (2026, 1, 1, 0, 0, 0)),
+                   f"name: {nom}\nversion: '{version}'\nmain: fr.leqg.LeqgPlugin\n")
+        if main:
+            z.writestr(zipfile.ZipInfo("fr/leqg/LeqgPlugin.class", (2026, 1, 1, 0, 0, 0)), b"\xca\xfe\xba\xbe")
+    return buf.getvalue()
+
 BUILD_A = "Pack construit le 28/11/2026 à 14:05 (heure de Zurich) depuis le commit 8e1ba8d"
 BUILD_B = "Pack construit le 01/12/2026 à 09:30 (heure de Zurich) depuis le commit 1234abc"
 FILES = {
@@ -220,7 +232,7 @@ class LigneDeConstruction(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name) / "depot"
         (self.root / "scripts" / "lib").mkdir(parents=True)
-        for script in ("build-pack.sh", "compare-packs.py", "lib/common.sh"):
+        for script in ("build-pack.sh", "compare-packs.py", "build-maj.py", "lib/common.sh"):
             shutil.copy2(SCRIPTS / script, self.root / "scripts" / script)
         pack = self.root / "server" / "pack"
         (pack / "plugins" / "voicechat").mkdir(parents=True)
@@ -233,7 +245,9 @@ class LigneDeConstruction(unittest.TestCase):
         (self.root / "plugin" / "target").mkdir(parents=True)
         (self.root / "plugin" / "pom.xml").write_text(
             '<project xmlns="http://maven.apache.org/POM/4.0.0"><version>1.0.0</version></project>\n')
-        self.jar = b"PK faux jar"
+        self.jar = faux_leqg("1.0.0")
+        (self.root / "plugin" / "maj-publication.properties").write_text(
+            "version=1.0.0\nnotes=Essai.\nauto=true\n", encoding="utf-8")
         (self.root / "plugin" / "target" / "LEQG-1.0.0.jar").write_bytes(self.jar)
         (self.root / ".gitignore").write_text("plugin/target/\n")
         (self.root / "dist").mkdir()

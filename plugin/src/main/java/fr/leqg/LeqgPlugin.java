@@ -82,6 +82,7 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private MiniJeuxModule miniJeuxModule;
     private LoupGarouModule loupGarouModule;
     private DiscordModule discordModule;
+    private fr.leqg.core.maj.MajAuto majAuto;
     private volatile fr.leqg.social.CalqueJeu calqueJeu = fr.leqg.social.CalqueJeu.AUCUN;
     /** Les salons des mini-jeux (Loup-Garou en rond) pour le chat et le vocal. */
     private final fr.leqg.social.SallesJeu sallesJeu = new fr.leqg.social.SallesJeu();
@@ -98,6 +99,16 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
+        try {
+            demarrer();
+        } catch (Throwable t) {
+            // une version tout juste installée par la mise à jour automatique qui plante ici : retour à la précédente
+            fr.leqg.core.maj.MajAuto.secours(this, t);
+            throw t;
+        }
+    }
+
+    private void demarrer() {
         instance = this;
         // d'abord : tout le jar en mémoire, pour qu'on puisse le remplacer serveur allumé (mise à jour à chaud)
         try {
@@ -192,6 +203,17 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
             }
         }
 
+        // mise à jour automatique : la précédente a-t-elle pris ? puis vérifications (même en mode sécurité)
+        try {
+            this.majAuto = new fr.leqg.core.maj.MajAuto(this);
+            adminCommand.register(majAuto.commande());
+            getServer().getPluginManager().registerEvents(majAuto, this);
+        } catch (Throwable t) {
+            getLogger().log(Level.SEVERE, "La mise à jour automatique n'a pas pu démarrer (le reste marche)", t);
+            majAuto = null;
+        }
+        testPanne("module");
+
         registerCommand("leqg", "Administration du serveur LEQG", List.of("lq"), adminCommand);
         registerCommand("admin", "Menu administrateur LEQG", List.of(), AdminTools.adminCommand(this, adminMenus));
 
@@ -199,10 +221,42 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
         // en mode sécurité, mutes et réglages des joueurs sont des valeurs par défaut : ne pas les donner pour vrais
         getLogger().info(state.isLoadFailed() ? safeModeReadyLine() : readyLine(getPluginMeta().getVersion(), activeModules()));
+        testPanne("demarrage");
+        if (majAuto != null) {
+            majAuto.demarrer(activeModules(), state.isLoadFailed());
+        }
+    }
+
+    /**
+     * Bancs de test seulement : {@code -Dleqg.maj.test-panne=<version>:demarrage|module} fait mal démarrer CETTE
+     * version (plantage à la fin du démarrage, ou module « survie » arrêté), pour vérifier le retour en arrière
+     * automatique. Sans cette propriété Java (le vrai serveur), rien.
+     */
+    private void testPanne(String quoi) {
+        String p = System.getProperty("leqg.maj.test-panne");
+        if (p == null || !p.strip().equals(getPluginMeta().getVersion() + ":" + quoi)) {
+            return;
+        }
+        if (quoi.equals("demarrage")) {
+            throw new IllegalStateException("panne de banc (leqg.maj.test-panne)");
+        }
+        if (survieModule != null && Boolean.TRUE.equals(moduleStatus.get(survieModule.id()))) {
+            try {
+                survieModule.disable();
+            } catch (Throwable ignored) {
+                // banc
+            }
+            moduleStatus.put(survieModule.id(), false);
+            moduleErrors.put(survieModule.id(), "panne de banc (leqg.maj.test-panne)");
+            getLogger().severe("Le module '" + survieModule.id() + "' n'a pas pu démarrer (panne de banc)");
+        }
     }
 
     @Override
     public void onDisable() {
+        if (majAuto != null) {
+            majAuto.arreter();
+        }
         if (espaces != null) {
             espaces.disable(); // d'abord : tout le monde rentre en survie avec ses affaires (avant l'au revoir)
         }
@@ -332,6 +386,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         reloadConfig();
         scheduleAutosave();
         msg.reload();
+        if (majAuto != null) {
+            majAuto.recharger();
+        }
         if (moderation != null) {
             moderation.reload();
         }
@@ -452,6 +509,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     public MiniJeuxModule miniJeux() { return miniJeuxModule; }
     public LoupGarouModule loupGarou() { return loupGarouModule; }
     public DiscordModule discord() { return discordModule; }
+    /** Mise à jour automatique (null si elle n'a pas démarré). */
+    public fr.leqg.core.maj.MajAuto majAuto() { return majAuto; }
 
     public boolean isModuleActive(String id) {
         return Boolean.TRUE.equals(moduleStatus.get(id));
@@ -489,7 +548,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
         File dossier = getServer().getUpdateFolderFile();
         if (dossier != null) {
             String up = JarEnMemoire.ligneDiagUpdate(JarEnMemoire.surDisque(new File(dossier, getFile().getName())), v);
-            if (up != null) {
+            // le jar posé par la mise à jour automatique : elle le dit elle-même (quand, comment l'annuler)
+            if (up != null && !(majAuto != null && majAuto.fichierUpdateEstLeNotre())) {
                 l.add(up);
             }
         }

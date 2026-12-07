@@ -219,7 +219,7 @@ class VraiPack(unittest.TestCase):
 
     def build(self):
         out = Path(self._tmp.name) / "p.zip"
-        r = subprocess.run(["bash", str(self.root / "scripts" / "build-pack.sh"), "--skip-build", "--output", str(out)],
+        r = subprocess.run(["bash", str(self.root / "scripts" / "build-pack.sh"), "--skip-build", "--sans-maj", "--output", str(out)],
                            capture_output=True, text=True, timeout=120)
         return r, out
 

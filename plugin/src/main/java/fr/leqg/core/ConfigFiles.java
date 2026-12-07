@@ -388,6 +388,12 @@ public final class ConfigFiles {
         }
         ResourcePackSettings.load(cfg, add); // pack de ressources (talkie-walkie en 3D) : adresse, empreinte...
         validateRestart(cfg, add);
+        if (cfg.isSet("maj") && !cfg.isConfigurationSection("maj")) {
+            add.accept("config.yml : « maj » doit être une section (auto, url, verifier-toutes-les-heures, redemarrer,"
+                    + " heure-nuit) — valeurs par défaut utilisées");
+        } else {
+            fr.leqg.core.maj.ReglagesMaj.lire(cfg.getConfigurationSection("maj"), add);
+        }
         return out;
     }
 
