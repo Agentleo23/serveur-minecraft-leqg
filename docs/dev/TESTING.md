@@ -3224,3 +3224,55 @@ depuis l'étage du haut : chute libre jusqu'à l'élimination (« Entraînement 
 | `tntrun-banc.js tout` (T1-T14), serveur neuf `--prod` | 494/495 : T1 68, T2 13, T3 17, T4 15, T5 37, T6 13, T7 11/12, T8 14, T9 31, T10 20, T11 13, T12 51, T13 58, **T14 133** ; l'échec est T7 « jamais plusieurs gagnants ensemble » (deux immobiles tombés au même tick gagnent ensemble, comme le prévoit `IssueManche`), déjà instable en 2.13.0 |
 | B1-B12 (`minijeux-banc.js tout`) | 137/137 |
 | Mise à jour 2.13.0 → 2.13.1 sur place (`maj-a-chaud.js`, jar 2.13.0 SHA-256 `939ed028…`) | 40/40 : « Nouvelle version de LEQG posée (2.13.1) », `Tout est en ordre ✔` |
+
+## Les notes de mise à jour (patch notes, 2.13.3)
+
+Contrat plugin ↔ bot : `docs/dev/DISCORD.md` § 15. Code : `fr.leqg.core.patchnotes` ; notes :
+`plugin/src/main/resources/patchnotes.yml`.
+
+**JUnit** (`PatchNotesTest`) : la version de `pom.xml` a son entrée et elle dit quelque chose ; le fichier est propre
+(du plus récent au plus ancien, pas de doublon, dates `AAAA-MM-JJ`, titres courts, pas de « (s) » ni de mention) ;
+lecture tolérante (date sans guillemets, ligne seule, entrée sans version ignorée) ; Discord : premier démarrage =
+seulement la version en place, versions manquées de la plus ancienne à la plus récente, au plus 3, jamais une version
+pas encore en place ; joueurs : rien vu → version en place, déjà vue, retour en arrière, 3 au plus (la plus récente
+d'abord) ; mémoire relue du disque, jamais en arrière ; fichier abîmé mis de côté (comme une première fois).
+
+**Banc** `tools/dev/bot/patchnotes-banc.js` (le jar du pom = version A, puis le même jar en version B = 2.13.3 par
+`jar-autre-version.py`) :
+```bash
+LEQG_TEST_CACHE=<cache> PORT=29801 RCON=29802 API=29803 LEQG_VOICE_PORT=29804 \
+  node tools/dev/bot/patchnotes-banc.js <dossier> plugin/target/LEQG-2.13.1.jar [2.13.3]
+```
+- PN1 : premier démarrage, module Discord éteint : « À annoncer : 2.13.1 », `annonces.yml` créé vide ; trois bots
+  tout nouveaux → « vu 2.13.1 », pas d'écran.
+- PN2 : `discord.yml` allumé puis `leqg reload` → un seul événement `patchnote` 2.13.1 (≤ 30 s), toujours un seul
+  après un 2e reload et 35 s ; « À annoncer : rien ».
+- PN3 : mise à jour 2.13.1 → 2.13.3 : un seul `patchnote` 2.13.3 avec tous ses champs, après `demarrage` et
+  `mise-a-jour` ; 2.13.1 pas renvoyée ; rien de renvoyé au redémarrage suivant.
+- PN4 : un ancien joueur qui n'a pas répondu à la question du pack reste « en attente » (pas d'écran par-dessus la
+  question) ; « écran ouvert » ≤ 10 s après sa réponse ; un tout nouveau joueur jamais ; `/nouveautes ok` → « vu
+  2.13.3 », plus d'écran à la reconnexion ; `/nouveautes` le rouvre ; un joueur qui refuse le pack a l'écran aussi ;
+  parti écran ouvert → pas noté vu. (Refus du pack écrit à la main : `denyResourcePack` de mineflayer oublie
+  l'identifiant du pack en 1.20.4.)
+- PN5 : un ancien joueur parti aux mini-jeux avant sa réponse au pack : « en attente » au salon, l'écran s'ouvre à son
+  retour en survie. PN6 : aucune exception.
+- Les bots (1.20.4 par ViaVersion) ne voient pas les dialogues : l'état se lit par `nouveautes etat` (RCON).
+
+Résultats (07/12/2026, branche `leqg50/patchnotes`, jar 2.13.1, Paper 26.3) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 1051/1051 (dont `PatchNotesTest` 9) |
+| Python `scripts/tests` · `check-config.py` | 130 OK · 69 contrôles OK |
+| `patchnotes-banc.js` PN1-PN6 | 26/26 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+
+**Vrai client** (portablemc + Xvfb, `lang:fr_fr`, joueur LEQGTest dont `vus.yml` disait 2.13.0, jar en 2.13.3) :
+écran « Les nouveautés du QG » avec « Tu as manqué 2 mises à jour : voici ce qui a changé. », les blocs « Mise à jour
+2.13.3 · 07/12/2026 » (titre, ✦ Nouveautés, ⚒ Corrections) puis 2.13.1, bouton **OK** en bas ; Minecraft ajoute de
+lui-même un petit ⚠ à côté du titre (écran venu d'un serveur). Clic sur OK → « vu 2.13.3 ». `/nouveautes` → « Nouveautés
+de la 2.13.3 » (une version), fermé par Échap → aussi noté vu (Échap déclenche le bouton du dialogue « notice »).
+
+**Pas testé ici** : l'écran retenu pendant une partie de Loup-Garou en temps réel (le code demande
+`LoupGarouModule.enJeu`, comme les autres garde-fous) ; le repli dans le chat (il ne sert que si Paper refuse
+d'ouvrir l'écran) ; le message du bot dans #serveur-minecraft (côté bot).

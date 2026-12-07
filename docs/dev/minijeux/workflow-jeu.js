@@ -58,7 +58,7 @@ TA TÂCHE : CONSTRUIRE le jeu complet. Prends ton temps.
    - stats mj.${A.cle}.* ;
    - réglages dans minijeux.yml (jeux.${A.cle}), via ConfigUpdates/PublishedConfigs avec l'empreinte de la version précédente.
 2. Cartes : au moins ${A.cartes} belles cartes différentes sur le thème du QG, générées par le code, avec un vote de carte comme au BedWars. Soigne-les : relief, décor, éclairage, matériaux variés, lisibilité du jeu, vue d'ensemble. Ne fais pas de « boîtes » plates.
-3. pom.xml à la version ${A.version}.
+3. pom.xml à la version ${A.version}, et son entrée EN HAUT de plugin/src/main/resources/patchnotes.yml (version, date AAAA-MM-JJ, titre court, nouveautes, corrections, autres ; français simple pour des joueurs, tutoiement, pas de jargon ; docs/dev/DISCORD.md § 15) : PatchNotesTest échoue sans elle.
 4. Docs :
    - GUIDE-JOUEUR (règles du jeu, simples) ;
    - ADMIN ;

@@ -162,6 +162,9 @@ tools/dev/stop-test-server.sh <dossier>
 Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.md`, « Avec un vrai client ».
 
 **Publier une nouvelle version** (le propriétaire installe ce qui est publié) :
+0. **écrire les notes de la version** en haut de `plugin/src/main/resources/patchnotes.yml` (nouveautés, corrections,
+   autres ; français simple pour les joueurs) : elles partent toutes seules dans #serveur-minecraft (bot Discord) et
+   s'affichent en jeu à la connexion (`docs/dev/DISCORD.md` § 15) ; `PatchNotesTest` refuse un pom sans son entrée ;
 1. tout commiter (sinon la ligne du pack dit « modifications non commitées ») ;
 2. `bash scripts/build-pack.sh` (construit le plugin, ses tests et `dist/leqg-server-pack.zip`) ;
 3. commiter le zip (« Pack serveur reconstruit … »), pousser ;
@@ -211,6 +214,17 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **07/12/2026** — **Notes de mise à jour (patch notes), pour la 2.13.3** (branche locale `leqg50/patchnotes`,
+  /home/user/wt-patch, rien de publié ni poussé ; pom laissé à 2.13.1, la mise à jour automatique 2.13.2 se construit en
+  parallèle sur `leqg49/maj-auto`). Demande du propriétaire : à chaque mise à jour, un patch note posté tout seul dans
+  #serveur-minecraft, et un écran en jeu à la première connexion après la mise à jour, avec un bouton OK. Fait côté
+  plugin (`fr.leqg.core.patchnotes`, contrat avec le bot : `docs/dev/DISCORD.md` § 15) : notes dans
+  `plugin/src/main/resources/patchnotes.yml` (**chaque version DOIT y ajouter son entrée**, `PatchNotesTest` le
+  vérifie), événement `patchnote` dans le journal Discord (une fois par version, au plus 3, gardé si le module est
+  éteint), écran Paper (dialogue « notice ») pour les anciens joueurs, après la question du pack, jamais aux mini-jeux
+  ni en partie de Loup-Garou, `/nouveautes`. Bancs : JUnit 1051, `patchnotes-banc.js` 26/26, B1-B12 137/137, vrai
+  client (écran et OK vus). **Reste** : fusion avec la 2.13.2 (version 2.13.3, notes à ajuster), le bot (embed
+  « 📢 Mise à jour … » dans #serveur-minecraft), publier avec l'accord du propriétaire.
 - **06/12/2026** — **2.13.1 publiée** (pack `7e896227…`) : plainte des joueurs (« masse murs invisibles » au TNT Run) →
   le mur de barrières n'est plus collé au bord des étages (`Plateaux.ECART_MUR = 5`, enceinte + tour), décor reculé ;
   bancs T13/T14, `MursInvisiblesTest`, B1-B12, maj 2.13.0 → 2.13.1. Toujours **en pause jusqu'au mardi 08/12 à 7 h**,
