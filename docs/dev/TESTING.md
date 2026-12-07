@@ -3262,7 +3262,7 @@ Résultats (07/12/2026, branche `leqg50/patchnotes`, jar 2.13.1, Paper 26.3) :
 
 | Banc | Résultat |
 |---|---|
-| JUnit (tout le plugin) | 1051/1051 (dont `PatchNotesTest` 9) |
+| JUnit (tout le plugin) | 1051/1051 (dont `PatchNotesTest` 8) |
 | Python `scripts/tests` · `check-config.py` | 130 OK · 69 contrôles OK |
 | `patchnotes-banc.js` PN1-PN6 | 26/26 |
 | `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
