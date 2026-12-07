@@ -1,0 +1,34 @@
+# Les notes de mise à jour de LEQG (« patch notes »), une entrée par version, LA PLUS RÉCENTE EN HAUT.
+#
+# Ce fichier vit dans le plugin (il n'est jamais copié dans plugins/LEQG) : chaque nouvelle version DOIT ajouter son
+# entrée ici (un test le vérifie). Au démarrage d'une nouvelle version, le plugin l'envoie au bot Discord (salon
+# #serveur-minecraft) et la montre en jeu aux joueurs qui ne l'ont pas encore vue (écran avec un bouton « OK »).
+#
+#   version     : exactement la version du plugin (« 2.13.3 »), entre guillemets
+#   date        : « AAAA-MM-JJ », entre guillemets
+#   titre       : court (quelques mots)
+#   nouveautes  : liste (ce qui est nouveau)
+#   corrections : liste (ce qui est réparé)
+#   autres      : liste, facultative (le reste : réglages, infos…)
+#
+# Textes pour des joueurs : français simple, tutoiement, pas de jargon (pas de « fix », « config », « bug »…).
+versions:
+  - version: "2.13.3"
+    date: "2026-12-07"
+    titre: "Mises à jour automatiques et patch notes"
+    nouveautes:
+      - "Le serveur se met à jour tout seul : quand une nouvelle version sort, il te prévient puis redémarre avec."
+      - "Les patch notes : à chaque mise à jour, ce qui change est posté dans #serveur-minecraft sur le Discord."
+      - "En jeu, la première fois que tu te connectes après une mise à jour, un écran te montre les nouveautés. Clique sur OK pour continuer à jouer."
+      - "Tape /nouveautes pour revoir les nouveautés quand tu veux."
+    corrections:
+      - "TNT Run : plus de murs invisibles au bord des étages, tu peux longer le bord et sauter dehors sans te cogner."
+    autres: []
+
+  - version: "2.13.1"
+    date: "2026-12-06"
+    titre: "TNT Run sans murs invisibles"
+    nouveautes: []
+    corrections:
+      - "TNT Run : plus de murs invisibles au bord des étages, tu peux longer le bord et sauter dehors sans te cogner."
+    autres: []

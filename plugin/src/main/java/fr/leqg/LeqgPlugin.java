@@ -69,6 +69,8 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
     private RestartCountdown countdown;
     private AdminMenus adminMenus;
     private VersionServeur versionServeur;
+    /** Notes de mise à jour (Discord et écran en jeu), null si elles n'ont pas pu démarrer. */
+    private fr.leqg.core.patchnotes.ServicePatchNotes patchNotes;
     private EspaceService espaces;
     private Moderation moderation;
     private fr.leqg.core.stats.StatsService stats;
@@ -192,6 +194,15 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
             }
         }
 
+        // les notes de mise à jour (Discord et écran en jeu) : après les modules (le journal Discord est ouvert)
+        try {
+            this.patchNotes = new fr.leqg.core.patchnotes.ServicePatchNotes(this);
+            patchNotes.enable();
+        } catch (Throwable t) {
+            getLogger().log(Level.WARNING, "Les notes de mise à jour n'ont pas pu démarrer (le reste marche)", t);
+            patchNotes = null;
+        }
+
         registerCommand("leqg", "Administration du serveur LEQG", List.of("lq"), adminCommand);
         registerCommand("admin", "Menu administrateur LEQG", List.of(), AdminTools.adminCommand(this, adminMenus));
 
@@ -203,6 +214,9 @@ public final class LeqgPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (patchNotes != null) {
+            patchNotes.disable();
+        }
         if (espaces != null) {
             espaces.disable(); // d'abord : tout le monde rentre en survie avec ses affaires (avant l'au revoir)
         }
