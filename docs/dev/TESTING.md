@@ -3410,3 +3410,35 @@ Résultats (07/12/2026) :
 
 Vrai client : la capture de l'écran (2 versions manquées, bouton OK) a été regardée ; non refaite (le code de
 l'écran n'a pas changé). Le ⚠ à côté du titre est ajouté par Minecraft lui-même.
+
+## Vérification de la 2.13.2 fusionnée (mise à jour automatique + notes de mise à jour)
+
+Branche locale `leqg51/integration` (fusion de `leqg49/maj-auto` et `leqg50/patchnotes` : `LeqgPlugin` fusionné à la
+main, mise à jour automatique puis notes de mise à jour après la boucle des modules ; entrée `patchnotes.yml` 2.13.3
+renommée 2.13.2), jar SHA-256 `c9ec2e1e…`, Paper 26.3, pack construit dans le scratchpad (non commité).
+
+Réparé (les bancs, pas le plugin) :
+- `jar-autre-version.py` : la « version suivante » de banc (2.13.3, 2.13.4…) n'avait plus d'entrée dans
+  `patchnotes.yml` (l'entrée 2.13.3 est devenue la 2.13.2) → la plus récente est recopiée sous ce numéro, comme une
+  vraie nouvelle version (`test_jar_autre_version.py`).
+- `patchnotes-banc.js` PN1-2 attendait un `annonces.yml` vide au premier démarrage : vrai seulement quand la version
+  du pom est la plus ancienne du catalogue. Avec la 2.13.2, la 2.13.1 (publiée avant les notes) est notée « faite »
+  sans être envoyée, comme prévu (`PatchNotesTest`) ; le banc vérifie maintenant que seules des versions plus anciennes
+  y sont et que la version en place reste à annoncer.
+- `CLAUDE.md` § 5 : les deux listes « Publier une nouvelle version » s'étaient mises bout à bout ; une seule (0 à 5).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`build-pack.sh`, tout le plugin) | 1087 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 140 OK (4 sautés) · 70 OK |
+| `build-pack.sh --output` (scratchpad) | pack + `maj/LEQG-2.13.2-c9ec2e1ed54d.jar`, `derniere.json` (auto: true) |
+| `patchnotes-banc.js` PN1-PN6 (jar fusionné = A, 2.13.3 = B) | 26/26 (1er passage 25/26 : PN1-2, attente du banc, voir plus haut) |
+| `maj-auto-banc.js tout` (A-L, avec `PACK`) | 110/110 |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| Mise à jour 2.13.1 → 2.13.2 sur place selon le guide (`maj-a-chaud.js`, `YML=config.yml`, `LEQG_MAJ_AUTO=1`, jar 2.13.1 du pack de `b9d220d`, SHA-256 `89b1c8a8…`) | 41/41, `Tout est en ordre ✔` |
+| Après cette mise à jour (même serveur) : `nouveautes etat` « À annoncer : 2.13.2 » (module Discord éteint) ; allumé → un seul `patchnote`, la 2.13.2 (pas la 2.13.1) ; `leqg reload` + redémarrage → toujours un ; `Tout est en ordre ✔` ; MajSurvie (venu en 2.13.1) → « écran ouvert » ; joueur tout neuf → « vu 2.13.2 », pas d'écran ; aucune exception | 9/9 (LgAlex, encore dans la partie de Loup-Garou lancée par le banc en 2.13.1 : « en attente », écran retenu comme prévu) |
+| Bot (`minecraft-l6`) : `npm test` | 161/161 |
+| Bot : `scripts/banc-patchnotes.js` PN-B0-PN-B7 (jars : le fusionné en 2.13.2, 2.13.3 par `jar-autre-version.py`, 2.13.4 long / 2.13.5 abîmé / 2.13.6 vide) | 26/26 (un 1er lancement n'a pas démarré : dossier du serveur créé après le lancement, erreur de manipulation) |
+
+**Verdict : prêt à publier** (étapes : `CLAUDE.md` § 5). Pas refait : le vrai client (le code de l'écran n'a pas changé
+depuis la capture de `leqg50/patchnotes`).

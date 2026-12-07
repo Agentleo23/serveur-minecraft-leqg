@@ -162,6 +162,9 @@ tools/dev/stop-test-server.sh <dossier>
 Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.md`, « Avec un vrai client ».
 
 **Publier une nouvelle version** (le propriétaire installe ce qui est publié) :
+0. **écrire les notes de la version** en haut de `plugin/src/main/resources/patchnotes.yml` (nouveautés, corrections,
+   autres ; français simple pour les joueurs) : elles partent toutes seules dans #serveur-minecraft (bot Discord) et
+   s'affichent en jeu à la connexion (`docs/dev/DISCORD.md` § 15) ; `PatchNotesTest` refuse un pom sans son entrée ;
 1. mettre à jour `plugin/maj-publication.properties` (`version` = celle du pom, `notes` = une phrase en français sur
    ce qui change, `auto=true`, ou `false` si la version demande une étape à la main), puis tout commiter (sinon la
    ligne du pack dit « modifications non commitées ») ;
@@ -176,16 +179,6 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
    toutes les 3 h, redémarrage dès que plus personne ne joue ; `leqg maj installer` pour le faire tout de suite) ;
    une version `auto=false` : lui dire quoi faire à la main (guide Minestrator § 14). Ne jamais publier dans
    `dist/maj/` une version non vérifiée : elle s'installe toute seule chez lui.
-0. **écrire les notes de la version** en haut de `plugin/src/main/resources/patchnotes.yml` (nouveautés, corrections,
-   autres ; français simple pour les joueurs) : elles partent toutes seules dans #serveur-minecraft (bot Discord) et
-   s'affichent en jeu à la connexion (`docs/dev/DISCORD.md` § 15) ; `PatchNotesTest` refuse un pom sans son entrée ;
-1. tout commiter (sinon la ligne du pack dit « modifications non commitées ») ;
-2. `bash scripts/build-pack.sh` (construit le plugin, ses tests et `dist/leqg-server-pack.zip`) ;
-3. commiter le zip (« Pack serveur reconstruit … »), pousser ;
-4. vérifier que GitHub le sert (cache ≈ 5 min) :
-   `curl -sL https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip | sha1sum` ;
-5. dire au propriétaire quoi faire sur Minestrator (en général : arrêter le serveur, remplacer `plugins/LEQG.jar`
-   et `leqg-pack.txt`, redémarrer : guide Minestrator § 14). Sur Minestrator, rien ne se met à jour tout seul.
 
 ## 6. Pièges connus (appris à la dure)
 

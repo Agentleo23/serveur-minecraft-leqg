@@ -40,6 +40,11 @@ function verifier(nom, cond, detail = '') {
   if (cond) { ok++; console.log(`  ✔ ${nom}`); } else { ko++; rates.push(nom); console.log(`  ✘ ${nom}${detail ? ' — ' + detail : ''}`); }
   return cond;
 }
+const plusAncienne = (a, b) => {
+  const x = a.split('.').map(Number); const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return false;
+};
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const court = (o) => JSON.stringify(o).slice(0, 500);
 
@@ -117,8 +122,11 @@ async function main() {
   demarrer(['--fresh']);
   let e = rcon('nouveautes etat');
   verifier(`PN1-1 état : Discord éteint, ${VA} à annoncer`, /Discord : éteint/.test(e) && new RegExp(`À annoncer : ${VA.replace(/\./g, '\\.')}\\b`).test(e), e);
-  verifier('PN1-2 annonces.yml créé (rien d\'annoncé)', fs.existsSync(ANNONCES) && !/- /.test(fs.readFileSync(ANNONCES, 'utf8')),
-    fs.existsSync(ANNONCES) ? fs.readFileSync(ANNONCES, 'utf8') : 'absent');
+  // toute première fois : les versions plus anciennes du catalogue sont notées « faites » (jamais envoyées), la
+  // version en place reste à annoncer
+  const annonceesPN1 = fs.existsSync(ANNONCES) ? [...fs.readFileSync(ANNONCES, 'utf8').matchAll(/^- (\S+)$/gm)].map((m) => m[1]) : null;
+  verifier(`PN1-2 annonces.yml créé, ${VA} pas encore annoncée (seulement les plus anciennes)`, annonceesPN1 !== null
+    && !annonceesPN1.includes(VA) && annonceesPN1.every((v) => plusAncienne(v, VA)), JSON.stringify(annonceesPN1));
   verifier('PN1-3 pas d\'erreur des notes dans le journal', !/patchnotes|nouveautés/i.test(
     fs.readFileSync(path.join(DIR, 'logs/latest.log'), 'utf8').split('\n').filter((l) => /WARN|ERROR/.test(l)).join('\n')));
   // trois joueurs passent en version A : ils deviennent « anciens » (tout nouveaux : rien à voir)
