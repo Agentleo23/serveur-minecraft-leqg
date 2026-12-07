@@ -162,13 +162,20 @@ tools/dev/stop-test-server.sh <dossier>
 Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.md`, « Avec un vrai client ».
 
 **Publier une nouvelle version** (le propriétaire installe ce qui est publié) :
-1. tout commiter (sinon la ligne du pack dit « modifications non commitées ») ;
-2. `bash scripts/build-pack.sh` (construit le plugin, ses tests et `dist/leqg-server-pack.zip`) ;
-3. commiter le zip (« Pack serveur reconstruit … »), pousser ;
-4. vérifier que GitHub le sert (cache ≈ 5 min) :
-   `curl -sL https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip | sha1sum` ;
-5. dire au propriétaire quoi faire sur Minestrator (en général : arrêter le serveur, remplacer `plugins/LEQG.jar`
-   et `leqg-pack.txt`, redémarrer : guide Minestrator § 14). Sur Minestrator, rien ne se met à jour tout seul.
+1. mettre à jour `plugin/maj-publication.properties` (`version` = celle du pom, `notes` = une phrase en français sur
+   ce qui change, `auto=true`, ou `false` si la version demande une étape à la main), puis tout commiter (sinon la
+   ligne du pack dit « modifications non commitées ») ;
+2. `bash scripts/build-pack.sh` (construit le plugin, ses tests, `dist/leqg-server-pack.zip` **et `dist/maj/`** :
+   le même jar nommé `LEQG-<version>-<12 car. du SHA-256>.jar` + `derniere.json`, vérifiés ensemble) ;
+3. commiter le zip **et `dist/maj/`** ensemble (« Pack serveur reconstruit … »), pousser ;
+4. vérifier que GitHub les sert (cache ≈ 5 min) :
+   `curl -sL https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/HEAD/dist/leqg-server-pack.zip | sha1sum`
+   et `curl -sL https://raw.githubusercontent.com/Agentleo23/serveur-minecraft-leqg/claude/peaceful-wright-kgx9pd/dist/maj/derniere.json`
+   (la bonne version) ;
+5. dire au propriétaire ce qui change. **Depuis la 2.13.2, son serveur se met à jour tout seul** (vérification
+   toutes les 3 h, redémarrage dès que plus personne ne joue ; `leqg maj installer` pour le faire tout de suite) ;
+   une version `auto=false` : lui dire quoi faire à la main (guide Minestrator § 14). Ne jamais publier dans
+   `dist/maj/` une version non vérifiée : elle s'installe toute seule chez lui.
 
 ## 6. Pièges connus (appris à la dure)
 

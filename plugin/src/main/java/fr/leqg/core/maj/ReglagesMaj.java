@@ -113,8 +113,7 @@ public record ReglagesMaj(boolean auto, String url, int heures, Mode mode, int h
         }
         String pu = System.getProperty("leqg.maj.url");
         if (pu != null && Telechargeur.adresseManifesteValide(pu.strip())) {
-            url = pu.strip();
-            source = (source.isEmpty() ? "" : source + " ") + "-Dleqg.maj.url";
+            url = pu.strip(); // « source » ne dit que d'où vient « auto » (c'est ce qu'on affiche quand elle est coupée)
         }
         String pd = System.getProperty("leqg.maj.delai-secondes");
         if (pd != null) {

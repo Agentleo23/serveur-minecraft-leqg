@@ -1055,6 +1055,11 @@ donnees}, … ] }` (au plus 200 ; `suite: true` = redemander avec le dernier `n`
 | `jar-en-attente` | `version`, `actuelle`, `ou` (`plugins`/`update`), `plusAncienne` (true : mauvais fichier posé) ; vérifié toutes les 5 min, annoncé une fois par version | 📡 |
 | `sanction` | `sanction` (`avertissement`, `expulsion`, `ban`, `deban`, `mute`, `demute`), `joueur`, `uuid`, `par`, `raison`, `fin` (ms, ban/mute temporaire) | 🔨 Modération (équipe) **seulement**, jamais 📡 |
 
+Mise à jour automatique (2.13.2) : **le contrat ne change pas**. La version téléchargée toute seule est posée dans
+`plugins/update/` : le bot reçoit donc `jar-en-attente` (`ou: update`) puis, après le redémarrage automatique,
+`arret-prevu` (`par: « LEQG (mise à jour automatique) »`, `action: redemarrage`), `arret` et `mise-a-jour`, comme pour
+une mise à jour faite à la main. Un retour en arrière automatique donne `mise-a-jour` avec `vers` plus ancien que `de`.
+
 Non faits en L1 : `diag` (avertissements au démarrage), `lien`/`delien` (L2). **Aucune commande n'est journalisée**
 (vérifié D5-6 : `leqg info`, `list`, `say`, `time set`… n'ajoutent rien). Les textes (`raison`, `par`) sont
 transmis **tels quels** (y compris `@everyone`, `[texte](url)`, `_`) : l'échappement est le travail du bot (§ 2.6).

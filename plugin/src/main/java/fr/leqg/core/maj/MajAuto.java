@@ -203,7 +203,7 @@ public final class MajAuto implements Listener {
         File updateDir = Bukkit.getUpdateFolderFile();
         if (a == null || !Files.isRegularFile(prec) || pv == null || !pv.equals(a.de()) || updateDir == null) {
             log.severe("⚠ La " + v + " de LEQG démarre mal (" + raison + ") et l'ancienne version n'est pas disponible :"
-                    + " pose à la main l'ancien LEQG.jar (guide Minestrator § 14, « Revenir en arrière »).");
+                    + " pose à la main l'ancien LEQG.jar (guide Minestrator, partie 14, « Revenir en arrière »).");
             return false;
         }
         try {
@@ -468,7 +468,7 @@ public final class MajAuto implements Listener {
             case MANUELLE -> {
                 if (!m.version().equals(etat.annoncee)) {
                     log.info("Mise à jour automatique : la " + m.version() + " de LEQG est sortie mais demande une étape à"
-                            + " la main (guide Minestrator § 14)" + (m.notes().isEmpty() ? "" : " : " + m.notes()) + ".");
+                            + " la main (guide Minestrator, partie 14)" + (m.notes().isEmpty() ? "" : " : " + m.notes()) + ".");
                     annoncerAuxAdmins(ligneManuelle(m));
                     etat.annoncee = m.version();
                 }
@@ -535,7 +535,7 @@ public final class MajAuto implements Listener {
 
     private static String ligneManuelle(Manifeste m) {
         return "La " + m.version() + " de LEQG est sortie, mais elle demande une étape à la main : suis le guide"
-                + " Minestrator § 14" + (m.notes().isEmpty() ? "." : " (" + m.notes() + ").");
+                + " Minestrator, partie 14" + (m.notes().isEmpty() ? "." : " (" + m.notes() + ").");
     }
 
     /** Ce qu'un admin doit savoir en arrivant (et ce qui est annoncé quand ça change). Liste vide si rien. */
@@ -563,7 +563,7 @@ public final class MajAuto implements Listener {
         } else if (etat.vueVersion != null && !etat.vueAuto
                 && JarEnMemoire.comparerVersions(etat.vueVersion, version()) > 0) {
             l.add("La " + etat.vueVersion + " de LEQG est sortie, mais elle demande une étape à la main : suis le guide"
-                    + " Minestrator § 14" + (etat.vueNotes.isEmpty() ? "." : " (" + etat.vueNotes + ")."));
+                    + " Minestrator, partie 14" + (etat.vueNotes.isEmpty() ? "." : " (" + etat.vueNotes + ")."));
         }
         if (!etat.retourArriere.isEmpty() && dernierEchecActuel()) {
             l.add("⚠ Mise à jour automatique : retour en arrière (" + etat.retourArriere + ") ; la version qui démarrait mal"
@@ -638,7 +638,7 @@ public final class MajAuto implements Listener {
         }
         if ("MANUELLE".equals(r) && etat.vueVersion != null) {
             return new Diagnostics.Line(Diagnostics.Level.INFO, "La " + etat.vueVersion + " de LEQG demande une étape à la"
-                    + " main (guide Minestrator § 14)" + (etat.vueNotes.isEmpty() ? "" : " : " + etat.vueNotes));
+                    + " main (guide Minestrator, partie 14)" + (etat.vueNotes.isEmpty() ? "" : " : " + etat.vueNotes));
         }
         if ("BLOQUEE".equals(r) || "IGNOREE".equals(r) || "REFUSEE".equals(r)) {
             return new Diagnostics.Line(Diagnostics.Level.INFO, "Mise à jour automatique : la " + etat.vueVersion

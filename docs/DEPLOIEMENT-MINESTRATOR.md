@@ -540,7 +540,66 @@ Le vocal, lui, n'a besoin de rien : il se connecte tout seul.
 
 ## 14. Mettre à jour LEQG
 
-Seulement quand je publie une nouvelle version du pack (le serveur ne se met pas à jour tout seul ici).
+Seulement quand je publie une nouvelle version du pack. **Depuis la 2.13.2, LEQG se met à jour tout seul** (voir
+juste après) : passe une dernière fois à la main à la 2.13.2 (« Passer de la 2.13.1 à la 2.13.2 », plus bas), et tu
+n'auras plus rien à faire pour les versions suivantes, sauf celles qui demandent une étape à la main (tu es prévenu).
+
+### La mise à jour automatique (depuis la 2.13.2)
+
+Toutes les 3 heures, LEQG regarde s'il existe une nouvelle version (un petit fichier publié avec le pack,
+`dist/maj/derniere.json`). S'il y en a une :
+
+1. il la télécharge, vérifie qu'elle est complète et que c'est bien LEQG (empreinte SHA-256, taille, version), garde
+   une copie de la version actuelle dans `plugins/LEQG/maj/precedente/`, et pose la nouvelle dans
+   `plugins/update/LEQG.jar` (Paper la met en place au redémarrage suivant). Rien ne change en jeu ;
+2. les admins connectés sont prévenus dans le chat : « La 2.x.y de LEQG est prête : elle s'installera tout seul dès
+   que plus personne ne joue… » (et à chaque connexion d'un admin tant qu'elle attend) ;
+3. **dès que le serveur est vide depuis une minute**, LEQG redémarre le serveur (compte à rebours de 10 secondes ;
+   si quelqu'un se connecte pendant ce temps, c'est annulé et ça attendra le prochain moment où le serveur est vide).
+   Minestrator le relance tout seul, avec la nouvelle version.
+
+**Jamais pendant que vous jouez** : pas tant que quelqu'un est connecté, ni pendant une maintenance, un compte à
+rebours (`leqg redemarrer`), une partie de mini-jeu ou une partie de Loup-Garou en cours. Une version qui demande une
+étape à la main (nouveau port, nouveau plugin…) ne s'installe pas : les admins sont seulement prévenus, et ce guide
+dit quoi faire.
+
+**Si la nouvelle version démarre mal** (plantage au démarrage, ou un module qui ne démarre plus), LEQG remet tout seul
+l'ancienne version et redémarre dès que le serveur est vide ; la version fautive n'est plus jamais installée toute
+seule. `leqg diag` le signale (« ⚠ Mise à jour automatique : retour en arrière (2.x.y → 2.x.z) ») jusqu'à la version
+suivante.
+
+Les commandes (console ou en jeu, admins) :
+
+- `leqg maj` : où on en est (dernière vérification, version prête, réglages) ;
+- `leqg maj verifier` : regarder tout de suite s'il y a une nouvelle version ;
+- `leqg maj installer` : installer maintenant (redémarrage dans 10 secondes si personne ne joue, sinon dans
+  5 minutes avec le compte à rebours habituel ; `leqg maj installer 15m` pour choisir) ;
+- `leqg maj annuler` : refuser la version qui attend (elle ne s'installera pas ; `leqg maj installer` la reprend).
+
+`leqg diag` a une ligne « Mise à jour automatique… » : « en marche : LEQG 2.x.y est la dernière version », « aucune
+version publiée pour l'instant » (rien d'inquiétant), « dernière vérification impossible » (GitHub injoignable un
+moment : rien d'inquiétant non plus, il réessaie) ou « La 2.x.y de LEQG est prête… ».
+
+**Les réglages** sont dans `plugins/LEQG/config.yml`, section `maj:` (puis `leqg reload`) :
+
+```yaml
+maj:
+  auto: true                    # false = coupée : rien n'est téléchargé tout seul
+  verifier-toutes-les-heures: 3
+  redemarrer: ""                # "" = dès que le serveur est vide ; nuit = seulement à l'heure ci-dessous ; jamais
+  heure-nuit: 5                 # heure de Paris, pour « nuit »
+```
+
+**Couper la mise à jour automatique** : mets `auto: false` dans la section `maj:` de `plugins/LEQG/config.yml`, puis
+`leqg reload`. Tu repasses alors aux mises à jour à la main (les sections « Passer de … » ci-dessous) ;
+`leqg maj verifier` et `leqg maj installer` marchent toujours si tu veux t'en servir une fois.
+
+**Revenir à la version d'avant à la main** (si quelque chose ne te plaît pas dans une nouvelle version) : arrête le
+serveur (bouton **Arrêter**), puis dans l'onglet **Fichiers** copie `plugins/LEQG/maj/precedente/LEQG.jar` à la place
+de `plugins/LEQG.jar` (le fichier `version.txt` à côté dit quelle version c'est), et **démarre**. Pour qu'elle ne se
+réinstalle pas trois heures plus tard, tape ensuite `leqg maj annuler` dès qu'elle est de nouveau prête, ou coupe la
+mise à jour automatique (ci-dessus). Si LEQG ne démarre plus du tout, c'est la même chose : la copie de
+`precedente/` est toujours là.
 
 ### La façon simple, sans couper le jeu (quand le serveur a déjà la 2.4.1 ou plus)
 
@@ -596,6 +655,27 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
+
+### Passer de la 2.13.1 à la 2.13.2 (la dernière mise à jour à faire à la main)
+
+Rien à installer chez tes amis, ta survie n'est pas touchée. C'est la version qui **se met à jour toute seule**
+ensuite (voir « La mise à jour automatique », plus haut).
+
+1. **Serveur allumé**, onglet **Fichiers** : remplace `plugins/LEQG.jar` par le nouveau, et `leqg-pack.txt` à la
+   racine.
+2. Dans la console : `leqg diag` dit `ℹ Nouvelle version de LEQG posée (2.13.2) …`.
+3. Puis : `leqg redemarrer 1m mise à jour`. Minestrator relance le serveur tout seul ; la console écrit
+   `[LEQG] LEQG 2.13.2 prêt (édition Survie)…` et
+   `Mise à jour automatique : en marche (vérification dans 30 s, puis toutes les 3 heures).`
+4. `leqg diag` finit par **`Tout est en ordre ✔`**, avec la ligne « Mise à jour automatique en marche : LEQG 2.13.2
+   est la dernière version » (ou « aucune version publiée pour l'instant » : pareil, rien à faire).
+
+`plugins/LEQG/config.yml` se met à jour tout seul si tu ne l'avais pas modifié (il gagne la section `maj:`). Si tu
+l'avais modifié, la console le signale comme d'habitude : la mise à jour automatique marche quand même, avec ses
+réglages par défaut (recopie la section `maj:` depuis `plugins/LEQG/modeles/config.yml` si tu veux la régler).
+
+C'est tout : les prochaines versions arriveront toutes seules, dès que plus personne ne joue. Pour la
+couper ou revenir en arrière : « La mise à jour automatique », plus haut.
 
 ### Passer de la 2.13.0 à la 2.13.1 (TNT Run : plus de murs invisibles au bord des étages)
 

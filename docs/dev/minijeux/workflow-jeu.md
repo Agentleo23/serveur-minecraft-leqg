@@ -32,5 +32,12 @@ on prend le temps de faire de **belles cartes** et un jeu qui marche vraiment.
    répare, et relance B1-B12 et les bancs du jeu.
 5. **Publier** (session principale). On fusionne dans `claude/peaceful-wright-kgx9pd`, puis `build-pack`, un essai
    rapide (`leqg diag`), le commit du zip et le push. On donne au propriétaire les liens du pack et du guide § 14.
+   **Depuis la 2.13.2 (mise à jour automatique)** : avant `build-pack`, mettre à jour `plugin/maj-publication.properties`
+   (`version` = celle du pom, `notes` = une phrase en français, `auto: true` si rien n'est à faire à la main) ;
+   `build-pack.sh` écrit aussi `dist/maj/` (jar nommé par son contenu + `derniere.json`) : le commiter **avec** le zip,
+   puis vérifier que raw.githubusercontent.com sert le nouveau `derniere.json`. Le serveur du propriétaire s'installe
+   alors la version tout seul dès que plus personne ne joue (le guide § 14 « Passer de … à … » reste écrit pour qui a
+   coupé la mise à jour automatique). Les bancs (`start-test-server.sh`) coupent la mise à jour automatique
+   (`-Dleqg.maj.auto=false`) : un banc ne télécharge jamais rien de GitHub.
 
 Le script du workflow est dans `workflow-jeu.js`. Ses arguments : cle, nom, version, precedente, branche, worktree, ports, cartes, spec.

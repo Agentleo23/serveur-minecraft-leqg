@@ -238,6 +238,7 @@ touche Tab propose la suite de chaque commande.
 | `leqg save` | Écrit tout de suite `data.yml` (joueurs déjà venus, mutes, choix `/hud` de chacun). Le monde, lui, est sauvegardé par Minecraft (`save-all`). |
 | `leqg redemarrer <durée> [redemarrer\|arreter\|maintenance [durée]] [raison]` | Compte à rebours annoncé à tous, puis sauvegarde et redémarrage, arrêt ou maintenance (voir « Redémarrer le serveur » plus bas). `leqg redemarrer` seul : en jeu, le menu ; dans la console, où en est le compte à rebours. `leqg redemarrer annuler` : l'annuler. |
 | `leqg maintenance [durée] [rester\|redemarrer\|arreter] [raison]` | La maintenance, en choisissant si le serveur reste allumé, redémarre ou s'arrête (§ 2) ; en jeu sans rien après : le menu. `leqg maintenance off` pour rouvrir. |
+| `leqg maj [verifier\|installer [durée]\|annuler]` | La mise à jour automatique de LEQG (depuis la 2.13.2, voir « La mise à jour automatique » plus bas) : où on en est ; regarder tout de suite s'il y a une nouvelle version ; l'installer maintenant (10 secondes si personne ne joue, sinon 5 minutes de compte à rebours, ou la durée donnée) ; refuser celle qui attend. |
 | `leqg menu` (ou `/admin`) | Le menu admin en jeu (voir « Le menu admin » plus bas). `leqg menu joueurs`, `serveur`, `monde`, `liste`, `maintenance`, `redemarrer` ou `leqg menu Pseudo` ouvrent directement une partie. |
 | `maintenance …`, `kick`, `ban`, `unban`, `warn`, `sanctions`, `warns` | La maintenance et les sanctions (§ 2). |
 | `leqg chat [info\|filtre <texte>]` | État du chat et test du filtre (§ 2). |
@@ -330,6 +331,40 @@ redemarrer` (§ 2).
   « Maintenance et redémarrage » ou « Maintenance et arrêt » du serveur dans …
 - Le menu admin a les mêmes boutons (1, 5, 10 et 15 minutes, et Annuler) dans sa partie **Serveur**, et un bouton
   **Choisir : redémarrer, arrêter, maintenance** (boussole) qui ouvre le menu de `/leqg redemarrer`.
+
+### La mise à jour automatique (depuis la 2.13.2)
+
+LEQG regarde toutes les 3 heures s'il existe une nouvelle version (le fichier `dist/maj/derniere.json` publié avec le
+pack). S'il y en a une qui s'installe toute seule, il la télécharge, la vérifie (empreinte SHA-256, taille, nom et
+version du plugin), garde la version actuelle dans `plugins/LEQG/maj/precedente/` (avec `version.txt`) et pose la
+nouvelle dans `plugins/update/LEQG.jar`. Les admins connectés sont prévenus (« La 2.x.y de LEQG est prête : elle
+s'installera tout seul dès que plus personne ne joue… »), et de nouveau à chaque connexion tant qu'elle attend.
+
+- **Quand le serveur redémarre** : dès qu'il est vide depuis une minute, avec un compte à rebours de 10 secondes
+  (annulé si quelqu'un se connecte). Jamais pendant une maintenance, un compte à rebours déjà lancé, une partie de
+  mini-jeu ou une partie de Loup-Garou. Avec `redemarrage.fin: arret` (§ 5), pas de redémarrage tout seul : la
+  version attend le prochain redémarrage.
+- **Les versions « à la main »** (nouveau port, nouveau plugin…) ne sont pas téléchargées : les admins sont prévenus
+  une fois en jeu, puis à chaque connexion, avec la phrase qui dit ce qui change ; le guide Minestrator § 14 dit quoi
+  faire.
+- **Retour en arrière tout seul** : si la nouvelle version plante au démarrage ou qu'un module qui marchait ne
+  démarre plus, l'ancienne est remise dans `plugins/update/` et le serveur redémarre dès qu'il est vide. La version
+  fautive n'est plus jamais installée toute seule (`leqg maj installer` pour réessayer). `leqg diag` affiche
+  « ⚠ Mise à jour automatique : retour en arrière (… → …) » tant qu'elle est la dernière publiée.
+- **Jamais de boucle** : une version refusée (`leqg maj annuler`, ou fichier retiré à la main de `plugins/update/`)
+  ou qui a mal démarré n'est plus reprise toute seule ; un `LEQG.jar` posé à la main (dans `plugins/` ou
+  `plugins/update/`) n'est jamais écrasé.
+- **Ce qui part sur internet** : une requête vers `raw.githubusercontent.com` toutes les 3 heures (le jar seulement
+  quand il y a une nouvelle version), avec pour seule information « LEQG-maj/<version> ». Rien d'autre.
+- **Réglages** (`config.yml`, section `maj:`, puis `leqg reload`) : `auto` (false = coupée), `url` (ne pas toucher),
+  `verifier-toutes-les-heures` (1 à 168), `redemarrer` (`""` dès que le serveur est vide, `nuit` seulement à
+  `heure-nuit` (heure de Paris), `jamais` : seulement à la main) et `heure-nuit`.
+- **Revenir à la main à la version d'avant** : serveur arrêté, copier `plugins/LEQG/maj/precedente/LEQG.jar` à la place
+  de `plugins/LEQG.jar`, démarrer, puis `leqg maj annuler` quand la version refusée est de nouveau prête (ou couper la
+  mise à jour automatique). Guide Minestrator § 14.
+- La ligne du pack dans `leqg diag` et `leqg info` ajoute « LEQG mis à jour depuis : la 2.x.y tourne (le pack donnait
+  la …) » : c'est normal, `leqg-pack.txt` décrit le pack installé à la main la dernière fois.
+- Le bot Discord voit passer les mises à jour comme avant (« jar en attente », puis « mise à jour » au démarrage).
 
 ### Le menu admin (`/admin`)
 En jeu, si tu es op, **`/admin`** (ou `/leqg menu`) ouvre un menu coffre : clique sur les objets (clic gauche ou
