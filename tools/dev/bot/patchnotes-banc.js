@@ -4,8 +4,9 @@
 //   LEQG_TEST_CACHE=<cache> PORT=29801 RCON=29802 API=29803 LEQG_VOICE_PORT=29804 \
 //     node tools/dev/bot/patchnotes-banc.js <dossier-du-serveur> <LEQG.jar> [VERSION_B]
 //
-// Le jar donné (version A, celle du pom) puis le même jar en version B (2.13.3 par défaut, qui doit avoir ses notes
-// dans patchnotes.yml) : PN1 premier démarrage module Discord éteint ; PN2 allumé par leqg reload → un seul événement,
+// Le jar donné (version A, celle du pom) puis le même jar en version B (2.13.3 par défaut, plus grande que A ;
+// jar-autre-version.py lui donne ses notes : celles de A recopiées sous ce numéro) :
+// PN1 premier démarrage module Discord éteint ; PN2 allumé par leqg reload → un seul événement,
 // même après un 2e reload ; PN3 mise à jour A → B : un seul événement « patchnote » B, après « demarrage » et
 // « mise-a-jour », jamais renvoyé au redémarrage ; PN4 un ancien joueur voit l'écran (après sa réponse au pack de
 // ressources), un nouveau jamais ; « /nouveautes ok » → vu, plus d'écran ; PN5 un ancien joueur passé aux mini-jeux :
