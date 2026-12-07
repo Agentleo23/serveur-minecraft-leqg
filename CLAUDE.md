@@ -214,6 +214,13 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **07/12/2026** (plus tard) — **Contre-vérification sceptique des patch notes** (plugin `leqg50/patchnotes`, bot
+  `minecraft-l6`, rien de publié ni poussé) : contrat vérifié de bout en bout (vrais événements du plugin → vrai client
+  et vraie surveillance du bot, `scripts/banc-patchnotes.js` du bot 26/26). Réparé : plugin (`nouveautes etat <pseudo>`
+  ne fige plus le serveur, version en double dans `patchnotes.yml` annoncée une fois, limite 20 lignes par section,
+  correction TNT Run retirée de la 2.13.3, déjà en 2.13.1) ; bot (note réessayée 24 h au lieu de 50 s, pas de 2e
+  message d'état quand Discord ne répond pas, « … et N de plus » au-delà de 60 lignes). Bancs : JUnit 1051, PN1-PN6
+  26/26, B1-B12 137/137, npm test 161. **Verdict : prêt** (détails dans TESTING).
 - **07/12/2026** — **Notes de mise à jour (patch notes), pour la 2.13.3** (branche locale `leqg50/patchnotes`,
   /home/user/wt-patch, rien de publié ni poussé ; pom laissé à 2.13.1, la mise à jour automatique 2.13.2 se construit en
   parallèle sur `leqg49/maj-auto`). Demande du propriétaire : à chaque mise à jour, un patch note posté tout seul dans

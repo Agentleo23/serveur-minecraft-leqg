@@ -396,10 +396,11 @@ public final class ServicePatchNotes implements Listener {
             return;
         }
         if (nom != null) {
-            @SuppressWarnings("deprecation")
-            OfflinePlayer o = Bukkit.getOfflinePlayer(nom);
+            // jamais Bukkit.getOfflinePlayer(nom) : pour un pseudo inconnu, il interroge Mojang et fige le serveur
+            Player en = Bukkit.getPlayerExact(nom);
+            OfflinePlayer o = en != null ? en : Bukkit.getOfflinePlayerIfCached(nom);
             plugin.msg().send(sender, "<gray>Nouveautés de <white><n></white> : <e>", Msg.p("n", nom),
-                    Msg.p("e", etatJoueur(o.getUniqueId())));
+                    Msg.p("e", o == null ? "joueur inconnu" : etatJoueur(o.getUniqueId())));
             return;
         }
         boolean notes = PatchNotes.de(catalogue, courante) != null;

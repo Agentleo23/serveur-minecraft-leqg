@@ -87,6 +87,8 @@ class PatchNotesTest {
             assertTrue(n.titre().length() <= 60, "titre de la " + n.version() + " trop long (60 caractères au plus)");
             assertFalse(n.vide(), "la " + n.version() + " ne dit rien");
             for (List<String> l : List.of(n.nouveautes(), n.corrections(), n.autres())) {
+                // contrat avec le bot (DISCORD.md « Patch notes ») : au plus 20 lignes par section, 300 caractères
+                assertTrue(l.size() <= 20, "la " + n.version() + " : 20 lignes au plus par section");
                 for (String ligne : l) {
                     assertFalse(ligne.isBlank());
                     assertTrue(ligne.length() <= 300, "ligne trop longue : " + ligne);
@@ -126,6 +128,21 @@ class PatchNotesTest {
         assertEquals(List.of("une seule ligne"), PatchNotes.de(cat, "2.13.10").nouveautes());
         assertTrue(PatchNotes.de(cat, "2.13.2").vide());
         assertEquals(List.of(), PatchNotes.lire("versions: [ : :", problemes));
+        // deux entrées pour la même version : une seule compte (jamais deux annonces de la même version)
+        List<String> p2 = new ArrayList<>();
+        List<PatchNotes.Notes> doubles = PatchNotes.lire("""
+                versions:
+                  - version: "2.13.3"
+                    titre: "Première"
+                    nouveautes: ["a"]
+                  - version: "2.13.3"
+                    titre: "Copie"
+                    nouveautes: ["b"]
+                """, p2);
+        assertEquals(List.of("2.13.3"), versions(doubles));
+        assertEquals("Première", doubles.getFirst().titre());
+        assertEquals(1, p2.size());
+        assertEquals(List.of("2.13.3"), versions(PatchNotes.aAnnoncer(doubles, "2.13.3", Set.of())));
         assertEquals("07/12/2026", PatchNotes.dateFr("2026-12-07"));
     }
 

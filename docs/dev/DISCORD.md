@@ -1346,8 +1346,13 @@ Dans le plugin (jamais copiées dans `plugins/LEQG`), **une entrée par version,
 `nouveautes` (liste), `corrections` (liste), `autres` (liste, facultative). Textes en français simple pour des
 joueurs (pas de jargon), tutoiement. **Chaque nouvelle version DOIT ajouter son entrée** : le test JUnit
 `PatchNotesTest` lit la version de `pom.xml` et échoue si elle n'a pas d'entrée, si une entrée ne dit rien, si l'ordre
-n'est pas du plus récent au plus ancien, si une date n'a pas la bonne forme, ou si un texte contient « (s) »,
-`@everyone` ou `@here`.
+n'est pas du plus récent au plus ancien, si une version a deux entrées, si une date n'a pas la bonne forme, ou si un
+texte contient « (s) », `@everyone` ou `@here`.
+
+**Limites communes** (le test du plugin les impose au fichier ; le bot les tient sans rien perdre) : `titre` 60
+caractères au plus, **20 lignes au plus par section**, **300 caractères au plus par ligne**. Le bot, lui, accepte
+plus large (500 caractères par ligne, 60 lignes par section ; au-delà, la dernière ligne devient « … et N de plus :
+tape /nouveautes en jeu ») : un plugin qui les dépasserait par erreur ne fait jamais planter ni tronquer en silence.
 
 ### 15.2 Côté plugin : l'événement `patchnote` (code : `fr.leqg.core.patchnotes`)
 - Au démarrage, une version **jamais annoncée** (mémoire : `plugins/LEQG/patchnotes/annonces.yml`, liste
@@ -1373,6 +1378,23 @@ la date en pied ; **découpé proprement** si c'est trop long (limites des embed
 6 000 par message ; couper entre deux lignes, jamais au milieu) ; **jamais deux fois la même version** (mémoire côté
 bot, par numéro de version, en plus du `n` du journal) ; **pas de `@everyone`** ni d'autre mention (échapper le texte
 comme les autres événements, § 2.6).
+
+Précisions (bot, `src/features/minecraft/`, branche `minecraft-l6`) :
+- Les champs sont lus dans `donnees` (forme réelle du journal) ; à la racine de l'événement, acceptés aussi.
+- Mémoire des versions postées : `mc_patchnotes` (100 dernières). Le plugin peut redonner une version (fichier
+  `annonces.yml` perdu, sauvegarde restaurée, journal neuf) : le bot ne la reposte jamais. Une note sans `version`,
+  ou marquée `equipe`, n'est pas postée.
+- Une note n'entre **jamais** dans le résumé « 🕒 Pendant que le bot ne regardait pas » : toujours postée en entier,
+  à sa place dans l'ordre des événements (donc après « ⬆️ Nouvelle version »).
+- Discord refuse (panne, salon introuvable) : réessayée au passage suivant, puis de plus en plus rarement (1, 2, 4…
+  min, au plus toutes les 30 min), **abandonnée après 24 h** (`mc_patchnotes_attente`). Si le premier message passe
+  et qu'un morceau « (suite) » rate, la version compte comme postée (pas de doublon du début).
+- Premier contact du bot avec un journal (bot tout neuf, jamais connecté) : il part du dernier numéro, comme pour les
+  autres événements ; une note écrite avant ce premier contact n'est pas postée (`/nouveautes` en jeu la montre).
+- Le salon : emoji d'état dans son nom (🟢 en ligne, 🟠 maintenance ou figé, 🔴 éteint ; 2 renommages par 10 min
+  au plus) et message d'état **toujours en bas** (plus épinglé), reposté 15 s après le dernier message du bot ;
+  une lecture ratée du message d'état (Discord qui ne répond pas, autre chose que « message inconnu ») n'en poste
+  pas un deuxième (5 ratés de suite au plus).
 
 ### 15.4 En jeu (pas de travail pour le bot)
 À la connexion d'un joueur qui n'a pas vu la version en place (mémoire par UUID : `plugins/LEQG/patchnotes/vus.yml`),

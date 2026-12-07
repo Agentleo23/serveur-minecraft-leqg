@@ -3276,3 +3276,47 @@ de la 2.13.3 » (une version), fermé par Échap → aussi noté vu (Échap déc
 **Pas testé ici** : l'écran retenu pendant une partie de Loup-Garou en temps réel (le code demande
 `LoupGarouModule.enJeu`, comme les autres garde-fous) ; le repli dans le chat (il ne sert que si Paper refuse
 d'ouvrir l'écran) ; le message du bot dans #serveur-minecraft (côté bot).
+
+### Contre-vérification sceptique des patch notes (plugin `leqg50/patchnotes` + bot `minecraft-l6`)
+
+Le contrat plugin ↔ bot (DISCORD.md § 15) passé de bout en bout : **vrais événements écrits par le plugin** (serveur
+de test Paper 26.3, module Discord allumé) → **vrai client de l'API du bot** (`api.js`) → **vraie surveillance du bot**
+(`surveillance.js`, `textes.js`) → fausse sortie Discord. Banc côté bot : `scripts/banc-patchnotes.js` (dépôt du bot),
+avec des copies du jar en 2.13.3 (notes normales), 2.13.4 (40 + 40 lignes de 430 caractères, Markdown et `@everyone`
+dedans, titre de 200 caractères), 2.13.5 (`patchnotes.yml` abîmé) et 2.13.6 (vide) :
+
+- PN-B0 premier démarrage : un `patchnote` avec exactement `donnees.{version, date, titre, nouveautes, corrections,
+  autres}`, après `demarrage` ; PN-B1 mise à jour 2.13.1 → 2.13.3 : « ⬆️ » puis « 📢 Mise à jour 2.13.3 — Mises à
+  jour automatiques et patch notes », une fois, sections vides omises, date « 7 décembre 2026 » ; PN-B2 redémarrage,
+  deux `leqg reload`, bot redémarré : aucun doublon ; PN-B3 `annonces.yml` effacé puis vidé : le plugin renvoie
+  (2.13.1 puis 2.13.3, la plus ancienne d'abord), le bot ne poste que celle qu'il n'avait pas ; PN-B4 module Discord
+  éteint à la mise à jour puis allumé par `leqg reload` : la note arrive ; PN-B5 notes très longues : plusieurs
+  messages « (suite) », chacun ≤ 6 000 caractères, champs ≤ 1 024, ≤ 25 champs, les 80 lignes entières et dans
+  l'ordre ; PN-B6 `patchnotes.yml` abîmé ou vide : serveur en marche, avertissement, `nouveautes etat` « ABSENTES »,
+  rien de posté ; PN-B7 journal sans `patchnote` (plugin plus ancien) : le bot tourne normalement.
+
+Réparé :
+- Plugin : `nouveautes etat <pseudo>` appelait `Bukkit.getOfflinePlayer(nom)`, qui interroge Mojang pour un pseudo
+  inconnu et fige le serveur → joueur connecté ou en cache seulement (« joueur inconnu ») ; deux entrées pour la même
+  version dans `patchnotes.yml` donnaient deux annonces → seule la première compte (avertissement) ; limite « 20
+  lignes par section » ajoutée au test (contrat) ; l'entrée 2.13.3 redisait la correction du TNT Run, déjà publiée
+  en 2.13.1 (deux fois dans l'écran d'un joueur qui a manqué les deux) → retirée de la 2.13.3.
+- Bot : une note refusée par Discord était abandonnée après 5 passages (≈ 50 s : une panne d'une minute, ou le
+  salon en cours de recréation, la perdait pour toujours) → réessayée de plus en plus rarement, abandonnée après
+  24 h ; une lecture ratée du message d'état (Discord qui répond 5xx, ≠ « message inconnu ») postait un 2e message
+  d'état qui restait dans le salon → on attend (5 ratés de suite au plus) ; au-delà de 60 lignes par section, la
+  fin était tue → « … et N de plus : tape /nouveautes en jeu ».
+
+Résultats (07/12/2026) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (tout le plugin) | 1051/1051 |
+| Python `scripts/tests` · `check-config.py` | 130 OK · 69 contrôles OK |
+| `patchnotes-banc.js` PN1-PN6 (plugin) | 26/26 |
+| `banc-patchnotes.js` PN-B0-PN-B7 (bot ↔ vrai plugin) | 26/26 (27/27 avec le code d'avant les réparations : le contrat était déjà respecté) |
+| `npm test` (bot) | 161/161 |
+| `minijeux-banc.js tout` (B1-B12, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+
+Vrai client : la capture de l'écran (2 versions manquées, bouton OK) a été regardée ; non refaite (le code de
+l'écran n'a pas changé). Le ⚠ à côté du titre est ajouté par Minecraft lui-même.

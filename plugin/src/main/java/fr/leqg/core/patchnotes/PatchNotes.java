@@ -63,6 +63,7 @@ public final class PatchNotes {
             return List.of();
         }
         List<Notes> l = new ArrayList<>();
+        java.util.Set<String> vues = new java.util.HashSet<>();
         int i = 0;
         for (Map<?, ?> m : y.getMapList("versions")) {
             i++;
@@ -70,6 +71,11 @@ public final class PatchNotes {
             String titre = texte(m.get("titre"));
             if (version.isEmpty() || titre.isEmpty()) {
                 problemes.add("patchnotes.yml : entrée n° " + i + " sans version ou sans titre");
+                continue;
+            }
+            if (!vues.add(version)) {
+                // deux entrées pour la même version : la première compte (sinon deux annonces de la même version)
+                problemes.add("patchnotes.yml : la " + version + " a deux entrées (seule la première compte)");
                 continue;
             }
             l.add(new Notes(version, date(m.get("date")), titre, liste(m.get("nouveautes")), liste(m.get("corrections")),

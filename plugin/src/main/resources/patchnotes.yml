@@ -21,8 +21,7 @@ versions:
       - "Les patch notes : à chaque mise à jour, ce qui change est posté dans #serveur-minecraft sur le Discord."
       - "En jeu, la première fois que tu te connectes après une mise à jour, un écran te montre les nouveautés. Clique sur OK pour continuer à jouer."
       - "Tape /nouveautes pour revoir les nouveautés quand tu veux."
-    corrections:
-      - "TNT Run : plus de murs invisibles au bord des étages, tu peux longer le bord et sauter dehors sans te cogner."
+    corrections: []
     autres: []
 
   - version: "2.13.1"
