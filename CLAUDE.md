@@ -225,6 +225,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **07/12/2026** (soir) — **2.13.2 publiée** (pack `b8d513bb…`, `dist/maj/` : `LEQG-2.13.2-c9ec2e1ed54d.jar`) : **mise à
+  jour automatique** (`fr.leqg.core.maj`, manifeste `dist/maj/derniere.json`, installée quand le serveur est vide,
+  retour en arrière tout seul) + **notes de mise à jour** (`patchnotes.yml`, événement `patchnote` pour le bot, écran
+  « OK » en jeu, `/nouveautes`). Fusion `leqg51/integration` vérifiée (maj-auto 110/110, patch notes 26/26, B1-B12
+  137/137, maj 2.13.1 → 2.13.2 41/41 + 9/9, bot 161 + 26/26). **Dernière mise à jour à faire à la main** par le
+  propriétaire ; ensuite chaque version publiée dans `dist/maj/` s'installe toute seule chez lui : **ne jamais y
+  publier une version non vérifiée**, et toujours écrire son entrée dans `patchnotes.yml`. Bot L6 (`minecraft-l6` :
+  patch notes postés, état visible) poussé en production. Puis mardi 08/12 7 h : 2.14.0 Défense du QG.
 - **07/12/2026** (soir) — **Contre-vérification sceptique de la 2.13.2** (même branche `leqg49/maj-auto`, rien de
   publié ni poussé). Réparé : téléchargement bloqué pour toujours par un site muet ; **boucle de redémarrages** si Paper
   ne met pas le jar en place ; autre LEQG sous un autre nom dans `plugins/update/` ; morceau de jar laissé (disque
