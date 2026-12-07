@@ -103,4 +103,12 @@ class SceptiqueMajTest {
         assertTrue(e.ecrire(f));
         assertEquals("2.13.10", EtatMaj.lire(f).tourne);
     }
+
+    /** Les notes du manifeste finissent souvent par un point : pas de « .. » dans la console. */
+    @Test
+    void pasDeDoublePoint() {
+        assertEquals("Version de banc", MajAuto.sansPoint("Version de banc."));
+        assertEquals("Rien", MajAuto.sansPoint("Rien"));
+        assertEquals("Et voilà...", MajAuto.sansPoint("Et voilà..."));
+    }
 }

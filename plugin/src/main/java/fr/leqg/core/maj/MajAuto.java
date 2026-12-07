@@ -435,6 +435,11 @@ public final class MajAuto implements Listener {
         return prochaine - now > heures * 3_600_000L + 60_000L ? now : prochaine;
     }
 
+    /** Une phrase des notes suivie de notre point : pas de « .. ». */
+    static String sansPoint(String t) {
+        return t.endsWith(".") && !t.endsWith("...") ? t.substring(0, t.length() - 1) : t;
+    }
+
     private static String raison(@Nullable EtatMaj.Attente a) {
         if (a == null) {
             return "mise à jour de LEQG";
@@ -578,7 +583,7 @@ public final class MajAuto implements Listener {
                 etat.echouees.remove(m.version());
                 etat.precedente = version();
                 log.info("Mise à jour automatique : LEQG " + m.version() + " téléchargée et vérifiée (plugins/update/"
-                        + jarEnPlace().getName() + ")" + (m.notes().isEmpty() ? "" : " — " + m.notes()) + ".");
+                        + jarEnPlace().getName() + ")" + (m.notes().isEmpty() ? "" : " — " + sansPoint(m.notes())) + ".");
                 derniereAction = DecisionRedemarrage.Action.RIEN;
                 sauver();
                 annoncer();
@@ -592,7 +597,7 @@ public final class MajAuto implements Listener {
             case MANUELLE -> {
                 if (!m.version().equals(etat.annoncee)) {
                     log.info("Mise à jour automatique : la " + m.version() + " de LEQG est sortie mais demande une étape à"
-                            + " la main (guide Minestrator, partie 14)" + (m.notes().isEmpty() ? "" : " : " + m.notes()) + ".");
+                            + " la main (guide Minestrator, partie 14)" + (m.notes().isEmpty() ? "" : " : " + sansPoint(m.notes())) + ".");
                     annoncerAuxAdmins(ligneManuelle(m));
                     etat.annoncee = m.version();
                 }
@@ -601,7 +606,7 @@ public final class MajAuto implements Listener {
             case DISPONIBLE -> {
                 if (!m.version().equals(etat.annoncee)) {
                     log.info("Mise à jour automatique coupée : la " + m.version() + " de LEQG est sortie (leqg maj installer"
-                            + " pour l'installer)" + (m.notes().isEmpty() ? "" : " : " + m.notes()) + ".");
+                            + " pour l'installer)" + (m.notes().isEmpty() ? "" : " : " + sansPoint(m.notes())) + ".");
                     etat.annoncee = m.version();
                 }
                 sauver();
@@ -681,7 +686,7 @@ public final class MajAuto implements Listener {
                 case JAMAIS -> "au prochain redémarrage (leqg maj installer pour redémarrer maintenant)";
                 case NUIT -> "dès que le serveur sera vide vers " + reglages.heureNuit() + " h (leqg maj installer pour"
                         + " le faire maintenant)";
-                default -> "tout seul dès que plus personne ne joue (leqg maj installer pour le faire maintenant, leqg"
+                default -> "dès que plus personne ne joue (leqg maj installer pour le faire maintenant, leqg"
                         + " maj annuler pour la refuser)";
             };
             if (plugin.countdown() != null && plugin.countdown().end() == RestartCountdown.End.ARRET
@@ -692,8 +697,9 @@ public final class MajAuto implements Listener {
             if (!reglages.auto()) {
                 quand = "au prochain redémarrage (leqg maj installer pour redémarrer maintenant)";
             }
-            l.add(a.retour() ? "LEQG revient à la " + a.vers() + " (la " + a.de() + " démarrait mal) : le serveur redémarre "
-                    + quand + "." : "La " + a.vers() + " de LEQG est prête : elle s'installera " + quand + ".");
+            l.add(a.retour() ? "LEQG revient à la " + a.vers() + " (la " + a.de() + " démarrait mal) : l'ancienne version"
+                    + " sera remise " + quand + "." : "La " + a.vers() + " de LEQG est prête : elle s'installera "
+                    + (quand.startsWith("dès que plus personne") ? "toute seule " : "") + quand + ".");
         } else if (etat.vueVersion != null && !etat.vueAuto
                 && JarEnMemoire.comparerVersions(etat.vueVersion, version()) > 0) {
             l.add("La " + etat.vueVersion + " de LEQG est sortie, mais elle demande une étape à la main : suis le guide"

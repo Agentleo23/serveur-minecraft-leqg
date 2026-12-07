@@ -338,7 +338,7 @@ LEQG regarde toutes les 3 heures s'il existe une nouvelle version (le fichier `d
 pack). S'il y en a une qui s'installe toute seule, il la télécharge, la vérifie (empreinte SHA-256, taille, nom et
 version du plugin), garde la version actuelle dans `plugins/LEQG/maj/precedente/` (avec `version.txt`) et pose la
 nouvelle dans `plugins/update/LEQG.jar`. Les admins connectés sont prévenus (« La 2.x.y de LEQG est prête : elle
-s'installera tout seul dès que plus personne ne joue… »), et de nouveau à chaque connexion tant qu'elle attend.
+s'installera toute seule dès que plus personne ne joue… »), et de nouveau à chaque connexion tant qu'elle attend.
 
 - **Quand le serveur redémarre** : dès qu'il est vide depuis une minute, avec un compte à rebours de 10 secondes
   (annulé si quelqu'un se connecte). Jamais pendant une maintenance, un compte à rebours déjà lancé, une partie de

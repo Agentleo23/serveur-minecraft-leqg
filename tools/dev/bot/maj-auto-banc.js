@@ -174,7 +174,7 @@ const JOUEUR = 'MajJoueur';
     console.log('-- A : rien de publié (404) --');
     check(/Mise à jour automatique : en marche \(vérification dans 5 s, puis toutes les 3 heures\)/.test(journal()),
       'A1 console : « en marche (vérification dans 5 s, puis toutes les 3 heures) »', (journal().match(/.*Mise à jour automatique.*/) || [''])[0]);
-    await waitFor(() => /verifie\.resultat=/.test(etatMaj()), 30000, 500);
+    await waitFor(() => /verifie\.resultat=\w/.test(etatMaj()), 30000, 500);
     check((etatMaj().match(/verifie\.resultat=(\w+)/) || [])[1] === 'ABSENT', 'A2 première vérification toute seule : 404 → ABSENT', etatMaj().slice(0, 200));
     check(site.requetes.some((r) => r.url === '/dist/maj/derniere.json' && r.ua === `LEQG-maj/${V0}`), 'A2 requête du manifeste, User-Agent LEQG-maj/' + V0,
       JSON.stringify(site.requetes.slice(-2)));
@@ -232,7 +232,7 @@ const JOUEUR = 'MajJoueur';
     console.log('-- E : auto: false --');
     remettre(); check(demarrer(), 'E0 relancé, état remis à zéro');
     site.manifeste = manifeste(V0);
-    await waitFor(() => /verifie\.resultat=/.test(etatMaj()), 30000, 500);
+    await waitFor(() => /verifie\.resultat=\w/.test(etatMaj()), 30000, 500);
     const a = await connecter(ADMIN);
     await sleep(4000);
     site.manifeste = manifeste('2.13.3', { auto: false, notes: 'Il faut un nouveau port.' });
@@ -260,7 +260,7 @@ const JOUEUR = 'MajJoueur';
     site.manifeste = manifeste(V0);
     opts = `-Dleqg.maj.url=${URL_MANIFESTE} -Dleqg.maj.delai-secondes=5 -Dleqg.maj.test-panne=2.13.4:module`;
     check(demarrer(), 'F0 relancé (' + V0 + ')');
-    await waitFor(() => /verifie\.resultat=/.test(etatMaj()), 30000, 500);
+    await waitFor(() => /verifie\.resultat=\w/.test(etatMaj()), 30000, 500);
     const a = await connecter(ADMIN);
     const j = await connecter(JOUEUR);
     await sleep(1500);
@@ -275,7 +275,7 @@ const JOUEUR = 'MajJoueur';
     check(fs.existsSync(path.join(MAJ, 'precedente', 'LEQG.jar')) && sha256(fs.readFileSync(path.join(MAJ, 'precedente', 'LEQG.jar'))) === sha256(JARS[V0])
       && fs.readFileSync(path.join(MAJ, 'precedente', 'version.txt'), 'utf8').trim() === V0, 'F3 ancienne version gardée dans plugins/LEQG/maj/precedente/');
     await waitFor(() => a.inbox.slice(n0).some((m) => /2\.13\.3 de LEQG est prête/.test(m)), 5000, 200);
-    check(a.inbox.slice(n0).some((m) => /La 2\.13\.3 de LEQG est prête : elle s'installera tout seul dès que plus personne ne joue/.test(m)),
+    check(a.inbox.slice(n0).some((m) => /La 2\.13\.3 de LEQG est prête : elle s'installera toute seule dès que plus personne ne joue/.test(m)),
       'F4 admin prévenu : « prête, tout seul dès que plus personne ne joue »', a.inbox.slice(n0).join(' | ').slice(0, 300));
     const d = await diag();
     check(/La 2\.13\.3 de LEQG est prête/.test(d) && !/Nouvelle version de LEQG posée/.test(d), 'F5 leqg diag : une seule ligne, celle de la mise à jour', ligneMaj(d));
@@ -387,6 +387,7 @@ const JOUEUR = 'MajJoueur';
     L.rcon('leqg maj annuler');
     await sleep(8000);
     check(enMarche() && version() === V0 && !posee(), 'I6 coupée : pas de redémarrage tout seul, annulé proprement');
+    fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/^(maj:\n(?:.*\n)*?\s+auto:) false/m, '$1 true'));
   }
 
   if (SCENARIOS.includes('J')) {
@@ -427,7 +428,7 @@ zo.close()`, bizarre, bizarre + '.2']);
     opts = `-Dleqg.maj.url=${URL_MANIFESTE} -Dleqg.maj.delai-secondes=5`;
     site.manifeste = manifeste(V0);
     check(demarrer(), 'K0 démarré');
-    await waitFor(() => /verifie\.resultat=/.test(etatMaj()), 30000, 500);
+    await waitFor(() => /verifie\.resultat=\w/.test(etatMaj()), 30000, 500);
     const autre = path.join(path.dirname(UPDATE), 'LEQG-copie.jar');
     fs.mkdirSync(path.dirname(UPDATE), { recursive: true });
     fs.writeFileSync(autre, JARS['2.13.3']);
@@ -449,7 +450,7 @@ zo.close()`, bizarre, bizarre + '.2']);
     fs.copyFileSync(JAR0, JAR); // l'admin remet l'ancien jar (plugins/LEQG/maj/precedente/LEQG.jar)
     check(demarrer() && version() === V0, 'L1 la ' + V0 + ' remise à la main tourne');
     check(/LEQG est revenu à la main de la 2\.13\.3 à la /.test(journal()), 'L2 console : « revenu à la main de la 2.13.3 »');
-    await waitFor(() => /verifie\.resultat=/.test(etatMaj().replace(/verifie\.resultat=A_JOUR/, '')), 30000, 500);
+    await waitFor(() => /verifie\.resultat=IGNOREE/.test(etatMaj()), 30000, 500);
     check(await verifier() === 'IGNOREE' && !posee(), 'L3 la 2.13.3 n\'est pas réinstallée toute seule');
     site.manifeste = manifeste('2.13.4');
     check(await verifier() === 'TELECHARGEE', 'L4 la version suivante (2.13.4), elle, est installée');

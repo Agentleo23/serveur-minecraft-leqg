@@ -139,8 +139,8 @@ public record Verification(String url, String versionEnPlace, File jarEnPlace, F
             return Resultat.de(Type.MANUELLE, m, "la " + m.version() + " demande une étape à la main");
         }
         if (!forcer && echouees.contains(m.version())) {
-            return Resultat.de(Type.IGNOREE, m, "la " + m.version() + " n'a pas démarré une première fois : pas réinstallée"
-                    + " toute seule");
+            return Resultat.de(Type.IGNOREE, m, "la " + m.version() + " a mal démarré (ou a été retirée) : elle n'est plus"
+                    + " installée toute seule");
         }
         if (!forcer && ecartees.contains(m.version())) {
             return Resultat.de(Type.IGNOREE, m, "la " + m.version() + " a été refusée (leqg maj annuler)");

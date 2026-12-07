@@ -552,7 +552,7 @@ Toutes les 3 heures, LEQG regarde s'il existe une nouvelle version (un petit fic
 1. il la télécharge, vérifie qu'elle est complète et que c'est bien LEQG (empreinte SHA-256, taille, version), garde
    une copie de la version actuelle dans `plugins/LEQG/maj/precedente/`, et pose la nouvelle dans
    `plugins/update/LEQG.jar` (Paper la met en place au redémarrage suivant). Rien ne change en jeu ;
-2. les admins connectés sont prévenus dans le chat : « La 2.x.y de LEQG est prête : elle s'installera tout seul dès
+2. les admins connectés sont prévenus dans le chat : « La 2.x.y de LEQG est prête : elle s'installera toute seule dès
    que plus personne ne joue… » (et à chaque connexion d'un admin tant qu'elle attend) ;
 3. **dès que le serveur est vide depuis une minute**, LEQG redémarre le serveur (compte à rebours de 10 secondes ;
    si quelqu'un se connecte pendant ce temps, c'est annulé et ça attendra le prochain moment où le serveur est vide).
