@@ -1337,3 +1337,76 @@ connecté. » ; `coffre-illisible` → « Son coffre de survie est illisible : r
 **Radio rouge (2.5.3, rien à faire côté bot)** : la radio de la meute est un `minecraft:red_dye` avec
 `custom_model_data` `leqg:talkie_meute` / `leqg:talkie_meute_allume` (pack de ressources `leqg-ressources-7322700884e6`) ;
 dans un `inventaire`, elle n'apparaît jamais (refus `loupgarou` pendant la partie, objets retirés à la fin).
+
+## 15. Patch notes (notes de mise à jour) — contrat commun plugin ↔ bot
+
+Demande du propriétaire (07/12/2026) : « À chaque mise à jour, un patch note qui s'envoie automatiquement dans
+#serveur-minecraft (corrections, nouveautés…). Et quand quelqu'un rejoint le serveur pour la première fois depuis la
+mise à jour, il a un message avec les informations de la mise à jour, puis il peut cliquer sur OK pour continuer à
+jouer. »
+
+### 15.1 Les notes : `plugin/src/main/resources/patchnotes.yml`
+Dans le plugin (jamais copiées dans `plugins/LEQG`), **une entrée par version, la plus récente en haut** :
+`version` (exactement celle du plugin, entre guillemets), `date` (`AAAA-MM-JJ`, entre guillemets), `titre` (court),
+`nouveautes` (liste), `corrections` (liste), `autres` (liste, facultative). Textes en français simple pour des
+joueurs (pas de jargon), tutoiement. **Chaque nouvelle version DOIT ajouter son entrée** : le test JUnit
+`PatchNotesTest` lit la version de `pom.xml` et échoue si elle n'a pas d'entrée, si une entrée ne dit rien, si l'ordre
+n'est pas du plus récent au plus ancien, si une version a deux entrées, si une date n'a pas la bonne forme, ou si un
+texte contient « (s) », `@everyone` ou `@here`.
+
+**Limites communes** (le test du plugin les impose au fichier ; le bot les tient sans rien perdre) : `titre` 60
+caractères au plus, **20 lignes au plus par section**, **300 caractères au plus par ligne**. Le bot, lui, accepte
+plus large (500 caractères par ligne, 60 lignes par section ; au-delà, la dernière ligne devient « … et N de plus :
+tape /nouveautes en jeu ») : un plugin qui les dépasserait par erreur ne fait jamais planter ni tronquer en silence.
+
+### 15.2 Côté plugin : l'événement `patchnote` (code : `fr.leqg.core.patchnotes`)
+- Au démarrage, une version **jamais annoncée** (mémoire : `plugins/LEQG/patchnotes/annonces.yml`, liste
+  `annoncees`) est ajoutée au journal des événements du module Discord (`discord/evenements.jsonl`, celui de l'op
+  `evenements`, § 14.4) : **un événement par version manquée, au plus les 3 dernières, de la plus ancienne à la plus
+  récente**, au premier tick, donc **après** `demarrage` (et `mise-a-jour`) :
+  `{"n":…, "t":…, "type":"patchnote", "donnees":{"version":"2.13.2","date":"2026-12-07","titre":"…",
+  "nouveautes":[…],"corrections":[…],"autres":[…]}}` (les trois listes sont toujours là, vides si rien).
+- **Toute première fois** (pas de `annonces.yml`, ou fichier abîmé mis de côté en `.illisible`) : seule la version
+  en place est à annoncer (les plus anciennes sont notées « déjà annoncées »).
+- **Module Discord éteint** : rien n'est écrit, la version reste « à annoncer » ; le plugin regarde toutes les 30 s,
+  donc elle part dès que le module est allumé (`leqg reload`), au plus les 3 dernières. Une version n'est jamais
+  annoncée deux fois (mémoire écrite tout de suite après l'ajout au journal), ni après un redémarrage, ni après un
+  `leqg reload`.
+- `nouveautes etat` (console, RCON, admin) : « Version 2.13.2 : notes présentes. Discord : allumé. À annoncer : rien. »
+  et, pour chaque joueur connecté, « vu 2.13.2 », « en attente », « écran ouvert » ou « rien vu ».
+
+### 15.3 Côté bot : le message dans #serveur-minecraft
+Quand le bot lit un événement `patchnote`, il poste dans le salon Minecraft du Discord (celui des statuts, que le
+propriétaire appelle « serveur-minecraft ») un beau message (embed) **« 📢 Mise à jour X.Y.Z — titre »**, avec les
+sections **✨ Nouveautés**, **🛠️ Corrections**, **📌 Autres** (les vides sont omises ; une ligne « • … » par élément),
+la date en pied ; **découpé proprement** si c'est trop long (limites des embeds : 1 024 caractères par champ,
+6 000 par message ; couper entre deux lignes, jamais au milieu) ; **jamais deux fois la même version** (mémoire côté
+bot, par numéro de version, en plus du `n` du journal) ; **pas de `@everyone`** ni d'autre mention (échapper le texte
+comme les autres événements, § 2.6).
+
+Précisions (bot, `src/features/minecraft/`, branche `minecraft-l6`) :
+- Les champs sont lus dans `donnees` (forme réelle du journal) ; à la racine de l'événement, acceptés aussi.
+- Mémoire des versions postées : `mc_patchnotes` (100 dernières). Le plugin peut redonner une version (fichier
+  `annonces.yml` perdu, sauvegarde restaurée, journal neuf) : le bot ne la reposte jamais. Une note sans `version`,
+  ou marquée `equipe`, n'est pas postée.
+- Une note n'entre **jamais** dans le résumé « 🕒 Pendant que le bot ne regardait pas » : toujours postée en entier,
+  à sa place dans l'ordre des événements (donc après « ⬆️ Nouvelle version »).
+- Discord refuse (panne, salon introuvable) : réessayée au passage suivant, puis de plus en plus rarement (1, 2, 4…
+  min, au plus toutes les 30 min), **abandonnée après 24 h** (`mc_patchnotes_attente`). Si le premier message passe
+  et qu'un morceau « (suite) » rate, la version compte comme postée (pas de doublon du début).
+- Premier contact du bot avec un journal (bot tout neuf, jamais connecté) : il part du dernier numéro, comme pour les
+  autres événements ; une note écrite avant ce premier contact n'est pas postée (`/nouveautes` en jeu la montre).
+- Le salon : emoji d'état dans son nom (🟢 en ligne, 🟠 maintenance ou figé, 🔴 éteint ; 2 renommages par 10 min
+  au plus) et message d'état **toujours en bas** (plus épinglé), reposté 15 s après le dernier message du bot ;
+  une lecture ratée du message d'état (Discord qui ne répond pas, autre chose que « message inconnu ») n'en poste
+  pas un deuxième (5 ratés de suite au plus).
+
+### 15.4 En jeu (pas de travail pour le bot)
+À la connexion d'un joueur qui n'a pas vu la version en place (mémoire par UUID : `plugins/LEQG/patchnotes/vus.yml`),
+un écran (dialogue « notice » de Paper) montre les notes de toutes les versions qu'il a manquées (au plus 3, la plus
+récente d'abord) avec un bouton **OK** ; « vu » quand il clique OK ou ferme l'écran (Échap). Un **tout nouveau joueur**
+ne le voit pas (il a déjà le message de bienvenue) ; un ancien joueur dont on ne sait rien voit la version en place.
+L'écran attend la réponse au pack de ressources (au plus 90 s), ne s'ouvre ni aux mini-jeux ni pendant une partie de
+Loup-Garou en temps réel (il s'ouvre au retour en survie, ou à la fin de la partie). Parti avant OK : il le reverra.
+`/nouveautes` le rouvre (`/nouveautes tout` : les 3 dernières versions). Repli si l'écran ne peut pas s'ouvrir : les
+notes dans le chat avec « [ OK ] » cliquable (`/nouveautes ok`).

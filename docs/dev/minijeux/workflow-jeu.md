@@ -24,7 +24,11 @@ on prend le temps de faire de **belles cartes** et un jeu qui marche vraiment.
    d'or du journal (`Presence`, `dansLArene`, `quitterLesParties`). On fait le jeu complet : au moins deux cartes
    générées par le code, sur le thème du QG ; les stats `mj.<clé>.*` ; les réglages dans `minijeux.yml` (en passant
    par ConfigUpdates/PublishedConfigs) ; les docs (GUIDE-JOUEUR, ADMIN, guide § 14 « Passer de … à … », TESTING,
-   journal) ; JUnit et un banc de bots.
+   journal) ; JUnit et un banc de bots. **Les notes de mise à jour** (depuis la 2.13.3) : chaque nouvelle version
+   ajoute son entrée EN HAUT de `plugin/src/main/resources/patchnotes.yml` (version, date, titre, nouveautés,
+   corrections, autres ; français simple, tutoiement, pas de jargon) : elles partent dans #serveur-minecraft et
+   s'affichent en jeu à la connexion (`docs/dev/DISCORD.md` § 15). Le test `PatchNotesTest` échoue si la version du
+   pom n'a pas son entrée.
 2. **Directeur artistique.** Il regarde les cartes au vrai client (portablemc + Xvfb), prend des captures et dresse
    une liste précise de retouches.
 3. **Embellir.** On applique les retouches, puis on les vérifie au vrai client.

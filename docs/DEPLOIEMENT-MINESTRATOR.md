@@ -671,6 +671,10 @@ ensuite (voir « La mise à jour automatique », plus haut).
 4. `leqg diag` finit par **`Tout est en ordre ✔`**, avec la ligne « Mise à jour automatique en marche : LEQG 2.13.2
    est la dernière version » (ou « aucune version publiée pour l'instant » : pareil, rien à faire).
 
+Elle apporte aussi les **notes de mise à jour** : à chaque nouvelle version, ce qui change est posté dans
+#serveur-minecraft sur le Discord (si le lien avec le bot est allumé), et chaque joueur voit en jeu, à sa première
+connexion après la mise à jour, un écran avec les nouveautés et un bouton **OK** (`/nouveautes` pour le revoir).
+
 `plugins/LEQG/config.yml` se met à jour tout seul si tu ne l'avais pas modifié (il gagne la section `maj:`). Si tu
 l'avais modifié, la console le signale comme d'habitude : la mise à jour automatique marche quand même, avec ses
 réglages par défaut (recopie la section `maj:` depuis `plugins/LEQG/modeles/config.yml` si tu veux la régler).

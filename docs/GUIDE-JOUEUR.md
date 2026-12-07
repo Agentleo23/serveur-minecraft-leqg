@@ -833,6 +833,7 @@ une pause (`/lg pause`) : la partie reprend alors au lever du soleil suivant.
 | `/lg` | Le Loup-Garou en temps réel (§ 10) |
 | `/hud` | Masquer ou réafficher le tableau à droite (aussi `/hud on`, `/hud off`) |
 | `/couleur` | Qui est qui sur la barre de repérage ; `/couleur <couleur>` change la tienne |
+| `/nouveautes` | Revoir ce qui a changé à la dernière mise à jour (après chaque mise à jour, un écran te le montre une fois à ta connexion : clique sur **OK** pour continuer à jouer ; c'est aussi posté dans #serveur-minecraft sur le Discord) |
 | `/skins` | Le menu des skins : un clic, et ton skin change tout de suite (`/skin set <pseudo>` prend le skin d'un joueur Minecraft, `/skin clear` remet le tien) |
 | `/g <message>` (ou `/global`, `/crier`) | Message à tout le serveur, comme un message qui commence par `!` |
 | `/radio` (ou `/talkie`) | Le talkie-walkie : aide, `/radio on`, `/radio off`, `/radio freq 7`, `/radio menu` |
