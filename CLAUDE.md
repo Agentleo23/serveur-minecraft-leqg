@@ -225,6 +225,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** — **2.15.0 publiée** (pack `6ca6c7fa…`, `dist/maj/` : `LEQG-2.15.0-707fa51077b2.jar`, `auto=true`) : Death Run (Temple du QG, Usine du QG, Château de glace ; piégeur dans sa cabine, 15 pièges par carte, chasse au piégeur, deux piégeurs à partir de 10), retouches du directeur artistique (cabine basse et vitrée : le piégeur voit enfin les coureurs ; avertissement 0,4 s avant chaque piège), sceptique (arrivé bloqué dans une fosse, deux piégeurs, chacun son tour). Essai sur serveur neuf OK (`LEQG_GRAVESX_LIB` évite le 429 de Maven Central). Suite : **2.16.0 Le Mur** (`lemur`, `leqg45`).
 - **08/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Death Run 2.15.0** (même branche
   `leqg44/deathrun`, rien de publié ni poussé). Réparé : un **arrivé revenu dans le couloir** tombait dans une fosse et
   y restait bloqué (plus éliminable) → il reste dans la salle d'arrivée (et la cabine pour la chasse) ; **deux
