@@ -1,0 +1,262 @@
+package fr.leqg.minijeux.jeux.defense;
+
+import fr.leqg.minijeux.jeu.PlanArene;
+import fr.leqg.minijeux.monde.maquette.Etats;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * « Le QG assiégé » (logique pure) : le QG, un petit fort de pierre au milieu d'une plaine, au coucher du soleil. Le
+ * Hall (le cœur du QG au milieu, sous sa verrière, et le marchand) ; derrière des portes à acheter, l'Armurerie à
+ * l'est, l'Infirmerie au sud et la Réserve à l'ouest. Les monstres sortent de huit vieilles arches noires au bord de
+ * la plaine et suivent leurs chemins de terre jusqu'aux barricades.
+ */
+final class DessinQG {
+
+    static final int SOL = Atelier.SOL;
+    static final PlanDefense.Boite LIMITE = new PlanDefense.Boite(-42, SOL - 8, -42, 42, SOL + 26, 42);
+
+    static final Atelier.Style STYLE = new Atelier.Style("polished_andesite", "stone_bricks", "stone_bricks",
+            "cracked_stone_bricks", "cobbled_deepslate", "polished_deepslate", "spruce_planks", "oak_planks",
+            "spruce_planks", "deepslate_bricks", "dark_oak_planks", "iron_bars", "coarse_dirt", "dirt_path",
+            Etats.lanterne("lantern", true));
+
+    private static final List<String> PLANTES = List.of("short_grass", "short_grass", "short_grass", "fern",
+            "dead_bush", "poppy", "dandelion", "short_grass", "cornflower");
+
+    private DessinQG() {
+    }
+
+    static PlanDefense dessiner(long graine) {
+        Atelier a = new Atelier(graine ^ 0x5E6E0L, STYLE);
+        a.solPlat(LIMITE.x1() - 2, LIMITE.z1() - 2, LIMITE.x2() + 2, LIMITE.z2() + 2, (x, z) -> {
+            double r = a.b.fractal(x, z, 9, 2);
+            double h = a.b.hasard(x, 3, z);
+            return r < 0.32 ? (h < 0.5 ? "coarse_dirt" : "podzol") : r > 0.7 && h < 0.3 ? "moss_block" : "grass_block";
+        }, "dirt");
+        a.collines(LIMITE, 30, 0.75, "grass_block", "stone", "dirt");
+
+        int hall = a.salle("le Hall", 0, Boutique.Bonus.AUCUN, -8, -8, 8, 8, 6);
+        int arm = a.salle("l'Armurerie", 750, Boutique.Bonus.ARMURERIE, 10, -6, 20, 6, 5);
+        int inf = a.salle("l'Infirmerie", 750, Boutique.Bonus.INFIRMERIE, -6, 10, 6, 20, 5);
+        int res = a.salle("la Réserve", 500, Boutique.Bonus.AUCUN, -20, 4, -10, 14, 5);
+        a.porte(arm, hall, 9, -1, 'z');
+        a.porte(inf, hall, -1, 9, 'x');
+        a.porte(res, hall, -9, 5, 'z');
+
+        a.entree(hall, "la Porte du Nord", "north", -1, 0, -36);
+        a.entree(hall, "la Fenêtre de l'Ouest", "west", -2, -36, -1);
+        a.entree(arm, "la Brèche de l'Est", "east", -1, 36, 0);
+        a.entree(arm, "la Fenêtre de l'Armurerie", "north", 15, 15, -36);
+        a.entree(inf, "la Porte du Sud", "south", -1, 0, 36);
+        a.entree(inf, "la Fenêtre de l'Infirmerie", "east", 15, 36, 15);
+        a.entree(res, "la Fenêtre de la Réserve", "west", 9, -36, 9);
+        a.entree(res, "la Porte de la Réserve", "south", -16, -16, 36);
+        for (Atelier.Ouverture o : List.copyOf(a.ouvertures)) {
+            a.antre((int) Math.floor(o.apparition().x()), (int) Math.floor(o.apparition().z()), dehors(o),
+                    "mossy_stone_bricks", "cracked_stone_bricks", "blackstone");
+        }
+
+        PlanDefense.Bloc coeur = a.coeur(0, 0, SOL + 7);
+        interieur(a, hall, arm, inf, res);
+        for (int s = 0; s < a.salles.size(); s++) {
+            a.creneaux(s, "stone_bricks");
+            a.fenetres(s, "glass_pane", 4);
+        }
+        tours(a);
+        nature(a);
+        a.murInvisible(LIMITE, SOL + 26);
+
+        List<PlanArene.Point> app = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            double ang = Math.PI * 2 * i / 8 + Math.PI / 8;
+            double x = Math.round(Math.sin(ang) * 3.6) + 0.5;
+            double z = Math.round(Math.cos(ang) * 3.6) + 0.5;
+            app.add(new PlanArene.Point(x, SOL + 1, z, Atelier.yaw((int) Math.signum(x), (int) Math.signum(z)), 0f));
+        }
+        a.enseignes.add(new PlanDefense.Enseigne(0.5, SOL + 9.5, -9.6, 180f,
+                "<gradient:#ffd166:#ef476f><b>QG</b></gradient>", 4f));
+        return a.plan(CarteDefense.QG, coeur, new PlanArene.Point(6.5, SOL + 1, 6.5, 135f, 0f), app,
+                new PlanArene.Point(0.5, SOL + 24, 24.5, 180f, 45f), new PlanArene.Point(0.5, SOL + 1, -4.5, 0f, 0f),
+                12600, LIMITE);
+    }
+
+    /** Le côté d'où viennent les monstres d'une entrée (vers l'extérieur de la carte, depuis leur antre). */
+    static String dehors(Atelier.Ouverture o) {
+        double x = o.apparition().x();
+        double z = o.apparition().z();
+        return Math.abs(x) >= Math.abs(z) ? (x > 0 ? "east" : "west") : (z > 0 ? "south" : "north");
+    }
+
+    private static void interieur(Atelier a, int hall, int arm, int inf, int res) {
+        var m = a.m;
+        // le Hall : un tapis rouge des portes au cœur, quatre piliers, des bannières
+        for (int z = -8; z <= 8; z++) {
+            if (Math.abs(z) > 2) {
+                m.poser(0, SOL + 1, z, "red_carpet");
+            }
+        }
+        for (int x = -8; x <= 8; x++) {
+            if (Math.abs(x) > 2) {
+                m.poser(x, SOL + 1, 0, "red_carpet");
+            }
+        }
+        for (int[] p : new int[][]{{-5, -5}, {5, -5}, {-5, 5}, {5, 5}}) {
+            for (int y = SOL + 1; y <= SOL + 6; y++) {
+                m.poser(p[0], y, p[1], y == SOL + 1 || y == SOL + 6 ? "chiseled_stone_bricks" : "polished_deepslate");
+            }
+            m.poser(p[0], SOL + 5, p[1] + (p[1] > 0 ? -1 : 1), Etats.torcheMurale("wall_torch", p[1] > 0 ? "north" : "south"));
+        }
+        // le comptoir du marchand (coin sud-est)
+        for (int i = 3; i <= 8; i++) {
+            m.poser(i, SOL + 1, 4, Etats.escalier("dark_oak_stairs", "south", true));
+            m.poser(4, SOL + 1, i, Etats.escalier("dark_oak_stairs", "east", true));
+        }
+        m.effacer(4, SOL + 1, 4);
+        m.poser(4, SOL + 1, 4, "barrel[facing=up,open=false]");
+        m.effacer(4, SOL + 1, 6);
+        m.poser(8, SOL + 1, 8, "barrel[facing=up,open=false]");
+        m.poser(8, SOL + 2, 8, Etats.lanterne("lantern", false));
+        m.poser(7, SOL + 1, 8, "chest[facing=north,type=single,waterlogged=false]");
+        // l'entrée du comptoir (on y passe depuis le tapis)
+        m.effacer(6, SOL + 1, 4);
+        // les murs du Hall : bibliothèques et bannières bleues
+        a.contreMur(hall, 3, (x, z, r) -> r % 3 == 0 ? "bookshelf" : null);
+        for (int[] p : new int[][]{{-3, -8, 0}, {3, -8, 0}, {-8, -4, 1}, {-8, 4, 1}, {8, -4, 2}, {-3, 8, 3}, {3, 8, 3}}) {
+            String face = switch (p[2]) {
+                case 0 -> "south";
+                case 1 -> "east";
+                case 2 -> "west";
+                default -> "north";
+            };
+            if (m.vide(p[0], SOL + 4, p[1])) {
+                m.poser(p[0], SOL + 4, p[1], Etats.banniereMurale("blue", face));
+            }
+        }
+        // l'Armurerie : enclumes, meules, tables de forge, tonneaux, râteliers
+        a.contreMur(arm, 2, (x, z, r) -> switch (r % 6) {
+            case 0 -> "anvil[facing=north]";
+            case 1 -> "grindstone[face=floor,facing=north]";
+            case 2 -> "smithing_table";
+            case 3 -> "barrel[facing=up,open=false]";
+            case 4 -> "blast_furnace[facing=" + a.versLInterieur(arm, x, z) + ",lit=false]";
+            default -> "iron_block";
+        });
+        // l'Infirmerie : des lits blancs, des alambics, un chaudron
+        Atelier.Chantier ci = a.salles.get(inf);
+        for (int x = ci.x1 + 1; x <= ci.x2 - 1; x += 3) {
+            if (Math.abs(x) <= 2) {
+                continue;
+            }
+            m.poser(x, SOL + 1, ci.z2, "white_bed[facing=north,occupied=false,part=head]");
+            m.poser(x, SOL + 1, ci.z2 - 1, "white_bed[facing=north,occupied=false,part=foot]");
+        }
+        m.poser(ci.x1, SOL + 1, ci.z1 + 2, "brewing_stand[has_bottle_0=true,has_bottle_1=false,has_bottle_2=true]");
+        m.poser(ci.x2, SOL + 1, ci.z1 + 2, "water_cauldron[level=3]");
+        m.poser(ci.x1, SOL + 1, ci.z1 + 5, "brewing_stand[has_bottle_0=false,has_bottle_1=true,has_bottle_2=false]");
+        for (int x = ci.x1 + 1; x <= ci.x2 - 1; x++) {
+            for (int z = ci.z1 + 3; z <= ci.z1 + 6; z++) {
+                if (m.vide(x, SOL + 1, z)) {
+                    m.poser(x, SOL + 1, z, "white_carpet");
+                }
+            }
+        }
+        ci.coin = new PlanArene.Point(0.5, SOL + 1, ci.z1 + 5.0, 0f, 0f);
+        // la Réserve : tonneaux, bottes de foin, caisses
+        a.contreMur(res, 2, (x, z, r) -> switch (r % 4) {
+            case 0 -> "barrel[facing=up,open=false]";
+            case 1 -> "hay_block[axis=y]";
+            case 2 -> "spruce_planks";
+            default -> "composter[level=0]";
+        });
+    }
+
+    /** Deux tours carrées aux coins nord du Hall, avec un toit pointu et un drapeau bleu. */
+    private static void tours(Atelier a) {
+        var m = a.m;
+        for (int[] t : new int[][]{{-11, -11}, {11, -11}}) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    boolean mur = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+                    for (int y = SOL; y <= SOL + 12; y++) {
+                        if (mur || y == SOL || y == SOL + 12) {
+                            m.poser(t[0] + dx, y, t[1] + dz, mur && a.b.hasard(t[0] + dx, y, t[1] + dz) < 0.2
+                                    ? "cracked_stone_bricks" : "stone_bricks");
+                        }
+                    }
+                    if (mur && ((dx + dz) & 1) == 0) {
+                        m.poser(t[0] + dx, SOL + 13, t[1] + dz, "stone_bricks");
+                    }
+                }
+            }
+            m.poser(t[0], SOL + 13, t[1], "dark_oak_fence");
+            m.poser(t[0], SOL + 14, t[1], "dark_oak_fence");
+            m.poser(t[0], SOL + 15, t[1], "dark_oak_fence");
+            m.poser(t[0], SOL + 16, t[1], Etats.banniere("blue", 8));
+            for (int y = SOL + 4; y <= SOL + 9; y += 5) {
+                m.poser(t[0], y, t[1] - 2, "glass_pane");
+                m.poser(t[0] - 2, y, t[1], "glass_pane");
+                m.poser(t[0] + 2, y, t[1], "glass_pane");
+            }
+            a.reserver(t[0] - 3, t[1] - 3, t[0] + 3, t[1] + 3);
+        }
+    }
+
+    private static void nature(Atelier a) {
+        var m = a.m;
+        var b = a.b;
+        // des arbres et des rochers loin des chemins ; des herbes et des fleurs partout ailleurs
+        for (int x = LIMITE.x1() + 2; x <= LIMITE.x2() - 2; x++) {
+            for (int z = LIMITE.z1() + 2; z <= LIMITE.z2() - 2; z++) {
+                double r = b.hasard(x, 91, z);
+                double d = Math.max(Math.abs(x), Math.abs(z));
+                if (d > 24 && r < 0.010 && a.libre(x, z, 3)) {
+                    if (b.hasard(z, 5, x) < 0.55) {
+                        a.chene(x, SOL, z, 4 + (int) (b.hasard(x, 6, z) * 3), "oak_log", "oak_leaves");
+                    } else {
+                        a.chene(x, SOL, z, 5 + (int) (b.hasard(x, 6, z) * 3), "dark_oak_log", "dark_oak_leaves");
+                    }
+                    a.occuper(x, z, 3);
+                } else if (d > 16 && r > 0.995 && a.libre(x, z, 2)) {
+                    a.rocher(x, SOL, z, 1.4 + b.hasard(x, 4, z), "andesite", "cobblestone", "mossy_cobblestone", "stone");
+                    a.occuper(x, z, 2);
+                } else if (d > 16 && r > 0.988 && r <= 0.995 && a.libre(x, z, 1)) {
+                    tombe(a, x, z);
+                    a.occuper(x, z, 1);
+                }
+            }
+        }
+        for (int x = LIMITE.x1(); x <= LIMITE.x2(); x++) {
+            for (int z = LIMITE.z1(); z <= LIMITE.z2(); z++) {
+                if (!a.reserve(x, z) && m.est(x, SOL, z, "grass_block") && m.vide(x, SOL + 1, z)
+                        && b.hasard(x, SOL + 11, z) < 0.22) {
+                    m.poser(x, SOL + 1, z, PLANTES.get((int) (b.hasard(z, 3, x) * PLANTES.size())));
+                }
+            }
+        }
+        // des lanternes sur poteaux le long des murs du fort
+        for (int[] p : new int[][]{{-12, -4}, {-12, 3}, {4, -12}, {-4, -12}, {23, -9}, {23, 9}, {-9, 23}, {9, 23},
+                {-23, 1}, {-23, 17}}) {
+            if (a.libre(p[0], p[1], 0)) {
+                a.lampadaire(p[0], SOL, p[1], 2, "dark_oak_fence", "lantern");
+            }
+        }
+        // et des feux de camp du siège, éteints, au loin
+        for (int[] p : new int[][]{{-28, -24}, {27, -26}, {28, 28}, {-28, 26}}) {
+            if (a.libre(p[0], p[1], 1)) {
+                m.poser(p[0], SOL + 1, p[1], Etats.feuDeCamp(true, "north"));
+                m.poser(p[0] + 1, SOL + 1, p[1], "spruce_log[axis=z]");
+                m.poser(p[0] - 1, SOL + 1, p[1], "spruce_log[axis=z]");
+                a.occuper(p[0], p[1], 2);
+            }
+        }
+    }
+
+    /** Une vieille tombe : une dalle de pierre moussue et une croix de muret. */
+    private static void tombe(Atelier a, int x, int z) {
+        a.m.poser(x, SOL + 1, z, "mossy_cobblestone_wall");
+        a.m.poser(x, SOL + 2, z, "mossy_cobblestone_wall");
+        a.m.poser(x, SOL, z + 1, "coarse_dirt");
+    }
+}
