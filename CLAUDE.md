@@ -225,6 +225,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** (encore plus tard) — **Contre-vérification sceptique de la Défense du QG (2.14.0)** (même branche
+  `leqg43/defense`, rien de publié ni poussé). Réparé : `ConcurrentModificationException` (« erreur pendant la
+  partie ») quand un monstre coincé était retiré ; joueur parti crédité de toutes les vagues (stats, record) ;
+  « 1 pièces » ; boss mal accordés (« La Brute est vaincue », « Elle arrive », « dont la Brute ») ; ravitaillement pris
+  deux fois entre deux fins de vague ; « Tout le monde est prêt » oublié quand le dernier pas prêt part ; joueur tout
+  contre la barricade qui ne pouvait pas reclouer ; achat des barricades qui clouait des planches sur quelqu'un dans le
+  trou. Nouveau banc F11 (jar d'avant : 55/69, les 14 défauts vus). Bancs : JUnit 1116, Python 140 · check-config 71,
+  `defense-banc.js tout` 500/501 puis F11 69/69 ×5, B1-B12 137/137, LG1 55/55, maj 2.13.2 → 2.14.0 41/41 (détails
+  dans TESTING). **Verdict : prêt à publier.**
 - **08/12/2026** (plus tard) — **Retouches du directeur artistique de la Défense du QG** (même branche
   `leqg43/defense`, rien de publié ni poussé) : toutes faites. Équilibrage : deux premières vagues douces (1 puis 2
   entrées, planches arrachées lentement), cœur plus solide (+25 % par joueur, 1 à 3 points par coup, soin au répit),

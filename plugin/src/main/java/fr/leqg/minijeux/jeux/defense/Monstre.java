@@ -91,6 +91,29 @@ public enum Monstre {
         return boss;
     }
 
+    /** « La Brute » est au féminin (accords : « vaincue », « Elle arrive »). */
+    public boolean feminin() {
+        return this == BRUTE || this == ARAIGNEE;
+    }
+
+    /** Son nom au milieu d'une phrase : « la Brute », « le Roi Squelette », « Zombie ». */
+    public String nomDansLaPhrase() {
+        if (nom.startsWith("La ") || nom.startsWith("Le ")) {
+            return Character.toLowerCase(nom.charAt(0)) + nom.substring(1);
+        }
+        return nom;
+    }
+
+    /** « La Brute est vaincue ! », « Le Bourreau est vaincu ! ». */
+    public String vaincu() {
+        return nom + " est " + (feminin() ? "vaincue" : "vaincu") + " !";
+    }
+
+    /** « Il » ou « Elle » (le boss qui arrive). */
+    public String pronom() {
+        return feminin() ? "Elle" : "Il";
+    }
+
     /** Le temps entre deux coups au cœur du QG (ms) : un monstre ne le frappe pas plus souvent. */
     public static final long COUP_AU_COEUR_MS = 2000;
 

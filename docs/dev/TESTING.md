@@ -3555,3 +3555,47 @@ Pas vu au vrai client : le menu des meilleurs joueurs pendant la fête (les mons
 joueur à créditer ; vu par les bots en F1), le Bourreau (violet) et la Brute (rouge) au vrai client (vus par les bots
 en F4 : couleurs dans le code et le test). Les vues « horizon » du Village sont prises depuis l'intérieur du toit de la
 Mairie, plus haute maintenant (point de vue du script, pas un défaut de la carte).
+
+### Contre-vérification sceptique de la Défense du QG (2.14.0)
+
+Relecture de tout le code du jeu (`fr.leqg.minijeux.jeux.defense`, l'écouteur, le cadre des mini-jeux qu'il touche)
+puis attaques sur le banc : départs à chaque étape, deux parties, `/survie`, réglages abîmés, monstres coincés, achats
+au mauvais moment, textes. Réparé (chaque réparation a son test JUnit ou sa vérification dans le nouveau banc **F11**) :
+
+- **erreur en pleine partie** quand un monstre coincé était retiré (au 4e essai) : il était enlevé de la liste pendant
+  qu'on la parcourait (`ConcurrentModificationException`, « Jeu defense : erreur pendant la partie ») → on parcourt une
+  copie ;
+- un joueur **parti** était crédité de toutes les vagues de la partie (vagues tenues, record) → compté jusqu'à son
+  départ (Sk3, parti pendant la préparation : 0 vague, pas de record) ;
+- « Il te manque 1 pièces » (boutique et portes) → « 1 pièce » (`TextUtil.count`) ;
+- boss mal accordés : « La Brute est vaincu », « Il arrive » pour la Brute, « dont La Brute » → « La Brute est
+  vaincue ! », « Elle arrive par … », « dont la Brute », « Sk1 abat la Brute ! » (et « le Roi Squelette ») ; une balise
+  `</white>` en trop dans l'annonce du boss ;
+- le **ravitaillement** (Réserve, Grange, Hangar) se prenait deux fois entre deux fins de vague (au répit, puis pendant
+  la vague suivante) → celui du répit compte pour la vague qui suit (« Déjà pris ») ;
+- quand le **dernier joueur pas prêt partait**, les autres (tous prêts) attendaient la fin de la préparation → « Tout le
+  monde est prêt » tout de suite ;
+- un joueur **tout contre la barricade** ne pouvait pas reclouer (« Quelqu'un est dans le trou » : il se gênait
+  lui-même) → seul celui qui est dans le trou de la prochaine planche gêne ;
+- l'achat « Reclouer toutes les barricades » **clouait des planches sur un joueur ou un monstre** debout dans le trou
+  (le joueur s'étouffait dedans) → jamais sur quelqu'un : on s'arrête à sa planche.
+
+Vu et laissé (sans danger) : la boutique marche aussi pendant les vagues (le guide du joueur le dit maintenant) ; l'effet
+de flétrissement reste après un relevé ; un joueur à terre sous le vide continue de tomber (impossible sur nos cartes).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1116 tests, 0 échec (nouveaux : boss accordés, « Il te manque 1 pièce », ravitaillement entre deux fins de vague) |
+| Python `scripts/tests` · `check-config.py` | 140 OK (3 sautés) · 71 OK |
+| F11 avec le jar d'avant (`300001385d6a…`) | 55/69 : les 14 échecs sont les défauts ci-dessus (« 1 pièces », pas de « Tout le monde est prêt », « Quelqu'un est dans le trou », planche clouée sur Sk2, `ConcurrentModificationException`, « dont La Brute », « La Brute est vaincu », « Il arrive par » pour la Brute, stats de Sk3 : 6 vagues et record 6) |
+| `defense-banc.js tout` (jar final) | 500/501 : F1 105, F2 40, F3 20, F4 44, F5 21, F6 16, F7 80, F8 52, F9 9, F10 11, F11 67/68 (la planche d'à côté pas reclouée : un monstre se tenait dedans, à raison ; le banc retire maintenant les monstres de ce trou avant l'achat) |
+| F11 seul, répété (jar final) | 9 passages sur le même serveur : 69/69 les cinq derniers (réglages remis à neuf) ; avant, trois fois « 1 monstre gelé encore là » au bout de 80 s (voir plus bas), trois échecs « réglages » et une fois les stats de Sk1 lues trop tôt, tous après un passage arrêté en route qui avait laissé ses réglages et une partie à moitié comptée |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf) | 55/55 |
+| Mise à jour 2.13.2 → 2.14.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.13.2 publié) | 41/41 : « Nouvelle version de LEQG posée (2.14.0) », `minijeux.yml` mis à jour tout seul, `Tout est en ordre ✔` (1er essai 40/41 : GravesX désactivé, Maven Central en 429 pour bstats ; rejoué avec les bibliothèques de GravesX recopiées d'un autre serveur du banc) |
+
+Pas expliqué à fond : dans F11, les monstres sont gelés par le banc (lenteur 255) ; trois fois sur neuf (jamais sur les cinq
+derniers passages), un des dix n'a pas été retiré en 80 s. Le code ne retire un monstre coincé que s'il « devrait avancer » ; un monstre à moins de 3 blocs
+d'un joueur debout, ou tout près du cœur, est considéré comme en train de frapper et n'est jamais retiré. En vraie partie,
+un monstre n'est jamais gelé : il frappe ou se fait abattre. Le relevé de sa position est maintenant écrit par le banc
+s'il recommence.

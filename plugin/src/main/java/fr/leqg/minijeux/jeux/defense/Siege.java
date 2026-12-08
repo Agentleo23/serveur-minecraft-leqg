@@ -134,6 +134,14 @@ public final class Siege {
         return debutVague;
     }
 
+    /**
+     * Le « tour » du ravitaillement de la Réserve : un par tour, du début d'un répit (ou de la préparation) jusqu'à la
+     * fin de la vague qui le suit (la caisse se remplit quand une vague est repoussée).
+     */
+    public int tourDeRavitaillement() {
+        return phase == Phase.VAGUE ? Math.max(0, vague - 1) : vague;
+    }
+
     /** Est-ce la dernière vague ? */
     public boolean derniere() {
         return !reglages.sansFin() && vague >= reglages.vagues();

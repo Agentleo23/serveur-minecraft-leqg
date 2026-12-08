@@ -65,7 +65,7 @@ final class MenuBoutique implements MenuDeJeu {
     static String raison(Boutique.Verdict v, Boutique.Article a, int argent) {
         return switch (v) {
             case OK -> "Clic : acheter";
-            case PAS_ASSEZ -> "Il te manque " + (a.prix() - argent) + " pièces.";
+            case PAS_ASSEZ -> "Il te manque " + manque(a.prix() - argent) + ".";
             case DEJA -> "Tu l'as déjà.";
             case FERME -> "Ouvre d'abord " + a.besoin().nom() + ".";
             case UN_SEUL -> "Un seul à la fois.";
@@ -76,6 +76,11 @@ final class MenuBoutique implements MenuDeJeu {
                 default -> "Inutile pour l'instant.";
             };
         };
+    }
+
+    /** « 1 pièce », « 40 pièces » (ce qui manque pour un achat). */
+    static String manque(int n) {
+        return fr.leqg.core.TextUtil.count(Math.max(1, n), "pièce", "pièces");
     }
 
     void dessiner(Player p) {

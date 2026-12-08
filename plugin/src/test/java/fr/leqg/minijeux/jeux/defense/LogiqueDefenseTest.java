@@ -470,4 +470,53 @@ class LogiqueDefenseTest {
             assertTrue(m.taille() * 2.0 < 3.0, m.name());
         }
     }
+
+    // ── Contre-vérification sceptique ──
+
+    @Test
+    void lesBossSAccordent() {
+        assertEquals("La Brute est vaincue !", Monstre.BRUTE.vaincu());
+        assertEquals("Le Bourreau est vaincu !", Monstre.BOURREAU.vaincu());
+        assertEquals("Le Roi Squelette est vaincu !", Monstre.ROI.vaincu());
+        assertEquals("Elle", Monstre.BRUTE.pronom());
+        assertEquals("Il", Monstre.ROI.pronom());
+        // au milieu d'une phrase : « dont la Brute », « Alice abat le Bourreau »
+        assertEquals("la Brute", Monstre.BRUTE.nomDansLaPhrase());
+        assertEquals("le Bourreau", Monstre.BOURREAU.nomDansLaPhrase());
+        assertEquals("le Roi Squelette", Monstre.ROI.nomDansLaPhrase());
+        assertEquals("Zombie", Monstre.ZOMBIE.nomDansLaPhrase());
+    }
+
+    @Test
+    void ilTeManqueUnePiece() {
+        // des pièces au départ réglables (49…) : « Il te manque 1 pièce. », jamais « 1 pièces »
+        assertEquals("1 pièce", MenuBoutique.manque(1));
+        assertEquals("40 pièces", MenuBoutique.manque(40));
+        assertEquals("Il te manque 1 pièce.", MenuBoutique.raison(Boutique.Verdict.PAS_ASSEZ, Boutique.Article.POMME, 99));
+        assertEquals("Il te manque 50 pièces.", MenuBoutique.raison(Boutique.Verdict.PAS_ASSEZ, Boutique.Article.POMME, 50));
+    }
+
+    @Test
+    void unRavitaillementEntreDeuxFinsDeVague() {
+        // pris pendant la préparation (ou un répit) : plus rien pendant la vague qui suit ; la caisse se remplit quand
+        // cette vague est repoussée
+        ReglagesDefense r = new ReglagesDefense(true, 1, 8, 5, 0, 5, 100, 30, 3, 50, 40,
+                ReglagesDefense.Difficulte.NORMALE, 100, null, true);
+        long[] t = {0};
+        Siege s = new Siege(r, 1, 1, 0);
+        assertEquals(Siege.Phase.PREPARATION, s.phase());
+        assertEquals(0, s.tourDeRavitaillement());
+        t[0] += 10;
+        s.tick(t[0]);
+        assertEquals(Siege.Phase.VAGUE, s.phase());
+        assertEquals(0, s.tourDeRavitaillement()); // le même tour que la préparation
+        jouerVague(s, t);
+        assertEquals(Siege.Phase.REPIT, s.phase());
+        assertEquals(1, s.tourDeRavitaillement()); // vague 1 repoussée : la caisse est pleine
+        t[0] += 5_000;
+        s.tick(t[0]);
+        assertEquals(Siege.Phase.VAGUE, s.phase());
+        assertEquals(2, s.vague());
+        assertEquals(1, s.tourDeRavitaillement());
+    }
 }

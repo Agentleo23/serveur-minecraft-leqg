@@ -771,7 +771,8 @@ lancer une partie **sans fin** où l'on bat son record).
 - **Les pièces** : **5** par coup donné à un monstre, une **prime** quand tu l'abats (plus pour les gros), **10** par
   planche reclouée, **75** quand tu relèves un copain, et une prime pour tout le monde à la fin de chaque vague.
   Chacun a ses pièces (le tableau à droite les montre).
-- **Entre deux vagues** (le répit, 20 secondes ; 25 avant la première) : la **boutique** est ouverte. Clic droit sur
+- **Entre deux vagues** (le répit, 20 secondes ; 25 avant la première) : le moment de passer à la **boutique** (elle
+  reste ouverte pendant les vagues, si tu as le temps). Clic droit sur
   l'**émeraude** (case 9) ou sur le **Marchand du QG** : armes (épée en fer, en diamant, hache, arc et flèches),
   armures (mailles, fer, diamant), soins (pomme dorée, potion de soin à lancer, régénération, **trousse de secours** :
   à terre, tu te relèves tout seul au bout de 3 secondes), améliorations (Tranchant, Protection, Puissance) et, pour le
@@ -784,7 +785,8 @@ lancer une partie **sans fin** où l'on bat son record).
   donne accès aux meilleures armes et armures, l'**Infirmerie** (ou la Maison du guérisseur) à la régénération, à la
   trousse et à un **coin des soins** où l'on reprend des forces, la **Réserve** (ou la Grange, le Hangar) à un **coffre
   de ravitaillement** (clic droit : une pomme dorée, une potion de soin et des flèches si tu as un arc, une fois par
-  vague) et à des planches reclouées **deux fois plus vite**. Les fenêtres (barreaux au-dessus) et les portes (tapis
+  vague : celui pris pendant un répit compte pour la vague qui suit) et à des planches reclouées **deux fois plus
+  vite**. Les fenêtres (barreaux au-dessus) et les portes (tapis
   rouge devant) se tiennent pareil.
 - **À terre** : quand tu n'as plus de vie, tu tombes **à terre** (tu brilles, tu ne bouges presque plus, plus aucun monstre ne te
   frappe ; les autres voient « À terre ! » en rouge au-dessus de toi, même à travers les murs). Un copain **accroupi

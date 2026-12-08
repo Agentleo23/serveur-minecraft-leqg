@@ -13,6 +13,10 @@
 //   F7 huit bots sur les trois cartes : chacun à sa place, monstres qui sortent, arrêt par l'admin
 //   F8 deux parties en même temps et un `leqg reload` en pleine vague
 //   F9 beaucoup de monstres (monstres-en-meme-temps: 80, difficile) : TPS tenu, aucun monstre hors de l'arène
+//   F10 seul : vague douce, une seule entrée, relevé tout seul une fois par vague, la 2e chute perd
+//   F11 sceptique : « Il te manque 1 pièce », ravitaillement pas repris entre deux fins de vague, « Tout le monde est
+//      prêt » quand le dernier pas prêt part, reclouer tout contre la barricade, achat des barricades jamais sur
+//      quelqu'un dans le trou, monstres coincés retirés sans erreur, Brute et Roi Squelette accordés, stats d'un parti
 // Usage : node defense-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <F1 F2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de F6).
@@ -879,6 +883,155 @@ S.F10 = async () => {
     void t1;
     for (const x of bots) await retour(x);
     for (const x of bots) await quit(x);
+  } finally { await remettre(); }
+};
+
+// F11 (contre-vérification sceptique) : trois bots sur le QG, 6 vagues. « Il te manque 1 pièce » (pièces au départ
+// impaires) ; le ravitaillement pris pendant la préparation ne se reprend pas pendant la vague 1 ; deux prêts, le
+// troisième part : la vague arrive tout de suite ; reclouer tout contre la barricade (le joueur ne se gêne pas
+// lui-même) ; « Reclouer toutes les barricades » ne cloue jamais sur un joueur debout dans le trou ; des monstres
+// coincés trop longtemps sont retirés sans erreur (ConcurrentModificationException) et reviennent ; les boss
+// s'accordent (« Elle arrive », « la Brute est vaincue », « dont la Brute ») ; les stats du joueur parti s'arrêtent à
+// son départ (ni record ni vagues tenues après)
+const HUG = { nord: [[0.5, 65, -7.69], 180], ouest: [[-7.69, 65, -0.5], 90], reserveOuest: [[-19.69, 65, 10], 90], reserveSud: [[-15, 65, 14.69], 0] };
+/** Debout dans le trou d'une barricade, dans la colonne de sa deuxième planche (indice 1). */
+const TROU = { nord: [[0.5, 65, -8.5], [0, 65, -9], [-1, 65, -9]], ouest: [[-8.5, 65, -0.5], [-9, 65, -1], [-9, 65, -2]], reserveOuest: [[-20.5, 65, 10.5], [-21, 65, 10], [-21, 65, 9]], reserveSud: [[-14.5, 65, 15.5], [-15, 65, 15], [-16, 65, 15]] };
+const BOSS = `@e[tag=${TAG},distance=0..,nbt={CustomNameVisible:1b}]`;
+S.F11 = async () => {
+  const l0 = logText().length;
+  const names = ['Sk1', 'Sk2', 'Sk3'];
+  const remettre = await regler({ vagues: 6, 'preparation-secondes': 60, 'repit-secondes': 6, 'pieces-au-depart': 1249, 'a-terre-secondes': 60 });
+  try {
+    const { bots, avant } = await preparer(names);
+    const B = Object.fromEntries(bots.map((b) => [b.username, b]));
+    const uu = Object.fromEntries(names.map((n) => [n, uuidOf(n)]));
+    const s0 = {};
+    for (const n of names) s0[n] = await compteurs(uu[n]);
+    for (const x of bots) await depart(x);
+    const r0 = reperes(bots);
+    const w = await lancer(bots, 'qg', 51);
+    check(await attendreDepart(bots, r0), 'F11 départ à trois (le QG assiégé)', bots[0].inbox.slice(r0.Sk1).join(' | '));
+    await sleep(800);
+    proteger(names);
+    const a = B.Sk1;
+    // la Réserve (500), puis l'Armurerie (750) : il manque exactement 1 pièce
+    tp(w, 'Sk1', [-7.5, 65, 6.5], 90);
+    await sleep(1000);
+    const t1 = a.inbox.length;
+    try { await a.activateBlock(a.blockAt(new Vec3(-9, 66, 6))); } catch (e) { /* rien */ }
+    check(await saidSoon(a, /Sk1 ouvre la Réserve !/, t1, 3000), 'F11 la Réserve ouverte (500 pièces)', a.actionBars.slice(-2).join(' | '));
+    tp(w, 'Sk1', [6.5, 65, -1.5], -90);
+    await sleep(2300);
+    const tb = a.actionBars.length;
+    try { await a.activateBlock(a.blockAt(new Vec3(9, 66, 0))); } catch (e) { /* rien */ }
+    check(await barreSoon(a, /Il te manque 1 pièce pour ouvrir l'Armurerie/, tb, 3000), 'F11 « Il te manque 1 pièce pour ouvrir l\'Armurerie » (pas « 1 pièces »)', a.actionBars.slice(tb).join(' | '));
+    // le ravitaillement : pris pendant la préparation
+    tp(w, 'Sk1', [-17.5, 65, 5.5], 90);
+    await sleep(2300);
+    const tr = a.actionBars.length;
+    try { await a.activateBlock(a.blockAt(new Vec3(-19, 65, 5))); } catch (e) { /* rien */ }
+    check(await barreSoon(a, /Ravitaillement : une pomme dorée/, tr, 3000), 'F11 ravitaillement pendant la préparation', a.actionBars.slice(tr).join(' | '));
+    // deux prêts ; le troisième part (il n'était pas prêt) : la vague arrive tout de suite
+    tp(w, 'Sk1', HALL.centre);
+    await sleep(500);
+    const tp0 = a.inbox.length;
+    await cliquer(B.Sk1, 7);
+    await cliquer(B.Sk2, 7);
+    check(await saidSoon(a, /Sk2 est prêt \(2\/3\)/, tp0, 3000), 'F11 « Sk2 est prêt (2/3) »', a.inbox.slice(tp0).join(' | '));
+    check(!said(a, /Tout le monde est prêt/, tp0), 'F11 pas encore tout le monde');
+    check(await retour(B.Sk3), 'F11 Sk3 rentre en survie pendant la préparation');
+    check(await saidSoon(a, /Tout le monde est prêt/, tp0, 4000), 'F11 Sk3 parti : les deux autres sont prêts → « Tout le monde est prêt » tout de suite', a.inbox.slice(tp0).join(' | '));
+    check(await saidSoon(a, /Vague 1 : \d+ monstres arrivent/, tp0, 9000), 'F11 la vague 1 arrive sans attendre la fin de la préparation', a.inbox.slice(tp0).join(' | '));
+    comparerSurvie('Sk3', avant.Sk3, 'F11');
+    // pendant la vague 1 : la caisse ne se reprend pas (« Déjà pris »)
+    tp(w, 'Sk1', [-17.5, 65, 5.5], 90);
+    await sleep(2300);
+    const tr2 = a.actionBars.length;
+    try { await a.activateBlock(a.blockAt(new Vec3(-19, 65, 5))); } catch (e) { /* rien */ }
+    check(await barreSoon(a, /Déjà pris/, tr2, 3000) && !barre(a, /Ravitaillement :/, tr2), 'F11 vague 1 : le ravitaillement de la préparation compte (« Déjà pris »)', a.actionBars.slice(tr2).join(' | '));
+    // les monstres arrachent des planches ; Sk2 recloue tout contre la barricade
+    for (const [i, n] of ['Sk1', 'Sk2'].entries()) tp(w, n, [-1.5 + i, 65, 6.5], 180);
+    check(await waitFor(() => entameeF1(w) !== undefined, 60000, 300), 'F11 une barricade entamée', Object.keys(PLANCHES).map((c) => `${c} ${planches(w, c)}`).join(' '));
+    const cote = entameeF1(w) || 'nord';
+    const t4 = B.Sk2.actionBars.length;
+    tp(w, 'Sk2', HUG[cote][0], HUG[cote][1]);
+    await sleep(300);
+    B.Sk2.setControlState('sneak', true);
+    check(await barreSoon(B.Sk2, /planche reclouée/, t4, 8000), `F11 tout contre la barricade (${cote}) : on recloue (le joueur ne se gêne pas lui-même)`, B.Sk2.actionBars.slice(t4).join(' | ') + ' ' + JSON.stringify(pos('Sk2')));
+    B.Sk2.setControlState('sneak', false);
+    check(await viderVague(w, a, 1, tp0, 60000), 'F11 vague 1 repoussée');
+    const t2 = a.inbox.length;
+    check(await saidSoon(a, /Vague 2 : \d+ monstres/, t2, 20000), 'F11 vague 2');
+    check(await viderVague(w, a, 2, t2, 60000), 'F11 vague 2 repoussée');
+    // vague 3 : toutes les entrées ; une barricade grande ouverte, Sk2 debout dans son trou, Sk1 fait tout reclouer
+    const t3 = a.inbox.length;
+    check(await saidSoon(a, /Vague 3 : \d+ monstres/, t3, 20000), 'F11 vague 3');
+    for (const [i, n] of ['Sk1', 'Sk2'].entries()) tp(w, n, [-1.5 + i, 65, 6.5], 180);
+    const ouverte = () => Object.keys(PLANCHES).find((c) => planches(w, c) === 0);
+    check(await waitFor(() => ouverte() !== undefined, 90000, 300), 'F11 une barricade grande ouverte', Object.keys(PLANCHES).map((c) => `${c} ${planches(w, c)}`).join(' '));
+    const cb = ouverte() || 'nord';
+    tp(w, 'Sk2', TROU[cb][0], 0);
+    await sleep(600);
+    // pas de monstre dans le trou d'à côté (sinon, à raison, la planche n'y est pas clouée non plus)
+    { const [nx, ny, nz] = TROU[cb][2]; rcon(`execute in ${w} positioned ${nx + 0.5} ${ny} ${nz + 0.5} run kill @e[tag=${TAG},distance=..3]`); }
+    await sleep(150);
+    const ta = a.actionBars.length;
+    check(await acheter(a, 37), 'F11 boutique : « Reclouer toutes les barricades »');
+    check(await barreSoon(a, /Acheté : Reclouer toutes les barricades/, ta, 3000), 'F11 achat des barricades', a.actionBars.slice(ta).join(' | '));
+    await sleep(300);
+    const [cx, cy, cz] = TROU[cb][1];
+    const [ox, oy, oz] = TROU[cb][2];
+    check(air(w, cx, cy, cz), `F11 (${cb}) jamais de planche clouée sur Sk2, debout dans le trou`, `${cx} ${cy} ${cz}`);
+    check(!air(w, ox, oy, oz), `F11 (${cb}) la planche d'à côté (libre) est reclouée`, `${ox} ${oy} ${oz} Sk2 ${JSON.stringify(pos('Sk2'))}`);
+    check(!/data: 1b/.test(rcon(`data get entity Sk2 Glowing`)) && vie('Sk2') > 10, 'F11 Sk2 ne s\'étouffe pas dans les planches', String(vie('Sk2')));
+    // des monstres coincés (ils ne peuvent plus bouger) dans le hall : retirés au bout d'un moment, sans erreur
+    tp(w, 'Sk1', [-6.5, 65, -6.5]); tp(w, 'Sk2', [-5.5, 65, -6.5]);
+    await waitFor(() => monstres(w) >= 3, 20000, 300);
+    const lc = logText().length;
+    rcon(`execute in ${w} positioned 0 64 0 run tp @e[tag=${TAG},distance=0..] 5.5 65 5.5`);
+    rcon(`execute in ${w} positioned 0 64 0 run effect give @e[tag=${TAG},distance=0..] minecraft:slowness infinite 255 true`);
+    const ids = [...rcon(`execute in ${w} positioned 0 64 0 as @e[tag=${TAG},distance=0..] run data get entity @s UUID`).matchAll(/\[I; (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/g)]
+      .map((m) => { const h = (n) => (Number(n) >>> 0).toString(16).padStart(8, '0'); const x = h(m[1]) + h(m[2]) + h(m[3]) + h(m[4]); return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`; });
+    console.log(`   ${ids.length} monstres gelés dans le hall`);
+    const restants = () => ids.filter((u) => /Test passed/.test(rcon(`execute in ${w} if entity ${u}`))).length;
+    check(ids.length >= 2, 'F11 au moins deux monstres gelés', String(ids.length));
+    check(await waitFor(() => restants() === 0, 80000, 1000), `F11 les ${ids.length} monstres coincés sont retirés (au bout de quatre essais)`, `${restants()} encore là : ` + ids.filter((u) => /Test passed/.test(rcon(`execute in ${w} if entity ${u}`))).map((u) => rcon(`execute in ${w} as ${u} run data get entity @s Pos`, `execute in ${w} as ${u} run data get entity @s id`, `execute in ${w} as ${u} run data get entity @s Tags`).split('\n').filter((x) => !x.startsWith('>')).join(' ').replace(/\S+ has the following entity data: /g, '')).join(' ; ') + ' Sk1 ' + JSON.stringify(pos('Sk1')));
+    await sleep(1000);
+    const log = logText().slice(lc);
+    check(!/ConcurrentModification|erreur pendant la partie/.test(log), 'F11 retirés sans erreur pendant la partie', (log.match(/.*(Exception|erreur pendant).*/g) || []).slice(0, 2).join(' | '));
+    check(await waitFor(() => monstres(w) > 0, 15000, 300), 'F11 les monstres retirés reviennent', String(monstres(w)));
+    check(await viderVague(w, a, 3, t3, 90000), 'F11 vague 3 repoussée (les monstres retirés sont revenus, puis abattus)');
+    const t4b = a.inbox.length;
+    check(await saidSoon(a, /Vague 4 : \d+ monstres/, t4b, 20000), 'F11 vague 4');
+    check(await viderVague(w, a, 4, t4b, 60000), 'F11 vague 4 repoussée');
+    // vague 5 : la Brute
+    const t5 = a.inbox.length;
+    check(await saidSoon(a, /Vague 5 : \d+ monstres arrivent, dont la Brute\./, t5, 20000), 'F11 « Vague 5 : N monstres arrivent, dont la Brute. »', a.inbox.slice(t5).join(' | '));
+    check(await waitFor(() => a.titres.slice(-12).some((t) => /Elle arrive par/.test(t)), 25000, 200), 'F11 titre : « La Brute · Elle arrive par … »', a.titres.slice(-4).join(' | '));
+    await waitFor(() => nb(w, BOSS) > 0, 10000, 200);
+    const tk = a.inbox.length;
+    rcon(`execute in ${w} positioned 0 64 0 as ${BOSS} run damage @s 5000 minecraft:player_attack by Sk1`);
+    check(await saidSoon(a, /Sk1 abat la Brute ! Chacun gagne/, tk, 4000), 'F11 « Sk1 abat la Brute ! »', a.inbox.slice(tk).join(' | '));
+    check(await waitFor(() => a.titres.slice(-6).some((t) => /La Brute est vaincue !/.test(t)), 3000, 200), 'F11 titre « La Brute est vaincue ! »', a.titres.slice(-3).join(' | '));
+    check(await viderVague(w, a, 5, t5, 60000), 'F11 vague 5 repoussée');
+    // vague 6, la dernière : le Roi Squelette
+    const t6 = a.inbox.length;
+    check(await saidSoon(a, /Vague 6 : \d+ monstres arrivent, dont le Roi Squelette\./, t6, 20000), 'F11 « … dont le Roi Squelette. »', a.inbox.slice(t6).join(' | '));
+    check(await waitFor(() => a.titres.slice(-12).some((t) => /Il arrive par/.test(t)), 25000, 200), 'F11 titre : « Le Roi Squelette · Il arrive par … »', a.titres.slice(-4).join(' | '));
+    await waitFor(() => nb(w, BOSS) > 0, 10000, 200);
+    const tk2 = a.inbox.length;
+    rcon(`execute in ${w} positioned 0 64 0 as ${BOSS} run damage @s 9000 minecraft:player_attack by Sk2`);
+    check(await saidSoon(a, /Sk2 abat le Roi Squelette !/, tk2, 4000), 'F11 « Sk2 abat le Roi Squelette ! »', a.inbox.slice(tk2).join(' | '));
+    check(await waitFor(() => a.titres.slice(-6).some((t) => /Le Roi Squelette est vaincu !/.test(t)), 3000, 200), 'F11 titre « Le Roi Squelette est vaincu ! »', a.titres.slice(-3).join(' | '));
+    await viderVague(w, a, 6, t6, 60000);
+    check(await saidSoon(a, /Le QG a tenu/, t6, 15000), 'F11 victoire après le Roi Squelette', a.inbox.slice(t6).join(' | '));
+    // les stats : Sk3 est parti avant la première vague (ni vague tenue, ni record) ; les autres : 6
+    const s1 = await compteurs(uu.Sk1, 'mj.defense.parties', (s0.Sk1['mj.defense.parties'] || 0) + 1);
+    check(dl(s0.Sk1, s1, 'mj.defense.vagues') === 6 && (s1['mj.defense.record'] || 0) >= 6, 'F11 stats de Sk1 : 6 vagues, record ≥ 6', JSON.stringify(s1));
+    const s3 = await compteurs(uu.Sk3, 'mj.defense.parties', (s0.Sk3['mj.defense.parties'] || 0) + 1);
+    check(dl(s0.Sk3, s3, 'mj.defense.vagues') === 0 && dl(s0.Sk3, s3, 'mj.defense.record') === 0, 'F11 stats de Sk3 (parti avant la vague 1) : aucune vague tenue, pas de record', JSON.stringify(s3));
+    await finPropre('F11', ['Sk1', 'Sk2'], [B.Sk1, B.Sk2], avant, l0, 9000);
+    await quit(B.Sk3);
   } finally { await remettre(); }
 };
 
