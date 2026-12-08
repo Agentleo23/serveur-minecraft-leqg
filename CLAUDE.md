@@ -225,6 +225,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** (soir) — **2.14.0 publiée** (pack `4480b40e…`, `dist/maj/` : `LEQG-2.14.0-6a8df14ae8f5.jar`, `auto=true` : s'installe toute seule chez le propriétaire quand le serveur est vide) : Défense du QG (QG assiégé, Village du QG la nuit, Base enneigée ; vagues, barricades, boutique, à terre et relevés, boss), retouches du directeur artistique (début plus doux : la vague 1 était perdue à chaque fois), sceptique (9 réparations). Essai sur serveur neuf : « Tout est en ordre ✔ » (GravesX relancé avec ses bibliothèques recopiées : Maven Central en 429). Suite : **2.15.0 Death Run** (`deathrun`, `leqg44`).
 - **08/12/2026** (encore plus tard) — **Contre-vérification sceptique de la Défense du QG (2.14.0)** (même branche
   `leqg43/defense`, rien de publié ni poussé). Réparé : `ConcurrentModificationException` (« erreur pendant la
   partie ») quand un monstre coincé était retiré ; joueur parti crédité de toutes les vagues (stats, record) ;
