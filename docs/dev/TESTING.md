@@ -3442,3 +3442,70 @@ Réparé (les bancs, pas le plugin) :
 
 **Verdict : prêt à publier** (étapes : `CLAUDE.md` § 5). Pas refait : le vrai client (le code de l'écran n'a pas changé
 depuis la capture de `leqg50/patchnotes`).
+
+## La Défense du QG (2.14.0)
+
+Jeu `defense` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.defense`) : logique pure (`Vagues` : taille des vagues
+selon le numéro, les joueurs et la difficulté, mélange des monstres, boss ; `Siege` : la partie de vague en vague,
+le cœur, victoire, défaite, mode record ; `Barricade` ; `Secours` : à terre, relevé, hors jeu ; `Bourse` : les pièces ;
+`Boutique` ; `Monstre` ; `ReglagesDefense`), `PartieDefense` (départ, préparation, vagues, monstres conduits vers les
+barricades puis le cœur, planches arrachées et reclouées, portes payées, boutique, à terre et relevés, barres de boss,
+tableau, titres, sons, feux d'artifice, meilleurs joueurs, bilans, stats, revanche), `MenuBoutique`, `ObjetsDefense`,
+`EcouteurDefense`, trois cartes dessinées par le code (`DessinQG`, `DessinVillage`, `DessinBase` ; communes :
+`Atelier`, `PlanDefense`), choix et vote de la carte (`CarteDefense`), réglages `minijeux.yml` `jeux.defense`.
+
+**Hors jeu** : `LogiqueDefenseTest` (15 tests : vagues qui grossissent avec le numéro et les joueurs ; zombies seuls au
+début ; boss toutes les 5 vagues et à la fin ; force des monstres ; une partie gagnée de bout en bout ; le boss tombe au
+début de sa vague ; monstres retirés qui reviennent, plafond respecté ; cœur et défaite ; le cœur se répare un peu entre
+deux vagues ; mode record sans fin ; barricade ; à terre, relevé ou hors jeu ; pièces et bilan ; boutique ; cartes et
+réglages), `CartesDefenseTest` (8 tests : vrais blocs ; quatre salles et huit entrées ; **les monstres vont à pied de
+leur antre à leur barricade** ; barricades et portes fermées : le QG est clos ; une barricade cassée mène au cœur et une
+porte ouverte à sa salle ; le faisceau du cœur monte au ciel ; points d'apparition libres ; ce que le joueur peut
+toucher), `MondesEtReglagesTest` (`jeux.defense` livré = valeurs du code ; abîmé : bornes, carte inconnue),
+`ConfigUpdatesTest` (`minijeux.yml` 2.13.2 jamais modifié → remplacé ; empreinte 2.13.2 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/defense-banc.js <port> <rcon> <dossier> <jar> tout` (serveur déjà allumé,
+`--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de F6). Les bots sont
+protégés (résistance) pour que les monstres ne décident pas de la partie ; « à terre » est provoqué par
+`damage <bot> 200 minecraft:generic_kill`, les monstres tués par `kill` (le jeu compte le `/kill` de l'admin). Le
+banc compare la survie de chaque bot avant/après (inventaire, coffre de l'Ender, copie NBT ; les champs vanilla
+`last_hurt_by_mob` et `ticks_since_last_hurt_by_mob`, oubliés par le jeu au bout de 5 s, sont ignorés).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| F1 (4 bots, le QG assiégé, 2 vagues) | annonces ; équipement (épée, horloge « prêt », émeraude) ; marchand, balise du cœur ; sortie de l'arène refusée ; boutique : achat d'une pomme (pièces retirées), porte de la Réserve payée et ouverte, porte de l'Armurerie trop chère refusée ; tous prêts → « la vague arrive » ; monstres conduits qui arrachent les planches, sans casser de bloc, sans brûler, sans butin ; recloué accroupi (+10 pièces) ; prime d'abattage ; à terre (immunisé, lueur) puis relevé par un copain accroupi ; victoire : titre, meilleurs joueurs, bilan, barre de fin ; salon propre ; revanche ; arène supprimée ; stats `mj.defense.*` ; survie identique ; aucune tombe ; aucune erreur |
+| F2 (2 bots, le Village) | à terre trop longtemps → hors jeu en spectateur, revient à la fin de la vague ; tout le monde à terre → « Plus personne n'est debout », défaite à la vague 2 ; stats |
+| F3 (seul, la Base, `vie-du-coeur: 10`) | entraînement seul ; le cœur détruit par les monstres → défaite ; la balise s'éteint, le sol reste |
+| F4 (2 bots, mode record `vagues: 0`) | 5 vagues tenues ; mini-boss à la 5e, abattu par un bot ; « Record : 5 vagues tenues » ; stats `record` et `boss` |
+| F5 (6 bots) | `/survie` dans la file, pendant la préparation, à terre, hors jeu et aux résultats (survie identique chaque fois) ; une déconnexion en pleine vague (survie intacte à la reconnexion) ; le dernier joueur gagne seul |
+| F6 (2 bots) | `kill -9` après `save-all` pendant une vague : arène supprimée au redémarrage, aucun monstre, survie rendue à la connexion |
+| F7 (8 bots, les trois cartes) | chacun à sa place ; les monstres vont jusqu'au cœur sur chaque carte ; aucun hors de l'arène ; arrêt par l'admin : retour au salon, pas de revanche, arène supprimée |
+| F8 (deux parties de deux bots) | deux parties en même temps, chacune ses monstres ; `leqg reload` en pleine vague ; les deux finissent proprement |
+| F9 (8 bots, difficile, `monstres-en-meme-temps: 80`, mode record jusqu'à la vague 7) | monstres comptés toutes les 6 s : plafond de 58 pour huit joueurs atteint ; TPS 20 ; temps d'un tick (moyenne sur 5 s, `mspt`) toujours sous 40 ms ; aucun monstre hors de l'arène |
+
+**Résultats (2.14.0)** (jar SHA-256 `c4e45a99…`, Paper 26.3) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1112 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 140 OK (3 sautés) · 71 OK |
+| `defense-banc.js tout` (1er passage) | 406/411 : cinq erreurs du banc, réparées (balise du cœur qu'on croyait gardée alors qu'elle s'éteint exprès à la défaite ; champs vanilla `last_hurt_by_mob` et compteur du Warden dans la copie NBT ; dernière vague sans « repoussée ») |
+| `defense-banc.js tout` (final) | 411/412 : F1 99, F2 40, F3 20, F4 41/42, F5 45, F6 16, F7 80, F8 52, F9 9 ; F4 attendait le compteur `record`, déjà à 5 depuis le passage d'avant (les compteurs de la partie arrivaient une écriture plus tard) → le banc attend maintenant `parties` + 1 ; F4 seul **43/43** |
+| F9 (8 bots, difficile, 80 au plus) | 58 monstres en même temps (le plafond de huit joueurs), TPS 20, au pire 6,3 ms par tick |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| Mise à jour 2.13.2 → 2.14.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.13.2 publié `LEQG-2.13.2-c9ec2e1ed54d.jar`) | 41/41 : « Nouvelle version de LEQG posée (2.14.0) », `minijeux.yml mis à jour tout seul`, joueurs des mini-jeux ramenés en survie avec leurs affaires, `Tout est en ordre ✔` |
+| Mise à jour **automatique** 2.13.2 → 2.14.0 (faux GitHub local : `derniere.json` + jar, `-Dleqg.maj.url`, serveur relancé comme Minestrator) | 14/14 : manifeste lu, jar téléchargé, « redémarrage dans 10 secondes pour mettre en place LEQG 2.14.0 », arrêt tout seul, relance, `✔ Mise à jour automatique réussie : LEQG 2.13.2 → 2.14.0.`, `minijeux.yml mis à jour…` (`jeux.defense`, ancienne copie dans `anciens/`), « 13 jeux (… drapeau, defense, essai) », `Tout est en ordre ✔`, aucune erreur |
+
+Réparé grâce au banc (plugin) : clic droit sur une porte ou une barricade l'émeraude en main ouvrait la boutique au lieu
+d'acheter la porte (les blocs de la carte passent maintenant avant l'objet tenu) ; le `/kill` de l'admin ne tuait pas
+nos monstres (dégâts annulés par le cadre) ; « Le QG a tenu les 1 vague » → « Le QG a tenu 1 vague ! ».
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, pack de ressources refusé, partie seule, préparation
+de 60 s, chat vidé par F3+D) : pour chaque carte, le compte à rebours, le départ (« Défends le QG ! », barre « Vague 1
+dans … · boutique ouverte », tableau), une barricade vue de l'intérieur (planches et étiquette), une porte à acheter
+(panneau « 750 pièces · clic droit… »), le cœur (balise sous verre, faisceau, barre « Cœur du QG ❤ 100/100 »), la
+boutique (armes, armures, soins, golem ; « Tes pièces : 50 »), trois vues d'ensemble (du ciel, deux coins), puis la
+vague : la vue du joueur (barre « Vague 1/15 · 5 monstres · cœur ❤ 100 »), des zombies devant une barricade vue du
+dehors, et l'arène d'en haut. Vu : les trois cartes sont lisibles et fermées, les monstres viennent bien aux
+barricades. À revoir par le directeur artistique : les panneaux des portes sont très grands vus de près (texte coupé
+au bord de l'écran) ; le Village est sombre (nuit voulue, lanternes).

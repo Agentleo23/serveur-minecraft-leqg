@@ -7,7 +7,7 @@
 //   F2 défaite : tout le monde à terre (« Plus personne n'est debout »), hors jeu en spectateur, aucune victoire
 //   F3 défaite : le cœur du QG détruit par les monstres
 //   F4 mode record (vagues: 0) : « Record : … », compteur record
-//   F5 quatre bots : une déconnexion en pleine vague (survie intacte à la reconnexion), /survie à chaque étape
+//   F5 six bots : une déconnexion en pleine vague (survie intacte à la reconnexion), /survie à chaque étape
 //      (compte à rebours, préparation, vague, à terre, hors jeu, résultats), forfait du dernier
 //   F6 kill -9 après save-all pendant une vague : arène supprimée, survie rendue à la connexion, aucun monstre
 //   F7 huit bots sur les trois cartes : chacun à sa place, monstres qui sortent, arrêt par l'admin
@@ -577,7 +577,7 @@ S.F4 = async () => {
     check(await saidSoon(a, /Vague 6 : \d+ monstres/, t6, 20000), 'F4 vague 6');
     aTerre('Rc1'); await sleep(300); aTerre('Rc2');
     check(await saidSoon(a, /Défense du QG : Record : 5 vagues tenues/, t6, 5000), 'F4 « Record : 5 vagues tenues »', a.inbox.slice(t6).join(' | '));
-    const s1 = await compteurs(uuidOf('Rc1'), 'mj.defense.record', 5);
+    const s1 = await compteurs(uuidOf('Rc1'), 'mj.defense.parties', (s0['mj.defense.parties'] || 0) + 1);
     check((s1['mj.defense.record'] || 0) >= 5 && dl(s0, s1, 'mj.defense.vagues') === 5, 'F4 stats : record ≥ 5, vagues +5', JSON.stringify(s1));
     const s2 = await compteurs(uuidOf('Rc2'), 'mj.defense.boss', 1);
     check((s2['mj.defense.boss'] || 0) >= 1, 'F4 stats : un boss pour Rc2', JSON.stringify(s2));

@@ -225,6 +225,25 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** — **2.14.0 (plugin, branche locale `leqg43/defense`, /home/user/wt-defense, rien de publié ni
+  poussé)** : la **Défense du QG** aux mini-jeux (jeu `defense`, `fr.leqg.minijeux.jeux.defense`) : 1 à 8 joueurs
+  ensemble contre des vagues de monstres (zombies, squelettes, araignées, creepers qui ne cassent rien, zombies costauds ;
+  mini-boss toutes les 5 vagues — la Brute, le Bourreau —, le Roi Squelette à la dernière) ; monstres conduits par le
+  code (jamais coincés ni sortis, pas de butin, ne brûlent pas, ne cassent aucun bloc) qui arrachent les planches des
+  barricades une à une ; on les recloue (accroupi tout près ou clic droit) ; pièces (coup, abattage, planche, relevé,
+  prime de vague) ; préparation puis répit avec compte à rebours, boutique (émeraude ou marchand) et portes payantes
+  vers d'autres salles ; à terre → relevé par un copain accroupi, sinon hors jeu jusqu'à la fin de la vague ; perdu si
+  le cœur est détruit ou plus personne debout, gagné après la dernière vague (15) ou mode record (`vagues: 0`) ;
+  difficulté selon le nombre de joueurs ; barres de boss, tableau, titres, sons, feux d'artifice, meilleurs joueurs,
+  bilans, revanche, stats `mj.defense.*` ; **trois cartes dessinées par le code** au vote : le QG assiégé, le Village
+  du QG (la nuit), la Base enneigée ; réglages `jeux.defense` (remplacé tout seul s'il n'a pas été modifié, empreinte
+  2.13.2) ; patch notes 2.14.0. Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.13.2 à la 2.14.0 »
+  (mise à jour automatique), DISCORD (stats), TESTING. Bancs : JUnit 1112, Python 140 · check-config 71,
+  `defense-banc.js tout` (F1-F9 : 4, 6 et 8 bots, toutes les fins, kill -9, deux parties + reload, `/survie` à chaque
+  étape, TPS : 58 monstres à 20 TPS, au pire 6 ms par tick), B1-B12 137/137, mise à jour 2.13.2 → 2.14.0 sur place
+  41/41 et **automatique** (faux GitHub local) 14/14, « Tout est en ordre ✔ » ; vrai client (les trois cartes : départ,
+  barricades, portes, cœur, boutique, vues d'ensemble, vague). **Reste** : directeur artistique (panneaux des portes
+  très grands de près), sceptique, publier avec l'accord du propriétaire ; puis Death Run (2.15.0).
 - **07/12/2026** (soir) — **2.13.2 publiée** (pack `b8d513bb…`, `dist/maj/` : `LEQG-2.13.2-c9ec2e1ed54d.jar`) : **mise à
   jour automatique** (`fr.leqg.core.maj`, manifeste `dist/maj/derniere.json`, installée quand le serveur est vide,
   retour en arrière tout seul) + **notes de mise à jour** (`patchnotes.yml`, événement `patchnote` pour le bot, écran
