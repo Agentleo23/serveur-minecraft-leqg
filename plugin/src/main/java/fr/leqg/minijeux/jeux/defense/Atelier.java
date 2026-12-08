@@ -24,10 +24,23 @@ final class Atelier {
     static final int OUV_H = 3;
     static final int OUV_L = 2;
 
-    /** Le style d'une carte : ses matériaux. */
+    /**
+     * Le style d'une carte : ses matériaux. {@code sol} au milieu des salles, {@code sol2} en bordure, {@code allee}
+     * pour les allées (une ligne tous les quatre blocs) ; {@code poutre} pour les poutres du plafond (une bûche : elle
+     * est couchée), {@code ceinture} pour la bande en haut des murs (et au milieu si {@code colombage}) ;
+     * {@code dalle} pour les planches des fenêtres (des dalles en travers), {@code volet} pour leurs volets (trappes).
+     */
     record Style(String sol, String sol2, String mur, String mur2, String bas, String pilier, String plafond,
                  String planche, String planche2, String cadre, String porte, String porteHaut, String chemin,
-                 String chemin2, String lumiere) {
+                 String chemin2, String lumiere, String allee, String poutre, String ceinture, boolean colombage,
+                 String dalle, String volet) {
+    }
+
+    /** Une bûche (ou un bois) se couche selon l'axe ; un autre bloc reste tel quel. */
+    static String couche(String id, char axe) {
+        return id.endsWith("_log") || id.endsWith("_wood") || id.endsWith("_stem") || id.endsWith("_hyphae")
+                || id.equals("basalt") || id.equals("polished_basalt") || id.endsWith("pillar") || id.equals("bone_block")
+                ? Etats.axe(id, axe) : id;
     }
 
     /** Une salle en construction. */
@@ -73,6 +86,7 @@ final class Atelier {
     final List<Chantier> salles = new ArrayList<>();
     final List<Ouverture> ouvertures = new ArrayList<>();
     final List<PlanDefense.Enseigne> enseignes = new ArrayList<>();
+    final List<PlanArene.Point> wagonnets = new ArrayList<>();
     /** Les colonnes où ne pousse aucun décor (bâtiments, chemins). */
     private final Set<Long> reserve = new HashSet<>();
     /** Les colonnes des chemins des monstres (rien n'y dépasse jusqu'à 4 blocs de haut). */
@@ -122,11 +136,17 @@ final class Atelier {
         }
     }
 
+    /** Le dessus des collines : colonne → hauteur (pour les arbres et les rochers qui y poussent). */
+    final java.util.Map<Long, Integer> relief = new java.util.HashMap<>();
+    private PlanDefense.Boite bordDuJeu;
+
     /**
      * Les collines au loin, hors de la zone de jeu (de {@code limite} à {@code limite + large}) : elles montent vers
-     * l'extérieur ; {@code dessus} pour le haut des colonnes, {@code roche} pour leurs flancs.
+     * l'extérieur, en relief irrégulier (la distance est tordue par le bruit : pas de marches régulières) avec quelques
+     * falaises ; {@code dessus} pour le haut des colonnes, {@code roche} pour leurs flancs.
      */
     void collines(PlanDefense.Boite l, int large, double raideur, String dessus, String roche, String sous) {
+        bordDuJeu = l;
         for (int x = l.x1() - large; x <= l.x2() + large; x++) {
             for (int z = l.z1() - large; z <= l.z2() + large; z++) {
                 int dx = Math.max(0, Math.max(l.x1() - x, x - l.x2()));
@@ -136,12 +156,71 @@ final class Atelier {
                     continue;
                 }
                 double n = b.fractal(x, z, 14, 3);
-                int top = SOL + (int) Math.round(Math.pow(d, 1.15) * raideur * (0.6 + n * 0.8) + (n - 0.5) * 3);
-                top = Math.max(SOL, top);
+                double tordu = d + (b.fractal(x + 913, z - 377, 19, 2) - 0.5) * 12;
+                double dd = Math.max(0, tordu);
+                double h = Math.pow(dd, 1.12) * raideur * (0.55 + n * 0.9) + (b.fractal(x - 211, z + 59, 7, 2) - 0.5) * 5;
+                // des falaises : là où le bruit passe un seuil, le terrain fait un saut
+                double f = b.fractal(x + 4021, z + 1733, 23, 2);
+                if (f > 0.58 && d > 5) {
+                    h += Math.min(7, (f - 0.58) * 60);
+                }
+                if (d <= 2) {
+                    h = Math.min(h, d);
+                }
+                int top = Math.max(SOL, SOL + (int) Math.round(h));
+                boolean falaise = f > 0.6 && d > 5;
                 for (int y = SOL - 6; y <= top; y++) {
-                    String e = y == top ? dessus : y >= top - 2 ? sous : roche;
+                    String e = y == top && !falaise ? dessus : y >= top - 2 && !falaise ? sous : roche;
                     m.poser(x, y, z, e);
                 }
+                relief.put(cle(x, z), top);
+            }
+        }
+    }
+
+    interface Pousse {
+        void pousser(int x, int y, int z, double hasard);
+    }
+
+    /**
+     * Des arbres et des rochers sur les pentes des collines : {@code arbre} sur une colonne sur {@code densite} (le
+     * pied à la hauteur du dessus), {@code rocher} plus rarement ; jamais à moins de {@code ecart} blocs l'un de l'autre.
+     */
+    void habillerCollines(double densite, int ecart, Pousse arbre, Pousse rocher) {
+        Set<Long> pris = new HashSet<>();
+        for (var e : relief.entrySet()) {
+            long k = e.getKey();
+            int x = (int) (k >> 32);
+            int z = (int) k;
+            int y = e.getValue();
+            double r = b.hasard(x, 707, z);
+            boolean estArbre = r < densite;
+            boolean estRocher = !estArbre && r > 1 - densite * 0.35;
+            if (!estArbre && !estRocher) {
+                continue;
+            }
+            PlanDefense.Boite l = bordDuJeu;
+            int d = l == null ? 99 : Math.max(Math.max(l.x1() - x, x - l.x2()), Math.max(l.z1() - z, z - l.z2()));
+            if (d < 3 || !m.vide(x, y + 1, z) || m.vide(x, y, z) || reserve(x, z)) {
+                continue;
+            }
+            boolean loin = true;
+            for (int ax = -ecart; ax <= ecart && loin; ax++) {
+                for (int az = -ecart; az <= ecart; az++) {
+                    if (pris.contains(cle(x + ax, z + az))) {
+                        loin = false;
+                        break;
+                    }
+                }
+            }
+            if (!loin) {
+                continue;
+            }
+            pris.add(cle(x, z));
+            if (estArbre) {
+                arbre.pousser(x, y, z, b.hasard(z, 11, x));
+            } else {
+                rocher.pousser(x, y, z, b.hasard(z, 13, x));
             }
         }
     }
@@ -152,19 +231,25 @@ final class Atelier {
 
     /**
      * Une salle : intérieur {@code x1..x2 × z1..z2}, de {@code SOL + 1} à {@code SOL + h} ; murs tout autour (un bloc),
-     * plafond en {@code SOL + h + 1}, sol à damier, poteaux aux coins, lanternes au plafond.
+     * plafond en {@code SOL + h + 1}. Le sol : une bordure le long des murs, des allées tous les quatre blocs, des dalles
+     * entre elles ; les murs : un pilastre tous les quatre blocs, un socle, une ceinture en haut (et au milieu pour les
+     * colombages) ; des poutres sous le plafond tous les quatre blocs, des lanternes entre elles.
      *
      * @return son numéro (0 : la salle du départ)
      */
     int salle(String nom, int prix, Boutique.Bonus bonus, int x1, int z1, int x2, int z2, int h) {
         Chantier c = new Chantier(nom, prix, bonus, x1, z1, x2, z2, h);
         int top = SOL + h + 1;
+        int milieu = SOL + 1 + Math.max(1, (h - 1) / 2);
         for (int x = x1 - 1; x <= x2 + 1; x++) {
             for (int z = z1 - 1; z <= z2 + 1; z++) {
                 boolean mur = x == x1 - 1 || x == x2 + 1 || z == z1 - 1 || z == z2 + 1;
                 boolean coin = (x == x1 - 1 || x == x2 + 1) && (z == z1 - 1 || z == z2 + 1);
+                boolean leLongDesX = z == z1 - 1 || z == z2 + 1;
+                int k = leLongDesX ? x - x1 : z - z1;
+                boolean pilastre = !coin && Math.floorMod(k + 1, 4) == 0;
                 for (int y = SOL - 3; y <= SOL; y++) {
-                    m.poser(x, y, z, y == SOL ? (mur ? s.bas : ((x + z) & 1) == 0 ? s.sol : s.sol2) : "stone");
+                    m.poser(x, y, z, y == SOL ? (mur ? s.bas : sol(x, z, x1, z1, x2, z2)) : "stone");
                 }
                 for (int y = SOL + 1; y < top; y++) {
                     if (!mur) {
@@ -173,13 +258,29 @@ final class Atelier {
                         m.poser(x, y, z, s.pilier);
                     } else if (!salleVoisine(x, z)) {
                         double r = b.hasard(x, y, z);
-                        m.poser(x, y, z, y == SOL + 1 ? s.bas : r < 0.22 ? s.mur2 : s.mur);
+                        String e;
+                        if (y == SOL + 1) {
+                            e = s.bas;
+                        } else if (pilastre) {
+                            e = s.pilier;
+                        } else if (y == top - 1 || (s.colombage && y == milieu)) {
+                            e = couche(s.ceinture, leLongDesX ? 'x' : 'z');
+                        } else {
+                            e = r < 0.22 ? s.mur2 : s.mur;
+                        }
+                        m.poser(x, y, z, e);
                     }
                 }
                 m.poser(x, top, z, mur ? s.bas : s.plafond);
             }
         }
-        // les lanternes du plafond
+        // les poutres du plafond (le long des z, tous les quatre blocs)
+        for (int x = x1 + 4; x < x2; x += 4) {
+            for (int z = z1; z <= z2; z++) {
+                m.poser(x, top - 1, z, couche(s.poutre, 'z'));
+            }
+        }
+        // les lanternes du plafond, entre les poutres
         for (int x = x1 + 2; x <= x2 - 1; x += 4) {
             for (int z = z1 + 2; z <= z2 - 1; z += 4) {
                 m.poser(x, top - 1, z, s.lumiere);
@@ -188,6 +289,63 @@ final class Atelier {
         reserver(x1 - 2, z1 - 2, x2 + 2, z2 + 2);
         salles.add(c);
         return salles.size() - 1;
+    }
+
+    /** Le sol d'une salle : bordure le long des murs, allées tous les quatre blocs, dalles entre. */
+    private String sol(int x, int z, int x1, int z1, int x2, int z2) {
+        if (x == x1 || x == x2 || z == z1 || z == z2) {
+            return s.sol2;
+        }
+        if (Math.floorMod(x - x1, 4) == 0 || Math.floorMod(z - z1, 4) == 0) {
+            return s.allee;
+        }
+        return s.sol;
+    }
+
+    /**
+     * Une verrière : le plafond de la salle en verre (sauf une bordure d'un bloc et les poutres), pour que la lumière du
+     * ciel entre.
+     */
+    void verriere(int salle, String verre) {
+        Chantier c = salles.get(salle);
+        int top = SOL + c.h + 1;
+        for (int x = c.x1 + 1; x <= c.x2 - 1; x++) {
+            for (int z = c.z1 + 1; z <= c.z2 - 1; z++) {
+                m.poser(x, top, z, verre);
+            }
+        }
+    }
+
+    /**
+     * Un îlot de caisses (2 × 2) dans une salle : un abri à hauteur d'épaule, une caisse empilée. Le premier bloc de
+     * {@code caisses} est la caisse du dessus.
+     */
+    void caisses(int x, int z, String... caisses) {
+        int i = 0;
+        for (int dx = 0; dx <= 1; dx++) {
+            for (int dz = 0; dz <= 1; dz++) {
+                m.poser(x + dx, SOL + 1, z + dz, caisses[(i + 1) % caisses.length]);
+                i++;
+            }
+        }
+        m.poser(x, SOL + 2, z, caisses[0]);
+    }
+
+    /** Une table (deux dalles hautes) le long des x et ses deux chaises de chaque côté. */
+    void table(int x, int z, String dalle, String chaise) {
+        for (int dx = 0; dx <= 1; dx++) {
+            m.poser(x + dx, SOL + 1, z, Etats.dalle(dalle, "top"));
+            m.poser(x + dx, SOL + 1, z - 1, Etats.escalier(chaise, "north", false));
+            m.poser(x + dx, SOL + 1, z + 1, Etats.escalier(chaise, "south", false));
+        }
+    }
+
+    /** Un râtelier d'armes le long des x : trois blocs, des épées (paratonnerres) et une enclume. */
+    void ratelier(int x, int z, String bois) {
+        m.poser(x, SOL + 1, z, Etats.tourne("barrel", "up").replace("]", ",open=false]"));
+        m.poser(x + 1, SOL + 1, z, bois);
+        m.poser(x + 1, SOL + 2, z, Etats.tige("lightning_rod", "up"));
+        m.poser(x + 2, SOL + 1, z, "anvil[facing=east]");
     }
 
     /** Ce point du mur appartient-il déjà à une salle (intérieur) ? On ne remure pas une salle voisine. */
@@ -232,12 +390,13 @@ final class Atelier {
         double cx = axe == 'x' ? x + 1.5 : x + 0.5;
         double cz = axe == 'x' ? z + 0.5 : z + 1.5;
         int sens;
+        // le panneau : à plat sur le linteau, tourné vers la salle déjà ouverte
         if (axe == 'x') {
             sens = d.contient(x + 1, z - 1) ? -1 : 1;
-            c.panneau = new PlanArene.Point(cx, SOL + 2.2, cz + sens * 0.6, 0f, 0f);
+            c.panneau = new PlanArene.Point(cx, SOL + 4.3, cz + sens * 0.53, sens < 0 ? 180f : 0f, 0f);
         } else {
             sens = d.contient(x - 1, z + 1) ? -1 : 1;
-            c.panneau = new PlanArene.Point(cx + sens * 0.6, SOL + 2.2, cz, 0f, 0f);
+            c.panneau = new PlanArene.Point(cx + sens * 0.53, SOL + 4.3, cz, sens < 0 ? 90f : -90f, 0f);
         }
     }
 
@@ -247,6 +406,15 @@ final class Atelier {
      * et suivent un chemin jusqu'à la barricade.
      */
     void entree(int salle, String nom, String face, int a, int ax, int az) {
+        entree(salle, nom, face, a, ax, az, nom.contains("Fenêtre") || nom.contains("Volet"));
+    }
+
+    /**
+     * Une entrée des monstres, en porte (planches pleines, barreaux au-dessus, tapis rouge « danger » devant) ou en
+     * fenêtre (une rangée de planches, puis deux dalles en travers qui laissent une fente au milieu, et des volets
+     * ouverts dehors) : on voit tout de suite laquelle est condamnée comment.
+     */
+    void entree(int salle, String nom, String face, int a, int ax, int az, boolean fenetre) {
         Chantier c = salles.get(salle);
         int dx = Etats.dx(face);
         int dz = Etats.dz(face);
@@ -263,7 +431,15 @@ final class Atelier {
             for (int i = 0; i < OUV_L; i++) {
                 int px = leLongDesX ? a + i : fixe;
                 int pz = leLongDesX ? fixe : a + i;
-                m.poser(px, y, pz, ((y + i) & 1) == 0 ? s.planche : s.planche2);
+                String e;
+                if (fenetre && y == SOL + 2) {
+                    e = Etats.dalle(s.dalle, "bottom");
+                } else if (fenetre && y == SOL + 3) {
+                    e = Etats.dalle(s.dalle, "top");
+                } else {
+                    e = ((y + i) & 1) == 0 ? s.planche : s.planche2;
+                }
+                m.poser(px, y, pz, e);
                 planches.add(new int[]{px, y, pz});
             }
         }
@@ -317,7 +493,76 @@ final class Atelier {
             m.poser(t2x - dx, SOL + 3, t2z - dz, s.cadre);
             m.poser(t2x, SOL + 3, t2z, Etats.torcheMurale("wall_torch", face));
         }
+        if (fenetre) {
+            // les volets, ouverts contre le mur de part et d'autre
+            for (int i : new int[]{-1, OUV_L}) {
+                int px = leLongDesX ? a + i : fixe + dx;
+                int pz = leLongDesX ? fixe + dz : a + i;
+                for (int y = SOL + 2; y <= SOL + 3; y++) {
+                    m.poser(px, y, pz, Etats.trappe(s.volet, face, false, true));
+                }
+            }
+        } else {
+            // une porte : des barreaux au-dessus, un tapis rouge devant, côté salle
+            for (int i = 0; i < OUV_L; i++) {
+                int px = leLongDesX ? a + i : fixe;
+                int pz = leLongDesX ? fixe : a + i;
+                m.poser(px, SOL + OUV_H + 1, pz, "iron_bars");
+                for (int k = 1; k <= 2; k++) {
+                    int qx = leLongDesX ? a + i : fixe - dx * k;
+                    int qz = leLongDesX ? fixe - dz * k : a + i;
+                    if (c.contient(qx, qz) && m.vide(qx, SOL + 1, qz)) {
+                        m.poser(qx, SOL + 1, qz, "red_carpet");
+                    }
+                }
+            }
+        }
         ouvertures.add(new Ouverture(salle, nom, face, planches, app, dehors, dedans, trou));
+    }
+
+    /** Le regard (yaw) d'un joueur en ({@code x}, {@code z}) tourné vers ({@code vx}, {@code vz}). */
+    static float yawVers(double x, double z, double vx, double vz) {
+        double dx = vx - x;
+        double dz = vz - z;
+        if (Math.abs(dx) < 1e-6 && Math.abs(dz) < 1e-6) {
+            return 0f;
+        }
+        return (float) Math.toDegrees(Math.atan2(-dx, dz));
+    }
+
+    /**
+     * Huit points d'apparition en cercle (rayons {@code rx}, {@code rz}) autour du cœur en ({@code cx}, {@code cz}),
+     * chacun tourné vers le cœur (on voit tout de suite ce qu'on défend).
+     */
+    static List<PlanArene.Point> cercle(double cx, double cz, double rx, double rz) {
+        List<PlanArene.Point> app = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            double ang = Math.PI * 2 * i / 8 + Math.PI / 8;
+            double x = Math.round(Math.sin(ang) * rx) + 0.5 + Math.floor(cx);
+            double z = Math.round(Math.cos(ang) * rz) + 0.5 + Math.floor(cz);
+            app.add(new PlanArene.Point(x, SOL + 1, z, yawVers(x, z, cx, cz), 8f));
+        }
+        return app;
+    }
+
+    /**
+     * Le coin de la boutique au-dessus du marchand en ({@code x}, {@code z}) : un bloc d'émeraude au plafond, une
+     * lanterne suspendue dessous, une enseigne « BOUTIQUE » lumineuse tournée vers ({@code vx}, {@code vz}).
+     */
+    void boutique(int x, int z, int hauteurPlafond, double vx, double vz) {
+        m.poser(x, hauteurPlafond, z, "emerald_block");
+        m.poser(x, hauteurPlafond - 1, z, Etats.lanterne("lantern", true));
+        // accroché au plafond par une chaîne
+        for (int y = hauteurPlafond + 1; y < hauteurPlafond + 8 && m.vide(x, y, z); y++) {
+            m.poser(x, y, z, "iron_chain[axis=y,waterlogged=false]");
+        }
+        double px = x + 0.5;
+        double pz = z + 0.5;
+        float yaw = yawVers(px, pz, vx, vz);
+        double ux = -Math.sin(Math.toRadians(yaw));
+        double uz = Math.cos(Math.toRadians(yaw));
+        enseignes.add(new PlanDefense.Enseigne(px + ux * 0.6, hauteurPlafond - 1.7, pz + uz * 0.6, yaw,
+                "<#5cf27a><b>BOUTIQUE</b></#5cf27a>", 1.3f));
     }
 
     /** Le regard (yaw) d'un joueur tourné vers (dx, dz). */
@@ -374,57 +619,103 @@ final class Atelier {
         return false;
     }
 
+    /** Une antre dessinée : son arche ({@code bx}, {@code bz}), le côté d'où viennent les monstres, et la direction. */
+    record Antre(int bx, int bz, String face, int dx, int dz, boolean leLongDesX) {
+        /** Le bloc à {@code i} le long de l'arche et {@code d} vers le fond (0 : l'arche). */
+        int[] a(int i, int d) {
+            return leLongDesX ? new int[]{bx + i, bz + dz * d} : new int[]{bx + dx * d, bz + i};
+        }
+    }
+
     /**
-     * L'antre d'où sortent les monstres : une arche sombre de 5 de large et 5 de haut, adossée vers l'extérieur
-     * ({@code face} : le côté d'où les monstres viennent), avec des toiles d'araignée dans les coins et deux lanternes
-     * des âmes.
+     * L'antre d'où sortent les monstres : un tertre de pierre d'environ 11 × 7 où s'ouvre une arche sombre de 5 de large
+     * (une galerie de trois blocs de profondeur, le fond noir), avec des toiles d'araignée en haut, deux lanternes des
+     * âmes sur des bornes devant, des feux des âmes sur le tertre. {@code face} : le côté d'où viennent les monstres ;
+     * {@code dessus} : le haut du tertre (mousse, herbe, neige).
+     *
+     * @return l'antre, pour l'habiller (crypte, lisière, galerie de mine)
      */
-    void antre(int x, int z, String face, String pierre, String pierre2, String fond) {
+    Antre antre(int x, int z, String face, String pierre, String pierre2, String fond, String dessus) {
         int dx = Etats.dx(face);
         int dz = Etats.dz(face);
         boolean leLongDesX = dz != 0;
-        // l'arche est un bloc derrière le point d'apparition
-        int bx = x + dx * 2;
-        int bz = z + dz * 2;
+        Antre an = new Antre(x + dx * 2, z + dz * 2, face, dx, dz, leLongDesX);
+        // le tertre : une demi-bulle derrière l'arche
+        for (int i = -6; i <= 6; i++) {
+            for (int d = 0; d <= 6; d++) {
+                double u = i / 6.2;
+                double v = (d - 0.5) / 6.5;
+                double f = 1 - u * u - v * v;
+                if (f <= 0) {
+                    continue;
+                }
+                int[] p = an.a(i, d);
+                double n = b.hasard(p[0], 31, p[1]);
+                int top = SOL + (int) Math.round(7.5 * Math.sqrt(f) + n * 1.2);
+                for (int y = SOL - 2; y <= top; y++) {
+                    m.poser(p[0], y, p[1], y == top ? dessus : b.hasard(p[0], y, p[1]) < 0.35 ? pierre2 : pierre);
+                }
+                reserve.add(cle(p[0], p[1]));
+            }
+        }
+        // l'arche et la galerie (trois blocs), le fond noir
         for (int i = -3; i <= 3; i++) {
             for (int y = SOL; y <= SOL + 6; y++) {
-                int px = leLongDesX ? bx + i : bx;
-                int pz = leLongDesX ? bz : bz + i;
+                int[] p = an.a(i, 0);
                 boolean bord = Math.abs(i) == 3 || y == SOL + 6 || (Math.abs(i) == 2 && y == SOL + 5);
                 if (bord) {
-                    m.poser(px, y, pz, b.hasard(px, y, pz) < 0.35 ? pierre2 : pierre);
-                } else {
-                    m.effacer(px, y, pz);
-                    // le fond : un mur noir juste derrière (l'arche donne sur l'ombre)
-                    m.poser(px + dx, y, pz + dz, y == SOL ? pierre : fond);
+                    m.poser(p[0], y, p[1], b.hasard(p[0], y, p[1]) < 0.35 ? pierre2 : pierre);
+                } else if (y > SOL) {
+                    for (int d = 0; d <= 2; d++) {
+                        int[] q = an.a(i, d);
+                        m.effacer(q[0], y, q[1]);
+                    }
+                    int[] q = an.a(i, 3);
+                    m.poser(q[0], y, q[1], fond);
                 }
-                // l'épaisseur de l'arche, derrière
-                m.poser(px + dx * 2, y, pz + dz * 2, b.hasard(px, y + 5, pz) < 0.4 ? pierre2 : pierre);
             }
-            int px = leLongDesX ? bx + i : bx;
-            int pz = leLongDesX ? bz : bz + i;
-            m.poser(px, SOL, pz, s.chemin2);
-            reserve.add(cle(px, pz));
-            reserve.add(cle(px + dx, pz + dz));
-            reserve.add(cle(px + 2 * dx, pz + 2 * dz));
+            for (int d = -1; d <= 2; d++) {
+                int[] p = an.a(i, d);
+                if (Math.abs(i) <= 2 || d < 0) {
+                    m.poser(p[0], SOL, p[1], s.chemin2);
+                }
+                reserve.add(cle(p[0], p[1]));
+            }
         }
-        // toiles dans les coins du haut (au-dessus des têtes), lanternes des âmes de chaque côté
-        int c1x = leLongDesX ? bx - 2 : bx;
-        int c1z = leLongDesX ? bz : bz - 2;
-        int c2x = leLongDesX ? bx + 2 : bx;
-        int c2z = leLongDesX ? bz : bz + 2;
-        m.poser(c1x, SOL + 4, c1z, "cobweb");
-        m.poser(c2x, SOL + 4, c2z, "cobweb");
-        int l1x = leLongDesX ? bx - 4 : bx;
-        int l1z = leLongDesX ? bz : bz - 4;
-        int l2x = leLongDesX ? bx + 4 : bx;
-        int l2z = leLongDesX ? bz : bz + 4;
-        for (int[] l : new int[][]{{l1x, l1z}, {l2x, l2z}}) {
-            m.poser(l[0], SOL + 1, l[1], pierre);
-            m.poser(l[0], SOL + 2, l[1], pierre2);
-            m.poser(l[0], SOL + 3, l[1], Etats.lanterne("soul_lantern", false));
-            reserve.add(cle(l[0], l[1]));
+        // toiles dans les coins du haut (au-dessus des têtes)
+        int[] c1 = an.a(-2, 0);
+        int[] c2 = an.a(2, 0);
+        m.poser(c1[0], SOL + 4, c1[1], "cobweb");
+        m.poser(c2[0], SOL + 4, c2[1], "cobweb");
+        int[] c3 = an.a(-2, 2);
+        m.poser(c3[0], SOL + 4, c3[1], "cobweb");
+        // deux bornes devant, une lanterne des âmes dessus
+        for (int i : new int[]{-4, 4}) {
+            int[] p = an.a(i, -1);
+            m.poser(p[0], SOL + 1, p[1], pierre);
+            m.poser(p[0], SOL + 2, p[1], pierre2);
+            m.poser(p[0], SOL + 3, p[1], Etats.lanterne("soul_lantern", false));
+            reserve.add(cle(p[0], p[1]));
         }
+        // des feux des âmes sur le tertre, de part et d'autre (hors d'atteinte)
+        for (int i : new int[]{-4, 4}) {
+            int[] p = an.a(i, 2);
+            int y = SOL + 1;
+            while (!m.vide(p[0], y, p[1]) && y < SOL + 12) {
+                y++;
+            }
+            m.poser(p[0], y, p[1], "soul_campfire[facing=" + face + ",lit=true,signal_fire=false,waterlogged=false]");
+        }
+        return an;
+    }
+
+    /** La hauteur du dessus d'une colonne d'une antre (le premier bloc vide au-dessus du sol, moins un). */
+    int dessus(int x, int z) {
+        int y = SOL;
+        while (!m.vide(x, y + 1, z) && y < SOL + 40) {
+            y++;
+        }
+        return y;
     }
 
     // ════════════════════════════════════════════════════════════
@@ -635,6 +926,14 @@ final class Atelier {
      * de son côté le plus long), les pignons remplis de {@code pignon}, de la neige dessus si demandé.
      */
     void toitDeuxPans(int salle, String escalier, String plein, String pignon, boolean neige) {
+        toitDeuxPans(salle, escalier, plein.replace("_planks", "_slab"), pignon, neige, true);
+    }
+
+    /**
+     * Un toit à deux pans, {@code dalle} au faîte. Il ne mord jamais dans une salle voisine plus haute (ni dans ses
+     * murs, ni sous son plafond).
+     */
+    void toitDeuxPans(int salle, String escalier, String dalle, String pignon, boolean neige, boolean faite) {
         Chantier c = salles.get(salle);
         int base = SOL + c.h + 1;
         boolean faiteX = (c.x2 - c.x1) >= (c.z2 - c.z1);
@@ -648,18 +947,18 @@ final class Atelier {
             int gb = a2 - k;
             for (int l = l1; l <= l2; l++) {
                 if (ga == gb) {
-                    poserToit(faiteX, l, y, ga, Etats.dalle(plein.replace("_planks", "_slab"), "bottom"), neige);
+                    poserToit(salle, faiteX, l, y, ga, Etats.dalle(dalle, "bottom"), neige);
                     continue;
                 }
-                poserToit(faiteX, l, y, ga, Etats.escalier(escalier, faiteX ? "south" : "east", false), neige);
-                poserToit(faiteX, l, y, gb, Etats.escalier(escalier, faiteX ? "north" : "west", false), neige);
+                poserToit(salle, faiteX, l, y, ga, Etats.escalier(escalier, faiteX ? "south" : "east", false), neige);
+                poserToit(salle, faiteX, l, y, gb, Etats.escalier(escalier, faiteX ? "north" : "west", false), neige);
             }
             // les pignons
             for (int g = ga + 1; g < gb; g++) {
                 for (int l : new int[]{l1 + 1, l2 - 1}) {
                     int x = faiteX ? l : g;
                     int z = faiteX ? g : l;
-                    if (y > base) {
+                    if (y > base && !chezUneAutre(salle, x, y, z)) {
                         m.poser(x, y, z, pignon);
                     }
                 }
@@ -667,9 +966,23 @@ final class Atelier {
         }
     }
 
-    private void poserToit(boolean faiteX, int l, int y, int g, String etat, boolean neige) {
+    /** Ce bloc est-il dans une autre salle (son intérieur ou ses murs, jusqu'à son plafond) ? */
+    boolean chezUneAutre(int salle, int x, int y, int z) {
+        for (int i = 0; i < salles.size(); i++) {
+            Chantier c = salles.get(i);
+            if (i != salle && x >= c.x1 - 1 && x <= c.x2 + 1 && z >= c.z1 - 1 && z <= c.z2 + 1 && y <= SOL + c.h + 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void poserToit(int salle, boolean faiteX, int l, int y, int g, String etat, boolean neige) {
         int x = faiteX ? l : g;
         int z = faiteX ? g : l;
+        if (chezUneAutre(salle, x, y, z)) {
+            return;
+        }
         m.poser(x, y, z, etat);
         if (neige && m.vide(x, y + 1, z) && b.hasard(x, y, z) < 0.7) {
             m.poser(x, y + 1, z, "snow[layers=1]");
@@ -752,6 +1065,6 @@ final class Atelier {
             es.add(new PlanDefense.Entree(o.salle(), o.nom(), pl, o.apparition(), o.dehors(), o.dedans(), o.trou()));
         }
         return new PlanDefense(carte, m, ss, es, coeur, marchand, apparitions, spectateurs, boss, heure, limite,
-                SOL - 12, enseignes);
+                SOL - 12, enseignes, wagonnets);
     }
 }

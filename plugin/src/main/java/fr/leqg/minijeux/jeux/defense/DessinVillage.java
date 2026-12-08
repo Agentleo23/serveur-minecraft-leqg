@@ -3,24 +3,24 @@ package fr.leqg.minijeux.jeux.defense;
 import fr.leqg.minijeux.jeu.PlanArene;
 import fr.leqg.minijeux.monde.maquette.Etats;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * « Le Village du QG » (logique pure), la nuit : la Mairie au milieu de la place (le cœur du QG sous la lanterne du
- * toit, le marchand), la Forge au nord, la Maison du guérisseur à l'est et la Grange à l'ouest, toutes en colombages
- * sous de grands toits. Autour : des champs, des chaumières, un puits, des lampadaires ; les monstres sortent de huit
- * arches au bord des bois.
+ * toit, le marchand ; un clocher avec sa cloche, son horloge et son drapeau), la Forge au nord, la Maison du guérisseur
+ * à l'est et la Grange à l'ouest, toutes en murs blancs à colombages de chêne noir sous de grands toits. Autour : des
+ * champs, des chaumières, des lampadaires ; les monstres sortent de huit grottes à la lisière d'arbres morts.
  */
 final class DessinVillage {
 
     static final int SOL = Atelier.SOL;
     static final PlanDefense.Boite LIMITE = new PlanDefense.Boite(-42, SOL - 8, -42, 42, SOL + 26, 42);
 
-    static final Atelier.Style STYLE = new Atelier.Style("spruce_planks", "oak_planks", "white_terracotta",
-            "mushroom_stem", "cobblestone", "stripped_dark_oak_log[axis=y]", "spruce_planks", "oak_planks",
+    static final Atelier.Style STYLE = new Atelier.Style("spruce_planks", "dark_oak_planks", "calcite",
+            "smooth_quartz", "cobblestone", "stripped_dark_oak_log[axis=y]", "spruce_planks", "oak_planks",
             "birch_planks", "stripped_spruce_log[axis=y]", "spruce_planks", "spruce_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false]",
-            "dirt_path", "coarse_dirt", Etats.lanterne("lantern", true));
+            "dirt_path", "coarse_dirt", Etats.lanterne("lantern", true), "oak_planks", "dark_oak_log", "dark_oak_log",
+            true, "spruce_slab", "spruce_trapdoor");
 
     private static final List<String> PLANTES = List.of("short_grass", "short_grass", "fern", "short_grass",
             "poppy", "azure_bluet", "oxeye_daisy", "short_grass", "dandelion");
@@ -38,10 +38,10 @@ final class DessinVillage {
         }, "dirt");
         a.collines(LIMITE, 30, 0.55, "grass_block", "stone", "dirt");
 
-        int mairie = a.salle("la Mairie", 0, Boutique.Bonus.AUCUN, -7, -7, 7, 7, 6);
+        int mairie = a.salle("la Mairie", 0, Boutique.Bonus.AUCUN, -7, -7, 7, 7, 8);
         int forge = a.salle("la Forge", 750, Boutique.Bonus.ARMURERIE, -6, -19, 6, -9, 5);
         int soin = a.salle("la Maison du guérisseur", 750, Boutique.Bonus.INFIRMERIE, 9, -5, 19, 5, 5);
-        int grange = a.salle("la Grange", 500, Boutique.Bonus.AUCUN, -21, -6, -9, 6, 6);
+        int grange = a.salle("la Grange", 500, Boutique.Bonus.RESERVE, -21, -6, -9, 6, 6);
         a.porte(forge, mairie, -1, -8, 'x');
         a.porte(soin, mairie, 8, -1, 'z');
         a.porte(grange, mairie, -8, -1, 'z');
@@ -55,18 +55,19 @@ final class DessinVillage {
         a.entree(grange, "la Porte de la Grange", "west", -1, -36, 0);
         a.entree(grange, "le Trou de la Grange", "south", -16, -24, 36);
         for (Atelier.Ouverture o : List.copyOf(a.ouvertures)) {
-            a.antre((int) Math.floor(o.apparition().x()), (int) Math.floor(o.apparition().z()), DessinQG.dehors(o),
-                    "mossy_cobblestone", "cobblestone", "black_concrete");
+            Atelier.Antre an = a.antre((int) Math.floor(o.apparition().x()), (int) Math.floor(o.apparition().z()),
+                    DessinQG.dehors(o), "mossy_cobblestone", "cobblestone", "black_concrete", "podzol");
+            lisiere(a, an);
         }
 
-        PlanDefense.Bloc coeur = a.coeur(0, 0, SOL + 7);
+        PlanDefense.Bloc coeur = a.coeur(0, 0, SOL + 9);
         interieur(a, mairie, forge, soin, grange);
-        a.toitDeuxPans(mairie, "dark_oak_stairs", "dark_oak_planks", "white_terracotta", false);
-        a.toitDeuxPans(forge, "spruce_stairs", "spruce_planks", "white_terracotta", false);
-        a.toitDeuxPans(soin, "spruce_stairs", "spruce_planks", "white_terracotta", false);
+        a.toitDeuxPans(mairie, "dark_oak_stairs", "dark_oak_planks", "calcite", false);
+        a.toitDeuxPans(forge, "spruce_stairs", "spruce_planks", "calcite", false);
+        a.toitDeuxPans(soin, "spruce_stairs", "spruce_planks", "calcite", false);
         a.toitDeuxPans(grange, "dark_oak_stairs", "dark_oak_planks", "red_terracotta", false);
         // la lanterne du toit de la Mairie : le faisceau du cœur passe au travers
-        for (int y = SOL + 8; y <= SOL + 20; y++) {
+        for (int y = SOL + 10; y <= SOL + 30; y++) {
             if (!a.m.vide(0, y, 0)) {
                 a.m.poser(0, y, 0, "glass");
             }
@@ -79,21 +80,95 @@ final class DessinVillage {
             a.m.poser(-5, y, -18, "bricks");
         }
         a.m.poser(-5, SOL + 14, -18, Etats.feuDeCamp(true, "north"));
+        clocher(a);
         village(a);
         a.murInvisible(LIMITE, SOL + 26);
 
-        List<PlanArene.Point> app = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            double ang = Math.PI * 2 * i / 8 + Math.PI / 8;
-            double x = Math.round(Math.sin(ang) * 3.6) + 0.5;
-            double z = Math.round(Math.cos(ang) * 3.6) + 0.5;
-            app.add(new PlanArene.Point(x, SOL + 1, z, Atelier.yaw((int) Math.signum(x), (int) Math.signum(z)), 0f));
-        }
-        a.enseignes.add(new PlanDefense.Enseigne(0.5, SOL + 6.2, 8.6, 0f,
-                "<gold><b>Mairie du QG</b></gold>", 1.6f));
+        List<PlanArene.Point> app = Atelier.cercle(0.5, 0.5, 3.6, 3.6);
+        a.boutique(-6, 5, SOL + 6, 0.5, 0.5);
+        a.enseignes.add(new PlanDefense.Enseigne(0.5, SOL + 7.0, 8.6, 0f,
+                "<gold><b>Mairie du QG</b></gold>", 2.6f));
         return a.plan(CarteDefense.VILLAGE, coeur, new PlanArene.Point(-5.5, SOL + 1, 5.5, -135f, 0f), app,
-                new PlanArene.Point(0.5, SOL + 24, 26.5, 180f, 42f), new PlanArene.Point(0.5, SOL + 1, -4.5, 0f, 0f),
-                18000, LIMITE);
+                new PlanArene.Point(6.5, SOL + 7, -6.5, Atelier.yawVers(6.5, -6.5, 0.5, 0.5), 32f),
+                new PlanArene.Point(0.5, SOL + 1, -4.5, 0f, 0f), 18000, LIMITE);
+    }
+
+    /**
+     * Le clocher de la Mairie, sur le toit : une tour blanche à colombages, une horloge au sud, la cloche sous un toit
+     * en pointe, un drapeau jaune au sommet.
+     */
+    private static void clocher(Atelier a) {
+        var m = a.m;
+        for (int x = 4; x <= 6; x++) {
+            for (int z = -1; z <= 1; z++) {
+                boolean coin = (x == 4 || x == 6) && (z == -1 || z == 1);
+                for (int y = SOL + 10; y <= SOL + 19; y++) {
+                    m.poser(x, y, z, coin ? "stripped_dark_oak_log[axis=y]" : y == SOL + 14 ? "dark_oak_log[axis=x]"
+                            : "calcite");
+                }
+                // le beffroi : les coins seulement, la cloche au milieu
+                for (int y = SOL + 20; y <= SOL + 21; y++) {
+                    if (coin) {
+                        m.poser(x, y, z, "stripped_dark_oak_log[axis=y]");
+                    } else {
+                        m.effacer(x, y, z);
+                    }
+                }
+                m.poser(x, SOL + 22, z, "dark_oak_planks");
+            }
+        }
+        m.poser(5, SOL + 21, 0, "bell[attachment=ceiling,facing=south,powered=false]");
+        // le toit en pointe
+        for (int x = 3; x <= 7; x++) {
+            for (int z = -2; z <= 2; z++) {
+                if (x == 3 || x == 7 || z == -2 || z == 2) {
+                    String face = x == 3 ? "east" : x == 7 ? "west" : z == -2 ? "south" : "north";
+                    m.poser(x, SOL + 22, z, Etats.escalier("dark_oak_stairs", face, false));
+                }
+            }
+        }
+        m.poser(5, SOL + 23, 0, "dark_oak_planks");
+        m.poser(5, SOL + 24, 0, "dark_oak_fence");
+        m.poser(5, SOL + 25, 0, Etats.banniere("yellow", 8));
+        // l'horloge, au sud
+        for (int x = 4; x <= 6; x++) {
+            for (int y = SOL + 16; y <= SOL + 18; y++) {
+                m.poser(x, y, 1, x == 5 && y == SOL + 17 ? "black_concrete" : "white_concrete");
+            }
+        }
+        a.enseignes.add(new PlanDefense.Enseigne(5.5, SOL + 16.35, 2.06, 0f, "<black><b>XII</b></black>", 1.1f));
+    }
+
+    /**
+     * La lisière d'une grotte : des arbres morts de part et d'autre (troncs noirs, branches nues) et deux
+     * citrouilles-lanternes sur des piquets.
+     */
+    private static void lisiere(Atelier a, Atelier.Antre an) {
+        var m = a.m;
+        for (int[] t : new int[][]{{-8, 1, 6}, {8, 2, 5}, {-6, 5, 4}, {7, 5, 5}}) {
+            int[] p = an.a(t[0], t[1]);
+            if (a.chemin(p[0], p[1])) {
+                continue;
+            }
+            int y0 = a.dessus(p[0], p[1]);
+            for (int k = 1; k <= t[2]; k++) {
+                m.poser(p[0], y0 + k, p[1], "dark_oak_log[axis=y]");
+            }
+            int[] b1 = an.a(t[0] + (t[0] < 0 ? -1 : 1), t[1]);
+            m.poser(b1[0], y0 + t[2] - 1, b1[1], Atelier.couche("dark_oak_log", an.leLongDesX() ? 'x' : 'z'));
+            m.poser(b1[0], y0 + t[2], b1[1], "dark_oak_fence");
+            int[] b2 = an.a(t[0], t[1] + 1);
+            m.poser(b2[0], y0 + t[2] - 2, b2[1], "dark_oak_fence");
+            m.poser(p[0], y0 + t[2] + 1, p[1], "dark_oak_fence");
+        }
+        for (int i : new int[]{-6, 6}) {
+            int[] p = an.a(i, -2);
+            if (a.chemin(p[0], p[1]) || !m.vide(p[0], SOL + 1, p[1])) {
+                continue;
+            }
+            m.poser(p[0], SOL + 1, p[1], "spruce_fence");
+            m.poser(p[0], SOL + 2, p[1], "jack_o_lantern[facing=" + an.face() + "]");
+        }
     }
 
     private static void interieur(Atelier a, int mairie, int forge, int soin, int grange) {
@@ -116,6 +191,9 @@ final class DessinVillage {
         m.poser(-7, SOL + 1, 7, "barrel[facing=up,open=false]");
         m.poser(-7, SOL + 2, 7, Etats.lanterne("lantern", false));
         a.contreMur(mairie, 3, (x, z, r) -> r % 2 == 0 ? "bookshelf" : "barrel[facing=up,open=false]");
+        // des îlots pour s'abriter : des caisses au nord-ouest, une table au nord-est
+        a.caisses(-5, -5, "barrel[facing=up,open=false]", "spruce_planks", "hay_block[axis=y]", "spruce_planks");
+        a.table(3, -5, "spruce_slab", "spruce_stairs");
         for (int[] p : new int[][]{{-4, -7, 0}, {4, -7, 0}, {7, 4, 2}, {7, -4, 2}}) {
             String face = p[2] == 0 ? "south" : "west";
             if (m.vide(p[0], SOL + 4, p[1])) {
@@ -150,6 +228,8 @@ final class DessinVillage {
             case 1 -> "hay_block[axis=x]";
             default -> "barrel[facing=up,open=false]";
         });
+        a.caisses(-13, -5, "hay_block[axis=y]", "spruce_planks", "barrel[facing=up,open=false]", "hay_block[axis=x]");
+        DessinQG.ravitaillement(a, grange, -19, 4);
     }
 
     /** Le village autour : chaumières (décor), champs, puits, lampadaires, arbres, fleurs. */
@@ -186,6 +266,13 @@ final class DessinVillage {
                 a.lampadaire(p[0], SOL, p[1], 3, "spruce_fence", "lantern");
             }
         }
+        a.habillerCollines(0.04, 3, (x, y, z, r) -> {
+            if (r < 0.5) {
+                a.chene(x, y, z, 4 + (int) (r * 6), "oak_log", "oak_leaves");
+            } else {
+                a.chene(x, y, z, 5 + (int) (r * 3), "birch_log", "birch_leaves");
+            }
+        }, (x, y, z, r) -> a.rocher(x, y, z, 1.2 + r, "cobblestone", "mossy_cobblestone", "andesite"));
         for (int x = LIMITE.x1() + 2; x <= LIMITE.x2() - 2; x++) {
             for (int z = LIMITE.z1() + 2; z <= LIMITE.z2() - 2; z++) {
                 double r = b.hasard(x, 91, z);
@@ -228,7 +315,7 @@ final class DessinVillage {
                 for (int y = SOL + 1; y <= SOL + 4; y++) {
                     if (mur) {
                         m.poser(x, y, z, coin ? "stripped_dark_oak_log[axis=y]" : y == SOL + 1 ? "cobblestone"
-                                : (y == SOL + 2 && ((x + z) & 1) == 0) ? "glass_pane" : "white_terracotta");
+                                : (y == SOL + 2 && ((x + z) & 1) == 0) ? "glass_pane" : y == SOL + 3 ? "dark_oak_log[axis=" + (Math.abs(x - cx) == 3 ? "z" : "x") + "]" : "calcite");
                     } else {
                         m.poser(x, y, z, y == SOL + 1 ? "spruce_planks" : "glowstone");
                     }

@@ -18,7 +18,9 @@ import java.util.Map;
 
 /**
  * La boutique du QG (l'émeraude, ou le marchand) : une rangée par rayon (armes, armures, soins, améliorations, pour le
- * QG), le prix et ce qui manque sur chaque article ; tes pièces en bas. Un clic achète, la boutique se redessine.
+ * QG), le nom du rayon à gauche ; ce qu'on peut acheter brille, un prix trop cher est en rouge, un article d'une salle
+ * pas encore ouverte est un colorant gris (« 🔒 Avec l'Armurerie ») ; tes pièces en bas. Un clic achète, la boutique se
+ * redessine.
  */
 final class MenuBoutique implements MenuDeJeu {
 
@@ -85,9 +87,16 @@ final class MenuBoutique implements MenuDeJeu {
             inventory.setItem(i, vide);
         }
         int argent = jeu.argent(p);
+        // la dernière rangée : un bandeau sombre, tes pièces au milieu, « Fermer » à droite
+        ItemStack bandeau = ObjetsDefense.bouton(Material.BLACK_STAINED_GLASS_PANE, " ", List.of());
+        bandeau.setData(DataComponentTypes.TOOLTIP_DISPLAY, TooltipDisplay.tooltipDisplay().hideTooltip(true).build());
+        for (int i = 45; i < 54; i++) {
+            inventory.setItem(i, bandeau);
+        }
         Boutique.Rayon[] rayons = Boutique.Rayon.values();
         for (int r = 0; r < rayons.length && r < 5; r++) {
             Boutique.Rayon ray = rayons[r];
+            // la colonne des rayons, à gauche
             inventory.setItem(r * 9, ObjetsDefense.bouton(ray.icone(), "<yellow><bold>" + ray.nom(), List.of()));
             List<Boutique.Article> liste = Boutique.rayon(ray);
             for (int k = 0; k < liste.size() && k < 8; k++) {
@@ -96,13 +105,22 @@ final class MenuBoutique implements MenuDeJeu {
                 List<String> lore = new ArrayList<>();
                 lore.add("<gray>" + a.description());
                 lore.add("");
-                lore.add("<gold>" + a.prix() + " pièces");
-                lore.add((v == Boutique.Verdict.OK ? "<green>" : v == Boutique.Verdict.DEJA ? "<gray>" : "<red>")
-                        + raison(v, a, argent));
-                String couleur = v == Boutique.Verdict.OK ? "<green>" : v == Boutique.Verdict.DEJA ? "<gray>" : "<white>";
-                ItemStack it = ObjetsDefense.bouton(a.icone(), couleur + a.nom(), lore);
-                if (v == Boutique.Verdict.DEJA) {
-                    it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
+                ItemStack it;
+                if (v == Boutique.Verdict.FERME) {
+                    // pas encore dans la boutique : un colorant gris, la salle à ouvrir
+                    lore.add("<dark_gray>" + a.prix() + " pièces");
+                    lore.add("<gray>🔒 Avec " + a.besoin().nom() + " (achète sa porte)");
+                    it = ObjetsDefense.bouton(Material.GRAY_DYE, "<dark_gray>" + a.nom() + " <gray>🔒", lore);
+                } else {
+                    String prix = v == Boutique.Verdict.PAS_ASSEZ ? "<red>" : "<gold>";
+                    lore.add(prix + a.prix() + " pièces");
+                    lore.add((v == Boutique.Verdict.OK ? "<green>" : v == Boutique.Verdict.DEJA ? "<gray>✔ " : "<red>")
+                            + raison(v, a, argent));
+                    String couleur = v == Boutique.Verdict.OK ? "<green>" : v == Boutique.Verdict.DEJA ? "<gray>"
+                            : v == Boutique.Verdict.PAS_ASSEZ ? "<red>" : "<white>";
+                    it = ObjetsDefense.bouton(a.icone(), couleur + a.nom(), lore);
+                    // un reflet seulement sur ce que tu peux acheter tout de suite
+                    it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, v == Boutique.Verdict.OK);
                 }
                 int slot = r * 9 + 1 + k;
                 inventory.setItem(slot, it);

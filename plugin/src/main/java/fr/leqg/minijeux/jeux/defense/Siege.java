@@ -10,12 +10,15 @@ import java.util.List;
 /**
  * Le déroulement d'une Défense du QG (logique pure, testée ; le temps est passé en millisecondes) : la préparation,
  * puis les vagues et les répits l'un après l'autre, le cœur du QG, la victoire après la dernière vague et la défaite
- * (cœur détruit, ou plus personne debout). Le jeu fait apparaître les monstres que {@link #aFaireApparaitre} lui
+ * (cœur détruit, ou plus personne debout). Le cœur a plus de vie quand on est nombreux ({@link #coeurMax(int, int)}). Le jeu fait apparaître les monstres que {@link #aFaireApparaitre} lui
  * donne et dit quand ils meurent ({@link #mort}) ou quand il a dû en retirer un ({@link #retire}, il reviendra).
  */
 public final class Siege {
 
     public enum Phase { PREPARATION, VAGUE, REPIT, GAGNE, PERDU }
+
+    /** Le boss d'une vague sort de son antre ce temps après le début de la vague (on l'annonce avant). */
+    public static final long BOSS_APRES_MS = 10_000;
 
     /** Ce qui vient de se passer, pour le jeu. */
     public enum Quoi { VAGUE, FIN_VAGUE, DECOMPTE, VICTOIRE, DEFAITE_COEUR, DEFAITE_TOUS }
@@ -37,6 +40,7 @@ public final class Siege {
     private int total;
     private int tues;
     private int coeur;
+    private final int coeurMax;
     private int dernierDecompte = -1;
     /** La dernière vague tenue (repoussée jusqu'au bout). */
     private int tenues;
@@ -45,7 +49,8 @@ public final class Siege {
         this.reglages = reglages;
         this.graine = graine;
         this.joueurs = Math.max(1, joueurs);
-        this.coeur = reglages.coeurVie();
+        this.coeurMax = coeurMax(reglages.coeurVie(), this.joueurs);
+        this.coeur = coeurMax;
         this.finRepit = now + reglages.preparationSec() * 1000L;
     }
 
@@ -72,7 +77,20 @@ public final class Siege {
     }
 
     public int coeurMax() {
-        return reglages.coeurVie();
+        return coeurMax;
+    }
+
+    /**
+     * La vie du cœur pour {@code joueurs} joueurs au départ : le réglage, plus un quart par joueur (100 + 25 par joueur
+     * avec le réglage de 100).
+     */
+    public static int coeurMax(int reglage, int joueurs) {
+        return reglage + (int) Math.round(reglage * 0.25 * Math.max(1, joueurs));
+    }
+
+    /** Ce que le cœur regagne à chaque répit : 15 % du réglage (15 points avec 100). */
+    int soinDuRepit() {
+        return Math.max(1, (int) Math.round(reglages.coeurVie() * 0.15));
     }
 
     /** Les joueurs encore là (pour la taille des vagues suivantes). */
@@ -126,9 +144,20 @@ public final class Siege {
         return phase == Phase.VAGUE ? Vagues.boss(vague, reglages.sansFin() ? 0 : reglages.vagues()) : null;
     }
 
-    /** Le boss qui doit tomber du ciel maintenant (une fois), ou null. */
-    public @Nullable Monstre bossAFaireTomber(long now) {
-        if (phase != Phase.VAGUE || bossAVenir == null || now < debutVague + 4000) {
+    /** Secondes avant que le boss de cette vague sorte de son antre (0 : il est là, ou pas de boss à venir). */
+    public long secondesAvantBoss(long now) {
+        return phase == Phase.VAGUE && bossAVenir != null ? Math.max(0, (debutVague + BOSS_APRES_MS - now + 999) / 1000)
+                : 0;
+    }
+
+    /** Un boss doit-il encore arriver dans cette vague ? */
+    public boolean bossAttendu() {
+        return phase == Phase.VAGUE && bossAVenir != null;
+    }
+
+    /** Le boss qui doit sortir de son antre maintenant (une fois), ou null. */
+    public @Nullable Monstre bossAFaireVenir(long now) {
+        if (phase != Phase.VAGUE || bossAVenir == null || now < debutVague + BOSS_APRES_MS) {
             return null;
         }
         Monstre b = bossAVenir;
@@ -163,7 +192,7 @@ public final class Siege {
                 phase = Phase.REPIT;
                 finRepit = now + reglages.repitSec() * 1000L;
                 dernierDecompte = -1;
-                coeur = Math.min(coeurMax(), coeur + Math.max(1, coeurMax() / 10));
+                coeur = Math.min(coeurMax(), coeur + soinDuRepit());
                 out.add(new Fait(Quoi.FIN_VAGUE, vague, Vagues.primeDeVague(vague)));
             }
         }
@@ -215,7 +244,7 @@ public final class Siege {
         if (phase == Phase.VAGUE && enVie > 0) {
             enVie--;
             if (m.boss()) {
-                bossAVenir = m; // il retombe du ciel tout de suite
+                bossAVenir = m; // il ressort de son antre tout de suite
             } else {
                 file.addLast(m);
             }

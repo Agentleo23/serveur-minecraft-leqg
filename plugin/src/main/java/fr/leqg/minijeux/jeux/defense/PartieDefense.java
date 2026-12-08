@@ -30,6 +30,7 @@ import org.bukkit.entity.IronGolem;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Skeleton;
 import org.bukkit.entity.Spider;
@@ -99,6 +100,10 @@ final class PartieDefense extends Jeu {
     static final int SOIN_COEUR = 25;
     /** La vie du joueur relevé (demi-cœurs). */
     static final double VIE_RELEVE = 8;
+    /** Seul dans la partie : on se relève tout seul en ce temps-là, une fois par vague. */
+    static final long RELEVE_SEUL_MS = 8000;
+    /** La fête de la victoire, sur la carte, avant l'écran des résultats. */
+    static final long FETE_MS = 7000;
 
     /** Ce que le jeu sait d'un monstre. */
     static final class Suivi {
@@ -154,6 +159,19 @@ final class PartieDefense extends Jeu {
     private final Map<UUID, Long> dernierAvis = new HashMap<>();
     private long dernierAvisCoeur;
     private long dernierAvisBreche;
+    /** Les entrées d'où sortent les monstres de cette vague (une seule à la première, deux à la deuxième). */
+    private List<Integer> entreesDeLaVague = List.of();
+    /** L'entrée dont l'antre fait sortir le boss de cette vague (-1 : pas de boss). */
+    private int entreeBoss = -1;
+    /** Seul : ceux qui se relèvent tout seuls en ce moment, et ceux qui l'ont déjà fait cette vague. */
+    private final Set<UUID> seul = new HashSet<>();
+    private final Set<UUID> seulFait = new HashSet<>();
+    /** L'étiquette « À terre » au-dessus d'un joueur à terre (vue des autres, à travers les murs). */
+    private final Map<UUID, TextDisplay> etiquettesATerre = new HashMap<>();
+    /** Le ravitaillement de la Réserve : la vague où chacun l'a pris. */
+    private final Map<UUID, Integer> ravitailles = new HashMap<>();
+    /** La fête de la victoire finit à ce moment (-1 : pas de fête). */
+    private long fete = -1;
 
     private final BossBar barre = BossBar.bossBar(Msg.mm("<gold>Défense du QG"), 1f, BossBar.Color.GREEN,
             BossBar.Overlay.NOTCHED_10);
@@ -214,7 +232,8 @@ final class PartieDefense extends Jeu {
         plan.maquette().pourChaque((x, y, z, etat) -> {
             String id = fr.leqg.minijeux.monde.maquette.Maquette.id(etat);
             if (id.endsWith("banner") || id.equals("beacon") || id.equals("chest") || id.endsWith("campfire")
-                    || id.equals("barrel") || id.equals("lectern") || id.endsWith("_sign") || id.equals("decorated_pot")) {
+                    || id.equals("barrel") || id.equals("lectern") || id.endsWith("_sign") || id.equals("decorated_pot")
+                    || id.endsWith("shulker_box") || id.equals("bell")) {
                 try {
                     w.getBlockAt(x, y, z).setBlockData(Bukkit.createBlockData(etat.contains(":") ? etat : "minecraft:" + etat), false);
                 } catch (IllegalArgumentException e) {
@@ -236,21 +255,48 @@ final class PartieDefense extends Jeu {
             v.customName(Msg.mm("<green><bold>Marchand du QG"));
             v.setCustomNameVisible(true);
         });
-        texteCoeur = etiquette(w, new Location(w, plan.coeur().x() + 0.5, plan.coeur().y() + 2.4, plan.coeur().z() + 0.5),
+        // l'étiquette du cœur, haut au-dessus de la balise (on la lit de loin sans qu'elle cache le faisceau)
+        texteCoeur = etiquette(w, new Location(w, plan.coeur().x() + 0.5, plan.coeur().y() + 4.0, plan.coeur().z() + 0.5),
                 texteCoeur(), 1.6f);
+        texteCoeur.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
+                new Vector3f(0.85f, 0.85f, 0.85f), new AxisAngle4f()));
         for (int i = 0; i < barricades.length; i++) {
             textesBarricades[i] = etiquette(w, lieuBarricade(i), texteBarricade(i), 0.9f);
         }
+        // le panneau d'une porte : à plat sur son linteau, petit, lisible de près seulement (pas à travers les murs)
         for (int s = 1; s < plan.salles().size(); s++) {
             PlanDefense.Salle salle = plan.salles().get(s);
-            textesPortes.put(s, etiquette(w, loc(salle.panneau()), textePorte(s), 1.1f));
+            textesPortes.put(s, w.spawn(loc(salle.panneau()), TextDisplay.class, t -> {
+                t.setBillboard(Display.Billboard.FIXED);
+                t.setPersistent(false);
+                t.setShadowed(true);
+                t.setBackgroundColor(Color.fromARGB(190, 12, 12, 18));
+                t.setAlignment(TextDisplay.TextAlignment.CENTER);
+                t.setBrightness(new Display.Brightness(15, 15));
+                t.setViewRange(0.2f);
+                t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
+                        new Vector3f(0.5f, 0.5f, 0.5f), new AxisAngle4f()));
+            }));
+            textesPortes.get(s).text(Msg.mm(textePorte(s)));
         }
         for (int s = 0; s < plan.salles().size(); s++) {
-            PlanArene.Point coin = plan.salles().get(s).coin();
-            if (coin != null) {
-                etiquette(w, new Location(w, coin.x(), coin.y() + 1.6, coin.z()),
-                        "<light_purple><bold>Coin des soins</bold>\n<gray>Reste ici pour te soigner", 1.2f);
+            PlanDefense.Salle salle = plan.salles().get(s);
+            PlanArene.Point coin = salle.coin();
+            if (coin == null) {
+                continue;
             }
+            String texte = salle.bonus() == Boutique.Bonus.RESERVE
+                    ? "<gold><bold>Ravitaillement</bold></gold>\n<gray>Clic droit à chaque répit"
+                    : "<light_purple><bold>Coin des soins</bold>\n<gray>Reste ici pour te soigner";
+            etiquette(w, new Location(w, coin.x(), coin.y() + 1.6, coin.z()), texte, 1.2f);
+        }
+        for (PlanArene.Point wg : plan.wagonnets()) {
+            w.spawn(loc(wg), org.bukkit.entity.minecart.RideableMinecart.class, c -> {
+                c.setPersistent(false);
+                c.setInvulnerable(true);
+                c.setSlowWhenEmpty(true);
+                c.setMaxSpeed(0);
+            });
         }
         for (PlanDefense.Enseigne en : plan.enseignes()) {
             Location at = new Location(w, en.x(), en.y(), en.z(), en.yaw(), 0f);
@@ -316,7 +362,7 @@ final class PartieDefense extends Jeu {
 
     private String texteCoeur() {
         int c = siege == null ? reglages.coeurVie() : siege.coeur();
-        int max = reglages.coeurVie();
+        int max = siege == null ? Siege.coeurMax(reglages.coeurVie(), Math.max(1, presents().size())) : siege.coeurMax();
         String couleur = c * 3 > max * 2 ? "<green>" : c * 3 > max ? "<yellow>" : "<red>";
         return "<aqua><bold>Cœur du QG</bold></aqua>\n" + couleur + "❤ " + c + "<gray>/" + max;
     }
@@ -339,11 +385,13 @@ final class PartieDefense extends Jeu {
         return "<white>" + en.nom() + "\n" + s + etat;
     }
 
+    /** Le panneau d'une porte, en deux lignes : la salle et son prix, puis ce qu'elle apporte. */
     private String textePorte(int s) {
         PlanDefense.Salle salle = plan.salles().get(s);
-        String bonus = salle.bonus() == Boutique.Bonus.AUCUN ? "" : "\n<aqua>Débloque " + salle.bonus().apporte();
-        return "<gold><bold>" + salle.nom() + "</bold></gold>\n<yellow>" + reglages.prixPorte(salle.prix())
-                + " pièces</yellow> <gray>· clic droit sur la porte" + bonus;
+        String bonus = salle.bonus() == Boutique.Bonus.AUCUN ? "<gray>Clic droit sur la porte" : "<aqua>"
+                + salle.bonus().court();
+        return "<gold>🔒 <bold>" + salle.nom() + "</bold></gold> <gray>·</gray> <yellow>"
+                + reglages.prixPorte(salle.prix()) + " pièces</yellow>\n" + bonus;
     }
 
     // ════════════════════════════════════════════════════════════
@@ -375,15 +423,36 @@ final class PartieDefense extends Jeu {
         annoncer("<gold>Défense du QG</gold> <gray>: carte <aqua>" + plan.carte().nom() + "</aqua>"
                 + (reglages.sansFin() ? ", <white>sans fin</white> (bats ton record)" : ", <white>"
                 + TextUtil.count(reglages.vagues(), "vague", "vagues") + "</white> à repousser") + ".");
-        annoncer("<gray>Les monstres arrachent les <white>planches des barricades</white> : <white>accroupis-toi</white>"
-                + " tout près (ou clic droit) pour les reclouer. Protège le <aqua>cœur du QG</aqua> (la balise) !");
-        annoncer("<gray>À terre ? Un copain <white>accroupi à côté</white> te relève. <green>Émeraude</green> ou"
-                + " marchand : la boutique. <gold>Panneaux</gold> : des portes à acheter vers d'autres salles.");
+        annoncer("<gray>Accroupis-toi près d'une barricade pour la <white>reclouer</white>, protège le <aqua>cœur"
+                + "</aqua>, relève les copains à terre (accroupi à côté). <green>Émeraude</green> : la boutique.");
         for (Player p : partie.joueursDansLArene()) {
             if (partie.participant(p.getUniqueId()) != null) {
-                partie.cadre().msg().title(p, "<aqua>Défends le QG !", "<gray>La première vague arrive dans "
-                        + reglages.preparationSec() + " s", 0, 50, 10);
                 p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 0.5f, 1.3f);
+            }
+        }
+        // trois titres courts pendant la préparation, plutôt qu'un pavé dans le chat
+        String[][] titres = {
+                {"<aqua><bold>Défends le QG !", "<gray>Première vague dans " + duree(reglages.preparationSec())},
+                {"<gold>Recloue les planches", "<gray>Accroupi tout près d'une barricade"},
+                {"<aqua>Protège le cœur", "<gray>La balise au milieu du QG"},
+                {"<green>Émeraude : la boutique", "<gray>Armes, armures, soins, portes"}};
+        for (int k = 0; k < titres.length; k++) {
+            String[] t = titres[k];
+            Runnable r = () -> {
+                if (partie.nettoyee() || partie.etat() != Cycle.Etat.EN_COURS || fini || siege == null
+                        || siege.phase() != Siege.Phase.PREPARATION) {
+                    return;
+                }
+                for (Player p : partie.joueursDansLArene()) {
+                    if (partie.participant(p.getUniqueId()) != null) {
+                        partie.cadre().msg().title(p, t[0], t[1], 5, 50, 10);
+                    }
+                }
+            };
+            if (k == 0) {
+                r.run();
+            } else if (partie.cadre().plugin().isEnabled()) {
+                Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), r, 70L * k);
             }
         }
         afficherBarre(now);
@@ -446,11 +515,16 @@ final class PartieDefense extends Jeu {
         }
         // les monstres
         if (s.phase() == Siege.Phase.VAGUE) {
-            Monstre boss = s.bossAFaireTomber(now);
+            Monstre boss = s.bossAFaireVenir(now);
             if (boss != null) {
-                faireTomberLeBoss(boss);
+                faireVenirLeBoss(boss);
+            } else if (s.bossAttendu()) {
+                signalerLeBoss(s, now);
             }
             int capacite = Vagues.enMemeTemps(presents.size(), reglages.monstresMax());
+            if (s.vague() == 1) {
+                capacite = Math.min(capacite, Math.max(1, presents.size())); // un par un pour commencer
+            }
             for (int k = 0; k < 2; k++) {
                 Monstre m = s.aFaireApparaitre(now, capacite);
                 if (m == null) {
@@ -482,7 +556,7 @@ final class PartieDefense extends Jeu {
             sortir(id);
         }
         // plus personne debout (et pas de trousse qui relève) : le QG tombe
-        if (!presents.isEmpty() && secours.debout(presents) == 0 && trousses.isEmpty()) {
+        if (!presents.isEmpty() && secours.debout(presents) == 0 && trousses.isEmpty() && fete < 0) {
             s.perdre();
             annoncer("<red><bold>Plus personne n'est debout :</bold></red> <gray>le QG est tombé à la vague <white>"
                     + s.vague() + "</white>.");
@@ -509,13 +583,20 @@ final class PartieDefense extends Jeu {
             case VAGUE -> {
                 prets.clear();
                 presse = false;
+                seulFait.clear();
+                choisirLesEntrees(f.vague());
                 Monstre boss = s.bossDeLaVague();
                 String sous = boss != null ? "<dark_red>" + boss.nom() + " arrive !"
                         : "<gray>" + TextUtil.count(f.valeur(), "monstre", "monstres");
                 boolean derniere = s.derniere();
                 for (Player p : partie.joueursDansLArene()) {
+                    String sousTitre = sous;
+                    if (boss != null && entreeBoss >= 0) {
+                        sousTitre = boss.couleur() + boss.nom() + " <gray>arrive par <white>"
+                                + plan.entrees().get(entreeBoss).nom();
+                    }
                     partie.cadre().msg().title(p, (derniere ? "<gold><bold>Dernière vague !" : "<red><bold>Vague "
-                            + f.vague()), sous, 5, 45, 10);
+                            + f.vague()), sousTitre, 5, 45, 10);
                     p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 0.8f, boss != null ? 0.8f : 1f);
                     if (partie.participant(p.getUniqueId()) != null && "pret".equals(ObjetsDefense.role(
                             p.getInventory().getItem(ObjetsDefense.CASE_PRET)))) {
@@ -523,8 +604,13 @@ final class PartieDefense extends Jeu {
                     }
                 }
                 annoncer("<red><bold>Vague " + f.vague() + "</bold></red> <gray>: " + TextUtil.count(f.valeur(),
-                        "monstre arrive", "monstres arrivent") + (boss != null ? ", dont <dark_red>" + boss.nom()
-                        + "</dark_red>" : "") + ".");
+                        "monstre arrive", "monstres arrivent") + (boss != null ? ", dont " + boss.couleur()
+                        + "<bold>" + boss.nom() + "</bold>" : "") + ".");
+                if (boss != null && entreeBoss >= 0) {
+                    annoncer(boss.couleur() + "<bold>" + boss.nom() + "</bold> <gray>arrive par <white>"
+                            + plan.entrees().get(entreeBoss).nom() + "</white> dans <white>"
+                            + (Siege.BOSS_APRES_MS / 1000) + " s</white> !");
+                }
             }
             case FIN_VAGUE -> {
                 int prime = f.valeur();
@@ -541,7 +627,7 @@ final class PartieDefense extends Jeu {
                 for (Player p : partie.joueursDansLArene()) {
                     if (!victoire) {
                         partie.cadre().msg().title(p, "<green>Vague " + f.vague() + " repoussée !",
-                                "<gold>+" + prime + " pièces <gray>· la suivante dans " + reglages.repitSec() + " s", 5,
+                                "<gold>+" + prime + " pièces <gray>· la suivante dans " + duree(reglages.repitSec()), 5,
                                 50, 10);
                     }
                     p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.5f, 1.2f);
@@ -553,17 +639,16 @@ final class PartieDefense extends Jeu {
                 }
                 if (!victoire) {
                     annoncer("<green>Vague " + f.vague() + " repoussée !</green> <gray>Chacun gagne <gold>" + prime
-                            + " pièces</gold>. Boutique, portes, barricades : la vague " + (f.vague() + 1)
-                            + " arrive dans " + reglages.repitSec() + " s.");
+                            + " pièces</gold>, le cœur reprend des forces (<aqua>❤ " + s.coeur() + "</aqua>). Boutique,"
+                            + " portes, barricades : la vague " + (f.vague() + 1) + " arrive dans "
+                            + duree(reglages.repitSec()) + ".");
                 }
                 for (int i = 0; i < barricades.length; i++) {
                     rafraichirBarricade(i);
                 }
                 rafraichirCoeur();
             }
-            case VICTOIRE -> {
-                // fin() le voit
-            }
+            case VICTOIRE -> feter(now);
             default -> {
             }
         }
@@ -572,6 +657,7 @@ final class PartieDefense extends Jeu {
     /** À la fin d'une vague : ceux à terre se relèvent, ceux hors jeu reviennent avec leurs affaires ; tous soignés. */
     private void revenirTous() {
         trousses.clear();
+        seul.clear();
         for (Participant part : partie.participants()) {
             if (part.statut() == Participant.Statut.PARTI) {
                 continue;
@@ -606,13 +692,40 @@ final class PartieDefense extends Jeu {
     //  Les monstres
     // ════════════════════════════════════════════════════════════
 
+    /**
+     * Les entrées de la vague {@code n} : une seule à la première, deux à la deuxième (on apprend le jeu), puis toutes ;
+     * le boss sort de l'antre de l'une d'elles.
+     */
+    private void choisirLesEntrees(int n) {
+        List<Integer> actives = new ArrayList<>(plan.entreesActives(ouvertes));
+        for (int i = actives.size() - 1; i > 0; i--) {
+            int j = rng.nextInt(i + 1);
+            Integer t = actives.get(i);
+            actives.set(i, actives.get(j));
+            actives.set(j, t);
+        }
+        int k = Vagues.entrees(n, actives.size());
+        entreesDeLaVague = List.copyOf(actives.subList(0, Math.min(k, actives.size())));
+        Siege s = siege;
+        entreeBoss = s != null && s.bossDeLaVague() != null && !actives.isEmpty() ? actives.getFirst() : -1;
+    }
+
     private void faireApparaitre(Monstre type) {
         List<Integer> actives = plan.entreesActives(ouvertes);
         if (actives.isEmpty()) {
             siege.retire(type);
             return;
         }
-        int e = actives.get(rng.nextInt(actives.size()));
+        List<Integer> choix = new ArrayList<>();
+        for (int e : entreesDeLaVague) {
+            if (actives.contains(e)) {
+                choix.add(e);
+            }
+        }
+        if (choix.isEmpty()) {
+            choix = actives;
+        }
+        int e = choix.get(rng.nextInt(choix.size()));
         PlanArene.Point a = plan.entrees().get(e).apparition();
         Location at = new Location(partie.world(), a.x() + rng.nextDouble(-0.4, 0.4), a.y(), a.z()
                 + rng.nextDouble(-0.4, 0.4), a.yaw(), 0f);
@@ -625,21 +738,60 @@ final class PartieDefense extends Jeu {
         partie.world().spawnParticle(Particle.LARGE_SMOKE, at.clone().add(0, 1, 0), 8, 0.3, 0.5, 0.3, 0.01);
     }
 
-    private void faireTomberLeBoss(Monstre type) {
-        Location at = loc(plan.boss());
+    /** L'antre du boss qui va sortir : une colonne de fumée et d'étincelles, un grondement. */
+    private void signalerLeBoss(Siege s, long now) {
+        if (entreeBoss < 0) {
+            return;
+        }
+        PlanArene.Point a = plan.entrees().get(entreeBoss).apparition();
+        World w = partie.world();
+        Location bas = new Location(w, a.x(), a.y(), a.z());
+        for (int k = 0; k < 12; k++) {
+            w.spawnParticle(Particle.SOUL_FIRE_FLAME, bas.clone().add(0, 0.5 + k * 1.1, 0), 3, 0.35, 0.3, 0.35, 0.01);
+        }
+        w.spawnParticle(Particle.LARGE_SMOKE, bas.clone().add(0, 1, 0), 6, 0.6, 0.6, 0.6, 0.02);
+        if (tick % 4 == 0) {
+            w.playSound(bas, Sound.ENTITY_WARDEN_HEARTBEAT, 2f, 0.6f);
+            long sec = s.secondesAvantBoss(now);
+            Monstre boss = s.bossDeLaVague();
+            if (boss != null && sec > 0) {
+                for (Player p : partie.joueursDansLArene()) {
+                    partie.cadre().msg().actionBar(p, boss.couleur() + "<bold>" + boss.nom() + "</bold> <gray>sort de "
+                            + "son antre dans <white>" + sec + " s</white> · " + plan.entrees().get(entreeBoss).nom());
+                }
+            }
+        }
+    }
+
+    /** Le boss sort de son antre (devant l'entrée annoncée) et marche vers le QG comme les autres. */
+    private void faireVenirLeBoss(Monstre type) {
+        int e = entreeBoss;
+        List<Integer> actives = plan.entreesActives(ouvertes);
+        if (e < 0 || !actives.contains(e)) {
+            e = actives.isEmpty() ? -1 : actives.getFirst();
+        }
+        Location at;
+        if (e < 0) {
+            at = loc(plan.boss());
+        } else {
+            PlanArene.Point a = plan.entrees().get(e).apparition();
+            at = new Location(partie.world(), a.x(), a.y(), a.z(), a.yaw(), 0f);
+        }
         Mob m = creer(type, at);
         if (m == null) {
             siege.retire(type);
             return;
         }
-        Suivi s = new Suivi(m, type, -1);
+        Suivi s = new Suivi(m, type, e);
         monstres.put(m.getUniqueId(), s);
         World w = partie.world();
         w.strikeLightningEffect(at);
         w.spawnParticle(Particle.EXPLOSION, at.clone().add(0, 1, 0), 3, 0.5, 0.5, 0.5, 0);
-        annoncer("<dark_red><bold>" + type.nom() + "</bold></dark_red> <gray>tombe au milieu du QG !");
+        String par = e < 0 ? "" : " <gray>par <white>" + plan.entrees().get(e).nom();
+        annoncer(type.couleur() + "<bold>" + type.nom() + "</bold> <gray>sort de son antre" + par + "</white> !");
         for (Player p : partie.joueursDansLArene()) {
-            partie.cadre().msg().title(p, "<dark_red><bold>" + type.nom(), "<gray>Abattez-le tous ensemble !", 0, 40,
+            partie.cadre().msg().title(p, type.couleur() + "<bold>" + type.nom(), "<gray>Il arrive"
+                    + (e < 0 ? "" : " par <white>" + plan.entrees().get(e).nom()) + " <gray>: tous ensemble !", 0, 40,
                     10);
             p.playSound(p.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.35f, 1.1f);
         }
@@ -678,7 +830,7 @@ final class PartieDefense extends Jeu {
                 }
                 if (type.boss()) {
                     regler(m, Attribute.KNOCKBACK_RESISTANCE, 0.8);
-                    m.customName(Msg.mm("<dark_red><bold>" + type.nom()));
+                    m.customName(Msg.mm(type.couleur() + "<bold>" + type.nom()));
                     m.setCustomNameVisible(true);
                 }
                 if (m instanceof Zombie z) {
@@ -792,10 +944,11 @@ final class PartieDefense extends Jeu {
                 m.getPathfinder().stopPathfinding();
                 m.lookAt(milieuTrou(s.entree).add(0, 1.2, 0));
                 ancrer(s, l, now);
+                long casse = Vagues.casseMs(s.type, siege == null ? 1 : siege.vague());
                 if (s.prochainCoup == 0) {
-                    s.prochainCoup = now + s.type.casseMs(); // il vient d'arriver : le premier coup prend du temps
+                    s.prochainCoup = now + casse; // il vient d'arriver : le premier coup prend du temps
                 } else if (now >= s.prochainCoup) {
-                    s.prochainCoup = now + s.type.casseMs();
+                    s.prochainCoup = now + casse;
                     arracher(s.entree, m);
                 }
             } else {
@@ -839,7 +992,7 @@ final class PartieDefense extends Jeu {
             t = null;
         }
         if (t == null) {
-            t = cibler(s, l, 24);
+            t = cibler(s, l, s.type.boss() ? 48 : 24); // un boss s'en prend d'abord aux joueurs
         }
         if (t != null) {
             if (l.distanceSquared(t.getLocation()) < 9) {
@@ -860,9 +1013,9 @@ final class PartieDefense extends Jeu {
                     c.ignite();
                 }
             } else if (now >= s.prochainCoup) {
-                s.prochainCoup = now + 1000;
+                s.prochainCoup = now + Monstre.COUP_AU_COEUR_MS;
                 m.swingMainHand();
-                toucherCoeur(s.type.degatsAuCoeur());
+                toucherCoeur(s.type.degatsAuCoeur(siege == null ? 1 : siege.vague()));
             }
             return;
         }
@@ -1196,7 +1349,7 @@ final class PartieDefense extends Jeu {
     private void soigner(Player p) {
         for (int s : ouvertes) {
             PlanArene.Point coin = plan.salles().get(s).coin();
-            if (coin == null) {
+            if (coin == null || plan.salles().get(s).bonus() != Boutique.Bonus.INFIRMERIE) {
                 continue;
             }
             Location c = loc(coin);
@@ -1241,7 +1394,8 @@ final class PartieDefense extends Jeu {
         if (quand != null && now < quand) {
             return;
         }
-        prochainClou.put(p.getUniqueId(), now + CLOU_ACCROUPI_MS);
+        prochainClou.put(p.getUniqueId(), now + (bonusOuverts().contains(Boutique.Bonus.RESERVE) ? CLOU_ACCROUPI_MS / 2
+                : CLOU_ACCROUPI_MS));
         reclouer(p, i);
     }
 
@@ -1256,7 +1410,8 @@ final class PartieDefense extends Jeu {
         for (Entity e : partie.world().getNearbyEntities(c, 0.9, 1.2, 0.9)) {
             if (e instanceof LivingEntity && (monstres.containsKey(e.getUniqueId()) || e instanceof Player
                     || e == golem)) {
-                avis(p, "<yellow>Quelqu'un est dans le trou : impossible de clouer.");
+                avis(p, e instanceof Player ? "<yellow>Quelqu'un est dans le trou : impossible de clouer."
+                        : "<yellow>Un monstre bloque le trou : abats-le d'abord !");
                 return;
             }
         }
@@ -1279,14 +1434,19 @@ final class PartieDefense extends Jeu {
     private void aTerre(Player p, long now) {
         UUID id = p.getUniqueId();
         Long trousse = trousses.get(id);
+        montrerATerre(p, now);
         if (trousse != null && now >= trousse) {
             trousses.remove(id);
-            equipement(id).utiliserTrousse();
+            boolean toutSeul = seul.remove(id);
+            if (!toutSeul) {
+                equipement(id).utiliserTrousse();
+            }
             secours.relever(id);
             finATerre(p);
             p.getWorld().spawnParticle(Particle.TOTEM_OF_UNDYING, p.getLocation().add(0, 1, 0), 40, 0.5, 0.8, 0.5, 0.2);
             p.playSound(p.getLocation(), Sound.ITEM_TOTEM_USE, 0.6f, 1.2f);
-            annoncer(nom(p) + " <gray>se relève grâce à sa <light_purple>trousse de secours</light_purple>.");
+            annoncer(nom(p) + (toutSeul ? " <gray>se relève tout seul (une fois par vague)."
+                    : " <gray>se relève grâce à sa <light_purple>trousse de secours</light_purple>."));
             return;
         }
         Player aide = null;
@@ -1317,11 +1477,59 @@ final class PartieDefense extends Jeu {
             partie.cadre().msg().actionBar(p, "<green>" + Msg.mini().escapeTags(aide.getName()) + " te relève " + barre);
             partie.cadre().msg().actionBar(aide, "<green>Tu relèves " + Msg.mini().escapeTags(p.getName()) + " "
                     + barre);
+        } else if (trousse != null && seul.contains(id)) {
+            partie.cadre().msg().actionBar(p, "<yellow>Tu te relèves tout seul… <white>(" + Math.max(1,
+                    (trousse - now + 999) / 1000) + " s)");
         } else if (trousse != null) {
             partie.cadre().msg().actionBar(p, "<light_purple>Ta trousse te relève…");
         } else {
             partie.cadre().msg().actionBar(p, "<red>À terre ! <gray>Un copain accroupi à côté te relève <white>("
                     + reste + " s)");
+        }
+    }
+
+    /** Un temps en minutes et secondes : « 1:55 », « 0:08 ». */
+    static String duree(long sec) {
+        long t = Math.max(0, sec);
+        return (t / 60) + ":" + String.format("%02d", t % 60);
+    }
+
+    /**
+     * Un joueur à terre se voit de loin : couché, des particules rouges, et au-dessus de lui « ⚠ À terre — 24 s »,
+     * visible des autres à travers les murs (pas de lui-même).
+     */
+    private void montrerATerre(Player p, long now) {
+        UUID id = p.getUniqueId();
+        Location at = p.getLocation().add(0, 1.1, 0);
+        long reste = Math.max(0, (secours.resteMs(id, now) + 999) / 1000);
+        String texte = "<red><bold>⚠ À terre</bold> <gray>— <white>" + reste + " s";
+        TextDisplay t = etiquettesATerre.get(id);
+        if (t == null || !t.isValid()) {
+            t = partie.world().spawn(at, TextDisplay.class, d -> {
+                d.setBillboard(Display.Billboard.CENTER);
+                d.setPersistent(false);
+                d.setSeeThrough(true);
+                d.setShadowed(true);
+                d.setBackgroundColor(Color.fromARGB(150, 60, 0, 0));
+                d.setBrightness(new Display.Brightness(15, 15));
+                d.setTeleportDuration(3);
+            });
+            p.hideEntity(partie.cadre().plugin(), t);
+            etiquettesATerre.put(id, t);
+        } else {
+            t.teleport(at);
+        }
+        t.text(Msg.mm(texte));
+        if (tick % 2 == 0) {
+            partie.world().spawnParticle(Particle.DUST, p.getLocation().add(0, 0.4, 0), 6, 0.4, 0.2, 0.4, 0,
+                    new Particle.DustOptions(Color.fromRGB(0xe53935), 1.4f));
+        }
+    }
+
+    private void retirerATerre(UUID id) {
+        TextDisplay t = etiquettesATerre.remove(id);
+        if (t != null) {
+            t.remove();
         }
     }
 
@@ -1332,9 +1540,11 @@ final class PartieDefense extends Jeu {
 
     /** Le joueur se relève : plus de lenteur ni de lueur, un peu de vie. */
     private void finATerre(Player p) {
+        retirerATerre(p.getUniqueId());
         if (!partie.dansLArene(p)) {
             return;
         }
+        p.setPose(Pose.STANDING, false);
         p.removePotionEffect(PotionEffectType.SLOWNESS);
         p.removePotionEffect(PotionEffectType.WEAKNESS);
         p.setGlowing(false);
@@ -1346,6 +1556,8 @@ final class PartieDefense extends Jeu {
     /** Personne ne l'a relevé à temps : il regarde jusqu'à la fin de la vague (ses affaires l'attendent). */
     private void sortir(UUID id) {
         trousses.remove(id);
+        seul.remove(id);
+        retirerATerre(id);
         bourse.horsJeu(id);
         Player p = Bukkit.getPlayer(id);
         if (p == null || !partie.dansLArene(p)) {
@@ -1358,6 +1570,7 @@ final class PartieDefense extends Jeu {
         }
         sacs.put(id, copie);
         p.setGlowing(false);
+        p.setPose(Pose.STANDING, false);
         Partie.remettreAZero(p, GameMode.SPECTATOR);
         p.teleport(partie.pointSpectateurs());
         partie.cadre().msg().title(p, "<red>Hors jeu", "<gray>Tu reviens à la fin de la vague", 0, 50, 10);
@@ -1383,16 +1596,23 @@ final class PartieDefense extends Jeu {
         p.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, PotionEffect.INFINITE_DURATION, 4, true, false,
                 false));
         p.setGlowing(true);
+        p.setPose(Pose.SWIMMING, true);
         if (equipement(id).trousse()) {
             trousses.put(id, now + 3000);
+        } else if (presents().size() == 1 && seulFait.add(id)) {
+            // seul dans la partie : on se relève tout seul, une fois par vague
+            trousses.put(id, now + RELEVE_SEUL_MS);
+            seul.add(id);
         }
+        montrerATerre(p, now);
         // les monstres le lâchent
         for (Suivi s : monstres.values()) {
             if (s.mob.getTarget() == p) {
                 s.mob.setTarget(null);
             }
         }
-        partie.cadre().msg().title(p, "<red>À terre !", trousses.containsKey(id) ? "<light_purple>Ta trousse te relève"
+        partie.cadre().msg().title(p, "<red>À terre !", seul.contains(id) ? "<yellow>Tu te relèves tout seul dans "
+                + (RELEVE_SEUL_MS / 1000) + " s" : trousses.containsKey(id) ? "<light_purple>Ta trousse te relève"
                 + " dans 3 s" : "<gray>Un copain accroupi à côté te relève", 0, 50, 10);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.8f, 0.7f);
         annoncer(nom(p) + " <red>est à terre !</red> <gray>Relevez-le (accroupi à côté de lui).");
@@ -1426,8 +1646,8 @@ final class PartieDefense extends Jeu {
         switch (s.phase()) {
             case PREPARATION, REPIT -> {
                 long sec = s.secondesAvantVague(now);
-                barre.name(Msg.mm("<green>Vague " + (s.vague() + 1) + " dans <white>" + sec + " s</white> <gray>· boutique"
-                        + " ouverte (émeraude)"));
+                barre.name(Msg.mm("<green>Vague " + (s.vague() + 1) + " dans <white>" + duree(sec) + "</white> <gray>·"
+                        + " boutique ouverte (émeraude)"));
                 barre.progress(Math.max(0f, Math.min(1f, s.avanceeRepit(now))));
                 barre.color(BossBar.Color.GREEN);
             }
@@ -1448,8 +1668,13 @@ final class PartieDefense extends Jeu {
                 boss = x.mob;
                 AttributeInstance max = boss.getAttribute(Attribute.MAX_HEALTH);
                 double m = max == null ? 20 : max.getValue();
-                barreBoss.name(Msg.mm("<dark_red><bold>" + x.type.nom() + "</bold> <gray>❤ <white>"
+                barreBoss.name(Msg.mm(x.type.couleur() + "<bold>" + x.type.nom() + "</bold> <gray>❤ <white>"
                         + (int) Math.ceil(boss.getHealth())));
+                barreBoss.color(switch (x.type) {
+                    case BRUTE -> BossBar.Color.RED;
+                    case ROI -> BossBar.Color.YELLOW;
+                    default -> BossBar.Color.PURPLE;
+                });
                 barreBoss.progress((float) Math.max(0, Math.min(1, boss.getHealth() / m)));
                 break;
             }
@@ -1512,8 +1737,7 @@ final class PartieDefense extends Jeu {
                     + TextUtil.count(s.restants(), "monstre", "monstres");
         }
         long sec = s.secondesAvantVague(now);
-        return "<#8ec5fc>Vague " + (s.vague() + 1) + " dans</#8ec5fc> <white>" + (sec / 60) + ":"
-                + String.format("%02d", sec % 60);
+        return "<#8ec5fc>Vague " + (s.vague() + 1) + " dans</#8ec5fc> <white>" + duree(sec);
     }
 
     @Override
@@ -1617,6 +1841,16 @@ final class PartieDefense extends Jeu {
             acheterPorte(p, salle);
             return true;
         }
+        for (int s : ouvertes) {
+            PlanDefense.Salle sa = plan.salles().get(s);
+            PlanArene.Point coin = sa.coin();
+            if (sa.bonus() == Boutique.Bonus.RESERVE && coin != null && b.getX() == (int) Math.floor(coin.x())
+                    && b.getY() == (int) Math.floor(coin.y()) && b.getZ() == (int) Math.floor(coin.z())) {
+                e.setCancelled(true);
+                ravitailler(p);
+                return true;
+            }
+        }
         // un clic droit sur une barricade (ou son trou) la recloue
         if (!debout(p)) {
             return false;
@@ -1631,13 +1865,37 @@ final class PartieDefense extends Jeu {
                 long now = System.currentTimeMillis();
                 Long quand = prochainClou.get(p.getUniqueId());
                 if (quand == null || now >= quand) {
-                    prochainClou.put(p.getUniqueId(), now + CLOU_CLIC_MS);
+                    prochainClou.put(p.getUniqueId(), now + (bonusOuverts().contains(Boutique.Bonus.RESERVE)
+                            ? CLOU_CLIC_MS / 2 : CLOU_CLIC_MS));
                     reclouer(p, i);
                 }
                 return true;
             }
         }
         return false;
+    }
+
+    /** La caisse de la Réserve : une pomme dorée, une potion de soin (et des flèches pour un archer), une fois par vague. */
+    private void ravitailler(Player p) {
+        Siege s = siege;
+        if (s == null || !debout(p)) {
+            return;
+        }
+        UUID id = p.getUniqueId();
+        Integer deja = ravitailles.get(id);
+        if (deja != null && deja >= s.vague()) {
+            p.playSound(p.getLocation(), Sound.BLOCK_CHEST_LOCKED, 0.6f, 1f);
+            avis(p, "<yellow>Déjà pris : la caisse se remplit à la fin de la vague.");
+            return;
+        }
+        ravitailles.put(id, s.vague());
+        p.getInventory().addItem(ObjetsDefense.pomme(), ObjetsDefense.potionSoin());
+        if (equipement(id).arc()) {
+            p.getInventory().addItem(ObjetsDefense.fleches(16));
+        }
+        p.playSound(p.getLocation(), Sound.BLOCK_CHEST_OPEN, 0.6f, 1.1f);
+        partie.cadre().msg().actionBar(p, "<gold>Ravitaillement : <white>une pomme dorée et une potion de soin"
+                + (equipement(id).arc() ? ", 16 flèches" : ""));
     }
 
     private void pret(Player p) {
@@ -1861,11 +2119,69 @@ final class PartieDefense extends Jeu {
     //  Fin
     // ════════════════════════════════════════════════════════════
 
+    /**
+     * La fête de la victoire, sur la carte, avant l'écran des résultats : des feux d'artifice au-dessus du toit et
+     * autour du fort, puis les meilleurs de la partie, chacun son titre.
+     */
+    private void feter(long now) {
+        if (fete >= 0) {
+            return;
+        }
+        fete = now + FETE_MS;
+        Siege s = siege;
+        int t = s == null ? 0 : s.tenues();
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().title(p, "<gold><bold>Le QG a tenu !", "<yellow>" + lieuEtVagues(t), 5, 50, 10);
+            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+        }
+        Location c = centreCoeur();
+        fusees(c.clone().add(0, plan.salles().getFirst().interieur().getFirst().y2() - c.getY() + 4, 0), 10);
+        PlanDefense.Boite l = plan.limite();
+        double r = Math.max(10, Math.min(l.x2() - l.x1(), l.z2() - l.z1()) / 3.0);
+        for (int k = 0; k < 8; k++) {
+            double ang = Math.PI * 2 * k / 8;
+            Location at = c.clone().add(Math.cos(ang) * r, 1, Math.sin(ang) * r);
+            fusees(at, 2);
+        }
+        List<String[]> titres = new ArrayList<>();
+        for (String[] q : new String[][]{{"tues", "Meilleur chasseur", "monstre", "monstres"},
+                {"planches", "Meilleur menuisier", "planche", "planches"},
+                {"releves", "Meilleur secouriste", "copain relevé", "copains relevés"}}) {
+            List<UUID> m = bourse.meilleurs(q[0]);
+            if (m.isEmpty() || partie.participants().size() < 2) {
+                continue;
+            }
+            Participant part = partie.participant(m.getFirst());
+            int v = Bourse.valeur(bourse.fiche(m.getFirst()), q[0]);
+            titres.add(new String[]{"<gold>" + q[1], "<white>" + Msg.mini().escapeTags(part == null ? "?" : part.nom())
+                    + " <gray>(" + TextUtil.count(v, q[2], q[3]) + ")"});
+        }
+        for (int k = 0; k < titres.size() && partie.cadre().plugin().isEnabled(); k++) {
+            String[] tt = titres.get(k);
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> {
+                if (partie.nettoyee() || partie.etat() != Cycle.Etat.EN_COURS) {
+                    return;
+                }
+                for (Player p : partie.joueursDansLArene()) {
+                    partie.cadre().msg().title(p, tt[0], tt[1], 3, 32, 5);
+                }
+            }, 45L + 40L * k);
+        }
+    }
+
+    /** « Le QG assiégé : 15 vagues repoussées » (le nom de la carte, puis les vagues). */
+    private String lieuEtVagues(int t) {
+        return plan.carte().nom() + " : " + TextUtil.count(t, "vague repoussée", "vagues repoussées");
+    }
+
     @Override
     public Classement.@Nullable Resultat fin() {
         Siege s = siege;
         if (s == null || debut < 0) {
             return null;
+        }
+        if (s.phase() == Siege.Phase.GAGNE && fete >= 0 && System.currentTimeMillis() < fete) {
+            return null; // la fête sur la carte d'abord
         }
         if (s.phase() == Siege.Phase.GAGNE) {
             return Classement.Resultat.equipe(noms(), false, "Le QG a tenu " + TextUtil.count(s.tenues(), "vague",
@@ -1910,9 +2226,8 @@ final class PartieDefense extends Jeu {
         int t = s.tenues();
         if (!r.gagnants().isEmpty()) {
             barreDeFin("<gold>Le QG a tenu ! <gray>(" + TextUtil.count(t, "vague", "vagues") + ")", BossBar.Color.YELLOW);
-            fusees(centreCoeur(), 8);
-            return new String[]{"<gold><bold>Le QG a tenu !", "<gray>" + TextUtil.count(t, "vague repoussée",
-                    "vagues repoussées") + " " + plan.carte().lieu()};
+            fusees(centreCoeur(), 4);
+            return new String[]{"<gold><bold>Le QG a tenu !", "<gray>" + lieuEtVagues(t)};
         }
         if (reglages.sansFin()) {
             barreDeFin("<gold>Record : " + TextUtil.count(t, "vague tenue", "vagues tenues"), BossBar.Color.YELLOW);
@@ -2040,6 +2355,11 @@ final class PartieDefense extends Jeu {
         }
         secours.oublier(id);
         trousses.remove(id);
+        seul.remove(id);
+        retirerATerre(id);
+        if (pl != null && pl.getPose() == Pose.SWIMMING) {
+            pl.setPose(Pose.STANDING, false); // couché à terre : il ne garde jamais cette pose ailleurs
+        }
         prets.remove(id);
         sacs.remove(id);
         dernierPermis.remove(id);
@@ -2063,10 +2383,18 @@ final class PartieDefense extends Jeu {
         }
         for (Participant part : partie.participants()) {
             Player p = Bukkit.getPlayer(part.id());
+            retirerATerre(part.id());
+            if (p != null && p.getPose() == Pose.SWIMMING && !secours.debout(part.id())) {
+                p.setPose(Pose.STANDING, false);
+            }
             if (p != null && partie.dansLArene(p)) {
                 p.setGlowing(false);
             }
         }
+        for (TextDisplay t : etiquettesATerre.values()) {
+            t.remove();
+        }
+        etiquettesATerre.clear();
         if (Espaces.isMiniJeux(partie.world())) {
             partie.world().removePluginChunkTickets(partie.cadre().plugin());
         }

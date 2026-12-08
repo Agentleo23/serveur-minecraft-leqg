@@ -78,6 +78,23 @@ class CartesDefenseTest {
                 }
             }
             assertTrue(coin);
+            // la Réserve (ou la Grange, le Hangar) : un vrai bonus, la caisse du ravitaillement à son coin
+            boolean reserve = false;
+            for (PlanDefense.Salle s : d.salles()) {
+                if (s.bonus() == Boutique.Bonus.RESERVE) {
+                    PlanArene.Point c = s.coin();
+                    assertNotNull(c, d.carte().nom());
+                    assertTrue(s.contient(c.x(), c.y(), c.z()), d.carte().nom() + " : caisse hors de sa salle");
+                    assertTrue(d.maquette().est((int) Math.floor(c.x()), (int) Math.floor(c.y()), (int) Math.floor(c.z()),
+                            "chest"), d.carte().nom() + " : pas de caisse au coin de " + s.nom());
+                    reserve = true;
+                }
+                // le panneau de la porte, sur le linteau (au-dessus du passage)
+                if (s.prix() > 0) {
+                    assertTrue(s.panneau().y() > Atelier.SOL + 4, d.carte().nom() + " : panneau trop bas");
+                }
+            }
+            assertTrue(reserve, d.carte().nom() + " : pas de Réserve");
             // chaque salle a au moins une entrée, la salle du départ deux
             int[] n = new int[d.salles().size()];
             for (PlanDefense.Entree e : d.entrees()) {

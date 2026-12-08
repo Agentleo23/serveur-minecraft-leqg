@@ -27,11 +27,12 @@ import java.util.Set;
  * @param limite      tout ce qui peut servir (un monstre hors de là est ramené)
  * @param yVide       sous cette hauteur, on est tombé de la carte
  * @param enseignes   les panneaux de la carte (noms des entrées…)
+ * @param wagonnets   des wagonnets posés en décor (galeries de mine)
  */
 public record PlanDefense(CarteDefense carte, Maquette maquette, List<Salle> salles, List<Entree> entrees,
                           Bloc coeur, PlanArene.Point marchand, List<PlanArene.Point> apparitions,
                           PlanArene.Point spectateurs, PlanArene.Point boss, long heure, Boite limite, int yVide,
-                          List<Enseigne> enseignes) {
+                          List<Enseigne> enseignes, List<PlanArene.Point> wagonnets) {
 
     public PlanDefense {
         if (salles.isEmpty() || salles.getFirst().prix() != 0) {
@@ -49,6 +50,7 @@ public record PlanDefense(CarteDefense carte, Maquette maquette, List<Salle> sal
         entrees = List.copyOf(entrees);
         apparitions = List.copyOf(apparitions);
         enseignes = List.copyOf(enseignes);
+        wagonnets = List.copyOf(wagonnets);
     }
 
     /** Un bloc. */
@@ -101,7 +103,7 @@ public record PlanDefense(CarteDefense carte, Maquette maquette, List<Salle> sal
      * @param interieur là où l'on peut se tenir (des boîtes)
      * @param porte     les blocs de sa porte (retirés quand on l'ouvre)
      * @param panneau   où flotte le prix, devant la porte (côté salle déjà ouverte)
-     * @param coin      le coin qui soigne (Infirmerie), ou null
+     * @param coin      le coin qui soigne (Infirmerie), ou la caisse du ravitaillement (Réserve), ou null
      */
     public record Salle(String nom, int prix, Boutique.Bonus bonus, List<Boite> interieur, List<Pose> porte,
                         PlanArene.Point panneau, PlanArene.@Nullable Point coin) {

@@ -30,13 +30,14 @@ public final class Vagues {
 
     /** Le nombre de monstres ordinaires de la vague {@code n} (sans le boss). */
     public static int nombre(int n, int joueurs, ReglagesDefense.Difficulte d) {
-        double base = 3 + 2.0 * Math.max(1, n);
+        double base = 1 + 2.2 * Math.max(1, n);
         return Math.max(2, (int) Math.round(base * facteurJoueurs(joueurs) * d.nombre()));
     }
 
     /**
      * Le boss de la vague {@code n} (null s'il n'y en a pas) : le Roi Squelette à la dernière vague (ou toutes les 15
-     * vagues, sans fin), sinon la Brute ou le Bourreau toutes les cinq vagues.
+     * vagues, sans fin), sinon la Brute ou le Bourreau toutes les cinq vagues. Il sort d'un antre dix secondes après le
+     * début de la vague ({@link Siege#BOSS_APRES_MS}), annoncé.
      *
      * @param derniere la dernière vague (0 : sans fin)
      */
@@ -104,7 +105,7 @@ public final class Vagues {
 
     /** Les points de vie d'un monstre à la vague {@code n} (les boss : plus solides quand on est nombreux). */
     public static double vie(Monstre m, int n, int joueurs, ReglagesDefense.Difficulte d) {
-        double v = m.vie() * (1 + 0.07 * (Math.max(1, n) - 1)) * d.force();
+        double v = m.vie() * (1 + (m.boss() ? 0.03 : 0.07) * (Math.max(1, n) - 1)) * d.force();
         if (m.boss()) {
             v *= 0.6 + 0.4 * Math.max(1, joueurs);
         } else if (joueurs > 2) {
@@ -129,10 +130,34 @@ public final class Vagues {
         return Math.max(4, Math.min(Math.min(EN_MEME_TEMPS_MAX, reglage), voulu));
     }
 
-    /** Le temps entre deux apparitions (ms) : plus serré au fil des vagues et quand on est nombreux. */
+    /**
+     * Le temps entre deux apparitions (ms) : plus serré au fil des vagues et quand on est nombreux ; aux deux premières
+     * vagues, les monstres arrivent un par un (on a le temps de comprendre).
+     */
     public static long intervalleMs(int n, int joueurs) {
-        double ms = 2200 - 70.0 * Math.max(1, n) - 120.0 * (Math.max(1, joueurs) - 1);
+        double ms = 2200 - 70.0 * Math.max(1, n) - 120.0 * (Math.max(1, joueurs) - 1) + (n <= 2 ? 1800 : 0);
         return (long) Math.max(400, ms);
+    }
+
+    /**
+     * Le temps pour arracher une planche à la vague {@code n} (ms) : 3 s aux deux premières vagues, puis de moins en
+     * moins (200 ms de moins par vague), jamais moins que le monstre ({@link Monstre#casseMs}). Les boss : le leur.
+     */
+    public static long casseMs(Monstre m, int n) {
+        if (m.boss()) {
+            return m.casseMs();
+        }
+        long ms = n <= 2 ? 3000 : 3000 - 200L * (n - 2);
+        return Math.max(m.casseMs(), ms);
+    }
+
+    /**
+     * Par combien d'entrées viennent les monstres de la vague {@code n} : une seule à la première, deux à la deuxième,
+     * puis toutes celles des salles ouvertes ({@code actives}).
+     */
+    public static int entrees(int n, int actives) {
+        int voulu = n <= 1 ? 1 : n == 2 ? 2 : Integer.MAX_VALUE;
+        return Math.max(Math.min(1, actives), Math.min(actives, voulu));
     }
 
     /** Les pièces données à chacun à la fin de la vague {@code n}. */

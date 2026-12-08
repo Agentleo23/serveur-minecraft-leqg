@@ -17,16 +17,26 @@ public final class Boutique {
 
     /** Ce qu'apporte une salle ouverte. */
     public enum Bonus {
-        AUCUN("", ""),
-        ARMURERIE("l'Armurerie", "les armes et l'armure en diamant, Tranchant III"),
-        INFIRMERIE("l'Infirmerie", "un coin qui soigne, la trousse de secours et la régénération");
+        AUCUN("", "", ""),
+        ARMURERIE("l'Armurerie", "les armes et l'armure en diamant, Tranchant III", "Armes et armure en diamant"),
+        INFIRMERIE("l'Infirmerie", "un coin qui soigne, la trousse de secours et la régénération",
+                "Soins, trousse, régénération"),
+        RESERVE("la Réserve", "un ravitaillement à chaque répit et des planches reclouées deux fois plus vite",
+                "Ravitaillement, clous deux fois plus vite");
 
         private final String nom;
         private final String apporte;
+        private final String court;
 
-        Bonus(String nom, String apporte) {
+        Bonus(String nom, String apporte, String court) {
             this.nom = nom;
             this.apporte = apporte;
+            this.court = court;
+        }
+
+        /** Ce que la salle apporte, en quelques mots (le panneau de la porte). */
+        public String court() {
+            return court;
         }
 
         /** « l'Armurerie ». */

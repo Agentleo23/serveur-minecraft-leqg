@@ -33,7 +33,7 @@ class LogiqueDefenseTest {
             assertTrue(Vagues.nombre(n, 3, ReglagesDefense.Difficulte.FACILE)
                     < Vagues.nombre(n, 3, ReglagesDefense.Difficulte.DIFFICILE));
         }
-        assertEquals(5, Vagues.nombre(1, 1, ReglagesDefense.Difficulte.NORMALE));
+        assertEquals(3, Vagues.nombre(1, 1, ReglagesDefense.Difficulte.NORMALE)); // seul, trois zombies pour commencer
         assertTrue(Vagues.nombre(1, 8, ReglagesDefense.Difficulte.DIFFICILE) < 30);
     }
 
@@ -75,7 +75,8 @@ class LogiqueDefenseTest {
         assertEquals(Monstre.ROI, Vagues.boss(30, 0));
         assertEquals(Monstre.BRUTE, Vagues.boss(25, 0));
         for (Monstre m : Monstre.values()) {
-            assertTrue(m.degatsAuCoeur() > 0, m.name());
+            assertTrue(m.degatsAuCoeur(1) > 0, m.name());
+            assertTrue(m.degatsAuCoeur(15) <= 3, m.name() + " : jamais plus de 3 au cœur par coup");
             assertTrue(m.vie() > 0 && m.prime() > 0);
         }
     }
@@ -107,7 +108,7 @@ class LogiqueDefenseTest {
         int vus = 0;
         while (s.phase() == Siege.Phase.VAGUE && vus < 10_000) {
             t[0] += 250;
-            Monstre b = s.bossAFaireTomber(t[0]);
+            Monstre b = s.bossAFaireVenir(t[0]);
             if (b != null) {
                 s.mort(b);
                 vus++;
@@ -178,12 +179,18 @@ class LogiqueDefenseTest {
         s.tick(t[0]);
         assertEquals(5, s.vague());
         assertEquals(Monstre.ROI, s.bossDeLaVague());
-        assertNull(s.bossAFaireTomber(s.debutVague() + 3000));
-        assertEquals(Monstre.ROI, s.bossAFaireTomber(s.debutVague() + 4000));
-        assertNull(s.bossAFaireTomber(s.debutVague() + 5000));
-        // retiré (coincé) : il retombe
+        // annoncé : il sort de son antre dix secondes après le début de la vague
+        assertTrue(s.bossAttendu());
+        assertEquals(10, s.secondesAvantBoss(s.debutVague()));
+        assertEquals(1, s.secondesAvantBoss(s.debutVague() + 9500));
+        assertNull(s.bossAFaireVenir(s.debutVague() + 9000));
+        assertEquals(Monstre.ROI, s.bossAFaireVenir(s.debutVague() + 10_000));
+        assertFalse(s.bossAttendu());
+        assertEquals(0, s.secondesAvantBoss(s.debutVague() + 10_000));
+        assertNull(s.bossAFaireVenir(s.debutVague() + 11_000));
+        // retiré (coincé) : il ressort de son antre
         s.retire(Monstre.ROI);
-        assertEquals(Monstre.ROI, s.bossAFaireTomber(s.debutVague() + 6000));
+        assertEquals(Monstre.ROI, s.bossAFaireVenir(s.debutVague() + 12_000));
     }
 
     @Test
@@ -210,13 +217,14 @@ class LogiqueDefenseTest {
     @Test
     void leCoeurEtLaDefaite() {
         Siege s = new Siege(R, 2, 1, 0);
-        assertEquals(100, s.coeur());
+        assertEquals(150, s.coeur()); // 100 + 25 par joueur
+        assertEquals(150, s.coeurMax());
         assertFalse(s.toucherCoeur(0));
         assertFalse(s.toucherCoeur(40));
         s.soignerCoeur(25);
-        assertEquals(85, s.coeur());
+        assertEquals(135, s.coeur());
         s.soignerCoeur(1000);
-        assertEquals(100, s.coeur());
+        assertEquals(150, s.coeur());
         assertTrue(s.toucherCoeur(150));
         assertEquals(Siege.Phase.PERDU, s.phase());
         assertFalse(s.toucherCoeur(5));
@@ -237,7 +245,7 @@ class LogiqueDefenseTest {
         s.tick(t[0]);
         s.toucherCoeur(50);
         jouerVague(s, t);
-        assertEquals(60, s.coeur());
+        assertEquals(125 - 50 + 15, s.coeur()); // +15 à chaque répit
         // presser le répit : la vague arrive dans 3 s
         s.presser(t[0], 3);
         assertEquals(3, s.secondesAvantVague(t[0]));
@@ -428,5 +436,35 @@ class LogiqueDefenseTest {
         assertTrue(R.voteOuvert());
         assertFalse(R.sansFin());
         assertTrue(R.dureeMaxSec() > 15 * 60);
+    }
+
+    // ── Retouches : des premières vagues qu'on apprend, des boss annoncés ──
+
+    @Test
+    void lesPremieresVaguesSontDouces() {
+        // une seule entrée à la première vague, deux à la deuxième, toutes ensuite
+        assertEquals(1, Vagues.entrees(1, 2));
+        assertEquals(2, Vagues.entrees(2, 4));
+        assertEquals(1, Vagues.entrees(2, 1));
+        assertEquals(6, Vagues.entrees(3, 6));
+        assertEquals(0, Vagues.entrees(1, 0));
+        // 3 s par planche aux deux premières vagues, puis de moins en moins, jamais sous le monstre
+        assertEquals(3000, Vagues.casseMs(Monstre.ZOMBIE, 1));
+        assertEquals(3000, Vagues.casseMs(Monstre.ZOMBIE, 2));
+        assertEquals(2800, Vagues.casseMs(Monstre.ZOMBIE, 3));
+        assertEquals(Monstre.ZOMBIE.casseMs(), Vagues.casseMs(Monstre.ZOMBIE, 30));
+        assertEquals(Monstre.ROI.casseMs(), Vagues.casseMs(Monstre.ROI, 15));
+        // un point par coup jusqu'à la vague 5, le cœur n'est touché qu'une fois toutes les deux secondes
+        assertEquals(1, Monstre.ZOMBIE.degatsAuCoeur(5));
+        assertEquals(2, Monstre.ZOMBIE.degatsAuCoeur(6));
+        assertEquals(3, Monstre.ROI.degatsAuCoeur(15));
+        assertEquals(2000, Monstre.COUP_AU_COEUR_MS);
+        // le cœur : 100 + 25 par joueur
+        assertEquals(125, Siege.coeurMax(100, 1));
+        assertEquals(300, Siege.coeurMax(100, 8));
+        // les boss passent par les ouvertures (moins de trois blocs de haut)
+        for (Monstre m : Monstre.values()) {
+            assertTrue(m.taille() * 2.0 < 3.0, m.name());
+        }
     }
 }
