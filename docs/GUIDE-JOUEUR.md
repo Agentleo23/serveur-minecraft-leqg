@@ -812,7 +812,43 @@ lancer une partie **sans fin** où l'on bat son record).
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
   affaires (rien du jeu, ni épée ni pièce, ne passe en survie). Les autres continuent sans toi.
 
-D'autres jeux (Death Run, Le Mur…) arriveront avec les prochaines mises à jour du serveur. L'admin
+### 💀 Death Run (2 à 12 joueurs, trois parcours)
+
+**Un piégeur contre tous les autres.** Les **coureurs** foncent sur un long parcours plein de pièges ; le
+**piégeur**, dans sa cabine le long du parcours, les déclenche au bon moment. **Le premier arrivé au bout gagne** ;
+si personne n'arrive (tout le monde est tombé, ou les 5 minutes sont passées), c'est **le piégeur qui gagne**.
+
+- **Rejoindre** : au salon, boussole → Death Run (ou `/qg rejoindre deathrun`). Il faut être au moins deux.
+  **Seul**, tu fais une **visite** du parcours : personne dans la cabine, les pièges partent tout seuls quand tu
+  passes dessus, et si tu tombes tu repars du dernier endroit sûr (rien n'est compté).
+- **Le piégeur** est tiré au sort (jamais celui de la partie d'avant, si possible) ; à partir de 10 joueurs, il y en a
+  **deux**. Il longe sa cabine, au-dessus du parcours, et **clique le bouton** en face d'un piège quand un coureur
+  passe dessus, ou fait **clic droit avec sa télécommande** (le levier rouge) en regardant le piège (5 blocs au plus).
+  Le **voyant** de chaque piège (sur le pupitre et au mur) dit où il en est : **vert** = prêt, **orange** = en
+  marche, **rouge** = il se recharge, **gris** = déjà utilisé (quelques pièges ne servent qu'une fois). Les pièges se
+  remettent en place tout seuls.
+- **Les coureurs** partent ensemble quand la **herse** s'ouvre. Trappes, flèches, dalles qui cèdent, lames qui
+  balancent, braseros, toiles d'araignée, éboulements, pistons, murs qui se referment, presses qui écrasent, jets de
+  vapeur, sol glissant, bourrasques, stalactites… Chaque piège laisse toujours une chance : regarde le voyant au mur,
+  attends ou fonce. Un coureur qui meurt **regarde la suite** en spectateur.
+- **La chasse** : les coureurs arrivés reçoivent une épée ; ils peuvent **monter l'escalier au fond de la salle
+  d'arrivée** et entrer dans la cabine : **un seul coup d'épée attrape le piégeur** : il est éliminé et ses pièges
+  s'arrêtent, la voie est libre pour les autres coureurs.
+- **Les manches et les points** : avec **4 joueurs ou moins**, chacun est piégeur une fois (une manche chacun) et on
+  compte les points. Coureur : **5** points pour le premier arrivé, 3 pour le deuxième, 2 pour le troisième, 1 pour
+  les suivants. Piégeur : **1** point par coureur piégé, **3** de plus si personne n'arrive. Le plus de points gagne.
+- **À la fin** : le gagnant, « meilleur piégeur » et « le plus rapide » (avec son temps), ton bilan, des feux
+  d'artifice, puis retour au salon et une revanche (**[Rejouer]**). Ton meilleur temps sur chaque parcours est gardé.
+- **Pas de triche** : pas de vol, de perle de l'Ender ni d'élytres, et on ne passe pas par-dessus les murs du
+  parcours.
+- **Trois parcours**, au vote dans le menu :
+  - **Le Temple du QG** : des couloirs de grès et d'or, torches et pièges anciens, au cœur de la jungle.
+  - **L'Usine du QG** : tapis, presses, pistons et vapeur, sous les lumières de l'atelier.
+  - **Le Château de glace** : remparts gelés, patinoire, stalactites et bourrasques, au coucher du soleil.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
+  affaires (rien du jeu ne passe en survie). Si le piégeur part, les pièges se déclenchent tout seuls.
+
+D'autres jeux (Le Mur…) arriveront avec les prochaines mises à jour du serveur. L'admin
 peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)

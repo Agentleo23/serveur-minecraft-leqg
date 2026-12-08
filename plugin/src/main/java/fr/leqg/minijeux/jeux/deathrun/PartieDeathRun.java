@@ -289,6 +289,10 @@ final class PartieDeathRun extends Jeu {
         }
         if (piegeurs.isEmpty() && solo() && reglages.piegesSeul()) {
             robotAnnonce = true;
+        } else if (!solo() && !piegeurs.isEmpty() && robotActif() && !robotAnnonce) {
+            // le piégeur est parti avant le départ
+            robotAnnonce = true;
+            annoncer("<gray>Le piégeur est parti : <white>les pièges se déclenchent tout seuls</white>.");
         }
     }
 
@@ -297,7 +301,12 @@ final class PartieDeathRun extends Jeu {
     // ════════════════════════════════════════════════════════════
 
     private void chaqueTick() {
-        if (partie.nettoyee() || partie.etat() != Cycle.Etat.EN_COURS) {
+        if (partie.nettoyee()) {
+            return;
+        }
+        if (partie.etat() != Cycle.Etat.EN_COURS) {
+            // pendant les résultats aussi : la barre et l'heure du jeu ne suivent pas qui repart en survie
+            seulementDansLArene();
             return;
         }
         long now = System.currentTimeMillis();
@@ -369,8 +378,8 @@ final class PartieDeathRun extends Jeu {
         if (attrape) {
             return false;
         }
-        if (solo()) {
-            return reglages.piegesSeul();
+        if (solo() || !reglages.piegesSeul()) {
+            return solo() && reglages.piegesSeul();
         }
         for (UUID id : piegeurs) {
             Participant part = partie.participant(id);
@@ -1031,11 +1040,21 @@ final class PartieDeathRun extends Jeu {
                 }
             }
         }
+        seulementDansLArene();
+    }
+
+    /** La barre et l'heure du jeu ne suivent jamais un joueur sorti de l'arène. */
+    private void seulementDansLArene() {
         for (UUID id : new ArrayList<>(barreVue)) {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null || !partie.dansLArene(pl)) {
                 if (pl != null) {
                     pl.hideBossBar(barre);
+                    if (heureVue.remove(id)) {
+                        pl.resetPlayerTime();
+                    }
+                } else {
+                    heureVue.remove(id);
                 }
                 barreVue.remove(id);
             }

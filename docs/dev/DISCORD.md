@@ -1171,7 +1171,12 @@ comptés **à la fin** d'une vraie partie (jamais pour une visite seul), depuis 
 `mj.drapeau.vols`, `mj.drapeau.eliminations` (joueurs tués) et `mj.drapeau.morts`, depuis la 2.14.0 `defense` (la
 Défense du QG, à plusieurs contre des vagues de monstres) avec `mj.defense.vagues` (vagues tenues), `mj.defense.monstres`
 (monstres abattus), `mj.defense.boss`, `mj.defense.releves` (copains relevés), `mj.defense.planches` (planches
-reclouées) et `mj.defense.record` (le plus de vagues tenues en une partie : un maximum, pas une somme), en plus des `parties`,
+reclouées) et `mj.defense.record` (le plus de vagues tenues en une partie : un maximum, pas une somme), depuis la
+2.15.0 `deathrun` (le Death Run, un piégeur contre des coureurs) avec `mj.deathrun.victoires-coureur`,
+`mj.deathrun.victoires-piegeur`, `mj.deathrun.arrivees` (parcours finis), `mj.deathrun.pieges` (pièges déclenchés),
+`mj.deathrun.morts-piegees` (coureurs tués par ses pièges) et `mj.deathrun.meilleur-temps-temple|usine|glace` (son
+meilleur temps sur ce parcours, en millisecondes : un minimum, pas une somme ; absent tant qu'il n'est jamais arrivé),
+en plus des `parties`,
 `victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
 (jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,

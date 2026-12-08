@@ -1324,6 +1324,36 @@ debout ou, sinon, au **cœur du QG** (la balise).
 **Essayer seul** : au salon, `/qg rejoindre defense`, puis `leqg minijeux lancer defense` (`/qg quitter` pour
 arrêter).
 
+### Le Death Run
+De 2 à 12 joueurs (réglable : `jeux.deathrun` dans `minijeux.yml`). Un **piégeur** (deux à partir de
+`deux-piegeurs-des: 10` joueurs ; 0 : toujours un seul) contre des **coureurs** sur un long parcours : le premier
+arrivé gagne ; si personne n'arrive avant `duree-manche-secondes: 300`, le piégeur gagne. Le piégeur est tiré au
+sort, en évitant celui de la partie d'avant.
+- **Les pièges** (15 par parcours) : le piégeur les déclenche avec le bouton de son pupitre ou sa télécommande (un
+  levier). Ils se remettent tout seuls ; les voyants (pupitre et mur) disent vert = prêt, orange = en marche, rouge =
+  en recharge, gris = déjà utilisé (quelques pièges ne servent qu'une fois). `recharge-pourcent: 100` règle la
+  recharge (50 = deux fois plus vite, 300 = trois fois plus lent). Aucun piège ne laisse le coureur sans chance (un
+  test le vérifie pour chaque piège de chaque carte).
+- **La chasse** (`chasse: true`) : les coureurs arrivés reçoivent une épée et peuvent monter dans la cabine ; un coup
+  attrape le piégeur (ses pièges s'arrêtent alors). Si le piégeur part, les pièges partent tout seuls quand on passe
+  dessus (`pieges-tout-seuls: true` ; `false` : la voie est libre).
+- **Les manches** : `manches: 1` ; jusqu'à `chacun-son-tour-jusqua: 4` joueurs, chacun est piégeur une fois (autant
+  de manches que de joueurs, 0 : jamais). En plusieurs manches, des points : 5, 3, 2 puis 1 aux arrivés, 1 au
+  piégeur par coureur piégé et 3 de plus si personne n'arrive.
+- **Pas de triche** : vol, perles, élytres refusés ; un plafond invisible bien au-dessus du couloir (jamais à portée
+  de saut) ; on ne peut pas casser ni poser de blocs.
+- **Seul** (`joueurs-min: 1`, ou `leqg minijeux lancer deathrun` avec un seul joueur) : une **visite** ; les pièges
+  partent tout seuls, une chute ramène au dernier endroit sûr, rien n'est compté.
+- **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
+  imposées (`carte: temple|usine|glace`, ou `leqg minijeux lancer deathrun <graine> <carte>`) : **le Temple du QG**,
+  **l'Usine du QG** et **le Château de glace**.
+- **Stats** (comptées **à la fin** d'une partie jouée jusqu'au bout) : `mj.deathrun.parties`, `victoires`,
+  `victoires-coureur`, `victoires-piegeur`, `arrivees`, `pieges` (pièges déclenchés), `morts-piegees` (coureurs
+  tués par ses pièges) et `meilleur-temps-temple|usine|glace` (en millisecondes, le plus petit gardé).
+
+**Essayer seul** : au salon, `/qg rejoindre deathrun`, puis `leqg minijeux lancer deathrun` (`/qg quitter` pour
+arrêter).
+
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
 

@@ -419,13 +419,21 @@ async function finPropre (tag, names, bots, avant, l0, marge = 6000) {
 const attendrePartez = (bot, ms = 12000) => titreSoon(bot, /Partez/, Math.max(0, bot.titres.length - 6), ms);
 /** Le piégeur appuie sur le bouton du pupitre de ce piège (il se met en face, dans sa cabine). */
 async function appuyer (bot, w, p) {
-  tp(w, bot.username, faceAuBouton(p), 180, 35);
-  await sleep(900);
-  const b = bot.blockAt(new Vec3(p.bouton.x, p.bouton.y, p.bouton.z));
-  if (!b) return false;
-  try { await bot.activateBlock(b); } catch (e) { return false; }
-  await sleep(300);
-  return true;
+  // avec beaucoup de joueurs, le bot peut ne pas avoir encore reçu le morceau de la cabine : on attend le bouton,
+  // et on réessaie tant que le voyant du pupitre ne passe pas à l'orange (ou au gris pour un piège unique)
+  const v = p.voyants[0];
+  const parti = () => /passed/.test(rcon(`execute in ${w} if block ${v.x} ${v.y} ${v.z} minecraft:orange_concrete`)) ||
+    /passed/.test(rcon(`execute in ${w} if block ${v.x} ${v.y} ${v.z} minecraft:gray_concrete`));
+  for (let essai = 0; essai < 3; essai++) {
+    tp(w, bot.username, faceAuBouton(p), 180, 35);
+    await sleep(900);
+    await waitFor(() => /button/.test((bot.blockAt(new Vec3(p.bouton.x, p.bouton.y, p.bouton.z)) || {}).name || ''), 5000, 200);
+    const b = bot.blockAt(new Vec3(p.bouton.x, p.bouton.y, p.bouton.z));
+    if (!b) continue;
+    try { await bot.activateBlock(b); } catch (e) { continue; }
+    if (await waitFor(parti, 1500, 100)) { await sleep(300); return true; }
+  }
+  return false;
 }
 /** Le piégeur déclenche ce piège à la télécommande (clic droit, en face, sans viser de bouton). */
 async function telecommande (bot, w, p) {
@@ -764,7 +772,8 @@ S.R6 = async () => {
     const coureurs = names.filter((n) => !pieg.includes(n));
     check(coureurs.every((n) => pos(n).x < 0), 'R6 dix coureurs dans la salle de départ');
     check(await attendrePartez(B[coureurs[0]]), 'R6 « Partez ! »');
-    const p = piege('glace', 1);
+    // les trappes du rempart (sûres : la trappe s'ouvre sous les pieds ; les glaçons, eux, tombent au hasard)
+    const p = RELEVE.glace.pieges.find((x) => x.type === 'TRAPPES');
     tp(w, coureurs[0], surLePiege('glace', p), -90);
     await sleep(600);
     const t = B[coureurs[1]].inbox.length;
@@ -935,7 +944,7 @@ S.R8 = async () => {
 // ════════════════════════════════════════════════════════════
 S.R9 = async () => {
   const l0 = logText().length;
-  const remettre = await regler({ 'recharge-pourcent': 50 });
+  const remettre = await regler({ 'recharge-pourcent': 50, 'chacun-son-tour-jusqua': 0 });
   try {
     const { bots, avant } = await preparer(['Rx1', 'Rx2', 'Rx3', 'Rx4']);
     const B = Object.fromEntries(bots.map((b) => [b.username, b]));
