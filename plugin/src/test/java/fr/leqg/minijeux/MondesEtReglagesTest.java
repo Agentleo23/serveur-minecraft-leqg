@@ -354,6 +354,40 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuMurLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.lemur.ReglagesLeMur m = MiniJeuxSettings.from(shipped(), x -> { }).lemur();
+        assertEquals(fr.leqg.minijeux.jeux.lemur.ReglagesLeMur.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(2, m.joueursMin());
+        assertEquals(15, m.joueursMax());
+        assertEquals(20, m.vagues());
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.lemur.joueurs-min", 9);
+        c.set("jeux.lemur.joueurs-max", 5);
+        c.set("jeux.lemur.vitesse-pourcent", 9999);
+        c.set("jeux.lemur.vagues", 1);
+        c.set("jeux.lemur.carte", "lune");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.lemur.ReglagesLeMur a = MiniJeuxSettings.from(c, w::add).lemur();
+        String all = String.join("\n", w);
+        assertEquals(5, a.joueursMin());
+        assertEquals(3, a.vagues());
+        assertEquals(2 * fr.leqg.minijeux.jeux.lemur.ReglagesLeMur.defaut().vitesseDepart(), a.vitesseDepart(), 1e-9);
+        assertEquals(null, a.carte());
+        assertTrue(all.contains("jeux.lemur.joueurs-min (9) est plus grand que joueurs-max (5)"), all);
+        assertTrue(all.contains("jeux.lemur.carte doit valoir auto, studio, docks ou temple (« lune »)"), all);
+        c.set("jeux.lemur.carte", "le quai des docks");
+        c.set("jeux.lemur.se-pousser", false);
+        c.set("jeux.lemur.poussee-pourcent", 50);
+        fr.leqg.minijeux.jeux.lemur.ReglagesLeMur b = MiniJeuxSettings.from(c, x -> { }).lemur();
+        assertEquals(fr.leqg.minijeux.jeux.lemur.CarteLeMur.DOCKS, b.carte());
+        assertFalse(b.coups());
+        assertEquals(0.5, b.force(), 1e-9);
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuDeathRunLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.deathrun.ReglagesDeathRun m = MiniJeuxSettings.from(shipped(), x -> { }).deathrun();
         assertEquals(fr.leqg.minijeux.jeux.deathrun.ReglagesDeathRun.defaut(), m, "minijeux.yml livré = valeurs du code");

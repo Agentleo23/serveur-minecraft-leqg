@@ -12,6 +12,8 @@ import fr.leqg.minijeux.jeux.drapeau.CarteDrapeau;
 import fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau;
 import fr.leqg.minijeux.jeux.deathrun.CarteDeathRun;
 import fr.leqg.minijeux.jeux.deathrun.ReglagesDeathRun;
+import fr.leqg.minijeux.jeux.lemur.CarteLeMur;
+import fr.leqg.minijeux.jeux.lemur.ReglagesLeMur;
 import fr.leqg.minijeux.jeux.defense.CarteDefense;
 import fr.leqg.minijeux.jeux.defense.ReglagesDefense;
 import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
@@ -60,6 +62,7 @@ import java.util.function.Consumer;
  * @param drapeau            les réglages de la Capture du drapeau
  * @param defense            les réglages de la Défense du QG
  * @param deathrun           les réglages du Death Run
+ * @param lemur              les réglages du Mur
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -70,7 +73,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
                                ReglagesSkyWars skywars, ReglagesDessine dessine,
                                ReglagesDrapeau drapeau, ReglagesDefense defense,
-                               ReglagesDeathRun deathrun) {
+                               ReglagesDeathRun deathrun, ReglagesLeMur lemur) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -81,7 +84,45 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
                 ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
                 ReglagesDessine.defaut(), ReglagesDrapeau.defaut(), ReglagesDefense.defaut(),
-                ReglagesDeathRun.defaut());
+                ReglagesDeathRun.defaut(), ReglagesLeMur.defaut());
+    }
+
+    /**
+     * Les réglages du Mur ({@code jeux.lemur}), avec des valeurs sûres et un avertissement si besoin. Les vitesses et la
+     * poussée se règlent en pour cent (100 : normal), plus simples à lire qu'une vitesse en blocs par seconde.
+     */
+    private static ReglagesLeMur lemur(Reader r, Consumer<String> warn) {
+        ReglagesLeMur d = ReglagesLeMur.defaut();
+        int min = r.integer("jeux.lemur.joueurs-min", d.joueursMin(), 1, ReglagesLeMur.JOUEURS_MAX);
+        int max = r.integer("jeux.lemur.joueurs-max", d.joueursMax(), 1, ReglagesLeMur.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.lemur.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.lemur.carte", "auto");
+        CarteLeMur carte = null;
+        if (!nomCarte.equalsIgnoreCase("auto")) {
+            carte = CarteLeMur.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.lemur.carte doit valoir auto, studio, docks ou temple (« "
+                        + nomCarte + " ») : auto utilisé");
+            }
+        }
+        double vitesse = r.integer("jeux.lemur.vitesse-pourcent", 100, 50, 200) / 100.0;
+        double acceleration = r.integer("jeux.lemur.acceleration-pourcent", 100, 0, 300) / 100.0;
+        double force = r.integer("jeux.lemur.poussee-pourcent", 100, 30, 200) / 100.0;
+        return new ReglagesLeMur(r.bool("jeux.lemur.visible", d.visible()), min, max,
+                r.integer("jeux.lemur.manches", d.manches(), 1, ReglagesLeMur.MANCHES_MAX),
+                r.integer("jeux.lemur.vagues", d.vagues(), 3, 60),
+                d.vitesseDepart() * vitesse, d.vitesseEnPlus() * acceleration, d.vitesseMax() * vitesse,
+                r.integer("jeux.lemur.moins-de-places-des-la-vague", d.serreDes(), 1, 60),
+                r.bool("jeux.lemur.apercu-au-sol", d.apercu()),
+                force,
+                r.bool("jeux.lemur.se-pousser", d.coups()),
+                r.bool("jeux.lemur.bonus", d.bonus()),
+                carte,
+                r.bool("jeux.lemur.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du Death Run ({@code jeux.deathrun}), avec des valeurs sûres et un avertissement si besoin. */
@@ -549,7 +590,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 dessine(r, c, warn),
                 drapeau(r, warn),
                 defense(r, warn),
-                deathrun(r, warn));
+                deathrun(r, warn),
+                lemur(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

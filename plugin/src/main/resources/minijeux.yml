@@ -952,6 +952,44 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  # Le Mur : des murs troués avancent vers un plateau suspendu ; il faut se
+  # glisser dans un trou, dans la bonne position (debout, accroupi ou en
+  # sautant), sinon le mur te pousse dans le vide. Le dernier debout gagne.
+  lemur:
+    # false : le Mur n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut s'entraîner seul : chaque
+    # forme une fois) et joueurs au plus (de 1 à 16).
+    joueurs-min: 2
+    joueurs-max: 15
+    # Manches par partie (de 1 à 5) : le dernier debout gagne la manche.
+    manches: 1
+    # Vagues au plus par manche (de 3 à 60) : ceux encore debout après la
+    # dernière gagnent ensemble.
+    vagues: 20
+    # La vitesse des murs, en pour cent de la normale (de 50 à 200), et ce
+    # qu'ils accélèrent d'une vague à l'autre (de 0 à 300 ; 0 : jamais).
+    vitesse-pourcent: 100
+    acceleration-pourcent: 100
+    # À partir de cette vague, il y a une place de moins que de joueurs dans
+    # les trous : il faut se pousser !
+    moins-de-places-des-la-vague: 4
+    # true : les places des trous sont peintes au sol avant que le mur
+    # arrive (vert debout, jaune accroupi, bleu en sautant).
+    apercu-au-sol: true
+    # La force avec laquelle le mur pousse, en pour cent (de 30 à 200).
+    poussee-pourcent: 100
+    # true : les joueurs peuvent se pousser (des coups sans dégâts).
+    se-pousser: true
+    # true : des bonus apparaissent sur le plateau (super saut, sablier).
+    bonus: true
+    # La carte : auto (au hasard, ou d'après le vote), studio (le Plateau
+    # télé), docks (le Quai des Docks) ou temple (le Temple dans les nuages).
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

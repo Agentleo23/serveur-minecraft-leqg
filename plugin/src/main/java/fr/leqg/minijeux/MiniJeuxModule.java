@@ -36,6 +36,7 @@ import fr.leqg.minijeux.jeux.drapeau.EcouteurDrapeau;
 import fr.leqg.minijeux.jeux.defense.Defense;
 import fr.leqg.minijeux.jeux.deathrun.DeathRun;
 import fr.leqg.minijeux.jeux.deathrun.EcouteurDeathRun;
+import fr.leqg.minijeux.jeux.lemur.LeMur;
 import fr.leqg.minijeux.jeux.defense.EcouteurDefense;
 import fr.leqg.minijeux.jeux.skywars.EcouteurSkyWars;
 import fr.leqg.minijeux.jeux.skywars.SkyWars;
@@ -343,6 +344,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new Drapeau(settings.drapeau()));
         fresh.enregistrer(new Defense(settings.defense()));
         fresh.enregistrer(new DeathRun(settings.deathrun()));
+        fresh.enregistrer(new LeMur(settings.lemur()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }

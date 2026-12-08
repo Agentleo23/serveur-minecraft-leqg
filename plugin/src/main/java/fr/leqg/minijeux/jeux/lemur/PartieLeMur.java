@@ -1,0 +1,1497 @@
+package fr.leqg.minijeux.jeux.lemur;
+
+import com.destroystokyo.paper.profile.PlayerProfile;
+import fr.leqg.core.Keys;
+import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
+import fr.leqg.core.espace.Espaces;
+import fr.leqg.minijeux.jeu.Classement;
+import fr.leqg.minijeux.jeu.Cycle;
+import fr.leqg.minijeux.jeu.Jeu;
+import fr.leqg.minijeux.jeu.Manches;
+import fr.leqg.minijeux.jeu.Participant;
+import fr.leqg.minijeux.jeu.Partie;
+import fr.leqg.minijeux.monde.maquette.GenerateurMaquette;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemLore;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.entity.Mannequin;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
+import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.util.Transformation;
+import org.bukkit.util.Vector;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+import java.util.UUID;
+import java.util.logging.Level;
+
+/**
+ * Une partie du Mur, en manches et en vagues (thread principal). Les murs n'ont pas de vrais blocs : ce sont des blocs
+ * d'affichage qui glissent tout seuls chez les joueurs (une seule animation par mur, sans paquet à chaque tick), et
+ * c'est le serveur qui suit le mur, tick après tick, pour voir qui il touche ({@link Collision}). Qui est touché est
+ * poussé devant le mur, jusque dans le vide : jamais de bloc où rester coincé, jamais de téléportation. Les joueurs
+ * peuvent se pousser (des coups sans dégâts). Entre deux manches : on voit qui l'a gagnée, tout le monde revient sur le
+ * plateau, immobile pendant le compte à rebours.
+ */
+final class PartieLeMur extends Jeu {
+
+    /** Pause après une manche, pour voir qui l'a gagnée. */
+    static final long ENTRACTE_MS = 4_000;
+    /** Compte à rebours avant chaque nouvelle manche. */
+    static final long DEPART_MS = 3_000;
+    /** Le premier mur arrive ce temps-là après le départ (ticks). */
+    static final int PREMIER_MUR = 50;
+    /** Le mur reste ce temps dans sa porte avant de partir (ticks) : on voit les trous. */
+    static final int APPARITION = 24;
+    /** Pause entre deux vagues (ticks). */
+    static final int PAUSE = 16;
+    /** La revanche est proposée au salon ce temps-là après le retour (ticks). */
+    static final long REVANCHE_TICKS = 40;
+    /** Une poussée d'un joueur compte s'il tombe dans ce délai. */
+    static final long POUSSEE_MS = 4_000;
+    /** Entre deux coups d'un même joueur. */
+    static final long COUP_MS = 450;
+    static final String OBJET = "lemur_objet";
+    static final int CASE_BONUS = 4;
+    /** Un bonus reste ce temps sur le plateau (ticks). */
+    static final int BONUS_TICKS = 200;
+    /** Le sablier : les murs ralentissent d'autant. */
+    static final double SABLIER = 0.6;
+    /** Le super saut : de quoi passer par-dessus un mur (un peu plus de 6 blocs). */
+    static final double SUPER_SAUT = 1.08;
+
+    enum Phase {
+        /** Les vagues de murs. */
+        VAGUES,
+        /** La manche est finie, la suivante se prépare. */
+        ENTRE,
+        /** Compte à rebours de la manche suivante (joueurs immobiles). */
+        DEPART,
+        /** La partie est jouée. */
+        FINIE
+    }
+
+    enum Bonus {
+        SAUT("Super saut", Material.RABBIT_FOOT, "<aqua>"),
+        SABLIER("Sablier", Material.CLOCK, "<gold>");
+
+        final String nom;
+        final Material objet;
+        final String couleur;
+
+        Bonus(String nom, Material objet, String couleur) {
+            this.nom = nom;
+            this.objet = objet;
+            this.couleur = couleur;
+        }
+    }
+
+    /** Un mur sur le terrain : son dessin, où il en est, ses blocs d'affichage. */
+    private final class Mur {
+        final int numero;
+        final int vague;
+        final Sens sens;
+        final Paroi paroi;
+        double vitesse; // blocs par tick
+        double milieu;
+        final double arrivee;
+        final List<BlockDisplay> blocs = new ArrayList<>();
+        /** Le tick où il part (avant : il attend dans sa porte). */
+        long part;
+        boolean roule;
+        boolean loinPasse;
+        boolean fini;
+        final Set<UUID> devant = new HashSet<>();
+        final Set<UUID> passes = new HashSet<>();
+        final Set<UUID> touches = new HashSet<>();
+
+        Mur(int numero, int vague, Sens sens, Paroi paroi, double vitesseBlocsParSeconde) {
+            this.numero = numero;
+            this.vague = vague;
+            this.sens = sens;
+            this.paroi = paroi;
+            this.vitesse = vitesseBlocsParSeconde / 20.0;
+            this.milieu = sens.depart(arene.h(), Plateau.APPROCHE);
+            this.arrivee = sens.arrivee(arene.h(), Plateau.APRES);
+        }
+
+        double reste() {
+            return Math.max(0, (arrivee - milieu) * sens.signe());
+        }
+
+        /** Vitesse en blocs par seconde. */
+        double vitesseSec() {
+            return vitesse * 20;
+        }
+    }
+
+    private final ReglagesLeMur reglages;
+    private final Arene arene;
+    private final SplittableRandom rng;
+    private Phase phase = Phase.VAGUES;
+    private long phaseJusqua;
+    private int manche = 1;
+    private int manchesJouees;
+    private long dernierCompte = -1;
+    private long dernierAffichage;
+    private Classement.@Nullable Resultat resultat;
+    private @Nullable BukkitTask tache;
+    private boolean compte;
+    private boolean objetsRetires;
+
+    /** Ticks depuis le départ. */
+    private long ticks;
+    /** La dernière vague lancée dans cette manche. */
+    private int vague;
+    private int numeroMur;
+    /** La vague suivante part à ce tick (-1 : pas encore prévue). */
+    private long prochaine = -1;
+    /** Les murs de cette vague qui attendent de sortir de leur porte (tick de sortie). */
+    private final Map<Mur, Long> enAttente = new HashMap<>();
+    private final List<Mur> murs = new ArrayList<>();
+    private @Nullable Sens dernierSens;
+    private boolean vaguesFinies;
+    /** Les places peintes au sol (aperçu) et le mur à qui elles appartiennent. */
+    private final List<int[]> apercu = new ArrayList<>();
+    private @Nullable Mur apercuDe;
+
+    /** Qui a poussé qui en dernier (pour compter les éliminations par poussée). */
+    private final Map<UUID, Poussee> pousses = new HashMap<>();
+    private final Map<UUID, Long> dernierCoup = new HashMap<>();
+    private final Map<UUID, Integer> mursPasses = new HashMap<>();
+    private final Map<UUID, Integer> mursManche = new HashMap<>();
+    private final Map<UUID, Integer> poussees = new HashMap<>();
+    private final Map<UUID, Integer> bonusPris = new HashMap<>();
+
+    private record Poussee(UUID qui, long quand) {
+    }
+
+    private @Nullable Bonus bonusSol;
+    private @Nullable ItemDisplay bonusObjet;
+    private @Nullable Location bonusOu;
+    private long bonusJusqua;
+    private int dernierBonus;
+
+    private @Nullable String flash;
+    private long flashJusqua;
+
+    private final List<Mannequin> figurants = new ArrayList<>();
+    private final Map<String, BlockData> etats = new HashMap<>();
+    private final BossBar barre = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
+    private final Set<UUID> barreVue = new HashSet<>();
+    private final Set<UUID> heureVue = new HashSet<>();
+
+    PartieLeMur(Partie partie, ReglagesLeMur reglages, Arene arene) {
+        super(partie);
+        this.reglages = reglages;
+        this.arene = arene;
+        this.rng = new SplittableRandom(partie.graine() ^ 0x4C454D55L);
+    }
+
+    /** Seul au départ : un entraînement (les formes une à une, dans l'ordre). */
+    private @Nullable Boolean soloAuDepart;
+
+    private boolean solo() {
+        return soloAuDepart != null ? soloAuDepart : partie.presents() <= 1;
+    }
+
+    /** Vagues de cette manche (seul : une par forme). */
+    private int totalVagues() {
+        return solo() ? Forme.CATALOGUE.size() : reglages.vagues();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Préparation et départ
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void preparer() {
+        World w = partie.world();
+        if (partie.plan().generateur() instanceof GenerateurMaquette g && !g.invalides().isEmpty()) {
+            partie.cadre().plugin().getLogger().warning("[minijeux] Le Mur : " + TextUtil.count(g.invalides().size(),
+                    "état de bloc inconnu", "états de bloc inconnus") + " dans la carte : " + String.join(", ",
+                    g.invalides()));
+        }
+        if (partie.cadre().tempsDuMonde()) {
+            w.setTime(arene.heure());
+        }
+        if (Espaces.isMiniJeux(w)) {
+            try {
+                w.setViewDistance(8);
+            } catch (RuntimeException e) {
+                // réglage refusé : on garde celui de l'arène
+            }
+        }
+        poserFigurants(w);
+    }
+
+    /** Le public, le présentateur, les caméramans, les dockers : des mannequins immobiles qui réagissent. */
+    private void poserFigurants(World w) {
+        int n = 0;
+        for (Arene.Figurant f : arene.figurants()) {
+            int i = n++;
+            try {
+                Location at = new Location(w, f.x(), f.y(), f.z(), f.lacet(), 0f);
+                Mannequin m = w.spawn(at, Mannequin.class, x -> {
+                    x.setImmovable(true);
+                    x.setInvulnerable(true);
+                    x.setSilent(true);
+                    x.setPersistent(false);
+                    x.setCollidable(false);
+                    x.setAI(false);
+                    x.setGravity(false);
+                    x.setDescription(switch (f.role()) {
+                        case "presentateur" -> Msg.mm("<light_purple>Présentateur");
+                        case "cameraman" -> Msg.mm("<gray>Caméra");
+                        case "docker" -> Msg.mm("<yellow>Docker");
+                        default -> null;
+                    });
+                    x.customName(null);
+                    x.setCustomNameVisible(false);
+                    PlayerProfile pr = Bukkit.createProfile(UUID.nameUUIDFromBytes(("leqg-mur-" + i).getBytes()),
+                            "Public" + i);
+                    x.setProfile(ResolvableProfile.resolvableProfile(pr));
+                    if (f.y() - Math.floor(f.y()) >= 0.4) {
+                        x.setPose(Pose.SITTING, true);
+                    }
+                });
+                figurants.add(m);
+            } catch (Throwable t) {
+                partie.cadre().plugin().getLogger().log(Level.FINE, "Le Mur : figurant", t);
+            }
+        }
+    }
+
+    /** Le public applaudit (bras qui bougent) : quelqu'un tombe, un mur est passé… */
+    private void applaudir(int combien) {
+        for (Mannequin m : figurants) {
+            if (m.isValid() && rng.nextInt(100) < combien) {
+                m.swingMainHand();
+            }
+        }
+    }
+
+    @Override
+    public void demarrer() {
+        soloAuDepart = partie.presents() <= 1;
+        commencerManche();
+        tache = Bukkit.getScheduler().runTaskTimer(partie.cadre().plugin(), this::chaqueTick, 1L, 1L);
+        String carte = "<gray>Carte : <aqua>" + arene.carte().nom() + "</aqua>. ";
+        String text = solo()
+                ? "<gold>Le Mur</gold> <gray>: entraînement. " + carte + "<gray>Chaque mur a une forme : glisse-toi"
+                + " dans le trou, dans la bonne position. " + TextUtil.count(totalVagues(), "forme", "formes")
+                + " à passer !"
+                : "<gold>Le Mur</gold> <gray>: " + (reglages.manches() > 1 ? mancheTexte() + ". " : "") + carte
+                + "<gray>Des murs troués foncent sur le plateau : mets-toi dans un trou, dans la bonne position, ou"
+                + " le mur te pousse dans le vide. Le dernier debout gagne !";
+        annoncer(text);
+        annoncer("<gray>Au sol, les couleurs montrent les trous : <green>vert</green> debout, <yellow>jaune</yellow>"
+                + " accroupi (Maj), <aqua>bleu</aqua> en sautant."
+                + (reglages.coups() && !solo() ? " Tu peux pousser les autres (sans dégâts) !" : ""));
+    }
+
+    private void commencerManche() {
+        phase = Phase.VAGUES;
+        vague = 0;
+        vaguesFinies = false;
+        prochaine = ticks + PREMIER_MUR;
+        dernierSens = null;
+        mursManche.clear();
+        flash = null;
+        dernierBonus = 0;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Chaque tick : les murs, les chutes
+    // ════════════════════════════════════════════════════════════
+
+    private void chaqueTick() {
+        if (partie.nettoyee()) {
+            return;
+        }
+        if (partie.etat() != Cycle.Etat.EN_COURS) {
+            if (partie.etat() == Cycle.Etat.FIN && !objetsRetires) {
+                objetsRetires = true;
+                retirerLesObjets();
+                effacerLesMurs();
+            }
+            return;
+        }
+        ticks++;
+        try {
+            if (phase != Phase.VAGUES || partie.enEntracte()) {
+                return;
+            }
+            // la vague suivante
+            if (prochaine >= 0 && ticks >= prochaine) {
+                prochaine = -1;
+                if (vague >= totalVagues()) {
+                    vaguesFinies = true;
+                } else {
+                    lancerVague();
+                }
+            }
+            for (Map.Entry<Mur, Long> e : new ArrayList<>(enAttente.entrySet())) {
+                if (ticks >= e.getValue()) {
+                    enAttente.remove(e.getKey());
+                    apparaitre(e.getKey());
+                }
+            }
+            for (Mur m : murs) {
+                avancer(m);
+            }
+            murs.removeIf(m -> m.fini);
+            if (prochaine < 0 && !vaguesFinies && vague > 0 && enAttente.isEmpty()
+                    && murs.stream().allMatch(m -> m.loinPasse)) {
+                prochaine = ticks + PAUSE;
+            }
+            if (vaguesFinies && murs.isEmpty()) {
+                return; // la manche finit au prochain tick du cadre (tick(now))
+            }
+            bonusAuSol();
+            // les chutes
+            List<Player> tombes = new ArrayList<>();
+            for (Participant part : partie.participants()) {
+                if (!part.enVie()) {
+                    continue;
+                }
+                Player p = Bukkit.getPlayer(part.id());
+                if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
+                    continue;
+                }
+                if (p.getLocation().getY() < arene.yChute()) {
+                    tombes.add(p);
+                }
+            }
+            for (Player p : tombes) {
+                tomber(p);
+            }
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.WARNING, "Le Mur : erreur pendant la vague", t);
+        }
+    }
+
+    /** Un joueur est tombé du plateau : éliminé (avec celui qui l'a poussé, s'il y en a un). */
+    private void tomber(Player p) {
+        Player killer = null;
+        Poussee po = pousses.remove(p.getUniqueId());
+        if (po != null && System.currentTimeMillis() - po.quand() <= POUSSEE_MS && !solo()) {
+            Player k = Bukkit.getPlayer(po.qui());
+            Participant kp = partie.participant(po.qui());
+            if (k != null && kp != null && kp.statut() != Participant.Statut.PARTI) {
+                killer = k;
+                poussees.merge(po.qui(), 1, Integer::sum);
+            }
+        }
+        World w = p.getWorld();
+        w.playSound(p.getLocation(), arene.carte() == CarteLeMur.TEMPLE ? Sound.ENTITY_PHANTOM_FLAP
+                : Sound.ENTITY_PLAYER_SPLASH_HIGH_SPEED, 0.8f, 1f);
+        partie.eliminer(p, solo() ? null : arene.carte().chute(), killer);
+        applaudir(70);
+    }
+
+    @Override
+    public boolean mort(Player p, String cause, @Nullable Player killer) {
+        if (partie.participant(p.getUniqueId()) != null && phase == Phase.VAGUES) {
+            tomber(p);
+            return true;
+        }
+        return false;
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les vagues
+    // ════════════════════════════════════════════════════════════
+
+    private void lancerVague() {
+        vague++;
+        int h = arene.h();
+        int largeur = arene.largeurMur();
+        Sens sens = Vagues.sens(rng, vague, Sens.NORD, solo());
+        int voulues = Vagues.places(vague, partie.vivants(), solo(), reglages.serreDes(), largeur - 2);
+        Paroi p1 = solo() ? Paroi.seule(largeur, Forme.CATALOGUE.get((vague - 1) % Forme.CATALOGUE.size()))
+                : Paroi.tirer(rng, largeur, voulues, vague);
+        boolean deux = Vagues.double_(rng, vague, solo());
+        Paroi p2 = deux ? Paroi.tirer(rng, largeur, voulues, vague) : null;
+        double v = Vagues.vitesse(reglages, vague, p1.aSauter() || (p2 != null && p2.aSauter()));
+        Mur m1 = new Mur(++numeroMur, vague, sens, p1, v);
+        apparaitre(m1);
+        if (p2 != null) {
+            Mur m2 = new Mur(++numeroMur, vague, sens, p2, v);
+            long delai = Math.round(Vagues.ecartDouble(v) / v * 20.0);
+            enAttente.put(m2, ticks + delai);
+        }
+        // ce qu'on dit aux joueurs
+        String porte = arene.carte().porte(sens);
+        boolean nouveauCote = dernierSens != null && dernierSens != sens;
+        dernierSens = sens;
+        String titre = solo() ? "<gold>" + majuscule(p1.trous().getFirst().forme().nom())
+                : "<gold>Vague " + vague;
+        String sous;
+        if (nouveauCote) {
+            sous = "<red>Attention : il arrive " + porte + " !";
+        } else if (deux) {
+            sous = "<red>Deux murs à la suite !";
+        } else {
+            sous = posturesTexte(p1);
+        }
+        for (Player pl : partie.joueursDansLArene()) {
+            partie.cadre().msg().title(pl, titre, sous, 0, 30, 8);
+            pl.playSound(pl.getLocation(), nouveauCote ? Sound.BLOCK_BELL_USE : Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f,
+                    nouveauCote ? 0.8f : 1.4f);
+        }
+        if (!solo() && vague == reglages.serreDes() && reglages.serreDes() > 1) {
+            annoncer("<gold>Le Mur</gold> <gray>: à partir de maintenant, il y a <white>moins de places que de"
+                    + " joueurs</white>. Pousse-toi, ou pousse les autres !");
+        }
+        if (reglages.bonus() && !solo() && vague >= 3 && vague - dernierBonus >= 4 && rng.nextInt(100) < 60) {
+            poserBonus();
+        }
+    }
+
+    private static String majuscule(String s) {
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);
+    }
+
+    /** « Debout · Accroupi », en couleur. */
+    private static String posturesTexte(Paroi p) {
+        List<String> l = new ArrayList<>();
+        for (Posture po : p.postures()) {
+            l.add(po.couleur() + majuscule(po.nom()));
+        }
+        return String.join(" <dark_gray>·</dark_gray> ", l);
+    }
+
+    /** Le mur sort de sa porte : ses blocs apparaissent, il attend un instant, puis part. */
+    private void apparaitre(Mur m) {
+        World w = partie.world();
+        int h = arene.h();
+        String bloc = arene.carte().mur(m.vague);
+        String bord = arene.carte().bord();
+        BlockData plein = donnees(bloc);
+        BlockData cadre = donnees(bord);
+        BlockData bas = donnees(arene.carte().dalle() + "[type=bottom]");
+        BlockData haut = donnees(arene.carte().dalle() + "[type=top]");
+        double coin = m.milieu - 0.5;
+        for (int i = 0; i < m.paroi.largeur(); i++) {
+            int t = m.sens.bloc(i, h);
+            for (int r = 0; r < Forme.RANGS; r++) {
+                Cellule c = m.paroi.cellule(i, r);
+                if (c.vide()) {
+                    continue;
+                }
+                BlockData d = switch (c) {
+                    case BAS -> bas;
+                    case HAUT -> haut;
+                    default -> (i == 0 || i == m.paroi.largeur() - 1 || r == Forme.RANGS - 1) ? cadre : plein;
+                };
+                double x = m.sens.selonX() ? coin : t;
+                double z = m.sens.selonX() ? t : coin;
+                Location at = new Location(w, x, arene.dessus() + r, z);
+                try {
+                    m.blocs.add(w.spawn(at, BlockDisplay.class, e -> {
+                        e.setBlock(d);
+                        e.setPersistent(false);
+                        e.setBrightness(new Display.Brightness(15, 15));
+                        e.setViewRange(2f);
+                        e.setTransformation(transformation(0, m.sens));
+                    }));
+                } catch (Throwable ex) {
+                    partie.cadre().plugin().getLogger().log(Level.FINE, "Le Mur : bloc du mur", ex);
+                }
+            }
+        }
+        m.part = ticks + Math.max(12, APPARITION - m.vague / 2);
+        murs.add(m);
+        Location centre = centre(m);
+        w.playSound(centre, Sound.BLOCK_PISTON_EXTEND, 1.2f, 0.6f);
+        w.playSound(centre, Sound.ENTITY_IRON_GOLEM_REPAIR, 0.8f, 0.7f);
+        w.spawnParticle(Particle.CLOUD, centre, 40, h * 0.6, 1.5, 0.3, 0.02);
+        if (apercuDe == null) {
+            peindre(m);
+        }
+        // pour le banc de test et l'admin : les places, en coordonnées du monde
+        StringBuilder places = new StringBuilder();
+        for (Paroi.Place pl : m.paroi.places()) {
+            if (!places.isEmpty()) {
+                places.append(", ");
+            }
+            places.append(m.sens.selonX() ? "z=" : "x=").append(m.sens.bloc(pl.colonne(), h)).append(' ')
+                    .append(pl.posture().name().toLowerCase(Locale.ROOT));
+        }
+        partie.cadre().plugin().getLogger().info("[minijeux] Le Mur " + partie.id() + " : mur " + m.numero + " (vague "
+                + m.vague + ", " + m.sens.name().toLowerCase(Locale.ROOT) + ", " + String.format(Locale.ROOT, "%.2f",
+                m.vitesseSec()) + " blocs/s, " + m.paroi.noms() + ") : places " + places + ".");
+    }
+
+    /** Le mur au départ, puis glissé de {@code d} blocs dans le sens où il avance. */
+    private static Transformation transformation(double d, Sens s) {
+        Vector3f t = new Vector3f((float) (s.mx() * d), 0f, (float) (s.mz() * d));
+        return new Transformation(t, new Quaternionf(), new Vector3f(1f, 1f, 1f), new Quaternionf());
+    }
+
+    private Location centre(Mur m) {
+        double x = m.sens.selonX() ? m.milieu : 0.5;
+        double z = m.sens.selonX() ? 0.5 : m.milieu;
+        return new Location(partie.world(), x, arene.dessus() + 3, z);
+    }
+
+    /** Lance l'animation des blocs jusqu'à l'arrivée, depuis là où le mur en est (au départ, ou après le sablier). */
+    private void animer(Mur m) {
+        int duree = (int) Math.max(1, Math.ceil(m.reste() / m.vitesse));
+        double total = Math.abs(m.arrivee - m.sens.depart(arene.h(), Plateau.APPROCHE));
+        Transformation tr = transformation(total, m.sens);
+        for (BlockDisplay d : m.blocs) {
+            if (d.isValid()) {
+                d.setInterpolationDelay(0);
+                d.setInterpolationDuration(duree);
+                d.setTransformation(tr);
+            }
+        }
+    }
+
+    /** Un tick d'un mur : il part, avance, touche, pousse ; il disparaît au bout. */
+    private void avancer(Mur m) {
+        World w = partie.world();
+        if (!m.roule) {
+            if (ticks >= m.part) {
+                m.roule = true;
+                animer(m);
+                w.playSound(centre(m), Sound.BLOCK_PISTON_CONTRACT, 1.2f, 0.5f);
+            } else {
+                if ((m.part - ticks) % 6 == 0) {
+                    w.playSound(centre(m), Sound.ENTITY_RAVAGER_STEP, 0.9f, 0.6f);
+                }
+                return;
+            }
+        }
+        m.milieu += m.vitesse * m.sens.signe();
+        if (ticks % 10 == 0) {
+            Location c = centre(m);
+            w.playSound(c, Sound.ENTITY_RAVAGER_STEP, 1.0f, 0.55f);
+            w.playSound(c, Sound.BLOCK_GRINDSTONE_USE, 0.35f, 0.5f);
+        }
+        int h = arene.h();
+        double[] bords = {m.sens.bordLoin(h)};
+        if (!m.loinPasse && (m.milieu - bords[0]) * m.sens.signe() >= 0) {
+            m.loinPasse = true;
+            if (apercuDe == m) {
+                effacerApercu();
+                for (Mur autre : murs) {
+                    if (autre != m && !autre.loinPasse && !autre.fini) {
+                        peindre(autre);
+                        break;
+                    }
+                }
+            }
+        }
+        toucher(m);
+        if (m.reste() <= 1e-6) {
+            m.fini = true;
+            effacer(m);
+        }
+    }
+
+    /** Qui le mur touche-t-il ? Ceux-là sont poussés devant lui ; ceux qu'il vient de dépasser l'ont passé. */
+    private void toucher(Mur m) {
+        int h = arene.h();
+        for (Participant part : partie.participants()) {
+            if (!part.enVie()) {
+                continue;
+            }
+            Player p = Bukkit.getPlayer(part.id());
+            if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
+                continue;
+            }
+            Location l = p.getLocation();
+            double ecart = (m.sens.le(l.getX(), l.getZ()) - m.milieu) * m.sens.signe();
+            double u = m.sens.colonne(l.getX(), l.getZ(), h);
+            double pieds = l.getY() - arene.dessus();
+            if (ecart > 0) {
+                m.devant.add(part.id());
+            }
+            double hauteur = p.getBoundingBox().getHeight();
+            if (Collision.touche(m.paroi, u, pieds, hauteur, ecart)) {
+                pousser(m, p);
+                continue;
+            }
+            if (ecart <= Collision.DERRIERE && m.devant.contains(part.id()) && m.passes.add(part.id())
+                    && l.getY() >= arene.yChute() && !m.touches.contains(part.id())) {
+                mursPasses.merge(part.id(), 1, Integer::sum);
+                mursManche.merge(part.id(), 1, Integer::sum);
+                p.playSound(l, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.4f);
+            }
+        }
+    }
+
+    /** Le mur pousse ce joueur devant lui, vers le vide (jamais à travers un bloc : le mur n'en a pas). */
+    private void pousser(Mur m, Player p) {
+        Vector v = p.getVelocity();
+        double le = m.sens.selonX() ? v.getX() : v.getZ();
+        double voulu = m.vitesse * 1.6 + 0.55 * reglages.force();
+        double avance = Math.max(le * m.sens.signe(), voulu);
+        double y = p.isOnGround() ? 0.3 * Math.min(1.5, reglages.force()) : Math.max(v.getY(), 0.05);
+        Vector nv = new Vector(m.sens.selonX() ? avance * m.sens.signe() : v.getX() * 0.5, y,
+                m.sens.selonX() ? v.getZ() * 0.5 : avance * m.sens.signe());
+        p.setVelocity(nv);
+        if (m.touches.add(p.getUniqueId())) {
+            p.getWorld().playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 0.7f);
+            p.getWorld().spawnParticle(Particle.CRIT, p.getLocation().add(0, 1, 0), 8, 0.3, 0.4, 0.3, 0.1);
+            pousses.remove(p.getUniqueId()); // c'est le mur qui l'a eu
+        }
+    }
+
+    /** Le mur a fini sa course : ses blocs disparaissent dans un nuage. */
+    private void effacer(Mur m) {
+        if (apercuDe == m) {
+            effacerApercu();
+        }
+        World w = partie.world();
+        Location c = centre(m);
+        if (w.isChunkLoaded(c.getBlockX() >> 4, c.getBlockZ() >> 4)) {
+            w.spawnParticle(Particle.POOF, c, 30, arene.h() * 0.6, 1.5, 0.3, 0.02);
+        }
+        for (BlockDisplay d : m.blocs) {
+            if (d.isValid()) {
+                d.remove();
+            }
+        }
+        m.blocs.clear();
+    }
+
+    private void effacerLesMurs() {
+        for (Mur m : murs) {
+            m.fini = true;
+            effacer(m);
+        }
+        murs.clear();
+        enAttente.clear();
+        effacerApercu();
+        retirerBonus();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  L'aperçu au sol
+    // ════════════════════════════════════════════════════════════
+
+    /** Peint au sol les places du mur (vert debout, jaune accroupi, bleu en sautant), sur toute la longueur. */
+    private void peindre(Mur m) {
+        if (!reglages.apercu()) {
+            return;
+        }
+        effacerApercu();
+        apercuDe = m;
+        int h = arene.h();
+        World w = partie.world();
+        for (Paroi.Place pl : m.paroi.places()) {
+            int t = m.sens.bloc(pl.colonne(), h);
+            if (Math.abs(t) > h) {
+                continue;
+            }
+            BlockData d = donnees(pl.posture().sol());
+            for (int a = -h; a <= h; a++) {
+                int x = m.sens.selonX() ? a : t;
+                int z = m.sens.selonX() ? t : a;
+                w.getBlockAt(x, Plateau.SOL, z).setBlockData(d, false);
+                apercu.add(new int[]{x, z});
+            }
+        }
+    }
+
+    private void effacerApercu() {
+        apercuDe = null;
+        if (apercu.isEmpty()) {
+            return;
+        }
+        World w = partie.world();
+        for (int[] c : apercu) {
+            String s = arene.maquette().etat(c[0], Plateau.SOL, c[1]);
+            if (s != null) {
+                w.getBlockAt(c[0], Plateau.SOL, c[1]).setBlockData(donnees(s), false);
+            }
+        }
+        apercu.clear();
+    }
+
+    private BlockData donnees(String etat) {
+        return etats.computeIfAbsent(etat, k -> {
+            try {
+                return Bukkit.createBlockData(k.contains(":") ? k : "minecraft:" + k);
+            } catch (IllegalArgumentException e) {
+                return Bukkit.createBlockData(fr.leqg.minijeux.monde.maquette.Maquette.id(k));
+            }
+        });
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les bonus
+    // ════════════════════════════════════════════════════════════
+
+    private void poserBonus() {
+        retirerBonus();
+        dernierBonus = vague;
+        int h = arene.h();
+        Bonus b = rng.nextBoolean() ? Bonus.SAUT : Bonus.SABLIER;
+        int x = rng.nextInt(-h + 1, h);
+        int z = rng.nextInt(-h + 1, h);
+        World w = partie.world();
+        Location at = new Location(w, x + 0.5, arene.dessus() + 0.6, z + 0.5);
+        try {
+            bonusObjet = w.spawn(at, ItemDisplay.class, d -> {
+                d.setItemStack(ItemStack.of(b.objet));
+                d.setPersistent(false);
+                d.setBillboard(Display.Billboard.VERTICAL);
+                d.setBrightness(new Display.Brightness(15, 15));
+                d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                        new Vector3f(0.8f, 0.8f, 0.8f), new Quaternionf()));
+            });
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Le Mur : bonus", t);
+            return;
+        }
+        bonusSol = b;
+        bonusOu = at;
+        bonusJusqua = ticks + BONUS_TICKS;
+        w.playSound(at, Sound.ENTITY_ITEM_PICKUP, 1f, 0.6f);
+        flash("<gray>Un bonus est apparu : " + b.couleur + b.nom + "</gray> <gray>! Marche dessus.", 2_500);
+    }
+
+    private void bonusAuSol() {
+        if (bonusSol == null || bonusOu == null) {
+            return;
+        }
+        if (ticks >= bonusJusqua) {
+            retirerBonus();
+            return;
+        }
+        if (ticks % 8 == 0) {
+            partie.world().spawnParticle(Particle.END_ROD, bonusOu.clone().add(0, 0.4, 0), 3, 0.2, 0.3, 0.2, 0.01);
+        }
+        for (Participant part : partie.participants()) {
+            Player p = part.enVie() ? Bukkit.getPlayer(part.id()) : null;
+            if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
+                continue;
+            }
+            Location l = p.getLocation();
+            if (Math.abs(l.getX() - bonusOu.getX()) < 0.9 && Math.abs(l.getZ() - bonusOu.getZ()) < 0.9
+                    && Math.abs(l.getY() - arene.dessus()) < 1.6) {
+                prendre(p, bonusSol);
+                retirerBonus();
+                return;
+            }
+        }
+    }
+
+    private void prendre(Player p, Bonus b) {
+        bonusPris.merge(p.getUniqueId(), 1, Integer::sum);
+        String qui = Msg.mini().escapeTags(p.getName());
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.6f);
+        switch (b) {
+            case SAUT -> {
+                p.getInventory().setItem(CASE_BONUS, superSaut());
+                p.getInventory().setHeldItemSlot(CASE_BONUS);
+                partie.cadre().msg().title(p, "", "<aqua>Super saut ! <gray>Clic droit pour sauter par-dessus le mur",
+                        0, 40, 10);
+                flash("<white>" + qui + "</white> <gray>a pris le <aqua>Super saut</aqua>.", 2_000);
+            }
+            case SABLIER -> {
+                for (Mur m : murs) {
+                    m.vitesse *= SABLIER;
+                    if (m.roule && !m.fini) {
+                        animer(m);
+                    }
+                }
+                for (Mur m : enAttente.keySet()) {
+                    m.vitesse *= SABLIER;
+                }
+                for (Player pl : partie.joueursDansLArene()) {
+                    pl.playSound(pl.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.6f, 1.4f);
+                }
+                flash("<white>" + qui + "</white> <gray>a retourné le <gold>Sablier</gold> : les murs ralentissent !",
+                        2_500);
+            }
+        }
+    }
+
+    private void retirerBonus() {
+        if (bonusObjet != null && bonusObjet.isValid()) {
+            bonusObjet.remove();
+        }
+        bonusObjet = null;
+        bonusSol = null;
+        bonusOu = null;
+    }
+
+    /** Le super saut d'un joueur en jeu : un bond assez haut pour passer par-dessus un mur. */
+    private void superSauter(Player p) {
+        Participant part = partie.participant(p.getUniqueId());
+        if (phase != Phase.VAGUES || part == null || !part.enVie() || !partie.dansLArene(p)
+                || p.getGameMode() == GameMode.SPECTATOR || !p.isOnGround()) {
+            return;
+        }
+        ItemStack it = p.getInventory().getItem(CASE_BONUS);
+        if (!estSuperSaut(it)) {
+            return;
+        }
+        p.getInventory().setItem(CASE_BONUS, null);
+        Vector v = p.getVelocity();
+        p.setVelocity(new Vector(v.getX() * 0.3, SUPER_SAUT, v.getZ() * 0.3));
+        p.setFallDistance(0);
+        World w = p.getWorld();
+        w.playSound(p.getLocation(), Sound.ENTITY_BREEZE_JUMP, 1f, 0.9f);
+        w.spawnParticle(Particle.CLOUD, p.getLocation().add(0, 0.1, 0), 16, 0.3, 0.05, 0.3, 0.03);
+    }
+
+    static ItemStack superSaut() {
+        ItemStack it = ItemStack.of(Material.RABBIT_FOOT);
+        it.setData(DataComponentTypes.ITEM_NAME, Msg.mm("<aqua>Super saut"));
+        it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
+                Msg.mm("<!i><gray>Clic droit : un bond par-dessus le mur."),
+                Msg.mm("<!i><gray>Une seule fois !"))));
+        it.editMeta(meta -> meta.getPersistentDataContainer().set(Keys.of(OBJET), PersistentDataType.STRING, "saut"));
+        Keys.markCustom(it);
+        return it;
+    }
+
+    static boolean estSuperSaut(@Nullable ItemStack it) {
+        if (it == null || it.getType() != Material.RABBIT_FOOT || !it.hasItemMeta()) {
+            return false;
+        }
+        return "saut".equals(it.getItemMeta().getPersistentDataContainer().get(Keys.of(OBJET),
+                PersistentDataType.STRING));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Gestes des joueurs : se pousser, le super saut
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void evenement(Player p, Event e) {
+        switch (e) {
+            case EntityDamageByEntityEvent d -> {
+                d.setCancelled(true);
+                if (d.getEntity() instanceof Player victime) {
+                    coup(p, victime);
+                }
+            }
+            case PlayerInteractEvent i -> {
+                if (estSuperSaut(i.getItem()) && (i.getAction() == Action.RIGHT_CLICK_AIR
+                        || i.getAction() == Action.RIGHT_CLICK_BLOCK)) {
+                    i.setCancelled(true);
+                    superSauter(p);
+                }
+            }
+            case BlockPlaceEvent pl -> pl.setCancelled(true);
+            default -> {
+            }
+        }
+    }
+
+    /** Un joueur en pousse un autre : un recul sans dégâts, retenu quelques secondes (s'il tombe, c'est grâce à lui). */
+    private void coup(Player p, Player victime) {
+        if (!reglages.coups() || phase != Phase.VAGUES || partie.enEntracte()) {
+            return;
+        }
+        Participant v = partie.participant(victime.getUniqueId());
+        if (v == null || !v.enVie() || !partie.dansLArene(victime) || victime.getGameMode() == GameMode.SPECTATOR) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        Long avant = dernierCoup.get(p.getUniqueId());
+        if (avant != null && now - avant < COUP_MS) {
+            return;
+        }
+        dernierCoup.put(p.getUniqueId(), now);
+        Vector dir = victime.getLocation().toVector().subtract(p.getLocation().toVector()).setY(0);
+        if (dir.lengthSquared() < 1e-6) {
+            dir = p.getLocation().getDirection().setY(0);
+        }
+        if (dir.lengthSquared() < 1e-6) {
+            return;
+        }
+        dir.normalize().multiply(0.55 * (p.isSprinting() ? 1.25 : 1.0));
+        victime.setVelocity(victime.getVelocity().multiply(0.3).add(dir.setY(0.32)));
+        pousses.put(victime.getUniqueId(), new Poussee(p.getUniqueId(), now));
+        victime.getWorld().playSound(victime.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 0.8f, 1.2f);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le déroulement (tous les 5 ticks)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void tick(long now) {
+        switch (phase) {
+            case VAGUES -> {
+                boolean finies = vaguesFinies && murs.isEmpty() && enAttente.isEmpty();
+                if (finies || Manches.finie(partie.vivants(), solo(), false)) {
+                    finirManche(now, finies);
+                }
+            }
+            case ENTRE -> {
+                if (now >= phaseJusqua) {
+                    lancerManche(now);
+                }
+            }
+            case DEPART -> {
+                long s = (phaseJusqua - now + 999) / 1000;
+                if (now >= phaseJusqua) {
+                    partir();
+                } else if (s != dernierCompte) {
+                    dernierCompte = s;
+                    for (Player p : partie.joueursDansLArene()) {
+                        partie.cadre().msg().title(p, "<yellow>" + s, "<gray>" + mancheTexteMaj(), 0, 25, 0);
+                        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.2f);
+                    }
+                }
+            }
+            case FINIE -> {
+            }
+        }
+        if (now - dernierAffichage >= 500) {
+            dernierAffichage = now;
+            afficher(now);
+        }
+        if (phase == Phase.VAGUES && ticks % 40 < 5) {
+            for (Mannequin m : figurants) {
+                if (m.isValid() && rng.nextInt(100) < 8) {
+                    m.swingMainHand();
+                }
+            }
+        }
+    }
+
+    /** La manche est finie : points, annonce, puis la suivante (ou la fin de la partie). */
+    private void finirManche(long now, boolean toutesLesVagues) {
+        partie.entracte(true);
+        flash = null;
+        effacerLesMurs();
+        retirerLesObjets();
+        for (Player pl : partie.joueursDansLArene()) {
+            partie.cadre().msg().actionBar(pl, 0, "");
+        }
+        if (solo()) {
+            Participant seul = partie.participants().stream()
+                    .filter(p -> p.statut() != Participant.Statut.PARTI).findFirst().orElse(null);
+            int n = seul == null ? 0 : mursManche.getOrDefault(seul.id(), 0);
+            resultat = Classement.Resultat.sansGagnant(toutesLesVagues && seul != null && seul.enVie()
+                    ? "Bravo, toutes les formes passées !"
+                    : "Entraînement terminé : " + TextUtil.count(n, "mur passé", "murs passés"));
+            phase = Phase.FINIE;
+            feuxDArtifice(toutesLesVagues);
+            return;
+        }
+        List<Participant> winners = Manches.gagnants(partie.participants()).stream()
+                .filter(p -> p.statut() != Participant.Statut.PARTI).toList();
+        winners.forEach(p -> p.ajouterScore(1));
+        manchesJouees = manche;
+        List<String> names = winners.stream().map(Participant::nom).toList();
+        String who = Msg.mini().escapeTags(Classement.liste(names));
+        String verbe = names.size() > 1 ? " gagnent" : " gagne";
+        String line;
+        if (names.isEmpty()) {
+            line = "personne ne gagne la " + mancheTexte();
+        } else if (toutesLesVagues) {
+            line = "toutes les vagues sont passées : " + who + verbe + (reglages.manches() > 1 ? " la " + mancheTexte()
+                    : "") + " ensemble";
+            if (names.size() == 1) {
+                line = "toutes les vagues sont passées : " + who + verbe + (reglages.manches() > 1 ? " la "
+                        + mancheTexte() : "");
+            }
+        } else {
+            line = who + verbe + (reglages.manches() > 1 ? " la " + mancheTexte() : "") + " à la vague " + vague;
+        }
+        annoncer("<gold>Le Mur</gold> <gray>: <white>" + line + "</white>."
+                + (reglages.manches() > 1 ? " Points : " + points() + "." : ""));
+        List<Integer> pts = partie.participants().stream().filter(p -> p.statut() != Participant.Statut.PARTI)
+                .map(Participant::score).toList();
+        if (Manches.jouee(pts, manchesJouees, reglages.manches())) {
+            resultat = resultatFinal();
+            phase = Phase.FINIE;
+            feuxDArtifice(true);
+            return;
+        }
+        String title = names.isEmpty() ? "<gold>Manche " + manche + " : personne !"
+                : names.size() > 1 ? "<gold>Manche " + manche + " : égalité !" : "<gold>Manche " + manche + " : " + who
+                + " !";
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().title(p, title, "<gray>Les murs reviennent…", 5, 50, 10);
+            boolean won = names.contains(p.getName());
+            p.playSound(p.getLocation(), won ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BELL, 0.7f, 1.2f);
+        }
+        phase = Phase.ENTRE;
+        phaseJusqua = now + ENTRACTE_MS;
+    }
+
+    /** La manche suivante : tout le monde sur le plateau, compte à rebours. */
+    private void lancerManche(long now) {
+        manche++;
+        List<Player> back = partie.nouvelleManche(DEPART_MS);
+        partie.cadre().plugin().getLogger().info("[minijeux] Partie " + partie.id() + " : manche " + manche + " ("
+                + TextUtil.count(back.size(), "joueur", "joueurs") + ").");
+        phase = Phase.DEPART;
+        phaseJusqua = now + DEPART_MS;
+        dernierCompte = -1;
+    }
+
+    private void partir() {
+        partie.entracte(false);
+        commencerManche();
+        annoncer("<gold>Le Mur</gold> <gray>: <white>" + mancheTexteMaj() + "</white> : c'est reparti !");
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().title(p, "<green>C'est parti !", "<gray>" + mancheTexteMaj(), 0, 20, 10);
+            p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.7f, 1.4f);
+        }
+    }
+
+    /** Des feux d'artifice au-dessus du plateau pour la fin (seulement s'il y a de quoi fêter). */
+    private void feuxDArtifice(boolean fete) {
+        if (!fete) {
+            return;
+        }
+        World w = partie.world();
+        int h = arene.h();
+        for (int i = 0; i < 4; i++) {
+            int dx = (i % 2 == 0 ? 1 : -1) * (h + 3);
+            int dz = (i < 2 ? 1 : -1) * (h + 3);
+            Location at = new Location(w, dx + 0.5, arene.dessus() + 1, dz + 0.5);
+            try {
+                w.spawn(at, org.bukkit.entity.Firework.class, fw -> {
+                    org.bukkit.inventory.meta.FireworkMeta meta = fw.getFireworkMeta();
+                    meta.addEffect(org.bukkit.FireworkEffect.builder()
+                            .with(rng.nextBoolean() ? org.bukkit.FireworkEffect.Type.BALL_LARGE
+                                    : org.bukkit.FireworkEffect.Type.STAR)
+                            .withColor(org.bukkit.Color.fromRGB(0xffc81e), org.bukkit.Color.fromRGB(0x7fd6ff))
+                            .withFade(org.bukkit.Color.WHITE).trail(true).build());
+                    meta.setPower(1);
+                    fw.setFireworkMeta(meta);
+                    fw.setPersistent(false);
+                });
+            } catch (Throwable t) {
+                partie.cadre().plugin().getLogger().log(Level.FINE, "Le Mur : feu d'artifice", t);
+            }
+        }
+        applaudir(100);
+    }
+
+    @Override
+    public Classement.@Nullable Resultat fin() {
+        if (partie.presents() == 0) {
+            return null;
+        }
+        if (phase == Phase.FINIE) {
+            compte = true;
+            return resultat;
+        }
+        if (!solo() && partie.presents() == 1) {
+            phase = Phase.FINIE;
+            partie.entracte(true);
+            effacerLesMurs();
+            retirerLesObjets();
+            resultat = Classement.meilleurScore(partie.participants());
+            if (reglages.manches() <= 1) {
+                // une seule manche : le seul qui reste gagne (par forfait)
+                List<String> reste = partie.participants().stream()
+                        .filter(p -> p.statut() != Participant.Statut.PARTI).map(Participant::nom).toList();
+                resultat = new Classement.Resultat(reste, false);
+            }
+            compte = true;
+            return resultat;
+        }
+        return null;
+    }
+
+    @Override
+    public Classement.Resultat finAuTemps() {
+        compte = true;
+        if (solo()) {
+            return Classement.Resultat.sansGagnant("Entraînement terminé");
+        }
+        if (reglages.manches() <= 1) {
+            List<String> alive = partie.participants().stream().filter(Participant::enVie).map(Participant::nom)
+                    .toList();
+            return new Classement.Resultat(alive, alive.size() > 1);
+        }
+        return resultatFinal();
+    }
+
+    private Classement.Resultat resultatFinal() {
+        boolean point = partie.participants().stream()
+                .anyMatch(p -> p.statut() != Participant.Statut.PARTI && p.score() > 0);
+        return point ? Classement.meilleurScore(partie.participants())
+                : Classement.Resultat.sansGagnant("Personne n'a gagné de manche");
+    }
+
+    @Override
+    public void elimine(Participant p, @Nullable Player killer) {
+        Player pl = Bukkit.getPlayer(p.id());
+        pousses.remove(p.id());
+        if (phase == Phase.VAGUES && !solo() && p.statut() != Participant.Statut.PARTI) {
+            flash("<red>" + Msg.mini().escapeTags(p.nom()) + "</red> <gray>est tombé · <white>"
+                    + Classement.enVie(partie.vivants()), 2_000);
+        }
+        if (p.statut() == Participant.Statut.PARTI) {
+            if (pl != null) {
+                pl.hideBossBar(barre);
+                if (heureVue.remove(p.id())) {
+                    pl.resetPlayerTime();
+                }
+            }
+            barreVue.remove(p.id());
+            return;
+        }
+        if (pl == null || p.statut() != Participant.Statut.ELIMINE || solo() || !partie.dansLArene(pl)) {
+            return;
+        }
+        int n = mursManche.getOrDefault(p.id(), 0);
+        partie.cadre().msg().title(pl, "<red>Éliminé !", "<gray>" + TextUtil.count(n, "mur passé", "murs passés")
+                + " · regarde la fin", 0, 40, 10);
+    }
+
+    @Override
+    public boolean spectateurHorsLimite(Location l) {
+        return arene.horsLimite(l.getX(), l.getY(), l.getZ());
+    }
+
+    @Override
+    public String chute() {
+        return arene.carte().chute();
+    }
+
+    @Override
+    public boolean compteLesStats() {
+        return !solo();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Affichage : barre de boss, barre d'action, heure, tableau
+    // ════════════════════════════════════════════════════════════
+
+    private void flash(String texte, long ms) {
+        flash = texte;
+        flashJusqua = System.currentTimeMillis() + ms;
+        dernierAffichage = 0;
+    }
+
+    private @Nullable Mur murDevant() {
+        Mur best = null;
+        for (Mur m : murs) {
+            if (!m.loinPasse && (best == null || m.numero < best.numero)) {
+                best = m;
+            }
+        }
+        return best;
+    }
+
+    private void afficher(long now) {
+        String nom;
+        float progres;
+        BossBar.Color couleur;
+        switch (phase) {
+            case VAGUES -> {
+                int total = totalVagues();
+                Mur m = murDevant();
+                String vit = m == null ? "" : " <gray>·</gray> <white>" + String.format(Locale.FRANCE, "%.1f",
+                        m.vitesseSec()) + " blocs/s";
+                nom = "<gold>Le Mur</gold> <gray>·</gray> <white>" + (vague == 0 ? "Prépare-toi !"
+                        : "Vague " + vague + "/" + total) + vit + (solo() ? "" : " <gray>·</gray> <white>"
+                        + Classement.enVie(partie.vivants()));
+                progres = (float) Math.max(0, Math.min(1, 1 - (double) vague / Math.max(1, total)));
+                couleur = vague >= reglages.serreDes() && !solo() ? BossBar.Color.RED : BossBar.Color.BLUE;
+            }
+            case ENTRE -> {
+                nom = "<gold>Manche " + manche + " terminée";
+                progres = 1f;
+                couleur = BossBar.Color.YELLOW;
+            }
+            case DEPART -> {
+                nom = "<yellow>" + mancheTexteMaj() + " : prépare-toi !";
+                progres = 1f;
+                couleur = BossBar.Color.YELLOW;
+            }
+            default -> {
+                nom = "<gold>Partie terminée";
+                progres = 1f;
+                couleur = BossBar.Color.YELLOW;
+            }
+        }
+        barre.name(Msg.mm(nom));
+        barre.progress(progres);
+        barre.color(couleur);
+        boolean temps = partie.cadre().tempsDuMonde();
+        Mur m = murDevant();
+        for (Player p : partie.joueursDansLArene()) {
+            if (barreVue.add(p.getUniqueId())) {
+                p.showBossBar(barre);
+            }
+            if (!temps && heureVue.add(p.getUniqueId())) {
+                p.setPlayerTime(arene.heure(), false);
+            }
+            if (phase != Phase.VAGUES) {
+                continue;
+            }
+            Participant part = partie.participant(p.getUniqueId());
+            if (flash != null && now < flashJusqua) {
+                partie.cadre().msg().actionBar(p, flash);
+            } else if (part != null && part.enVie() && p.getGameMode() != GameMode.SPECTATOR && m != null) {
+                partie.cadre().msg().actionBar(p, conseil(p, m));
+            }
+        }
+        for (UUID id : new ArrayList<>(barreVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl == null || !partie.dansLArene(pl)) {
+                if (pl != null) {
+                    pl.hideBossBar(barre);
+                }
+                barreVue.remove(id);
+            }
+        }
+    }
+
+    /** Ce que le joueur doit faire là où il est, pour le prochain mur. */
+    private String conseil(Player p, Mur m) {
+        Location l = p.getLocation();
+        int col = (int) Math.floor(m.sens.colonne(l.getX(), l.getZ(), arene.h()));
+        for (Paroi.Place pl : m.paroi.places()) {
+            if (pl.colonne() == col) {
+                return pl.posture().couleur() + pl.posture().conseil() + " !";
+            }
+        }
+        return "<red>Pas de trou ici : trouve une place !";
+    }
+
+    @Override
+    public @Nullable String ligneTemps(long now) {
+        if (solo()) {
+            return phase == Phase.FINIE ? "<gold>Entraînement terminé"
+                    : "<#8ec5fc>Entraînement :</#8ec5fc> <white>forme " + Math.max(1, vague) + "/" + totalVagues();
+        }
+        String head = reglages.manches() > 1 ? "<#8ec5fc>Manche " + manche + "/" + reglages.manches() + " :</#8ec5fc> "
+                : "<#8ec5fc>Vague :</#8ec5fc> ";
+        return switch (phase) {
+            case VAGUES -> head + "<white>" + (reglages.manches() > 1 ? "vague " : "") + Math.max(1, vague) + "/"
+                    + totalVagues();
+            case ENTRE -> head + "<gray>terminée";
+            case DEPART -> head + "<yellow>départ…";
+            case FINIE -> "<gold>Partie terminée";
+        };
+    }
+
+    @Override
+    public List<String> lignes(Player viewer) {
+        List<String> out = new ArrayList<>();
+        Mur m = murDevant();
+        out.add("");
+        out.add("<gold>Vitesse</gold> <white>" + (m == null ? "—" : String.format(Locale.FRANCE, "%.1f",
+                m.vitesseSec()) + " blocs/s"));
+        out.add("<gold>Murs passés</gold> <white>" + mursPasses.getOrDefault(viewer.getUniqueId(), 0));
+        if (solo() || reglages.manches() <= 1) {
+            return out;
+        }
+        out.add("");
+        out.add("<gold>Manches gagnées");
+        int max = 8;
+        for (Participant p : classement()) {
+            if (max-- <= 0) {
+                break;
+            }
+            out.add((p.enVie() ? "<white>" : "<gray>") + Msg.mini().escapeTags(p.nom()) + " <gold>" + p.score());
+        }
+        return out;
+    }
+
+    @Override
+    public @Nullable String bilan(Player viewer) {
+        Participant p = partie.participant(viewer.getUniqueId());
+        if (p == null) {
+            return null;
+        }
+        int n = mursPasses.getOrDefault(viewer.getUniqueId(), 0);
+        int po = poussees.getOrDefault(viewer.getUniqueId(), 0);
+        String murs = TextUtil.count(n, "mur", "murs");
+        if (solo()) {
+            return "<gray>Entraînement : tu as passé <white>" + murs + "</white> sur " + totalVagues() + ".";
+        }
+        return "<gray>Tu as passé <white>" + murs + "</white>" + (po == 0 ? "" : " et poussé <white>"
+                + TextUtil.count(po, "joueur", "joueurs") + "</white> dans le vide") + "."
+                + (reglages.manches() > 1 ? " Manches gagnées : <white>" + p.score() + "</white>." : "");
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Fin : statistiques, nettoyage, revanche
+    // ════════════════════════════════════════════════════════════
+
+    private void retirerLesObjets() {
+        for (Participant part : partie.participants()) {
+            Player p = part.statut() != Participant.Statut.PARTI ? Bukkit.getPlayer(part.id()) : null;
+            if (p != null && partie.dansLArene(p)) {
+                p.getInventory().clear();
+                p.setItemOnCursor(null);
+            }
+        }
+    }
+
+    @Override
+    public void finir() {
+        if (tache != null) {
+            tache.cancel();
+            tache = null;
+        }
+        effacerLesMurs();
+        for (Mannequin m : figurants) {
+            if (m.isValid()) {
+                m.remove();
+            }
+        }
+        figurants.clear();
+        if (compte && !solo()) {
+            compterStats();
+        }
+    }
+
+    /** Les statistiques du Mur (seulement une partie jouée jusqu'au bout). */
+    private void compterStats() {
+        try {
+            for (Participant part : partie.participants()) {
+                UUID id = part.id();
+                int n = mursPasses.getOrDefault(id, 0);
+                fr.leqg.core.stats.Compteurs.ajouter(id, "mj." + LeMur.ID + ".murs-passes", n);
+                fr.leqg.core.stats.Compteurs.max(id, "mj." + LeMur.ID + ".record-murs", n);
+                fr.leqg.core.stats.Compteurs.ajouter(id, "mj." + LeMur.ID + ".poussees", poussees.getOrDefault(id, 0));
+            }
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Le Mur : stats", t);
+        }
+    }
+
+    @Override
+    public void nettoyer() {
+        for (UUID id : new ArrayList<>(barreVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl != null) {
+                pl.hideBossBar(barre);
+            }
+        }
+        barreVue.clear();
+        for (UUID id : new ArrayList<>(heureVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl != null && partie.dansLArene(pl)) {
+                pl.resetPlayerTime();
+            }
+        }
+        heureVue.clear();
+        if (compte && !solo()) {
+            List<UUID> joueurs = new ArrayList<>();
+            for (Player p : partie.joueursDansLArene()) {
+                Participant part = partie.participant(p.getUniqueId());
+                if (part != null && part.statut() != Participant.Statut.PARTI) {
+                    joueurs.add(p.getUniqueId());
+                }
+            }
+            if (!joueurs.isEmpty() && partie.cadre().plugin().isEnabled()) {
+                Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> proposerRevanche(joueurs),
+                        REVANCHE_TICKS);
+            }
+        }
+    }
+
+    private void proposerRevanche(List<UUID> joueurs) {
+        Location salon = partie.cadre().salon();
+        if (salon == null || salon.getWorld() == null) {
+            return;
+        }
+        for (UUID id : joueurs) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline() || !Espaces.isMiniJeux(p)
+                    || !p.getWorld().getUID().equals(salon.getWorld().getUID())) {
+                continue;
+            }
+            partie.cadre().msg().send(p, "<gray>Une revanche ? <click:run_command:'/qg rejoindre " + LeMur.ID + "'>"
+                    + "<hover:show_text:'<gray>Rejoindre la file du Mur'><green>[Rejouer au Mur]</green>"
+                    + "</hover></click>");
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Petits outils
+    // ════════════════════════════════════════════════════════════
+
+    private List<Participant> classement() {
+        List<Participant> list = new ArrayList<>(partie.participants().stream()
+                .filter(p -> p.statut() != Participant.Statut.PARTI).toList());
+        list.sort(Comparator.comparingInt(Participant::score).reversed().thenComparingInt(Participant::numero));
+        return list;
+    }
+
+    private String points() {
+        List<String> l = new ArrayList<>();
+        for (Participant p : classement()) {
+            l.add(Msg.mini().escapeTags(p.nom()) + " " + p.score());
+        }
+        return String.join(", ", l);
+    }
+
+    private void annoncer(String text) {
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().send(p, text);
+        }
+    }
+
+    private String mancheTexte() {
+        return "manche " + manche + " sur " + reglages.manches();
+    }
+
+    private String mancheTexteMaj() {
+        return "Manche " + manche + " sur " + reglages.manches();
+    }
+
+    Phase phase() {
+        return phase;
+    }
+
+    int vague() {
+        return vague;
+    }
+
+    Arene arene() {
+        return arene;
+    }
+
+    /** Un bloc du plateau (pour les tests en jeu). */
+    Block plateau(int x, int z) {
+        return partie.world().getBlockAt(x, Plateau.SOL, z);
+    }
+}
