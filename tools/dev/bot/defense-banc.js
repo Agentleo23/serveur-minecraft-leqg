@@ -449,7 +449,12 @@ S.F1 = async () => {
     const t9 = a.inbox.length;
     check(await saidSoon(a, /Vague 2 : \d+ monstres arrivent/, t9, 20000), 'F1 « Vague 2 » arrive après le répit');
     check(a.titres.slice(-10).some((t) => /Dernière vague/.test(t)), 'F1 titre « Dernière vague ! »', a.titres.slice(-5).join(' | '));
+    const barresVues = new Set();
+    const releve = setInterval(() => { for (const t of titresBarres(a)) barresVues.add(t); }, 200);
     await viderVague(w, a, 2, t9, 60000);
+    clearInterval(releve);
+    check([...barresVues].some((t) => /Le QG a tenu/.test(t) && /Le QG assiégé : 2 vagues repoussées/.test(t)), 'F1 fête : la barre « Le QG a tenu ! · Le QG assiégé : 2 vagues repoussées »', [...barresVues].slice(-4).join(' | '));
+    check(a.titres.slice(-12).some((t) => /Le QG assiégé : 2 vagues repoussées/.test(t)), 'F1 fête : sous-titre « Le QG assiégé : 2 vagues repoussées »', a.titres.slice(-6).join(' | '));
     check(await saidSoon(a, /Le QG a tenu/, t9, 18000), 'F1 victoire : « Le QG a tenu … »', a.inbox.slice(t9).join(' | '));
     check(said(a, /Les meilleurs de la partie/, t9), 'F1 « Les meilleurs de la partie »');
     check(said(a, /Meilleur (chasseur|menuisier|secouriste)/, t9), 'F1 meilleur chasseur / menuisier / secouriste', a.inbox.slice(t9).join(' | '));

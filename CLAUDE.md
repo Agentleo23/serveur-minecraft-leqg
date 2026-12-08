@@ -225,6 +225,19 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** (plus tard) — **Retouches du directeur artistique de la Défense du QG** (même branche
+  `leqg43/defense`, rien de publié ni poussé) : toutes faites. Équilibrage : deux premières vagues douces (1 puis 2
+  entrées, planches arrachées lentement), cœur plus solide (+25 % par joueur, 1 à 3 points par coup, soin au répit),
+  seul : relevé tout seul en 8 s une fois par vague, boss annoncé 10 s avant puis sorti de son antre, Réserve/Grange/
+  Hangar = coffre de ravitaillement + clous deux fois plus vite. Lisibilité : petits panneaux au-dessus des portes,
+  « À terre » en rouge vu à travers les murs, trois titres courts au départ, boutique plus claire, couleurs des boss,
+  m:ss, fête de victoire (« Le QG assiégé : N vagues repoussées », feux d'artifice). Cartes : salles plus riches,
+  fenêtres ≠ portes (fenêtres gardées hautes de 3 pour les costauds et boss), antres en tumulus, collines boisées ; QG
+  (ardoise, verrière, tours, portail à herse), Village (calcite à colombages, clocher), Base (panneaux blancs, radar,
+  sacs de sable, casiers). Réparé en route : relevé tout seul coupé par un `a-terre-secondes` court, barre de la fête.
+  Bancs : JUnit 1113, `defense-banc.js tout` 432/432 (nouveau F10 : seul), vrai client avant/après (TESTING,
+  « Retouches du directeur artistique de la Défense du QG »). **Reste** : sceptique (à regarder : `leqg minijeux
+  lancer defense 19 village` a lancé une fois le QG), publier avec l'accord du propriétaire.
 - **08/12/2026** — **2.14.0 (plugin, branche locale `leqg43/defense`, /home/user/wt-defense, rien de publié ni
   poussé)** : la **Défense du QG** aux mini-jeux (jeu `defense`, `fr.leqg.minijeux.jeux.defense`) : 1 à 8 joueurs
   ensemble contre des vagues de monstres (zombies, squelettes, araignées, creepers qui ne cassent rien, zombies costauds ;

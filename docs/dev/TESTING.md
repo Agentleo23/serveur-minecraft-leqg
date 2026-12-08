@@ -3509,3 +3509,49 @@ vague : la vue du joueur (barre « Vague 1/15 · 5 monstres · cœur ❤ 100 »)
 dehors, et l'arène d'en haut. Vu : les trois cartes sont lisibles et fermées, les monstres viennent bien aux
 barricades. À revoir par le directeur artistique : les panneaux des portes sont très grands vus de près (texte coupé
 au bord de l'écran) ; le Village est sombre (nuit voulue, lanternes).
+
+### Retouches du directeur artistique de la Défense du QG (2.14.0)
+
+Branche locale `leqg43/defense`, rien de publié ni poussé. Toutes les retouches demandées sont faites (équilibrage A1-A4,
+lisibilité B5-B16, éléments communs aux cartes C17-C21, cartes D22-D24) ; une seule ne l'est qu'en partie : **les
+fenêtres restent hautes de 3 blocs** (une rangée de planches, deux dalles en travers qui laissent une fente, des volets),
+au lieu du cadre 2 × 2 demandé : les zombies costauds et les boss (taille 1,4) doivent pouvoir passer par une brèche.
+
+En route, réparé : seul, le **relevé tout seul** (8 s) était coupé par `a-terre-secondes` s'il était plus court (le
+joueur passait hors jeu avant) → un joueur qu'une trousse ou le relevé tout seul va remettre debout n'est jamais mis
+hors jeu avant (`Secours.horsJeu(now, seRelevent)`) ; seul, l'annonce disait « Relevez-le (accroupi à côté de lui) » →
+« Il se relève tout seul dans 8 s. » ; pendant la fête de la victoire, la barre du haut restait sur « Vague 1/1 · 1
+monstre » → « Le QG a tenu ! · Le QG assiégé : N vagues repoussées ».
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o test`) | 1113 tests, 0 échec (nouveaux : premières vagues douces, cœur selon le nombre de joueurs, soin du répit, boss annoncé 10 s avant, Réserve, panneaux au-dessus des portes, hors jeu qui attend une trousse) |
+| Python `scripts/tests` · `check-config.py` | 140 OK (3 sautés) · 71 OK |
+| `defense-banc.js tout` (1er passage, jar d'avant les réparations) | 429/430 : F2 « Hors jeu » lu avant que le titre arrive (banc : il attend maintenant 3 s) ; avant, F10 (nouveau) 8/11 → réparation du relevé tout seul, et F1 104/114 sur des attentes du banc d'avant les retouches (règles en une ligne + trois titres, une seule entrée tirée au sort à la vague 1, deux avis espacés de 2 s, revanche proposée 2 s après le retour) |
+| `defense-banc.js tout` (final, jar `300001385d6a…`) | **432/432** : F1 105 (Réserve : ravitaillement, « Déjà pris » ; barre et sous-titre de la fête), F2 40, F3 20, F4 44 (« la Brute arrive par … dans 10 s », « sort de son antre », à plus de 20 blocs du cœur), F5 21, F6 16, F7 80, F8 52, F9 9 (58 monstres, TPS 20, pire 5,5 ms par tick), F10 11 (nouveau, seul : 3 monstres, ❤ 125, une seule entrée, relevé tout seul en 8 s une fois par vague, la 2e chute perd) |
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, mêmes scripts et mêmes points de vue qu'avant les
+retouches ; captures avant dans `…/scratchpad/defense/da/`, après dans `…/scratchpad/defense/da-apres/`) : les trois
+cartes, du départ à la première vague, puis une partie à deux (boutique, copain à terre, boss, victoire). Vu :
+- **le QG assiégé** : hall plus haut sans piliers (on voit le cœur et le marchand de partout), verrière, faisceau de la
+  balise, toits d'ardoise, quatre tours, portail à herse et grande enseigne « QG », collines boisées et rochers, cryptes
+  en tumulus ; panneaux des portes petits et lisibles au-dessus du linteau (« 🔒 l'Armurerie · 750 pièces / Armes et
+  armure en diamant »), plus coupés au bord de l'écran ; fenêtres (barreaux, fente) et portes (tapis rouge) différentes ;
+  enseigne « BOUTIQUE » et chaîne au-dessus du marchand ; vague 1 : 3 monstres par une seule entrée, cœur ❤ 113/125
+  au lieu de 66/100 ;
+- **le Village** : murs de calcite à colombages de chêne noir, clocher (cloche, horloge, drapeau) derrière la Mairie,
+  lisière d'arbres morts et citrouilles, antres en tumulus ;
+- **la Base** : panneaux blancs à bande grise, bannière « BASE DU QG » éclairée, sacs de sable, radar, rochers et sapins
+  sur les pentes, casiers et caisses dans le Poste ;
+- trois titres courts au départ (« Défends le QG ! », « Recloue les planches », « Protège le cœur », « Émeraude : la
+  boutique ») au lieu du pavé ; boutique : rangée du bas sombre, prix en rouge quand il manque des pièces ;
+- copain à terre : couché, « ⚠ À terre — 29 s » en rouge, vu aussi à travers un mur ;
+- dernière vague : « Dernière vague ! / Le Roi Squelette arrive par la Porte du Nord », compte à rebours dans la barre
+  d'action, barre de boss dorée, le Roi sort de la crypte devant la Porte du Nord ;
+- victoire : « Le QG a tenu ! / Le QG assiégé : 1 vague repoussée », barre dorée, feux d'artifice au-dessus du toit et
+  autour du fort.
+
+Pas vu au vrai client : le menu des meilleurs joueurs pendant la fête (les monstres étaient tués par la console, sans
+joueur à créditer ; vu par les bots en F1), le Bourreau (violet) et la Brute (rouge) au vrai client (vus par les bots
+en F4 : couleurs dans le code et le test). Les vues « horizon » du Village sont prises depuis l'intérieur du toit de la
+Mairie, plus haute maintenant (point de vue du script, pas un défaut de la carte).

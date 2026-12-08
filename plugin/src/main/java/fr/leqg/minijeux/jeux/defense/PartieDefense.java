@@ -1660,6 +1660,11 @@ final class PartieDefense extends Jeu {
                 barre.progress(s.total() <= 0 ? 0f : Math.max(0f, Math.min(1f, (float) reste / s.total())));
                 barre.color(BossBar.Color.RED);
             }
+            case GAGNE -> {
+                barre.name(Msg.mm("<gold><bold>Le QG a tenu !</bold> <gray>· <white>" + lieuEtVagues(s.tenues())));
+                barre.progress(1f);
+                barre.color(BossBar.Color.YELLOW);
+            }
             default -> {
             }
         }
@@ -2129,6 +2134,7 @@ final class PartieDefense extends Jeu {
             return;
         }
         fete = now + FETE_MS;
+        afficherBarre(now);
         Siege s = siege;
         int t = s == null ? 0 : s.tenues();
         for (Player p : partie.joueursDansLArene()) {
