@@ -1168,7 +1168,10 @@ comptés **à la fin** d'une vraie partie (jamais pour une visite seul), depuis 
 (le Dessine et devine) avec `mj.dessine.mots-trouves`, `mj.dessine.premiers` (premier à trouver un mot),
 `mj.dessine.dessins-devines` (ses dessins trouvés par au moins un joueur) et `mj.dessine.points`, depuis la 2.13.0
 `drapeau` (la Capture du drapeau) avec `mj.drapeau.captures`, `mj.drapeau.retours` (son drapeau renvoyé chez soi),
-`mj.drapeau.vols`, `mj.drapeau.eliminations` (joueurs tués) et `mj.drapeau.morts`, en plus des `parties`,
+`mj.drapeau.vols`, `mj.drapeau.eliminations` (joueurs tués) et `mj.drapeau.morts`, depuis la 2.14.0 `defense` (la
+Défense du QG, à plusieurs contre des vagues de monstres) avec `mj.defense.vagues` (vagues tenues), `mj.defense.monstres`
+(monstres abattus), `mj.defense.boss`, `mj.defense.releves` (copains relevés), `mj.defense.planches` (planches
+reclouées) et `mj.defense.record` (le plus de vagues tenues en une partie : un maximum, pas une somme), en plus des `parties`,
 `victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
 (jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,

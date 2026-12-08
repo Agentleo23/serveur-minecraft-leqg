@@ -749,7 +749,57 @@ minutes** (chacun dessine une fois ; deux fois si vous êtes 5 ou moins).
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
   affaires (rien du jeu, ni bannière ni épée, ne passe en survie).
 
-D'autres jeux (Défense du QG, Death Run…) arriveront avec les prochaines mises à jour du serveur. L'admin
+### 🏰 Défense du QG (1 à 8 joueurs, trois cartes)
+
+**Tous ensemble contre des vagues de monstres : tenez le QG jusqu'à la dernière vague.** Pas de camp, pas de
+traître : on gagne ou on perd ensemble. Une partie normale compte **15 vagues** (l'admin peut changer ce nombre, ou
+lancer une partie **sans fin** où l'on bat son record).
+
+- **Rejoindre** : au salon, boussole → Défense du QG (ou `/qg rejoindre defense`). On peut jouer **seul** ou jusqu'à
+  huit ; plus vous êtes nombreux, plus il y a de monstres (et plus ils sont pressés).
+- **Le QG** : vous commencez dans la salle du **cœur du QG** (une balise). Les monstres sortent de leurs antres,
+  dehors, et viennent **arracher une à une les planches des barricades** (portes et fenêtres). Pour **reclouer**,
+  **accroupis-toi tout près** de la barricade (une planche toutes les ¾ de seconde) ou fais **clic droit** dessus :
+  chaque planche reclouée rapporte **10 pièces**. Une barricade sans planche, c'est une **brèche** : les monstres
+  entrent. Tu ne peux pas sortir du QG (« Reste dans le QG : les monstres sont dehors ! »).
+- **Le cœur du QG** : les monstres entrés s'en prennent à vous, sinon au cœur (les creepers s'y font sauter, sans
+  rien casser). Sa vie est affichée au-dessus de lui et dans la barre du haut. **Cœur détruit = partie perdue.**
+- **Les pièces** : **5** par coup donné à un monstre, une **prime** quand tu l'abats (plus pour les gros), **10** par
+  planche reclouée, **75** quand tu relèves un copain, et une prime pour tout le monde à la fin de chaque vague.
+  Chacun a ses pièces (le tableau à droite les montre).
+- **Entre deux vagues** (le répit, 20 secondes ; 25 avant la première) : la **boutique** est ouverte. Clic droit sur
+  l'**émeraude** (case 9) ou sur le **Marchand du QG** : armes (épée en fer, en diamant, hache, arc et flèches),
+  armures (mailles, fer, diamant), soins (pomme dorée, potion de soin à lancer, régénération, **trousse de secours** :
+  à terre, tu te relèves tout seul au bout de 3 secondes), améliorations (Tranchant, Protection, Puissance) et, pour le
+  QG : reclouer toutes les barricades d'un coup, soigner le cœur, ou appeler le **Golem du QG** (il se bat avec vous
+  jusqu'à la fin de la vague suivante). Pressés ? Clic droit sur l'**horloge** (case 8) : quand tout le monde est
+  **prêt**, la vague arrive tout de suite.
+- **Les portes** : des panneaux montrent les **salles fermées** et leur prix. Clic droit sur la porte pour l'ouvrir
+  avec tes pièces : plus de place, mais aussi plus de barricades à tenir. L'**Armurerie** (ou la Forge, l'Arsenal)
+  donne accès aux meilleures armes et armures, l'**Infirmerie** (ou la Maison du guérisseur) à la régénération, à la
+  trousse et à un **coin des soins** où l'on reprend des forces.
+- **À terre** : quand tu n'as plus de vie, tu tombes **à terre** (tu brilles, tu ne bouges presque plus, plus aucun monstre ne te
+  frappe). Un copain **accroupi juste à côté de toi** te relève en 3 secondes. Personne ? Au bout de 30 secondes, tu
+  es **hors jeu** : tu regardes la partie et tu reviens, avec toutes tes affaires, **à la fin de la vague**.
+- **Les boss** : toutes les cinq vagues, un mini-boss (**la Brute** ou **le Bourreau**) tombe au milieu du QG ; à la
+  dernière vague, **le Roi Squelette**. Leur vie est dans une seconde barre en haut ; celui qui l'abat gagne une grosse
+  prime, et chacun des autres 75 pièces.
+- **Gagner, perdre** : la dernière vague repoussée, **le QG a tenu** ! Perdu si **plus personne n'est debout** ou si
+  **le cœur est détruit**. À la fin : « **Les meilleurs de la partie** » (meilleur chasseur, menuisier, secouriste),
+  ton bilan (« Tu as abattu 23 monstres, recloué 14 planches et relevé 2 copains. »), des feux d'artifice, puis retour
+  au salon et une revanche (**[Rejouer]**).
+- **Les monstres** : zombies, squelettes (ils tirent par les fenêtres !), araignées, creepers (ils explosent sans rien
+  casser) et zombies costauds. Ils ne brûlent pas au soleil et ne laissent rien tomber.
+- **Trois cartes**, au vote dans le menu :
+  - **Le QG assiégé** : le grand hall du QG, ses ailes et sa cour fermée par un rempart ; les morts sortent des
+    portes et des cryptes.
+  - **Le Village du QG** : la place du village, la nuit ; les monstres arrivent par les rues, les champs et le
+    cimetière.
+  - **La Base enneigée** : une base de recherche dans la montagne ; les monstres sortent des grottes de glace.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
+  affaires (rien du jeu, ni épée ni pièce, ne passe en survie). Les autres continuent sans toi.
+
+D'autres jeux (Death Run, Le Mur…) arriveront avec les prochaines mises à jour du serveur. L'admin
 peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)

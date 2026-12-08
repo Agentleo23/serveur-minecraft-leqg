@@ -657,6 +657,38 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.13.2 à la 2.14.0 (la Défense du QG aux mini-jeux)
+
+**Rien à faire : depuis la 2.13.2, cette mise à jour s'installe toute seule.** Rien à installer chez tes amis, ta
+survie n'est pas touchée (le nouveau jeu vit dans le monde des mini-jeux).
+
+1. Au plus tard 3 heures après sa publication, les admins connectés lisent dans le chat « La 2.14.0 de LEQG est
+   prête : elle s'installera toute seule dès que plus personne ne joue… » (`leqg maj verifier` pour regarder tout de
+   suite, `leqg maj installer` pour l'installer sans attendre).
+2. Dès que le serveur est vide depuis une minute, il redémarre tout seul ; la console écrit
+   `[LEQG] LEQG 2.14.0 prêt (édition Survie)…`.
+3. `leqg diag` finit par **`Tout est en ordre ✔`**, avec la ligne « Mise à jour automatique en marche : LEQG 2.14.0
+   est la dernière version ».
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.defense`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (1 à 8 joueurs, 15 vagues, carte au vote). Pour faire disparaître
+     l'avertissement : copie la partie `defense:` de `plugins/LEQG/modeles/minijeux.yml` dans le tien (sous `jeux:`,
+     juste avant `essai:`, avec les mêmes espaces au début des lignes), enregistre, puis `leqg reload`.
+
+Si tu as coupé la mise à jour automatique (`maj.auto: false`), fais comme avant : remplace `plugins/LEQG.jar` (serveur
+allumé), puis `leqg redemarrer 1m mise à jour`.
+
+Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, la **Défense du QG** : de 1 à 8
+joueurs, tous ensemble contre des vagues de monstres (zombies, squelettes, araignées, creepers qui ne cassent rien,
+zombies costauds, un mini-boss toutes les cinq vagues et le Roi Squelette à la fin). Les monstres arrachent les
+planches des barricades, on les recloue (accroupi tout près, ou clic droit) ; on gagne des pièces en frappant, en
+abattant, en reclouant et en relevant les copains tombés à terre ; entre deux vagues, une boutique (armes, armures,
+soins, golem) et des portes à acheter vers d'autres salles. Perdu si le cœur du QG est détruit ou si plus personne
+n'est debout ; gagné après la 15e vague. Trois cartes au vote : **le QG assiégé**, **le Village du QG** (la nuit) et
+**la Base enneigée**. Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi : `ADMIN.md` § 9.
+
 ### Passer de la 2.13.1 à la 2.13.2 (la dernière mise à jour à faire à la main)
 
 Rien à installer chez tes amis, ta survie n'est pas touchée. C'est la version qui **se met à jour toute seule**

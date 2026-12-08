@@ -77,6 +77,9 @@ import java.util.logging.Level;
  */
 final class PartieDefense extends Jeu {
 
+    /** Étiquette des monstres de la Défense (pour les bancs de test et les commandes de l'admin). */
+    static final String TAG_MONSTRE = "leqg_defense_monstre";
+
     /** Un monstre arrache les planches quand il est à moins de ce rayon (horizontal) du point devant la barricade. */
     static final double RAYON_CASSE = 1.9;
     /** On recloue accroupi à moins de ce rayon (horizontal) du milieu du trou. */
@@ -661,6 +664,7 @@ final class PartieDefense extends Jeu {
                 m.setPersistent(false);
                 m.setRemoveWhenFarAway(false);
                 m.setCanPickupItems(false);
+                m.addScoreboardTag(TAG_MONSTRE);
                 regler(m, Attribute.MAX_HEALTH, Vagues.vie(type, n, joueurs, reglages.difficulte()));
                 AttributeInstance vie = m.getAttribute(Attribute.MAX_HEALTH);
                 if (vie != null) {
@@ -1580,8 +1584,16 @@ final class PartieDefense extends Jeu {
     }
 
     private void utiliser(Player p, PlayerInteractEvent e) {
-        ItemStack it = e.getItem();
-        String role = ObjetsDefense.role(it);
+        Block b = e.getClickedBlock();
+        if (e.getAction() == Action.PHYSICAL) {
+            e.setCancelled(true);
+            return;
+        }
+        // une porte ou une barricade cliquée passe avant l'objet tenu (l'émeraude ne doit pas ouvrir la boutique)
+        if (b != null && e.getAction() == Action.RIGHT_CLICK_BLOCK && cliquerUnBloc(p, e, b)) {
+            return;
+        }
+        String role = ObjetsDefense.role(e.getItem());
         if (e.getAction().isRightClick() && "boutique".equals(role)) {
             e.setCancelled(true);
             ouvrirBoutique(p);
@@ -1592,45 +1604,40 @@ final class PartieDefense extends Jeu {
             pret(p);
             return;
         }
-        Block b = e.getClickedBlock();
-        if (b == null) {
-            return;
+        if (b != null && e.getAction() == Action.RIGHT_CLICK_BLOCK && b.getType().isInteractable()) {
+            e.setUseInteractedBlock(Event.Result.DENY); // le décor ne s'ouvre pas
         }
-        if (e.getAction() == Action.PHYSICAL) {
-            e.setCancelled(true);
-            return;
-        }
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) {
-            return;
-        }
+    }
+
+    /** Clic droit sur une porte à acheter ou sur une barricade : traité ici (vrai si c'en était une). */
+    private boolean cliquerUnBloc(Player p, PlayerInteractEvent e, Block b) {
         Integer salle = blocsDePorte.get(cle(b.getX(), b.getY(), b.getZ()));
         if (salle != null && !ouvertes.contains(salle)) {
             e.setCancelled(true);
             acheterPorte(p, salle);
-            return;
+            return true;
         }
         // un clic droit sur une barricade (ou son trou) la recloue
-        if (debout(p)) {
-            for (int i = 0; i < barricades.length; i++) {
-                PlanDefense.Entree en = plan.entrees().get(i);
-                PlanDefense.Boite o = en.ouverture();
-                if (ouvertes.contains(en.salle()) && b.getX() >= o.x1() - 1 && b.getX() <= o.x2() + 1
-                        && b.getY() >= o.y1() - 1 && b.getY() <= o.y2() + 1 && b.getZ() >= o.z1() - 1
-                        && b.getZ() <= o.z2() + 1 && horizontal(p.getLocation(), milieuTrou(i)) <= RAYON_RECLOUE + 1) {
-                    e.setCancelled(true);
-                    long now = System.currentTimeMillis();
-                    Long quand = prochainClou.get(p.getUniqueId());
-                    if (quand == null || now >= quand) {
-                        prochainClou.put(p.getUniqueId(), now + CLOU_CLIC_MS);
-                        reclouer(p, i);
-                    }
-                    return;
+        if (!debout(p)) {
+            return false;
+        }
+        for (int i = 0; i < barricades.length; i++) {
+            PlanDefense.Entree en = plan.entrees().get(i);
+            PlanDefense.Boite o = en.ouverture();
+            if (ouvertes.contains(en.salle()) && b.getX() >= o.x1() - 1 && b.getX() <= o.x2() + 1
+                    && b.getY() >= o.y1() - 1 && b.getY() <= o.y2() + 1 && b.getZ() >= o.z1() - 1
+                    && b.getZ() <= o.z2() + 1 && horizontal(p.getLocation(), milieuTrou(i)) <= RAYON_RECLOUE + 1) {
+                e.setCancelled(true);
+                long now = System.currentTimeMillis();
+                Long quand = prochainClou.get(p.getUniqueId());
+                if (quand == null || now >= quand) {
+                    prochainClou.put(p.getUniqueId(), now + CLOU_CLIC_MS);
+                    reclouer(p, i);
                 }
+                return true;
             }
         }
-        if (b.getType().isInteractable()) {
-            e.setUseInteractedBlock(Event.Result.DENY); // le décor ne s'ouvre pas
-        }
+        return false;
     }
 
     private void pret(Player p) {
@@ -1825,6 +1832,13 @@ final class PartieDefense extends Jeu {
 
     @Override
     public void evenementArene(Event e) {
+        // un « /kill » de l'admin (ou le vide) emporte bien nos monstres : la vague se termine comme d'habitude
+        if (e instanceof org.bukkit.event.entity.EntityDamageEvent k && monstres.containsKey(k.getEntity().getUniqueId())
+                && (k.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.KILL
+                || k.getCause() == org.bukkit.event.entity.EntityDamageEvent.DamageCause.VOID)) {
+            k.setCancelled(false);
+            return;
+        }
         if (!(e instanceof EntityDamageByEntityEvent d)) {
             return;
         }
@@ -1854,7 +1868,7 @@ final class PartieDefense extends Jeu {
             return null;
         }
         if (s.phase() == Siege.Phase.GAGNE) {
-            return Classement.Resultat.equipe(noms(), false, "Le QG a tenu les " + TextUtil.count(s.tenues(), "vague",
+            return Classement.Resultat.equipe(noms(), false, "Le QG a tenu " + TextUtil.count(s.tenues(), "vague",
                     "vagues") + " !");
         }
         if (s.phase() == Siege.Phase.PERDU) {

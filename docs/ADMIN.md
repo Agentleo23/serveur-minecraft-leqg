@@ -909,7 +909,8 @@ affaires. Les jeux : le **Spleef** (2 à 6 joueurs), le **BedWars** (2 à 16 jou
 joueurs), le **Loup-Garou « tranquille »** (5 à 15 joueurs), le **TNT Run** (2 à 15 joueurs, trois cartes), le
 **Meurtre au QG** (3 à 15 joueurs, trois cartes), le **Block Party** (2 à 15 joueurs, trois cartes), le **Cache-cache
 déguisé** (4 à 15 joueurs, trois cartes), le **Sky Wars** (2 à 12 joueurs, trois cartes) et le **Dessine et
-devine** (3 à 12 joueurs, trois salles) et la **Capture du drapeau** (2 à 16 joueurs, trois cartes), détails plus bas ;
+devine** (3 à 12 joueurs, trois salles), la **Capture du drapeau** (2 à 16 joueurs, trois cartes) et la **Défense du
+QG** (1 à 8 joueurs, trois cartes), détails plus bas ;
 d'autres arriveront avec les prochaines mises à jour. Une **plateforme d'essai** (le dernier debout gagne) est réservée aux admins
 (`minijeux.yml`, `jeux.essai.visible`).
 
@@ -1285,6 +1286,39 @@ gagne (« les autres sont partis »).
 
 **Essayer seul** : au salon, `/qg rejoindre drapeau`, puis `leqg minijeux lancer drapeau` : un **entraînement**
 (il s'arrête au bout de `duree-minutes`, sans mort subite ; `/qg quitter` pour arrêter avant).
+
+### La Défense du QG
+De 1 à 8 joueurs, tous ensemble (réglable : `jeux.defense` dans `minijeux.yml` ; seul, c'est une vraie partie,
+comptée). Les joueurs tiennent le QG contre des **vagues de monstres** conduits par le plugin : ils sortent de leurs
+antres, vont aux barricades, en arrachent les planches une à une, entrent par les brèches, s'en prennent aux joueurs
+debout ou, sinon, au **cœur du QG** (la balise).
+- **Les vagues** : `vagues: 15` (0 : **sans fin**, on bat son record), `preparation-secondes: 25` avant la première,
+  `repit-secondes: 20` entre deux (boutique ouverte ; l'horloge « prêt » de tous les joueurs fait partir la vague tout
+  de suite). Le nombre de monstres grandit à chaque vague et avec le nombre de joueurs, jamais plus de
+  `monstres-en-meme-temps: 40` à la fois (80 au plus) ; `difficulte: facile|normale|difficile` change leur nombre,
+  leur vie et leurs coups. Un mini-boss (la Brute, le Bourreau) toutes les cinq vagues, le Roi Squelette à la dernière.
+- **Le cœur** : `vie-du-coeur: 100`. Détruit, la partie est perdue ; elle l'est aussi quand plus personne n'est
+  debout.
+- **À terre** : un joueur sans vie tombe à terre (lenteur, il brille, plus aucun coup ne le touche) ; un copain
+  accroupi à côté le relève en `relever-secondes: 3`, sinon il est hors jeu (spectateur) au bout de
+  `a-terre-secondes: 30` et revient avec ses affaires à la fin de la vague.
+- **Les pièces** : `pieces-au-depart: 50`, puis 5 par coup, une prime par monstre abattu, 10 par planche reclouée,
+  75 par copain relevé et une prime de fin de vague. La boutique (émeraude ou Marchand du QG) vend armes, armures,
+  soins, améliorations, et pour le QG : reclouer toutes les barricades, soigner le cœur, un golem de fer. Les
+  **portes** vers les autres salles s'achètent (prix × `prix-des-portes: 100` %) ; certaines salles débloquent les
+  meilleurs articles (Armurerie) et la régénération, la trousse et un coin des soins (Infirmerie).
+- **Les monstres** ne brûlent pas au soleil, ne cassent aucun bloc (creepers compris : leur explosion abîme seulement
+  le cœur), ne laissent rien tomber, ne sortent jamais de l'arène (un monstre coincé est replacé à son antre). Un
+  `/kill` de l'admin les emporte comme s'ils étaient abattus. Les joueurs ne peuvent pas sortir du QG.
+- **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
+  imposées (`carte: qg|village|base`, ou `leqg minijeux lancer defense <graine> <carte>`) : **le QG assiégé**, **le
+  Village du QG** (la nuit) et **la Base enneigée**.
+- **Stats** (comptées **à la fin** d'une partie jouée jusqu'au bout) : `mj.defense.parties`, `victoires`,
+  `abandons`, `vagues` (vagues tenues), `monstres` (abattus), `boss`, `releves`, `planches` (reclouées) et `record`
+  (le plus de vagues tenues en une partie).
+
+**Essayer seul** : au salon, `/qg rejoindre defense`, puis `leqg minijeux lancer defense` (`/qg quitter` pour
+arrêter).
 
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
