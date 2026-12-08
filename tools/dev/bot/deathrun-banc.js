@@ -220,7 +220,10 @@ const logDepuis = (l0) => logText().slice(l0);
 const sansErreur = (l0) => { const log = logDepuis(l0); return [!/Death Run : |Exception|\tat fr\.leqg/.test(log), (log.match(/.*(Exception|Death Run : ).*/g) || []).slice(0, 3).join(' | ')]; };
 const reperes = (bots) => Object.fromEntries(bots.map((b) => [b.username, b.inbox.length]));
 async function attendreDepart (bots, since, ms = 60000) {
-  return waitFor(() => bots.every((b) => said(b, /Death Run : (visite\. )?Carte/, since[b.username] || 0)), ms, 200);
+  const ok = await waitFor(() => bots.every((b) => said(b, /Death Run : (visite\. )?Carte/, since[b.username] || 0)), ms, 200);
+  // le nom du piégeur arrive dans un message à part, juste après (rien en visite)
+  if (ok && bots.length > 1) await waitFor(() => bots.some((b) => piegeursAnnonces(b, since[b.username] || 0).length > 0), 3000, 100);
+  return ok;
 }
 /** Le nom du piégeur (ou des piégeurs) annoncé depuis ce repère. */
 function piegeursAnnonces (bot, since) {
@@ -418,13 +421,13 @@ async function finPropre (tag, names, bots, avant, l0, marge = 6000) {
 }
 const attendrePartez = (bot, ms = 12000) => titreSoon(bot, /Partez/, Math.max(0, bot.titres.length - 6), ms);
 /** Le piégeur appuie sur le bouton du pupitre de ce piège (il se met en face, dans sa cabine). */
-async function appuyer (bot, w, p) {
+async function appuyer (bot, w, p, essais = 3) {
   // avec beaucoup de joueurs, le bot peut ne pas avoir encore reçu le morceau de la cabine : on attend le bouton,
   // et on réessaie tant que le voyant du pupitre ne passe pas à l'orange (ou au gris pour un piège unique)
   const v = p.voyants[0];
   const parti = () => /passed/.test(rcon(`execute in ${w} if block ${v.x} ${v.y} ${v.z} minecraft:orange_concrete`)) ||
     /passed/.test(rcon(`execute in ${w} if block ${v.x} ${v.y} ${v.z} minecraft:gray_concrete`));
-  for (let essai = 0; essai < 3; essai++) {
+  for (let essai = 0; essai < essais; essai++) {
     tp(w, bot.username, faceAuBouton(p), 180, 35);
     await sleep(900);
     await waitFor(() => /button/.test((bot.blockAt(new Vec3(p.bouton.x, p.bouton.y, p.bouton.z)) || {}).name || ''), 5000, 200);
@@ -474,7 +477,7 @@ S.R1 = async () => {
     // le piégeur appuie trop tôt
     const p1 = piege('temple', 0);
     const ab0 = T.actionBars.length;
-    await appuyer(T, w, p1);
+    await appuyer(T, w, p1, 1); // un seul appui : un nouvel essai pourrait tomber après le départ
     check(await barreSoon(T, /Attends le départ/, ab0, 3000), 'R1 bouton avant le départ : « Attends le départ des coureurs ! »', T.actionBars.slice(ab0).join(' | '));
     check(voyant(w, p1, 'lime'), 'R1 voyants verts au départ');
     check(await attendrePartez(A), 'R1 « Partez ! »');
@@ -493,7 +496,7 @@ S.R1 = async () => {
     check(await waitFor(() => voyant(w, p1, 'red'), 4000, 100), 'R1 voyants rouges : le piège se recharge');
     check(combienSont(w, p1.blocs) === p1.blocs.length, 'R1 les trappes se referment après le coup');
     const ab1 = T.actionBars.length;
-    await appuyer(T, w, p1);
+    await appuyer(T, w, p1, 1); // un seul appui : un nouvel essai tomberait après la recharge
     check(await barreSoon(T, /se recharge \(\d+ s\)/, ab1, 3000), 'R1 réappuyer pendant la recharge : « se recharge (N s) »', T.actionBars.slice(ab1).join(' | '));
     check(await waitFor(() => voyant(w, p1, 'lime'), 9000, 200), 'R1 voyants verts : le piège est de nouveau prêt');
     // C court tout le parcours jusqu'à l'arrivée
@@ -952,10 +955,12 @@ S.R9 = async () => {
     const rA = reperes(bots);
     const wA = await lancer([B.Rx1, B.Rx2], 'temple', 31);
     check(await attendreDepart([B.Rx1, B.Rx2], rA), 'R9 première partie');
+    await waitFor(() => piegeursAnnonces(B.Rx1, rA.Rx1).length > 0, 8000, 100); // l'annonce peut suivre le départ
     const pA = piegeursAnnonces(B.Rx1, rA.Rx1);
     const rB = reperes(bots);
     const wB = await lancer([B.Rx3, B.Rx4], 'usine', 32);
     check(wA !== wB && await attendreDepart([B.Rx3, B.Rx4], rB), 'R9 deuxième partie, dans une autre arène', `${wA} ${wB}`);
+    await waitFor(() => piegeursAnnonces(B.Rx3, rB.Rx3).length > 0, 8000, 100);
     const pB = piegeursAnnonces(B.Rx3, rB.Rx3);
     await attendrePartez(B.Rx3);
     rcon('leqg reload');

@@ -35,6 +35,11 @@ cp --update=none "$CACHE/paper.jar" "$DIR/paper.jar"
 cp "$CACHE"/plugins/*.jar "$DIR/plugins/"
 if [ "$NOVC" = 1 ]; then rm -f "$DIR"/plugins/voicechat-*.jar; fi
 if [ "$NOGRAVES" = 1 ]; then rm -f "$DIR"/plugins/GravesX-*.jar; fi
+# LEQG_GRAVESX_LIB=<dossier> : bibliothèques de GravesX déjà téléchargées (plugins/GravesX/lib d'un autre serveur du
+# banc), recopiées si elles manquent : GravesX ne les retélécharge pas (Maven Central répond parfois 429 ou lentement)
+if [ -n "${LEQG_GRAVESX_LIB:-}" ] && [ -d "$LEQG_GRAVESX_LIB" ] && [ ! -d "$DIR/plugins/GravesX/lib" ]; then
+  mkdir -p "$DIR/plugins/GravesX"; cp -r "$LEQG_GRAVESX_LIB" "$DIR/plugins/GravesX/lib"
+fi
 if [ "$VIA" = 1 ]; then cp "$CACHE"/testplugins/*.jar "$DIR/plugins/"; else rm -f "$DIR"/plugins/ViaVersion*.jar "$DIR"/plugins/ViaBackwards*.jar; fi
 if [ "$KEEPJAR" = 1 ] && [ -f "$DIR/plugins/LEQG.jar" ]; then :; else rm -f "$DIR"/plugins/LEQG*.jar; cp "$JAR" "$DIR/plugins/LEQG.jar"; fi
 echo "eula=true" > "$DIR/eula.txt"

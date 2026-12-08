@@ -3599,3 +3599,82 @@ derniers passages), un des dix n'a pas été retiré en 80 s. Le code ne retire 
 d'un joueur debout, ou tout près du cœur, est considéré comme en train de frapper et n'est jamais retiré. En vraie partie,
 un monstre n'est jamais gelé : il frappe ou se fait abattre. Le relevé de sa position est maintenant écrit par le banc
 s'il recommence.
+
+## Le Death Run (2.15.0)
+
+Jeu `deathrun` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.deathrun`) : logique pure (`DeathRun` : la partie de
+manche en manche, arrivées, points, vainqueur ; `Roles` : tirage du piégeur, celui de la partie d'avant évité, chacun
+son tour, deux piégeurs à partir de 10 ; `EtatPieges` et `Piege` : prêt → en marche → recharge → prêt, pièges
+uniques ; `TypePiege` : 17 pièges (trappes, dalles, effondrement, flèches, pistons, vapeur, bourrasque, feu, toiles,
+congère, glace, enclumes, éboulement, stalactites, murs, presse, pendule) ; `Robot` : pièges qui partent tout seuls
+quand un coureur est dessus ; `Bareme` ; `ReglagesDeathRun`), `PartieDeathRun` (rôles, cabine, boutons du pupitre et
+télécommande, mécaniques des pièges et remise de la carte, voyants vert/orange/rouge/gris, chasse, manches et
+entracte, retour au dernier endroit sûr, plafond invisible, barres de boss, tableau, titres, sons, feux d'artifice,
+bilans, stats, revanche), `Mecanique`, `EcouteurDeathRun`, trois parcours dessinés par le code (`DessinTemple`,
+`DessinUsine`, `DessinGlace` ; communs : `Parcours`, `Circuit`, `Paysage`, `Theme`), choix et vote de la carte
+(`CarteDeathRun`), réglages `minijeux.yml` `jeux.deathrun`.
+
+**Hors jeu** : `DeathRunTest` (17 tests : un piège agit, se recharge puis redevient prêt ; un piège unique s'épuise ;
+recharge bornée ; arrêt ; **chaque piège est juste** (on voit venir, on peut passer) ; voyants ; piégeur d'avant
+évité ; chacun son tour puis tout le monde ; toujours un coureur ; tirage stable avec la même graine ; points ; le
+premier arrivé gagne, sinon le piégeur ; chrono et rang ; le robot ne déclenche que quand un coureur est dessus ;
+manches ; lecture et choix des cartes), `CartesDeathRunTest` (8 tests : 12 à 20 pièges variés par carte (15) ; les
+zones ne se touchent pas et l'on peut s'arrêter avant chacune ; chaque bouton est dans la cabine, en face de son
+piège ; les coureurs n'entrent pas dans la cabine ; le plafond invisible est hors de portée ; **on va du départ à
+l'arrivée quand les pièges dorment** ; la fosse sous les pièges et les sauts ; même dessin avec la même graine),
+`ReleveCartesDeathRunTest` (écrit le relevé des cartes lu par le banc : `-Ddeathrun.releve=<fichier>`),
+`MondesEtReglagesTest` (`jeux.deathrun` livré = valeurs du code), `ConfigUpdatesTest` (`minijeux.yml` 2.14.0 jamais
+modifié → remplacé ; empreinte 2.14.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/deathrun-banc.js <port> <rcon> <dossier> <jar> <releve.json> tout` (serveur
+déjà allumé, `--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de R8).
+Le relevé des cartes vient de `mvn -o -q test -Dtest=ReleveCartesDeathRunTest -Ddeathrun.releve=<releve.json>`. Le
+banc compare la survie de chaque bot avant/après (inventaire, coffre de l'Ender, copie NBT). Les pièges « de chute »
+(enclumes, éboulement, stalactites) lâchent leurs blocs au hasard : le banc les vérifie dans le monde (blocs qui
+tombent) sans exiger qu'ils touchent ; le coureur piégé de R1/R6 l'est sur des trappes. Nouveau :
+`start-test-server.sh` recopie `LEQG_GRAVESX_LIB` (un dossier `plugins/GravesX/lib` d'un autre serveur du banc) quand
+il manque, pour ne pas dépendre de Maven Central (429, lenteur) au démarrage.
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| R1 (4 bots, le Temple) | rôles (piégeur en cabine avec sa télécommande, coureurs derrière la herse fermée qui les retient) ; bouton avant le départ refusé ; « Partez ! », herse ouverte, barre de boss ; bouton du pupitre : coureur piégé, crédité au piégeur, voyants vert → orange → rouge → vert, « se recharge (N s) », sol remis ; un coureur court **tout** le parcours jusqu'à l'arrivée (1er, chrono) ; la chasse (grille ouverte, épée, piégeur attrapé d'un coup dans sa cabine, pièges arrêtés) ; titre, bilan, revanche ; stats `mj.deathrun.*` ; salon propre, arène supprimée ; survie identique ; aucune erreur |
+| R2 (l'Usine puis le Château de glace) | le piégeur gagne : coureur piégé à la télécommande (« personne n'arrive »), puis temps écoulé ; `victoires-piegeur` |
+| R3 (3 bots) | chacun son tour : trois manches, trois piégeurs différents, entracte, points, `/survie` entre deux manches ; le piégeur de la partie d'avant évité à la suivante |
+| R4 (seul, les trois cartes) | chaque piège de chaque carte : il part tout seul quand on est dessus (« Raté ! », retour au dernier endroit sûr), son effet se voit dans le monde, puis il est remis (blocs de la carte, voyant vert ; gris pour un piège unique) |
+| R5 (seul, pièges endormis) | un bot court chaque parcours du départ à l'arrivée : aucun piège impossible, aucun mur invisible (jamais renvoyé en arrière, aucune barrière à moins de 8 blocs au-dessus du chemin) |
+| R6 (12 bots) | deux piégeurs (`deux-piegeurs-des: 10`), chacun dans la cabine, un coureur piégé par le second ; TPS et temps d'un tick ; arrêt par l'admin |
+| R7 (départs) | piégeur parti pendant les rôles puis pendant la course (« les pièges se déclenchent tout seuls »), coureur parti, `/survie` à chaque étape (file, rôles, course, spectateur, entracte, résultats), forfait du dernier ; survie intacte à la reconnexion |
+| R8 | `kill -9` après `save-all` pendant la course : arène supprimée au redémarrage, survie rendue à la connexion |
+| R9 | deux parties en même temps et un `leqg reload` pendant la course : les deux finissent proprement |
+
+**Résultats (2.15.0)** (jar SHA-256 `1192c6fc…`, Paper 26.3) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1144 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; le seul échec est `test_notes_de_la_version_du_pom` : `plugin/maj-publication.properties` dit encore 2.14.0, exprès (il ne change qu'à la publication, § 5 de CLAUDE.md) |
+| `deathrun-banc.js tout` (1er passage, serveur neuf) | 574/578 : trois erreurs du banc en R1 (l'appui « trop tôt » et l'appui « pendant la recharge » réessayaient jusqu'à ce que le voyant passe à l'orange, donc le piège finissait par partir après le départ ou après la recharge → un seul appui pour ces deux vérifications) ; R9 lisait le nom du piégeur avant son annonce (message à part, juste après la carte → le banc l'attend) |
+| `deathrun-banc.js tout` (final) | **615/615** : R1 78, R2 57, R3 69, R4 169 (les 45 pièges des trois cartes déclenchés et remis), R5 32 (Temple 0:48.1 et Usine 0:47.6 sans tomber, Glace 0:54.1 après 2 chutes du bot, reparti du dernier endroit sûr), R6 74 (12 bots, deux piégeurs, 1,8 ms par tick), R7 79, R8 14, R9 43 |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| Mise à jour 2.14.0 → 2.15.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.14.0 publié `LEQG-2.14.0-6a8df14ae8f5.jar`) | 41/41 : « Nouvelle version de LEQG posée (2.15.0) », `minijeux.yml` mis à jour tout seul, joueurs des mini-jeux ramenés en survie avec leurs affaires, `Tout est en ordre ✔` (1er essai : serveur pas prêt à temps, GravesX qui téléchargeait ses bibliothèques lentement → rejoué avec `LEQG_GRAVESX_LIB`) |
+| Mise à jour **automatique** 2.14.0 → 2.15.0 (faux GitHub local : `derniere.json` + jar, serveur relancé comme Minestrator) | 14/14 : manifeste lu, jar téléchargé, « redémarrage dans 10 secondes pour mettre en place LEQG 2.15.0 », relance, `Mise à jour automatique réussie : LEQG 2.14.0 → 2.15.0`, `minijeux.yml mis à jour…` (`jeux.deathrun`, ancienne copie dans `anciens/`), `plugins/update/` vide, `Tout est en ordre ✔`, aucune erreur |
+
+Réparé grâce au banc (plugin) : la barre de boss et l'heure du jeu suivaient en survie celui qui faisait `/survie`
+pendant les résultats (elles ne restent qu'aux joueurs encore dans l'arène) ; rien n'était annoncé quand le piégeur
+partait avant le départ (« Le piégeur est parti : les pièges se déclenchent tout seuls ») ; `pieges-tout-seuls: false`
+n'était pas respecté en partie (voie libre si le piégeur part) ; le piégeur attrapé pendant la chasse tombe d'un
+seul coup d'épée ; chaînes de fer au nom de 26.3 (`iron_chain`) ; bilan de la visite (« arrivée en m:ss.d, sans
+tomber / après N chutes »).
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, pack de ressources refusé, partie seule = visite ;
+captures prises par un petit script xdotool + `import`) : pour chaque carte, le joueur derrière la herse (« Départ dans 8 s »,
+tableau « Pièges prêts : 15/15 »), « Partez ! / Fonce vers l'arrivée », un couloir avec ses voyants verts et le nom du
+piège (« Piège 3/15 : Les dalles maudites »), un piège en marche vu de côté (voyants orange : les lames du Temple, les
+crochets de la grue de l'Usine, les pendules de glace), l'arrivée (ligne dorée sous l'enseigne QG), le pupitre du
+piégeur (bloc vert et son bouton derrière la vitre), la vue de la cabine sur le couloir, la cabine en long, puis
+quatre vues d'ensemble (de côté, le départ, l'arrivée, du ciel). Vu : les trois parcours sont lisibles, les voyants
+se voient de loin, la cabine longe tout le parcours ; le Temple dans une jungle, l'Usine au milieu de hangars et de
+cheminées, le Château de glace au coucher du soleil entre les sapins. À revoir par le directeur artistique : la vue
+d'ensemble « de côté » de l'Usine est masquée par une cheminée ; l'action « Piège N/15 » s'affiche par-dessus le
+chat ; le bot rate deux sauts sur la glace en courant (le parcours reste faisable : arrivé, reparti du dernier
+endroit sûr).

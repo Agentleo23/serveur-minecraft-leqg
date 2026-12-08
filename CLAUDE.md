@@ -225,6 +225,30 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** (nuit) — **2.15.0 (plugin, branche locale `leqg44/deathrun`, /home/user/wt-deathrun, rien de publié
+  ni poussé)** : le **Death Run** aux mini-jeux (jeu `deathrun`, `fr.leqg.minijeux.jeux.deathrun`) : 2 à 12 joueurs
+  (seul = visite : les pièges partent tout seuls quand on passe dessus), un piégeur tiré au sort (jamais celui de la
+  partie d'avant ; deux à partir de 10 joueurs, option) dans une cabine qui longe le parcours, avec un bouton par piège
+  sur le pupitre et une télécommande ; 15 pièges variés par carte (17 sortes : trappes, dalles, flèches, pistons,
+  vapeur, bourrasque, feu, toiles, glace, enclumes, éboulement, stalactites, murs, presse, pendule…), voyants
+  vert/orange/rouge/gris, remise toute seule, certains uniques, tous justes (on les voit venir, on peut passer) ;
+  coureur piégé → spectateur ; le premier arrivé gagne ; la chasse (l'arrivé entre dans la cabine avec une épée :
+  piégeur attrapé, pièges arrêtés) ; le piégeur gagne si personne n'arrive ou au bout de 5 min ; manches et points
+  (chacun son tour jusqu'à 4 joueurs) ; barre de boss, tableau, titres, sons, feux d'artifice, bilans, revanche ; stats
+  `mj.deathrun.*` (`pieges`, `morts-piegees`, `arrivees`, `victoires-coureur`, `victoires-piegeur`,
+  `meilleur-temps-<carte>`) ; anti-triche : plafond invisible loin au-dessus, pas de vol, de perles ni d'élytres,
+  retour au dernier endroit sûr ; **trois parcours dessinés par le code** au vote : le Temple du QG (jungle), l'Usine
+  du QG, le Château de glace ; réglages `jeux.deathrun` (remplacé tout seul s'il n'a pas été modifié, empreinte
+  2.14.0) ; patch notes 2.15.0 ; `plugin/maj-publication.properties` **pas touché** (reste à faire à la publication).
+  Docs : GUIDE-JOUEUR § 9, ADMIN § 9, guide § 14 « Passer de la 2.14.0 à la 2.15.0 » (mise à jour automatique),
+  DISCORD (stats), TESTING. Bancs : JUnit 1144, Python 139/140 (le seul échec : maj-publication.properties encore en
+  2.14.0, exprès) · check-config 71, `deathrun-banc.js tout` 615/615 (R1-R9 : 4 et 12 bots, toutes les fins, départs à
+  chaque étape, kill -9, deux parties + reload, chaque piège déclenché et remis, chaque parcours couru), B1-B12
+  137/137, mise à jour 2.14.0 → 2.15.0 sur place 41/41 et **automatique** (faux GitHub local) 14/14, « Tout est en
+  ordre ✔ » ; vrai client (les trois cartes : départ, piège en marche, pupitre, arrivée, vues d'ensemble). Banc :
+  `start-test-server.sh` recopie `LEQG_GRAVESX_LIB` (bibliothèques de GravesX) si Maven Central rame. **Reste** :
+  directeur artistique (vue de côté de l'Usine, action « Piège N/15 » sur le chat, sauts de la glace), sceptique,
+  publier avec l'accord du propriétaire ; puis Le Mur (2.16.0).
 - **08/12/2026** (soir) — **2.14.0 publiée** (pack `4480b40e…`, `dist/maj/` : `LEQG-2.14.0-6a8df14ae8f5.jar`, `auto=true` : s'installe toute seule chez le propriétaire quand le serveur est vide) : Défense du QG (QG assiégé, Village du QG la nuit, Base enneigée ; vagues, barricades, boutique, à terre et relevés, boss), retouches du directeur artistique (début plus doux : la vague 1 était perdue à chaque fois), sceptique (9 réparations). Essai sur serveur neuf : « Tout est en ordre ✔ » (GravesX relancé avec ses bibliothèques recopiées : Maven Central en 429). Suite : **2.15.0 Death Run** (`deathrun`, `leqg44`).
 - **08/12/2026** (encore plus tard) — **Contre-vérification sceptique de la Défense du QG (2.14.0)** (même branche
   `leqg43/defense`, rien de publié ni poussé). Réparé : `ConcurrentModificationException` (« erreur pendant la
