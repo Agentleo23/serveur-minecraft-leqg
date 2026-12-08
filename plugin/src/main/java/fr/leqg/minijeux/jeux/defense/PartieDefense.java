@@ -552,7 +552,7 @@ final class PartieDefense extends Jeu {
                 soigner(p);
             }
         }
-        for (UUID id : secours.horsJeu(now)) {
+        for (UUID id : secours.horsJeu(now, trousses::containsKey)) {
             sortir(id);
         }
         // plus personne debout (et pas de trousse qui relève) : le QG tombe
@@ -1615,7 +1615,8 @@ final class PartieDefense extends Jeu {
                 + (RELEVE_SEUL_MS / 1000) + " s" : trousses.containsKey(id) ? "<light_purple>Ta trousse te relève"
                 + " dans 3 s" : "<gray>Un copain accroupi à côté te relève", 0, 50, 10);
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.8f, 0.7f);
-        annoncer(nom(p) + " <red>est à terre !</red> <gray>Relevez-le (accroupi à côté de lui).");
+        annoncer(nom(p) + " <red>est à terre !</red> <gray>" + (seul.contains(id) ? "Il se relève tout seul dans "
+                + (RELEVE_SEUL_MS / 1000) + " s." : "Relevez-le (accroupi à côté de lui)."));
         for (Player x : partie.joueursDansLArene()) {
             if (x != p) {
                 x.playSound(x.getLocation(), Sound.BLOCK_BELL_USE, 0.4f, 1.6f);

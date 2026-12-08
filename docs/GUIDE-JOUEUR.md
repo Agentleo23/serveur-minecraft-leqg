@@ -756,14 +756,18 @@ traître : on gagne ou on perd ensemble. Une partie normale compte **15 vagues**
 lancer une partie **sans fin** où l'on bat son record).
 
 - **Rejoindre** : au salon, boussole → Défense du QG (ou `/qg rejoindre defense`). On peut jouer **seul** ou jusqu'à
-  huit ; plus vous êtes nombreux, plus il y a de monstres (et plus ils sont pressés).
+  huit ; plus vous êtes nombreux, plus il y a de monstres (et plus ils sont pressés), mais le cœur a aussi plus de
+  vie. Les **deux premières vagues sont douces** (peu de monstres, une seule entrée attaquée à la première, deux à la
+  deuxième, planches arrachées lentement) : le temps d'apprendre.
 - **Le QG** : vous commencez dans la salle du **cœur du QG** (une balise). Les monstres sortent de leurs antres,
   dehors, et viennent **arracher une à une les planches des barricades** (portes et fenêtres). Pour **reclouer**,
   **accroupis-toi tout près** de la barricade (une planche toutes les ¾ de seconde) ou fais **clic droit** dessus :
   chaque planche reclouée rapporte **10 pièces**. Une barricade sans planche, c'est une **brèche** : les monstres
   entrent. Tu ne peux pas sortir du QG (« Reste dans le QG : les monstres sont dehors ! »).
 - **Le cœur du QG** : les monstres entrés s'en prennent à vous, sinon au cœur (les creepers s'y font sauter, sans
-  rien casser). Sa vie est affichée au-dessus de lui et dans la barre du haut. **Cœur détruit = partie perdue.**
+  rien casser). Chaque coup lui retire peu de vie (1 point au début, 3 au plus pour un costaud ou un boss) ; sa vie est
+  affichée au-dessus de lui et dans la barre du haut, et il reprend un peu de vie à chaque répit. **Cœur détruit =
+  partie perdue.**
 - **Les pièces** : **5** par coup donné à un monstre, une **prime** quand tu l'abats (plus pour les gros), **10** par
   planche reclouée, **75** quand tu relèves un copain, et une prime pour tout le monde à la fin de chaque vague.
   Chacun a ses pièces (le tableau à droite les montre).
@@ -774,15 +778,22 @@ lancer une partie **sans fin** où l'on bat son record).
   QG : reclouer toutes les barricades d'un coup, soigner le cœur, ou appeler le **Golem du QG** (il se bat avec vous
   jusqu'à la fin de la vague suivante). Pressés ? Clic droit sur l'**horloge** (case 8) : quand tout le monde est
   **prêt**, la vague arrive tout de suite.
-- **Les portes** : des panneaux montrent les **salles fermées** et leur prix. Clic droit sur la porte pour l'ouvrir
+- **Les portes** : un petit panneau au-dessus de chaque porte fermée donne la salle, son prix et ce qu'elle apporte
+  (« 🔒 l'Armurerie · 750 pièces »). Clic droit sur la porte pour l'ouvrir
   avec tes pièces : plus de place, mais aussi plus de barricades à tenir. L'**Armurerie** (ou la Forge, l'Arsenal)
   donne accès aux meilleures armes et armures, l'**Infirmerie** (ou la Maison du guérisseur) à la régénération, à la
-  trousse et à un **coin des soins** où l'on reprend des forces.
+  trousse et à un **coin des soins** où l'on reprend des forces, la **Réserve** (ou la Grange, le Hangar) à un **coffre
+  de ravitaillement** (clic droit : une pomme dorée, une potion de soin et des flèches si tu as un arc, une fois par
+  vague) et à des planches reclouées **deux fois plus vite**. Les fenêtres (barreaux au-dessus) et les portes (tapis
+  rouge devant) se tiennent pareil.
 - **À terre** : quand tu n'as plus de vie, tu tombes **à terre** (tu brilles, tu ne bouges presque plus, plus aucun monstre ne te
-  frappe). Un copain **accroupi juste à côté de toi** te relève en 3 secondes. Personne ? Au bout de 30 secondes, tu
-  es **hors jeu** : tu regardes la partie et tu reviens, avec toutes tes affaires, **à la fin de la vague**.
-- **Les boss** : toutes les cinq vagues, un mini-boss (**la Brute** ou **le Bourreau**) tombe au milieu du QG ; à la
-  dernière vague, **le Roi Squelette**. Leur vie est dans une seconde barre en haut ; celui qui l'abat gagne une grosse
+  frappe ; les autres voient « À terre ! » en rouge au-dessus de toi, même à travers les murs). Un copain **accroupi
+  juste à côté de toi** te relève en 3 secondes. Personne ? Au bout de 30 secondes, tu es **hors jeu** : tu regardes
+  la partie et tu reviens, avec toutes tes affaires, **à la fin de la vague**. **Seul**, tu te relèves tout seul au
+  bout de 8 secondes, **une fois par vague** ; la deuxième chute de la vague, c'est perdu.
+- **Les boss** : toutes les cinq vagues, un mini-boss (**la Brute** ou **le Bourreau**) ; à la dernière vague, **le Roi
+  Squelette**. Il est annoncé 10 secondes à l'avance (« … arrive par … dans 10 s », colonne de fumée à son antre),
+  puis **sort de son antre** et vient vers le QG comme les autres. Leur vie est dans une seconde barre en haut ; celui qui l'abat gagne une grosse
   prime, et chacun des autres 75 pièces.
 - **Gagner, perdre** : la dernière vague repoussée, **le QG a tenu** ! Perdu si **plus personne n'est debout** ou si
   **le cœur est détruit**. À la fin : « **Les meilleurs de la partie** » (meilleur chasseur, menuisier, secouriste),

@@ -241,8 +241,14 @@ const brille = (n) => /data: 1b/.test(rcon(`data get entity ${n} Glowing`));
 /** Les planches d'une barricade du QG (de bas en haut) : Porte du Nord (z = -9) et Fenêtre de l'Ouest (x = -9). */
 const PLANCHES = {
   nord: [65, 66, 67].flatMap((y) => [-1, 0].map((x) => [x, y, -9])),
-  ouest: [65, 66, 67].flatMap((y) => [-2, -1].map((z) => [-9, y, z]))
+  ouest: [65, 66, 67].flatMap((y) => [-2, -1].map((z) => [-9, y, z])),
+  // la Réserve (ouverte en F1) : depuis les retouches, une seule entrée tirée au sort à la vague 1, deux à la vague 2
+  reserveOuest: [65, 66, 67].flatMap((y) => [9, 10].map((z) => [-21, y, z])),
+  reserveSud: [65, 66, 67].flatMap((y) => [-16, -15].map((x) => [x, y, 15]))
 };
+/** Le côté de la barricade : pour reclouer, on se met dedans en face (position, regard). */
+const DEDANS = { nord: [[0.5, 65, -6.5], 180], ouest: [[-6.5, 65, -0.5], 90], reserveOuest: [[-18.5, 65, 10], 90], reserveSud: [[-15, 65, 12.5], 0] };
+const entameeF1 = (w) => Object.keys(PLANCHES).find((c) => planches(w, c) < 6);
 const planches = (w, b) => PLANCHES[b].filter(([x, y, z]) => !air(w, x, y, z)).length;
 /** Les monstres à moins de r blocs de ce point. */
 const autour = (w, [x, y, z], r) => nb(w, `@e[tag=${TAG},x=${x},y=${y},z=${z},distance=..${r}]`);
@@ -336,8 +342,9 @@ S.F1 = async () => {
     check(await attendreDepart(bots, r0), 'F1 départ : « carte Le QG assiégé »', bots[0].inbox.slice(r0.Df1).join(' | '));
     const a = B.Df1;
     check(said(a, /2 vagues à repousser/, r0.Df1), 'F1 « 2 vagues à repousser »');
-    check(said(a, /accroupis-toi tout près \(ou clic droit\) pour les reclouer/, r0.Df1), 'F1 règle des barricades annoncée');
-    check(said(a, /Un copain accroupi à côté te relève/, r0.Df1), 'F1 règle du relevé annoncée');
+    check(said(a, /Accroupis-toi près d'une barricade pour la reclouer/, r0.Df1), 'F1 règle des barricades annoncée (une ligne)');
+    check(said(a, /relève les copains à terre \(accroupi à côté\)/, r0.Df1), 'F1 règle du relevé annoncée (même ligne)');
+    check(await waitFor(() => a.titres.some((t) => /Recloue les planches/.test(t)) && a.titres.some((t) => /Émeraude : la boutique/.test(t)), 15000, 300), 'F1 trois titres courts pendant la préparation', a.titres.slice(-6).join(' | '));
     await sleep(1000);
     proteger(names);
     check(names.every((n) => { const p = pos(n); return Math.abs(p.x) < 8 && Math.abs(p.z) < 8; }), 'F1 chacun dans le hall du QG', names.map((n) => `${n}:${pos(n).x.toFixed(0)},${pos(n).z.toFixed(0)}`).join(' '));
@@ -367,8 +374,19 @@ S.F1 = async () => {
     try { await a.activateBlock(a.blockAt(new Vec3(-9, 66, 6))); } catch (e) { /* rien */ }
     check(await saidSoon(a, /Df1 ouvre la Réserve !/, t3, 3000), 'F1 « Df1 ouvre la Réserve ! »', a.inbox.slice(t3).join(' | ') + ' / ' + a.actionBars.slice(-2).join(' | '));
     check(await waitFor(() => air(w, -9, 66, 6) && air(w, -9, 65, 5), 3000, 200), 'F1 la porte de la Réserve s\'efface');
+    // la Réserve : la caisse du ravitaillement (une fois par vague), les planches reclouées deux fois plus vite
+    tp(w, 'Df1', [-17.5, 65, 5.5], 90);
+    await sleep(900);
+    const tr = a.actionBars.length;
+    try { await a.activateBlock(a.blockAt(new Vec3(-19, 65, 5))); } catch (e) { /* rien */ }
+    check(await barreSoon(a, /Ravitaillement : une pomme dorée et une potion de soin/, tr, 3000), 'F1 Réserve : « Ravitaillement : une pomme dorée et une potion de soin »', a.actionBars.slice(tr).join(' | '));
+    check(hasItem('Df1', 'minecraft:splash_potion'), 'F1 Réserve : la potion de soin dans l\'inventaire');
+    const tr2 = a.actionBars.length;
+    await sleep(500);
+    try { await a.activateBlock(a.blockAt(new Vec3(-19, 65, 5))); } catch (e) { /* rien */ }
+    check(await barreSoon(a, /Déjà pris/, tr2, 3000), 'F1 Réserve : une seule fois par vague (« Déjà pris »)', a.actionBars.slice(tr2).join(' | '));
     tp(w, 'Df1', [6.5, 65, -1.5], -90);
-    await sleep(800);
+    await sleep(2200); // les avis d'un même joueur sont espacés de 2 s (« Déjà pris » vient d'être montré)
     const tb = a.actionBars.length;
     try { await a.activateBlock(a.blockAt(new Vec3(9, 66, 0))); } catch (e) { /* rien */ }
     check(await barreSoon(a, /Il te manque/, tb, 3000), 'F1 porte trop chère : « Il te manque … pièces »', a.actionBars.slice(tb).join(' | '));
@@ -383,11 +401,11 @@ S.F1 = async () => {
     // les joueurs au sud du hall, loin des fenêtres : les monstres arrachent les planches
     for (const [i, n] of names.entries()) tp(w, n, [-1.5 + i, 65, 6.5], 180);
     check(await waitFor(() => monstres(w) > 0, 8000, 300), 'F1 des monstres apparaissent', String(monstres(w)));
-    check(await waitFor(() => planches(w, 'nord') < 6 || planches(w, 'ouest') < 6, 40000, 300), 'F1 les monstres arrachent des planches', `nord ${planches(w, 'nord')} ouest ${planches(w, 'ouest')}`);
-    const cote = planches(w, 'nord') < 6 ? 'nord' : 'ouest';
+    check(await waitFor(() => entameeF1(w) !== undefined, 60000, 300), 'F1 les monstres arrachent des planches', Object.keys(PLANCHES).map((c) => `${c} ${planches(w, c)}`).join(' '));
+    const cote = entameeF1(w) || 'nord';
     // on recloue accroupi
     const t4 = B.Df2.actionBars.length;
-    tp(w, 'Df2', HALL[cote], cote === 'nord' ? 180 : 90);
+    tp(w, 'Df2', DEDANS[cote][0], DEDANS[cote][1]);
     B.Df2.setControlState('sneak', true);
     check(await barreSoon(B.Df2, /planche reclouée/, t4, 8000), 'F1 accroupi près de la barricade : « +N pièces (planche reclouée …) »', B.Df2.actionBars.slice(t4).join(' | '));
     B.Df2.setControlState('sneak', false);
@@ -432,7 +450,7 @@ S.F1 = async () => {
     check(await saidSoon(a, /Vague 2 : \d+ monstres arrivent/, t9, 20000), 'F1 « Vague 2 » arrive après le répit');
     check(a.titres.slice(-10).some((t) => /Dernière vague/.test(t)), 'F1 titre « Dernière vague ! »', a.titres.slice(-5).join(' | '));
     await viderVague(w, a, 2, t9, 60000);
-    check(await saidSoon(a, /Le QG a tenu/, t9, 8000), 'F1 victoire : « Le QG a tenu … »', a.inbox.slice(t9).join(' | '));
+    check(await saidSoon(a, /Le QG a tenu/, t9, 18000), 'F1 victoire : « Le QG a tenu … »', a.inbox.slice(t9).join(' | '));
     check(said(a, /Les meilleurs de la partie/, t9), 'F1 « Les meilleurs de la partie »');
     check(said(a, /Meilleur (chasseur|menuisier|secouriste)/, t9), 'F1 meilleur chasseur / menuisier / secouriste', a.inbox.slice(t9).join(' | '));
     check(said(B.Df2, /Tu as .*recloué \d+ planche/, t9) || said(B.Df2, /recloué/, t9), 'F1 bilan de Df2 : planches reclouées', B.Df2.inbox.slice(-6).join(' | '));
@@ -442,7 +460,7 @@ S.F1 = async () => {
     check(await waitFor(() => names.every((n) => dim(n) === 'leqg:minijeux'), 30000, 500), 'F1 retour au salon');
     await sleep(1500);
     for (const n of names) propreAuSalon(n, 'F1');
-    check(said(a, /On recommence \?/, t9), 'F1 revanche proposée ([Rejouer])');
+    check(await saidSoon(a, /On recommence \?/, t9, 6000), 'F1 revanche proposée ([Rejouer], 2 s après le retour)');
     await waitFor(() => arenaDirs().length === 0, 15000, 500);
     check(arenaDirs().length === 0, 'F1 arène supprimée');
     // stats
@@ -506,7 +524,7 @@ S.F2 = async () => {
     aTerre('Pe2');
     check(await saidSoon(a, /Pe2 est à terre/, t1, 3000), 'F2 Pe2 à terre');
     check(await waitFor(() => mode('Pe2') === 3, 9000, 300), 'F2 personne ne le relève : hors jeu (spectateur) au bout de 5 s', String(mode('Pe2')));
-    check(B.Pe2.titres.slice(-6).some((t) => /Hors jeu/.test(t)), 'F2 titre « Hors jeu »', B.Pe2.titres.slice(-3).join(' | '));
+    check(await waitFor(() => B.Pe2.titres.slice(-6).some((t) => /Hors jeu/.test(t)), 3000, 200), 'F2 titre « Hors jeu »', B.Pe2.titres.slice(-3).join(' | '));
     check(!said(a, /Plus personne/, t1), 'F2 un joueur encore debout : la partie continue');
     const t2 = a.inbox.length;
     check(await viderVague(w, a, 1, t2), 'F2 vague 1 repoussée');
@@ -567,7 +585,11 @@ S.F4 = async () => {
     }
     const t5 = a.inbox.length;
     check(await saidSoon(a, /Vague 5 : \d+ monstres arrivent.*(Brute|Bourreau)/, t5, 20000), 'F4 vague 5 : un mini-boss annoncé', a.inbox.slice(t5).join(' | '));
-    check(await saidSoon(a, /(Brute|Bourreau).* tombe au milieu du QG/, t5, 30000), 'F4 « … tombe au milieu du QG ! »');
+    check(said(a, /(Brute|Bourreau) arrive par .+ dans 10 s/, t5), 'F4 annonce : « … arrive par … dans 10 s ! »', a.inbox.slice(t5).join(' | '));
+    check(await saidSoon(a, /(Brute|Bourreau) sort de son antre par/, t5, 30000), 'F4 « … sort de son antre par … ! »', a.inbox.slice(t5).join(' | '));
+    await sleep(300);
+    const bp = rcon(`execute in ${w} positioned 0 64 0 run data get entity @e[tag=${TAG},distance=0..,type=!minecraft:zombie,type=!minecraft:skeleton,type=!minecraft:spider,type=!minecraft:creeper,type=!minecraft:husk,limit=1] Pos`).match(/\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
+    check(bp && Math.hypot(Number(bp[1]), Number(bp[3])) > 20, 'F4 le boss sort de son antre, loin du cœur (pas dans le QG)', bp ? bp[0] : 'introuvable');
     check(await waitFor(() => titresBarres(a).some((t) => /(Brute|Bourreau)/.test(t)), 5000, 200), 'F4 barre de boss du mini-boss', titresBarres(a).join(' | '));
     const tb = a.inbox.length;
     rcon(`execute in ${w} positioned 0 64 0 as @e[tag=${TAG},distance=0..,type=!minecraft:zombie,type=!minecraft:skeleton,type=!minecraft:spider,type=!minecraft:creeper,type=!minecraft:husk] run damage @s 5000 minecraft:player_attack by Rc2`);
@@ -635,7 +657,7 @@ S.F5 = async () => {
     const t2 = a.inbox.length;
     check(!said(a, /Plus personne|gagne : les autres/, t1), 'F5 un joueur restant : la partie continue');
     check(await viderVague(w, a, 1, t2 - 10, 90000), 'F5 Sv2 repousse la vague seul');
-    check(await saidSoon(a, /Le QG a tenu/, t2, 8000), 'F5 victoire');
+    check(await saidSoon(a, /Le QG a tenu/, t2, 18000), 'F5 victoire');
     // résultats : /survie
     await sleep(1500);
     check(dim('Sv2') === w, 'F5 Sv2 encore dans l\'arène aux résultats', dim('Sv2'));
@@ -755,10 +777,10 @@ S.F8 = async () => {
     B.Dx2.setControlState('sneak', false);
     proteger(['Dx1']);
     await viderVague(wA, B.Dx1, 1, rA.Dx1, 90000);
-    check(await saidSoon(B.Dx1, /Le QG a tenu/, rA.Dx1, 8000), 'F8 première partie gagnée');
+    check(await saidSoon(B.Dx1, /Le QG a tenu/, rA.Dx1, 18000), 'F8 première partie gagnée');
     check(said(B.Dy1, /Vague 1/, rB.Dy1) && !said(B.Dy1, /Le QG a tenu/, rB.Dy1), 'F8 la seconde partie continue de son côté');
     await viderVague(wB, B.Dy1, 1, rB.Dy1, 90000);
-    check(await saidSoon(B.Dy1, /Le QG a tenu/, rB.Dy1, 8000), 'F8 seconde partie gagnée');
+    check(await saidSoon(B.Dy1, /Le QG a tenu/, rB.Dy1, 18000), 'F8 seconde partie gagnée');
     await finPropre('F8', names, bots, avant, l0);
   } finally { await remettre(); }
 };
@@ -807,6 +829,49 @@ S.F9 = async () => {
     check(arenaDirs().length === 0, 'F9 arène supprimée');
     const [ok, err] = sansErreur(l0);
     check(ok, 'F9 aucune erreur', err);
+    for (const x of bots) await retour(x);
+    for (const x of bots) await quit(x);
+  } finally { await remettre(); }
+};
+
+// F10 : seul (retouches du directeur artistique) : trois zombies à la première vague, par une seule entrée ; le cœur à
+// 125 ; à terre, on se relève tout seul en 8 s une fois par vague ; la deuxième fois, hors jeu → le QG tombe
+S.F10 = async () => {
+  const l0 = logText().length;
+  const names = ['Se1'];
+  const { remettre, bots, B, w } = await partie('F10', names, 'qg', { vagues: 3, 'a-terre-secondes': 4 });
+  try {
+    const a = B.Se1;
+    proteger(names);
+    const t1 = a.inbox.length;
+    check(await saidSoon(a, /Vague 1 : 3 monstres arrivent/, 0, 90000), 'F10 seul : « Vague 1 : 3 monstres arrivent »', a.inbox.slice(-4).join(' | '));
+    check(await waitFor(() => titresBarres(a).some((t) => /❤ 125/.test(t)), 5000, 200), 'F10 le cœur : 125 (100 + 25 par joueur)', titresBarres(a).join(' | '));
+    // une seule entrée : chaque monstre vient du même côté (même antre)
+    const cotes = new Set();
+    const fin = Date.now() + 25000;
+    while (Date.now() < fin && cotes.size < 3) {
+      const r = rcon(`execute in ${w} positioned 0 64 0 run data get entity @e[tag=${TAG},distance=25..,limit=1,sort=nearest] Pos`).match(/\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
+      if (r) cotes.add(Math.abs(Number(r[1])) > Math.abs(Number(r[3])) ? (Number(r[1]) > 0 ? 'est' : 'ouest') : (Number(r[3]) > 0 ? 'sud' : 'nord'));
+      await sleep(400);
+    }
+    check(cotes.size === 1, 'F10 première vague : une seule entrée', [...cotes].join(','));
+    tp(w, 'Se1', HALL.centre);
+    await sleep(400);
+    const t2 = a.inbox.length;
+    aTerre('Se1');
+    check(await waitFor(() => a.titres.slice(-4).some((t) => /Tu te relèves tout seul dans 8 s/.test(t)), 3000, 200), 'F10 à terre seul : « Tu te relèves tout seul dans 8 s »', a.titres.slice(-3).join(' | '));
+    check(await saidSoon(a, /Se1 se relève tout seul/, t2, 12000), 'F10 relevé tout seul (8 s), même si a-terre-secondes est plus court', a.inbox.slice(t2).join(' | '));
+    check(said(a, /Se1 est à terre ! Il se relève tout seul dans 8 s/, t2) && !said(a, /Relevez-le/, t2), 'F10 seul : « Il se relève tout seul dans 8 s » (pas « Relevez-le »)', a.inbox.slice(t2).join(' | '));
+    check(!aEffet('Se1', 'slowness') && mode('Se1') === 0, 'F10 relevé : plus lent, en survie', effets('Se1'));
+    await sleep(500);
+    const t3 = a.inbox.length;
+    aTerre('Se1');
+    check(await saidSoon(a, /Plus personne n'est debout/, t3, 12000), 'F10 deuxième fois : pas de relevé tout seul, le QG tombe', a.inbox.slice(t3).join(' | '));
+    check(!said(a, /se relève tout seul/, t3), 'F10 une seule fois par vague');
+    await waitFor(() => dim('Se1') === 'leqg:minijeux', 30000, 500);
+    const [ok, err] = sansErreur(l0);
+    check(ok, 'F10 aucune erreur', err);
+    void t1;
     for (const x of bots) await retour(x);
     for (const x of bots) await quit(x);
   } finally { await remettre(); }

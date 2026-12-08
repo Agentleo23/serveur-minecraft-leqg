@@ -312,6 +312,9 @@ class LogiqueDefenseTest {
         assertTrue(s.debout(a));
 
         s.tomber(b, 0);
+        // une trousse (ou le relevé tout seul) en route : il attend, même après le temps à terre
+        assertTrue(s.horsJeu(31_000, id -> id.equals(b)).isEmpty());
+        assertTrue(s.aTerre(b));
         assertTrue(s.horsJeu(29_999).isEmpty());
         assertEquals(List.of(b), s.horsJeu(30_000));
         assertEquals(Secours.Etat.HORS_JEU, s.etat(b));

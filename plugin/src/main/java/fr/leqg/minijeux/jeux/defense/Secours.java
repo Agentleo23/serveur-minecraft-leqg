@@ -97,10 +97,18 @@ public final class Secours {
 
     /** Ceux qui viennent de passer hors jeu (personne ne les a relevés à temps). */
     public List<UUID> horsJeu(long now) {
+        return horsJeu(now, id -> false);
+    }
+
+    /**
+     * Comme {@link #horsJeu(long)}, mais ceux pour qui {@code seRelevent} est vrai (une trousse ou le relevé tout seul
+     * va les remettre debout) attendent : ils ne sortent pas avant.
+     */
+    public List<UUID> horsJeu(long now, java.util.function.Predicate<UUID> seRelevent) {
         List<UUID> out = new ArrayList<>();
         for (Map.Entry<UUID, Fiche> e : fiches.entrySet()) {
             Fiche f = e.getValue();
-            if (f.etat == Etat.A_TERRE && now >= f.depuis + aTerreMs) {
+            if (f.etat == Etat.A_TERRE && now >= f.depuis + aTerreMs && !seRelevent.test(e.getKey())) {
                 f.etat = Etat.HORS_JEU;
                 out.add(e.getKey());
             }

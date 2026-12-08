@@ -1296,17 +1296,21 @@ debout ou, sinon, au **cœur du QG** (la balise).
   `repit-secondes: 20` entre deux (boutique ouverte ; l'horloge « prêt » de tous les joueurs fait partir la vague tout
   de suite). Le nombre de monstres grandit à chaque vague et avec le nombre de joueurs, jamais plus de
   `monstres-en-meme-temps: 40` à la fois (80 au plus) ; `difficulte: facile|normale|difficile` change leur nombre,
-  leur vie et leurs coups. Un mini-boss (la Brute, le Bourreau) toutes les cinq vagues, le Roi Squelette à la dernière.
-- **Le cœur** : `vie-du-coeur: 100`. Détruit, la partie est perdue ; elle l'est aussi quand plus personne n'est
-  debout.
+  leur vie et leurs coups. Les deux premières vagues sont douces (une puis deux entrées attaquées, planches
+  arrachées lentement). Un mini-boss (la Brute, le Bourreau) toutes les cinq vagues, le Roi Squelette à la dernière :
+  annoncé 10 s avant, il sort d'une antre.
+- **Le cœur** : `vie-du-coeur: 100`, plus un quart par joueur (2 joueurs : 150) ; 1 à 3 points par coup, 15 % du
+  réglage rendus à chaque répit. Détruit, la partie est perdue ; elle l'est aussi quand plus personne n'est debout.
 - **À terre** : un joueur sans vie tombe à terre (lenteur, il brille, plus aucun coup ne le touche) ; un copain
   accroupi à côté le relève en `relever-secondes: 3`, sinon il est hors jeu (spectateur) au bout de
-  `a-terre-secondes: 30` et revient avec ses affaires à la fin de la vague.
+  `a-terre-secondes: 30` et revient avec ses affaires à la fin de la vague. Seul, il se relève tout seul en 8 s, une
+  fois par vague.
 - **Les pièces** : `pieces-au-depart: 50`, puis 5 par coup, une prime par monstre abattu, 10 par planche reclouée,
   75 par copain relevé et une prime de fin de vague. La boutique (émeraude ou Marchand du QG) vend armes, armures,
   soins, améliorations, et pour le QG : reclouer toutes les barricades, soigner le cœur, un golem de fer. Les
   **portes** vers les autres salles s'achètent (prix × `prix-des-portes: 100` %) ; certaines salles débloquent les
-  meilleurs articles (Armurerie) et la régénération, la trousse et un coin des soins (Infirmerie).
+  meilleurs articles (Armurerie), la régénération, la trousse et un coin des soins (Infirmerie), un coffre de
+  ravitaillement par vague et des planches reclouées deux fois plus vite (Réserve, Grange, Hangar).
 - **Les monstres** ne brûlent pas au soleil, ne cassent aucun bloc (creepers compris : leur explosion abîme seulement
   le cœur), ne laissent rien tomber, ne sortent jamais de l'arène (un monstre coincé est replacé à son antre). Un
   `/kill` de l'admin les emporte comme s'ils étaient abattus. Les joueurs ne peuvent pas sortir du QG.
