@@ -96,6 +96,14 @@ public record Circuit(CarteDeathRun carte, Maquette maquette, int xMin, int[] so
         return false;
     }
 
+    /**
+     * Un coureur arrivé peut-il être à cette place ? Dans la salle d'arrivée, ou dans la cabine quand sa grille est
+     * ouverte (la chasse) ; jamais de retour dans le couloir (ses pièges, sa fosse).
+     */
+    public boolean permisArrive(double x, double y, double z, boolean cabineOuverte) {
+        return x >= xArrivee - 0.5 || (cabineOuverte && dansLaCabine(x, y, z));
+    }
+
     public boolean dansLaCabine(double x, double y, double z) {
         for (Boite b : cabine) {
             if (b.dedans(x, y, z)) {

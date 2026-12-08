@@ -843,9 +843,11 @@ si personne n'arrive (tout le monde est tombé, ou les 5 minutes sont passées),
   d'arrivée** et entrer dans la cabine : **un seul coup d'épée attrape le piégeur** : il est éliminé et ses pièges
   s'arrêtent, la voie est libre pour les autres coureurs (« Piégeur attrapé ! », feux d'artifice). Quand **plus
   personne ne court** (tous arrivés ou tombés), les arrivés ont encore **20 secondes** pour l'attraper (barre
-  « Chasse au piégeur »), puis la manche s'arrête.
+  « Chasse au piégeur »), puis la manche s'arrête. Quand ils sont **deux piégeurs**, il faut attraper les deux :
+  tant que l'un tient encore la cabine, ses pièges marchent. Une fois arrivé, tu restes dans la salle d'arrivée (et
+  la cabine, pour la chasse) : impossible de revenir dans le couloir.
 - **Les manches et les points** : avec **4 joueurs ou moins**, chacun est piégeur une fois (une manche chacun) et on
-  compte les points. Coureur : **5** points pour le premier arrivé, 3 pour le deuxième, 2 pour le troisième, 1 pour
+  compte les points (si quelqu'un part avant son tour de piégeur, il y a une manche de moins). Coureur : **5** points pour le premier arrivé, 3 pour le deuxième, 2 pour le troisième, 1 pour
   les suivants. Piégeur : **1** point par coureur piégé, **3** de plus si personne n'arrive. Le plus de points gagne.
 - **À la fin** : le gagnant, « meilleur piégeur » et « le plus rapide » (avec son temps), ton bilan, des feux
   d'artifice, puis retour au salon et une revanche (**[Rejouer]**). Ton meilleur temps sur chaque parcours est gardé.

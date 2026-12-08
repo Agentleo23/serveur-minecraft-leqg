@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -257,5 +258,28 @@ class CartesDeathRunTest {
         Circuit b = CarteDeathRun.GLACE.dessiner(5);
         assertEquals(a.maquette().blocs(), b.maquette().blocs());
         assertEquals(a.maquette().compte(), b.maquette().compte());
+    }
+
+    /**
+     * Sceptique : un arrivé ne revient jamais dans le couloir (il tombait dans une fosse d'où rien ne le sortait : plus
+     * éliminable, soigné sans fin) ; il reste dans la salle d'arrivée, et la cabine ne lui est ouverte que pour la
+     * chasse.
+     */
+    @Test
+    void unArriveNeRevientPasDansLeCouloir() {
+        for (Circuit c : TOUTES) {
+            for (int x = c.xDepart(); x < c.xArrivee() - 1; x += 2) {
+                int s = c.solA(x);
+                assertTrue(c.permisCoureur(x + 0.5, s + 1, 0.5, true), quoi(c) + " x=" + x);
+                assertFalse(c.permisArrive(x + 0.5, s + 1, 0.5, true), quoi(c) + " couloir x=" + x);
+                assertFalse(c.permisArrive(x + 0.5, s - 3, 0.5, true), quoi(c) + " fosse x=" + x);
+                // la cabine, seulement pour la chasse
+                assertTrue(c.permisArrive(x + 0.5, s + 5, 6.5, true) || !c.dansLaCabine(x + 0.5, s + 5, 6.5),
+                        quoi(c) + " cabine x=" + x);
+                assertFalse(c.permisArrive(x + 0.5, s + 5, 6.5, false), quoi(c) + " cabine fermée x=" + x);
+            }
+            assertTrue(c.permisArrive(c.arrivee().x(), c.arrivee().y(), c.arrivee().z(), false), quoi(c));
+            assertTrue(c.permisArrive(c.xArrivee() + 0.2, c.solA(c.xArrivee()) + 1, 0.5, false), quoi(c));
+        }
     }
 }

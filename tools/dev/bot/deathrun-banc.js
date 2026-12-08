@@ -20,6 +20,8 @@
 //      intacte à la reconnexion
 //   R8 kill -9 après save-all pendant la course : arène supprimée, survie rendue à la connexion
 //   R9 deux parties en même temps et un `leqg reload` pendant la course
+//   R10a-c contre-vérification sceptique : un arrivé ne revient pas dans le couloir (fosse), deux piégeurs (le premier
+//      attrapé n'arrête pas les pièges de l'autre, « Piégeurs : »), chacun son tour après un départ (pas de manche de trop)
 // Usage : node deathrun-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <releve.json> <R1 R2 … | tout>
 // Le relevé des cartes : mvn -o -q test -Dtest=ReleveCartesDeathRunTest -Ddeathrun.releve=<releve.json>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
@@ -984,6 +986,128 @@ S.R9 = async () => {
     }
     check(!said(B.Rx3, /Rx1 s'est fait|Rx2 s'est fait/, 0) && !said(B.Rx1, /Rx3 s'est fait|Rx4 s'est fait/, 0), 'R9 chaque partie n\'entend que la sienne');
     await finPropre('R9', ['Rx1', 'Rx2', 'Rx3', 'Rx4'], bots, avant, l0);
+  } finally { await remettre(); }
+};
+
+// ════════════════════════════════════════════════════════════
+//  R10 : contre-vérification sceptique
+// ════════════════════════════════════════════════════════════
+/** Un arrivé (dans la cabine, grille ouverte) attrape ce piégeur d'un coup d'épée. */
+async function attraper (C, tn) {
+  const q = pos(tn);
+  tp(C._w, C.username, [q.x + 1.2, q.y, 6.5], 90);
+  await sleep(800);
+  for (let i = 0; i < 20 && mode(tn) !== 3; i++) {
+    const e = C.players[tn] && C.players[tn].entity;
+    if (e) { await C.lookAt(e.position.offset(0, 1.5, 0), true); C.attack(e); }
+    await sleep(650);
+  }
+  return mode(tn) === 3;
+}
+const solDe = (carte, x) => RELEVE[carte].sol[Math.max(0, Math.min(RELEVE[carte].sol.length - 1, x - RELEVE[carte].xMin))];
+/** Un coureur passe tout de suite la ligne d'arrivée (on le pose juste devant). */
+async function arriverVite (w, carte, n) {
+  const R = RELEVE[carte];
+  tp(w, n, [R.xArrivee + 2.5, solDe(carte, R.xArrivee + 2) + 1, -2.5], -90);
+  await sleep(700);
+}
+
+// R10a : un arrivé qui revient dans le couloir (ou dans sa fosse) est remis dans la salle d'arrivée ; la cabine lui
+// reste ouverte pour la chasse. Avant : revenu dans le couloir, il pouvait tomber dans une fosse et y rester bloqué
+// (plus éliminable, soigné sans fin) jusqu'à la fin de la manche.
+S.R10a = async () => {
+  const l0 = logText().length;
+  const names = ['Rs1', 'Rs2', 'Rs3'];
+  const { remettre, bots, B, avant, w, pieg, coureurs } = await partie('R10a', names, 'temple', { 'chacun-son-tour-jusqua': 0 });
+  try {
+    const R = RELEVE.temple;
+    const A = B[coureurs[0]];
+    A._w = w;
+    check(await attendrePartez(A), 'R10a « Partez ! »');
+    await arriverVite(w, 'temple', A.username);
+    check(await saidSoon(A, new RegExp(`${A.username} arrive 1er`), 0, 4000), 'R10a un coureur arrive');
+    await sleep(800);
+    // retour dans le couloir, juste avant la ligne
+    tp(w, A.username, [R.xArrivee - 6.5, solDe('temple', R.xArrivee - 7) + 1, 0.5], -90);
+    check(await waitFor(() => pos(A.username).x >= R.xArrivee - 0.6, 2500, 100), 'R10a un arrivé revenu dans le couloir est remis dans la salle d\'arrivée', `${JSON.stringify(pos(A.username))}`);
+    // au fond de la fosse d'un piège
+    const p = piege('temple', 5);
+    const xf = Math.floor((p.x1 + p.x2) / 2);
+    tp(w, A.username, [xf + 0.5, solDe('temple', xf) - 5, 0.5], -90);
+    check(await waitFor(() => { const q = pos(A.username); return q.x >= R.xArrivee - 0.6 && q.y >= R.sol[R.sol.length - 1]; }, 2500, 100), 'R10a un arrivé dans une fosse en est sorti (salle d\'arrivée)', `${JSON.stringify(pos(A.username))}`);
+    check(mode(A.username) === 2, 'R10a il est toujours en jeu (aventure)');
+    // la cabine reste ouverte pour la chasse
+    const q = pos(pieg[0]);
+    tp(w, A.username, [q.x + 4.5, q.y, 6.5], 90);
+    await sleep(1200);
+    check(pos(A.username).x < R.xArrivee - 3 && pos(A.username).z > 4.8, 'R10a dans la cabine pendant la chasse : pas renvoyé', `${JSON.stringify(pos(A.username))}`);
+    check(await attraper(A, pieg[0]), 'R10a et il attrape le piégeur');
+    rcon('leqg minijeux arreter tout');
+    await finPropre('R10a', names, bots, avant, l0);
+  } finally { await remettre(); }
+};
+
+// R10b : deux piégeurs (deux-piegeurs-des: 4) : « Piégeurs : X et Y » ; attraper le premier n'arrête pas les pièges de
+// l'autre (avant : « Plus de piégeur : les pièges sont arrêtés » et plus rien) ; le second attrapé, tout s'arrête.
+S.R10b = async () => {
+  const l0 = logText().length;
+  const names = ['Rt1', 'Rt2', 'Rt3', 'Rt4'];
+  const { remettre, bots, B, avant, w, pieg, coureurs, r0 } = await partie('R10b', names, 'usine', { 'chacun-son-tour-jusqua': 0, 'deux-piegeurs-des': 4 });
+  try {
+    check(pieg.length === 2, 'R10b deux piégeurs', pieg.join(', '));
+    const A = B[coureurs[0]]; const D = B[coureurs[1]];
+    A._w = w;
+    check(titre(A, /Piégeurs : /) && !titre(A, /Piégeur : /), 'R10b titre du coureur : « Piégeurs : X et Y »', A.titres.slice(-4).join(' | '));
+    check(titre(B[pieg[0]], /Tu es piégeur/) && !titre(B[pieg[0]], /Tu es le piégeur/), 'R10b titre : « Tu es piégeur ! » (ils sont deux)');
+    check(said(B[pieg[0]], /Tu es l'un des deux piégeurs/, r0[pieg[0]]), 'R10b « Tu es l\'un des deux piégeurs. »');
+    check(await attendrePartez(A), 'R10b « Partez ! »');
+    await arriverVite(w, 'usine', A.username);
+    check(await saidSoon(A, new RegExp(`${A.username} arrive 1er`), 0, 4000), 'R10b un coureur arrive');
+    const t1 = D.inbox.length;
+    check(await attraper(A, pieg[0]), 'R10b le premier piégeur attrapé');
+    check(await saidSoon(D, new RegExp(`Un piégeur de moins ! Il reste ${pieg[1]} dans la cabine`), t1, 3000), 'R10b « Un piégeur de moins ! Il reste … dans la cabine. »', D.inbox.slice(t1).join(' | '));
+    check(!said(D, /les pièges sont arrêtés/, t1), 'R10b les pièges ne sont PAS arrêtés');
+    const p = piege('usine', 4);
+    check(await waitFor(() => voyant(w, p, 'lime'), 2000, 100), 'R10b les voyants restent verts');
+    check(await appuyer(B[pieg[1]], w, p), 'R10b le second piégeur déclenche encore un piège');
+    check(voyant(w, p, 'orange') || voyant(w, p, 'gray'), 'R10b le piège part (voyant orange)');
+    const t2 = D.inbox.length;
+    check(await attraper(A, pieg[1]), 'R10b le second piégeur attrapé');
+    check(await saidSoon(D, /Plus de piégeur : les pièges sont arrêtés/, t2, 3000), 'R10b le dernier attrapé : « les pièges sont arrêtés »', D.inbox.slice(t2).join(' | '));
+    check(await waitFor(() => voyant(w, piege('usine', 8), 'gray'), 2000, 100), 'R10b voyants gris');
+    const t3 = D.inbox.length;
+    tuer(D.username);
+    check(await saidSoon(D, new RegExp(`Death Run : ${A.username} gagne`), t3, 8000), 'R10b fin : l\'arrivé gagne', D.inbox.slice(t3).join(' | '));
+    await finPropre('R10b', names, bots, avant, l0);
+  } finally { await remettre(); }
+};
+
+// R10c : chacun son tour (3 joueurs, 3 manches) : un coureur part avant d'avoir été piégeur → plus que 2 manches
+// (avant : une 3e manche où quelqu'un était piégeur pour la deuxième fois).
+S.R10c = async () => {
+  const l0 = logText().length;
+  const names = ['Ru1', 'Ru2', 'Ru3'];
+  const { remettre, bots, B, avant, pieg, coureurs, r0 } = await partie('R10c', names, 'temple', { manches: 1, 'chacun-son-tour-jusqua': 4 });
+  try {
+    const P = B[pieg[0]];
+    check(said(P, /3 manches, chacun sera piégeur une fois/, r0[pieg[0]]), 'R10c annonce : 3 manches');
+    check(await attendrePartez(P), 'R10c manche 1 : départ');
+    const X = B[coureurs[0]];
+    const Y = coureurs[1];
+    check(await retour(X), 'R10c un coureur rentre en survie avant d\'avoir été piégeur');
+    comparerSurvie(X.username, avant[X.username], 'R10c');
+    const t = P.inbox.length;
+    tuer(Y);
+    check(await saidSoon(P, /personne n'arrive, .+ gagne la manche/, t, 6000), 'R10c manche 1 finie', P.inbox.slice(t).join(' | '));
+    check(await saidSoon(P, new RegExp(`Manche 2 sur 2 : le piégeur est ${Y}`), t, 12000), 'R10c « Manche 2 sur 2 » : le dernier qui n\'a pas été piégeur', P.inbox.slice(t).join(' | '));
+    check(await titreSoon(P, /Partez/, P.titres.length, 15000), 'R10c manche 2 : départ');
+    const t2 = P.inbox.length;
+    tuer(P.username);
+    check(await saidSoon(P, /Death Run : .*(gagne|Égalité)/, t2, 8000), 'R10c fin de la partie après la 2e manche', P.inbox.slice(t2).join(' | '));
+    await sleep(8000);
+    check(!said(P, /Manche 3/, t), 'R10c pas de 3e manche');
+    await finPropre('R10c', names.filter((n) => n !== X.username), bots.filter((b) => b !== X), avant, l0);
+    await quit(X);
   } finally { await remettre(); }
 };
 

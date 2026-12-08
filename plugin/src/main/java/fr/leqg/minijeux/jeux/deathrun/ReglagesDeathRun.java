@@ -51,6 +51,15 @@ public record ReglagesDeathRun(boolean visible, int joueursMin, int joueursMax, 
         return manches;
     }
 
+    /**
+     * Le nombre de manches après la manche {@code finie}, quand des joueurs sont partis : en « chacun son tour », il ne
+     * reste qu'une manche par joueur encore là qui n'a pas été piégeur (jamais moins que le réglage {@code manches},
+     * jamais plus que prévu).
+     */
+    public int manchesApresDeparts(int prevues, int finie, int restentAPieger) {
+        return Math.min(prevues, Math.max(Math.max(manches, finie), finie + Math.max(0, restentAPieger)));
+    }
+
     /** Combien de piégeurs pour {@code joueurs} joueurs (jamais plus que la moitié, et toujours un coureur). */
     public int piegeursPour(int joueurs) {
         if (joueurs <= 1) {

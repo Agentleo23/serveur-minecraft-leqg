@@ -233,6 +233,28 @@ class DeathRunTest {
         assertFalse(r.voteOuvert());
     }
 
+    /**
+     * Sceptique : en « chacun son tour », qui part avant d'avoir été piégeur ne laisse pas une manche de trop (un autre
+     * aurait été piégeur deux fois) ; jamais moins que le réglage, jamais plus que prévu.
+     */
+    @Test
+    void chacunSonTourApresUnDepart() {
+        ReglagesDeathRun d = ReglagesDeathRun.defaut(); // manches 1, chacun son tour jusqu'à 4
+        assertEquals(4, d.manchesApresDeparts(4, 1, 3), "personne n'est parti");
+        assertEquals(3, d.manchesApresDeparts(4, 2, 1), "le 4e est parti avant son tour");
+        assertEquals(2, d.manchesApresDeparts(4, 2, 0), "tout le monde encore là a été piégeur");
+        assertEquals(1, d.manchesApresDeparts(1, 1, 0));
+        ReglagesDeathRun r = new ReglagesDeathRun(true, 2, 12, 5, 4, 300, 0, 100, true, true, null, true, 400, 20);
+        assertEquals(5, r.manchesApresDeparts(5, 1, 0), "le réglage « manches » est gardé");
+        assertEquals(5, r.manchesApresDeparts(5, 2, 9), "jamais plus que prévu");
+    }
+
+    @Test
+    void lesPiegeursSAccordent() {
+        assertEquals("Piégeur", PartieDeathRun.libellePiegeurs(1));
+        assertEquals("Piégeurs", PartieDeathRun.libellePiegeurs(2));
+    }
+
     // ═══ Cartes ═══
 
     @Test

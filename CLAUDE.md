@@ -225,6 +225,14 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Death Run 2.15.0** (même branche
+  `leqg44/deathrun`, rien de publié ni poussé). Réparé : un **arrivé revenu dans le couloir** tombait dans une fosse et
+  y restait bloqué (plus éliminable) → il reste dans la salle d'arrivée (et la cabine pour la chasse) ; **deux
+  piégeurs** : attraper le premier arrêtait tous les pièges → seulement quand le dernier est attrapé ; « Piégeurs : A
+  et B » ; **chacun son tour** : un joueur parti avant son tour ne laisse plus une manche de trop ; « aucun coureur
+  piégé ». Bancs : JUnit 1150, Python 140 · check-config 71, `deathrun-banc.js tout` 736/736 (nouveaux R10a-c ; avec
+  le jar d'avant 101/121), B1-B12 137/137, LG1 55/55, maj 2.14.0 → 2.15.0 41/41 et automatique 14/14 (TESTING,
+  « Contre-vérification sceptique du Death Run »). **Verdict : prêt à publier.**
 - **08/12/2026** (nuit, plus tard) — **Retouches du directeur artistique du Death Run (2.15.0)** (même branche
   `leqg44/deathrun`, rien de publié ni poussé) : toutes faites sauf le balcon (il gênait les pièges d'en haut) ;
   cabine plus basse, vitre claire jusqu'au sol, pupitre dans le sol, écriteaux des pièges ; pièges visibles au repos

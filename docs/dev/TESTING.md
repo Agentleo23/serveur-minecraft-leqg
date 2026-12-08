@@ -3725,3 +3725,46 @@ garés), Glace moins bleue, Usine (grilles, tapis), spectateur au-dessus du coul
 chasse « 0:18 » puis la fin, lampes rouge → orange → jaune → vert (le rendu logiciel du client a ~1 s de retard sur
 la barre de boss ; l'état du serveur est juste), icône du menu. Pas vérifiable sur le banc : les sons (cliquetis,
 défi), le rendu des lampes sur une vraie carte graphique.
+
+### Contre-vérification sceptique du Death Run (2.15.0)
+
+Relecture de tout le code du jeu (`PartieDeathRun`, `Mecanique`, `EtatPieges`, `Circuit`, `Roles`, `Bareme`,
+`EcouteurDeathRun`, réglages) en cherchant ce qui casse : départs à chaque étape, deux parties, `/survie`, objets qui
+fuient, triche (sortir du parcours, vol, cabine), un seul joueur, douze joueurs, réglages abîmés, `leqg reload`.
+Réparé (chaque réparation a son test) :
+
+- **Un arrivé revenu dans le couloir restait bloqué au fond d'une fosse** : la salle d'arrivée s'ouvre sur le
+  couloir ; un arrivé qui revenait en arrière (ou se trouvait sur un piège qui s'ouvre) tombait dans la fosse, n'y
+  était plus éliminé (« jamais une fois arrivé ») et y restait, soigné sans fin, jusqu'à la fin de la manche. Un
+  arrivé reste maintenant dans la salle d'arrivée (et la cabine pour la chasse, grille ouverte) : sinon il y est remis
+  (`Circuit.permisArrive`, dernier endroit sûr oublié à l'arrivée). Tests : `CartesDeathRunTest.unArriveNeRevientPasDansLeCouloir`, banc R10a.
+- **Deux piégeurs : attraper le premier arrêtait tous les pièges** (« Plus de piégeur : les pièges sont arrêtés »)
+  alors que le second était encore dans la cabine, et il ne pouvait plus être attrapé. Maintenant : « Un piégeur de
+  moins ! Il reste X dans la cabine. », ses pièges marchent encore et il peut être attrapé ; tout s'arrête quand le
+  dernier est attrapé. Un piégeur attrapé n'est jamais remplacé par les pièges automatiques. Banc R10b.
+- **Accords à deux piégeurs** : « Piégeur : A et B » (titre des coureurs, barre de boss, tableau) → « Piégeurs : A et
+  B » ; « Tu es le piégeur ! » → « Tu es piégeur ! » et « Tu es l'un des deux piégeurs. ». Tests :
+  `DeathRunTest.lesPiegeursSAccordent`, banc R10b.
+- **Chacun son tour après un départ** : un joueur parti avant son tour de piégeur laissait une manche de trop, où
+  quelqu'un était piégeur pour la deuxième fois (plus de points de piégeur que les autres). Le nombre de manches suit
+  les joueurs encore là qui n'ont pas été piégeurs (`ReglagesDeathRun.manchesApresDeparts`, jamais moins que
+  `manches`). Tests : `DeathRunTest.chacunSonTourApresUnDepart`, banc R10c (« Manche 2 sur 2 », pas de 3e manche).
+- Texte : bilan du piégeur « personne de piégé » → « aucun coureur piégé ».
+
+Vérifié sans rien trouver : objets du jeu (télécommande, épée de la chasse) jamais en survie ; coups entre joueurs
+tous refusés sauf ceux des arrivés sur le piégeur ; piégeur tenu dans sa cabine, coureurs hors de la cabine ;
+flèches, blocs qui tombent, pendules et écriteaux retirés ; réglages bornés (`MondesEtReglagesTest`) ; deux parties
+en même temps et `leqg reload` (R9) ; `kill -9` (R8).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1150 tests, 0 échec (3 nouveaux) |
+| Python `scripts/tests` · `check-config.py` | 140 lancés (3 sautés), 1 échec attendu (`maj-publication.properties` encore en 2.14.0, exprès) · 71 OK |
+| `deathrun-banc.js R10a R10b R10c` avec le jar d'avant | 101/121 : les 4 défauts détectés (arrivé bloqué dans la fosse en y=75, pièges arrêtés au premier piégeur attrapé, « Piégeur : » à deux, « Manche 2 sur 3 » puis une 3e manche) |
+| `deathrun-banc.js tout` (jar SHA-256 `707fa51077b2…`) | **736/736** : R1 78, R2 57, R3 69, R4 169, R5 32, R6 74 (12 bots, 1,7 ms par tick), R7 79, R8 14, R9 43, R10a 36, R10b 53, R10c 32 |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf) | 55/55 (1er passage 54/55 sur LG1-50b, la radio lue avant la distribution, déjà connu ; rejoué 55/55) |
+| Mise à jour 2.14.0 → 2.15.0 sur place selon le guide (`maj-a-chaud.js`, jar 2.14.0 publié) | 41/41, « Tout est en ordre ✔ » |
+| Mise à jour **automatique** 2.14.0 → 2.15.0 (faux GitHub local) | 14/14, « Mise à jour automatique réussie : LEQG 2.14.0 → 2.15.0 » |
+
+Pas vérifiable sur le banc : les sons ; une vraie partie entre amis (justesse ressentie des pièges).

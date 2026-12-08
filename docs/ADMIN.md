@@ -1336,11 +1336,12 @@ sort, en évitant celui de la partie d'avant.
   test le vérifie pour chaque piège de chaque carte). Un piège déclenché prévient d'abord (cliquetis, fumée) :
   `avertissement-ms: 400` (de 0 à 1000 ; **0 = les pièges partent sans prévenir**, plus dur).
 - **La chasse** (`chasse: true`) : les coureurs arrivés reçoivent une épée et peuvent monter dans la cabine ; un coup
-  attrape le piégeur (ses pièges s'arrêtent alors). Quand plus personne ne court, les arrivés ont encore
+  attrape le piégeur (ses pièges s'arrêtent alors ; à deux piégeurs, quand les deux sont attrapés). Un arrivé ne
+  peut plus revenir dans le couloir (il est remis dans la salle d'arrivée). Quand plus personne ne court, les arrivés ont encore
   `chasse-fin-secondes: 20` pour l'attraper (0 : la manche s'arrête tout de suite). Si le piégeur part, les pièges
   partent tout seuls quand on passe dessus (`pieges-tout-seuls: true` ; `false` : la voie est libre).
 - **Les manches** : `manches: 1` ; jusqu'à `chacun-son-tour-jusqua: 4` joueurs, chacun est piégeur une fois (autant
-  de manches que de joueurs, 0 : jamais). En plusieurs manches, des points : 5, 3, 2 puis 1 aux arrivés, 1 au
+  de manches que de joueurs, 0 : jamais ; un joueur parti avant son tour de piégeur retire sa manche). En plusieurs manches, des points : 5, 3, 2 puis 1 aux arrivés, 1 au
   piégeur par coureur piégé et 3 de plus si personne n'arrive.
 - **Pas de triche** : vol, perles, élytres refusés ; un plafond invisible bien au-dessus du couloir (jamais à portée
   de saut) ; on ne peut pas casser ni poser de blocs.

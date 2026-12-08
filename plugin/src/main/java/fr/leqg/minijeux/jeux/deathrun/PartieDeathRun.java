@@ -269,9 +269,10 @@ final class PartieDeathRun extends Jeu {
                 p.teleport(new Location(partie.world(), pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch()));
                 p.getInventory().setItem(CASE_TELECOMMANDE, telecommande());
                 p.getInventory().setHeldItemSlot(CASE_TELECOMMANDE);
-                partie.cadre().msg().title(p, "<red>Tu es le piégeur !",
+                partie.cadre().msg().title(p, piegeurs.size() > 1 ? "<red>Tu es piégeur !" : "<red>Tu es le piégeur !",
                         "<gray>Clique les boutons face aux pièges", 5, 60, 10);
-                partie.cadre().msg().send(p, "<red>Tu es le piégeur.</red> <gray>Longe ta cabine et clique le"
+                partie.cadre().msg().send(p, (piegeurs.size() > 1 ? "<red>Tu es l'un des deux piégeurs.</red>"
+                        : "<red>Tu es le piégeur.</red>") + " <gray>Longe ta cabine et clique le"
                         + " <white>bouton</white> en face d'un piège (ou clic droit avec la <white>télécommande</white>)"
                         + " quand un coureur passe. Voyant <green>vert</green> : prêt ; <gold>orange</gold> : en marche ;"
                         + " <red>rouge</red> : il se recharge ; <dark_gray>gris</dark_gray> : déjà utilisé.");
@@ -279,7 +280,7 @@ final class PartieDeathRun extends Jeu {
             } else {
                 coureurs.add(id);
                 partie.cadre().msg().title(p, solo() ? "<green>Visite du parcours" : "<green>Tu es coureur !",
-                        solo() ? "<gray>" + circuit.carte().nom() : "<gray>Piégeur : <white>" + nomsPiegeurs(), 5, 60,
+                        solo() ? "<gray>" + circuit.carte().nom() : "<gray>" + libellePiegeurs(piegeurs.size()) + " : <white>" + nomsPiegeurs(), 5, 60,
                         10);
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 1.2f);
             }
@@ -421,8 +422,8 @@ final class PartieDeathRun extends Jeu {
         }
         for (UUID id : piegeurs) {
             Participant part = partie.participant(id);
-            if (part != null && part.enVie()) {
-                return false;
+            if (part != null && (part.enVie() || part.statut() == Participant.Statut.ELIMINE)) {
+                return false; // un piégeur encore là, ou attrapé (ses pièges ne repartent pas tout seuls)
             }
         }
         return true;
@@ -442,9 +443,15 @@ final class PartieDeathRun extends Jeu {
             arriver(p, now);
             arrive = true;
         }
-        boolean permis = circuit.permisCoureur(l.getX(), l.getY(), l.getZ(), arrive && grilleOuverte);
+        // un arrivé reste dans la salle d'arrivée (et la cabine, pour la chasse) : revenu dans le couloir, il tomberait
+        // dans une fosse d'où rien ne le sort (il ne peut plus être éliminé)
+        boolean permis = circuit.permisCoureur(l.getX(), l.getY(), l.getZ(), arrive && grilleOuverte)
+                && (!arrive || circuit.permisArrive(l.getX(), l.getY(), l.getZ(), grilleOuverte));
         if (!permis) {
             Location back = sur.get(id);
+            if (back != null && arrive && !circuit.permisArrive(back.getX(), back.getY(), back.getZ(), false)) {
+                back = null;
+            }
             if (back == null) {
                 PlanArene.Point pt = arrive ? circuit.arrivee() : circuit.apparitions().getFirst();
                 back = new Location(partie.world(), pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch());
@@ -498,6 +505,7 @@ final class PartieDeathRun extends Jeu {
     private void arriver(Player p, long now) {
         UUID id = p.getUniqueId();
         arrives.add(id);
+        sur.remove(id); // le dernier endroit sûr était dans le couloir : désormais, la salle d'arrivée
         int rang = arrives.size();
         long ms = now - debutCourse;
         chronos.put(id, ms);
@@ -551,6 +559,18 @@ final class PartieDeathRun extends Jeu {
             partie.cadre().msg().send(p, "<gray>La grille de la cabine est ouverte : monte l'escalier au fond de la"
                     + " salle et <red>attrape le piégeur</red>. Un coup d'épée suffit !");
         }
+    }
+
+    /** Les autres piégeurs encore en jeu (en vie, pas partis) que celui-ci. */
+    private List<UUID> autresPiegeursEnJeu(UUID sauf) {
+        List<UUID> out = new ArrayList<>();
+        for (UUID u : piegeurs) {
+            Participant part = partie.participant(u);
+            if (!u.equals(sauf) && part != null && part.enVie()) {
+                out.add(u);
+            }
+        }
+        return out;
     }
 
     private boolean piegeurEnVie() {
@@ -627,13 +647,18 @@ final class PartieDeathRun extends Jeu {
         UUID id = p.getUniqueId();
         long now = System.currentTimeMillis();
         if (piegeurs.contains(id)) {
-            // attrapé dans sa cabine par un arrivé : plus de pièges pour cette manche
-            attrape = true;
-            for (int i : etat.arreter()) {
-                meca().remettre(i);
-            }
-            for (Piege pg : circuit.pieges()) {
-                meca().voyants(pg, EtatPieges.Etat.EPUISE);
+            // attrapé dans sa cabine par un arrivé ; quand c'était le dernier piégeur, plus de pièges pour cette manche
+            // (à deux piégeurs, l'autre continue : la chasse aussi)
+            List<UUID> autres = autresPiegeursEnJeu(id);
+            boolean dernier = autres.isEmpty();
+            if (dernier) {
+                attrape = true;
+                for (int i : etat.arreter()) {
+                    meca().remettre(i);
+                }
+                for (Piege pg : circuit.pieges()) {
+                    meca().voyants(pg, EtatPieges.Etat.EPUISE);
+                }
             }
             if (killer != null) {
                 Participant k = partie.participant(killer.getUniqueId());
@@ -643,8 +668,12 @@ final class PartieDeathRun extends Jeu {
             }
             Location la = p.getLocation();
             partie.eliminer(p, "s'est fait attraper dans sa cabine", killer);
-            annoncer("<gray>Plus de piégeur : <green>les pièges sont arrêtés</green> pour cette manche !");
-            attrapeA = now;
+            if (dernier) {
+                annoncer("<gray>Plus de piégeur : <green>les pièges sont arrêtés</green> pour cette manche !");
+                attrapeA = now;
+            } else {
+                annoncer("<gray>Un piégeur de moins ! Il reste <red>" + nomsDe(autres) + "</red> dans la cabine.");
+            }
             String par = killer != null ? "<gray>par <white>" + Msg.mini().escapeTags(killer.getName()) : "";
             for (Player x : partie.joueursDansLArene()) {
                 partie.cadre().msg().title(x, "<green>Piégeur attrapé !", par, 5, 50, 10);
@@ -655,6 +684,11 @@ final class PartieDeathRun extends Jeu {
         }
         if (phase != Phase.COURSE || arrives.contains(id)) {
             soigner(p);
+            Location ici = p.getLocation();
+            if (arrives.contains(id) && !circuit.permisArrive(ici.getX(), ici.getY(), ici.getZ(), grilleOuverte)) {
+                PlanArene.Point pt = circuit.arrivee();
+                p.teleport(new Location(partie.world(), pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch()));
+            }
             return true; // jamais avant le départ, ni une fois arrivé
         }
         long[] t = touches.get(id);
@@ -886,6 +920,15 @@ final class PartieDeathRun extends Jeu {
         for (UUID id : m.gagnants()) {
             (m.piegeurGagne() ? statVictPiegeur : statVictCoureur).merge(id, 1, Integer::sum);
         }
+        // chacun son tour : qui part avant son tour de piégeur ne laisse pas une manche de trop (quelqu'un serait
+        // piégeur deux fois)
+        int restent = 0;
+        for (Participant part : partie.participants()) {
+            if (part.statut() != Participant.Statut.PARTI && !dejaPieges.contains(part.id())) {
+                restent++;
+            }
+        }
+        manchesTotal = reglages.manchesApresDeparts(manchesTotal, manche, restent);
         String phrase;
         if (manchesTotal <= 1) {
             // une seule manche : le cadre annonce déjà le gagnant, on ne dit que comment ça s'est passé
@@ -1140,7 +1183,7 @@ final class PartieDeathRun extends Jeu {
             case ROLES -> {
                 long s = Math.max(1, (phaseJusqua - now + 999) / 1000); // jamais « 0 seconde »
                 nom = "<yellow>Départ dans " + TextUtil.count(s, "seconde", "secondes") + "</yellow>"
-                        + (solo() ? "" : " <gray>· Piégeur : <red>" + nomsPiegeurs());
+                        + (solo() ? "" : " <gray>· " + libellePiegeurs(piegeurs.size()) + " : <red>" + nomsPiegeurs());
                 couleur = BossBar.Color.YELLOW;
                 progres = (float) Math.max(0, Math.min(1, (phaseJusqua - now) / (double) ROLES_MS));
             }
@@ -1289,7 +1332,7 @@ final class PartieDeathRun extends Jeu {
                 role = LIBELLE + "Tu es <green>coureur";
             }
             out.add(role);
-            out.add(LIBELLE + "Piégeur : <red>" + nomsPiegeurs());
+            out.add(LIBELLE + libellePiegeurs(piegeurs.size()) + " : <red>" + nomsPiegeurs());
         }
         if (phase == Phase.COURSE && moi != null && moi.enVie() && coureurs.contains(vid) && !arrives.contains(vid)) {
             out.add(LIBELLE + "Avancée : <white>" + avancee(viewer.getLocation().getX()) + " %");
@@ -1357,7 +1400,7 @@ final class PartieDeathRun extends Jeu {
                 parts.add("aucun piège déclenché");
             } else {
                 parts.add("<white>" + TextUtil.count(pg, "piège déclenché", "pièges déclenchés") + "</white>, "
-                        + (m == 0 ? "personne de piégé"
+                        + (m == 0 ? "aucun coureur piégé"
                         : "<white>" + TextUtil.count(m, "coureur piégé", "coureurs piégés") + "</white>"));
             }
         }
@@ -1517,6 +1560,11 @@ final class PartieDeathRun extends Jeu {
             }
         }
         return Msg.mini().escapeTags(Classement.liste(l));
+    }
+
+    /** « Piégeur », ou « Piégeurs » quand ils sont deux. */
+    static String libellePiegeurs(int n) {
+        return n > 1 ? "Piégeurs" : "Piégeur";
     }
 
     private String nomsPiegeurs() {
