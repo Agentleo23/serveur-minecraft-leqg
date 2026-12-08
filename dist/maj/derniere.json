@@ -1,9 +1,9 @@
 {
-  "version": "2.14.0",
-  "sha256": "6a8df14ae8f5e0f2277dc0d1b39928601e8acd6e442d88e162d8ba2e3602da66",
-  "taille": 3053111,
-  "url": "LEQG-2.14.0-6a8df14ae8f5.jar",
-  "publie": "2026-12-08T15:32:51+01:00",
-  "notes": "Nouveau mini-jeu : la Défense du QG (1 à 8 joueurs ensemble contre des vagues de monstres, trois cartes).",
+  "version": "2.15.0",
+  "sha256": "707fa51077b22eec41901cba4c2e5102e302be3db875c735488c69e765e2faf7",
+  "taille": 3183048,
+  "url": "LEQG-2.15.0-707fa51077b2.jar",
+  "publie": "2026-12-09T00:03:04+01:00",
+  "notes": "Nouveau mini-jeu : le Death Run (un piégeur déclenche les pièges, les autres traversent le parcours ; trois parcours).",
   "auto": true
 }
