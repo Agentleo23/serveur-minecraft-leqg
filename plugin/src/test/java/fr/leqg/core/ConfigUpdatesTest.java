@@ -509,6 +509,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2140_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.15.0 : le Death Run (jeux.deathrun)
+        assertUpdatedFrom("2.14.0", List.of("minijeux.yml"));
+        String old = new String(published("2.14.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("deathrun:"));
+        assertTrue(old.contains("\n  defense:\n"), "la 2.14.0 avait déjà la Défense du QG");
+        assertTrue(now.contains("\n  deathrun:\n") && now.contains("duree-manche-secondes: 300")
+                && now.contains("recharge-pourcent: 100") && now.contains("pieges-tout-seuls: true"));
+    }
+
+    @Test
     void miseAJourDepuisLa2132_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.14.0 : la Défense du QG (jeux.defense)
         assertUpdatedFrom("2.13.2", List.of("minijeux.yml"));

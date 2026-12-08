@@ -912,6 +912,39 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  # Le Death Run : un piégeur dans sa cabine, des coureurs sur un long
+  # parcours plein de pièges. Le premier arrivé gagne ; le piégeur gagne si
+  # personne n'arrive au bout.
+  deathrun:
+    # false : le Death Run n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut visiter le parcours seul,
+    # les pièges partent tout seuls) et joueurs au plus (de 1 à 12).
+    joueurs-min: 2
+    joueurs-max: 12
+    # Manches par partie (de 1 à 12), un nouveau piégeur à chaque manche.
+    manches: 1
+    # Jusqu'à ce nombre de joueurs, chacun est piégeur une fois (autant de
+    # manches que de joueurs). 0 : jamais.
+    chacun-son-tour-jusqua: 4
+    # Durée d'une manche (de 60 à 900 secondes) : ensuite, le piégeur gagne.
+    duree-manche-secondes: 300
+    # À partir de ce nombre de joueurs, deux piégeurs (0 : toujours un seul).
+    deux-piegeurs-des: 10
+    # La recharge des pièges, en pour cent de la normale (de 50 à 300 ; plus
+    # grand = les pièges reviennent moins vite).
+    recharge-pourcent: 100
+    # true : les coureurs arrivés peuvent monter dans la cabine attraper le
+    # piégeur.
+    chasse: true
+    # true : seul (ou si le piégeur est parti), les pièges partent tout seuls.
+    pieges-tout-seuls: true
+    # La carte : auto (au hasard, ou d'après le vote), temple, usine ou glace.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

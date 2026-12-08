@@ -10,6 +10,8 @@ import fr.leqg.minijeux.jeux.dessine.Mots;
 import fr.leqg.minijeux.jeux.dessine.ReglagesDessine;
 import fr.leqg.minijeux.jeux.drapeau.CarteDrapeau;
 import fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau;
+import fr.leqg.minijeux.jeux.deathrun.CarteDeathRun;
+import fr.leqg.minijeux.jeux.deathrun.ReglagesDeathRun;
 import fr.leqg.minijeux.jeux.defense.CarteDefense;
 import fr.leqg.minijeux.jeux.defense.ReglagesDefense;
 import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
@@ -57,6 +59,7 @@ import java.util.function.Consumer;
  * @param dessine            les réglages du Dessine et devine
  * @param drapeau            les réglages de la Capture du drapeau
  * @param defense            les réglages de la Défense du QG
+ * @param deathrun           les réglages du Death Run
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -66,7 +69,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
                                ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
                                ReglagesSkyWars skywars, ReglagesDessine dessine,
-                               ReglagesDrapeau drapeau, ReglagesDefense defense) {
+                               ReglagesDrapeau drapeau, ReglagesDefense defense,
+                               ReglagesDeathRun deathrun) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -76,7 +80,40 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
                 ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
-                ReglagesDessine.defaut(), ReglagesDrapeau.defaut(), ReglagesDefense.defaut());
+                ReglagesDessine.defaut(), ReglagesDrapeau.defaut(), ReglagesDefense.defaut(),
+                ReglagesDeathRun.defaut());
+    }
+
+    /** Les réglages du Death Run ({@code jeux.deathrun}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesDeathRun deathrun(Reader r, Consumer<String> warn) {
+        ReglagesDeathRun d = ReglagesDeathRun.defaut();
+        int min = r.integer("jeux.deathrun.joueurs-min", d.joueursMin(), 1, ReglagesDeathRun.JOUEURS_MAX);
+        int max = r.integer("jeux.deathrun.joueurs-max", d.joueursMax(), 1, ReglagesDeathRun.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.deathrun.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : on garde " + max + ".");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.deathrun.carte", "auto");
+        CarteDeathRun carte = null;
+        if (!nomCarte.isBlank() && !nomCarte.trim().equalsIgnoreCase("auto")) {
+            carte = CarteDeathRun.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.deathrun.carte doit valoir auto, temple, usine ou glace (« "
+                        + nomCarte + " ») : on choisit au hasard.");
+            }
+        }
+        return new ReglagesDeathRun(r.bool("jeux.deathrun.visible", d.visible()), min, max,
+                r.integer("jeux.deathrun.manches", d.manches(), 1, ReglagesDeathRun.MANCHES_MAX),
+                r.integer("jeux.deathrun.chacun-son-tour-jusqua", d.chacunSonTourJusqua(), 0,
+                        ReglagesDeathRun.JOUEURS_MAX),
+                r.integer("jeux.deathrun.duree-manche-secondes", d.dureeMancheSec(), 60, 900),
+                r.integer("jeux.deathrun.deux-piegeurs-des", d.deuxPiegeursDes(), 0, ReglagesDeathRun.JOUEURS_MAX),
+                r.integer("jeux.deathrun.recharge-pourcent", d.rechargePourcent(), 50, 300),
+                r.bool("jeux.deathrun.chasse", d.chasse()),
+                r.bool("jeux.deathrun.pieges-tout-seuls", d.piegesSeul()),
+                carte,
+                r.bool("jeux.deathrun.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages de la Défense du QG ({@code jeux.defense}), avec des valeurs sûres et un avertissement si besoin. */
@@ -509,7 +546,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 skywars(r, warn),
                 dessine(r, c, warn),
                 drapeau(r, warn),
-                defense(r, warn));
+                defense(r, warn),
+                deathrun(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

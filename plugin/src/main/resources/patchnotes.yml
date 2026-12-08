@@ -13,6 +13,20 @@
 #
 # Textes pour des joueurs : français simple, tutoiement, pas de jargon (pas de « fix », « config », « bug »…).
 versions:
+  - version: "2.15.0"
+    date: "2026-12-08"
+    titre: "Death Run"
+    nouveautes:
+      - "Nouveau mini-jeu : le Death Run ! De 2 à 12 joueurs : un piégeur dans sa cabine, tous les autres courent sur un long parcours plein de pièges."
+      - "Coureur : le premier arrivé au bout gagne. Attention aux trappes, flèches, pendules, presses, murs qui se referment, dalles qui cèdent…"
+      - "Piégeur : appuie sur les boutons de ta cabine (ou utilise ta télécommande) au bon moment. Le voyant vert dit que le piège est prêt ; après, il doit se recharger."
+      - "Le piégeur gagne si personne n'arrive au bout à temps. Les premiers arrivés peuvent monter dans la cabine pour l'attraper !"
+      - "Peu de monde ? Chacun est piégeur à son tour, une manche chacun, et on compte les points."
+      - "Trois parcours au vote : le Temple du QG dans la jungle, l'Usine du QG et le Château de glace."
+    corrections: []
+    autres:
+      - "Seul, tu peux visiter un parcours : les pièges partent tout seuls."
+      - "Pour jouer : /minijeux, ou /qg rejoindre deathrun."
   - version: "2.14.0"
     date: "2026-12-08"
     titre: "Défense du QG"
