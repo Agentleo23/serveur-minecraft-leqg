@@ -685,7 +685,15 @@ public final class Partie implements Presence.Inscrite {
         departs.remove(part.id());
         if (wasAlive && cycle.etat() == Cycle.Etat.EN_COURS) {
             compter(part.id(), "abandons", 1);
-            String text = texteAbandon(part.nom(), entracte, compteVivants(vivants()));
+            String text = null;
+            try {
+                text = jeu.texteAbandon(part.id(), part.nom(), entracte);
+            } catch (Throwable t) {
+                cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : texte d'abandon", t);
+            }
+            if (text == null) {
+                text = texteAbandon(part.nom(), entracte, compteVivants(vivants()));
+            }
             for (Player x : joueursDansLArene()) {
                 if (!x.getUniqueId().equals(part.id())) {
                     cadre.msg().send(x, text);

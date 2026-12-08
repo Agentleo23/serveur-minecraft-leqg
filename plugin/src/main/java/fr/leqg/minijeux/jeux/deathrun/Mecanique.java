@@ -17,6 +17,9 @@ import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.FallingBlock;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.Color;
+import fr.leqg.core.Msg;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
@@ -49,8 +52,27 @@ final class Mecanique {
         void ecrase(Player p, int index);
     }
 
-    /** Un pendule en marche : la tige et la lame (deux affichages), son pivot et son décalage. */
-    private record Pendule(BlockDisplay tige, BlockDisplay lame, double px, double py, double pz, long decalage) {
+    /**
+     * Un pendule : la tige et la lame (deux affichages), son pivot, son rang dans le piège et le moment où il se met à
+     * balancer (-1 : au repos, garé haut au-dessus du mur de gauche, bien visible).
+     */
+    private static final class Pendule {
+        final BlockDisplay tige;
+        final BlockDisplay lame;
+        final double px;
+        final double py;
+        final double pz;
+        final int rang;
+        long debut = -1;
+
+        Pendule(BlockDisplay tige, BlockDisplay lame, double px, double py, double pz, int rang) {
+            this.tige = tige;
+            this.lame = lame;
+            this.px = px;
+            this.py = py;
+            this.pz = pz;
+            this.rang = rang;
+        }
     }
 
     /** Longueur des pendules (du pivot au milieu de la lame), amplitude et période. */
@@ -67,6 +89,13 @@ final class Mecanique {
     private final Map<Integer, Integer> etapes = new HashMap<>();
     private final Map<Integer, Long> prochaine = new HashMap<>();
     private final Map<UUID, Long> dernierCoup = new HashMap<>();
+    /** Les pièges qui préviennent encore (le moment où ils agissent) et le début de leur action. */
+    private final Map<Integer, Long> armes = new HashMap<>();
+    private final Map<Integer, Long> debuts = new HashMap<>();
+    /** Les étiquettes du pupitre (numéro et nom, à la couleur du voyant) et les numéros dans le couloir. */
+    private final Map<Integer, TextDisplay> etiquettes = new HashMap<>();
+    private final Map<Integer, TextDisplay> numeros = new HashMap<>();
+    private final List<TextDisplay> textes = new ArrayList<>();
     private final SplittableRandom rng;
 
     Mecanique(World w, Circuit c, long graine, Cible cible) {
@@ -116,13 +145,112 @@ final class Mecanique {
         for (Bloc v : p.voyants()) {
             poser(v.x(), v.y(), v.z(), EtatPieges.voyant(e));
         }
+        TextDisplay t = etiquettes.get(p.numero() - 1);
+        if (t != null && t.isValid()) {
+            t.text(Msg.mm(etiquette(p, e)));
+        }
+        TextDisplay n = numeros.get(p.numero() - 1);
+        if (n != null && n.isValid()) {
+            n.text(Msg.mm(couleur(e) + "<bold>" + p.numero()));
+        }
+    }
+
+    static String couleur(EtatPieges.Etat e) {
+        return switch (e) {
+            case PRET -> "<green>";
+            case ACTIF -> "<gold>";
+            case RECHARGE -> "<red>";
+            case EPUISE -> "<dark_gray>";
+        };
+    }
+
+    /** Le texte du pupitre : « 3 · Les flèches », à la couleur du voyant. */
+    static String etiquette(Piege p, EtatPieges.Etat e) {
+        return couleur(e) + "<bold>" + p.numero() + "</bold> · " + Msg.mini().escapeTags(p.nom());
+    }
+
+    private TextDisplay texte(Location at, String txt, float taille, float portee) {
+        TextDisplay t = w.spawn(at, TextDisplay.class, d -> {
+            d.setBillboard(Display.Billboard.CENTER);
+            d.setPersistent(false);
+            d.setShadowed(true);
+            d.setBackgroundColor(Color.fromARGB(150, 10, 10, 14));
+            d.setAlignment(TextDisplay.TextAlignment.CENTER);
+            d.setBrightness(new Display.Brightness(15, 15));
+            d.setViewRange(portee);
+            d.setTransformation(new Transformation(new Vector3f(), new Quaternionf(),
+                    new Vector3f(taille, taille, taille), new Quaternionf()));
+        });
+        t.text(Msg.mm(txt));
+        textes.add(t);
+        return t;
+    }
+
+    /**
+     * Les écriteaux (une fois par partie) : au pupitre de chaque piège, son numéro et son nom (à la couleur du voyant)
+     * ; dans le couloir, son numéro au-dessus du voyant du mur ; « Départ » au-dessus de la herse.
+     */
+    void poserEtiquettes() {
+        if (!textes.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < c.pieges().size(); i++) {
+            Piege p = c.pieges().get(i);
+            Bloc b = p.bouton();
+            etiquettes.put(i, texte(new Location(w, b.x() + 0.5, b.y() + 0.45, b.z() + 0.35),
+                    etiquette(p, EtatPieges.Etat.PRET), 0.42f, 0.12f));
+            Bloc v = p.voyants().get(1);
+            numeros.put(i, texte(new Location(w, v.x() + 0.5, v.y() + 1.35, v.z() + 1.15),
+                    "<green><bold>" + p.numero(), 0.9f, 0.4f));
+        }
+        texte(new Location(w, -0.35, Parcours.BASE + 7.35, 0.5),
+                "<gold><bold>DÉPART</bold></gold>\n<gray>" + Msg.mini().escapeTags(c.carte().nom()), 1.1f, 0.4f);
+        texte(new Location(w, c.xArrivee() + 0.5, c.solA(c.xArrivee()) + 5.6, 0.5), "<gold><bold>ARRIVÉE", 1.0f,
+                0.5f);
+    }
+
+    /** Les écriteaux disparaissent (fin de partie). */
+    void retirerEtiquettes() {
+        textes.forEach(TextDisplay::remove);
+        textes.clear();
+        etiquettes.clear();
+        numeros.clear();
     }
 
     // ════════════════════════════════════════════════════════════
     //  Déclencher, remettre
     // ════════════════════════════════════════════════════════════
 
-    void declencher(int i, long now) {
+    /**
+     * Déclenche un piège : il prévient d'abord ({@code avertissement} ms : cliquetis, fumée, voyant orange), puis agit
+     * (dans {@link #tick}) ; sans avertissement, il agit tout de suite.
+     */
+    void declencher(int i, long now, long avertissement) {
+        if (avertissement <= 0) {
+            agir(i, now);
+            return;
+        }
+        armes.put(i, now + avertissement);
+        avertir(i);
+    }
+
+    /** Le signe qui annonce le piège : un cliquetis, un grondement et de la fumée sur toute la zone. */
+    private void avertir(int i) {
+        Piege p = c.pieges().get(i);
+        Location mid = new Location(w, p.milieu(), p.sol() + 1.2, 0.5);
+        w.playSound(mid, Sound.BLOCK_TRIPWIRE_CLICK_ON, 1.4f, 0.6f);
+        w.playSound(mid, Sound.BLOCK_PISTON_EXTEND, 0.7f, 0.5f);
+        switch (p.type().mecanisme()) {
+            case CHUTE -> w.spawnParticle(Particle.FALLING_DUST, mid.clone().add(0, 6, 0), 50, p.longueur() / 2.0, 0.1,
+                    2.5, donnees("gravel"));
+            case PENDULE -> w.playSound(mid.clone().add(0, 6, 0), Sound.BLOCK_CHAIN_PLACE, 1.4f, 0.5f);
+            default -> w.spawnParticle(Particle.LARGE_SMOKE, mid, 30, p.longueur() / 2.0, 0.15, 2.3, 0.01);
+        }
+    }
+
+    /** Le piège agit. */
+    private void agir(int i, long now) {
+        debuts.put(i, now);
         Piege p = c.pieges().get(i);
         Location mid = new Location(w, p.milieu(), p.sol() + 2, 0.5);
         switch (p.type().mecanisme()) {
@@ -153,6 +281,10 @@ final class Mecanique {
             case REMPLISSAGE -> {
                 for (Bloc b : p.blocs()) {
                     poser(b.x(), b.y(), b.z(), b.etat());
+                }
+                for (Bloc s : p.sources()) {
+                    // les braseros s'allument
+                    poser(s.x(), s.y(), s.z(), s.etat().replace("lit=false", "lit=true"));
                 }
                 w.playSound(mid, switch (p.type()) {
                     case FEU -> Sound.ITEM_FIRECHARGE_USE;
@@ -199,15 +331,13 @@ final class Mecanique {
         if (l != null) {
             l.forEach(Entity::remove);
         }
-        List<Pendule> pl = pendules.remove(i);
-        if (pl != null) {
-            for (Pendule pe : pl) {
-                pe.tige().remove();
-                pe.lame().remove();
-            }
+        if (p.type() == TypePiege.PENDULE) {
+            garer(i, p);
         }
         etapes.remove(i);
         prochaine.remove(i);
+        armes.remove(i);
+        debuts.remove(i);
         if (p.type().mecanisme() == TypePiege.Mecanisme.POUSSEE && p.type() == TypePiege.PISTONS) {
             w.playSound(new Location(w, p.milieu(), p.sol() + 2, -2), Sound.BLOCK_PISTON_CONTRACT, 0.8f, 0.9f);
         }
@@ -241,7 +371,15 @@ final class Mecanique {
                 continue;
             }
             Piege p = c.pieges().get(i);
-            long depuis = now - etat.depuis(i);
+            Long arme = armes.get(i);
+            if (arme != null) {
+                if (now < arme) {
+                    continue; // il prévient encore
+                }
+                armes.remove(i);
+                agir(i, now);
+            }
+            long depuis = now - debuts.getOrDefault(i, etat.depuis(i));
             List<Player> dedans = new ArrayList<>();
             for (Player pl : coureurs) {
                 Location l = pl.getLocation();
@@ -380,8 +518,9 @@ final class Mecanique {
         }
         prochaine.put(i, now + 160);
         String quoi = switch (p.type()) {
-            case ENCLUMES -> "anvil[facing=north]";
-            case STALACTITES -> "pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]";
+            case ENCLUMES -> c.carte() == CarteDeathRun.USINE ? (rng.nextBoolean() ? "barrel[facing=up,open=false]"
+                    : "spruce_planks") : "anvil[facing=north]";
+            case STALACTITES -> rng.nextBoolean() ? "packed_ice" : "ice";
             default -> rng.nextBoolean() ? "gravel" : "sand";
         };
         for (int k = 0; k < 2; k++) {
@@ -448,39 +587,62 @@ final class Mecanique {
     //  Les pendules
     // ════════════════════════════════════════════════════════════
 
-    private void lancerPendules(int i, Piege p, long now) {
-        List<Pendule> l = new ArrayList<>();
-        long decal = 0;
-        for (Bloc s : p.sources()) {
-            double px = s.x() + 0.5;
-            double py = s.y() - 0.5;
-            double pz = 0.5;
-            Location at = new Location(w, px, py, pz);
-            BlockDisplay tige = w.spawn(at, BlockDisplay.class, d -> {
-                d.setBlock(donnees("iron_chain[axis=y,waterlogged=false]"));
-                d.setPersistent(false);
-                d.setViewRange(3f);
-            });
-            BlockDisplay lame = w.spawn(at, BlockDisplay.class, d -> {
-                d.setBlock(donnees(c.carte() == CarteDeathRun.GLACE ? "blue_ice" : "iron_block"));
-                d.setPersistent(false);
-                d.setViewRange(3f);
-                d.setBrightness(new Display.Brightness(12, 12));
-            });
-            Pendule pe = new Pendule(tige, lame, px, py, pz, decal);
-            l.add(pe);
-            placer(pe, angle(pe, now, now), false);
-            decal += PERIODE_MS / 2;
+    /** Les pendules d'un piège, au repos : garés haut au-dessus du mur de gauche (créés la première fois). */
+    private void garer(int i, Piege p) {
+        List<Pendule> l = pendules.get(i);
+        if (l == null) {
+            l = new ArrayList<>();
+            int rang = 0;
+            for (Bloc s : p.sources()) {
+                double px = s.x() + 0.5;
+                double py = s.y() - 0.5;
+                double pz = 0.5;
+                Location at = new Location(w, px, py, pz);
+                BlockDisplay tige = w.spawn(at, BlockDisplay.class, d -> {
+                    d.setBlock(donnees("iron_chain[axis=y,waterlogged=false]"));
+                    d.setPersistent(false);
+                    d.setViewRange(3f);
+                });
+                BlockDisplay lame = w.spawn(at, BlockDisplay.class, d -> {
+                    d.setBlock(donnees(c.carte() == CarteDeathRun.GLACE ? "packed_ice" : "iron_block"));
+                    d.setPersistent(false);
+                    d.setViewRange(3f);
+                    d.setBrightness(new Display.Brightness(12, 12));
+                });
+                l.add(new Pendule(tige, lame, px, py, pz, rang++));
+            }
+            pendules.put(i, l);
+            for (Pendule pe : l) {
+                placer(pe, AMPLITUDE, false);
+            }
+            return;
         }
-        pendules.put(i, l);
+        for (Pendule pe : l) {
+            pe.debut = -1;
+            placer(pe, AMPLITUDE, true);
+            // le retour au repos se voit (un demi-temps)
+            pe.tige.setInterpolationDuration(10);
+            pe.lame.setInterpolationDuration(10);
+        }
+    }
+
+    private void lancerPendules(int i, Piege p, long now) {
+        if (!pendules.containsKey(i)) {
+            garer(i, p);
+        }
+        for (Pendule pe : pendules.get(i)) {
+            // le premier part tout de suite, le second une demi-période plus tard : ils ne passent pas ensemble
+            pe.debut = now + pe.rang * PERIODE_MS / 2;
+        }
         w.playSound(new Location(w, p.milieu(), p.sol() + 6, 0.5), Sound.ITEM_TRIDENT_RIPTIDE_1, 1f, 0.6f);
     }
 
-    private double debut;
-
-    private double angle(Pendule pe, long now, long depart) {
-        double t = (now + pe.decalage()) % PERIODE_MS / (double) PERIODE_MS;
-        return AMPLITUDE * Math.sin(2 * Math.PI * t);
+    /** L'angle d'un pendule : garé à l'amplitude, puis il balance (il part du repos, sans à-coup). */
+    static double angle(long debut, long now) {
+        if (debut < 0 || now < debut) {
+            return AMPLITUDE;
+        }
+        return AMPLITUDE * Math.cos(2 * Math.PI * ((now - debut) % PERIODE_MS) / PERIODE_MS);
     }
 
     private void placer(Pendule pe, double a, boolean doux) {
@@ -488,17 +650,17 @@ final class Mecanique {
         float r = (float) LONGUEUR_PENDULE;
         Vector3f ot = new Vector3f(-0.5f, -(r - 0.8f), -0.5f);
         Vector3f st = new Vector3f(1f, r - 0.8f, 1f);
-        pe.tige().setTransformation(new Transformation(q.transform(new Vector3f(ot)), new Quaternionf(q), st,
+        pe.tige.setTransformation(new Transformation(q.transform(new Vector3f(ot)), new Quaternionf(q), st,
                 new Quaternionf()));
         Vector3f ol = new Vector3f(-0.15f, -(r + 0.75f), -1.0f);
         Vector3f sl = new Vector3f(0.3f, 1.5f, 2.0f);
-        pe.lame().setTransformation(new Transformation(q.transform(new Vector3f(ol)), new Quaternionf(q), sl,
+        pe.lame.setTransformation(new Transformation(q.transform(new Vector3f(ol)), new Quaternionf(q), sl,
                 new Quaternionf()));
         if (doux) {
-            pe.tige().setInterpolationDelay(0);
-            pe.tige().setInterpolationDuration(1);
-            pe.lame().setInterpolationDelay(0);
-            pe.lame().setInterpolationDuration(1);
+            pe.tige.setInterpolationDelay(0);
+            pe.tige.setInterpolationDuration(1);
+            pe.lame.setInterpolationDelay(0);
+            pe.lame.setInterpolationDuration(1);
         }
     }
 
@@ -508,15 +670,19 @@ final class Mecanique {
             return;
         }
         for (Pendule pe : l) {
-            double a = angle(pe, now, 0);
+            if (pe.debut < 0 || now < pe.debut) {
+                continue; // encore garé
+            }
+            double a = angle(pe.debut, now);
             placer(pe, a, true);
             // le milieu de la lame : rotation de (0, -r, 0) autour de x
-            double yb = pe.py() - LONGUEUR_PENDULE * Math.cos(a);
-            double zb = pe.pz() - LONGUEUR_PENDULE * Math.sin(a);
-            double va = Math.cos(2 * Math.PI * ((now + pe.decalage()) % PERIODE_MS / (double) PERIODE_MS));
+            double yb = pe.py - LONGUEUR_PENDULE * Math.cos(a);
+            double zb = pe.pz - LONGUEUR_PENDULE * Math.sin(a);
+            // l'angle croît quand le sinus de la phase est négatif (a = A cos)
+            double va = -Math.sin(2 * Math.PI * ((now - pe.debut) % PERIODE_MS) / (double) PERIODE_MS);
             for (Player pl : coureurs) {
                 Location lo = pl.getLocation();
-                if (Math.abs(lo.getX() - pe.px()) < 0.55 && Math.abs(lo.getZ() - zb) < 1.3
+                if (Math.abs(lo.getX() - pe.px) < 0.55 && Math.abs(lo.getZ() - zb) < 1.3
                         && yb - 0.75 < lo.getY() + 1.8 && yb + 0.75 > lo.getY()) {
                     Long d = dernierCoup.get(pl.getUniqueId());
                     if (d != null && now - d < 700) {
@@ -548,10 +714,12 @@ final class Mecanique {
         entites.clear();
         for (List<Pendule> l : pendules.values()) {
             for (Pendule pe : l) {
-                pe.tige().remove();
-                pe.lame().remove();
+                pe.tige.remove();
+                pe.lame.remove();
             }
         }
         pendules.clear();
+        armes.clear();
+        debuts.clear();
     }
 }

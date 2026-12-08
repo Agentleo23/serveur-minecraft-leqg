@@ -11,27 +11,29 @@ import java.util.List;
 /**
  * Le Temple du QG (logique pure) : un long couloir de grès et d'or au cœur de la jungle, à midi. Trappes, flèches des
  * gardiens, dalles maudites, lames, braseros, nid d'araignées, éboulement, murs qui cognent ou se referment ; des
- * marches, des sauts, des pierres sur le vide et une corniche. Autour : collines de jungle, grands arbres à lianes,
- * ruines, une pyramide derrière le départ, un bassin.
+ * marches, des sauts, des pierres sur le vide et une corniche. Trois salles : les colonnes (grès et vases), la crypte
+ * (pierre moussue, lanternes des âmes, toiles), le jardin (mousse, azalées). Autour : collines de jungle, grands
+ * arbres à lianes (jamais collés au couloir), ruines, une pyramide derrière le départ, un bassin.
  */
 final class DessinTemple {
 
     static final Theme THEME = new Theme(
             List.of("sandstone", "smooth_sandstone", "sandstone", "cut_sandstone"),
             "chiseled_sandstone", "jungle_trapdoor", "smooth_sandstone", "cracked_stone_bricks",
-            "suspicious_sand[dusted=0]", "lava", "sandstone", "cut_sandstone", "sandstone", "chiseled_sandstone",
-            "cut_sandstone_slab[type=bottom,waterlogged=false]", "smooth_sandstone", "orange_stained_glass_pane",
-            "cut_sandstone", "jungle_planks", "chiseled_sandstone", "polished_blackstone_button", "glowstone",
+            "cracked_deepslate_bricks", "lava", "sandstone", "cut_sandstone", "sandstone", "chiseled_sandstone",
+            "cut_sandstone_slab[type=bottom,waterlogged=false]", "smooth_sandstone", "glass_pane",
+            "cut_sandstone", "jungle_planks", "chiseled_sandstone", "polished_blackstone_button", "shroomlight",
             Etats.torcheMurale("wall_torch", "south"), "cut_sandstone", "chiseled_stone_bricks",
-            "chiseled_sandstone", "chiseled_stone_bricks", "sandstone_stairs", "iron_bars", "anvil");
+            "chiseled_sandstone", "chiseled_stone_bricks", "sandstone_stairs", "iron_bars", "anvil[facing=north]",
+            "chiseled_red_sandstone", "", "netherrack");
 
     private DessinTemple() {
     }
 
     static Circuit dessiner(long graine) {
         Parcours pc = new Parcours(THEME, graine);
-        pc.depart().plat(2)
-                .piege(TypePiege.TRAPPES, "Les trappes du hall")
+        pc.depart().plat(2).sauts(2)
+                .piegeFacile(TypePiege.TRAPPES, "Les trappes du hall")
                 .monter(2)
                 .piege(TypePiege.FLECHES, "Les flèches des gardiens")
                 .sauts(3)
@@ -73,6 +75,7 @@ final class DessinTemple {
         });
         int x1 = Parcours.HALL_X1 - 34;
         int x2 = pc.xArrivee() + Parcours.HALL_ARRIVEE + 34;
+        salles(pc);
         // la pyramide derrière le départ
         int px = Parcours.HALL_X1 - 18;
         for (int k = 0; k < 12; k++) {
@@ -89,12 +92,12 @@ final class DessinTemple {
                     continue;
                 }
                 double h = b.hasard(x * 3, z * 5);
-                if (h < 0.012 && Paysage.ecart(pc, x, z) > 6) {
+                if (h < 0.012 && Paysage.ecart(pc, x, z) > 11) {
                     Paysage.arbre(p, b, x, g, z, 9 + (int) (b.hasard(z, x) * 7), "jungle_log", "jungle_leaves",
                             3.5 + b.hasard(x, z) * 1.5, true);
                 } else if (h < 0.018) {
                     Decor.buisson(m, b, x, g + 1, z, 1.6);
-                } else if (h < 0.022) {
+                } else if (h < 0.022 && Paysage.ecart(pc, x, z) > 6) {
                     ruine(p, b, x, g, z);
                 } else if (h < 0.12 && m.vide(x, g + 1, z)) {
                     m.poser(x, g + 1, z, h < 0.06 ? "short_grass" : h < 0.08 ? "fern" : h < 0.1 ? "large_fern[half=lower]"
@@ -125,12 +128,43 @@ final class DessinTemple {
             }
         }
         // l'or du QG sur les piliers du mur de gauche, et des têtes de gardiens
-        for (int x = 6; x < pc.xArrivee(); x += 12) {
+        for (int x = 6; x < pc.xArrivee() / 3; x += 12) {
             int h = pc.haut(x);
-            m.poser(x, h + 6, Parcours.MUR_G, "gold_block");
-            m.poser(x, h + 7, Parcours.MUR_G, "carved_pumpkin[facing=south]");
+            if (Paysage.surLeMur(pc, x, "gold_block")) {
+                m.poser(x, h + 7, Parcours.MUR_G, "carved_pumpkin[facing=south]");
+            }
         }
-        Paysage.fete(pc, new String[]{"yellow", "orange", "lime", "green", "red"});
+        Paysage.fete(pc, new String[]{"yellow", "orange", "lime", "green", "red"}, "shroomlight", "polished_blackstone");
+    }
+
+    /** Les trois salles : les colonnes (le grès d'origine, des vases), la crypte, le jardin. */
+    private static void salles(Parcours pc) {
+        Maquette m = pc.maquette();
+        int a = pc.xArrivee() / 3;
+        int c = 2 * pc.xArrivee() / 3;
+        Paysage.repeindre(pc, a, c, new Paysage.Section("stone_bricks", "mossy_stone_bricks",
+                "chiseled_stone_bricks", List.of("stone_bricks", "cracked_stone_bricks", "mossy_stone_bricks",
+                "stone_bricks")));
+        Paysage.repeindre(pc, c, pc.xArrivee(), new Paysage.Section("mossy_stone_bricks", "moss_block",
+                "chiseled_sandstone", List.of("sandstone", "moss_block", "smooth_sandstone", "sandstone")));
+        for (int x = 1; x < pc.xArrivee(); x++) {
+            int h = pc.haut(x);
+            if (x < a) {
+                if (Math.floorMod(x, 6) == 3) {
+                    Paysage.surLeMur(pc, x, "decorated_pot[cracked=false,facing=south,waterlogged=false]");
+                }
+            } else if (x < c) {
+                if (Math.floorMod(x, 6) == 0) {
+                    Paysage.surLeMur(pc, x, Etats.lanterne("soul_lantern", false));
+                } else if (Math.floorMod(x, 9) == 4 && m.vide(x, h + 5, -Parcours.LARGE)) {
+                    m.poser(x, h + 5, -Parcours.LARGE, "cobweb");
+                }
+            } else if (Math.floorMod(x, 4) == 1) {
+                Paysage.surLeMur(pc, x, Math.floorMod(x, 8) == 1 ? "flowering_azalea" : "azalea");
+            } else if (Math.floorMod(x, 4) == 3) {
+                Paysage.surLeMur(pc, x, Etats.feuilles("azalea_leaves"));
+            }
+        }
     }
 
     private static void ruine(Pinceau p, Bruit b, int x, int g, int z) {

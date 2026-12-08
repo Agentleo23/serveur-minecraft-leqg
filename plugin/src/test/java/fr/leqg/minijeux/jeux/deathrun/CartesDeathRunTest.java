@@ -213,12 +213,41 @@ class CartesDeathRunTest {
             for (Piege p : c.pieges()) {
                 if (p.type().mecanisme() == TypePiege.Mecanisme.OUVERTURE) {
                     for (int z = -3; z <= 3; z++) {
+                        final int zz = z;
+                        boolean piege = p.blocs().stream().anyMatch(b -> b.x() == p.x1() && b.z() == zz);
+                        if (!piege && p == c.pieges().getFirst() && z == -3) {
+                            // la bande sûre du premier piège, le long du mur : un vrai sol dessous
+                            assertNotNull(c.maquette().etat(p.x1(), p.sol() - 1, z), quoi(c) + " : " + p.nom());
+                            continue;
+                        }
                         assertNull(c.maquette().etat(p.x1(), p.sol() - 1, z), quoi(c) + " : " + p.nom());
                     }
                 }
             }
             assertTrue(c.dansLaFosse(30.5, c.solA(30.5) - 1.5));
             assertTrue(!c.dansLaFosse(30.5, c.solA(30.5) + 1));
+        }
+    }
+
+    @Test
+    void lePremierPiegeLaisseUneBandeSureLeLongDuMur() {
+        for (Circuit c : TOUTES) {
+            Piege p = c.pieges().getFirst();
+            assertTrue(p.type().mecanisme() == TypePiege.Mecanisme.OUVERTURE
+                    || p.type().mecanisme() == TypePiege.Mecanisme.GLISSADE, quoi(c));
+            for (int x = p.x1(); x <= p.x2(); x++) {
+                final int xx = x;
+                assertTrue(p.blocs().stream().noneMatch(b -> b.x() == xx && b.z() == -3), quoi(c) + " x=" + x);
+            }
+        }
+    }
+
+    @Test
+    void lesLampesDuDepartSontEteintesAuDessin() {
+        for (Circuit c : TOUTES) {
+            for (Bloc b : Parcours.lampesDepart()) {
+                assertEquals(Parcours.LAMPE_ETEINTE, c.maquette().etat(b.x(), b.y(), b.z()), quoi(c));
+            }
         }
     }
 

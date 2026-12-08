@@ -937,6 +937,13 @@ jeux:
     # true : les coureurs arrivés peuvent monter dans la cabine attraper le
     # piégeur.
     chasse: true
+    # Quand plus personne ne court, le temps laissé aux arrivés pour attraper
+    # le piégeur (de 0 à 60 secondes ; 0 : la manche finit tout de suite).
+    chasse-fin-secondes: 20
+    # Le petit délai entre l'appui du piégeur et l'action du piège (de 0 à
+    # 1000 millisecondes) : cliquetis, fumée et voyant orange préviennent le
+    # coureur attentif. 0 : les pièges partent tout de suite (plus dur).
+    avertissement-ms: 400
     # true : seul (ou si le piégeur est parti), les pièges partent tout seuls.
     pieges-tout-seuls: true
     # La carte : auto (au hasard, ou d'après le vote), temple, usine ou glace.

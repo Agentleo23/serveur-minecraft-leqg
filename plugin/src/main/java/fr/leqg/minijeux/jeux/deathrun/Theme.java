@@ -32,13 +32,17 @@ import java.util.List;
  * @param presse      la presse
  * @param escalier    les marches (identifiant : « stone_brick_stairs »)
  * @param herse       la herse du départ et la grille de la cabine
- * @param chute       ce qui tombe du plafond (enclume, sable, glace)
+ * @param chute       ce qu'on voit dans le plafond au-dessus des chutes (enclumes, tonneaux, glace)
+ * @param alerte      la bande au sol qui marque l'entrée et la sortie de chaque piège
+ * @param glissant    posé sur la glace du piège « sol de glace » (une flaque noire, un tapis) ; vide : rien
+ * @param foyer       le sol des pièges de feu (grille, netherrack) ; vide : le sol normal
  */
 public record Theme(List<String> sols, String bord, String trappe, String dalle, String dalleFelee,
                     String fragile, String fond, String paroi, String murBas, String mur, String pilier,
                     String murHaut, String murCabine, String vitre, String toit, String solCabine, String pupitre,
                     String bouton, String lampe, String torche, String plafond, String machine, String murMobile,
-                    String presse, String escalier, String herse, String chute) {
+                    String presse, String escalier, String herse, String chute, String alerte,
+                    String glissant, String foyer) {
 
     public Theme {
         sols = List.copyOf(sols);

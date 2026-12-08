@@ -9,8 +9,9 @@ import java.util.List;
 
 /**
  * L'Usine du QG (logique pure) : une chaîne de fabrication de briques et de fer, au matin. Presses, jets de vapeur,
- * pistons, rivets, flaque d'huile, caisses qui tombent, four, crochets de la grue ; passerelles et tapis au-dessus du
- * vide. Autour : la cour bétonnée, cheminées qui fument, cuves, entrepôts, tuyaux de cuivre.
+ * pistons, rivets, flaque d'huile, caisses (tonneaux) qui tombent, four, crochets de la grue ; passerelles et tapis
+ * au-dessus du vide. Trois ateliers : la chaîne de montage, la chaufferie, l'entrepôt ; la cabine a ses écrans, ses
+ * tuyaux et ses leviers. Autour : la cour bétonnée, cheminées qui fument, cuves, entrepôts, tuyaux de cuivre.
  */
 final class DessinUsine {
 
@@ -19,18 +20,19 @@ final class DessinUsine {
             "yellow_concrete", "iron_trapdoor", "polished_andesite", "cracked_deepslate_tiles",
             "waxed_oxidized_cut_copper", "magma_block", "deepslate_bricks", "polished_deepslate", "bricks",
             "waxed_copper_block", "stone_brick_slab[type=bottom,waterlogged=false]", "light_gray_concrete",
-            "light_blue_stained_glass_pane", "gray_concrete", "smooth_stone", "black_concrete", "stone_button",
+            "glass_pane", "gray_concrete", "smooth_stone", "black_concrete", "stone_button",
             "sea_lantern", Etats.torcheMurale("wall_torch", "south"), "iron_block",
             "waxed_copper_bulb[lit=true,powered=false]", "iron_block", "anvil", "polished_andesite_stairs",
-            "iron_bars", "anvil");
+            "iron_bars", "barrel[facing=down,open=false]", "orange_concrete", "black_carpet",
+            "waxed_copper_grate[waterlogged=false]");
 
     private DessinUsine() {
     }
 
     static Circuit dessiner(long graine) {
         Parcours pc = new Parcours(THEME, graine);
-        pc.depart().plat(2)
-                .piege(TypePiege.TRAPPES, "La trappe du quai")
+        pc.depart().plat(2).sauts(2)
+                .piegeFacile(TypePiege.TRAPPES, "La trappe du quai")
                 .piege(TypePiege.PRESSE, "La grande presse")
                 .monter(2)
                 .piege(TypePiege.VAPEUR, "Les jets de vapeur")
@@ -73,6 +75,7 @@ final class DessinUsine {
             return h < 0.15 ? "cracked_stone_bricks" : h < 0.3 ? "andesite" : "light_gray_concrete";
         });
         int xa = pc.xArrivee();
+        ateliers(pc);
         // les cheminées à gauche, les entrepôts à droite, des cuves entre les deux
         for (int x = 0; x < xa; x += 36) {
             cheminee(p, r, x + 10, -22);
@@ -105,7 +108,53 @@ final class DessinUsine {
                 }
             }
         }
-        Paysage.fete(pc, new String[]{"yellow", "black", "orange", "light_gray"});
+        Paysage.fete(pc, new String[]{"yellow", "black", "orange", "light_gray"}, "ochre_froglight", "black_concrete");
+    }
+
+    /** Les trois ateliers (chaîne de montage, chaufferie, entrepôt) et la cabine du contremaître. */
+    private static void ateliers(Parcours pc) {
+        Maquette m = pc.maquette();
+        int a = pc.xArrivee() / 3;
+        int c = 2 * pc.xArrivee() / 3;
+        Paysage.repeindre(pc, a, c, new Paysage.Section("nether_bricks", "polished_blackstone_bricks",
+                "red_nether_bricks", List.of("polished_blackstone", "blackstone", "polished_blackstone",
+                "polished_basalt[axis=y]")));
+        Paysage.repeindre(pc, c, pc.xArrivee(), new Paysage.Section("spruce_planks", "stripped_spruce_log[axis=x]",
+                "spruce_log[axis=y]", List.of("smooth_stone", "spruce_planks", "smooth_stone", "stone")));
+        for (int x = 1; x < pc.xArrivee(); x++) {
+            if (x < a) {
+                if (Math.floorMod(x, 8) == 4) {
+                    Paysage.surLeMur(pc, x, "waxed_copper_bulb[lit=true,powered=false]");
+                }
+            } else if (x < c) {
+                if (Math.floorMod(x, 9) == 2) {
+                    Paysage.surLeMur(pc, x, Etats.feuDeCamp(true, "south"));
+                } else if (Math.floorMod(x, 9) == 6) {
+                    Paysage.surLeMur(pc, x, "blast_furnace[facing=south,lit=true]");
+                }
+            } else if (Math.floorMod(x, 3) == 1) {
+                Paysage.surLeMur(pc, x, "barrel[facing=up,open=false]");
+            }
+        }
+        // la cabine : des écrans allumés, un tuyau de cuivre, des leviers (pour le décor) au mur du fond
+        for (int x = Parcours.CAB_X1; x < pc.xArrivee() + Parcours.GRILLE; x++) {
+            int h = x < 0 ? Parcours.BASE : x >= pc.xArrivee() ? pc.sArrivee() : pc.haut(x);
+            if (pc.marche(x)) {
+                continue;
+            }
+            int z = Parcours.CAB_MUR;
+            if (Math.floorMod(x, 4) == 3) {
+                m.poser(x, h + 7, z, "redstone_lamp[lit=true]");
+            } else if (Math.floorMod(x, 4) == 1) {
+                continue; // la fenêtre du fond
+            }
+            if (m.vide(x, h + 7, z - 1)) {
+                m.poser(x, h + 7, z - 1, "waxed_cut_copper_slab[type=top,waterlogged=false]");
+            }
+            if (Math.floorMod(x, 8) == 6 && m.vide(x, h + 6, z - 1)) {
+                m.poser(x, h + 6, z - 1, "lever[face=wall,facing=north,powered=" + (Math.floorMod(x, 16) == 6) + "]");
+            }
+        }
     }
 
     private static void cheminee(Pinceau p, Paysage.Relief r, int x, int z) {

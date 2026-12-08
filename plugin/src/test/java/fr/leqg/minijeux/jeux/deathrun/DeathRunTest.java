@@ -42,6 +42,20 @@ class DeathRunTest {
     }
 
     @Test
+    void unPiegePrevientAvantDAgir() {
+        EtatPieges e = new EtatPieges(List.of(piege(TypePiege.TRAPPES, 10)), 100, 400);
+        assertTrue(e.declencher(0, 1000));
+        assertEquals(EtatPieges.Etat.ACTIF, e.etat(0), "voyant orange tout de suite");
+        assertTrue(e.previent(0, 1000));
+        assertTrue(e.previent(0, 1399));
+        assertFalse(e.previent(0, 1400), "puis il agit");
+        assertTrue(e.avancer(1000 + TypePiege.TRAPPES.actifMs()).isEmpty(), "il agit toute sa durée après l'alerte");
+        assertEquals(EtatPieges.Etat.RECHARGE, e.avancer(1400 + TypePiege.TRAPPES.actifMs()).getFirst().apres());
+        assertEquals(0, new EtatPieges(List.of(piege(TypePiege.TRAPPES, 10)), 100, -5).avertissement());
+        assertEquals(1000, new EtatPieges(List.of(piege(TypePiege.TRAPPES, 10)), 100, 9000).avertissement());
+    }
+
+    @Test
     void unPiegeUniqueSEpuise() {
         EtatPieges e = new EtatPieges(List.of(piege(TypePiege.ENCLUMES, 10)), 100);
         e.declencher(0, 0);
@@ -213,7 +227,7 @@ class DeathRunTest {
         assertEquals(2, d.piegeursPour(10));
         assertTrue(d.voteOuvert());
         ReglagesDeathRun r = new ReglagesDeathRun(true, 2, 12, 3, 0, 300, 0, 100, true, true, CarteDeathRun.USINE,
-                true);
+                true, 400, 20);
         assertEquals(3, r.manchesPour(2));
         assertEquals(1, r.piegeursPour(12));
         assertFalse(r.voteOuvert());

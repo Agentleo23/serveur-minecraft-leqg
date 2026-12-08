@@ -113,7 +113,9 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.bool("jeux.deathrun.chasse", d.chasse()),
                 r.bool("jeux.deathrun.pieges-tout-seuls", d.piegesSeul()),
                 carte,
-                r.bool("jeux.deathrun.vote-de-la-carte", d.vote()));
+                r.bool("jeux.deathrun.vote-de-la-carte", d.vote()),
+                r.integer("jeux.deathrun.avertissement-ms", d.avertissementMs(), 0, 1000),
+                r.integer("jeux.deathrun.chasse-fin-secondes", d.chasseFinSec(), 0, 60));
     }
 
     /** Les réglages de la Défense du QG ({@code jeux.defense}), avec des valeurs sûres et un avertissement si besoin. */

@@ -53,7 +53,7 @@ public final class DeathRun implements TypeDeJeu, AvecCartes {
 
     @Override
     public Material icone() {
-        return Material.STONE_BUTTON;
+        return Material.TRIPWIRE_HOOK;
     }
 
     @Override

@@ -75,6 +75,16 @@ public abstract class Jeu {
     }
 
     /**
+     * Le message aux autres quand un participant encore en jeu part (abandon : /qg quitter, /survie, déconnexion),
+     * appelé juste après son départ ; null : celui du cadre (« Alice abandonne. 2 joueurs en vie. »).
+     *
+     * @param entreDeuxManches pendant un entracte
+     */
+    public @Nullable String texteAbandon(java.util.UUID id, String nom, boolean entreDeuxManches) {
+        return null;
+    }
+
+    /**
      * Les stats communes du QG ({@code mj.<jeu>.parties}, {@code victoires}, {@code elimine}, {@code eliminations},
      * {@code abandons}) sont-elles comptées pour cette partie ? false pour un entraînement (seul sur la carte). Par
      * défaut : oui.

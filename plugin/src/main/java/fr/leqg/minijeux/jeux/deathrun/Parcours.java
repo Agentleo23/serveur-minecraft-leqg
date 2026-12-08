@@ -20,8 +20,9 @@ import java.util.Map;
  * ajoutent leur décor autour.
  *
  * <p>Coupe d'une colonne (s : le bloc du sol, h : s, ou s + 1 sur une marche) : couloir de h+1 à h+5 ; mur de gauche
- * en z = -4 jusqu'à h+6 ; sous la cabine, en z = 4, un mur jusqu'à h+4 puis la vitre de h+5 à h+7 ; la cabine en z de 5
- * à 7, plancher en h+4, toit en h+8 ; le plafond invisible en h+9 au-dessus du couloir.
+ * en z = -4 jusqu'à h+6 ; sous la cabine, en z = 4, une plinthe jusqu'à h+2 puis la vitre de h+3 à h+7 (le piégeur,
+ * contre la vitre, voit le couloir sous lui) ; la cabine en z de 5 à 7, plancher en h+4 (le pupitre de chaque piège y
+ * est encastré, son bouton posé dessus), toit en h+8 ; le plafond invisible en h+9 au-dessus du couloir.
  */
 public final class Parcours {
 
@@ -298,6 +299,18 @@ public final class Parcours {
 
     /** Un piège : trois blocs d'attente, sa zone, deux blocs de sortie. */
     public Parcours piege(TypePiege type, String nom) {
+        return piege(type, nom, false);
+    }
+
+    /**
+     * Le premier piège : plus doux (une trappe laisse une bande sûre le long du mur de gauche), pour que les coureurs
+     * partis ensemble ne meurent pas tous d'un coup.
+     */
+    public Parcours piegeFacile(TypePiege type, String nom) {
+        return piege(type, nom, true);
+    }
+
+    private Parcours piege(TypePiege type, String nom, boolean facile) {
         plat(3);
         int x1 = x;
         int len = type.longueur();
@@ -313,6 +326,9 @@ public final class Parcours {
             case OUVERTURE -> {
                 for (int cx = x1; cx <= x2; cx++) {
                     for (int z = -LARGE; z <= LARGE; z++) {
+                        if (facile && z == -LARGE) {
+                            continue; // la bande sûre, le long du mur
+                        }
                         cel(cx, z, Cel.PIEGE);
                         String etatSol;
                         String apres;
@@ -359,7 +375,14 @@ public final class Parcours {
             }
             case REMPLISSAGE -> {
                 for (int cx = x1; cx <= x2; cx++) {
+                    if (type == TypePiege.FEU && Math.floorMod(cx - x1, 2) == 0) {
+                        // les braseros éteints sur le mur de gauche : on les voit avant qu'ils s'allument
+                        sources.add(new Bloc(cx, h + 6, MUR_G, Etats.feuDeCamp(false, "south")));
+                    }
                     for (int z = -LARGE; z <= LARGE; z++) {
+                        if (type == TypePiege.FEU && !t.foyer().isEmpty()) {
+                            solsEtats.put(cle(cx, z), Math.abs(z) == LARGE ? t.bord() : t.foyer());
+                        }
                         switch (type) {
                             case FEU -> blocs.add(new Bloc(cx, h + 1, z, "minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]"));
                             case CONGERE -> blocs.add(new Bloc(cx, h + 1, z, "minecraft:powder_snow"));
@@ -379,7 +402,13 @@ public final class Parcours {
                 videCote(x1, x2);
                 for (int cx = x1; cx <= x2; cx++) {
                     for (int z = -LARGE; z <= 1; z++) {
+                        if (facile && z == -LARGE) {
+                            continue; // la bande sûre, le long du mur
+                        }
                         blocs.add(new Bloc(cx, sol, z, "minecraft:blue_ice"));
+                        if (!t.glissant().isEmpty()) {
+                            blocs.add(new Bloc(cx, sol + 1, z, t.glissant()));
+                        }
                     }
                     sources.add(new Bloc(cx, h + 1, MUR_G, "minecraft:blue_ice"));
                 }
@@ -420,9 +449,10 @@ public final class Parcours {
         }
         x = x2 + 1;
         int bx = (x1 + x2) / 2;
-        Bloc bouton = new Bloc(bx, h + 6, CAB_Z1, t.bouton() + "[face=floor,facing=south,powered=false]");
-        List<Bloc> voyants = List.of(new Bloc(bx, h + 5, CAB_Z1, ""), new Bloc(x1 - 1, h + 4, MUR_G, ""),
-                new Bloc(x1 - 1, h + 3, MUR_D, ""));
+        // le bouton posé sur le pupitre encastré dans le plancher, contre la vitre : rien ne cache la vue
+        Bloc bouton = new Bloc(bx, h + 5, CAB_Z1, t.bouton() + "[face=floor,facing=south,powered=false]");
+        List<Bloc> voyants = List.of(new Bloc(bx, h + 4, CAB_Z1, ""), new Bloc(x1 - 1, h + 4, MUR_G, ""),
+                new Bloc(x1 - 1, h + 2, MUR_D, ""));
         pieges.add(new Piege(pieges.size() + 1, type, nom, x1, x2, -LARGE, LARGE, sol, bouton, voyants, blocs, sources));
         morceaux.add(new Morceau("piege:" + type.name(), x1, x2, sol));
         for (int cx = x1 - 1; cx <= x2 + 1; cx++) {
@@ -508,14 +538,27 @@ public final class Parcours {
         if (Math.floorMod(cx, 6) == 3 && !sansTorche(cx)) {
             m.poser(cx, h + 4, MUR_G + 1, t.torche());
         }
-        // sous la cabine, puis la vitre
-        for (int y = sol; y <= h + 4; y++) {
-            m.poser(cx, y, MUR_D, t.murCabine());
-        }
-        for (int y = h + 5; y <= h + 7; y++) {
-            m.poser(cx, y, MUR_D, t.vitre());
-        }
+        murCabine(cx, sol, h);
         cabine(cx, sol, h);
+    }
+
+    /**
+     * Le mur entre le couloir et la cabine : une plinthe (deux blocs), puis la vitre jusqu'au toit, et un pilastre tous
+     * les six blocs (en face de ceux du mur de gauche).
+     */
+    private void murCabine(int cx, int sol, int h) {
+        boolean pilier = Math.floorMod(cx, 6) == 0;
+        for (int y = sol; y <= h + 7; y++) {
+            String e;
+            if (pilier && y > h) {
+                e = t.pilier();
+            } else if (y <= h + 2) {
+                e = y == h + 1 ? t.murBas() : t.murCabine();
+            } else {
+                e = t.vitre();
+            }
+            m.poser(cx, y, MUR_D, e);
+        }
     }
 
     /** La cabine du piégeur à cette colonne (z de 5 à 7). */
@@ -542,15 +585,18 @@ public final class Parcours {
         }
     }
 
-    /** Les pièces de chaque piège : pupitre, bouton, voyants, sources, plafonds, carters. */
+    /** Les pièces de chaque piège : pupitre, bouton, voyants, sources, plafonds, carters, signes. */
     private void pieces(Piege pg) {
         int h = pg.sol();
         String pret = EtatPieges.voyant(EtatPieges.Etat.PRET);
-        for (Bloc v : pg.voyants()) {
-            m.poser(v.x(), v.y(), v.z(), pret);
+        // la bande d'alerte au sol, à l'entrée et à la sortie
+        for (int z = -LARGE; z <= LARGE; z++) {
+            for (int cx : new int[]{pg.x1() - 1, pg.x2() + 1}) {
+                if (cel(cx, z) == Cel.SOL && !marche(cx) && !m.vide(cx, sol(cx), z)) {
+                    m.poser(cx, sol(cx), z, t.alerte());
+                }
+            }
         }
-        Bloc b = pg.bouton();
-        m.poser(b.x(), b.y(), b.z(), b.etat());
         for (Bloc so : pg.sources()) {
             if (pg.type() != TypePiege.PENDULE) {
                 m.poser(so.x(), so.y(), so.z(), so.etat());
@@ -558,11 +604,18 @@ public final class Parcours {
         }
         switch (pg.type().mecanisme()) {
             case CHUTE -> {
-                // un plafond percé au-dessus de la zone (les chutes partent de h+7)
+                // un plafond à trappes au-dessus de la zone : on voit ce qui va tomber (les chutes partent de h+7)
+                String menace = switch (pg.type()) {
+                    case EBOULEMENT -> "rooted_dirt";
+                    default -> t.chute();
+                };
                 for (int cx = pg.x1(); cx <= pg.x2(); cx++) {
                     for (int z = -LARGE; z <= LARGE; z++) {
-                        boolean trou = Math.floorMod(cx * 5 + z * 3, 4) != 0;
-                        m.poser(cx, h + 8, z, trou ? null : t.plafond());
+                        boolean trou = Math.floorMod(cx + z, 2) != 0;
+                        m.poser(cx, h + 8, z, trou ? menace : t.plafond());
+                        if (trou && pg.type() == TypePiege.EBOULEMENT) {
+                            m.poser(cx, h + 7, z, "hanging_roots[waterlogged=false]");
+                        }
                     }
                     m.poser(cx, h + 7, MUR_G, t.machine());
                 }
@@ -571,6 +624,7 @@ public final class Parcours {
                 for (int cx = pg.x1() - 1; cx <= pg.x2() + 1; cx++) {
                     m.poser(cx, h + 7, MUR_G, t.machine());
                     m.poser(cx, h + 8, MUR_G, t.machine());
+                    m.poser(cx, h + 8, MUR_D, t.machine());
                 }
             }
             case ECRASEMENT -> {
@@ -598,12 +652,48 @@ public final class Parcours {
                     // la poutre où pend le pendule, d'un mur à l'autre, au-dessus du plafond invisible
                     p.boite(so.x(), so.y(), MUR_G, so.x(), so.y(), MUR_D, t.machine());
                     p.colonne(so.x(), MUR_G, h + 6, so.y(), t.machine());
+                    p.colonne(so.x(), MUR_D, h + 8, so.y(), t.machine());
                     m.poser(so.x(), so.y() - 1, 0, "minecraft:iron_chain[axis=y,waterlogged=false]");
                 }
             }
-            case OUVERTURE, PROJECTILES, POUSSEE, REMPLISSAGE, GLISSADE -> {
+            case REMPLISSAGE -> {
+                if (pg.type() == TypePiege.TOILES) {
+                    // le nid se voit : des toiles dans les coins, en hauteur, et des crânes au mur
+                    for (int cx = pg.x1(); cx <= pg.x2(); cx++) {
+                        if (Math.floorMod(cx - pg.x1(), 2) == 0) {
+                            m.poser(cx, h + 5, -LARGE, "minecraft:cobweb");
+                            m.poser(cx, h + 6, MUR_G, "minecraft:cobweb");
+                        } else {
+                            m.poser(cx, h + 5, -LARGE, "minecraft:skeleton_wall_skull[facing=south,powered=false]");
+                            m.poser(cx, h + 5, LARGE, "minecraft:cobweb");
+                        }
+                    }
+                }
+            }
+            case POUSSEE, GLISSADE -> {
+                if (pg.type() != TypePiege.PISTONS) {
+                    // les bouches du mur, dans un cadre sombre
+                    for (int cx = pg.x1(); cx <= pg.x2(); cx++) {
+                        m.poser(cx, h + 2, MUR_G, t.machine());
+                    }
+                    for (int y = h + 1; y <= h + 2; y++) {
+                        m.poser(pg.x1() - 1, y, MUR_G, t.machine());
+                        m.poser(pg.x2() + 1, y, MUR_G, t.machine());
+                    }
+                }
+            }
+            case OUVERTURE, PROJECTILES -> {
             }
         }
+        // le voyant du mur de gauche, dans un cadre
+        Bloc vg = pg.voyants().get(1);
+        m.poser(vg.x(), vg.y() - 1, vg.z(), t.machine());
+        m.poser(vg.x(), vg.y() + 1, vg.z(), t.machine());
+        for (Bloc v : pg.voyants()) {
+            m.poser(v.x(), v.y(), v.z(), pret);
+        }
+        Bloc b = pg.bouton();
+        m.poser(b.x(), b.y(), b.z(), b.etat());
     }
 
     // ════════════════════════════════════════════════════════════
@@ -622,23 +712,27 @@ public final class Parcours {
         // murs (le côté de la cabine : le même mur que le couloir, avec la vitre)
         p.boite(HALL_X1 - 1, sol, -9, HALL_X1 - 1, sol + 8, MUR_D, t.mur());
         p.boite(HALL_X1 - 1, sol, -9, -1, sol + 8, -9, t.mur());
-        p.boite(0, sol, -9, 0, sol + 8, MUR_G - 1, t.mur());
+        p.boite(0, sol, -9, 0, sol + 8, MUR_G, t.mur());
         for (int cx = HALL_X1; cx <= -1; cx++) {
             p.colonne(cx, -9, sol + 1, sol + 1, t.murBas());
             if (Math.floorMod(cx, 4) == 0) {
                 p.colonne(cx, -9, sol + 1, sol + 7, t.pilier());
-            }
-            for (int y = sol; y <= sol + 4; y++) {
-                m.poser(cx, y, MUR_D, t.murCabine());
+            } else if (Math.floorMod(cx, 4) == 2) {
+                // les bannières du QG
+                m.poser(cx, sol + 6, -8, Etats.banniereMurale(Math.floorMod(cx, 8) == 2 ? "yellow" : "red", "south"));
             }
             if (cx >= CAB_X1) {
-                for (int y = sol + 5; y <= sol + 7; y++) {
-                    m.poser(cx, y, MUR_D, t.vitre());
-                }
+                murCabine(cx, sol, sol);
             } else {
+                for (int y = sol; y <= sol + 4; y++) {
+                    m.poser(cx, y, MUR_D, t.murCabine());
+                }
                 p.colonne(cx, MUR_D, sol + 5, sol + 8, t.murCabine());
             }
         }
+        // le fond de la salle : une bannière de chaque côté
+        m.poser(HALL_X1, sol + 6, -6, Etats.banniereMurale("red", "east"));
+        m.poser(HALL_X1, sol + 6, 1, Etats.banniereMurale("yellow", "east"));
         // le toit, avec des lampes
         for (int cx = HALL_X1 - 1; cx <= 0; cx++) {
             for (int z = -9; z <= MUR_D; z++) {
@@ -646,8 +740,11 @@ public final class Parcours {
                 m.poser(cx, sol + 8, z, lampe ? t.lampe() : t.toit());
             }
         }
-        // le linteau au-dessus de la herse
+        // le linteau au-dessus de la herse, avec les trois lampes du départ (éteintes)
         p.boite(0, sol + 6, -LARGE, 0, sol + 8, LARGE, t.pilier());
+        for (Bloc l : lampesDepart()) {
+            m.poser(l.x(), l.y(), l.z(), LAMPE_ETEINTE);
+        }
         List<Bloc> herse = new ArrayList<>();
         for (int z = -LARGE; z <= LARGE; z++) {
             for (int y = sol + 1; y <= sol + 5; y++) {
@@ -661,6 +758,14 @@ public final class Parcours {
         }
         p.boite(CAB_X1 - 1, sol, MUR_D, CAB_X1 - 1, sol + 8, CAB_MUR, t.murCabine());
         return herse;
+    }
+
+    /** Une lampe du départ éteinte (puis rouge, orange, verte pendant le compte à rebours). */
+    public static final String LAMPE_ETEINTE = "minecraft:black_concrete";
+
+    /** Les trois lampes du compte à rebours, au-dessus de la herse (de gauche à droite pour qui la regarde). */
+    public static List<Bloc> lampesDepart() {
+        return List.of(new Bloc(0, BASE + 6, -2, ""), new Bloc(0, BASE + 6, 0, ""), new Bloc(0, BASE + 6, 2, ""));
     }
 
     /** La salle d'arrivée (de xArrivee à xArrivee + 17, z de -8 à 8), avec la tribune du piégeur et la grille. */
@@ -692,10 +797,7 @@ public final class Parcours {
         }
         // la tribune du piégeur : la cabine continue au-dessus de la salle jusqu'à la grille
         for (int cx = xa - 1; cx <= xa + GRILLE - 1; cx++) {
-            p.boite(cx, sol, MUR_D, cx, sol + 4, MUR_D, t.murCabine());
-            for (int y = sol + 5; y <= sol + 7; y++) {
-                m.poser(cx, y, MUR_D, t.vitre());
-            }
+            murCabine(cx, sol, sol);
             cabine(cx, sol, sol);
         }
         // les marches qui descendent de la grille vers la salle
@@ -774,7 +876,7 @@ public final class Parcours {
                 sArrivee + 9, CAB_Z2 + 1.3));
         List<PlanArene.Point> apparitions = new ArrayList<>();
         int[] xs = {-15, -12, -9, -6, -3};
-        int[] zs = {-6, -3, 0};
+        int[] zs = {-2, 0, 2};
         for (int z : zs) {
             for (int px : xs) {
                 apparitions.add(new PlanArene.Point(px + 0.5, BASE + 1, z + 0.5, -90f, 0f));
@@ -784,8 +886,8 @@ public final class Parcours {
                 new PlanArene.Point(-6.5, BASE + 5, 6.5, -90f, 20f),
                 new PlanArene.Point(-4.5, BASE + 5, 7.5, -90f, 20f));
         PlanArene.Point arrivee = new PlanArene.Point(xArrivee + 12.5, sArrivee + 1, -3.5, 90f, 0f);
-        double cxMid = (xMin + xMax) / 2.0;
-        PlanArene.Point spect = new PlanArene.Point(cxMid, sMax + 24, -22, 0f, 38f);
+        // au-dessus de l'axe du couloir, juste après le départ, le regard le long du parcours
+        PlanArene.Point spect = new PlanArene.Point(6.5, BASE + 13, 0.5, -90f, 38f);
         return new Circuit(carte, m, xMin, tab, 0, xArrivee, pieges, herse, grille, coureurs, cabine, acces,
                 apparitions, piegeur, arrivee, spect, heure, decor);
     }

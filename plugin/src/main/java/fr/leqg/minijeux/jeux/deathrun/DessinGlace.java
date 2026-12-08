@@ -10,27 +10,32 @@ import java.util.List;
 /**
  * Le Château de glace (logique pure) : les remparts d'un château gelé, au coucher du soleil. Sol de glace,
  * stalactites, congères, bourrasques, trappes, glace qui craque, pendules de glace, murs qui se referment ; des
- * marches, des sauts et un pont sur le vide. Autour : la neige, des sapins, des pics de glace, des tours à créneaux
- * et un lac gelé.
+ * marches, des sauts et un pont sur le vide. Le sol normal est de neige et de pierre (il ne glisse pas) ; trois
+ * parties : la grotte de glace, le hall gelé (quartz, lanternes des âmes), le pont (bannières). Autour : la neige, des
+ * sapins, des pics de glace, des tours à créneaux et un lac gelé.
  */
 final class DessinGlace {
 
+    /**
+     * Le sol normal ne glisse pas (neige, calcite, quartz) : seule la glace des pièges glisse, et les dalles fragiles
+     * (glace translucide, verre bleu) se voient sur le sol blanc.
+     */
     static final Theme THEME = new Theme(
-            List.of("packed_ice", "snow_block", "packed_ice", "polished_diorite"),
-            "blue_ice", "spruce_trapdoor", "snow_block", "ice",
-            "ice", "powder_snow", "packed_ice", "polished_diorite", "snow_block", "blue_ice",
-            "diorite_slab[type=bottom,waterlogged=false]", "packed_ice", "light_blue_stained_glass_pane",
+            List.of("snow_block", "calcite", "snow_block", "smooth_quartz"),
+            "polished_andesite", "spruce_trapdoor", "light_gray_concrete", "ice",
+            "light_blue_stained_glass", "powder_snow", "packed_ice", "polished_diorite", "snow_block",
+            "quartz_pillar[axis=y]", "diorite_slab[type=bottom,waterlogged=false]", "polished_andesite", "glass_pane",
             "polished_diorite", "spruce_planks", "light_blue_concrete", "birch_button", "sea_lantern",
-            Etats.torcheMurale("soul_wall_torch", "south"), "packed_ice", "blue_ice", "packed_ice", "blue_ice",
-            "polished_diorite_stairs", "iron_bars", "ice");
+            Etats.torcheMurale("soul_wall_torch", "south"), "packed_ice", "polished_blackstone", "packed_ice",
+            "blue_ice", "polished_diorite_stairs", "iron_bars", "ice", "polished_blackstone_bricks", "", "");
 
     private DessinGlace() {
     }
 
     static Circuit dessiner(long graine) {
         Parcours pc = new Parcours(THEME, graine);
-        pc.depart().plat(2)
-                .piege(TypePiege.GLACE, "Le sol de glace")
+        pc.depart().plat(2).sauts(2)
+                .piegeFacile(TypePiege.GLACE, "Le sol de glace")
                 .piege(TypePiege.STALACTITES, "Les stalactites")
                 .monter(2)
                 .piege(TypePiege.CONGERE, "La congère")
@@ -80,9 +85,11 @@ final class DessinGlace {
         tour(p, r, Parcours.HALL_X1 - 6, 12);
         tour(p, r, pc.xArrivee() + Parcours.HALL_ARRIVEE + 6, -14);
         tour(p, r, pc.xArrivee() + Parcours.HALL_ARRIVEE + 6, 14);
+        parties(pc);
         // créneaux sur le mur de gauche
         for (int x = 0; x < pc.xArrivee(); x++) {
-            if (Math.floorMod(x, 2) == 0 && m.vide(x, pc.haut(x) + 7, Parcours.MUR_G)) {
+            if (Math.floorMod(x, 2) == 0 && m.vide(x, pc.haut(x) + 7, Parcours.MUR_G)
+                    && m.est(x, pc.haut(x) + 6, Parcours.MUR_G, "diorite_slab")) {
                 m.poser(x, pc.haut(x) + 7, Parcours.MUR_G, "polished_diorite");
             }
         }
@@ -117,7 +124,34 @@ final class DessinGlace {
                 }
             }
         }
-        Paysage.fete(pc, new String[]{"light_blue", "white", "cyan", "blue"});
+        Paysage.fete(pc, new String[]{"light_blue", "white", "cyan", "blue"}, "sea_lantern", "polished_blackstone");
+    }
+
+    /** Les trois parties : la grotte de glace, le hall gelé, le pont du rempart. */
+    private static void parties(Parcours pc) {
+        Maquette m = pc.maquette();
+        int a = pc.xArrivee() / 3;
+        int c = 2 * pc.xArrivee() / 3;
+        Paysage.repeindre(pc, 1, a, new Paysage.Section("packed_ice", "snow_block", "blue_ice",
+                List.of("snow_block", "snow_block", "calcite", "polished_diorite")));
+        Paysage.repeindre(pc, a, c, new Paysage.Section("smooth_quartz", "quartz_bricks", "quartz_pillar[axis=y]",
+                List.of("smooth_quartz", "white_concrete", "calcite", "smooth_quartz")));
+        String[] bannieres = {"light_blue", "white", "blue"};
+        for (int x = 1; x < pc.xArrivee(); x++) {
+            int h = pc.haut(x);
+            if (x < a) {
+                if (Math.floorMod(x, 5) == 2) {
+                    Paysage.surLeMur(pc, x, "ice");
+                }
+            } else if (x < c) {
+                if (Math.floorMod(x, 6) == 0) {
+                    Paysage.surLeMur(pc, x, Etats.lanterne("soul_lantern", false));
+                }
+            } else if (Math.floorMod(x, 6) == 0 && m.vide(x, h + 4, -Parcours.LARGE)
+                    && !m.vide(x, h + 4, Parcours.MUR_G)) {
+                m.poser(x, h + 4, -Parcours.LARGE, Etats.banniereMurale(bannieres[Math.floorMod(x / 6, 3)], "south"));
+            }
+        }
     }
 
     private static void tour(Pinceau p, Paysage.Relief r, int x, int z) {

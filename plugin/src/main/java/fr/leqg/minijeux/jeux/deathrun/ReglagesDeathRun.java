@@ -18,16 +18,21 @@ import org.jetbrains.annotations.Nullable;
  * @param piegesSeul          seul (ou quand le piégeur est parti), les pièges se déclenchent tout seuls, au hasard
  * @param carte               la carte imposée (null : automatique, au hasard ou d'après le vote)
  * @param vote                les joueurs de la file votent pour la carte (en automatique seulement)
+ * @param avertissementMs     le petit délai entre l'appui du piégeur et l'action du piège (cliquetis, fumée, voyant
+ *                            orange) : le coureur attentif a le temps de réagir ; 0 : les pièges partent tout de suite
+ * @param chasseFinSec        quand plus aucun coureur n'est en course, le temps laissé aux arrivés pour attraper le
+ *                            piégeur (0 : la manche finit tout de suite)
  */
 public record ReglagesDeathRun(boolean visible, int joueursMin, int joueursMax, int manches, int chacunSonTourJusqua,
                                int dureeMancheSec, int deuxPiegeursDes, int rechargePourcent, boolean chasse,
-                               boolean piegesSeul, @Nullable CarteDeathRun carte, boolean vote) {
+                               boolean piegesSeul, @Nullable CarteDeathRun carte, boolean vote, int avertissementMs,
+                               int chasseFinSec) {
 
     public static final int JOUEURS_MAX = 12;
     public static final int MANCHES_MAX = 12;
 
     public static ReglagesDeathRun defaut() {
-        return new ReglagesDeathRun(true, 2, 12, 1, 4, 300, 10, 100, true, true, null, true);
+        return new ReglagesDeathRun(true, 2, 12, 1, 4, 300, 10, 100, true, true, null, true, 400, 20);
     }
 
     /** Le vote de la carte est-il ouvert (carte automatique, vote permis) ? */

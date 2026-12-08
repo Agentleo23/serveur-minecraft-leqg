@@ -18,14 +18,24 @@ public final class EtatPieges {
 
     private final List<Piege> pieges;
     private final int pourcent;
+    private final long avertissement;
     private final Etat[] etats;
     private final long[] depuis;
     private final long[] jusqua;
     private final int[] declenches;
 
     public EtatPieges(List<Piege> pieges, int rechargePourcent) {
+        this(pieges, rechargePourcent, 0);
+    }
+
+    /**
+     * @param avertissementMs le délai entre le déclenchement et l'action (le piège est déjà « en marche », voyant
+     *                        orange : il prévient avant d'agir)
+     */
+    public EtatPieges(List<Piege> pieges, int rechargePourcent, long avertissementMs) {
         this.pieges = List.copyOf(pieges);
         this.pourcent = Math.max(50, Math.min(300, rechargePourcent));
+        this.avertissement = Math.max(0, Math.min(1000, avertissementMs));
         int n = pieges.size();
         etats = new Etat[n];
         depuis = new long[n];
@@ -56,7 +66,7 @@ public final class EtatPieges {
         }
         etats[i] = Etat.ACTIF;
         depuis[i] = now;
-        jusqua[i] = now + pieges.get(i).type().actifMs();
+        jusqua[i] = now + avertissement + pieges.get(i).type().actifMs();
         declenches[i]++;
         return true;
     }
@@ -110,6 +120,16 @@ public final class EtatPieges {
 
     public boolean actif(int i) {
         return etats[i] == Etat.ACTIF;
+    }
+
+    /** Le délai d'avertissement (le piège prévient, puis agit). */
+    public long avertissement() {
+        return avertissement;
+    }
+
+    /** Le piège est-il en marche et encore en train de prévenir (il n'agit pas encore) ? */
+    public boolean previent(int i, long now) {
+        return etats[i] == Etat.ACTIF && now - depuis[i] < avertissement;
     }
 
     /** Combien de fois ce piège a été déclenché dans la manche. */
