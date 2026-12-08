@@ -1138,7 +1138,7 @@ final class PartieDeathRun extends Jeu {
         BossBar.Color couleur = BossBar.Color.RED;
         switch (phase) {
             case ROLES -> {
-                long s = Math.max(0, (phaseJusqua - now + 999) / 1000);
+                long s = Math.max(1, (phaseJusqua - now + 999) / 1000); // jamais « 0 seconde »
                 nom = "<yellow>Départ dans " + TextUtil.count(s, "seconde", "secondes") + "</yellow>"
                         + (solo() ? "" : " <gray>· Piégeur : <red>" + nomsPiegeurs());
                 couleur = BossBar.Color.YELLOW;
@@ -1226,7 +1226,9 @@ final class PartieDeathRun extends Jeu {
                     + coureursTxt;
         }
         if (arrives.contains(p.getUniqueId())) {
-            return grilleOuverte && !attrape ? "<gray>Monte l'escalier au fond : <red>attrape le piégeur !" : null;
+            // rappelé 3 s seulement (la barre d'action est juste au-dessus du chat)
+            return grilleOuverte && !attrape && courte(p, -1, now)
+                    ? "<gray>Monte l'escalier au fond : <red>attrape le piégeur !" : null;
         }
         Piege suivant = null;
         for (Piege pg : circuit.pieges()) {
@@ -1235,13 +1237,7 @@ final class PartieDeathRun extends Jeu {
                 break;
             }
         }
-        int num = suivant == null ? 0 : suivant.numero();
-        long[] a = annonce.get(p.getUniqueId());
-        if (a == null || a[0] != num) {
-            a = new long[]{num, now + ANNONCE_PIEGE_MS};
-            annonce.put(p.getUniqueId(), a);
-        }
-        if (now >= a[1]) {
+        if (!courte(p, suivant == null ? 0 : suivant.numero(), now)) {
             return null;
         }
         if (suivant == null) {
@@ -1249,6 +1245,16 @@ final class PartieDeathRun extends Jeu {
         }
         return "<gray>Piège <white>" + suivant.numero() + "</white>/" + circuit.pieges().size() + " : <white>"
                 + suivant.nom();
+    }
+
+    /** Vrai pendant 3 s chaque fois que ce qu'on annonce au joueur (la clé) change. */
+    private boolean courte(Player p, int cle, long now) {
+        long[] a = annonce.get(p.getUniqueId());
+        if (a == null || a[0] != cle) {
+            a = new long[]{cle, now + ANNONCE_PIEGE_MS};
+            annonce.put(p.getUniqueId(), a);
+        }
+        return now < a[1];
     }
 
     @Override
@@ -1347,8 +1353,13 @@ final class PartieDeathRun extends Jeu {
         if (dejaPieges.contains(id)) {
             int pg = statPieges.getOrDefault(id, 0);
             int m = statMorts.getOrDefault(id, 0);
-            parts.add("<white>" + TextUtil.count(pg, "piège déclenché", "pièges déclenchés") + "</white>, <white>"
-                    + TextUtil.count(m, "coureur piégé", "coureurs piégés") + "</white>");
+            if (pg == 0) {
+                parts.add("aucun piège déclenché");
+            } else {
+                parts.add("<white>" + TextUtil.count(pg, "piège déclenché", "pièges déclenchés") + "</white>, "
+                        + (m == 0 ? "personne de piégé"
+                        : "<white>" + TextUtil.count(m, "coureur piégé", "coureurs piégés") + "</white>"));
+            }
         }
         if (parts.isEmpty()) {
             return "<gray>Ton Death Run : pas d'arrivée cette fois.";

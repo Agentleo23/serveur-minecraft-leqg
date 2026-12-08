@@ -220,14 +220,14 @@ const logDepuis = (l0) => logText().slice(l0);
 const sansErreur = (l0) => { const log = logDepuis(l0); return [!/Death Run : |Exception|\tat fr\.leqg/.test(log), (log.match(/.*(Exception|Death Run : ).*/g) || []).slice(0, 3).join(' | ')]; };
 const reperes = (bots) => Object.fromEntries(bots.map((b) => [b.username, b.inbox.length]));
 async function attendreDepart (bots, since, ms = 60000) {
-  const ok = await waitFor(() => bots.every((b) => said(b, /Death Run : (visite\. )?Carte/, since[b.username] || 0)), ms, 200);
+  const ok = await waitFor(() => bots.every((b) => said(b, /Death Run (?:: (?:visite\. )?Carte|· )/, since[b.username] || 0)), ms, 200);
   // le nom du piégeur arrive dans un message à part, juste après (rien en visite)
   if (ok && bots.length > 1) await waitFor(() => bots.some((b) => piegeursAnnonces(b, since[b.username] || 0).length > 0), 3000, 100);
   return ok;
 }
 /** Le nom du piégeur (ou des piégeurs) annoncé depuis ce repère. */
 function piegeursAnnonces (bot, since) {
-  const m = bot.inbox.slice(since).reverse().map((x) => x.match(/(?:le piégeur est|les piégeurs sont) (.+)\.$/)).find(Boolean);
+  const m = bot.inbox.slice(since).reverse().map((x) => x.match(/(?:[Ll]e piégeur est|[Ll]es piégeurs sont) (.+)\.$/)).find(Boolean);
   return m ? m[1].split(/, | et /) : [];
 }
 const tp = (w, n, [x, y, z], yaw = 0, pitch = 0) => rcon(`execute in ${w} run tp ${n} ${x} ${y} ${z} ${yaw} ${pitch}`);
@@ -490,7 +490,8 @@ S.R1 = async () => {
     const tA = C.inbox.length;
     check(await appuyer(T, w, p1), 'R1 le piégeur clique le bouton');
     check(await waitFor(() => voyant(w, p1, 'orange'), 1500, 100), 'R1 voyants orange : le piège est en marche');
-    check(combienSont(w, p1.blocs) < p1.blocs.length, 'R1 les trappes s\'ouvrent');
+    // l'avertissement (avertissement-ms : 0,4 s) passe avant que les trappes s'ouvrent
+    check(await waitFor(() => combienSont(w, p1.blocs) < p1.blocs.length, 1500, 50), 'R1 les trappes s\'ouvrent (après l\'avertissement)');
     check(await saidSoon(C, new RegExp(`${A.username} s'est fait piéger : « ${p1.nom} » \\(par ${tn}\\)`), tA, 5000), 'R1 coureur piégé, crédité au piégeur', C.inbox.slice(tA).join(' | '));
     check(await waitFor(() => mode(A.username) === 3, 3000, 200), 'R1 le coureur piégé regarde en spectateur');
     check(await waitFor(() => voyant(w, p1, 'red'), 4000, 100), 'R1 voyants rouges : le piège se recharge');
@@ -531,9 +532,12 @@ S.R1 = async () => {
     const r2 = await courir(D, 'temple', RELEVE.temple.xArrivee + 1.5, 20000);
     check(r2.arrive, 'R1 un deuxième coureur arrive', JSON.stringify(r2));
     check(await saidSoon(A, new RegExp(`${D.username} arrive 2e en`), tF, 4000), 'R1 « … arrive 2e en … »', A.inbox.slice(tF).join(' | '));
-    check(await saidSoon(A, new RegExp(`Death Run : ${C.username} gagne en \\d:\\d\\d\\.\\d \\(1 coureur piégé\\)`), tF, 6000), 'R1 fin : « C gagne en … (1 coureur piégé) »', A.inbox.slice(tF).join(' | '));
+    check(await saidSoon(A, /Death Run · arrivée en \d:\d\d\.\d · 1 coureur éliminé\./, tF, 6000)
+      && await saidSoon(A, new RegExp(`Death Run : ${C.username} gagne !`), tF, 6000)
+      && A.inbox.slice(tF).filter((m) => new RegExp(`${C.username} gagne`).test(m)).length === 1,
+    'R1 fin : « arrivée en … · 1 coureur éliminé », une seule ligne « C gagne ! »', A.inbox.slice(tF).join(' | '));
     check(await saidSoon(A, new RegExp(`Meilleur piégeur : ${tn} \\(1 coureur piégé\\) · le plus rapide : ${C.username}`), tF, 8000), 'R1 bilan : meilleur piégeur, le plus rapide', A.inbox.slice(tF).join(' | '));
-    check(await saidSoon(C, /Tu as /, tF, 8000), 'R1 bilan personnel', C.inbox.slice(tF).filter((m) => /Tu as/.test(m)).join(' | '));
+    check(await saidSoon(C, /Ton Death Run : 1 arrivée \(meilleur temps \d:\d\d\.\d\)\./, tF, 8000), 'R1 bilan personnel « Ton Death Run : 1 arrivée (meilleur temps …) »', C.inbox.slice(tF).filter((m) => /Ton Death Run/.test(m)).join(' | '));
     check(await saidSoon(C, /Rejouer au Death Run/, tF, 30000), 'R1 revanche proposée');
     const s1 = {};
     s1[C.username] = await compteurs(uu[C.username], 'mj.deathrun.victoires-coureur', (s0[C.username]['mj.deathrun.victoires-coureur'] || 0) + 1);
@@ -570,7 +574,8 @@ S.R2 = async () => {
       await telecommande(T, w, p);
       check(await waitFor(() => voyant(w, p, 'orange'), 1500, 100), `R2a télécommande : « ${p.nom} » en marche`);
       check(await saidSoon(T, new RegExp(`${A.username} s'est fait (piéger : « ${p.nom} »|écraser)`), t0, 5000), 'R2a coureur écrasé par la presse', T.inbox.slice(t0).join(' | '));
-      check(await saidSoon(T, new RegExp(`Death Run : personne n'arrive : ${T.username} gagne \\(1 coureur piégé\\)`), t0, 5000), 'R2a « personne n\'arrive : T gagne »', T.inbox.slice(t0).join(' | '));
+      check(await saidSoon(T, /Death Run · personne n'arrive au bout · 1 coureur éliminé\./, t0, 5000)
+        && await saidSoon(T, new RegExp(`Death Run : ${T.username} gagne !`), t0, 5000), 'R2a « personne n\'arrive au bout · 1 coureur éliminé », « T gagne ! »', T.inbox.slice(t0).join(' | '));
       check(await titreSoon(T, /gagne/, 0, 5000), 'R2a titre de la victoire');
       const s1 = await compteurs(uuidOf(T.username), 'mj.deathrun.victoires-piegeur', (s0['mj.deathrun.victoires-piegeur'] || 0) + 1);
       check(dl(s0, s1, 'mj.deathrun.victoires') === 1 && dl(s0, s1, 'mj.deathrun.victoires-piegeur') === 1, 'R2a stats : victoire de piégeur', JSON.stringify(s1));
@@ -584,7 +589,8 @@ S.R2 = async () => {
     try {
       const T = B[pieg[0]];
       const t0 = T.inbox.length;
-      check(await saidSoon(T, new RegExp(`Death Run : temps écoulé, ${T.username} gagne \\(0 coureur piégé\\)`), t0, 80000), 'R2b « temps écoulé, T gagne (0 coureur piégé) »', T.inbox.slice(t0).join(' | '));
+      check(await saidSoon(T, /Death Run · temps écoulé\.$/, t0, 80000)
+        && await saidSoon(T, new RegExp(`Death Run : ${T.username} gagne !`), t0, 5000), 'R2b « temps écoulé. » (sans « 0 coureur »), « T gagne ! »', T.inbox.slice(t0).join(' | '));
       await finPropre('R2b', names, bots, avant, l0);
     } finally { await remettre(); }
   }
@@ -608,7 +614,7 @@ S.R3 = async () => {
       const tm = B[piegeurs[m - 1]];
       void tm;
       for (const n of names.filter((x) => x !== piegeurs[m - 1])) tuer(n);
-      check(await saidSoon(a, /Death Run : personne n'arrive : .+ gagne la manche/, t, 6000), `R3 manche ${m} : le piégeur gagne la manche`, a.inbox.slice(t).join(' | '));
+      check(await saidSoon(a, /Death Run · personne n'arrive, .+ gagne la manche/, t, 6000), `R3 manche ${m} : le piégeur gagne la manche`, a.inbox.slice(t).join(' | '));
       check(said(a, /Points : /, t), `R3 manche ${m} : les points`);
       if (m < 3) {
         check(await titreSoon(a, /Manche suivante/, 0, 4000), `R3 manche ${m} : entracte`);
@@ -681,7 +687,7 @@ S.R4 = async () => {
         const ok = await waitFor(() => combienSont(w, p.blocs) === p.blocs.length && voyant(w, p, p.unique ? 'gray' : 'lime'), attente, 300);
         check(ok, `R4 ${carte} ${p.numero} « ${p.nom} » remis (blocs de la carte, voyant ${p.unique ? 'gris : unique' : 'vert'})`, `${combienSont(w, p.blocs)}/${p.blocs.length}`);
         if (p.mecanisme === 'CHUTE' || p.mecanisme === 'PENDULE' || p.mecanisme === 'PROJECTILES') {
-          check(await waitFor(() => nbEntites(w, `@e[type=!minecraft:player,type=!minecraft:firework_rocket,x=${p.x1 - 3},y=${p.sol - 8},z=-6,dx=${p.x2 - p.x1 + 6},dy=24,dz=12]`) === 0, 4000, 300),
+          check(await waitFor(() => nbEntites(w, `@e[type=!minecraft:player,type=!minecraft:firework_rocket,tag=!leqg_deathrun_decor,x=${p.x1 - 3},y=${p.sol - 8},z=-6,dx=${p.x2 - p.x1 + 6},dy=24,dz=12]`) === 0, 4000, 300),
             `R4 ${carte} ${p.numero} : plus rien qui traîne (flèches, blocs, lames)`);
         }
       }
@@ -770,7 +776,7 @@ S.R6 = async () => {
     check(await attendreDepart(bots, r0), 'R6 départ');
     await waitFor(() => piegeursAnnonces(bots[0], r0[names[0]]).length > 0, 4000, 100);
     const pieg = piegeursAnnonces(bots[0], r0[names[0]]);
-    check(pieg.length === 2 && said(bots[0], /les piégeurs sont/, r0[names[0]]), 'R6 deux piégeurs annoncés', pieg.join(', '));
+    check(pieg.length === 2 && said(bots[0], /[Ll]es piégeurs sont/, r0[names[0]]), 'R6 deux piégeurs annoncés', pieg.join(', '));
     check(pieg.every((n) => { const p = pos(n); return p.z > 4.8 && p.z < 8.2; }), 'R6 les deux piégeurs sont dans la cabine');
     const coureurs = names.filter((n) => !pieg.includes(n));
     check(coureurs.every((n) => pos(n).x < 0), 'R6 dix coureurs dans la salle de départ');
@@ -815,7 +821,7 @@ S.R7 = async () => {
       const t0 = A.inbox.length;
       check(await retour(D), 'R7a /survie pendant les rôles');
       comparerSurvie(D.username, avant[D.username], 'R7a-roles');
-      check(await saidSoon(A, new RegExp(`${D.username} abandonne`), t0, 3000), 'R7a « … abandonne »', A.inbox.slice(t0).join(' | '));
+      check(await saidSoon(A, new RegExp(`${D.username} (?:abandonne|est parti)`), t0, 3000), 'R7a « … abandonne »', A.inbox.slice(t0).join(' | '));
       await quit(T);
       const T2 = await join(T.username);
       check(dim(T.username) === 'minecraft:overworld', 'R7a piégeur parti pendant les rôles : en survie à la connexion');
@@ -895,7 +901,7 @@ S.R7 = async () => {
       check(await titreSoon(R, /Partez/, 0, 15000), 'R7c manche 1 : départ');
       const t1 = R.inbox.length;
       tuer(R.username);
-      check(await saidSoon(R, /Death Run : personne n'arrive : .+ gagne la manche/, t1, 6000), 'R7c manche 1 finie', R.inbox.slice(t1).join(' | '));
+      check(await saidSoon(R, /Death Run · personne n'arrive, .+ gagne la manche/, t1, 6000), 'R7c manche 1 finie', R.inbox.slice(t1).join(' | '));
       check(await titreSoon(R, /Manche suivante/, 0, 5000), 'R7c entracte');
       const t2 = R.inbox.length;
       await quit(T);
@@ -974,7 +980,7 @@ S.R9 = async () => {
       const t = B[pg].inbox.length;
       await appuyer(B[pg], w, p);
       check(await saidSoon(B[pg], new RegExp(`${c} s'est fait piéger : « ${p.nom} » \\(par ${pg}\\)`), t, 6000), `R9 après le reload, ${carte} : le piège marche`, B[pg].inbox.slice(t).join(' | '));
-      check(await saidSoon(B[pg], new RegExp(`Death Run : personne n'arrive : ${pg} gagne`), t, 6000), `R9 ${carte} : le piégeur gagne`);
+      check(await saidSoon(B[pg], new RegExp(`(?:Death Run : ${pg} gagne|personne n'arrive, ${pg} gagne)`), t, 6000), `R9 ${carte} : le piégeur gagne`);
     }
     check(!said(B.Rx3, /Rx1 s'est fait|Rx2 s'est fait/, 0) && !said(B.Rx1, /Rx3 s'est fait|Rx4 s'est fait/, 0), 'R9 chaque partie n\'entend que la sienne');
     await finPropre('R9', ['Rx1', 'Rx2', 'Rx3', 'Rx4'], bots, avant, l0);

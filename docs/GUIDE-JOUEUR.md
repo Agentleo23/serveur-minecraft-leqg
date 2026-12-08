@@ -824,16 +824,26 @@ si personne n'arrive (tout le monde est tombé, ou les 5 minutes sont passées),
 - **Le piégeur** est tiré au sort (jamais celui de la partie d'avant, si possible) ; à partir de 10 joueurs, il y en a
   **deux**. Il longe sa cabine, au-dessus du parcours, et **clique le bouton** en face d'un piège quand un coureur
   passe dessus, ou fait **clic droit avec sa télécommande** (le levier rouge) en regardant le piège (5 blocs au plus).
-  Le **voyant** de chaque piège (sur le pupitre et au mur) dit où il en est : **vert** = prêt, **orange** = en
-  marche, **rouge** = il se recharge, **gris** = déjà utilisé (quelques pièges ne servent qu'une fois). Les pièges se
-  remettent en place tout seuls.
-- **Les coureurs** partent ensemble quand la **herse** s'ouvre. Trappes, flèches, dalles qui cèdent, lames qui
-  balancent, braseros, toiles d'araignée, éboulements, pistons, murs qui se referment, presses qui écrasent, jets de
-  vapeur, sol glissant, bourrasques, stalactites… Chaque piège laisse toujours une chance : regarde le voyant au mur,
-  attends ou fonce. Un coureur qui meurt **regarde la suite** en spectateur.
+  La vitre de la cabine descend jusqu'au plancher : colle-toi contre elle pour voir passer les coureurs. Chaque
+  bouton porte une étiquette « numéro · nom du piège ». Le **voyant** de chaque piège (sur le pupitre et au mur, avec
+  son numéro) dit où il en est : **vert** = prêt, **orange** = en marche, **rouge** = il se recharge, **gris** = déjà
+  utilisé (quelques pièges ne servent qu'une fois). Les pièges se remettent en place tout seuls.
+- **Les coureurs** partent ensemble quand la **herse** s'ouvre (les trois lampes au-dessus s'allument rouge, orange,
+  jaune, puis tout passe au vert). Trappes, flèches, dalles qui cèdent, lames qui balancent, braseros, toiles
+  d'araignée, éboulements, pistons, murs qui se referment, presses qui écrasent, jets de vapeur, sol glissant,
+  bourrasques, stalactites… **Chaque piège se voit avant** : une bande de couleur au sol marque son début et sa fin,
+  les braseros, le plafond percé (ce qui tombe), les lames garées au-dessus du mur sont là dès le départ. Et juste
+  avant qu'il parte, **un cliquetis et un peu de fumée** te laissent une fraction de seconde. Le premier piège garde
+  une **bande sûre le long du mur de gauche**. Chaque piège laisse toujours une chance : regarde le voyant au mur,
+  attends ou fonce. À droite, « Avancée : N % » dit où tu en es du parcours. Un coureur qui meurt **regarde la
+  suite** en spectateur, au-dessus du couloir : **clic gauche** sur un coureur pour le suivre, **Maj** pour le
+  lâcher. (Le petit repère de couleur sur la barre d'expérience, c'est la barre de repérage de Minecraft : elle
+  montre où sont les autres joueurs.)
 - **La chasse** : les coureurs arrivés reçoivent une épée ; ils peuvent **monter l'escalier au fond de la salle
   d'arrivée** et entrer dans la cabine : **un seul coup d'épée attrape le piégeur** : il est éliminé et ses pièges
-  s'arrêtent, la voie est libre pour les autres coureurs.
+  s'arrêtent, la voie est libre pour les autres coureurs (« Piégeur attrapé ! », feux d'artifice). Quand **plus
+  personne ne court** (tous arrivés ou tombés), les arrivés ont encore **20 secondes** pour l'attraper (barre
+  « Chasse au piégeur »), puis la manche s'arrête.
 - **Les manches et les points** : avec **4 joueurs ou moins**, chacun est piégeur une fois (une manche chacun) et on
   compte les points. Coureur : **5** points pour le premier arrivé, 3 pour le deuxième, 2 pour le troisième, 1 pour
   les suivants. Piégeur : **1** point par coureur piégé, **3** de plus si personne n'arrive. Le plus de points gagne.
@@ -842,9 +852,10 @@ si personne n'arrive (tout le monde est tombé, ou les 5 minutes sont passées),
 - **Pas de triche** : pas de vol, de perle de l'Ender ni d'élytres, et on ne passe pas par-dessus les murs du
   parcours.
 - **Trois parcours**, au vote dans le menu :
-  - **Le Temple du QG** : des couloirs de grès et d'or, torches et pièges anciens, au cœur de la jungle.
-  - **L'Usine du QG** : tapis, presses, pistons et vapeur, sous les lumières de l'atelier.
-  - **Le Château de glace** : remparts gelés, patinoire, stalactites et bourrasques, au coucher du soleil.
+  - **Le Temple du QG** : des couloirs de grès et d'or, une crypte et un jardin, au cœur de la jungle.
+  - **L'Usine du QG** : tapis, presses, pistons et vapeur, une chaufferie et un entrepôt de tonneaux.
+  - **Le Château de glace** : une grotte gelée, un hall de quartz et un pont, stalactites et bourrasques, au
+    coucher du soleil. Le sol est de neige et de pierre (seuls les pièges glissent).
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
   affaires (rien du jeu ne passe en survie). Si le piégeur part, les pièges se déclenchent tout seuls.
 

@@ -3678,3 +3678,50 @@ cheminées, le Château de glace au coucher du soleil entre les sapins. À revoi
 d'ensemble « de côté » de l'Usine est masquée par une cheminée ; l'action « Piège N/15 » s'affiche par-dessus le
 chat ; le bot rate deux sauts sur la glace en courant (le parcours reste faisable : arrivé, reparti du dernier
 endroit sûr).
+
+### Retouches du directeur artistique du Death Run (2.15.0)
+
+Même branche `leqg44/deathrun`, rien de publié ni poussé. Toutes les retouches faites, sauf deux expliquées plus bas.
+
+**Jeu** : cliquetis et petite fumée **0,4 s avant** chaque piège (`avertissement-ms: 400`, `0` = instantané, comme
+avant : la question est laissée au propriétaire) ; **chasse de 20 s** quand tous les coureurs sont arrivés (ou piégés)
+alors que le piégeur peut encore être attrapé (`chasse-fin-secondes: 20`, barre « Chasse au piégeur : m:ss »), fin
+3 s après la capture ; capture fêtée (« Piégeur attrapé ! / par X », son de défi, feux d'artifice) ; spectateur placé
+au-dessus du couloir, un peu en arrière, avec « clic gauche … Maj pour le lâcher » ; lampes du départ (éteintes, puis
+rouge, orange, jaune, et vertes à « Partez ! ») ; écriteaux (au pupitre : numéro et nom à la couleur du voyant ; dans
+le couloir : numéro au-dessus du voyant ; « DÉPART » et « ARRIVÉE ») ; barre d'action courte (3 s, seulement quand
+elle change : plus par-dessus le chat) ; tableau « Tu es piégeur / coureur / arrivé », « Tu es éliminé » en gris,
+« Avancée : N % » ; textes revus (annonces, fin de manche sur une ligne, « X, le piégeur, est parti. », « X abandonne.
+N coureurs en course. », bilan « Ton Death Run : … », jamais « 0 seconde » ni « 0 piège déclenché ») ; icône du menu :
+crochet de fil (piège). **Cabine** plus basse, pupitre dans le sol, vitre claire jusqu'en bas. **Pièges visibles au
+repos** : braseros, bandes d'alerte, plafond en damier, chaînes, pendules garés au-dessus du mur. **Château de glace**
+moins glissant et moins bleu ; **bande sûre** le long du mur au premier piège (trappes et glissade). Cartes : hall du
+départ (bannières, lampes), lettres de l'arrivée lumineuses, salles par section, grilles, tapis et ateliers de
+l'Usine.
+
+**Pas fait (et pourquoi)** : le **balcon** au-dessus du couloir (il retirait de la hauteur sous plafond et gênait les
+pièges qui tombent d'en haut) ; les **pendules** restent garés à +58° au-dessus du mur de gauche : chaîne et poutre se
+voient, la lame est en partie cachée (plus bas, elle gênerait le saut). **D2** : le repère cyan est la barre de
+repérage de 26.3 (vanilla), pas un objet du jeu ; on a ajouté « Avancée : N % » au tableau.
+
+Banc : `deathrun-banc.js` attend les nouveaux textes ; R4 ne compte plus comme « qui traîne » les affichages marqués
+`leqg_deathrun_decor` (écriteaux et pendules garés, qui restent toute la partie exprès ; retirés à la fin).
+Nouveaux tests JUnit : `lePremierPiegeLaisseUneBandeSureLeLongDuMur`, `lesLampesDuDepartSontEteintesAuDessin`.
+
+**Résultats** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1147 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés ; le seul échec : `maj-publication.properties` encore en 2.14.0, exprès) · 71 OK |
+| `deathrun-banc.js tout` (1er passage) | R1-R3 au vert ; R4 : 12 échecs « plus rien qui traîne » = les écriteaux et pendules garés (voulus) → marqués `leqg_deathrun_decor` |
+| `deathrun-banc.js tout` (2e passage) | 500 réussis : « les trappes s'ouvrent » regardé tout de suite après l'appui (l'avertissement de 0,4 s passe avant → attendu jusqu'à 1,5 s) ; R6 « Les piégeurs sont » avec une majuscule (une seule manche) pas reconnu, et R7/R8 en cascade (bots de R6 restés en partie) → banc corrigé |
+| `deathrun-banc.js tout` (final, serveur neuf) | **615/615** (jar SHA-256 `f8cc38368b04…`) : R1 78, R2 57, R3 69, R4 169 (les 45 pièges déclenchés et remis), R5 32 (Temple 0:48.9, Usine 0:48.1, **Glace 0:49.8 sans tomber**, contre 2 chutes avant les retouches), R6 74 (12 bots, deux piégeurs, 2,2 ms par tick), R7 79, R8 14, R9 43 |
+
+**Au vrai client** (mêmes réglages qu'avant ; captures avant/après côte à côte dans le dossier de travail
+`apres/cmp/`) : vue du piégeur et pupitre (vitre claire jusqu'au sol, écriteaux lisibles), cabine vue du couloir,
+départ (herse, lampes, « DÉPART »), arrivée (lettres lumineuses), pièges au repos (braseros, damier, chaînes, pendules
+garés), Glace moins bleue, Usine (grilles, tapis), spectateur au-dessus du couloir, « Piégeur attrapé ! », barre de la
+chasse « 0:18 » puis la fin, lampes rouge → orange → jaune → vert (le rendu logiciel du client a ~1 s de retard sur
+la barre de boss ; l'état du serveur est juste), icône du menu. Pas vérifiable sur le banc : les sons (cliquetis,
+défi), le rendu des lampes sur une vraie carte graphique.

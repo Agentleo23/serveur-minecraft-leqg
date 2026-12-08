@@ -225,6 +225,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **08/12/2026** (nuit, plus tard) — **Retouches du directeur artistique du Death Run (2.15.0)** (même branche
+  `leqg44/deathrun`, rien de publié ni poussé) : toutes faites sauf le balcon (il gênait les pièges d'en haut) ;
+  cabine plus basse, vitre claire jusqu'au sol, pupitre dans le sol, écriteaux des pièges ; pièges visibles au repos
+  (braseros, damier, chaînes, pendules garés au-dessus du mur, lame en partie cachée) ; cliquetis 0,4 s avant chaque
+  piège (`avertissement-ms`, 0 = instantané : **question au propriétaire**) ; bande sûre au premier piège ; Château de
+  glace moins glissant et moins bleu ; chasse de 20 s quand tous sont arrivés (`chasse-fin-secondes`) ; capture du
+  piégeur fêtée ; spectateur au-dessus du couloir ; lampes du départ ; « Avancée : N % » (le repère cyan = barre de
+  repérage vanilla) ; textes revus. Bancs : JUnit 1147, `deathrun-banc.js tout` 615/615 (Glace courue sans tomber ; détails dans TESTING, « Retouches du
+  directeur artistique du Death Run »), vrai client avant/après. **Reste** : sceptique, publier avec l'accord du
+  propriétaire ; puis Le Mur (2.16.0).
 - **08/12/2026** (nuit) — **2.15.0 (plugin, branche locale `leqg44/deathrun`, /home/user/wt-deathrun, rien de publié
   ni poussé)** : le **Death Run** aux mini-jeux (jeu `deathrun`, `fr.leqg.minijeux.jeux.deathrun`) : 2 à 12 joueurs
   (seul = visite : les pièges partent tout seuls quand on passe dessus), un piégeur tiré au sort (jamais celui de la

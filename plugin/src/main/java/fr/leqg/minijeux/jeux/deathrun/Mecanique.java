@@ -77,6 +77,8 @@ final class Mecanique {
 
     /** Longueur des pendules (du pivot au milieu de la lame), amplitude et période. */
     static final double LONGUEUR_PENDULE = 8.0;
+    /** Marque des affichages qui restent toute la partie (écriteaux, pendules garés) : le banc les laisse de côté. */
+    static final String DECOR = "leqg_deathrun_decor";
     static final double AMPLITUDE = Math.toRadians(58);
     static final long PERIODE_MS = 2400;
 
@@ -173,6 +175,7 @@ final class Mecanique {
         TextDisplay t = w.spawn(at, TextDisplay.class, d -> {
             d.setBillboard(Display.Billboard.CENTER);
             d.setPersistent(false);
+            d.addScoreboardTag(DECOR);
             d.setShadowed(true);
             d.setBackgroundColor(Color.fromARGB(150, 10, 10, 14));
             d.setAlignment(TextDisplay.TextAlignment.CENTER);
@@ -601,11 +604,13 @@ final class Mecanique {
                 BlockDisplay tige = w.spawn(at, BlockDisplay.class, d -> {
                     d.setBlock(donnees("iron_chain[axis=y,waterlogged=false]"));
                     d.setPersistent(false);
+                    d.addScoreboardTag(DECOR);
                     d.setViewRange(3f);
                 });
                 BlockDisplay lame = w.spawn(at, BlockDisplay.class, d -> {
                     d.setBlock(donnees(c.carte() == CarteDeathRun.GLACE ? "packed_ice" : "iron_block"));
                     d.setPersistent(false);
+                    d.addScoreboardTag(DECOR);
                     d.setViewRange(3f);
                     d.setBrightness(new Display.Brightness(12, 12));
                 });
