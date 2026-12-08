@@ -10,6 +10,8 @@ import fr.leqg.minijeux.jeux.dessine.Mots;
 import fr.leqg.minijeux.jeux.dessine.ReglagesDessine;
 import fr.leqg.minijeux.jeux.drapeau.CarteDrapeau;
 import fr.leqg.minijeux.jeux.drapeau.ReglagesDrapeau;
+import fr.leqg.minijeux.jeux.defense.CarteDefense;
+import fr.leqg.minijeux.jeux.defense.ReglagesDefense;
 import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
 import fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars;
 import fr.leqg.minijeux.jeux.bedwars.Equipe;
@@ -54,6 +56,7 @@ import java.util.function.Consumer;
  * @param skywars            les réglages du Sky Wars
  * @param dessine            les réglages du Dessine et devine
  * @param drapeau            les réglages de la Capture du drapeau
+ * @param defense            les réglages de la Défense du QG
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -63,7 +66,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesTntRun tntrun, ReglagesMeurtre meurtre,
                                ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
                                ReglagesSkyWars skywars, ReglagesDessine dessine,
-                               ReglagesDrapeau drapeau) {
+                               ReglagesDrapeau drapeau, ReglagesDefense defense) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -73,7 +76,48 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 ReglagesSpleef.defaut(), ReglagesBedWars.defaut(), ReglagesBuildBattle.defaut(),
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
                 ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
-                ReglagesDessine.defaut(), ReglagesDrapeau.defaut());
+                ReglagesDessine.defaut(), ReglagesDrapeau.defaut(), ReglagesDefense.defaut());
+    }
+
+    /** Les réglages de la Défense du QG ({@code jeux.defense}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesDefense defense(Reader r, Consumer<String> warn) {
+        ReglagesDefense d = ReglagesDefense.defaut();
+        int min = r.integer("jeux.defense.joueurs-min", d.joueursMin(), 1, ReglagesDefense.JOUEURS_MAX);
+        int max = r.integer("jeux.defense.joueurs-max", d.joueursMax(), 1, ReglagesDefense.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.defense.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : on garde " + max + ".");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.defense.carte", "auto");
+        CarteDefense carte = null;
+        if (!nomCarte.isBlank() && !"auto".equalsIgnoreCase(nomCarte.strip())) {
+            carte = CarteDefense.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.defense.carte doit valoir auto, qg, village ou base (« "
+                        + nomCarte + " ») : on choisit au hasard.");
+            }
+        }
+        String nomDiff = r.str("jeux.defense.difficulte", d.difficulte().id());
+        ReglagesDefense.Difficulte diff = ReglagesDefense.Difficulte.lire(nomDiff);
+        if (diff == null) {
+            warn.accept("minijeux.yml : jeux.defense.difficulte doit valoir facile, normale ou difficile (« "
+                    + nomDiff + " ») : on garde normale.");
+            diff = ReglagesDefense.Difficulte.NORMALE;
+        }
+        return new ReglagesDefense(r.bool("jeux.defense.visible", d.visible()), min, max,
+                r.integer("jeux.defense.vagues", d.vagues(), 0, ReglagesDefense.VAGUES_MAX),
+                r.integer("jeux.defense.preparation-secondes", d.preparationSec(), 5, 120),
+                r.integer("jeux.defense.repit-secondes", d.repitSec(), 5, 120),
+                r.integer("jeux.defense.vie-du-coeur", d.coeurVie(), 10, 1000),
+                r.integer("jeux.defense.a-terre-secondes", d.aTerreSec(), 5, 120),
+                r.integer("jeux.defense.relever-secondes", d.releveSec(), 1, 10),
+                r.integer("jeux.defense.pieces-au-depart", d.argentDepart(), 0, 10_000),
+                r.integer("jeux.defense.monstres-en-meme-temps", d.monstresMax(), 4, 80),
+                diff,
+                r.integer("jeux.defense.prix-des-portes", d.prixPortes(), 10, 500),
+                carte,
+                r.bool("jeux.defense.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages de la Capture du drapeau ({@code jeux.drapeau}), avec des valeurs sûres et un avertissement si besoin. */
@@ -464,7 +508,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 cachecache(r, warn),
                 skywars(r, warn),
                 dessine(r, c, warn),
-                drapeau(r, warn));
+                drapeau(r, warn),
+                defense(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

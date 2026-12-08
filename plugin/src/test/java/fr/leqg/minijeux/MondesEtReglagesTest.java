@@ -354,6 +354,41 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDeLaDefenseLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.defense.ReglagesDefense m = MiniJeuxSettings.from(shipped(), x -> { }).defense();
+        assertEquals(fr.leqg.minijeux.jeux.defense.ReglagesDefense.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(1, m.joueursMin());
+        assertEquals(8, m.joueursMax());
+        assertEquals(15, m.vagues());
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.defense.joueurs-min", 6);
+        c.set("jeux.defense.joueurs-max", 3);
+        c.set("jeux.defense.vagues", 999);
+        c.set("jeux.defense.difficulte", "infernale");
+        c.set("jeux.defense.carte", "lune");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.defense.ReglagesDefense a = MiniJeuxSettings.from(c, w::add).defense();
+        String all = String.join("\n", w);
+        assertEquals(3, a.joueursMin());
+        assertEquals(fr.leqg.minijeux.jeux.defense.ReglagesDefense.VAGUES_MAX, a.vagues());
+        assertEquals(fr.leqg.minijeux.jeux.defense.ReglagesDefense.Difficulte.NORMALE, a.difficulte());
+        assertEquals(null, a.carte());
+        assertTrue(all.contains("jeux.defense.joueurs-min (6) est plus grand que joueurs-max (3)"), all);
+        assertTrue(all.contains("jeux.defense.carte doit valoir auto, qg, village ou base (« lune »)"), all);
+        assertTrue(all.contains("jeux.defense.difficulte doit valoir facile, normale ou difficile (« infernale »)"), all);
+        c.set("jeux.defense.vagues", 0);
+        c.set("jeux.defense.difficulte", "Difficile");
+        c.set("jeux.defense.carte", "village");
+        fr.leqg.minijeux.jeux.defense.ReglagesDefense b = MiniJeuxSettings.from(c, x -> { }).defense();
+        assertTrue(b.sansFin());
+        assertEquals(fr.leqg.minijeux.jeux.defense.ReglagesDefense.Difficulte.DIFFICILE, b.difficulte());
+        assertEquals(fr.leqg.minijeux.jeux.defense.CarteDefense.VILLAGE, b.carte());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuSkyWarsLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars m = MiniJeuxSettings.from(shipped(), x -> { }).skywars();
         assertEquals(fr.leqg.minijeux.jeux.skywars.ReglagesSkyWars.defaut(), m, "minijeux.yml livré = valeurs du code");

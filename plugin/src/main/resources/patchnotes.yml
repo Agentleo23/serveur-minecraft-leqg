@@ -13,6 +13,20 @@
 #
 # Textes pour des joueurs : français simple, tutoiement, pas de jargon (pas de « fix », « config », « bug »…).
 versions:
+  - version: "2.14.0"
+    date: "2026-12-08"
+    titre: "Défense du QG"
+    nouveautes:
+      - "Nouveau mini-jeu : la Défense du QG ! De 1 à 8 joueurs, tous ensemble contre des vagues de zombies, squelettes, araignées et creepers."
+      - "Les monstres arrachent les planches des barricades : accroupis-toi tout près (ou clic droit) pour les reclouer et gagner des pièces."
+      - "Protège le cœur du QG (la balise au milieu) : s'il est détruit, c'est perdu. Tenez 15 vagues pour gagner, avec un boss toutes les 5 vagues."
+      - "Entre deux vagues : la boutique (émeraude ou marchand) pour des armes, des armures, des soins, un golem, et des portes à acheter vers d'autres salles."
+      - "À terre ? Un copain accroupi à côté te relève en 3 secondes. Sinon, tu reviens à la fin de la vague."
+      - "Trois cartes au vote : le QG assiégé, le Village du QG la nuit et la Base enneigée."
+    corrections: []
+    autres:
+      - "Pour jouer : /minijeux, ou /qg rejoindre defense."
+
   - version: "2.13.2"
     date: "2026-12-07"
     titre: "Mises à jour automatiques et patch notes"

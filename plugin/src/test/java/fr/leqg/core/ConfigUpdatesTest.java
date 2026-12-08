@@ -509,6 +509,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2132_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.14.0 : la Défense du QG (jeux.defense)
+        assertUpdatedFrom("2.13.2", List.of("minijeux.yml"));
+        String old = new String(published("2.13.2", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("defense:"));
+        assertTrue(old.contains("\n  drapeau:\n"), "la 2.13.2 avait déjà la Capture du drapeau");
+        assertTrue(now.contains("\n  defense:\n") && now.contains("vie-du-coeur: 100")
+                && now.contains("a-terre-secondes: 30") && now.contains("prix-des-portes: 100"));
+    }
+
+    @Test
     void miseAJourDepuisLa2120_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.13.0 : la Capture du drapeau (jeux.drapeau)
         assertUpdatedFrom("2.12.0", List.of("minijeux.yml"));

@@ -81,7 +81,9 @@ final class PublishedConfigs {
                     // 2.11.0 : Sky Wars (la 2.12.0 ajoute le Dessine et devine, jeux.dessine)
                     "80dae0b9f6a52e0f1e578ce246a8cffeeaac214e52a78a13fdf3c29b58083950", // 8764d4f (2.11.0)
                     // 2.12.0 : Dessine et devine (la 2.13.0 ajoute la Capture du drapeau, jeux.drapeau)
-                    "4bfb01aa34df1f818c0e14523b980ef84ef127e2a9ddbe71ac0603159a691fdf" // 7eb8ea6 (2.12.0)
+                    "4bfb01aa34df1f818c0e14523b980ef84ef127e2a9ddbe71ac0603159a691fdf", // 7eb8ea6 (2.12.0)
+                    // 2.13.0 à 2.13.2 : Capture du drapeau (la 2.14.0 ajoute la Défense du QG, jeux.defense)
+                    "1cad4e7f6bcd7935166e76a979af9a8275d4d7a209806a60390128a4d51e73f2" // 523ab2a (2.13.0 à 2.13.2)
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b
