@@ -146,7 +146,7 @@ final class DessinGlace {
             p.bloc(x, y, z - 4, "light_blue_stained_glass");
         }
         p.maquette().poser(x, g + 21, z, Etats.lanterne("soul_lantern", true));
-        p.maquette().poser(x, g + 22, z, "chain[axis=y,waterlogged=false]");
+        p.maquette().poser(x, g + 22, z, "iron_chain[axis=y,waterlogged=false]");
     }
 
     private static void pic(Pinceau p, Bruit b, int x, int g, int z) {

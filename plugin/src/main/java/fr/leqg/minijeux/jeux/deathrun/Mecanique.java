@@ -457,7 +457,7 @@ final class Mecanique {
             double pz = 0.5;
             Location at = new Location(w, px, py, pz);
             BlockDisplay tige = w.spawn(at, BlockDisplay.class, d -> {
-                d.setBlock(donnees("chain[axis=y,waterlogged=false]"));
+                d.setBlock(donnees("iron_chain[axis=y,waterlogged=false]"));
                 d.setPersistent(false);
                 d.setViewRange(3f);
             });

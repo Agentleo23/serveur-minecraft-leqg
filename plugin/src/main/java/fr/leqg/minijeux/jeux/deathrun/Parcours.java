@@ -598,7 +598,7 @@ public final class Parcours {
                     // la poutre où pend le pendule, d'un mur à l'autre, au-dessus du plafond invisible
                     p.boite(so.x(), so.y(), MUR_G, so.x(), so.y(), MUR_D, t.machine());
                     p.colonne(so.x(), MUR_G, h + 6, so.y(), t.machine());
-                    m.poser(so.x(), so.y() - 1, 0, "minecraft:chain[axis=y,waterlogged=false]");
+                    m.poser(so.x(), so.y() - 1, 0, "minecraft:iron_chain[axis=y,waterlogged=false]");
                 }
             }
             case OUVERTURE, PROJECTILES, POUSSEE, REMPLISSAGE, GLISSADE -> {

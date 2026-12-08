@@ -497,12 +497,12 @@ final class PartieDeathRun extends Jeu {
             epee.setData(DataComponentTypes.ITEM_NAME, Msg.mm("<white>Épée de la chasse"));
             epee.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
                     Msg.mm("<!i><gray>Monte l'escalier au fond de la salle"),
-                    Msg.mm("<!i><gray>et attrape le piégeur dans sa cabine !"))));
+                    Msg.mm("<!i><gray>et attrape le piégeur : un coup suffit !"))));
             Keys.markCustom(epee);
             p.getInventory().setItem(0, epee);
             p.getInventory().setHeldItemSlot(0);
             partie.cadre().msg().send(p, "<gray>La grille de la cabine est ouverte : monte l'escalier au fond de la"
-                    + " salle et <red>attrape le piégeur</red> avec ton épée !");
+                    + " salle et <red>attrape le piégeur</red> : un coup d'épée suffit !");
         }
     }
 
@@ -877,11 +877,12 @@ final class PartieDeathRun extends Jeu {
             case PlayerInteractEntityEvent ie -> ie.setCancelled(true);
             case BlockPlaceEvent pl -> pl.setCancelled(true);
             case EntityDamageByEntityEvent d -> {
-                // seuls les coups des arrivés sur le piégeur, grille ouverte, comptent
-                boolean ok = d.getEntity() instanceof Player victime && piegeurs.contains(victime.getUniqueId())
-                        && arrives.contains(p.getUniqueId()) && grilleOuverte && !attrape && phase == Phase.COURSE;
-                if (!ok) {
-                    d.setCancelled(true);
+                // seuls les coups des arrivés sur le piégeur, grille ouverte, comptent : un coup, et il est attrapé
+                d.setCancelled(true);
+                if (d.getEntity() instanceof Player victime && piegeurs.contains(victime.getUniqueId())
+                        && arrives.contains(p.getUniqueId()) && grilleOuverte && !attrape && phase == Phase.COURSE) {
+                    victime.getWorld().playSound(victime.getLocation(), Sound.ENTITY_PLAYER_ATTACK_CRIT, 1f, 1f);
+                    partie.mortelle(victime, "s'est fait attraper dans sa cabine", p);
                 }
             }
             default -> {
@@ -1134,9 +1135,10 @@ final class PartieDeathRun extends Jeu {
         if (solo()) {
             Long t = meilleurTemps.get(id);
             int c = chutesSolo.getOrDefault(id, 0);
-            return t == null ? "<gray>Visite : " + TextUtil.count(c, "chute", "chutes") + ", pas encore d'arrivée."
-                    : "<gray>Visite : arrivée en <white>" + Bareme.chrono(t) + "</white> avec "
-                    + TextUtil.count(c, "chute", "chutes") + ".";
+            String chutes = c == 0 ? "sans tomber" : "après " + TextUtil.count(c, "chute", "chutes");
+            return t == null ? "<gray>Visite : " + (c == 0 ? "pas de chute" : TextUtil.count(c, "chute", "chutes"))
+                    + ", pas encore d'arrivée."
+                    : "<gray>Visite : arrivée en <white>" + Bareme.chrono(t) + "</white>, " + chutes + ".";
         }
         List<String> parts = new ArrayList<>();
         int a = statArrivees.getOrDefault(id, 0);
