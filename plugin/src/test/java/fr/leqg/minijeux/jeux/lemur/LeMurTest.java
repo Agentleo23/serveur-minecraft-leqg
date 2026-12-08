@@ -1,0 +1,328 @@
+package fr.leqg.minijeux.jeux.lemur;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SplittableRandom;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Le Mur, la logique pure : les formes et leurs places, le tirage des murs, la collision (chaque place se passe dans
+ * sa posture et pas dans une autre, un saut a une vraie fenêtre), le rythme des vagues, les sens, le choix des cartes.
+ */
+class LeMurTest {
+
+    private static final double DEBOUT = 1.8;
+    private static final double ACCROUPI = 1.5;
+
+    // ════════════════════════════════════════════════════════════
+    //  Formes
+    // ════════════════════════════════════════════════════════════
+
+    @Test
+    void lesFormesOntDesPlacesEtDesIdentifiantsUniques() {
+        Set<String> ids = new HashSet<>();
+        for (Forme f : Forme.CATALOGUE) {
+            assertTrue(ids.add(f.id()), "en double : " + f.id());
+            assertTrue(f.capacite() >= 1, f.id() + " sans place");
+            assertTrue(f.hauteur() <= Forme.RANGS && f.largeur() <= 9, f.id());
+            assertEquals(f, Forme.lire(f.id()));
+        }
+        assertEquals(1, Forme.BONHOMME.capacite());
+        assertEquals(2, Forme.ETOILE.capacite());
+        assertEquals(1, Forme.COEUR.capacite());
+        assertEquals(4, Forme.QG.capacite());
+        assertEquals(List.of(Posture.ACCROUPI), Forme.TUNNEL.postures());
+        assertEquals(List.of(Posture.SAUT), Forme.GRENOUILLE.postures());
+        assertEquals(List.of(Posture.DEBOUT), Forme.COEUR.postures());
+        assertNull(Forme.lire("licorne"));
+        // les trois postures sont représentées, et les plus simples d'abord (l'entraînement suit l'ordre)
+        assertEquals(Posture.DEBOUT, Forme.CATALOGUE.getFirst().postures().getFirst());
+        Set<Posture> toutes = new HashSet<>();
+        Forme.CATALOGUE.forEach(f -> toutes.addAll(f.postures()));
+        assertEquals(Set.of(Posture.values()), toutes);
+    }
+
+    @Test
+    void ouvertures() {
+        for (int n = 1; n <= 15; n++) {
+            Forme o = Forme.ouverture(n);
+            assertEquals(n, o.capacite());
+            assertEquals(List.of(Posture.DEBOUT), o.postures());
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Collision : chaque place se passe dans sa posture
+    // ════════════════════════════════════════════════════════════
+
+    /** Le mur passe-t-il sur un joueur immobile (sur toute la traversée) ? */
+    private static boolean touchePendantLePassage(Paroi p, double u, double pieds, double hauteur) {
+        for (double e = 1.5; e >= -1.5; e -= 0.01) {
+            if (Collision.touche(p, u, pieds, hauteur, e)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Un saut qui part au tick {@code depart} (le mur avance de {@code v} blocs par seconde, l'écart part de 2 blocs
+     * devant) : touché ?
+     */
+    private static boolean sautTouche(Paroi p, double u, double v, int depart) {
+        double pieds = 0;
+        double vy = 0;
+        boolean enLAir = false;
+        for (int t = 0; t < 200; t++) {
+            double ecart = 2.0 - v * t / 20.0;
+            if (t == depart) {
+                vy = 0.42;
+                enLAir = true;
+            }
+            if (enLAir) {
+                pieds += vy;
+                vy = (vy - 0.08) * 0.98;
+                if (pieds <= 0) {
+                    pieds = 0;
+                    enLAir = false;
+                }
+            }
+            if (Collision.touche(p, u, pieds, DEBOUT, ecart)) {
+                return true;
+            }
+            if (ecart < -1.0) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    void chaquePlaceSePasseDansSaPostureEtPasDansUneAutre() {
+        for (Forme f : Forme.CATALOGUE) {
+            Paroi p = Paroi.seule(17, f);
+            for (Paroi.Place pl : p.places()) {
+                double u = pl.colonne() + 0.5;
+                switch (pl.posture()) {
+                    case DEBOUT -> {
+                        assertFalse(touchePendantLePassage(p, u, 0, DEBOUT), f.id() + " : debout au milieu");
+                        assertFalse(touchePendantLePassage(p, u + 0.25, 0, DEBOUT), f.id() + " : un peu à droite");
+                        assertFalse(touchePendantLePassage(p, u - 0.25, 0, DEBOUT), f.id() + " : un peu à gauche");
+                        assertFalse(touchePendantLePassage(p, u, 0, ACCROUPI), f.id() + " : accroupi passe aussi");
+                    }
+                    case ACCROUPI -> {
+                        assertFalse(touchePendantLePassage(p, u, 0, ACCROUPI), f.id() + " : accroupi");
+                        assertTrue(touchePendantLePassage(p, u, 0, DEBOUT), f.id() + " : debout, la tête touche");
+                    }
+                    case SAUT -> {
+                        assertTrue(touchePendantLePassage(p, u, 0, DEBOUT), f.id() + " : sans sauter, les pieds");
+                        assertTrue(touchePendantLePassage(p, u, 0, ACCROUPI), f.id() + " : accroupi, les pieds");
+                    }
+                }
+            }
+            // hors des trous (la colonne du bord du mur, toujours pleine) : touché
+            assertTrue(touchePendantLePassage(p, 0.5, 0, ACCROUPI), f.id() + " : hors du trou");
+        }
+    }
+
+    @Test
+    void entreDeuxColonnesDUnTrouEtroitOnEstTouche() {
+        Paroi p = Paroi.seule(17, Forme.BONHOMME);
+        double u = p.places().getFirst().colonne() + 0.5;
+        assertTrue(touchePendantLePassage(p, u + 0.6, 0, DEBOUT), "à moitié dans le mur");
+        assertTrue(touchePendantLePassage(p, u - 1.0, 0, DEBOUT), "une colonne à côté");
+    }
+
+    @Test
+    void unSautAUneVraieFenetreALaVitesseMaximaleDesMursASauter() {
+        for (Forme f : List.of(Forme.SAUTE_MOUTON, Forme.HAIE, Forme.GRENOUILLE)) {
+            Paroi p = Paroi.seule(17, f);
+            double u = p.places().getFirst().colonne() + 0.5;
+            for (double v : new double[]{2.5, 3.5, ReglagesLeMur.VITESSE_SAUT}) {
+                int bons = 0;
+                for (int d = 0; d < 80; d++) {
+                    if (!sautTouche(p, u, v, d)) {
+                        bons++;
+                    }
+                }
+                assertTrue(bons >= 4, f.id() + " à " + v + " blocs/s : " + bons + " ticks pour sauter");
+                assertTrue(sautTouche(p, u, v, 199), f.id() + " : sans sauter, touché");
+            }
+        }
+    }
+
+    @Test
+    void auDessusDuMurRienNeTouche() {
+        Paroi p = Paroi.seule(17, Forme.BONHOMME);
+        assertFalse(touchePendantLePassage(p, 0.5, Forme.RANGS + 0.2, DEBOUT));
+        assertTrue(touchePendantLePassage(p, 0.5, Forme.RANGS - 1.0, DEBOUT));
+    }
+
+    @Test
+    void laFenetreDeContact() {
+        Paroi p = Paroi.seule(17, Forme.BONHOMME);
+        assertFalse(Collision.touche(p, 0.5, 0, DEBOUT, 0.7), "encore devant");
+        assertTrue(Collision.touche(p, 0.5, 0, DEBOUT, 0.5));
+        assertTrue(Collision.touche(p, 0.5, 0, DEBOUT, -0.1));
+        assertFalse(Collision.touche(p, 0.5, 0, DEBOUT, -0.3), "déjà passé");
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le tirage des murs
+    // ════════════════════════════════════════════════════════════
+
+    @Test
+    void unMurAJusteLesPlacesVoulues() {
+        for (int largeur : new int[]{13, 15, 17, 19}) {
+            for (int voulues = 1; voulues <= 16; voulues++) {
+                for (int vague = 1; vague <= 12; vague += 3) {
+                    for (long g = 0; g < 25; g++) {
+                        Paroi p = Paroi.tirer(new SplittableRandom(g * 31 + voulues), largeur, voulues, vague);
+                        int attendu = Math.min(voulues, largeur - 2);
+                        assertEquals(attendu, p.places().size(), largeur + "/" + voulues + "/" + vague + "/" + g
+                                + " : " + p.noms());
+                        // jamais de trou dans les deux colonnes du bord
+                        for (int r = 0; r < Forme.RANGS; r++) {
+                            assertEquals(Cellule.PLEIN, p.cellule(0, r));
+                            assertEquals(Cellule.PLEIN, p.cellule(largeur - 1, r));
+                        }
+                        // deux trous ne se touchent jamais
+                        for (int i = 1; i < p.trous().size(); i++) {
+                            Paroi.Trou a = p.trous().get(i - 1);
+                            Paroi.Trou b = p.trous().get(i);
+                            assertTrue(b.colonne() >= a.colonne() + a.forme().largeur() + 1, p.noms());
+                        }
+                        assertTrue(p.trous().stream().filter(t -> t.forme().postures().contains(Posture.SAUT))
+                                .count() <= 1, "une seule forme à sauter : " + p.noms());
+                        for (Paroi.Trou t : p.trous()) {
+                            assertTrue(t.forme().vagueMin() <= vague, t.forme().id() + " trop tôt");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void lesDebutantsCommencentDebout() {
+        for (long g = 0; g < 200; g++) {
+            Paroi p = Paroi.tirer(new SplittableRandom(g), 15, 3, 1);
+            assertEquals(List.of(Posture.DEBOUT), p.postures(), p.noms());
+        }
+        // plus tard, on voit les trois postures
+        Set<Posture> vues = new HashSet<>();
+        Set<String> formes = new HashSet<>();
+        for (long g = 0; g < 400; g++) {
+            Paroi p = Paroi.tirer(new SplittableRandom(g), 17, 1 + (int) (g % 6), 8);
+            vues.addAll(p.postures());
+            p.trous().forEach(t -> formes.add(t.forme().id()));
+        }
+        assertEquals(Set.of(Posture.values()), vues);
+        for (Forme f : Forme.CATALOGUE) {
+            assertTrue(formes.contains(f.id()), "jamais tirée : " + f.id());
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Vagues et sens
+    // ════════════════════════════════════════════════════════════
+
+    @Test
+    void leRythmeDesVagues() {
+        ReglagesLeMur r = ReglagesLeMur.defaut();
+        assertEquals(2.5, Vagues.vitesse(r, 1, false), 1e-9);
+        assertEquals(2.8, Vagues.vitesse(r, 2, false), 1e-9);
+        assertEquals(7.0, Vagues.vitesse(r, 40, false), 1e-9);
+        assertEquals(ReglagesLeMur.VITESSE_SAUT, Vagues.vitesse(r, 40, true), 1e-9);
+        assertEquals(1, Vagues.places(1, 1, true, 4, 15));
+        assertEquals(6, Vagues.places(1, 5, false, 4, 15));
+        assertEquals(4, Vagues.places(4, 5, false, 4, 15));
+        assertEquals(1, Vagues.places(9, 2, false, 4, 15));
+        assertEquals(15, Vagues.places(1, 15, false, 4, 15));
+        SplittableRandom rng = new SplittableRandom(3);
+        for (int i = 0; i < 100; i++) {
+            assertEquals(Sens.NORD, Vagues.sens(rng, 3, Sens.NORD, false));
+            assertEquals(Sens.NORD, Vagues.sens(rng, 15, Sens.NORD, true));
+            assertFalse(Vagues.double_(rng, 2, false));
+        }
+        Set<Sens> vus = new HashSet<>();
+        int doubles = 0;
+        for (int i = 0; i < 400; i++) {
+            vus.add(Vagues.sens(rng, 12, Sens.NORD, false));
+            doubles += Vagues.double_(rng, 10, false) ? 1 : 0;
+        }
+        assertEquals(Set.of(Sens.values()), vus);
+        assertTrue(doubles > 50 && doubles < 300, String.valueOf(doubles));
+    }
+
+    @Test
+    void lesSensRangentLesColonnesDeGaucheADroite() {
+        int h = 6;
+        for (Sens s : Sens.values()) {
+            for (int i = 0; i < 2 * h + 3; i++) {
+                int b = s.bloc(i, h);
+                assertTrue(Math.abs(b) <= h + 1);
+                // le milieu du bloc tombe dans sa colonne
+                double u = s.selonX() ? s.colonne(0, b + 0.5, h) : s.colonne(b + 0.5, 0, h);
+                assertEquals(i, (int) Math.floor(u), s + " colonne " + i);
+            }
+            assertTrue(s.parcouru(s.depart(h, Plateau.APPROCHE), s.bordProche(h)) > 10);
+            assertTrue(s.parcouru(s.bordProche(h), s.bordLoin(h)) > 2 * h);
+            assertTrue(s.parcouru(s.bordLoin(h), s.arrivee(h, Plateau.APRES)) > 0);
+        }
+        // pour qui regarde le mur arriver, la colonne 0 est à gauche : venant du nord (on regarde vers le nord),
+        // la gauche est à l'ouest
+        assertTrue(Sens.NORD.bloc(0, h) < Sens.NORD.bloc(1, h));
+        assertTrue(Sens.SUD.bloc(0, h) > Sens.SUD.bloc(1, h));
+        assertTrue(Sens.EST.bloc(0, h) < Sens.EST.bloc(1, h));
+        assertTrue(Sens.OUEST.bloc(0, h) > Sens.OUEST.bloc(1, h));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Cartes et réglages
+    // ════════════════════════════════════════════════════════════
+
+    @Test
+    void choixDesCartes() {
+        assertEquals(CarteLeMur.STUDIO, CarteLeMur.lire("Le Plateau télé"));
+        assertEquals(CarteLeMur.STUDIO, CarteLeMur.lire("studio"));
+        assertEquals(CarteLeMur.DOCKS, CarteLeMur.lire("le Quai des Docks"));
+        assertEquals(CarteLeMur.TEMPLE, CarteLeMur.lire("le temple"));
+        assertNull(CarteLeMur.lire("lune"));
+        assertEquals(CarteLeMur.DOCKS, CarteLeMur.choisir(CarteLeMur.TEMPLE, CarteLeMur.DOCKS, 1));
+        assertEquals(CarteLeMur.TEMPLE, CarteLeMur.choisir(CarteLeMur.TEMPLE, null, 1));
+        Set<CarteLeMur> vues = new HashSet<>();
+        for (long g = 0; g < 60; g++) {
+            vues.add(CarteLeMur.choisir(null, null, g));
+        }
+        assertEquals(Set.of(CarteLeMur.values()), vues);
+        assertNull(CarteLeMur.depouiller(Map.of(), 1));
+        assertEquals(CarteLeMur.DOCKS, CarteLeMur.depouiller(Map.of("a", CarteLeMur.DOCKS, "b", CarteLeMur.DOCKS,
+                "c", CarteLeMur.TEMPLE), 1));
+        for (CarteLeMur c : CarteLeMur.values()) {
+            for (Sens s : Sens.values()) {
+                assertTrue(c.porte(s).startsWith("par "), c + " " + s);
+            }
+            assertNotNull(c.mur(1));
+            assertNotNull(c.mur(99));
+        }
+    }
+
+    @Test
+    void reglagesParDefaut() {
+        ReglagesLeMur r = ReglagesLeMur.defaut();
+        assertTrue(r.voteOuvert());
+        assertTrue(r.dureeMaxSec() > 300);
+        assertEquals(2, r.joueursMin());
+        assertEquals(15, r.joueursMax());
+    }
+}
