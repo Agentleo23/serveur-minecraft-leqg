@@ -225,6 +225,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (encore plus tard) — **Contre-vérification sceptique du Mur (2.16.0)** (même branche `leqg45/lemur`,
+  rien de publié ni poussé). Réparé : un joueur **posé sur le décor** hors du plateau (lampe, gradin, d'un super saut)
+  n'était jamais éliminé → hors de la zone dégagée, il est tombé (`Plateau.horsDeLaZone`, banc L12) ; durée maximale
+  comptée sur la vraie vitesse (des murs lents coupaient la partie) ; murs à sauter jamais au-dessus de 3 blocs/s ; pas
+  de vague en plus pendant que la manche se juge ; murs animés par morceaux de 20 ticks (serveur qui rame,
+  spectateurs en retard) ; « L'étoile : passée ». Bancs : JUnit 1194, Python 140 · check-config 71, `lemur-banc.js
+  tout` 515/519 (L4 : saut trop tard du bot à la 17e forme, rejoué 39/39 deux fois), B1-B12 137/137, LG1 55/55, maj
+  2.15.0 → 2.16.0 41/41 et automatique 14/14 (TESTING, « Contre-vérification sceptique du Mur »). **Verdict : prêt à
+  publier.**
 - **09/12/2026** (plus tard) — **Retouches du directeur artistique du Mur (2.16.0)** (même branche `leqg45/lemur`,
   rien de publié ni poussé) : les 13 faites. Saut : « SAUTE ! » (titre + son) un peu avant le bon moment, murs à sauter
   à 3 blocs/s au plus, fenêtre plus juste et indulgence en l'air ; manche jugée une fois le mur passé, ceux poussés par

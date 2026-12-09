@@ -3909,3 +3909,56 @@ chutes, le meilleur nombre de murs passés et la vitesse la plus haute. **Entra�
 moment, **17 formes sur 17** en sautant pile au signal, avec 2 ticks de retard, et encore avec 3,5 ticks de retard ;
 « Entraînement fini ! / 17 formes sur 17 ». Pas vérifiable sur le banc : les sons (signal, grondement), le ressenti
 d'une vraie partie entre amis.
+
+### Contre-vérification sceptique du Mur (2.16.0)
+
+Relecture de tout le code du jeu (`PartieLeMur`, `Vagues`, `Collision`, `Paroi`, `Forme`, `Plateau`, `ReglagesLeMur`,
+`LeMur`, réglages `jeux.lemur` dans `MiniJeuxSettings`) en cherchant ce qui casse : départs à chaque étape, `kill -9`,
+deux parties, `/survie`, objets qui fuient, triche (sortir du plateau, vol, commandes), serveur qui rame, un seul
+joueur, quinze joueurs, réglages abîmés, `leqg reload`, textes. Réparé (chaque réparation a son test) :
+
+- **Se cacher sur le décor** : un joueur posé sur le décor hors du plateau (une lampe du studio, un gradin, atteint
+  d'un super saut en se dirigeant en l'air) n'était **jamais éliminé** : le mur passait à côté, il restait en jeu
+  jusqu'à la fin. Hors de la zone dégagée autour du plateau (5 blocs), un joueur posé (ou resté plus de 1,5 s en
+  l'air) est maintenant tombé (`Plateau.horsDeLaZone`). Tests : `LeMurSceptiqueTest.laZoneAutourDuPlateau`,
+  `aucunePlaceSureHorsDuPlateau` (chaque bloc où l'on peut se poser hors du plateau, sur les trois cartes, est hors de
+  la zone) ; nouveau banc **L12** (avec le jar d'avant : le bot posé sur la lampe reste en jeu, mode aventure, en
+  (-10,5 ; 100,67 ; -8,3)).
+- **Partie coupée au temps avec des murs lents** : la durée maximale comptait 20 s par vague ; avec
+  `vitesse-pourcent: 50` et `acceleration-pourcent: 0`, une vague dure bien plus (mur à sauter, sablier, deux murs à la
+  suite) et la partie s'arrêtait au milieu. Elle est maintenant calculée vague par vague sur la vraie vitesse
+  (`ReglagesLeMur.dureeMaxSec`). Test : `laDureeMaxTientAvecDesMursLents`.
+- **Murs à sauter trop rapides** : avec `vitesse-pourcent` au-dessus de 120, un mur à sauter dépassait 3 blocs/s (le
+  saut devient presque impossible) ; il ne dépasse plus jamais 3 blocs/s (`Vagues.vitesse`). Test :
+  `unMurASauterResteLentAvecDesMursRapides`.
+- **Une vague de trop pendant le suspense** : pendant qu'on attendait la chute du dernier poussé pour juger la manche,
+  la vague suivante pouvait partir, et la fin disait « à la vague N+1 ». Plus de nouvelle vague quand la manche va être
+  jugée (`Vagues.lancerLaSuivante`). Test : `pasDeVagueEnPlusQuandLaMancheSeJuge`.
+- **Serveur qui rame, spectateurs arrivés en retard** : le mur était animé d'un seul mouvement de bout en bout ; si le
+  serveur ralentissait, le mur vu par les joueurs prenait de l'avance sur le vrai mur, et qui arrivait en cours de
+  route le voyait déjà arrivé au bout. Il est maintenant animé par morceaux de 20 ticks, recalés sur sa vraie place
+  (`Vagues.segment`). Test : `lAnimationParMorceaux`.
+- Textes : « L'étoile : passé » → « passée » (`Forme.feminin`, test `lesFormesFemininesSontAccordees`) ;
+  « carte du TNT Run introuvable » dans le code du Mur → « carte du Mur introuvable » ; apostrophe de la consigne du
+  saut. Docs : ADMIN (le décor n'est pas un abri ; mur à sauter plafonné), GUIDE-JOUEUR (pas la peine de se cacher sur
+  le décor).
+
+Vérifié sans rien trouver : objets du jeu (bonus) jamais en survie ; barre de boss et heure du jeu retirées à qui
+repart pendant les résultats ; stats et meilleur score sans les joueurs partis ; forfait du dernier ; reprise devant
+le mur (`resteDansLeMur`) jamais dans un bloc ; réglages bornés ; deux parties isolées (L9) ; `kill -9` (L8). Laissé
+tel quel (mineur) : à l'entraînement, la forme reprise après une chute peut repartir alors que le mur suivant est déjà
+proche.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1194 tests, 0 échec (7 nouveaux : `LeMurSceptiqueTest`) |
+| Python `scripts/tests` · `check-config.py` | 140 lancés (3 sautés), 1 échec attendu (`maj-publication.properties` encore en 2.15.0, exprès) · 71 OK |
+| `lemur-banc.js L12` avec le jar d'avant (SHA-256 `bbb10ad00cc8…`) | échec : le bot posé sur la lampe reste en jeu |
+| `lemur-banc.js tout` (jar SHA-256 `2f33345c80f7…`) | 515/519 : L1 62, L2 42, L3 24, L4 35/39, L5 75, L6 89 (15 bots), L7 46, L8 14, L9 43, L10 26, L11 25, L12 34 ; L4 : le bot a sauté trop tard devant la 17e forme (déjà vu avec la charge du banc : il saute exprès 2 ticks après le signal), puis l'entraînement attendait sa reprise ; **L4 rejoué deux fois : 39/39 et 39/39** |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf) | 55/55 |
+| Mise à jour 2.15.0 → 2.16.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.15.0 publié) | 41/41, « Tout est en ordre ✔ » |
+| Mise à jour **automatique** 2.15.0 → 2.16.0 (faux GitHub local) | 14/14, « Mise à jour automatique réussie : LEQG 2.15.0 → 2.16.0 » |
+
+Pas vérifiable sur le banc : les sons ; le rendu des murs animés par morceaux au vrai client quand le serveur rame
+(raisonné, pas mesuré) ; une vraie partie entre amis.
