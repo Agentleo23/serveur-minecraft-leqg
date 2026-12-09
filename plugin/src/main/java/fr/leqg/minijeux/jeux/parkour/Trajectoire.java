@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Peut-on finir ce puits sans rien toucher ? (logique pure, testée.) On fait tomber le joueur tick par tick comme
- * Minecraft (gravité 0,08, traînée 0,98) depuis le plongeoir, en lui laissant bouger son centre de 0,08 bloc par tick
+ * Minecraft (gravité 0,08, traînée 0,98) depuis le bord du plongeoir, devant le départ, en lui laissant bouger son centre de 0,08 bloc par tick
  * sur chaque axe au plus (bien moins que ce qu'un joueur fait au clavier en l'air : environ 0,2) ; on garde toutes les
  * places encore possibles, sans toucher un bloc ni sortir du puits. Le puits est faisable si l'une d'elles arrive dans
  * l'eau. Sa boîte compte 0,05 de plus de chaque côté (comme le jeu, qui compte une touche un peu avant le contact).
@@ -51,14 +51,16 @@ public final class Trajectoire {
         double oz = pz.z1();
         int nx = (int) Math.floor((pz.x2() - ox) / PAS) + 1;
         int nz = (int) Math.floor((pz.z2() - oz) / PAS) + 1;
-        Zone pl = n.plongeoir();
+        // le départ : le joueur fait un pas dans le vide devant lui (le rebord sud, en face du départ), à un bloc et
+        // demi de chaque côté au plus ; il ne prend pas d'élan (pas de saut en courant vers le milieu)
+        double dx = n.depart().x();
+        double bordSud = pz.z2() - Physique.DEMI_LARGEUR - MARGE;
         BitSet places = new BitSet(nx * nz);
         for (int i = 0; i < nx; i++) {
             for (int k = 0; k < nz; k++) {
                 double x = ox + i * PAS;
                 double z = oz + k * PAS;
-                if (x >= pl.x1() - Physique.DEMI_LARGEUR && x <= pl.x2() + Physique.DEMI_LARGEUR
-                        && z >= pl.z1() - Physique.DEMI_LARGEUR && z <= pl.z2() + Physique.DEMI_LARGEUR) {
+                if (Math.abs(x - dx) <= 1.5 && z <= bordSud && z >= bordSud - 1.0) {
                     places.set(i * nz + k);
                 }
             }

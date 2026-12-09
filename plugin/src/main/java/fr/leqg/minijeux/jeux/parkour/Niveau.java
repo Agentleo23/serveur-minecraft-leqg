@@ -18,8 +18,11 @@ import fr.leqg.minijeux.jeu.PlanArene;
 public record Niveau(int numero, String nom, PlanArene.Point depart, Zone plongeoir, Zone puits, Zone eau,
                      double haut) {
 
-    /** On a quitté le plongeoir (on tombe) quand les pieds sont à cette distance sous lui. */
-    public static final double SAUTE = 1.5;
+    /**
+     * On a quitté le plongeoir (on tombe) quand les pieds sont à cette distance sous lui : jusque-là, frôler la paroi en
+     * se laissant glisser du rebord ne compte pas comme une touche.
+     */
+    public static final double SAUTE = 2.5;
 
     /** Les pieds sont-ils dans l'eau du fond (la boîte du joueur touche un bloc d'eau) ? */
     public boolean dansLEau(double x, double y, double z) {

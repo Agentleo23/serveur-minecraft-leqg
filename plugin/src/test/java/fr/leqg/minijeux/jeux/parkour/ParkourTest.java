@@ -147,12 +147,13 @@ class ParkourTest {
         Chute ch = (Chute) CarteParkour.TOUR.dessiner(1);
         Niveau n = ch.niveaux().getFirst();
         assertFalse(n.tombe(n.haut()));
-        assertTrue(n.tombe(n.haut() - 2));
+        assertFalse(n.tombe(n.haut() - 2));
+        assertTrue(n.tombe(n.haut() - 3));
         double ex = (n.eau().x1() + n.eau().x2()) / 2;
         double ez = (n.eau().z1() + n.eau().z2()) / 2;
         assertTrue(n.dansLEau(ex, n.eau().y2() - 0.5, ez));
         assertFalse(n.dansLEau(ex, n.haut(), ez));
-        assertTrue(n.horsDuPuits(ex + 30, n.haut() - 10, ez));
+        assertTrue(n.horsDuPuits(ex + 13, n.haut() - 10, ez));
         assertFalse(n.horsDuPuits(ex, n.haut() - 10, ez));
         assertEquals(0, n.avancee(n.haut()), 1e-9);
     }

@@ -3,46 +3,46 @@ package fr.leqg.minijeux.jeux.parkour;
 import fr.leqg.minijeux.jeu.PlanArene;
 import fr.leqg.minijeux.monde.maquette.Etats;
 import fr.leqg.minijeux.monde.maquette.Maquette;
-import fr.leqg.minijeux.monde.maquette.Pinceau;
 
 /**
  * Un puits du Dropper (logique pure) : l'intérieur (carré de {@code 2R+1} blocs), les parois, le rebord tout autour du
- * haut d'où l'on se laisse tomber (de n'importe quel côté), l'eau au fond, et des obstacles dedans. Les coordonnées
- * des obstacles se donnent par rapport au centre ({@code -R..R}) et à la profondeur sous le rebord ; une rotation
- * (quart de tour) et un miroir permettent de réutiliser un dessin sans qu'il se ressemble.
+ * haut (le départ est au milieu du côté sud, face au puits), l'eau au fond, et des obstacles dedans. Les coordonnées
+ * des obstacles se donnent par rapport au centre ({@code u} vers l'est, {@code v} vers le sud, de {@code -R} à
+ * {@code R}) et à la profondeur sous le rebord ({@code 1} : le bloc juste sous les pieds du rebord).
  */
 final class Puits {
 
     /** La demi-largeur de l'intérieur. */
-    static final int R = 4;
+    static final int R = 5;
     /** La hauteur des pieds sur le rebord. */
-    static final int HAUT = 120;
+    static final int HAUT = 200;
     /** La profondeur du puits (du rebord à la surface de l'eau). */
-    static final int PROFONDEUR = 52;
+    static final int PROFONDEUR = 126;
+    /** Les obstacles commencent à cette profondeur au plus tôt : le temps de regarder et de se placer. */
+    static final int PREMIER = 12;
 
     /**
      * Les blocs d'un puits.
      *
      * @param murs     les parois (null : pas de parois, le puits est dans le ciel)
+     * @param murs2    les bandes et les coins des parois
+     * @param lumiere  les lumières des parois et du fond
+     * @param rebord   le rebord d'où l'on saute
+     * @param fond     sous l'eau
+     * @param bordEau  le fond hors du bassin (quand le bassin ne prend pas tout le fond)
      */
     record Allure(String murs, String murs2, String lumiere, String rebord, String fond, String bordEau) {
     }
 
     final Maquette m;
-    final Pinceau p;
     final int cx;
     final int cz;
-    final int quart;
-    final boolean miroir;
     final Allure a;
 
-    Puits(Maquette m, int cx, int cz, int quart, boolean miroir, Allure a) {
+    Puits(Maquette m, int cx, int cz, Allure a) {
         this.m = m;
-        this.p = new Pinceau(m);
         this.cx = cx;
         this.cz = cz;
-        this.quart = quart;
-        this.miroir = miroir;
         this.a = a;
     }
 
@@ -51,25 +51,17 @@ final class Puits {
         return HAUT - PROFONDEUR - 1;
     }
 
-    /** (u, v) relatifs (−R..R) → x. */
-    int x(int u, int v) {
-        int uu = miroir ? -u : u;
-        return cx + switch (quart & 3) {
-            case 0 -> uu;
-            case 1 -> -v;
-            case 2 -> -uu;
-            default -> v;
-        };
+    /** Le fond (sous l'eau). */
+    static int fondY() {
+        return eauY() - 3;
     }
 
-    int z(int u, int v) {
-        int uu = miroir ? -u : u;
-        return cz + switch (quart & 3) {
-            case 0 -> v;
-            case 1 -> uu;
-            case 2 -> -v;
-            default -> -uu;
-        };
+    int x(int u) {
+        return cx + u;
+    }
+
+    int z(int v) {
+        return cz + v;
     }
 
     /** La hauteur d'une profondeur (1 : le bloc juste sous les pieds du rebord). */
@@ -79,55 +71,42 @@ final class Puits {
 
     /** Pose un bloc (relatif). */
     void bloc(int u, int profondeur, int v, String etat) {
-        m.poser(x(u, v), y(profondeur), z(u, v), etat);
+        m.poser(x(u), y(profondeur), z(v), etat);
     }
 
-    /** Une dalle pleine sur tout l'intérieur, sauf des trous rectangulaires (relatifs, inclus). */
-    void plancher(int profondeur, String etat, int[]... trous) {
-        for (int u = -R; u <= R; u++) {
-            for (int v = -R; v <= R; v++) {
-                boolean trou = false;
-                for (int[] t : trous) {
-                    if (u >= t[0] && u <= t[2] && v >= t[1] && v <= t[3]) {
-                        trou = true;
-                        break;
-                    }
-                }
-                if (!trou) {
-                    bloc(u, profondeur, v, etat);
+    /**
+     * Le temps (en ticks) pour tomber de {@code profondeur} blocs depuis le rebord, sans élan (comme Minecraft : gravité
+     * 0,08, traînée 0,98).
+     */
+    static int ticks(double profondeur) {
+        double y = 0;
+        double vy = 0;
+        int t = 0;
+        while (y > -profondeur && t < 2000) {
+            vy = (vy - Physique.GRAVITE) * Physique.TRAINEE;
+            y += vy;
+            t++;
+        }
+        return t;
+    }
+
+    /** Vide le puits de tout ce que le paysage a pu y poser (roche, île) : à faire avant les obstacles. */
+    void creuser() {
+        for (int x = cx - R; x <= cx + R; x++) {
+            for (int z = cz - R; z <= cz + R; z++) {
+                for (int y = fondY() - 1; y <= HAUT + 3; y++) {
+                    m.effacer(x, y, z);
                 }
             }
         }
     }
 
-    /** Une poutre d'un bord à l'autre, le long de u (à la colonne v donnée). */
-    void poutreU(int profondeur, int v, String etat) {
-        for (int u = -R; u <= R; u++) {
-            bloc(u, profondeur, v, etat);
-        }
-    }
-
-    /** Une poutre d'un bord à l'autre, le long de v (à la ligne u donnée). */
-    void poutreV(int profondeur, int u, String etat) {
-        for (int v = -R; v <= R; v++) {
-            bloc(u, profondeur, v, etat);
-        }
-    }
-
-    /** Un lustre : une chaîne qui pend de {@code de} à {@code a}, une lanterne au bout. */
-    void lustre(int u, int v, int de, int a, String lampe) {
-        for (int d = de; d < a; d++) {
-            bloc(u, d, v, Etats.chaine("iron_chain", 'y'));
-        }
-        bloc(u, a, v, lampe);
-    }
-
     /**
-     * Le puits lui-même : parois (avec lumières), rebord tout autour, fond plein, et l'eau (dans un rectangle relatif
-     * {@code eau} ; null : tout le fond).
+     * Le puits lui-même : parois (lumières tous les 6 blocs), rebord tout autour, fond plein, et l'eau (dans un
+     * rectangle relatif {@code eau} ; null : tout le fond).
      */
     Niveau construire(int numero, String nom, int[] eau) {
-        int fond = eauY() - 2;
+        int fond = fondY();
         int x1 = cx - R;
         int x2 = cx + R;
         int z1 = cz - R;
@@ -140,8 +119,8 @@ final class Puits {
                             continue;
                         }
                         boolean coin = (x == x1 - 1 || x == x2 + 1) && (z == z1 - 1 || z == z2 + 1);
-                        boolean bande = Math.floorMod(y - fond, 8) == 0;
-                        boolean lampe = !coin && Math.floorMod(y - fond, 8) == 4 && Math.floorMod(x + z, 4) == 0;
+                        boolean bande = Math.floorMod(y - fond, 12) == 0;
+                        boolean lampe = !coin && Math.floorMod(y - fond, 6) == 3 && Math.floorMod(x + z, 3) == 0;
                         m.poser(x, y, z, lampe ? a.lumiere() : bande || coin ? a.murs2() : a.murs());
                     }
                 }
@@ -156,9 +135,12 @@ final class Puits {
                 m.poser(x, HAUT - 1, z, a.rebord());
             }
         }
-        // les coins du rebord : des lanternes
-        for (int[] c : new int[][]{{x1 - 3, z1 - 3}, {x2 + 3, z1 - 3}, {x1 - 3, z2 + 3}, {x2 + 3, z2 + 3}}) {
-            m.poser(c[0], HAUT, c[1], "lantern");
+        // le bord intérieur du rebord : une bande lumineuse, qu'on voie bien où commence le vide
+        for (int k = -R - 1; k <= R + 1; k++) {
+            m.poser(cx + k, HAUT - 1, z1 - 1, a.lumiere());
+            m.poser(cx + k, HAUT - 1, z2 + 1, a.lumiere());
+            m.poser(x1 - 1, HAUT - 1, cz + k, a.lumiere());
+            m.poser(x2 + 1, HAUT - 1, cz + k, a.lumiere());
         }
         // le fond, l'eau
         for (int x = x1; x <= x2; x++) {
@@ -170,33 +152,32 @@ final class Puits {
                 }
             }
         }
-        int ex1 = eau == null ? -R : eau[0];
+        int eu1 = eau == null ? -R : eau[0];
         int ev1 = eau == null ? -R : eau[1];
-        int ex2 = eau == null ? R : eau[2];
+        int eu2 = eau == null ? R : eau[2];
         int ev2 = eau == null ? R : eau[3];
-        double wx1 = Double.MAX_VALUE;
-        double wz1 = Double.MAX_VALUE;
-        double wx2 = -Double.MAX_VALUE;
-        double wz2 = -Double.MAX_VALUE;
-        for (int u = ex1; u <= ex2; u++) {
+        for (int u = eu1; u <= eu2; u++) {
             for (int v = ev1; v <= ev2; v++) {
-                int x = x(u, v);
-                int z = z(u, v);
                 for (int y = fond + 1; y <= eauY(); y++) {
-                    m.poser(x, y, z, "water");
+                    m.poser(x(u), y, z(v), "water");
                 }
-                m.poser(x, fond, z, a.lumiere());
-                wx1 = Math.min(wx1, x);
-                wz1 = Math.min(wz1, z);
-                wx2 = Math.max(wx2, x + 1);
-                wz2 = Math.max(wz2, z + 1);
+                // un fond de lanternes de la mer : l'eau brille vue d'en haut
+                m.poser(x(u), fond, z(v), "sea_lantern");
             }
         }
-        Zone zeau = new Zone(wx1, fond + 1, wz1, wx2, eauY() + 1, wz2);
+        Zone zeau = new Zone(x(eu1), fond + 1, z(ev1), x(eu2) + 1, eauY() + 1, z(ev2) + 1);
         Zone puits = new Zone(x1, fond - 1, z1, x2 + 1, HAUT + 2, z2 + 1);
         Zone plongeoir = new Zone(x1 - 3, HAUT - 0.5, z1 - 3, x2 + 4, HAUT + 3, z2 + 4);
         // le départ : sur le rebord, au milieu du côté sud, face au puits
         PlanArene.Point depart = new PlanArene.Point(cx + 0.5, HAUT, z2 + 2.5, 180, 40);
         return new Niveau(numero, nom, depart, plongeoir, puits, zeau, HAUT);
+    }
+
+    /** Une chaîne qui pend de {@code de} à {@code a} (profondeurs), une lanterne au bout. */
+    void lustre(int u, int v, int de, int a, String lampe) {
+        for (int d = de; d < a; d++) {
+            bloc(u, d, v, Etats.chaine("iron_chain", 'y'));
+        }
+        bloc(u, a, v, lampe);
     }
 }

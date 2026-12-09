@@ -266,11 +266,11 @@ class CartesParkourTest {
     void chaquePuitsEstFaisableEtLesDerniersDemandentDeViser() {
         for (CarteParkour c : PUITS) {
             Chute ch = (Chute) c.dessiner(42);
-            assertEquals(3, ch.niveaux().size(), c.nom());
+            assertEquals(5, ch.niveaux().size(), c.nom());
             for (Niveau n : ch.niveaux()) {
                 Trajectoire.Resultat r = Trajectoire.calculer(ch.maquette(), n);
-                assertTrue(r.faisable(), c.nom() + " : " + n.nom() + " impossible");
-                assertTrue(n.haut() - n.eau().y2() >= 30, c.nom() + " : " + n.nom() + " trop court");
+                assertTrue(r.faisable(), c.nom() + " : " + n.nom() + " impossible depuis le départ");
+                assertTrue(n.haut() - n.eau().y2() >= 100, c.nom() + " : " + n.nom() + " trop court");
                 if (n.numero() > 1) {
                     assertFalse(r.droit(), c.nom() + " : " + n.nom() + " se fait sans viser");
                 }
@@ -295,6 +295,94 @@ class CartesParkourTest {
                 assertFalse(m.vide(x, y - 1, z), lieu + " : rien sous les pieds");
             }
           }
+        }
+    }
+
+    /** Rien de solide devant le départ (dans le sens du regard), jusqu'au vide du puits : on y entre en marchant. */
+    @Test
+    void rienNeBloqueLeDepartDesPuits() {
+        for (CarteParkour c : PUITS) {
+            Chute ch = (Chute) c.dessiner(42);
+            Maquette m = ch.maquette();
+            for (Niveau n : ch.niveaux()) {
+                int x = (int) Math.floor(n.depart().x());
+                int y = (int) Math.floor(n.depart().y() + 0.01);
+                int z0 = (int) Math.floor(n.depart().z());
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int z = z0; z >= (int) n.puits().z2() - 1; z--) {
+                        for (int k = 0; k <= 2; k++) {
+                            assertTrue(m.vide(x + dx, y + k, z), c.nom() + " : " + n.nom() + " : "
+                                    + m.etat(x + dx, y + k, z) + " devant le départ en " + (x + dx) + " " + (y + k)
+                                    + " " + z);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Aucun obstacle dans les dix premiers blocs sous le rebord : on a le temps de regarder et de se placer. */
+    @Test
+    void lesPuitsCommencentParDuVide() {
+        for (CarteParkour c : PUITS) {
+            Chute ch = (Chute) c.dessiner(42);
+            Maquette m = ch.maquette();
+            for (Niveau n : ch.niveaux()) {
+                Zone pz = n.puits();
+                for (int x = (int) pz.x1(); x < pz.x2(); x++) {
+                    for (int z = (int) pz.z1(); z < pz.z2(); z++) {
+                        for (int y = (int) n.haut() - 10; y < n.haut() + 3; y++) {
+                            assertTrue(m.vide(x, y, z), c.nom() + " : " + n.nom() + " : " + m.etat(x, y, z)
+                                    + " en " + x + " " + y + " " + z);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Chaque puits a son tracé : six obstacles au moins, jamais deux puits pareils, d'une carte à l'autre non plus. */
+    @Test
+    void chaquePuitsASonTrace() {
+        java.util.Set<String> vus = new java.util.HashSet<>();
+        for (CarteParkour c : PUITS) {
+            Chute ch = (Chute) c.dessiner(42);
+            Maquette m = ch.maquette();
+            for (Niveau n : ch.niveaux()) {
+                Zone pz = n.puits();
+                StringBuilder sb = new StringBuilder();
+                int couches = 0;
+                for (int y = (int) n.haut() - 1; y > n.eau().y2(); y--) {
+                    StringBuilder couche = new StringBuilder();
+                    boolean plein = false;
+                    for (int x = (int) pz.x1(); x < pz.x2(); x++) {
+                        for (int z = (int) pz.z1(); z < pz.z2(); z++) {
+                            boolean o = !m.vide(x, y, z) && !"minecraft:water".equals(m.id(x, y, z));
+                            couche.append(o ? '#' : '.');
+                            plein |= o;
+                        }
+                    }
+                    if (plein) {
+                        couches++;
+                        sb.append(couche).append('/');
+                    }
+                }
+                assertTrue(couches >= 6, c.nom() + " : " + n.nom() + " : " + couches + " couches d'obstacles");
+                assertTrue(vus.add(sb.toString()), c.nom() + " : " + n.nom() + " : même tracé qu'un autre puits");
+            }
+            // le même tracé d'une graine à l'autre (les records se comparent)
+            Chute autre = (Chute) c.dessiner(7);
+            for (int i = 0; i < ch.niveaux().size(); i++) {
+                Zone pz = ch.niveaux().get(i).puits();
+                for (int x = (int) pz.x1(); x < pz.x2(); x++) {
+                    for (int z = (int) pz.z1(); z < pz.z2(); z++) {
+                        for (int y = (int) pz.y1(); y < pz.y2(); y++) {
+                            assertEquals(m.id(x, y, z), autre.maquette().id(x, y, z), c.nom() + " " + x + " " + y
+                                    + " " + z);
+                        }
+                    }
+                }
+            }
         }
     }
 
