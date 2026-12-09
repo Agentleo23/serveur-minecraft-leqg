@@ -36,6 +36,7 @@ import fr.leqg.minijeux.jeux.drapeau.EcouteurDrapeau;
 import fr.leqg.minijeux.jeux.defense.Defense;
 import fr.leqg.minijeux.jeux.deathrun.DeathRun;
 import fr.leqg.minijeux.jeux.deathrun.EcouteurDeathRun;
+import fr.leqg.minijeux.jeux.lemur.LeMur;
 import fr.leqg.minijeux.jeux.defense.EcouteurDefense;
 import fr.leqg.minijeux.jeux.skywars.EcouteurSkyWars;
 import fr.leqg.minijeux.jeux.skywars.SkyWars;
@@ -343,6 +344,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new Drapeau(settings.drapeau()));
         fresh.enregistrer(new Defense(settings.defense()));
         fresh.enregistrer(new DeathRun(settings.deathrun()));
+        fresh.enregistrer(new LeMur(settings.lemur()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }
@@ -592,7 +594,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             if (settings.annoncesSurvie() && !players.isEmpty()) {
                 for (Player x : Bukkit.getOnlinePlayers()) {
                     if (Espaces.of(x) == Espace.SURVIE) {
-                        plugin.msg().send(x, "<dark_gray>🎮 Une partie de <white>" + t.nom() + "</white> commence aux mini-jeux"
+                        plugin.msg().send(x, "<dark_gray>🎮 Une partie " + deJeu(t.nom()) + " commence aux mini-jeux"
                                 + " (<white>/minijeux</white>).");
                     }
                 }
@@ -793,13 +795,13 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             return;
         }
         if (f.retirer(p.getUniqueId())) {
-            plugin.msg().send(p, "<gray>Tu as quitté la file de <white>" + t.nom() + "</white>.</gray>");
+            plugin.msg().send(p, "<gray>Tu as quitté la file " + deJeu(t.nom()) + ".</gray>");
             return;
         }
         files.values().forEach(x -> x.retirer(p.getUniqueId())); // une seule file à la fois
         f.ajouter(p.getUniqueId());
         int missing = t.minJoueurs() - f.taille();
-        plugin.msg().send(p, "<green>Tu es dans la file de <white>" + t.nom() + "</white>.</green> <gray>" + (missing > 0
+        plugin.msg().send(p, "<green>Tu es dans la file " + deJeu(t.nom()) + ".</green> <gray>" + (missing > 0
                 ? "Il manque encore " + TextUtil.count(missing, "joueur", "joueurs") + "."
                 : "La partie va bientôt commencer.") + "</gray>");
     }
@@ -831,7 +833,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         FileAttente f = files.get(t.id());
         if (!(t instanceof fr.leqg.minijeux.jeu.AvecCartes ac) || !ac.voteOuvert() || f == null
                 || !f.contient(p.getUniqueId())) {
-            plugin.msg().send(p, "<gray>Rejoins d'abord la file de <white>" + t.nom() + "</white> pour voter.</gray>");
+            plugin.msg().send(p, "<gray>Rejoins d'abord la file " + deJeu(t.nom()) + " pour voter.</gray>");
             return;
         }
         Map<UUID, String> v = votesCartes.computeIfAbsent(t.id(), k -> new HashMap<>());
@@ -869,7 +871,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             return;
         }
         p.getInventory().setItem(8, ObjetsSalon.quitter());
-        plugin.msg().send(p, "<gray>Tu regardes la partie de <white>" + partie.type().nom() + "</white>. Pour revenir au"
+        plugin.msg().send(p, "<gray>Tu regardes la partie " + deJeu(partie.type().nom()) + ". Pour revenir au"
                 + " salon : <white>/qg quitter</white>.</gray>");
     }
 
@@ -986,7 +988,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 }
                 FileAttente f = files.get(t.id());
                 if (f != null && f.contient(p.getUniqueId())) {
-                    plugin.msg().send(p, "<gray>Tu es déjà dans la file de <white>" + t.nom() + "</white>.</gray>");
+                    plugin.msg().send(p, "<gray>Tu es déjà dans la file " + deJeu(t.nom()) + ".</gray>");
                     return;
                 }
                 basculerFile(p, t);
@@ -1288,5 +1290,19 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         } catch (Exception e) {
             d.info("Simple Voice Chat : réglages illisibles (" + e.getMessage() + ")");
         }
+    }
+
+    /**
+     * « de <white>Spleef</white> », mais « du <white>Mur</white> » pour Le Mur (et « des … » pour un nom en « Les ») :
+     * le complément d'un nom de jeu, en MiniMessage.
+     */
+    public static String deJeu(String nom) {
+        if (nom.startsWith("Le ")) {
+            return "du <white>" + nom.substring(3) + "</white>";
+        }
+        if (nom.startsWith("Les ")) {
+            return "des <white>" + nom.substring(4) + "</white>";
+        }
+        return "de <white>" + nom + "</white>";
     }
 }

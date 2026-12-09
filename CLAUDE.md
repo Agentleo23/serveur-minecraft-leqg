@@ -225,6 +225,44 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (encore plus tard) — **Contre-vérification sceptique du Mur (2.16.0)** (même branche `leqg45/lemur`,
+  rien de publié ni poussé). Réparé : un joueur **posé sur le décor** hors du plateau (lampe, gradin, d'un super saut)
+  n'était jamais éliminé → hors de la zone dégagée, il est tombé (`Plateau.horsDeLaZone`, banc L12) ; durée maximale
+  comptée sur la vraie vitesse (des murs lents coupaient la partie) ; murs à sauter jamais au-dessus de 3 blocs/s ; pas
+  de vague en plus pendant que la manche se juge ; murs animés par morceaux de 20 ticks (serveur qui rame,
+  spectateurs en retard) ; « L'étoile : passée ». Bancs : JUnit 1194, Python 140 · check-config 71, `lemur-banc.js
+  tout` 515/519 (L4 : saut trop tard du bot à la 17e forme, rejoué 39/39 deux fois), B1-B12 137/137, LG1 55/55, maj
+  2.15.0 → 2.16.0 41/41 et automatique 14/14 (TESTING, « Contre-vérification sceptique du Mur »). **Verdict : prêt à
+  publier.**
+- **09/12/2026** (plus tard) — **Retouches du directeur artistique du Mur (2.16.0)** (même branche `leqg45/lemur`,
+  rien de publié ni poussé) : les 13 faites. Saut : « SAUTE ! » (titre + son) un peu avant le bon moment, murs à sauter
+  à 3 blocs/s au plus, fenêtre plus juste et indulgence en l'air ; manche jugée une fois le mur passé, ceux poussés par
+  le même dernier mur gagnent ensemble et remontent ; poussé plus tôt (caméra jamais dans le mur) ; murs lisibles
+  (liseré de la couleur de la position, nom des formes en haut du mur, motif, cadre, jamais les couleurs de l'aperçu,
+  aperçu en pointillés) ; entraînement (même forme rejouée après une chute, 3 essais, 2,8 blocs/s, « Forme N/17 »,
+  une phrase à la fin) ; « Départ dans N s », intro courte, bilan riche (ordre des chutes, record, vitesse) ;
+  `moins-de-places-des-la-vague: 6` ; Studio (« LEQG » plus jamais caché, plus clair, piscine éclairée, mannequin sans nom),
+  Temple (nuages en amas, mur rouge, arches), Docks (grue reculée, bouée, aperçu discret). Trouvé au vrai client : le
+  « saut raté » venait du script (`xdotool key` trop bref, jamais vu par le jeu), pas du jeu ; super saut passé de 1,08
+  à 1,2 (le mur poussé plus tôt ne laissait que 2,4 ticks pour bien partir). Bancs dans TESTING (« Retouches du
+  directeur artistique du Mur ») ; vrai client : 17/17 en entraînement, pile au signal et avec 2 et 3,5 ticks de retard.
+  **Reste** : sceptique, publier avec l'accord du propriétaire.
+- **09/12/2026** — **2.16.0 (plugin, branche locale `leqg45/lemur`, /home/user/wt-lemur, rien de publié ni poussé)** :
+  **le Mur** aux mini-jeux (jeu `lemur`, `fr.leqg.minijeux.jeux.lemur`) : 2 à 15 joueurs sur un plateau au-dessus du
+  vide (seul = entraînement : les 17 formes une fois), des murs troués (blocs d'affichage qui avancent en douceur,
+  grondement) foncent sur eux : se mettre dans un trou dans la bonne position (vert debout, jaune accroupi, bleu en
+  sautant : aperçu au sol), sinon le mur pousse dans le vide ; on peut se pousser (sans dégâts) ; murs plus rapides,
+  d'autres côtés, doubles, moins de places que de joueurs vers la fin ; bonus super saut et sablier ; dernier debout
+  ou survivants ensemble à la dernière vague ; manches et points ; barre de boss, tableau, titres, bilans, revanche ;
+  stats `mj.lemur.*` ; **trois cartes dessinées par le code** au vote : le Plateau télé, le Quai des Docks, le Temple
+  dans les nuages ; réglages `jeux.lemur` (empreinte 2.15.0) ; patch notes 2.16.0 ; `maj-publication.properties` pas
+  touché. Réparé au banc : joueur déjà poussé que le mur traversait quand son jeu ne suivait pas (réseau lent) → repris
+  devant le mur (`Collision.resteDansLeMur`) ; barre et heure du jeu laissées en survie pendant les résultats. Bancs :
+  JUnit 1178, Python 139/140 (maj-publication exprès) · check-config 71, `lemur-banc.js tout` 415/415 (L1-L10 : 4 et 15
+  bots, toutes les fins, départs, kill -9, deux parties + reload, 17 formes passées, mauvaise position poussée, bonus),
+  B1-B12 137/137, maj 2.15.0 → 2.16.0 sur place 41/41 et **automatique** 14/14 ; vrai client (les trois cartes).
+  **Reste** : directeur artistique (consigne sur le chat, studio sombre, nuages du Temple), sceptique, publier avec
+  l'accord du propriétaire ; puis Parkour et Dropper (2.17.0).
 - **09/12/2026** — **2.15.0 publiée** (pack `6ca6c7fa…`, `dist/maj/` : `LEQG-2.15.0-707fa51077b2.jar`, `auto=true`) : Death Run (Temple du QG, Usine du QG, Château de glace ; piégeur dans sa cabine, 15 pièges par carte, chasse au piégeur, deux piégeurs à partir de 10), retouches du directeur artistique (cabine basse et vitrée : le piégeur voit enfin les coureurs ; avertissement 0,4 s avant chaque piège), sceptique (arrivé bloqué dans une fosse, deux piégeurs, chacun son tour). Essai sur serveur neuf OK (`LEQG_GRAVESX_LIB` évite le 429 de Maven Central). Suite : **2.16.0 Le Mur** (`lemur`, `leqg45`).
 - **08/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Death Run 2.15.0** (même branche
   `leqg44/deathrun`, rien de publié ni poussé). Réparé : un **arrivé revenu dans le couloir** tombait dans une fosse et

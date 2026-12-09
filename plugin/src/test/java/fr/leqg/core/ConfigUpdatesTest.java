@@ -509,6 +509,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2150_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.16.0 : Le Mur (jeux.lemur)
+        assertUpdatedFrom("2.15.0", List.of("minijeux.yml"));
+        String old = new String(published("2.15.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("lemur:"));
+        assertTrue(old.contains("\n  deathrun:\n"), "la 2.15.0 avait déjà le Death Run");
+        assertTrue(now.contains("\n  lemur:\n") && now.contains("vagues: 20")
+                && now.contains("moins-de-places-des-la-vague: 6") && now.contains("apercu-au-sol: true"));
+    }
+
+    @Test
     void miseAJourDepuisLa2140_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.15.0 : le Death Run (jeux.deathrun)
         assertUpdatedFrom("2.14.0", List.of("minijeux.yml"));

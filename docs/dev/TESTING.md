@@ -3768,3 +3768,197 @@ en même temps et `leqg reload` (R9) ; `kill -9` (R8).
 | Mise à jour **automatique** 2.14.0 → 2.15.0 (faux GitHub local) | 14/14, « Mise à jour automatique réussie : LEQG 2.14.0 → 2.15.0 » |
 
 Pas vérifiable sur le banc : les sons ; une vraie partie entre amis (justesse ressentie des pièges).
+
+## Le Mur (2.16.0)
+
+Jeu `lemur` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.lemur`) : logique pure (`Forme` : 17 formes de trous —
+silhouettes debout, accroupi, en sautant, et formes pour rire : cœur, étoile, lettres, logo du QG… ; `Paroi` : un mur
+tiré au sort avec juste les places voulues, jamais de trou dans les colonnes du bord ; `Collision` : le mur touche-t-il
+le joueur, avec un peu d'indulgence ; `Vagues` : rythme, accélération, sens qui changent, murs doubles, moins de places
+que de joueurs ; `Sens`, `Posture`, `Cellule`, `ReglagesLeMur`), `PartieLeMur` (murs en blocs d'affichage qui avancent
+en douceur, grondement, aperçu des places au sol, poussée vers le vide, joueurs qui se poussent sans dégâts, bonus
+super saut et sablier, manches et points, entraînement seul, barre de boss, tableau, titres, sons, feux d'artifice,
+bilans, stats, revanche), trois plateaux dessinés par le code (`DessinStudio`, `DessinDocks`, `DessinTemple` ; communs :
+`Plateau`, `Arene`, `CarteLeMur`), choix et vote de la carte, réglages `minijeux.yml` `jeux.lemur`.
+
+**Hors jeu** : `LeMurTest` (14 tests : formes et identifiants uniques ; ouvertures ; **chaque place se passe dans sa
+position et pas dans une autre** ; entre deux colonnes d'un trou étroit on est touché ; un saut passe une vraie fenêtre
+à la vitesse maximale ; au-dessus du mur rien ne touche ; fenêtre de contact ; **un joueur déjà poussé que son jeu n'a
+pas suivi ne traverse pas le mur** ; un mur a juste les places voulues ; les débutants commencent debout ; rythme des
+vagues ; sens ; choix des cartes ; réglages), `CartesLeMurTest` (11 tests : chaque état est un vrai bloc ; plateau plein
+et libre au-dessus ; couloirs des murs vides ; **rien autour du plateau où se rattraper** ; départs sur le plateau et
+tous différents ; spectateurs dans le vide qui voient le plateau ; décor dans la carte ; figurants hors des blocs ; même
+dessin avec la même graine ; trois cartes bien différentes), `ImagesLeMurTest` (vues de dessus, de côté et en
+perspective : `-Dlemur.images=<dossier>`), `MondesEtReglagesTest` (`jeux.lemur` livré = valeurs du code),
+`ConfigUpdatesTest` (`minijeux.yml` 2.15.0 jamais modifié → remplacé ; empreinte 2.15.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/lemur-banc.js <port> <rcon> <dossier> <jar> tout` (serveur déjà allumé,
+`--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de L8). Le banc lit
+l'état des murs par `mjtest mur <joueur>` (phase, demi-largeur du plateau, vague, et pour chaque mur : sens, milieu,
+vitesse, écart au joueur, places et colonnes pleines), place les bots par RCON dans une place ou dans le plein du mur
+et les laisse immobiles (accroupis ou sautant au bon moment pour les places qui le demandent). Il compare la survie de
+chaque bot avant/après (inventaire, coffre de l'Ender, copie NBT).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| L1 (4 bots, le Plateau télé) | départ, consignes (couleurs au sol, poussée), mode aventure, barre de boss, plateau de 11 blocs pour 4 ; un joueur poussé dans le vide par un autre, sans dégâts (« La4 est tombé dans la piscine (par La1). 3 joueurs en vie. »), spectateur ; titre « Vague 1 » ; 1er mur avec une place de plus que de joueurs ; **immobiles dans les trous : toujours sur le plateau** ; **hors du trou : poussé dans la piscine** ; « mur passé » compté ; « dernier debout à la vague 2 », une seule ligne « Le Mur : La1 gagne ! », bilans, revanche ; stats `mj.lemur.*` (parties, victoires, murs passés, record, poussées, éliminations, éliminé) ; salon propre, arène supprimée ; survie identique ; aucune erreur |
+| L2 (3 bots, le Quai des Docks, 2 manches) | « Manche 1 sur 2 » ; vague 1 : 4 places, les trois passent ; vague 2 : 2 places pour 3 joueurs, « moins de places que de joueurs » annoncé ; vague 3 : 1 place pour 2 ; fin de manche et points ; manche 2 : tout le monde revient, plus aucun mur de la manche 1 ; égalité aux points |
+| L3 (2 bots, le Temple dans les nuages, 3 vagues) | toutes les vagues passées : « les 3 vagues sont passées, 2 survivants », égalité, stats (3 murs passés) |
+| L4 (seul, entraînement) | **les 17 formes passées dans leur position** (11 debout, 3 accroupi, 3 en sautant) sans être poussé ; « Bravo, toutes les formes passées ! » |
+| L5 (seul, les trois cartes) | debout sous une place « accroupi » : poussé, tombe (piscine, eau, nuages) sans rester coincé ; « Entraînement terminé : 10 murs passés » |
+| L6 (15 bots) | plateau de 17 blocs, quinze départs différents ; 16 places ; douze bots dans les trous passent, trois dans le plein du mur éliminés, « 12 joueurs en vie » ; temps d'un tick ; arrêt par l'admin (pas de revanche), salon propre pour chacun |
+| L7 (départs) | `/survie` pendant le compte à rebours, départ en pleine partie (« Lf3 abandonne »), déconnexion et reconnexion, `/survie` en spectateur et pendant les résultats (plus de barre ni d'heure du jeu en survie), forfait du dernier entre deux manches ; survie intacte |
+| L8 | `kill -9` après `save-all` pendant un mur : arène supprimée au redémarrage, survie rendue à la connexion |
+| L9 | deux parties en même temps (deux arènes) et un `leqg reload` pendant un mur : chacune finit proprement et n'entend que la sienne |
+| L10 | bonus : le sablier ralentit les murs (× 0,6), le super saut fait passer par-dessus ; « Lh2 a retourné le Sablier » |
+
+**Résultats (2.16.0)** (jar SHA-256 `457d2aa7…`, Paper 26.3) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1178 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; le seul échec est `test_notes_de_la_version_du_pom` : `plugin/maj-publication.properties` dit encore 2.15.0, exprès (il ne change qu'à la publication) |
+| `lemur-banc.js tout` (avant les dernières réparations) | 151/153 puis 412/415 : la barre de boss restait en survie à qui partait pendant les résultats (L7a) ; L9 lançait la 2e partie trop tard (la 1re était déjà finie) ; L3 lisait les compteurs avant les murs passés (écrits un instant après la victoire) ; **L6 : deux bots dans le plein du mur, l'un derrière l'autre, traversés par le mur** (voir plus bas) |
+| `lemur-banc.js tout` (final, serveur neuf) | **415/415** : L1 56, L2 42, L3 24, L4 33, L5 42, L6 89 (15 bots, 2,2 ms par tick), L7 46, L8 14, L9 43, L10 26 ; L6 seul rejoué deux fois : 89/89 et 89/89 |
+| B1-B12 (`minijeux-banc.js tout`, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| Mise à jour 2.15.0 → 2.16.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.15.0 publié `LEQG-2.15.0-707fa51077b2.jar`) | 41/41 : `minijeux.yml` mis à jour tout seul, joueurs des mini-jeux ramenés en survie avec leurs affaires, `Tout est en ordre ✔` |
+| Mise à jour **automatique** 2.15.0 → 2.16.0 (faux GitHub local : `derniere.json` + jar, serveur relancé comme Minestrator) | 14/14 : manifeste lu, jar téléchargé, « redémarrage dans 10 secondes pour mettre en place LEQG 2.16.0 », relance, `Mise à jour automatique réussie : LEQG 2.15.0 → 2.16.0`, `minijeux.yml mis à jour…` (`jeux.lemur`, ancienne copie dans `anciens/`), `plugins/update/` vide, `Tout est en ordre ✔`, aucune erreur |
+
+Réparé grâce au banc (plugin) : la barre de boss et l'heure du jeu suivaient en survie celui qui faisait `/survie`
+pendant les résultats ; **un joueur déjà poussé dont le jeu ne suit pas la poussée à temps** (réseau lent ; sur le banc,
+15 bots dans un seul programme) **était traversé par le mur** et restait en jeu : le mur est fait de blocs d'affichage
+(rien de solide), et le serveur ne regardait que la fenêtre de contact (de 0,6 bloc devant à 0,2 derrière) ; il le
+reprend maintenant juste devant lui (seulement s'il est encore devant un bloc plein du mur, jusqu'à 3 blocs derrière :
+`Collision.resteDansLeMur`) et le pousse encore. Le couloir du mur étant vide (`lesCouloirsDesMursSontVides`), il ne
+peut pas être remis dans un bloc.
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, pack de ressources refusé, partie seule =
+entraînement ; captures par un petit script xdotool + `import`) : pour chaque carte, le départ, le premier mur qui
+arrive (« Le Mur · Vague 1/17 · 2,5 blocs/s », tableau « Entraînement : forme 1/17 », « Reste debout dans le trou ! »,
+bande verte au sol), dans le trou, le mur passé, puis quatre vues d'ensemble (nord-ouest, sud-est, du ciel, au ras du
+plateau). Vu : le Plateau télé (studio sombre à damier, enseignes lumineuses « QG » et « LEQG », gradins, projecteurs,
+mur bleu cadré de blanc), le Quai des Docks (ponton sur l'eau, grues jaunes, entrepôts « QG », conteneurs, mur de
+planches cadré de jaune), le Temple dans les nuages (au coucher du soleil, arches blanches, îles fleuries, mur de
+quartz cadré d'or) ; les murs se voient de loin et le trou se lit bien. À revoir par le directeur artistique : la
+consigne de la barre d'action passe par-dessus les dernières lignes du chat ; le studio est très sombre hors du
+plateau ; la couche de nuages du Temple paraît un sol plein vue d'en haut.
+
+Pas vérifiable sur le banc : les sons (grondement, coups) ; une vraie partie entre amis (justesse ressentie des trous,
+force de la poussée).
+
+### Retouches du directeur artistique du Mur (2.16.0)
+
+Même branche `leqg45/lemur`, rien de publié ni poussé. Les 13 retouches sont faites.
+
+**Jeu** : (1) **saut** : « SAUTE ! » en titre (et un son) un peu avant le bon moment, murs à sauter à 3 blocs/s au
+plus (`VITESSE_SAUT`), fenêtre plus juste pour les demi-dalles (`DEVANT_BAS` 0,15, `DERRIERE_BAS` −0,05) et un peu
+d'indulgence en l'air (`MARGE_SAUT` 0,3) ; (2) **faux gagnant** : la manche n'est jugée qu'une fois le mur passé
+(`Chutes.enSuspens`) ; ceux poussés par le même dernier mur gagnent ensemble (`Chutes.gagnants`) et remontent sur le
+plateau pour la fête ; (3) poussé plus tôt (`DEVANT` 1,0 au lieu de 0,6) : la caméra n'entre plus dans le mur ;
+(6) **entraînement** : chaque forme dans l'ordre, une chute fait revenir et rejoue la même forme (3 essais au plus),
+vitesse fixe de 2,8 blocs/s, barre « Forme N/17 · nom », jamais « 1 joueur en vie », une seule phrase à la fin
+(« entraînement fini, tu as passé N formes sur 17 ») ; (12) barre « Le Mur · Départ dans N s », présentation en deux
+lignes, bilan de fin plus riche (ordre des chutes par vague, meilleur nombre de murs passés, vitesse la plus haute) ;
+(13) `moins-de-places-des-la-vague: 6` (une vague sur deux, une place de moins que de joueurs ; l'autre, juste autant).
+**Murs** : (4) liseré de la couleur de la position autour de chaque trou, nom des formes écrit en haut du mur
+(TextDisplay), motif en bandes sur le mur, cadre ; (5) couleurs des murs jamais celles de l'aperçu au sol (ni vert, ni
+jaune, ni bleu clair, ni cyan ; test `lesMursNOntJamaisLesCouleursDeLApercu`) ; l'aperçu au sol est en pointillés.
+**Cartes** : (7) Studio : la croix violette ne cache plus le E de « LEQG », et les flèches de néon au-dessus des
+portes sont retirées (vues du plateau, elles cachaient le L et le G) ; (8) studio plus éclairé (gradins, murs, fond de
+la piscine en lanternes de mer), plus de nom au-dessus du mannequin ; (9) Temple : nuages en amas séparés, plus bas
+(ils ne font plus un sol plein) ; (10) mur du Temple en terre cuite rouge cadrée d'or, frontons en arc ; (11) Docks :
+grue du nord-ouest reculée (plus devant la vue), le « bloc blanc » sous le plateau était une bouée (remontée),
+aperçu plus discret.
+
+**Trouvé au vrai client** : en entraînement, le client « ratait » tous les murs à sauter. Une trace côté serveur
+(écart, hauteur des pieds, au sol ou non, à chaque tick) a montré que **le saut n'arrivait jamais au serveur** : le
+script tapait Espace avec `xdotool key` (appui et relâche en un instant), que Minecraft ne voit pas toujours (il lit
+la touche une fois par tick). Avec un appui tenu 180 ms (comme un vrai joueur), le saut part au tick suivant et passe
+largement. Aucun changement du jeu pour ça ; le script a été corrigé. **Super saut** : avec le mur poussé plus tôt
+(retouche 3), le bond de 1,08 ne laissait plus que 2,4 ticks pour bien partir à 2,8 blocs/s (le banc L10 le ratait) ;
+il passe à 1,2 (environ 8 blocs de haut) : 7 ticks au plus lent, plus à grande vitesse (test
+`leSuperSautPasseParDessusUnMurPleinAvecUnPeuDeMarge` : au moins 6 ticks à 2,8, 4 et 6 blocs/s ; un saut normal ne
+passe jamais). Consigne du saut : « Saute quand « Saute ! » s'affiche ! » (avant : « … « Saute ! » ! »).
+
+Nouveaux tests JUnit : `auSignalSauteOnPasseMemeAvecDeuxTicksDeRetardOuDAvance`,
+`ceuxPoussesParLeMemeDernierMurGagnentEnsemble`, `ceuxEncoreDeboutGagnent`, `sansMurSeulsCeuxTombesAuMemeTickGagnent`,
+`leTourDesTrousEstALaCouleurDeLeurPosture`, `leNomDesFormesEstEcritEnHautDuMur`, `lesMursNOntJamaisLesCouleursDeLApercu`,
+`leSuperSautPasseParDessusUnMurPleinAvecUnPeuDeMarge`. Banc : nouveau **L11** (les deux derniers poussés par le même
+mur gagnent ensemble et remontent sur le plateau) ; L4 saute avec 2 ticks de retard ; L1/L2/L5/L7 attendent les
+nouveaux textes (ordre des chutes, « Forme N/17 », phrase de fin) ; L7b accepte les deux ordres des noms ; L10 saute au
+milieu de la nouvelle fenêtre du super saut.
+
+**Résultats** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1186 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés ; le seul échec : `maj-publication.properties` encore en 2.15.0, exprès) · 71 OK |
+| `lemur-banc.js tout` (avant les dernières réparations, jar de la reprise) | 481/483 : L10, le super saut ne passait plus par-dessus le mur (voir plus haut) |
+| `lemur-banc.js tout` (final, jar SHA-256 `bbb10ad00cc8…`) | **485/485** : L1 61, L2 41, L3 23, L4 38 (17 formes, sauts avec 2 ticks de retard), L5 72, L6 88 (15 bots), L7 44, L8 13, L9 42, L10 25, L11 24, réglages 14 |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| Vrai client, entraînement seul au Plateau télé (Espace tenu 180 ms) | 17/17 pile au signal ; 17/17 avec 2 ticks de retard ; 17/17 avec 3,5 ticks de retard |
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720 ; une partie avec 6 bots par carte, puis
+l'entraînement seul au Plateau télé ; captures avant/après côte à côte dans le dossier de travail `da3/cmp/`) :
+barre « Le Mur · Départ dans N s », « LEQG » du studio entier, piscine éclairée, mur à cadre blanc, liseré vert autour
+du trou, nom de la forme en haut du mur, aperçu en pointillés ; égalité avec feux d'artifice et gagnants remontés sur
+le plateau (Docks, Temple) ; grue des Docks reculée, plus de bloc blanc, mur en chêne noir cadré de rouge ; nuages du
+Temple en amas (teintés lavande au coucher du soleil), arches arrondies, mur rouge cadré d'or ; bilan avec l'ordre des
+chutes, le meilleur nombre de murs passés et la vitesse la plus haute. **Entraînement seul** : « SAUTE ! » au bon
+moment, **17 formes sur 17** en sautant pile au signal, avec 2 ticks de retard, et encore avec 3,5 ticks de retard ;
+« Entraînement fini ! / 17 formes sur 17 ». Pas vérifiable sur le banc : les sons (signal, grondement), le ressenti
+d'une vraie partie entre amis.
+
+### Contre-vérification sceptique du Mur (2.16.0)
+
+Relecture de tout le code du jeu (`PartieLeMur`, `Vagues`, `Collision`, `Paroi`, `Forme`, `Plateau`, `ReglagesLeMur`,
+`LeMur`, réglages `jeux.lemur` dans `MiniJeuxSettings`) en cherchant ce qui casse : départs à chaque étape, `kill -9`,
+deux parties, `/survie`, objets qui fuient, triche (sortir du plateau, vol, commandes), serveur qui rame, un seul
+joueur, quinze joueurs, réglages abîmés, `leqg reload`, textes. Réparé (chaque réparation a son test) :
+
+- **Se cacher sur le décor** : un joueur posé sur le décor hors du plateau (une lampe du studio, un gradin, atteint
+  d'un super saut en se dirigeant en l'air) n'était **jamais éliminé** : le mur passait à côté, il restait en jeu
+  jusqu'à la fin. Hors de la zone dégagée autour du plateau (5 blocs), un joueur posé (ou resté plus de 1,5 s en
+  l'air) est maintenant tombé (`Plateau.horsDeLaZone`). Tests : `LeMurSceptiqueTest.laZoneAutourDuPlateau`,
+  `aucunePlaceSureHorsDuPlateau` (chaque bloc où l'on peut se poser hors du plateau, sur les trois cartes, est hors de
+  la zone) ; nouveau banc **L12** (avec le jar d'avant : le bot posé sur la lampe reste en jeu, mode aventure, en
+  (-10,5 ; 100,67 ; -8,3)).
+- **Partie coupée au temps avec des murs lents** : la durée maximale comptait 20 s par vague ; avec
+  `vitesse-pourcent: 50` et `acceleration-pourcent: 0`, une vague dure bien plus (mur à sauter, sablier, deux murs à la
+  suite) et la partie s'arrêtait au milieu. Elle est maintenant calculée vague par vague sur la vraie vitesse
+  (`ReglagesLeMur.dureeMaxSec`). Test : `laDureeMaxTientAvecDesMursLents`.
+- **Murs à sauter trop rapides** : avec `vitesse-pourcent` au-dessus de 120, un mur à sauter dépassait 3 blocs/s (le
+  saut devient presque impossible) ; il ne dépasse plus jamais 3 blocs/s (`Vagues.vitesse`). Test :
+  `unMurASauterResteLentAvecDesMursRapides`.
+- **Une vague de trop pendant le suspense** : pendant qu'on attendait la chute du dernier poussé pour juger la manche,
+  la vague suivante pouvait partir, et la fin disait « à la vague N+1 ». Plus de nouvelle vague quand la manche va être
+  jugée (`Vagues.lancerLaSuivante`). Test : `pasDeVagueEnPlusQuandLaMancheSeJuge`.
+- **Serveur qui rame, spectateurs arrivés en retard** : le mur était animé d'un seul mouvement de bout en bout ; si le
+  serveur ralentissait, le mur vu par les joueurs prenait de l'avance sur le vrai mur, et qui arrivait en cours de
+  route le voyait déjà arrivé au bout. Il est maintenant animé par morceaux de 20 ticks, recalés sur sa vraie place
+  (`Vagues.segment`). Test : `lAnimationParMorceaux`.
+- Textes : « L'étoile : passé » → « passée » (`Forme.feminin`, test `lesFormesFemininesSontAccordees`) ;
+  « carte du TNT Run introuvable » dans le code du Mur → « carte du Mur introuvable » ; apostrophe de la consigne du
+  saut. Docs : ADMIN (le décor n'est pas un abri ; mur à sauter plafonné), GUIDE-JOUEUR (pas la peine de se cacher sur
+  le décor).
+
+Vérifié sans rien trouver : objets du jeu (bonus) jamais en survie ; barre de boss et heure du jeu retirées à qui
+repart pendant les résultats ; stats et meilleur score sans les joueurs partis ; forfait du dernier ; reprise devant
+le mur (`resteDansLeMur`) jamais dans un bloc ; réglages bornés ; deux parties isolées (L9) ; `kill -9` (L8). Laissé
+tel quel (mineur) : à l'entraînement, la forme reprise après une chute peut repartir alors que le mur suivant est déjà
+proche.
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1194 tests, 0 échec (7 nouveaux : `LeMurSceptiqueTest`) |
+| Python `scripts/tests` · `check-config.py` | 140 lancés (3 sautés), 1 échec attendu (`maj-publication.properties` encore en 2.15.0, exprès) · 71 OK |
+| `lemur-banc.js L12` avec le jar d'avant (SHA-256 `bbb10ad00cc8…`) | échec : le bot posé sur la lampe reste en jeu |
+| `lemur-banc.js tout` (jar SHA-256 `2f33345c80f7…`) | 515/519 : L1 62, L2 42, L3 24, L4 35/39, L5 75, L6 89 (15 bots), L7 46, L8 14, L9 43, L10 26, L11 25, L12 34 ; L4 : le bot a sauté trop tard devant la 17e forme (déjà vu avec la charge du banc : il saute exprès 2 ticks après le signal), puis l'entraînement attendait sa reprise ; **L4 rejoué deux fois : 39/39 et 39/39** |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| LG1 (`lg1-preparation.js`, serveur neuf) | 55/55 |
+| Mise à jour 2.15.0 → 2.16.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.15.0 publié) | 41/41, « Tout est en ordre ✔ » |
+| Mise à jour **automatique** 2.15.0 → 2.16.0 (faux GitHub local) | 14/14, « Mise à jour automatique réussie : LEQG 2.15.0 → 2.16.0 » |
+
+Pas vérifiable sur le banc : les sons ; le rendu des murs animés par morceaux au vrai client quand le serveur rame
+(raisonné, pas mesuré) ; une vraie partie entre amis.

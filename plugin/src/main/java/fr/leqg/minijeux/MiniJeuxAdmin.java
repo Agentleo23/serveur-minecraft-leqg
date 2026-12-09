@@ -187,7 +187,7 @@ final class MiniJeuxAdmin extends Subcommand {
         if (joueurs > 0 || id.equals("essai")) {
             return null;
         }
-        return "<red>Personne n'attend dans la file de <white>" + Msg.mini().escapeTags(nom) + "</white> : rien à"
+        return "<red>Personne n'attend dans la file " + MiniJeuxModule.deJeu(Msg.mini().escapeTags(nom)) + " : rien à"
                 + " lancer.</red> <gray>Les joueurs la rejoignent avec la boussole du salon (pour envoyer quelqu'un au"
                 + " salon : <white>/leqg minijeux envoyer \\<joueur></white>).</gray>";
     }

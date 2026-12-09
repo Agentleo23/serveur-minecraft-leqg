@@ -85,7 +85,9 @@ final class PublishedConfigs {
                     // 2.13.0 à 2.13.2 : Capture du drapeau (la 2.14.0 ajoute la Défense du QG, jeux.defense)
                     "1cad4e7f6bcd7935166e76a979af9a8275d4d7a209806a60390128a4d51e73f2", // 523ab2a (2.13.0 à 2.13.2)
                     // 2.14.0 : Défense du QG (la 2.15.0 ajoute le Death Run, jeux.deathrun)
-                    "a5c6b751a266f37c4b8ff289828ff011de57d4fa28491d5d441ab9805320234e" // 2.14.0
+                    "a5c6b751a266f37c4b8ff289828ff011de57d4fa28491d5d441ab9805320234e", // 2.14.0
+                    // 2.15.0 : Death Run (la 2.16.0 ajoute Le Mur, jeux.lemur)
+                    "5e941e5dd69775325412f879ea32f63b570458acbf1510772cb92df5f9428fa2" // 2.15.0
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

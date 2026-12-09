@@ -38,7 +38,8 @@ class MenuJeuxTest {
             assertTrue(b >= MenuJeux.TAILLE - 9 && b < MenuJeux.TAILLE, "bouton " + b + " pas sur la rangée du bas");
         }
 
-        // tous les jeux enregistrés par le module tiennent dans le menu, et il reste la place des 7 suivants
+        // tous les jeux enregistrés par le module tiennent dans le menu, et il reste de la place pour les suivants
+        // (après Le Mur, la liste du propriétaire n'en prévoit plus que trois : Parkour, Dropper, Manhunt)
         String module = Files.readString(Path.of("src/main/java/fr/leqg/minijeux/MiniJeuxModule.java"));
         Matcher m = Pattern.compile("fresh\\.enregistrer\\(new ").matcher(module);
         int jeux = 0;
@@ -46,6 +47,6 @@ class MenuJeuxTest {
             jeux++;
         }
         assertTrue(jeux >= 10, "jeux enregistrés : " + jeux);
-        assertTrue(jeux + 7 <= MenuJeux.CAPACITE, jeux + " jeux : plus de place pour les 7 suivants");
+        assertTrue(jeux + 5 <= MenuJeux.CAPACITE, jeux + " jeux : plus de place pour les 5 suivants");
     }
 }
