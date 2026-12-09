@@ -225,6 +225,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (nuit) — **2.17.0 publiée** (pack `66f4c8c8…`, `dist/maj/` : `LEQG-2.17.0-67cde6235631.jar`, `auto=true`) : Parkour et Dropper (jeu `parkour`, la carte votée choisit le mode ; parcours : Toits du QG, Jungle, Volcan, sauts prouvés faisables par simulation ; puits : Tour du QG, Puits de la mine, Chute dans le ciel, cinq puits de 126 blocs par carte ; records perso et du QG, `leqg minijeux records effacer`), retouches du directeur artistique (trois tracés vraiment différents, points sans bannières, podium), sceptique (« cacher les autres » gardé, flammes éteintes, titre de fin seul). Essai sur serveur neuf OK. Suite : **2.18.0 Manhunt** (`manhunt`, `leqg47`), dernier des 12 jeux.
 - **09/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Parkour et Dropper (2.17.0)** (même
   branche `leqg46/parkour`, rien de publié ni poussé). Réparé : « Cacher les autres » défait à chaque connexion au
   serveur (le Loup-Garou remontre tout le monde) → revérifié chaque seconde ; flammes à l'écran 15 s après la lave du
