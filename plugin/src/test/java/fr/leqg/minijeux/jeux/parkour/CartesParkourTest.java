@@ -122,7 +122,13 @@ class CartesParkourTest {
     @Test
     void rienAuDessusDesSauts() {
         for (CarteParkour c : PARCOURS) {
-            Parcours pc = parcours(c);
+            rienAuDessusDesSauts(parcours(c));
+        }
+    }
+
+    /** Rien au-dessus des sauts de ce parcours (aussi appelé pour d'autres graines : le décor en dépend). */
+    static void rienAuDessusDesSauts(Parcours pc) {
+        {
             Maquette m = pc.maquette();
             List<Plateforme> ap = pc.appuis();
             for (int i = 0; i + 1 < ap.size(); i++) {
@@ -194,7 +200,13 @@ class CartesParkourTest {
     @Test
     void leDecorNeSertPasDAppui() {
         for (CarteParkour c : PARCOURS) {
-            Parcours pc = parcours(c);
+            leDecorNeSertPasDAppui(parcours(c));
+        }
+    }
+
+    /** Le décor de ce parcours ne sert pas d'appui (aussi appelé pour d'autres graines : le décor en dépend). */
+    static void leDecorNeSertPasDAppui(Parcours pc) {
+        {
             Maquette m = pc.maquette();
             List<String> fautes = new ArrayList<>();
             for (int k = 0; k < pc.etapes(); k++) {

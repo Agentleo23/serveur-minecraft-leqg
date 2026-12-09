@@ -409,6 +409,8 @@ final class PartieParkour extends Jeu {
         p.teleport(at);
         p.setVelocity(new Vector());
         p.setFallDistance(0);
+        // tombé dans la lave du Volcan (ou sur un feu de camp) : les dégâts sont annulés, pas les flammes à l'écran
+        p.setFireTicks(0);
         p.playSound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.4f, 1.6f);
     }
 
@@ -521,8 +523,7 @@ final class PartieParkour extends Jeu {
         String ecart = perso && ancien != null ? " (" + Chrono.ecart(c.temps - ancien) + ")" : "";
         String fin = "";
         if (!solo() && c.ordre == 1 && reglages.finApresPremier() > 0 && !tousArrives()) {
-            fin = " <yellow>Plus que " + TextUtil.count(reglages.finApresPremier(), "seconde", "secondes")
-                    + " pour arriver !";
+            fin = " <yellow>" + plusQue(reglages.finApresPremier()) + " pour arriver !";
         }
         // une seule ligne pour soi, une seule pour les autres
         String pourSoi;
@@ -548,6 +549,11 @@ final class PartieParkour extends Jeu {
                 partie.cadre().msg().send(q, pourLesAutres);
             }
         }
+    }
+
+    /** « Plus que 60 secondes », « Plus qu'une seconde ». */
+    static String plusQue(int secondes) {
+        return secondes == 1 ? "Plus qu'une seconde" : "Plus que " + TextUtil.count(secondes, "seconde", "secondes");
     }
 
     /** Trois salves de feux d'artifice au-dessus de l'arrivant (elles le suivent s'il bouge). */
@@ -687,9 +693,14 @@ final class PartieParkour extends Jeu {
                 if (o == v) {
                     continue;
                 }
-                if (cacher && h.add(o.getUniqueId())) {
-                    v.hidePlayer(partie.cadre().plugin(), o);
-                } else if (!cacher && h.remove(o.getUniqueId())) {
+                if (cacher) {
+                    // vérifié à chaque fois (pas seulement la première) : un autre module qui remontre tout le monde
+                    // (le Loup-Garou, à chaque connexion au serveur) ne défait pas le choix du joueur plus d'une seconde
+                    h.add(o.getUniqueId());
+                    if (v.canSee(o)) {
+                        v.hidePlayer(partie.cadre().plugin(), o);
+                    }
+                } else if (h.remove(o.getUniqueId())) {
                     v.showPlayer(partie.cadre().plugin(), o);
                 }
             }
@@ -875,7 +886,7 @@ final class PartieParkour extends Jeu {
     @Override
     public String @Nullable [] titreDeFin(Classement.Resultat r) {
         if (solo()) {
-            Coureur c = coureurs.values().stream().findFirst().orElse(null);
+            Coureur c = seulCoureur();
             if (c != null && c.arrive()) {
                 return new String[]{"<gold>Arrivé !", "<white>" + Chrono.texte(c.temps)
                         + (c.recordQgBattu ? " <gold>· record du QG !" : c.recordPersoBattu ? " <green>· record perso !"
@@ -887,6 +898,27 @@ final class PartieParkour extends Jeu {
             return new String[]{"<yellow>Temps écoulé", "<gray>Personne n'est arrivé au bout"};
         }
         return null;
+    }
+
+    /**
+     * Seul : le coureur de celui qui est resté (pas celui d'un joueur parti pendant le compte à rebours, qui a aussi sa
+     * fiche : sinon « Temps écoulé · Arrêté avant le premier point » à celui qui vient d'arriver).
+     */
+    private @Nullable Coureur seulCoureur() {
+        Coureur premier = null;
+        for (Participant part : partie.participants()) {
+            Coureur c = coureurs.get(part.id());
+            if (c == null) {
+                continue;
+            }
+            if (part.statut() != Participant.Statut.PARTI) {
+                return c;
+            }
+            if (premier == null) {
+                premier = c;
+            }
+        }
+        return premier;
     }
 
     private void annoncerRecap() {

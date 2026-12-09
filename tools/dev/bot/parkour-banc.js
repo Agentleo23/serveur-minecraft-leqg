@@ -693,6 +693,95 @@ S.P9 = async () => {
   } finally { await remettre(); }
 };
 
+// ════════════════════════════════════════════════════════════
+//  P10 : contre-vérification sceptique
+// ════════════════════════════════════════════════════════════
+// a. « Cacher les autres » : déconnecté pendant les résultats (le jeu n'est plus prévenu) → revu partout ensuite (vérifié :
+//    Paper oublie le « caché » d'un joueur qui se déconnecte ; gardé contre un retour en arrière) ;
+// b. quelqu'un qui se connecte au serveur (le Loup-Garou remontre alors tout le monde) ne défait pas le choix ;
+// c. tombé dans la lave : « Retour au point » éteint les flammes (les dégâts étaient annulés, pas le feu) ;
+// d. seul après un départ pendant le compte à rebours : le titre de fin parle de celui qui est resté.
+const voit = (bot, nom) => !!bot.players[nom];
+S.P10 = async () => {
+  const l0 = logText().length;
+  const remettre = await regler({ 'autres-caches': 'true', 'fin-apres-le-premier-secondes': 60 });
+  try {
+    // ── a : déconnexion pendant les résultats ──
+    const { bots, avant } = await preparer(['Ph1', 'Ph2']);
+    const [A, Bb] = bots;
+    for (const x of bots) await depart(x);
+    let r = reperes(bots);
+    let w = await lancer(bots, 'toits', 81);
+    check(await attendreDebut(bots, r), 'P10a départ (autres cachés)');
+    check(await waitFor(() => !voit(A, 'Ph2') && !voit(Bb, 'Ph1'), 5000, 200), 'P10a les autres cachés (hors de la liste des joueurs)', Object.keys(A.players).join(','));
+    await Promise.all([toutFinir(w, 'Ph1'), toutFinir(w, 'Ph2')]);
+    check(await waitFor(() => /fin=(?!-)/.test(rcon('mjtest parkour Ph1')), 8000, 200), 'P10a tout le monde arrivé : les résultats', rcon('mjtest parkour Ph1'));
+    check(dim('Ph1').startsWith('leqg:partie_parkour_') && !voit(A, 'Ph2'), 'P10a résultats : Ph2 encore caché pour Ph1');
+    await quit(Bb);
+    await waitFor(() => dim('Ph1') === 'leqg:minijeux', 30000, 500);
+    await retour(A);
+    const B2 = await join('Ph2');
+    check(await waitFor(() => voit(A, 'Ph2') && voit(B2, 'Ph1'), 6000, 200), 'P10a Ph2, parti pendant les résultats, revu par Ph1 en survie', `Ph1 voit : ${Object.keys(A.players).join(',')}`);
+    comparerSurvie('Ph2', avant.Ph2, 'P10a');
+    comparerSurvie('Ph1', avant.Ph1, 'P10a');
+    // ── b, c : une connexion au serveur ne remontre pas les autres ; la lave ──
+    for (const x of [A, B2]) await depart(x);
+    r = reperes([A, B2]);
+    w = await lancer([A, B2], 'volcan', 82);
+    check(await attendreDebut([A, B2], r), 'P10b départ');
+    check(await waitFor(() => !voit(A, 'Ph2'), 5000, 200), 'P10b Ph2 caché pour Ph1');
+    const C = await join('Ph3');
+    await sleep(2500);
+    check(!voit(A, 'Ph2') && !voit(B2, 'Ph1'), 'P10b quelqu\'un se connecte au serveur : les autres restent cachés', `Ph1 voit : ${Object.keys(A.players).join(',')}`);
+    check(/cache=true/.test(rcon('mjtest parkour Ph1')), 'P10b le choix du joueur n\'a pas bougé');
+    await quit(C);
+    // c : la lave
+    const cs = cibles('Ph1');
+    await aller(w, 'Ph1', cs, 1);
+    const p = pos('Ph1');
+    const lx = Math.floor(p.x) + 1; const ly = Math.floor(p.y + 0.01); const lz = Math.floor(p.z);
+    rcon(`execute in ${w} run setblock ${lx} ${ly} ${lz} minecraft:lava`, `execute in ${w} run setblock ${lx} ${ly + 1} ${lz} minecraft:air`);
+    tp(w, 'Ph1', [lx + 0.5, ly, lz + 0.5]);
+    const feu = () => Number((rcon('data get entity Ph1 Fire').match(/: (-?\d+)s/) || [])[1]);
+    check(await waitFor(() => feu() > 0, 4000, 100), 'P10c dans la lave : en feu (sans dégâts)', `Fire=${feu()} vie=${vie('Ph1')}`);
+    check(vie('Ph1') >= 20, 'P10c aucune blessure dans la lave', String(vie('Ph1')));
+    rcon(`execute in ${w} run setblock ${lx} ${ly} ${lz} minecraft:air`);
+    await utiliser(A, 3);
+    await sleep(300);
+    check(feu() <= 0, 'P10c « Retour au point » : plus de flammes', `Fire=${feu()}`);
+    rcon(`leqg minijeux arreter tout`);
+    await waitFor(() => ['Ph1', 'Ph2'].every((n) => dim(n) === 'leqg:minijeux'), 30000, 500);
+    for (const x of [A, B2]) await retour(x);
+    comparerSurvie('Ph1', avant.Ph1, 'P10c');
+    for (const x of [A, B2]) await quit(x);
+  } finally { await remettre(); }
+  // ── d : seul après un départ au compte à rebours ──
+  const remettre2 = await regler({});
+  try {
+    // (Pd1 part, Pd2 reste : avec ces deux pseudos, l'ancien code prenait toujours la fiche de Pd1)
+    const { bots, avant } = await preparer(['Pd2', 'Pd1']);
+    const [A, Bb] = bots;
+    for (const x of bots) await depart(x);
+    const r = reperes(bots);
+    for (const b of bots) b.chat('/qg rejoindre parkour');
+    await sleep(1200);
+    rcon('leqg minijeux lancer parkour 83 jungle');
+    await waitFor(() => ['Pd1', 'Pd2'].every((n) => /^leqg:partie_parkour_/.test(dim(n) || '')), 60000, 400);
+    const w = dim('Pd2');
+    check(await retour(Bb), 'P10d Pd1 part pendant le compte à rebours (/survie)');
+    comparerSurvie('Pd1', avant.Pd1, 'P10d');
+    check(await attendreDebut([A], r), 'P10d départ, seul');
+    const t = A.titres.length;
+    const f = await toutFinir(w, 'Pd2');
+    check(f.temps > 0, 'P10d Pd2 arrivé', JSON.stringify(f));
+    check(await saidSoon(A, /Parkour et Dropper : Pd2 est arrivé en \d:\d\d\.\d\d\./, r.Pd2, 8000), 'P10d « Pd2 est arrivé en … »', A.inbox.slice(r.Pd2).join(' | '));
+    await sleep(800);
+    check(!titre(A, /Temps écoulé/, t) && titre(A, /Arrivé !/, t), 'P10d titre de fin « Arrivé ! » (pas « Temps écoulé » du joueur parti)', A.titres.slice(t).join(' | '));
+    await finPropre('P10d', ['Pd2'], [A], avant, l0);
+    await quit(Bb);
+  } finally { await remettre2(); }
+};
+
 (async () => {
   rcon('time set day', 'weather clear', 'gamerule spawn_monsters false', 'gamerule advance_time false',
     'execute in minecraft:overworld run kill @e[type=!minecraft:player,type=!minecraft:item]',
