@@ -3,7 +3,8 @@
 //   stats) ; M2 portails gardés dans le trio, boussole par le portail, chasseur qui réapparaît, End, vrai dragon ;
 //   M3 temps limite ; M4 déconnexions (retour à sa place, absence trop longue, forfait) ; M5 /survie à chaque étape ;
 //   M6 kill -9 (trio orphelin supprimé au démarrage) ; M7 une seule partie à la fois, deux demandes, leqg reload ;
-//   M8 entraînement seul ; M9 8 joueurs, M10 15 joueurs (TPS, mémoire).
+//   M8 entraînement seul ; M9 8 joueurs, M10 15 joueurs (TPS, mémoire) ; M11 (sceptique) plateforme de l'End d'un
+//   chasseur, sortie du Nether au bord, totem, boussole par touche 1-9, fort, absent après la fin, arrêt en préparation.
 // Usage : node manhunt-banc.js <port> <rcon> <dossier-serveur> <jar-LEQG> <M1 M2 … | tout>
 // Le serveur doit tourner (tools/dev/start-test-server.sh … --prod) avec MiniJeuxTest.jar
 // (tools/dev/bot/minijeux-test/build.sh) dans plugins/ ; LEQG_TEST_CACHE doit être défini (redémarrage de M6).
@@ -784,6 +785,132 @@ async function grande (tag, n, carte, graine) {
     for (const b of bots) await quit(b);
   } finally { await remettre(); }
 }
+// ── M11 (sceptique 2.18.0) : un chasseur arrivé le premier dans l'End (plateforme), sortie du Nether près de sa
+//    bordure (jamais hors de la surface), totem d'immortalité, boussole rangée par une touche 1-9, fort de l'End
+//    présent, absent revenu après la fin, partie arrêtée pendant sa préparation ──
+S.M11 = async () => {
+  const l0 = logText().length;
+  const remettre = await regler({ 'avance-secondes': 5, 'vies-coureur': 2 });
+  try {
+    const { bots, avant } = await preparer(['Mk1', 'Mk2']);
+    for (const b of bots) await depart(b);
+    const w = await lancer(bots, 'plaines', 31);
+    if (!w) return;
+    const ro = roles(['Mk1', 'Mk2']);
+    const C = ro.coureurs[0]; const H = ro.chasseurs[0];
+    const B = Object.fromEntries(bots.map((b) => [b.username, b]));
+    check(await cageOuverte(H, 30000), 'M11 cage ouverte');
+    // le fort (et ses yeux de l'Ender) existe dans le monde de la partie : la partie est gagnable
+    const fort = rcon(`execute in ${w} run locate structure minecraft:stronghold`);
+    check(/nearest|plus proche|\[-?\d+, ?~?-?\d*/i.test(fort) && !/could not|impossible|no structure/i.test(fort), 'M11 un fort de l\'End existe dans le monde de la partie', fort);
+
+    // 1. le chasseur prend le premier un portail de l'End : plateforme d'obsidienne sous ses pieds, pas dans le vide
+    const E = `${w}_end`;
+    rcon(`execute in ${E} run forceload add 96 -4 104 4`);
+    await sleep(1500);
+    rcon(`execute in ${E} run fill 97 47 -3 103 52 3 minecraft:air`);
+    check(/passed/.test(rcon(`execute in ${E} if block 100 48 0 minecraft:air`)), 'M11 (avant) pas de plateforme dans l\'End');
+    await portail(H, 'end');
+    check(await waitFor(() => dim(H) === E, 10000, 250), 'M11 chasseur passé dans l\'End', dim(H));
+    await sleep(2500);
+    check(/passed/.test(rcon(`execute in ${E} if block 100 48 0 minecraft:obsidian`)), 'M11 chasseur arrivé le premier dans l\'End : plateforme d\'obsidienne', rcon(`execute in ${E} run data get block 100 48 0`));
+    const ph = pos(H);
+    check(dim(H) === E && ph.y > 45 && enPartie(H), 'M11 chasseur debout sur la plateforme (pas tombé dans le vide)', JSON.stringify(ph));
+    rcon(`execute in ${E} run forceload remove 96 -4 104 4`);
+    tuer(H);
+    await waitFor(() => dim(H) === w, 15000, 300);
+    await sleep(2000);
+
+    // 2. coureur au Nether, tout au bord de sa bordure : sa sortie ne tombe jamais hors de la surface
+    await portail(C, 'nether');
+    const N = `${w}_nether`;
+    check(await waitFor(() => dim(C) === N, 10000, 250), 'M11 coureur au Nether', dim(C));
+    await sleep(2000);
+    const v0 = etatMh(C).vies;
+    rcon(`execute in ${N} run forceload add 820 -16 860 16`);
+    await sleep(1500);
+    rcon(`execute in ${N} run fill 826 69 -4 842 69 4 minecraft:netherrack`, `execute in ${N} run fill 826 70 -4 842 76 4 minecraft:air`,
+      `execute in ${N} run tp ${C} 830.5 70 0.5`);
+    await sleep(1500);
+    rcon(`mjtest manhunt ${C} portail nether`);
+    check(await waitFor(() => dim(C) === w, 10000, 250), 'M11 coureur sorti du Nether à x≈833', dim(C));
+    await sleep(3000);
+    const pc = pos(C);
+    const e1 = etatMh(C);
+    check(Math.abs(pc.x) <= 6500 && Math.abs(pc.z) <= 6500, `M11 sortie du Nether dans la bordure de la surface (x=${pc.x.toFixed(1)})`, JSON.stringify(pc));
+    check(e1 && e1.role === 'coureur' && e1.vies === v0 && mode(C) === 0 && enPartie(C), 'M11 coureur pas éliminé par la bordure', JSON.stringify(e1));
+    rcon(`execute in ${N} run forceload remove 820 -16 860 16`);
+    rcon(`execute in ${w} run tp ${C} ${e1.camp[0] + 0.5} ${e1.camp[1] + 1} ${e1.camp[2] + 12.5}`);
+    await sleep(1500);
+
+    // 3. totem d'immortalité en main : il sauve le coureur comme en survie
+    rcon(`item replace entity ${C} weapon.offhand with minecraft:totem_of_undying`);
+    await sleep(500);
+    const v1 = etatMh(C).vies;
+    const t = B[H].inbox.length;
+    rcon(`damage ${C} 1000 minecraft:fall`);
+    await sleep(2000);
+    const e2 = etatMh(C);
+    check(!/totem_of_undying/.test(rcon(`data get entity ${C} equipment`)), 'M11 totem utilisé', rcon(`data get entity ${C} equipment`));
+    check(e2.role === 'coureur' && e2.vies === v1 && mode(C) === 0 && enPartie(C), 'M11 totem : le coureur reste en vie, sans perdre de vie', JSON.stringify(e2));
+    check(!said(B[H], new RegExp(`${C} (est|a été)`), t), 'M11 totem : pas de message de mort', B[H].inbox.slice(t).join(' | '));
+    // sans totem : le coup tue (le cadre reprend la main)
+    rcon(`damage ${C} 1000 minecraft:fall`);
+    await sleep(2000);
+    check(await waitFor(() => (etatMh(C) || {}).vies === v1 - 1, 5000, 250), 'M11 sans totem : la mort compte (une vie en moins)', JSON.stringify(etatMh(C)));
+    await sleep(3000);
+
+    // 4. la boussole du chasseur ne part pas dans un coffre par une touche 1-9
+    const ph2 = pos(H);
+    const cx = Math.floor(ph2.x) + 1; const cy = Math.floor(ph2.y); const cz = Math.floor(ph2.z);
+    rcon(`execute in ${w} run setblock ${cx} ${cy} ${cz} minecraft:chest`);
+    await sleep(800);
+    let k = -1;
+    for (let i = 0; i < 9; i++) if (slotId(H, i) === 'compass') k = i;
+    check(k >= 0, 'M11 le chasseur a sa boussole', sac(H));
+    try {
+      const win = await B[H].openContainer(B[H].blockAt(new Vec3(cx, cy, cz)));
+      await sleep(500);
+      await B[H].clickWindow(0, k, 2).catch(() => {});
+      await sleep(800);
+      win.close();
+    } catch (e) { console.log('   (coffre : ' + e.message + ')'); }
+    await sleep(800);
+    const dans = rcon(`execute in ${w} run data get block ${cx} ${cy} ${cz} Items`);
+    check(!/compass/.test(dans), 'M11 touche 1-9 : la boussole ne part pas dans le coffre', dans);
+    check(hasItem(H, 'minecraft:compass'), 'M11 touche 1-9 : le chasseur garde sa boussole', sac(H));
+    rcon(`execute in ${w} run setblock ${cx} ${cy} ${cz} minecraft:air`);
+
+    // 5. le coureur se déconnecte, la partie s'arrête pendant son absence : il revient en survie avec ses affaires
+    await quit(B[C]);
+    await sleep(1500);
+    rcon('leqg minijeux arreter tout');
+    check(await waitFor(() => dim(H) === 'leqg:minijeux', 30000, 500), 'M11 partie arrêtée : le chasseur au salon', dim(H));
+    await trioSupprime('M11', w);
+    B[C] = await join(C);
+    await sleep(2500);
+    if (dim(C) !== 'minecraft:overworld') await retour(B[C]);
+    check(dim(C) === 'minecraft:overworld', 'M11 absent revenu après la fin : en survie', dim(C));
+    comparerSurvie(C, avant[C], 'M11 absent revenu');
+
+    // 6. une partie arrêtée pendant sa préparation (recherche du départ) : rien ne reste
+    await depart(B[C]);
+    for (const b of Object.values(B)) b.chat('/qg rejoindre manhunt');
+    await sleep(1200);
+    rcon('leqg minijeux lancer manhunt 32 foret');
+    await sleep(1500);
+    rcon('leqg minijeux arreter tout');
+    await sleep(30000);
+    check(trios().length === 0 && chargés().length === 0, 'M11 arrêtée pendant la préparation : aucun monde chargé ni sur le disque', `chargés=${chargés().join(',')} disque=${trios().join(',')}`);
+    check(['Mk1', 'Mk2'].every((n) => dim(n) === 'leqg:minijeux'), 'M11 arrêtée pendant la préparation : tout le monde au salon', ['Mk1', 'Mk2'].map((n) => `${n}=${dim(n)}`).join(' '));
+    for (const n of ['Mk1', 'Mk2']) propreAuSalon(n, 'M11');
+    for (const b of Object.values(B)) await retour(b);
+    for (const n of ['Mk1', 'Mk2']) comparerSurvie(n, avant[n], 'M11 fin');
+    const [ok, err] = sansErreur(l0);
+    check(ok, 'M11 aucune erreur dans la console', err);
+    for (const b of Object.values(B)) await quit(b);
+  } finally { await remettre(); }
+};
 S.M9 = async () => grande('Mi', 8, 'montagnes', 22);
 S.M10 = async () => grande('Mj', 15, 'plaines', 23);
 

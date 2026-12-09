@@ -141,6 +141,11 @@ final class EcouteurJeux implements Listener {
         boolean lethal = event.getFinalDamage() >= victim.getHealth() + victim.getAbsorptionAmount();
         if (lethal || cause == EntityDamageEvent.DamageCause.VOID || cause == EntityDamageEvent.DamageCause.WORLD_BORDER
                 || cause == EntityDamageEvent.DamageCause.KILL) {
+            if (lethal && p.jeu().totemPossible(victim, cause)) {
+                // un totem d'immortalité en main (Manhunt) : Minecraft le déclenche, comme en survie (sceptique
+                // 2.18.0 : le cadre éliminait avant que le totem puisse agir)
+                return;
+            }
             event.setCancelled(true);
             Player killer = event instanceof EntityDamageByEntityEvent ee ? attaquant(ee.getDamager()) : null;
             String why = cause == EntityDamageEvent.DamageCause.VOID ? "est tombé dans le vide"

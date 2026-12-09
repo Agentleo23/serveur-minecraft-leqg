@@ -225,6 +225,16 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (nuit) — **Contre-vérification sceptique du Manhunt (2.18.0)** (même branche `leqg47/manhunt`,
+  rien de publié ni poussé). Réparé : **chasseur arrivé le premier dans l'End** sans plateforme (tombait dans le vide)
+  → plateforme pour tout le monde ; **totem d'immortalité** jamais déclenché (le cadre éliminait avant) → nouveau
+  crochet `Jeu.totemPossible` (non par défaut, le Manhunt dit oui avec un totem en main) ; **boussole rangée dans un
+  coffre par une touche 1-9 ou F** → refusé ; par prudence, sortie du Nether ramenée dans la bordure de la Surface
+  (`MondesLies.dansLaBordure`). Vérifié : l'horloge du trio ne touche pas celle de la survie (A2, mesuré avec
+  `mjtest temps`), fort de l'End présent, arrêt pendant la préparation, absent revenu après la fin. Bancs : JUnit 1244,
+  Python 139/140 · check-config 71, `manhunt-banc.js tout` 530/530 (nouveau M11 ; avec le jar d'avant 39/44), B1-B12
+  136/137 (B10 instable connu), LG1 55/55, maj 2.17.0 → 2.18.0 41/41 et automatique 14/14 (TESTING,
+  « Contre-vérification sceptique du Manhunt »). **Verdict : prêt à publier** (`auto=true` possible).
 - **09/12/2026** (soir, plus tard) — **Retouches du directeur artistique du Manhunt (2.18.0)** (même branche
   `leqg47/manhunt`, rien de publié ni poussé) : toutes faites (sauf l'attente avant de réapparaître, en option, et la
   recherche de villages aux Plaines : la description ne les promet plus). Jeu : bon nombre de coureurs après une mort,

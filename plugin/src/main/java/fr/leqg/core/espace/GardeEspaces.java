@@ -226,6 +226,9 @@ final class GardeEspaces implements Listener {
         }
         Location l = to.clone();
         l.setWorld(cible);
+        org.bukkit.WorldBorder b = cible.getWorldBorder();
+        l.setX(MondesLies.dansLaBordure(l.getX(), b.getCenter().getX(), b.getSize(), 16));
+        l.setZ(MondesLies.dansLaBordure(l.getZ(), b.getCenter().getZ(), b.getSize(), 16));
         return l;
     }
 

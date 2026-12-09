@@ -904,8 +904,12 @@ final class PartieManhunt extends Jeu {
             }
             case InventoryClickEvent ce -> {
                 // la boussole ne se range nulle part ailleurs que dans son sac
+                // (aussi par une touche 1-9 ou F : sceptique 2.18.0, la boussole partait dans un coffre)
+                ItemStack touche = ce.getHotbarButton() >= 0 ? p.getInventory().getItem(ce.getHotbarButton())
+                        : ce.getClick() == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
+                        ? p.getInventory().getItemInOffHand() : null;
                 if (ce.getView().getTopInventory().getHolder() != p && ce.getClickedInventory() != null
-                        && (estBoussole(ce.getCurrentItem()) || estBoussole(ce.getCursor()))
+                        && (estBoussole(ce.getCurrentItem()) || estBoussole(ce.getCursor()) || estBoussole(touche))
                         && ce.getView().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) {
                     ce.setCancelled(true);
                 }
@@ -913,6 +917,14 @@ final class PartieManhunt extends Jeu {
             default -> {
             }
         }
+    }
+
+    @Override
+    public boolean totemPossible(Player p, org.bukkit.event.entity.EntityDamageEvent.DamageCause cause) {
+        // un totem d'immortalité trouvé dans le monde de la partie sauve son porteur, comme en survie
+        var inv = p.getInventory();
+        return actif(p) && Morts.totemSauve(cause.name(), inv.getItemInMainHand().getType() == Material.TOTEM_OF_UNDYING
+                || inv.getItemInOffHand().getType() == Material.TOTEM_OF_UNDYING);
     }
 
     @Override
@@ -1122,15 +1134,20 @@ final class PartieManhunt extends Jeu {
 
     /** Un joueur de la partie prend un portail (pas annulé) : on note celui des coureurs pour la boussole. */
     void portail(Player p, Location depuis, @Nullable Location vers) {
-        if (!coureur(p.getUniqueId()) || !actif(p)) {
+        if (!actif(p)) {
+            return;
+        }
+        // la plateforme pour tout le monde (sceptique 2.18.0 : un chasseur arrivé le premier dans l'End
+        // tombait dans le vide, la plateforme n'était posée que pour les coureurs)
+        if (vers != null && dim(vers.getWorld()) == Traqueur.Dim.END) {
+            plateforme(vers);
+        }
+        if (!coureur(p.getUniqueId())) {
             return;
         }
         Traqueur.Pos pos = pos(depuis);
         if (pos != null) {
             portails.computeIfAbsent(p.getUniqueId(), k -> new EnumMap<>(Traqueur.Dim.class)).put(pos.dim(), pos);
-        }
-        if (vers != null && dim(vers.getWorld()) == Traqueur.Dim.END) {
-            plateforme(vers);
         }
     }
 

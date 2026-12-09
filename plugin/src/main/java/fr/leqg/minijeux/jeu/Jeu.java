@@ -126,6 +126,14 @@ public abstract class Jeu {
     }
 
     /**
+     * Un coup qui tuerait ce joueur : true si le jeu laisse faire Minecraft parce qu'un totem d'immortalité le sauve
+     * (le cadre ne l'élimine pas et le totem agit comme en survie). Par défaut : non, aucun totem dans les mini-jeux.
+     */
+    public boolean totemPossible(Player p, org.bukkit.event.entity.EntityDamageEvent.DamageCause cause) {
+        return false;
+    }
+
+    /**
      * Une créature apparaît dans l'arène pendant le jeu (œuf d'apparition, support d'armure…) : true pour la laisser
      * apparaître. Par défaut, aucune : seules celles que le code fait apparaître (raison CUSTOM ou COMMAND) passent.
      */

@@ -115,6 +115,22 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
             s.sendMessage("mondes " + String.join(" ", noms));
             return;
         }
+        if (sub.equals("temps")) {
+            // mjtest temps : l'heure de chaque monde chargé (sceptique 2.18.0 : un monde des mini-jeux ne doit jamais
+            // changer l'heure de la survie, en 26.3 les mondes partagent des horloges)
+            List<String> noms = new java.util.ArrayList<>();
+            for (var w : Bukkit.getWorlds()) {
+                String t;
+                try {
+                    t = w.getTime() + "/" + w.getFullTime();
+                } catch (RuntimeException e) {
+                    t = "sans-horloge";
+                }
+                noms.add(w.getKey().asString() + "=" + t);
+            }
+            s.sendMessage("temps " + String.join(" ", noms));
+            return;
+        }
         if (sub.equals("figer")) {
             // mjtest figer <secondes> : bloque le thread principal (banc Discord D4 : serveur « figé »), au tick suivant
             int sec = args.length >= 2 ? Integer.parseInt(args[1]) : 40;

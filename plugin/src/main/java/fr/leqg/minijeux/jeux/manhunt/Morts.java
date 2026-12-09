@@ -37,6 +37,15 @@ public final class Morts {
     private Morts() {
     }
 
+    /**
+     * Un coup mortel : un totem d'immortalité en main sauve-t-il le joueur, comme en survie ? Jamais contre le vide,
+     * la bordure ni /kill (Minecraft ne le déclenche pas contre le vide ni /kill ; la bordure élimine toujours).
+     * {@code cause} : le nom de la cause de dégâts de Bukkit (FALL, ENTITY_ATTACK…).
+     */
+    static boolean totemSauve(String cause, boolean totemEnMain) {
+        return totemEnMain && !cause.equals("VOID") && !cause.equals("WORLD_BORDER") && !cause.equals("KILL");
+    }
+
     /** « un zombie », « le dragon »… ; « une créature » si on ne la connaît pas. */
     public static String creature(@Nullable String type) {
         if (type == null) {

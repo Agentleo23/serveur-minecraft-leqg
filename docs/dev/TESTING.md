@@ -4268,3 +4268,55 @@ chasseurs · bravo ! », « Victoire ! ») et en coureur (« perdu, cette fois �
 « Entraînement · seul ». Pas vu au vrai client : les titres Nether/End des chasseurs (vus au banc), le menu des cibles
 (il faut deux coureurs vivants, donc six joueurs : ni au vrai client ni au banc), la balise de nuit, le meilleur
 chasseur (aucun coureur tué par un chasseur pendant la vérification ; vu au banc).
+
+### Contre-vérification sceptique du Manhunt (2.18.0)
+
+Tout le code du jeu relu (`PartieManhunt`, `EcouteurManhunt`, `RechercheDepart`, `Traqueur`, `Roles`, `Issue`,
+`Morts`, réglages) et ce qu'il a changé au cadre (`MondesLies`, `GardeEspaces`, `Arenes.creerTrio`, `ReglesMonde`,
+`Partie`, `MiniJeuxModule`, `EntreeNether`), puis attaqué sur un serveur neuf (ports 30201/30202, vocal 30210).
+Trouvé et réparé (chaque réparation a son contrôle ; le nouveau banc **M11** passé avec le jar d'avant `5aa9c984…` :
+**39/44**, les trois défauts vus) :
+
+- **Chasseur arrivé le premier dans l'End : pas de plateforme**, il tombait dans le vide (le jeu ne posait la
+  plateforme d'obsidienne que pour les coureurs ; Minecraft ne la pose pas pour l'End d'un trio). Maintenant pour tout
+  participant actif (`PartieManhunt.portail`). M11.
+- **Totem d'immortalité inutile** : le cadre élimine dès qu'un coup est mortel, avant que Minecraft ne regarde le
+  totem (avant : « Mk2 est tombé de trop haut », partie perdue, totem en main). Nouveau crochet
+  `Jeu.totemPossible` (non par défaut : aucun autre jeu ne change), le Manhunt laisse faire Minecraft quand un totem est
+  en main, sauf contre le vide, `/kill` et la bordure (`Morts.totemSauve`, JUnit). M11 : totem consommé, aucune vie
+  perdue, pas de message de mort ; sans totem, la mort compte.
+- **Boussole des chasseurs rangée dans un coffre par une touche 1-9 (ou F)** : seule la case cliquée et le curseur
+  étaient regardés. Maintenant aussi l'objet de la case de la barre visée (`getHotbarButton`) et la main secondaire.
+  M11 (avant : la boussole dans le coffre, plus dans le sac).
+- Par prudence (pas un défaut vu : Paper ramène déjà l'arrivée dans la bordure) : la sortie d'un portail du Nether
+  est ramenée à 16 blocs au moins de la bordure du monde d'arrivée (la bordure du Nether × 8 = 6 752 dépasse celle de
+  la Surface, 6 500 ; la bordure élimine) : `MondesLies.dansLaBordure` (JUnit), M11 (sortie à x = 833 du Nether →
+  x = 6 489,5 sur la Surface, coureur toujours en course).
+
+Vérifié sans défaut : **l'horloge du trio ne touche jamais celle de la survie** (A2 du directeur artistique) : mesuré
+avec `mjtest temps` (nouvelle sous-commande de MiniJeuxTest : l'heure de chaque monde chargé) : l'heure est propre à
+chaque monde (`setTime(0)` du trio laisse la survie et le salon à leur heure ; la survie avance de ~40 ticks en 2 s
+pendant une partie) ; on ne peut ni dormir ni changer de point de réapparition aux mini-jeux (`GardeEspaces.onBed`,
+`onSetSpawn`) : aucune nuit sautée possible depuis le trio. Un **fort de l'End existe** dans le monde de la partie
+(`locate structure minecraft:stronghold`, M11 : la partie est gagnable). **Partie arrêtée pendant sa préparation**
+(recherche du départ en arrière-plan) : rien ne reste, ni monde chargé ni dossier 30 s après, tout le monde au salon,
+aucune erreur (M11). **Coureur déconnecté puis partie arrêtée** : à sa reconnexion, il retrouve sa survie à l'identique
+(M11). Coffre de l'Ender fermé, progrès, stats et recettes annulés, squaremap ne rend que les mondes de survie
+(`world-settings` par défaut `enabled: false`), feux d'artifice sans danger (dégâts coupés pendant les résultats),
+réglages abîmés (`MondesEtReglagesTest`), une seule partie à la fois, `kill -9`, reload, `/survie` à chaque étape,
+15 joueurs (M1-M10, inchangés).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **1244 tests, 0 échec** (nouveaux : `portailRameneDansLaBordure`, `totem`) |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; seul échec voulu : `maj-publication.properties` encore en 2.17.0 |
+| `manhunt-banc.js M11` avec le jar d'avant (`5aa9c984…`) | 39/44 : plateforme de l'End, totem (2), boussole (2) |
+| `manhunt-banc.js tout` (serveur neuf ; jar des réparations, le jar final n'a de plus que la ligne des notes de version) | **530/530** : M1 60, M2 60, M3 26, M4 50, M5 26, M6 16, M7 20, M8 20, M9 76 (TPS 19,7), M10 132 (TPS 19,3), M11 44 |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest, jar final `10961689…`) | 136/137 en série : B10 « le joueur est expulsé » (le bot voit une connexion coupée, `ECONNRESET`, au lieu du message d'expulsion : instable connu) ; B10 seul : 6/6 puis 5/6 (même cause) |
+| LG1 (`lg1-preparation.js`, serveur neuf, jar final) | **55/55** |
+| Mise à jour 2.17.0 → 2.18.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.17.0 publié `67cde6235631`, jar final) | **41/41**, « Tout est en ordre ✔ » |
+| Mise à jour automatique 2.17.0 → 2.18.0 (faux GitHub local, manifeste `derniere.json`, jar final) | **14/14** |
+
+**Verdict : prêt à publier.** Aucun module retiré ni renommé : `auto=true` possible. Pas vérifiable sur le banc
+(inchangé) : les sons, le menu des cibles à deux coureurs vivants au vrai client, la balise de nuit, une vraie partie
+d'une heure jusqu'au dragon avec de vrais joueurs (le dragon est tué au banc par `mjtest manhunt <joueur> dragon`).

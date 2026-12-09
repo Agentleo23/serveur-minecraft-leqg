@@ -332,4 +332,37 @@ class ManhuntLogiqueTest {
         assertEquals("1 minute 30", PartieManhunt.minutesSecondes(90));
         assertEquals("5 s", PartieManhunt.secondes(4200));
     }
+
+    /** Sceptique 2.18.0 : une sortie de portail du Nether près de sa bordure (× 8) ne tombe jamais hors de la surface. */
+    @Test
+    void portailRameneDansLaBordure() {
+        double surface = PartieManhunt.BORDURE;
+        double nether = PartieManhunt.BORDURE_NETHER;
+        // le pire cas : au bord du Nether, × 8
+        double x = nether / 2 * 8;
+        assertTrue(x > surface / 2, "le Nether × 8 dépasse bien la surface (sinon ce test ne sert à rien)");
+        double l = MondesLies.dansLaBordure(x, 0, surface, 16);
+        assertTrue(l <= surface / 2 - 16, "ramené à 16 blocs du bord : " + l);
+        assertEquals(-(surface / 2 - 16), MondesLies.dansLaBordure(-x, 0, surface, 16));
+        // dedans : rien ne bouge
+        assertEquals(1234.5, MondesLies.dansLaBordure(1234.5, 0, surface, 16));
+        // une bordure décalée
+        assertEquals(150 - 16, MondesLies.dansLaBordure(900, 100, 100, 16));
+        // une bordure minuscule : le centre
+        assertEquals(7, MondesLies.dansLaBordure(50, 7, 10, 16));
+        // Surface → Nether : jamais dehors non plus
+        assertTrue(MondesLies.dansLaBordure(surface / 2 / 8, 0, nether, 16) <= nether / 2 - 16);
+    }
+
+    /** Sceptique 2.18.0 : un totem d'immortalité en main sauve comme en survie, sauf contre le vide, /kill et la bordure. */
+    @Test
+    void totem() {
+        assertTrue(Morts.totemSauve("FALL", true));
+        assertTrue(Morts.totemSauve("ENTITY_ATTACK", true));
+        assertTrue(Morts.totemSauve("LAVA", true));
+        assertFalse(Morts.totemSauve("FALL", false));
+        assertFalse(Morts.totemSauve("VOID", true));
+        assertFalse(Morts.totemSauve("KILL", true));
+        assertFalse(Morts.totemSauve("WORLD_BORDER", true));
+    }
 }

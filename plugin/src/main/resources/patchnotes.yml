@@ -25,6 +25,7 @@ versions:
       - "Cinq paysages de départ au vote, avec le Camp du QG construit pour l'occasion : les Plaines, la Forêt, les Montagnes, le Grand Nord et les Terres brûlées."
       - "Tu peux te proposer comme coureur dans le menu des jeux."
       - "La boussole des chasseurs dit aussi la direction (« au nord-est ») et si le coureur est au-dessus ou en dessous. Le Camp du QG a une balise : son faisceau magenta se voit de loin."
+      - "Comme en survie : un totem d'immortalité trouvé pendant la partie te sauve, et l'End a sa plateforme d'obsidienne pour tout le monde."
     corrections: []
     autres:
       - "Pour jouer : /minijeux, ou /qg rejoindre manhunt. Une seule partie de Manhunt à la fois."

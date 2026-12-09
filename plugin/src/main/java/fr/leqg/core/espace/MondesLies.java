@@ -139,6 +139,16 @@ public final class MondesLies {
         PAR_MONDE.clear();
     }
 
+    /**
+     * Une coordonnée (x ou z) ramenée à l'intérieur d'une bordure de monde (centre, taille = côté), à {@code marge}
+     * blocs du bord au moins : l'arrivée d'un portail ne tombe jamais dehors (sceptique 2.18.0 : la bordure du
+     * Nether × 8 dépasse celle de la surface, et la bordure élimine).
+     */
+    public static double dansLaBordure(double v, double centre, double taille, double marge) {
+        double demi = Math.max(0, taille / 2 - marge);
+        return Math.max(centre - demi, Math.min(centre + demi, v));
+    }
+
     /** Le point d'arrivée dans l'End d'un trio (centre du bloc). */
     static Location arriveeEnd(World end) {
         return new Location(end, END_X + 0.5, END_Y, END_Z + 0.5, 90f, 0f);
