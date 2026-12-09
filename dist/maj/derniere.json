@@ -1,9 +1,9 @@
 {
-  "version": "2.15.0",
-  "sha256": "707fa51077b22eec41901cba4c2e5102e302be3db875c735488c69e765e2faf7",
-  "taille": 3183048,
-  "url": "LEQG-2.15.0-707fa51077b2.jar",
-  "publie": "2026-12-09T00:03:04+01:00",
-  "notes": "Nouveau mini-jeu : le Death Run (un piégeur déclenche les pièges, les autres traversent le parcours ; trois parcours).",
+  "version": "2.16.0",
+  "sha256": "e7dffac588c146585d1b36e240e2059606f394bd8203e7ef72fef1739e4283ca",
+  "taille": 3298028,
+  "url": "LEQG-2.16.0-e7dffac588c1.jar",
+  "publie": "2026-12-09T08:15:27+01:00",
+  "notes": "Nouveau mini-jeu : le Mur (des murs troués foncent sur vous, glisse-toi dans le bon trou ; trois cartes).",
   "auto": true
 }
