@@ -121,6 +121,28 @@ public final class Compteurs {
         }
     }
 
+    /**
+     * Efface une clé chez tous les joueurs (ex. les records d'une carte, par un admin). @return combien de joueurs
+     * l'avaient
+     */
+    public static int effacerPourTous(String cle) {
+        Compteurs c = actuel;
+        if (c == null) {
+            return 0;
+        }
+        int n = 0;
+        for (Map.Entry<UUID, Joueur> e : c.joueurs.entrySet()) {
+            Joueur j = e.getValue();
+            boolean avait = j.valeurs.remove(cle) != null;
+            j.genres.remove(cle);
+            if (avait) {
+                n++;
+                c.marquer(e.getKey());
+            }
+        }
+        return n;
+    }
+
     /** Un texte court (ex. la dernière mort : « chute|world|980|64|-2900|1796… »). */
     public static void texte(@Nullable UUID id, String cle, String valeur) {
         Compteurs c = actuel;

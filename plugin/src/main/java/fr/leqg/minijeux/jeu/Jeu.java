@@ -136,6 +136,19 @@ public abstract class Jeu {
         return true;
     }
 
+    /** La durée de l'écran de fin (ms) ; un jeu peut la raccourcir (ex. seul). Par défaut : celle des réglages. */
+    public long dureeFinMs(long parDefaut) {
+        return parDefaut;
+    }
+
+    /**
+     * Le sous-titre du compte à rebours (MiniMessage, sans couleur : il est écrit en gris), par exemple le jeu et la
+     * carte. Par défaut : le nom du jeu.
+     */
+    public String sousTitreDepart() {
+        return partie.type().nom();
+    }
+
     /** Le titre du tableau pour ce joueur (MiniMessage), ou null pour le nom du jeu. Par défaut : null. */
     public @Nullable String titreTableau(Player viewer) {
         return null;

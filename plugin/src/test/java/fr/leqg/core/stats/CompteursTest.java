@@ -38,6 +38,30 @@ class CompteursTest {
     }
 
     @Test
+    void effacerUneClePourTousEtLeDisque() {
+        Compteurs c = new Compteurs(dir, avert::add);
+        Compteurs.brancher(c);
+        UUID b = UUID.randomUUID();
+        Compteurs.min(a, "mj.parkour.meilleur-temps-toits", 61_000);
+        Compteurs.min(b, "mj.parkour.meilleur-temps-toits", 59_000);
+        Compteurs.min(b, "mj.parkour.meilleur-temps-tour", 30_000);
+        Compteurs.ajouter(a, "mj.parkour.chutes", 4);
+        c.sauver();
+        assertEquals(2, Compteurs.effacerPourTous("mj.parkour.meilleur-temps-toits"));
+        assertEquals(0, Compteurs.effacerPourTous("mj.parkour.meilleur-temps-toits"));
+        assertEquals(Map.of("mj.parkour.chutes", 4L), c.valeurs(a));
+        assertEquals(Map.of("mj.parkour.meilleur-temps-tour", 30_000L), c.valeurs(b));
+        c.sauver();
+        Compteurs relu = new Compteurs(dir, avert::add);
+        relu.charger();
+        assertEquals(Map.of("mj.parkour.meilleur-temps-tour", 30_000L), relu.valeurs(b));
+        assertEquals(Set.of("mj.parkour.meilleur-temps-tour"), relu.nonAdditives(b));
+        // un nouveau temps après l'effacement repart de zéro (pas le minimum de l'ancien)
+        Compteurs.min(a, "mj.parkour.meilleur-temps-toits", 90_000);
+        assertEquals(90_000L, c.valeurs(a).get("mj.parkour.meilleur-temps-toits"));
+    }
+
+    @Test
     void sommesMaxMinEnsembles() {
         Compteurs c = new Compteurs(dir, avert::add);
         Compteurs.brancher(c);

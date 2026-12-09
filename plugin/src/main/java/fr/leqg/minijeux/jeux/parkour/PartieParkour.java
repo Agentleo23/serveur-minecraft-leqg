@@ -72,6 +72,8 @@ final class PartieParkour extends Jeu {
     private static final long REVANCHE_TICKS = 60L;
     /** Le dropper : marge autour du joueur pour dire qu'il touche quelque chose. */
     private static final double TOUCHE = 0.05;
+    /** Seul : l'écran de fin dure 4 s. */
+    private static final long FIN_SOLO_MS = 4_000;
 
     private final ReglagesParkour reglages;
     private final Carte carte;
@@ -102,6 +104,8 @@ final class PartieParkour extends Jeu {
     /** Qui cache qui (chacun choisit pour lui). */
     private final Map<UUID, Set<UUID>> caches = new HashMap<>();
     private final Set<UUID> veutCacher = new HashSet<>();
+    /** Ceux qui ont déjà reçu leurs objets pendant le compte à rebours. */
+    private final Set<UUID> habillesAuDepart = new HashSet<>();
 
     /** Où en est un joueur. */
     private static final class Coureur {
@@ -142,6 +146,17 @@ final class PartieParkour extends Jeu {
         this.limiteMs = reglages.tempsLimite(mode) * 1000L;
     }
 
+    @Override
+    public String sousTitreDepart() {
+        return mode.nom() + " · " + carte.carte().nom();
+    }
+
+    @Override
+    public long dureeFinMs(long parDefaut) {
+        // seul : on ne reste pas longtemps à regarder son temps, la revanche arrive vite
+        return solo() ? Math.min(parDefaut, FIN_SOLO_MS) : parDefaut;
+    }
+
     private boolean solo() {
         return soloAuDepart != null ? soloAuDepart : partie.presents() <= 1;
     }
@@ -178,6 +193,16 @@ final class PartieParkour extends Jeu {
             Coureur c = coureur(p);
             c.depart = ticks;
             habiller(p, c);
+            if (carte instanceof Chute ch) {
+                // après « C'est parti ! » : le premier puits et l'astuce
+                UUID id = p.getUniqueId();
+                Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> {
+                    Player q = Bukkit.getPlayer(id);
+                    if (q != null && !partie.nettoyee() && partie.dansLArene(q) && !c.arrive() && c.etape == 0) {
+                        titreNiveau(q, 0, ch);
+                    }
+                }, 25L);
+            }
             if (reglages.caches()) {
                 veutCacher.add(p.getUniqueId());
             }
@@ -328,6 +353,9 @@ final class PartieParkour extends Jeu {
     }
 
     private void suivreParkour(Player p, Coureur c, Parcours pc) {
+        if (ticks % 8 == 0 && !c.arrive()) {
+            prochainPoint(p, c, pc);
+        }
         Location l = p.getLocation();
         double x = l.getX();
         double y = l.getY();
@@ -355,6 +383,22 @@ final class PartieParkour extends Jeu {
             }
             retour(p, c);
         }
+    }
+
+    /** Une petite colonne d'étincelles au-dessus du prochain point (lui seul la voit). */
+    private void prochainPoint(Player p, Coureur c, Parcours pc) {
+        int k = c.etape + 1;
+        if (k >= pc.points().size()) {
+            return;
+        }
+        Plateforme a = pc.appuis().get(pc.points().get(k));
+        double x = a.milieuX();
+        double z = a.milieuZ();
+        double y = a.dessus() + 2.2;
+        if (p.getLocation().distanceSquared(new Location(p.getWorld(), x, y, z)) > 64 * 64) {
+            return;
+        }
+        p.spawnParticle(Particle.END_ROD, x, y, z, 3, 0.15, 0.6, 0.15, 0.005);
     }
 
     /** Le joueur revient à son dernier point (au Dropper : en haut de son puits). */
@@ -407,8 +451,7 @@ final class PartieParkour extends Jeu {
             p.teleport(lieu(suivant.depart()));
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_SPLASH, 0.6f, 1.2f);
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
-            partie.cadre().msg().title(p, "<aqua>Niveau " + (c.etape + 1) + "/" + ch.niveaux().size(),
-                    "<white>" + suivant.nom() + " <gray>· " + Chrono.texte(chrono(c)), 0, 35, 10);
+            titreNiveau(p, c.etape, ch);
             return;
         }
         boolean touche = n.tombe(y) && touche(p);
@@ -421,6 +464,13 @@ final class PartieParkour extends Jeu {
             }
             retour(p, c);
         }
+    }
+
+    /** Le titre d'un puits : son numéro, son nom, et l'astuce (le chrono est dans la barre). */
+    private void titreNiveau(Player p, int i, Chute ch) {
+        Niveau n = ch.niveaux().get(Math.max(0, Math.min(i, ch.niveaux().size() - 1)));
+        partie.cadre().msg().title(p, "<aqua>Niveau " + (i + 1) + "/" + ch.niveaux().size(), "<white>" + n.nom()
+                + " <gray>· Regarde en bas avant de sauter", 0, 45, 10);
     }
 
     /** Le joueur touche-t-il un bloc (ou s'y pose-t-il) ? L'eau ne compte pas : elle n'a pas de collision. */
@@ -462,31 +512,54 @@ final class PartieParkour extends Jeu {
         }
         // plus rien à faire : les objets de course s'en vont (la vue des autres reste)
         habiller(p, c);
-        String rang = solo() ? "" : Chrono.rang(c.ordre) + " · ";
-        partie.cadre().msg().title(p, "<gold>Arrivé !", "<white>" + rang + t
-                + (qg ? " <gold>· record du QG !" : perso ? " <green>· record perso !" : ""), 5, 60, 15);
+        // le temps en grand (« 1er · 1:42.35 »), le reste en dessous
+        String record = qg ? "<gold>Record du QG !" : perso ? (ancien == null && solo() ? "<green>Ton premier temps ici"
+                : "<green>Record perso !") : "<white>Arrivé !";
+        partie.cadre().msg().title(p, "<gold>" + (solo() ? "" : Chrono.rang(c.ordre) + " · ") + t, record, 5, 70, 15);
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1f);
-        feuDArtifice(p.getLocation(), qg || c.ordre == 1);
-        String nom = "<white>" + Msg.mini().escapeTags(c.nom) + "</white>";
-        String ecart = "";
-        if (perso && ancien != null) {
-            ecart = " <gray>(" + Chrono.ecart(c.temps - ancien) + ")";
+        salves(p.getUniqueId(), qg || c.ordre == 1);
+        String ecart = perso && ancien != null ? " (" + Chrono.ecart(c.temps - ancien) + ")" : "";
+        String fin = "";
+        if (!solo() && c.ordre == 1 && reglages.finApresPremier() > 0 && !tousArrives()) {
+            fin = " <yellow>Plus que " + TextUtil.count(reglages.finApresPremier(), "seconde", "secondes")
+                    + " pour arriver !";
         }
+        // une seule ligne pour soi, une seule pour les autres
+        String pourSoi;
         if (solo()) {
-            annoncer("<gold>Arrivé en " + t + " !" + (qg ? " <yellow>Nouveau record du QG !" : perso
+            pourSoi = "<gold>Arrivé en " + t + " !" + (qg ? " <yellow>Nouveau record du QG !" : perso
                     ? (ancien == null ? " <green>Ton premier temps ici." : " <green>Nouveau record perso !" + ecart)
-                    : c.recordPerso != null ? " <gray>Ton record : " + Chrono.texte(c.recordPerso) + "." : ""));
+                    : c.recordPerso != null ? " <gray>Ton record : " + Chrono.texte(c.recordPerso) + "." : "");
+        } else {
+            pourSoi = "<gold>Tu arrives " + Chrono.rang(c.ordre) + " en " + t + (c.ordre == 1
+                    ? " : tu gagnes la course !" : ".") + (qg ? " <yellow>Nouveau record du QG !" : perso && ancien != null
+                    ? " <green>Nouveau record perso !" + ecart : "");
+        }
+        partie.cadre().msg().send(p, pourSoi);
+        if (solo()) {
             return;
         }
-        annoncer(nom + " <gray>arrive <gold>" + Chrono.rang(c.ordre) + "</gold> en <white>" + t + "</white>"
-                + (c.ordre == 1 ? " : il gagne la course !" : ".")
-                + (qg ? " <yellow>Nouveau record du QG !" : ""));
-        if (perso && !qg) {
-            partie.cadre().msg().send(p, "<green>Nouveau record perso !" + ecart);
+        String nom = "<white>" + Msg.mini().escapeTags(c.nom) + "</white>";
+        String pourLesAutres = nom + " <gray>est arrivé <gold>" + Chrono.rang(c.ordre) + "</gold> en <white>" + t
+                + "</white>" + (c.ordre == 1 ? " et gagne la course !" : ".")
+                + (qg ? " <yellow>Nouveau record du QG !" : "") + fin;
+        for (Player q : partie.joueursDansLArene()) {
+            if (!q.getUniqueId().equals(c.id)) {
+                partie.cadre().msg().send(q, pourLesAutres);
+            }
         }
-        if (c.ordre == 1 && reglages.finApresPremier() > 0 && !tousArrives()) {
-            annoncer("<yellow>Plus que " + TextUtil.count(reglages.finApresPremier(), "seconde", "secondes")
-                    + " pour arriver !");
+    }
+
+    /** Trois salves de feux d'artifice au-dessus de l'arrivant (elles le suivent s'il bouge). */
+    private void salves(UUID id, boolean fete) {
+        for (int k = 0; k < 3; k++) {
+            int salve = k;
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> {
+                Player q = Bukkit.getPlayer(id);
+                if (q != null && !partie.nettoyee() && partie.dansLArene(q)) {
+                    feuDArtifice(q.getLocation(), fete || salve == 2);
+                }
+            }, k * 12L);
         }
     }
 
@@ -772,7 +845,8 @@ final class PartieParkour extends Jeu {
             if (c != null && c.arrive()) {
                 return Classement.Resultat.sansGagnant("Arrivé en " + Chrono.texte(c.temps()) + " !");
             }
-            return Classement.Resultat.sansGagnant("Temps écoulé : " + etapeTexte(c == null ? 0 : c.etape()) + ".");
+            return Classement.Resultat.sansGagnant("Temps écoulé : arrêté " + etapeTexte(c == null ? 0 : c.etape())
+                    + ".");
         }
         Course.Coureur v = Course.vainqueur(l);
         if (v == null) {
@@ -783,10 +857,10 @@ final class PartieParkour extends Jeu {
 
     private String etapeTexte(int etape) {
         if (carte instanceof Parcours pc) {
-            return etape <= 0 ? "pas encore de point" : "point " + Math.min(etape, pc.etapes() - 1) + " sur "
+            return etape <= 0 ? "avant le premier point" : "au point " + Math.min(etape, pc.etapes() - 1) + " sur "
                     + (pc.etapes() - 1);
         }
-        return "niveau " + Math.min(etape + 1, carte.etapes()) + " sur " + carte.etapes();
+        return "au niveau " + Math.min(etape + 1, carte.etapes()) + " sur " + carte.etapes();
     }
 
     @Override
@@ -798,7 +872,7 @@ final class PartieParkour extends Jeu {
                         + (c.recordQgBattu ? " <gold>· record du QG !" : c.recordPersoBattu ? " <green>· record perso !"
                         : "")};
             }
-            return new String[]{"<yellow>Temps écoulé", "<white>" + majuscule(etapeTexte(c == null ? 0 : c.etape))};
+            return new String[]{"<yellow>Temps écoulé", "<white>Arrêté " + etapeTexte(c == null ? 0 : c.etape)};
         }
         if (r.gagnants().isEmpty()) {
             return new String[]{"<yellow>Temps écoulé", "<gray>Personne n'est arrivé au bout"};
@@ -824,7 +898,7 @@ final class PartieParkour extends Jeu {
             }
             String nom = Msg.mini().escapeTags(c.nom());
             lignes.add("<gray>" + Chrono.rang(rang) + " <white>" + nom + "</white> " + (c.arrive()
-                    ? "<gold>" + Chrono.texte(c.temps()) : "<gray>" + etapeTexte(c.etape())));
+                    ? "<gold>" + Chrono.texte(c.temps()) : "<gray>arrêté " + etapeTexte(c.etape())));
         }
         Records.Record r = recordQg;
         if (r != null) {
@@ -906,8 +980,10 @@ final class PartieParkour extends Jeu {
                 progres = 1f;
                 b.color(BossBar.Color.YELLOW);
             } else if (carte instanceof Parcours pc) {
-                nom = "<green>Point " + c.etape + "/" + (pc.etapes() - 1) + "</green> <gray>·</gray> <white>"
-                        + Chrono.texte(chrono(c));
+                // « Point 6/6 » ne veut pas dire arrivé : on le dit quand il ne reste plus que l'arrivée
+                nom = "<green>Point " + c.etape + "/" + (pc.etapes() - 1) + "</green> <gray>·</gray> "
+                        + (c.etape >= pc.etapes() - 1 ? "<gold>Cap sur l'arrivée</gold> <gray>·</gray> " : "")
+                        + "<white>" + Chrono.texte(chrono(c));
                 progres = (float) pc.avancee(c.etape, l.getX(), l.getZ());
             } else {
                 Chute ch = (Chute) carte;
@@ -933,6 +1009,11 @@ final class PartieParkour extends Jeu {
             UUID id = p.getUniqueId();
             if (!temps && heureVue.add(id)) {
                 p.setPlayerTime(carte.heure(), false);
+            }
+            Participant part = partie.participant(id);
+            if (part != null && part.enVie() && habillesAuDepart.add(id)) {
+                // les objets dès le compte à rebours : on a le temps de les lire avant de partir
+                habiller(p, coureur(p));
             }
             BossBar b = barres.computeIfAbsent(id, k -> BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW,
                     BossBar.Overlay.PROGRESS));
@@ -984,7 +1065,7 @@ final class PartieParkour extends Jeu {
         out.add("<gray>" + carte.carte().nom());
         if (c != null) {
             out.add("");
-            out.add("<gold>Chutes</gold> <white>" + c.chutes);
+            out.add("<gold>" + (mode == Mode.PARKOUR ? "Chutes" : "Essais ratés") + "</gold> <white>" + c.chutes);
             if (c.recordPerso != null) {
                 out.add("<gold>Ton record</gold> <white>" + Chrono.texte(c.recordPerso));
             }
@@ -1007,8 +1088,9 @@ final class PartieParkour extends Jeu {
             if (nom.length() > 12) {
                 nom = nom.substring(0, 12);
             }
-            out.add((x.arrive() ? "<gold>" : "<white>") + rang + ". " + nom + " <gray>" + (x.arrive()
-                    ? Chrono.texte(x.temps()) : (mode == Mode.PARKOUR ? "pt " + x.etape() : "niv " + (x.etape() + 1))));
+            out.add((x.arrive() ? "<gold>" : "<white>") + rang + ". " + nom + " <gray>· " + (x.arrive()
+                    ? Chrono.texte(x.temps()) : (mode == Mode.PARKOUR ? "point " + x.etape()
+                    : "niveau " + (x.etape() + 1))));
         }
         return out;
     }
@@ -1019,15 +1101,15 @@ final class PartieParkour extends Jeu {
         if (c == null) {
             return null;
         }
-        String chutes = TextUtil.count(c.chutes, mode == Mode.PARKOUR ? "chute" : "essai raté",
-                mode == Mode.PARKOUR ? "chutes" : "essais ratés");
+        String chutes = c.chutes == 0 ? "<white>sans " + (mode == Mode.PARKOUR ? "chute" : "essai raté") + "</white>"
+                : "avec <white>" + TextUtil.count(c.chutes, mode == Mode.PARKOUR ? "chute" : "essai raté",
+                mode == Mode.PARKOUR ? "chutes" : "essais ratés") + "</white>";
         if (c.arrive()) {
             return "<gray>Tu es arrivé" + (solo() ? "" : " <white>" + Chrono.rang(c.ordre) + "</white>") + " en <white>"
-                    + Chrono.texte(c.temps) + "</white>, avec <white>" + chutes + "</white>."
+                    + Chrono.texte(c.temps) + "</white>, " + chutes + "."
                     + (c.recordQgBattu ? " <gold>Record du QG !" : c.recordPersoBattu ? " <green>Record perso !" : "");
         }
-        return "<gray>Tu t'es arrêté au <white>" + etapeTexte(c.etape) + "</white>, avec <white>" + chutes
-                + "</white>.";
+        return "<gray>Tu t'es arrêté <white>" + etapeTexte(c.etape) + "</white>, " + chutes + ".";
     }
 
     // ════════════════════════════════════════════════════════════
@@ -1104,7 +1186,7 @@ final class PartieParkour extends Jeu {
         for (UUID id : new ArrayList<>(equipeVue)) {
             retirerEquipe(id);
         }
-        if (compte && !solo()) {
+        if (compte) {
             List<UUID> joueurs = new ArrayList<>();
             for (Player p : partie.joueursDansLArene()) {
                 Participant part = partie.participant(p.getUniqueId());
@@ -1130,7 +1212,8 @@ final class PartieParkour extends Jeu {
                     || !p.getWorld().getUID().equals(salon.getWorld().getUID())) {
                 continue;
             }
-            partie.cadre().msg().send(p, "<gray>Une revanche ? <click:run_command:'/qg rejoindre " + Parkour.ID
+            String invite = solo() ? "<gray>Rejouer pour battre ton record ? " : "<gray>Une revanche ? ";
+            partie.cadre().msg().send(p, invite + "<click:run_command:'/qg rejoindre " + Parkour.ID
                     + "'><hover:show_text:'<gray>Rejoindre la file du Parkour et Dropper'><green>[Rejouer]</green>"
                     + "</hover></click>");
         }
@@ -1146,9 +1229,6 @@ final class PartieParkour extends Jeu {
         }
     }
 
-    private static String majuscule(String s) {
-        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.FRANCE) + s.substring(1);
-    }
 
     /**
      * L'état de la partie pour le banc de test (voir {@link PorteParkour}) : « mode=PARKOUR carte=toits etapes=5

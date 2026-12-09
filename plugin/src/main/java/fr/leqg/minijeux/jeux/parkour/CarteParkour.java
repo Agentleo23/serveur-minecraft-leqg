@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.SplittableRandom;
 
 /**
- * Les cartes du Parkour et Dropper (logique pure, testée) : trois parcours et trois suites de puits. Le mode de la
+ * Les cartes du Parkour et Dropper (logique pure, testée) : trois parcours et trois suites de cinq puits. Le mode de la
  * partie suit la carte choisie. En automatique, la carte la plus votée par la file, sinon une au hasard parmi celles
  * du mode réglé ; l'admin peut aussi en imposer une (réglages, ou au lancement).
  */
@@ -22,11 +22,13 @@ public enum CarteParkour {
             Material.JUNGLE_LOG),
     VOLCAN("volcan", Mode.PARKOUR, "Le Volcan", "Parkour : colonnes de basalte et chaînes, jusqu'au cratère.",
             Material.MAGMA_BLOCK),
-    TOUR("tour", Mode.DROPPER, "La Tour du QG", "Dropper : trois puits dans les tours du QG, jusqu'à la fontaine.",
+    TOUR("tour", Mode.DROPPER, "La Tour du QG", "Dropper : cinq puits dans les tours du QG, jusqu'à la fontaine.",
             Material.WATER_BUCKET),
-    MINE("mine", Mode.DROPPER, "Le Puits de la mine", "Dropper : poutres, rails et lanternes, au fond de la mine.",
+    MINE("mine", Mode.DROPPER, "Le Puits de la mine",
+            "Dropper : cinq puits de poutres, de rails et de lanternes, au fond de la mine.",
             Material.RAIL),
-    CIEL("ciel", Mode.DROPPER, "La Chute dans le ciel", "Dropper : à travers les nuages et les îles, jusqu'au lac.",
+    CIEL("ciel", Mode.DROPPER, "La Chute dans le ciel",
+            "Dropper : cinq chutes à travers les nuages et les îles, jusqu'au lac.",
             Material.FEATHER);
 
     private final String id;

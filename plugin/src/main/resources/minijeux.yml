@@ -993,7 +993,7 @@ jeux:
 
   # Parkour et Dropper : un seul jeu, deux façons de jouer selon la carte.
   # Parkour : des sauts au chrono, avec des points de sauvegarde (en
-  # tombant, on repart du dernier). Dropper : on se laisse tomber dans trois
+  # tombant, on repart du dernier). Dropper : on se laisse tomber dans cinq
   # puits à la suite, jusqu'à l'eau du fond, sans rien toucher.
   parkour:
     # false : Parkour et Dropper n'est plus proposé dans le menu des jeux.
@@ -1010,7 +1010,8 @@ jeux:
     # (de 0 à 600 secondes ; 0 : jusqu'au temps limite).
     fin-apres-le-premier-secondes: 60
     # Quand personne ne vote : les-deux (une carte au hasard parmi les six),
-    # parkour (un des trois parcours) ou dropper (une des trois tours).
+    # parkour (un des trois parcours) ou dropper (une des trois suites de
+    # puits).
     mode: les-deux
     # La carte : auto (au hasard, ou d'après le vote), toits (les Toits du
     # QG), jungle (la Jungle), volcan (le Volcan), tour (la Tour du QG), mine

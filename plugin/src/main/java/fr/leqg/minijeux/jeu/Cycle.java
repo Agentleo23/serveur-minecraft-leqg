@@ -36,7 +36,7 @@ public final class Cycle {
 
     private final long attenteMs;
     private final long dureeMaxMs;
-    private final long finMs;
+    private long finMs;
     private Etat etat = Etat.PREPARATION;
     private Issue issue = Issue.AUCUNE;
     private long depuis;
@@ -84,6 +84,11 @@ public final class Cycle {
             etat = Etat.ATTENTE;
             depuis = now;
         }
+    }
+
+    /** Raccourcit l'écran de fin (jamais plus long que prévu). */
+    public void ecourterFin(long ms) {
+        finMs = Math.max(0, Math.min(finMs, ms));
     }
 
     /** Fin immédiate (admin, arrêt du module, partie impossible). */

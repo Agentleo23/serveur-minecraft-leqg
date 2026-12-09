@@ -286,9 +286,10 @@ public final class Partie implements Presence.Inscrite {
                 dernierAffichage = now;
                 afficher(now);
                 if (s <= 5 || s % 5 == 0) {
+                    String sousTitre = jeu.sousTitreDepart();
                     for (Player p : joueursDansLArene()) {
                         // (de 5 en 5, le titre reste juste une seconde : il ne survit pas au chiffre suivant du tableau)
-                        cadre.msg().title(p, "<yellow>" + s, "<gray>" + type.nom(), 0, s <= 5 ? 25 : 20, 0);
+                        cadre.msg().title(p, "<yellow>" + s, "<gray>" + sousTitre, 0, s <= 5 ? 25 : 20, 0);
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.8f, 1.2f);
                     }
                 }
@@ -309,6 +310,11 @@ public final class Partie implements Presence.Inscrite {
                 }
             }
             if (after == Cycle.Etat.FIN) {
+                try {
+                    cycle.ecourterFin(jeu.dureeFinMs(cadre.finMs()));
+                } catch (RuntimeException e) {
+                    cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : durée de fin", e);
+                }
                 terminer(fin);
                 // le tableau de fin tout de suite (les dernières lignes du jeu à jour)
                 dernierAffichage = now;

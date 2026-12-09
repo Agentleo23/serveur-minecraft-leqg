@@ -305,6 +305,7 @@ S.P1 = async () => {
   try {
     const [A, Bb, C] = bots;
     check(said(A, /Parkour : Les Toits du QG\. Saute d'appui en appui jusqu'à l'arrivée\. En tombant, tu repars de ton dernier point\. Le premier arrivé gagne\. Temps limite : 5:00\./, r0.Pa1), 'P1 consigne du Parkour', A.inbox.slice(r0.Pa1).join(' | '));
+    check(titre(A, /Parkour · Les Toits du QG/), 'P1 sous-titre du compte à rebours « Parkour · Les Toits du QG »', A.titres.slice(0, 8).join(' | '));
     check(A.barresVues.some((x) => /Parkour · Les Toits du QG · Départ dans \d+ s/.test(x)), 'P1 barre « Parkour · Les Toits du QG · Départ dans N s »', A.barresVues.slice(0, 5).join(' | '));
     check(names.every((n) => mode(n) === 2), 'P1 tous en aventure');
     check(slotId('Pa1', 3) === 'lime_dye' && slotId('Pa1', 5) === 'red_dye' && slotId('Pa1', 8) === 'light_gray_dye', 'P1 objets : Retour au point, Recommencer, Cacher les autres', rcon('data get entity Pa1 Inventory'));
@@ -354,9 +355,9 @@ S.P1 = async () => {
     const t3 = Bb.inbox.length; const ta = A.titres.length;
     const fa = await toutFinir(w, 'Pa1');
     check(fa.temps > 0 && fa.ordre === 1, 'P1 Pa1 arrivé le premier', JSON.stringify(fa));
-    check(await saidSoon(Bb, /Pa1 arrive 1er en \d:\d\d\.\d\d : il gagne la course !/, t3, 3000), 'P1 « Pa1 arrive 1er en … : il gagne la course ! »', Bb.inbox.slice(t3).join(' | '));
-    check(said(Bb, /Plus que 15 secondes pour arriver !/, t3), 'P1 « Plus que 15 secondes pour arriver ! »', Bb.inbox.slice(t3).join(' | '));
-    check(await titreSoon(A, /Arrivé !/, ta, 3000), 'P1 titre « Arrivé ! »', A.titres.slice(ta).join(' | '));
+    check(await saidSoon(Bb, /Pa1 est arrivé 1er en \d:\d\d\.\d\d et gagne la course ! Plus que 15 secondes pour arriver !/, t3, 3000), 'P1 une seule ligne pour les autres : « Pa1 est arrivé 1er en … et gagne la course ! Plus que 15 secondes… »', Bb.inbox.slice(t3).join(' | '));
+    check(said(A, /Tu arrives 1er en \d:\d\d\.\d\d : tu gagnes la course !/, t3) && !said(A, /Pa1 est arrivé/, t3), 'P1 une seule ligne pour soi : « Tu arrives 1er en … : tu gagnes la course ! »', A.inbox.slice(t3).join(' | '));
+        check(await titreSoon(A, /1er · \d:\d\d\.\d\d/, ta, 3000), 'P1 titre « 1er · m:ss.cc » en grand', A.titres.slice(ta).join(' | '));
     check(slotId('Pa1', 3) === null && slotId('Pa1', 8) !== null, 'P1 arrivé : plus d\'objets de course', rcon('data get entity Pa1 Inventory'));
     const fb = await toutFinir(w, 'Pa2');
     check(fb.ordre === 2, 'P1 Pa2 arrivé deuxième', JSON.stringify(fb));
@@ -364,7 +365,7 @@ S.P1 = async () => {
     check(await saidSoon(A, /Parkour et Dropper : Pa1 gagne !/, t3, 25000), 'P1 15 s après le premier : Pa1 gagne', A.inbox.slice(t3).join(' | '));
     check(said(A, /Classement — Les Toits du QG/, t3), 'P1 classement', A.inbox.slice(t3).join(' | '));
     check(said(A, /Tu es arrivé 1er en \d:\d\d\.\d\d, avec 2 chutes\./, t3), 'P1 bilan de Pa1', A.inbox.slice(t3).join(' | '));
-    check(said(C, /Tu t'es arrêté au pas encore de point|Tu t'es arrêté au point/, t3) || said(C, /Tu t'es arrêté/, t3), 'P1 bilan de Pa3 (pas arrivé)', C.inbox.slice(t3).join(' | '));
+    check(said(C, /Tu t'es arrêté (avant le premier point|au point \d+ sur \d+), (sans chute|avec \d+ chutes?)\./, t3) && !said(C, /pas encore de point|avec 0 chute/, t3), 'P1 bilan de Pa3 (pas arrivé) en bon français', C.inbox.slice(t3).join(' | '));
     check(await saidSoon(A, /Une revanche \?/, t3, 25000), 'P1 revanche proposée', A.inbox.slice(-3).join(' | '));
     const sa = await compteurs(uu.Pa1, 'mj.parkour.victoires');
     check(dl(s0.Pa1, sa, 'mj.parkour.victoires') === 1 && dl(s0.Pa1, sa, 'mj.parkour.parties') === 1 && dl(s0.Pa1, sa, 'mj.parkour.arrivees') === 1, 'P1 stats de Pa1 : partie, victoire, arrivée', JSON.stringify(sa));
@@ -386,16 +387,17 @@ S.P2 = async () => {
   const { remettre, bots, avant, w, uu, s0, r0 } = await partie('P2', names, 'tour', {});
   try {
     const [A, Bb] = bots;
-    check(said(A, /Dropper : La Tour du QG\. Laisse-toi tomber jusqu'à l'eau du fond, sans rien toucher\. 3 puits à la suite\./, r0.Pd1), 'P2 consigne du Dropper', A.inbox.slice(r0.Pd1).join(' | '));
+    check(said(A, /Dropper : La Tour du QG\. Laisse-toi tomber jusqu'à l'eau du fond, sans rien toucher\. 5 puits à la suite\./, r0.Pd1), 'P2 consigne du Dropper', A.inbox.slice(r0.Pd1).join(' | '));
     check(slotId('Pd1', 3) === 'lime_dye' && slotId('Pd1', 5) === 'red_dye', 'P2 objets du Dropper');
     const cs = cibles('Pd1');
-    check(cs.length === 3, 'P2 trois puits', JSON.stringify(cs));
+    check(cs.length === 5, 'P2 cinq puits', JSON.stringify(cs));
     const d0 = pos('Pd1');
     // le premier puits réussi
     const t = A.titres.length;
     const e1 = await aller(w, 'Pd1', cs, 0);
     check(e1.etape === 1, 'P2 dans l\'eau : niveau 2', JSON.stringify(e1));
-    check(await titreSoon(A, /Niveau 2\/3/, t, 3000), 'P2 titre « Niveau 2/3 »', A.titres.slice(t).join(' | '));
+    check(await titreSoon(A, /Niveau 2\/5/, t, 3000), 'P2 titre « Niveau 2/5 »', A.titres.slice(t).join(' | '));
+    check(A.titres.slice(t).some((x) => /Regarde en bas avant de sauter/.test(x)), 'P2 l\'astuce « Regarde en bas avant de sauter » sous le niveau', A.titres.slice(t).join(' | '));
     check(pos('Pd1').y > cs[0][1] + 40, 'P2 en haut du puits suivant', JSON.stringify(pos('Pd1')));
     // une paroi touchée (au milieu du puits, collé au mur ouest)
     const cx = Math.floor(d0.x);
@@ -418,7 +420,7 @@ S.P2 = async () => {
     check(await saidSoon(A, /Parkour et Dropper : Pd1 gagne !/, t2, 8000), 'P2 tous arrivés : fin tout de suite, Pd1 gagne', A.inbox.slice(t2).join(' | '));
     check(said(A, /Classement — La Tour du QG/, t2) && said(A, /2e .*Pd2|2e <white>Pd2/, t2) || said(A, /Pd2/, t2), 'P2 classement', A.inbox.slice(t2).join(' | '));
     const sb = await compteurs(uu.Pd2, 'mj.parkour.arrivees');
-    check(dl(s0.Pd2, sb, 'mj.parkour.chutes') === 1 && dl(s0.Pd2, sb, 'mj.parkour.points') === 3 && sb['mj.parkour.meilleur-temps-tour'] > 0, 'P2 stats de Pd2 (essai raté, 3 puits, temps)', JSON.stringify(sb));
+    check(dl(s0.Pd2, sb, 'mj.parkour.chutes') === 1 && dl(s0.Pd2, sb, 'mj.parkour.points') === 5 && sb['mj.parkour.meilleur-temps-tour'] > 0, 'P2 stats de Pd2 (essai raté, 5 puits, temps)', JSON.stringify(sb));
     await finPropre('P2', names, bots, avant, l0);
   } finally { await remettre(); }
 };
@@ -427,6 +429,8 @@ S.P2 = async () => {
 //  P3 : seul, chaque carte finie (les trois parcours, les trois tours) ; personne n'est jamais coincé
 // ════════════════════════════════════════════════════════════
 S.P3 = async () => {
+  // des records d'un autre passage du banc fausseraient « ton premier temps » : on repart de zéro
+  check(/effacé|Aucun record/.test(rcon('leqg minijeux records effacer tout')), 'P3 records du banc effacés');
   for (const carte of ['toits', 'jungle', 'volcan', 'tour', 'mine', 'ciel']) {
     const l0 = logText().length;
     const n = `Ps${carte}`.slice(0, 16);
@@ -466,6 +470,9 @@ S.P3 = async () => {
       await sleep(3000);
       await toutFinir(w, n, 600);
       check(await saidSoon(A, /Arrivé en \d:\d\d\.\d\d ! Ton record : \d:\d\d\.\d\d\./, t, 4000), 'P3 plus lent : « Ton record : … »', A.inbox.slice(t).join(' | '));
+      const tf = Date.now();
+      check(await saidSoon(A, /Rejouer pour battre ton record \? \[Rejouer\]/, t, 15000), 'P3 seul : « Rejouer pour battre ton record ? [Rejouer] »', A.inbox.slice(t).join(' | '));
+      check(Date.now() - tf < 9000, `P3 seul : la fin est courte (${Date.now() - tf} ms jusqu'à la revanche)`);
       await finPropre('P3-record', [n], bots, avant, l0);
     } finally { await remettre(); }
   }
@@ -614,7 +621,7 @@ S.P7 = async () => {
     await Promise.all([toutFinir(wA, 'Px1'), toutFinir(wB, 'Px3')]);
     check(await saidSoon(B.Px1, /Parkour et Dropper : Px1 gagne !/, tA, 15000), 'P7 après le reload, partie 1 : Px1 gagne', B.Px1.inbox.slice(tA).join(' | '));
     check(await saidSoon(B.Px3, /Parkour et Dropper : Px3 gagne !/, tB, 15000), 'P7 après le reload, partie 2 : Px3 gagne', B.Px3.inbox.slice(tB).join(' | '));
-    check(!said(B.Px3, /Px1 arrive/, rB.Px3) && !said(B.Px1, /Px3 arrive/, rA.Px1), 'P7 chaque partie n\'entend que la sienne');
+    check(!said(B.Px3, /Px1 est arrivé|Px1 gagne/, rB.Px3) && !said(B.Px1, /Px3 est arrivé|Px3 gagne/, rA.Px1), 'P7 chaque partie n\'entend que la sienne');
     await finPropre('P7', ['Px1', 'Px2', 'Px3', 'Px4'], bots, avant, l0);
   } finally { await remettre(); }
 };
@@ -636,12 +643,47 @@ S.P8 = async () => {
     check(await attendreDebut([B.Pt1], rA) && await attendreDebut([B.Pt2, B.Pt3], rB), 'P8 deux parties');
     await aller(wB, 'Pt3', cibles('Pt3'), 1);
     const ta = B.Pt1.titres.length;
-    check(await saidSoon(B.Pt1, /Parkour et Dropper : Temps écoulé : niveau 1 sur 3\./, rA.Pt1, 75000), 'P8 seul, temps écoulé : « Temps écoulé : niveau 1 sur 3. »', B.Pt1.inbox.slice(rA.Pt1).join(' | '));
+    check(await saidSoon(B.Pt1, /Parkour et Dropper : Temps écoulé : arrêté au niveau 1 sur 5\./, rA.Pt1, 75000), 'P8 seul, temps écoulé : « Temps écoulé : arrêté au niveau 1 sur 5. »', B.Pt1.inbox.slice(rA.Pt1).join(' | '));
     check(titre(B.Pt1, /Temps écoulé/, ta), 'P8 titre « Temps écoulé »', B.Pt1.titres.slice(ta).join(' | '));
     check(await saidSoon(B.Pt2, /Parkour et Dropper : Pt3 gagne !/, rB.Pt2, 15000), 'P8 à deux, temps écoulé : le plus avancé gagne', B.Pt2.inbox.slice(rB.Pt2).join(' | '));
-    check(said(B.Pt3, /Tu t'es arrêté au point 1 sur \d+, avec 0 chute\./, rB.Pt3), 'P8 bilan « Tu t\'es arrêté au point 1 sur N, avec 0 chute. »', B.Pt3.inbox.slice(rB.Pt3).join(' | '));
+    check(said(B.Pt3, /Tu t'es arrêté au point 1 sur \d+, sans chute\./, rB.Pt3), 'P8 bilan « Tu t\'es arrêté au point 1 sur N, sans chute. »', B.Pt3.inbox.slice(rB.Pt3).join(' | '));
     void wA;
     await finPropre('P8', ['Pt1', 'Pt2', 'Pt3'], bots, avant, l0);
+  } finally { await remettre(); }
+};
+
+
+// ════════════════════════════════════════════════════════════
+//  P9 : retouches du directeur artistique : le compte à rebours (sous-titre, objets), les records effacés
+// ════════════════════════════════════════════════════════════
+S.P9 = async () => {
+  const l0 = logText().length;
+  const remettre = await regler({});
+  try {
+    const { bots, avant } = await preparer(['Pr1']);
+    const [A] = bots;
+    await depart(A);
+    const r = reperes(bots);
+    const t0 = A.titres.length;
+    const w = await lancer([A], 'jungle', 71);
+    await sleep(700);
+    const e = etatPk('Pr1');
+    check(e && e.depart === false, 'P9 encore au compte à rebours', JSON.stringify(e));
+    check(slotId('Pr1', 3) === 'lime_dye' && slotId('Pr1', 5) === 'red_dye' && slotId('Pr1', 8) === 'light_gray_dye', 'P9 objets donnés dès le compte à rebours', rcon('data get entity Pr1 Inventory'));
+    check(await titreSoon(A, /Parkour · La Jungle/, t0, 12000), 'P9 sous-titre du compte à rebours « Parkour · La Jungle »', A.titres.slice(t0).join(' | '));
+    check(await attendreDebut([A], r), 'P9 départ');
+    const f = await toutFinir(w, 'Pr1');
+    check(f.temps > 0, 'P9 jungle finie', JSON.stringify(f));
+    const uu = uuidOf('Pr1');
+    const s = await compteurs(uu, 'mj.parkour.meilleur-temps-jungle');
+    check(s['mj.parkour.meilleur-temps-jungle'] === f.temps, 'P9 record de la jungle gardé', JSON.stringify(s));
+    check(/Carte inconnue/.test(rcon('leqg minijeux records effacer lune')), 'P9 carte inconnue refusée');
+    const rep = rcon('leqg minijeux records effacer jungle');
+    check(/record(s)? effacé/.test(rep) || /records effacés/.test(rep), 'P9 « leqg minijeux records effacer jungle »', rep);
+    const s2 = await compteurs(uu);
+    check(!s2['mj.parkour.meilleur-temps-jungle'], 'P9 record de la jungle effacé (fichier)', JSON.stringify(s2));
+    check(/Aucun record/.test(rcon('leqg minijeux records effacer jungle')), 'P9 deuxième fois : « Aucun record à effacer. »');
+    await finPropre('P9', ['Pr1'], bots, avant, l0);
   } finally { await remettre(); }
 };
 

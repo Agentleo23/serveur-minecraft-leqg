@@ -19,6 +19,22 @@ public final class Records {
         return "mj." + Parkour.ID + ".meilleur-temps-" + c.id();
     }
 
+    /**
+     * Efface les records d'une carte (« toits », « tour »…) ou de toutes (« tout ») chez tous les joueurs.
+     * @return le nombre de records effacés, ou -1 si la carte n'existe pas
+     */
+    public static int effacer(String carte) {
+        if (carte.equalsIgnoreCase("tout") || carte.equalsIgnoreCase("toutes")) {
+            int n = 0;
+            for (CarteParkour c : CarteParkour.values()) {
+                n += fr.leqg.core.stats.Compteurs.effacerPourTous(cle(c));
+            }
+            return n;
+        }
+        CarteParkour c = CarteParkour.lire(carte);
+        return c == null ? -1 : fr.leqg.core.stats.Compteurs.effacerPourTous(cle(c));
+    }
+
     /** Le record du QG : à qui il est, et son temps (ms). */
     public record Record(UUID qui, long temps) {
     }

@@ -32,7 +32,7 @@ final class MiniJeuxAdmin extends Subcommand {
     private final MiniJeuxModule m;
 
     MiniJeuxAdmin(LeqgPlugin plugin, MiniJeuxModule m) {
-        super("minijeux", "<info|jeux|lancer|arreter|envoyer|renvoyer|ouvrir|fermer|salon>",
+        super("minijeux", "<info|jeux|lancer|arreter|envoyer|renvoyer|ouvrir|fermer|salon|records>",
                 "Mini-jeux : parties, envoyer ou renvoyer un joueur, ouvrir ou fermer");
         this.plugin = plugin;
         this.m = m;
@@ -68,6 +68,7 @@ final class MiniJeuxAdmin extends Subcommand {
                         + " peuvent toujours rentrer (<white>/survie</white>) ; pour les ramener tous : <white>/leqg minijeux"
                         + " renvoyer tous</white>. Rouvrir : <white>/leqg minijeux ouvrir</white>.</gray>");
             }
+            case "records" -> records(sender, args);
             case "salon" -> {
                 if (args.length < 2 || !args[1].equalsIgnoreCase("regenerer")) {
                     plugin.msg().send(sender, "<gray>Usage : <white>/leqg minijeux salon regenerer</white> (redessine la"
@@ -86,7 +87,7 @@ final class MiniJeuxAdmin extends Subcommand {
                 plugin.msg().send(sender, "<green>Plateforme du salon redessinée.</green>");
             }
             default -> plugin.msg().send(sender, "<gray>Usage : <white>/leqg minijeux info|jeux|lancer \\<jeu>|arreter"
-                    + " \\<partie|tout>|envoyer \\<joueur>|renvoyer \\<joueur|tous>|ouvrir|fermer|salon regenerer</white></gray>");
+                    + " \\<partie|tout>|envoyer \\<joueur>|renvoyer \\<joueur|tous>|ouvrir|fermer|salon regenerer|records effacer \\<carte></white></gray>");
         }
     }
 
@@ -260,11 +261,32 @@ final class MiniJeuxAdmin extends Subcommand {
                 "joueurs renvoyés")));
     }
 
+    /** {@code records effacer <carte|tout>} : remet à zéro les records du Parkour et Dropper d'une carte. */
+    private void records(CommandSender sender, String[] args) {
+        if (args.length < 3 || !args[1].equalsIgnoreCase("effacer")) {
+            plugin.msg().send(sender, "<gray>Usage : <white>/leqg minijeux records effacer \\<carte|tout></white>"
+                    + " (efface les records du Parkour et Dropper de cette carte, pour tout le monde).</gray>");
+            return;
+        }
+        int n = fr.leqg.minijeux.jeux.parkour.Records.effacer(args[2]);
+        if (n < 0) {
+            plugin.msg().send(sender, "<red>Carte inconnue :</red> <white>" + Msg.mini().escapeTags(args[2])
+                    + "</white> <gray>(toits, jungle, volcan, tour, mine, ciel ou tout).</gray>");
+            return;
+        }
+        plugin.msg().send(sender, n == 0 ? "<gray>Aucun record à effacer.</gray>"
+                : "<green>" + majusculeCompte(TextUtil.count(n, "record effacé", "records effacés")) + ".</green>");
+    }
+
+    private static String majusculeCompte(String s) {
+        return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.FRANCE) + s.substring(1);
+    }
+
     @Override
     public List<String> complete(CommandSender sender, String[] args) {
         if (args.length <= 1) {
             return LeqgCommand.filter(List.of("info", "jeux", "lancer", "arreter", "envoyer", "renvoyer", "ouvrir", "fermer",
-                    "salon"), args);
+                    "salon", "records"), args);
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (args.length == 2) {
@@ -283,8 +305,14 @@ final class MiniJeuxAdmin extends Subcommand {
                     yield LeqgCommand.filter(opts, args);
                 }
                 case "salon" -> LeqgCommand.filter(List.of("regenerer"), args);
+                case "records" -> LeqgCommand.filter(List.of("effacer"), args);
                 default -> List.of();
             };
+        }
+        if (args.length == 3 && sub.equals("records")) {
+            List<String> opts = new ArrayList<>(List.of("tout"));
+            fr.leqg.minijeux.jeux.parkour.CarteParkour.du(null).forEach(c -> opts.add(c.id()));
+            return LeqgCommand.filter(opts, args);
         }
         if (args.length == 4 && sub.equals("lancer")
                 && m.typeDeJeu(args[1]) instanceof fr.leqg.minijeux.jeu.AvecCartes ac) {
