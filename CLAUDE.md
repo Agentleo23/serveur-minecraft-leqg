@@ -225,6 +225,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (nuit, plus tard) — **2.18.0 publiée** (pack `3875969c…`, `dist/maj/` : `LEQG-2.18.0-1096168987cc.jar`, `auto=true`) : Manhunt (coureurs contre chasseurs, monde jetable surface + Nether + End par partie, supprimé à la fin, vrai dragon, boussole, cinq paysages au vote, Camp du QG), retouches du directeur artistique, sceptique (plateforme de l'End pour tous, totem d'immortalité, boussole rangée par touche). **Les 12 mini-jeux sont faits.** ⚠ Le dépôt GitHub est passé **privé** (pas par nous) : liens raw et mise à jour automatique en 404 tant que le propriétaire ne le remet pas public.
 - **09/12/2026** (nuit) — **Contre-vérification sceptique du Manhunt (2.18.0)** (même branche `leqg47/manhunt`,
   rien de publié ni poussé). Réparé : **chasseur arrivé le premier dans l'End** sans plateforme (tombait dans le vide)
   → plateforme pour tout le monde ; **totem d'immortalité** jamais déclenché (le cadre éliminait avant) → nouveau
