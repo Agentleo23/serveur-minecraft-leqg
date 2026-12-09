@@ -844,6 +844,33 @@ S.L10 = async () => {
   } finally { await remettre(); }
 };
 
+// ════════════════════════════════════════════════════════════
+//  L12 (sceptique) : debout sur le décor, hors de la zone autour du plateau → éliminé
+// ════════════════════════════════════════════════════════════
+// Avant la réparation, un joueur qui atteignait le décor (une lampe du Plateau télé, à 6 blocs en biais du coin, par
+// un super saut et quelques pas en l'air) y restait à l'abri de tous les murs jusqu'à la fin : il gagnait.
+S.L12 = async () => {
+  const l0 = logText().length;
+  const names = ['Lw1', 'Lw2', 'Lw3'];
+  const { remettre, bots, avant, w } = await partie('L12', names, 'studio', { vagues: 6 });
+  try {
+    const Bb = bots[1];
+    const mur = await attendreMur('Lw2', 0);
+    check(!!mur, 'L12 un mur sort');
+    const h = etatMur('Lw2').h;
+    const k = -(h + 6);
+    const sous = rcon(`execute in ${w} if block ${k} 99 ${k} minecraft:end_rod`);
+    check(/passed/i.test(sous), `L12 une lampe du décor en ${k} 99 ${k}`, sous);
+    const t = Bb.inbox.length;
+    tp(w, 'Lw1', [k + 0.5, 100, k + 0.5], 0, 0);
+    check(await waitFor(() => mode('Lw1') === 3, 5000, 200), 'L12 debout sur le décor : éliminé', `mode=${mode('Lw1')} ${JSON.stringify(pos('Lw1'))}`);
+    check(await saidSoon(Bb, /Lw1 est tombé dans la piscine\. 2 joueurs en vie\./, t, 5000), 'L12 « Lw1 est tombé dans la piscine »', Bb.inbox.slice(t).join(' | '));
+    check(['Lw2', 'Lw3'].every(enJeu), 'L12 les autres, sur le plateau, restent en jeu');
+    rcon('leqg minijeux arreter tout');
+    await finPropre('L12', names, bots, avant, l0);
+  } finally { await remettre(); }
+};
+
 (async () => {
   rcon('time set day', 'weather clear', 'gamerule spawn_monsters false', 'gamerule advance_time false',
     'execute in minecraft:overworld run kill @e[type=!minecraft:player,type=!minecraft:item]',

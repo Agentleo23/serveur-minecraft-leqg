@@ -47,9 +47,32 @@ public record ReglagesLeMur(boolean visible, int joueursMin, int joueursMax, int
         return vote && carte == null;
     }
 
-    /** Durée maximale de toute la partie (un filet de sécurité : les vagues ont leur fin). */
+    /**
+     * Durée maximale de toute la partie (un filet de sécurité : les vagues ont leur fin). Comptée vague par vague avec la
+     * vitesse la plus lente possible (mur à sauter, sablier, deux murs à la suite) : même avec des murs très lents
+     * ({@code vitesse-pourcent: 50}, {@code acceleration-pourcent: 0}), la partie n'est jamais coupée avant la fin.
+     */
     public int dureeMaxSec() {
-        // au plus lent, une vague dure moins de 20 s ; l'entraînement : chaque forme jusqu'à trois fois
-        return Math.max(manches * (vagues * 20 + 20) + 60, Forme.CATALOGUE.size() * ESSAIS_ENTRAINEMENT * 15 + 60);
+        double parManche = 0;
+        for (int v = 1; v <= vagues; v++) {
+            parManche += dureeVagueSec(Vagues.vitesse(this, v, true));
+        }
+        double multi = manches * (parManche + 20) + 60;
+        // l'entraînement : chaque forme jusqu'à trois fois, à sa vitesse fixe
+        double seul = Forme.CATALOGUE.size() * ESSAIS_ENTRAINEMENT
+                * dureeVagueSec(Vagues.vitesse(this, 1, true, true)) + 60;
+        return (int) Math.ceil(Math.max(multi, seul));
     }
+
+    /** Le plus long que peut durer une vague à cette vitesse (secondes), sablier compris. */
+    static double dureeVagueSec(double vitesse) {
+        double v = Math.max(0.1, vitesse) * SABLIER_PIRE;
+        // le chemin du mur : de sa porte jusqu'après l'autre bord du plus grand plateau, plus le second mur
+        double chemin = Plateau.APPROCHE + 2 * Plateau.demiCote(JOUEURS_MAX) + 1 + Plateau.APRES
+                + Vagues.ecartDouble(vitesse);
+        return chemin / v + 4;
+    }
+
+    /** Le sablier ralentit les murs d'autant (un bonus au plus toutes les quatre vagues : jamais deux sur un mur). */
+    static final double SABLIER_PIRE = 0.6;
 }

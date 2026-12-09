@@ -84,6 +84,14 @@ public record Forme(String id, String nom, List<String> lignes, int vagueMin, in
         return places().size();
     }
 
+    /** Le nom est-il féminin (« la porte », « l'étoile ») ? Pour accorder « passée ». */
+    public boolean feminin() {
+        return nom.startsWith("la ") || FEMININS_ELIDES.contains(id);
+    }
+
+    /** Les formes féminines dont le nom commence par « l' » (on ne peut pas le deviner de l'article). */
+    private static final java.util.Set<String> FEMININS_ELIDES = java.util.Set.of("etoile");
+
     /** Les postures demandées par cette forme. */
     public List<Posture> postures() {
         return places().stream().map(Place::posture).distinct().toList();

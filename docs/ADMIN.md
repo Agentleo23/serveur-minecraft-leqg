@@ -1363,13 +1363,14 @@ d'affichage, sans vrais blocs) foncent sur un plateau carré : il faut se mettre
 (debout, accroupi ou en sautant par-dessus une marche), sinon le mur pousse dans le vide (éliminé). Le dernier debout
 gagne la manche ; ceux encore debout après la dernière vague (`vagues: 20`, de 3 à 60) gagnent ensemble.
 - **Le plateau** grandit avec les joueurs (11 blocs de côté jusqu'à 4 joueurs, 13, 15, puis 17 à partir de 13).
-  Autour, rien où se cogner : ni barrière ni mur invisible, on tombe librement.
+  Autour, rien où se cogner : ni barrière ni mur invisible, on tombe librement. Le décor plus loin (gradins,
+  lampes, quais) n'est pas un abri : un joueur qui s'y pose est éliminé comme s'il était tombé.
 - **Les vagues** : 17 formes (bonhomme, porte, T, cœur, étoile, U, H, L, Y, éclair, niche, tunnel, chat,
   saute-mouton, haie, grenouille, logo du QG) et de grandes ouvertures, avec le nom de la forme écrit en grand
   au-dessus du mur. Au début, une place de plus que de joueurs ; à partir de `moins-de-places-des-la-vague: 6`, une
   vague sur deux a une place de moins (il faut se pousser), l'autre juste autant. Les murs accélèrent à chaque vague
-  (2,5 blocs/s au départ, 0,3 de plus par vague, 7 au plus ; un mur à sauter ne dépasse jamais 3 : « SAUTE ! »
-  s'affiche au bon moment) :
+  (2,5 blocs/s au départ, 0,3 de plus par vague, 7 au plus ; un mur à sauter ne dépasse jamais 3, même avec
+  `vitesse-pourcent` au-dessus de 100 : « SAUTE ! » s'affiche au bon moment) :
   `vitesse-pourcent: 100` (50 à 200) et `acceleration-pourcent: 100` (0 à 300). Deux murs à la suite à partir de la
   vague 5, d'autres côtés à partir de la vague 7.
 - **L'aperçu au sol** (`apercu-au-sol: true`) : les places sont peintes en pointillés sur le plateau avant que le mur

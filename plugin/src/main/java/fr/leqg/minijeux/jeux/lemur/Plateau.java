@@ -93,6 +93,17 @@ public final class Plateau {
         return !(y < SOL && d <= h - 1); // sous le plateau, en retrait du bord : ses supports
     }
 
+    /**
+     * Ce point (x, z) est-il au-delà de la zone dégagée autour du plateau, là où il n'y a que le décor ? Un joueur en jeu
+     * n'y est jamais debout honnêtement : il n'y arrive qu'en vol (poussé : il va tomber) ou en sautant sur le décor
+     * (le super saut et quelques pas en l'air) pour ne plus jamais être touché par un mur.
+     */
+    public static boolean horsDeLaZone(int h, double x, double z) {
+        double bas = -h - DEGAGE;
+        double haut = h + 1 + DEGAGE;
+        return x < bas || x >= haut || z < bas || z >= haut;
+    }
+
     /** Vide le couloir et la zone dégagée (à faire en dernier, avant les portes) : jamais de bloc où se cogner. */
     public static void degager(Maquette m, int h, int decor) {
         int p = porte(h);

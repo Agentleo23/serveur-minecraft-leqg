@@ -90,7 +90,11 @@ final class PartieLeMur extends Jeu {
     /** Un bonus reste ce temps sur le plateau (ticks). */
     static final int BONUS_TICKS = 200;
     /** Le sablier : les murs ralentissent d'autant. */
-    static final double SABLIER = 0.6;
+    static final double SABLIER = ReglagesLeMur.SABLIER_PIRE;
+    /** Le mur glisse chez les joueurs par morceaux de ce nombre de ticks (toujours d'accord avec le serveur). */
+    static final int SEGMENT = 20;
+    /** Un joueur hors de la zone autour du plateau (sur le décor) est tombé au bout de ce temps (ticks) au plus. */
+    static final int HORS_ZONE_MAX = 30;
     /** Le super saut : un bond d’environ 8 blocs, au-dessus d’un mur (6 blocs) le temps qu’il passe. */
     static final double SUPER_SAUT = 1.2;
 
@@ -136,6 +140,8 @@ final class PartieLeMur extends Jeu {
         final Set<UUID> sautSignale = new HashSet<>();
         /** Le tick où il part (avant : il attend dans sa porte). */
         long part;
+        /** Le tick où finit le morceau d'animation en cours (on envoie alors le suivant). */
+        long finSegment;
         boolean roule;
         boolean loinPasse;
         /** À l'entraînement : on a déjà dit si la forme est passée. */
@@ -202,6 +208,8 @@ final class PartieLeMur extends Jeu {
     private final Map<UUID, Integer> mursManche = new HashMap<>();
     private final Map<UUID, Integer> poussees = new HashMap<>();
     private final Map<UUID, Integer> bonusPris = new HashMap<>();
+    /** Depuis combien de ticks chaque joueur est hors de la zone autour du plateau. */
+    private final Map<UUID, Integer> horsZone = new HashMap<>();
     /** Les chutes de la manche : tick, numéro du mur qui l'a poussé (0 : aucun), vague. */
     private final Map<UUID, long[]> chutes = new HashMap<>();
     /** Depuis quand on attend que le mur ait fini de pousser pour juger la manche (-1 : on n'attend pas). */
@@ -407,6 +415,7 @@ final class PartieLeMur extends Jeu {
         mursManche.clear();
         chutes.clear();
         poussePar.clear();
+        horsZone.clear();
         suspensDepuis = -1;
         flash = null;
         dernierBonus = 0;
@@ -446,7 +455,7 @@ final class PartieLeMur extends Jeu {
                 return;
             }
             // la vague suivante
-            if (prochaine >= 0 && ticks >= prochaine) {
+            if (prochaine >= 0 && ticks >= prochaine && Vagues.lancerLaSuivante(partie.vivants(), solo())) {
                 prochaine = -1;
                 if (solo() ? formeSolo >= Forme.CATALOGUE.size() : vague >= totalVagues()) {
                     vaguesFinies = true;
@@ -482,8 +491,17 @@ final class PartieLeMur extends Jeu {
                 if (p == null || !partie.dansLArene(p) || p.getGameMode() == GameMode.SPECTATOR) {
                     continue;
                 }
-                if (p.getLocation().getY() < arene.yChute()) {
+                Location l = p.getLocation();
+                if (l.getY() < arene.yChute()) {
                     tombes.add(p);
+                } else if (Plateau.horsDeLaZone(arene.h(), l.getX(), l.getZ())) {
+                    // sur le décor (un super saut, quelques pas en l'air) : là, plus aucun mur ne le toucherait
+                    int n = horsZone.merge(part.id(), 1, Integer::sum);
+                    if (p.isOnGround() || n >= HORS_ZONE_MAX) {
+                        tombes.add(p);
+                    }
+                } else {
+                    horsZone.remove(part.id());
                 }
             }
             for (Player p : tombes) {
@@ -496,6 +514,7 @@ final class PartieLeMur extends Jeu {
 
     /** Un joueur est tombé du plateau : éliminé (avec celui qui l'a poussé, s'il y en a un). */
     private void tomber(Player p) {
+        horsZone.remove(p.getUniqueId());
         if (solo()) {
             reprendre(p);
             return;
@@ -569,8 +588,8 @@ final class PartieLeMur extends Jeu {
             formesPassees++;
             formeSolo++;
             essaisForme = 0;
-            flash("<green>Réussi !</green> <gray>" + majuscule(nom) + " : passé" + (nom.startsWith("la ") ? "e" : "")
-                    + ".", 2_000);
+            flash("<green>Réussi !</green> <gray>" + majuscule(nom) + " : passé"
+                    + (m.paroi.trous().getFirst().forme().feminin() ? "e" : "") + ".", 2_000);
             if (p != null) {
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);
             }
@@ -767,10 +786,19 @@ final class PartieLeMur extends Jeu {
         return new Location(partie.world(), x, arene.dessus() + 3, z);
     }
 
-    /** Lance l'animation des blocs jusqu'à l'arrivée, depuis là où le mur en est (au départ, ou après le sablier). */
+    /**
+     * Lance le morceau suivant de l'animation des blocs (au plus {@link #SEGMENT} ticks), depuis là où le mur en est (au
+     * départ, à la fin du morceau d'avant, ou après le sablier). Par morceaux, et pas d'un seul coup jusqu'à l'arrivée :
+     * si le serveur rame, le mur qu'on voit n'a jamais plus d'un morceau d'avance sur celui qui pousse (sinon on verrait
+     * le mur passer, puis on serait poussé par un mur invisible) ; et qui arrive en cours de vague (un spectateur) le voit
+     * là où il est vraiment.
+     */
     private void animer(Mur m) {
-        int duree = (int) Math.max(1, Math.ceil(m.reste() / m.vitesse));
-        double total = Math.abs(m.arrivee - m.sens.depart(arene.h(), Plateau.APPROCHE));
+        int duree = Vagues.segment(m.reste(), m.vitesse, SEGMENT);
+        double depart = m.sens.depart(arene.h(), Plateau.APPROCHE);
+        double cible = m.milieu + m.sens.signe() * Math.min(m.reste(), m.vitesse * duree);
+        double total = Math.abs(cible - depart);
+        m.finSegment = ticks + duree;
         for (BlockDisplay d : m.blocs) {
             if (d.isValid()) {
                 Transformation avant = d.getTransformation();
@@ -848,6 +876,9 @@ final class PartieLeMur extends Jeu {
             }
         }
         m.milieu += m.vitesse * m.sens.signe();
+        if (ticks >= m.finSegment && m.reste() > 1e-6) {
+            animer(m);
+        }
         if (ticks % 10 == 0) {
             Location c = centre(m);
             w.playSound(c, Sound.ENTITY_RAVAGER_STEP, 1.0f, 0.55f);

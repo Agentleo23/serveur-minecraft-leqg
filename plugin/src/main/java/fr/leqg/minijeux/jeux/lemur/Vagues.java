@@ -29,7 +29,8 @@ public final class Vagues {
     /** La vitesse des murs de cette vague (blocs par seconde). */
     public static double vitesse(ReglagesLeMur r, int vague, boolean aSauter) {
         double v = Math.min(r.vitesseMax(), r.vitesseDepart() + r.vitesseEnPlus() * Math.max(0, vague - 1));
-        return aSauter ? Math.min(v, Math.max(r.vitesseDepart(), ReglagesLeMur.VITESSE_SAUT)) : v;
+        // un mur à sauter ne dépasse jamais VITESSE_SAUT, même si l'admin a mis les murs plus rapides (vitesse-pourcent)
+        return aSauter ? Math.min(v, ReglagesLeMur.VITESSE_SAUT) : v;
     }
 
     /**
@@ -61,6 +62,25 @@ public final class Vagues {
             s = all[rng.nextInt(all.length)];
         } while (s == habituel);
         return s;
+    }
+
+    /**
+     * Peut-on lancer la vague suivante ? Pas quand la manche va être jugée (il ne reste qu'un joueur debout, ou aucun) :
+     * sinon un mur de plus sortirait pendant qu'on attend la chute des derniers, et la manche finirait « à la vague N+1 ».
+     */
+    public static boolean lancerLaSuivante(int vivants, boolean solo) {
+        return !fr.leqg.minijeux.jeu.Manches.finie(vivants, solo, false);
+    }
+
+    /**
+     * La durée (ticks) du prochain morceau de l'animation d'un mur à qui il reste {@code reste} blocs à faire à
+     * {@code parTick} blocs par tick : {@code max} ticks, ou moins pour le dernier morceau (au moins 1).
+     */
+    public static int segment(double reste, double parTick, int max) {
+        if (parTick <= 0) {
+            return max;
+        }
+        return (int) Math.max(1, Math.min(max, Math.ceil(reste / parTick - 1e-9)));
     }
 
     /** Deux murs à la suite à cette vague ? */

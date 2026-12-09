@@ -127,7 +127,7 @@ public final class LeMur implements TypeDeJeu, AvecCartes {
         if (plan.generateur() instanceof GenerateurMaquette g && g.carte() instanceof Arene a) {
             return a;
         }
-        throw new IllegalStateException("carte du TNT Run introuvable");
+        throw new IllegalStateException("carte du Mur introuvable");
     }
 
     // ── le choix de la carte (vote au salon, ou admin) ──

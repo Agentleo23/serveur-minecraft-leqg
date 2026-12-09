@@ -884,7 +884,7 @@ dernière vague (20 en tout), ils gagnent ensemble.
   compté pour toi (« … est tombé dans la piscine (par toi) »).
 - **Les bonus** (de temps en temps, à partir de la 3e vague) : marche dessus pour les prendre. Le **Super saut**
   (patte de lapin) : **clic droit** pour bondir par-dessus le mur, une seule fois. Le **Sablier** : tous les murs
-  ralentissent.
+  ralentissent. Pas la peine de bondir jusqu'au décor (gradins, lampes…) pour t'y cacher : qui s'y pose est éliminé.
 - **Éliminé** : tu regardes la fin en spectateur. Si les derniers tombent ensemble, poussés par le même mur, ils
   gagnent ensemble et remontent sur le plateau. À la fin : le gagnant, l'ordre des chutes, qui a passé le plus de
   murs, la vitesse atteinte, ton bilan (« Tu as passé 7 murs et poussé
