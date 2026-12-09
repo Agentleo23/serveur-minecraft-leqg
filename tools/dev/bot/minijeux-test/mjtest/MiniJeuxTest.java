@@ -456,6 +456,21 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     s.sendMessage("mur " + fr.leqg.minijeux.jeux.lemur.PorteLeMur.etat(
                             (fr.leqg.minijeux.jeu.Partie) partie, p));
                 }
+                case "parkour" -> {
+                    // mjtest parkour <joueur> [cibles] (banc du Parkour et Dropper) : l'état de la partie et du joueur,
+                    // ou les points de sauvegarde (Parkour) / l'eau de chaque puits (Dropper)
+                    Object partie = partieDe(p.getWorld());
+                    if (partie == null) {
+                        s.sendMessage("parkour pas de partie");
+                        return;
+                    }
+                    fr.leqg.minijeux.jeu.Partie pa = (fr.leqg.minijeux.jeu.Partie) partie;
+                    if (args.length >= 3 && args[2].equals("cibles")) {
+                        s.sendMessage("cibles " + fr.leqg.minijeux.jeux.parkour.PorteParkour.cibles(pa));
+                        return;
+                    }
+                    s.sendMessage("parkour " + fr.leqg.minijeux.jeux.parkour.PorteParkour.etat(pa, p));
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {

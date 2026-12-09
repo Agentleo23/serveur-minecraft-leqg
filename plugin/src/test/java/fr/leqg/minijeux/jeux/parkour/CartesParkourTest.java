@@ -280,6 +280,25 @@ class CartesParkourTest {
     }
 
     @Test
+    void leDepartDeChaquePuitsEstDegage() {
+        for (CarteParkour c : PUITS) {
+          for (long graine = 0; graine < 40; graine++) {
+            Chute ch = (Chute) c.dessiner(graine);
+            Maquette m = ch.maquette();
+            for (Niveau n : ch.niveaux()) {
+                int x = (int) Math.floor(n.depart().x());
+                int y = (int) Math.floor(n.depart().y() + 0.01);
+                int z = (int) Math.floor(n.depart().z());
+                String lieu = c.nom() + " : " + n.nom() + " (" + x + " " + y + " " + z + ")";
+                assertTrue(m.vide(x, y, z), lieu + " : pieds dans " + m.etat(x, y, z));
+                assertTrue(m.vide(x, y + 1, z), lieu + " : tête dans " + m.etat(x, y + 1, z));
+                assertFalse(m.vide(x, y - 1, z), lieu + " : rien sous les pieds");
+            }
+          }
+        }
+    }
+
+    @Test
     void lEauDesPuitsEstGrandeEtEclairee() {
         for (CarteParkour c : PUITS) {
             Chute ch = (Chute) c.dessiner(42);

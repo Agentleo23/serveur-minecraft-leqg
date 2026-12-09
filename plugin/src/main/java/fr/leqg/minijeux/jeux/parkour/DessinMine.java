@@ -45,7 +45,8 @@ final class DessinMine {
                     m.poser(x, y, z, roche);
                 }
                 m.poser(x, haut + 1, z, "grass_block");
-                double f = b.hasard(z, x);
+                // pas d'herbe sur le rebord des puits, là où l'on attend et d'où l'on saute
+                double f = Math.abs(z) <= Puits.R + 3 ? 1 : b.hasard(z, x);
                 if (f < 0.12) {
                     m.poser(x, haut + 2, z, "short_grass");
                 } else if (f < 0.14) {
