@@ -50,7 +50,7 @@ Claude-Session: https://claude.ai/code/session_01FpWEmtYThBqVEco1Eo3d4D
 phase('Construire')
 const construit = await agent(`${COMMUN}
 
-TA TÂCHE : CONSTRUIRE le jeu complet. Prends ton temps.
+TA TÂCHE : CONSTRUIRE le jeu complet. Prends ton temps.${A.repriseConstruire ? '\nREPRISE : ' + A.repriseConstruire : ''}
 1. Lis le cadre des mini-jeux et un ou deux jeux existants, puis écris le jeu :
    - accessible depuis /minijeux et /qg rejoindre ${A.cle} ;
    - règles complètes, manches et fin de partie, spectateurs ;
