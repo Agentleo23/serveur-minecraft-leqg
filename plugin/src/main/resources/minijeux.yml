@@ -991,6 +991,38 @@ jeux:
     # menu des jeux (true) ; false : au hasard.
     vote-de-la-carte: true
 
+  # Parkour et Dropper : un seul jeu, deux façons de jouer selon la carte.
+  # Parkour : des sauts au chrono, avec des points de sauvegarde (en
+  # tombant, on repart du dernier). Dropper : on se laisse tomber dans trois
+  # puits à la suite, jusqu'à l'eau du fond, sans rien toucher.
+  parkour:
+    # false : Parkour et Dropper n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = on peut jouer seul, contre ses
+    # records) et joueurs au plus (de 1 à 15).
+    joueurs-min: 1
+    joueurs-max: 15
+    # Le temps limite d'une course de parkour et d'une partie de Dropper
+    # (de 60 à 1800 secondes).
+    temps-parkour-secondes: 300
+    temps-dropper-secondes: 240
+    # Quand le premier est arrivé, le temps laissé aux autres pour finir
+    # (de 0 à 600 secondes ; 0 : jusqu'au temps limite).
+    fin-apres-le-premier-secondes: 60
+    # Quand personne ne vote : les-deux (une carte au hasard parmi les six),
+    # parkour (un des trois parcours) ou dropper (une des trois tours).
+    mode: les-deux
+    # La carte : auto (au hasard, ou d'après le vote), toits (les Toits du
+    # QG), jungle (la Jungle), volcan (le Volcan), tour (la Tour du QG), mine
+    # (le Puits de la mine) ou ciel (la Chute dans le ciel).
+    carte: auto
+    # En automatique, les joueurs de la file votent pour la carte dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+    # Au départ, les autres joueurs sont cachés (true) ou transparents
+    # (false). Chacun peut changer avec l'objet « Cacher les autres ».
+    autres-caches: false
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

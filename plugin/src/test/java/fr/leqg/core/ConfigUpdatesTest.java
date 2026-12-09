@@ -509,6 +509,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2160_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.17.0 : Parkour et Dropper (jeux.parkour)
+        assertUpdatedFrom("2.16.0", List.of("minijeux.yml"));
+        String old = new String(published("2.16.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("parkour:"));
+        assertTrue(old.contains("\n  lemur:\n"), "la 2.16.0 avait déjà Le Mur");
+        assertTrue(now.contains("\n  parkour:\n") && now.contains("temps-parkour-secondes: 300")
+                && now.contains("fin-apres-le-premier-secondes: 60") && now.contains("autres-caches: false"));
+    }
+
+    @Test
     void miseAJourDepuisLa2150_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.16.0 : Le Mur (jeux.lemur)
         assertUpdatedFrom("2.15.0", List.of("minijeux.yml"));

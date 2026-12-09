@@ -87,7 +87,9 @@ final class PublishedConfigs {
                     // 2.14.0 : Défense du QG (la 2.15.0 ajoute le Death Run, jeux.deathrun)
                     "a5c6b751a266f37c4b8ff289828ff011de57d4fa28491d5d441ab9805320234e", // 2.14.0
                     // 2.15.0 : Death Run (la 2.16.0 ajoute Le Mur, jeux.lemur)
-                    "5e941e5dd69775325412f879ea32f63b570458acbf1510772cb92df5f9428fa2" // 2.15.0
+                    "5e941e5dd69775325412f879ea32f63b570458acbf1510772cb92df5f9428fa2", // 2.15.0
+                    // 2.16.0 : Le Mur (la 2.17.0 ajoute Parkour et Dropper, jeux.parkour)
+                    "02684b5f9078cf450181acb361df831eaa61949965c6131f84c55395692da835" // 2.16.0
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

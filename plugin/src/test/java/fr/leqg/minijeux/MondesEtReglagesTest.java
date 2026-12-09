@@ -354,6 +354,43 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuParkourLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.parkour.ReglagesParkour m = MiniJeuxSettings.from(shipped(), x -> { }).parkour();
+        assertEquals(fr.leqg.minijeux.jeux.parkour.ReglagesParkour.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(1, m.joueursMin());
+        assertEquals(15, m.joueursMax());
+        assertEquals(300, m.tempsParkourSec());
+        assertEquals(240, m.tempsDropperSec());
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.parkour.joueurs-min", 9);
+        c.set("jeux.parkour.joueurs-max", 5);
+        c.set("jeux.parkour.temps-parkour-secondes", 5);
+        c.set("jeux.parkour.carte", "lune");
+        c.set("jeux.parkour.mode", "course");
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.parkour.ReglagesParkour a = MiniJeuxSettings.from(c, w::add).parkour();
+        String all = String.join("\n", w);
+        assertEquals(5, a.joueursMin());
+        assertEquals(60, a.tempsParkourSec());
+        assertEquals(null, a.carte());
+        assertEquals(null, a.mode());
+        assertTrue(all.contains("jeux.parkour.joueurs-min (9) est plus grand que joueurs-max (5)"), all);
+        assertTrue(all.contains("jeux.parkour.carte doit valoir auto, toits, jungle, volcan, tour, mine ou ciel (« lune »)"),
+                all);
+        assertTrue(all.contains("jeux.parkour.mode doit valoir les-deux, parkour ou dropper (« course »)"), all);
+        c.set("jeux.parkour.carte", "la chute dans le ciel");
+        c.set("jeux.parkour.mode", "dropper");
+        c.set("jeux.parkour.autres-caches", true);
+        fr.leqg.minijeux.jeux.parkour.ReglagesParkour b = MiniJeuxSettings.from(c, x -> { }).parkour();
+        assertEquals(fr.leqg.minijeux.jeux.parkour.CarteParkour.CIEL, b.carte());
+        assertEquals(fr.leqg.minijeux.jeux.parkour.Mode.DROPPER, b.mode());
+        assertTrue(b.caches());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuMurLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.lemur.ReglagesLeMur m = MiniJeuxSettings.from(shipped(), x -> { }).lemur();
         assertEquals(fr.leqg.minijeux.jeux.lemur.ReglagesLeMur.defaut(), m, "minijeux.yml livré = valeurs du code");

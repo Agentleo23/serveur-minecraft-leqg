@@ -39,7 +39,7 @@ class MenuJeuxTest {
         }
 
         // tous les jeux enregistrés par le module tiennent dans le menu, et il reste de la place pour les suivants
-        // (après Le Mur, la liste du propriétaire n'en prévoit plus que trois : Parkour, Dropper, Manhunt)
+        // (après Parkour et Dropper, la liste du propriétaire ne prévoit plus que Manhunt)
         String module = Files.readString(Path.of("src/main/java/fr/leqg/minijeux/MiniJeuxModule.java"));
         Matcher m = Pattern.compile("fresh\\.enregistrer\\(new ").matcher(module);
         int jeux = 0;

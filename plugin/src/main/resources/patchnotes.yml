@@ -13,6 +13,20 @@
 #
 # Textes pour des joueurs : français simple, tutoiement, pas de jargon (pas de « fix », « config », « bug »…).
 versions:
+  - version: "2.17.0"
+    date: "2026-12-09"
+    titre: "Parkour et Dropper"
+    nouveautes:
+      - "Nouveau mini-jeu : Parkour et Dropper ! De 1 à 15 joueurs, tous en même temps, sans se gêner (on se traverse)."
+      - "Au Parkour, saute d'appui en appui jusqu'à l'arrivée, au chrono (au centième). Des points de sauvegarde : si tu tombes, tu repars du dernier."
+      - "Dans ta main : « Retour au point » et « Recommencer ». Tu choisis aussi de voir les autres transparents, ou de les cacher."
+      - "Au Dropper, laisse-toi tomber dans trois puits à la suite, jusqu'à l'eau du fond, sans rien toucher. Tu touches ? Tu recommences ce puits (jamais de dégâts)."
+      - "Le premier arrivé gagne ; les autres ont encore une minute pour finir. Seul, tu joues contre ton record."
+      - "Des records sur chaque carte : le tien, et le record du QG."
+      - "Six cartes au vote : les Toits du QG, la Jungle et le Volcan (Parkour) ; la Tour du QG, le Puits de la mine et la Chute dans le ciel (Dropper)."
+    corrections: []
+    autres:
+      - "Pour jouer : /minijeux, ou /qg rejoindre parkour."
   - version: "2.16.0"
     date: "2026-12-09"
     titre: "Le Mur"

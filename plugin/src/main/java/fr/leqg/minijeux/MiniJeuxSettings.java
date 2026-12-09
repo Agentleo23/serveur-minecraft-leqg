@@ -14,6 +14,9 @@ import fr.leqg.minijeux.jeux.deathrun.CarteDeathRun;
 import fr.leqg.minijeux.jeux.deathrun.ReglagesDeathRun;
 import fr.leqg.minijeux.jeux.lemur.CarteLeMur;
 import fr.leqg.minijeux.jeux.lemur.ReglagesLeMur;
+import fr.leqg.minijeux.jeux.parkour.CarteParkour;
+import fr.leqg.minijeux.jeux.parkour.Mode;
+import fr.leqg.minijeux.jeux.parkour.ReglagesParkour;
 import fr.leqg.minijeux.jeux.defense.CarteDefense;
 import fr.leqg.minijeux.jeux.defense.ReglagesDefense;
 import fr.leqg.minijeux.jeux.skywars.CarteSkyWars;
@@ -63,6 +66,7 @@ import java.util.function.Consumer;
  * @param defense            les réglages de la Défense du QG
  * @param deathrun           les réglages du Death Run
  * @param lemur              les réglages du Mur
+ * @param parkour            les réglages du Parkour et Dropper
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -73,7 +77,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesBlockParty blockparty, ReglagesCacheCache cachecache,
                                ReglagesSkyWars skywars, ReglagesDessine dessine,
                                ReglagesDrapeau drapeau, ReglagesDefense defense,
-                               ReglagesDeathRun deathrun, ReglagesLeMur lemur) {
+                               ReglagesDeathRun deathrun, ReglagesLeMur lemur,
+                               ReglagesParkour parkour) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -84,7 +89,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
                 ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
                 ReglagesDessine.defaut(), ReglagesDrapeau.defaut(), ReglagesDefense.defaut(),
-                ReglagesDeathRun.defaut(), ReglagesLeMur.defaut());
+                ReglagesDeathRun.defaut(), ReglagesLeMur.defaut(), ReglagesParkour.defaut());
     }
 
     /**
@@ -123,6 +128,45 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.bool("jeux.lemur.bonus", d.bonus()),
                 carte,
                 r.bool("jeux.lemur.vote-de-la-carte", d.vote()));
+    }
+
+    /** Les réglages du Parkour et Dropper ({@code jeux.parkour}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesParkour parkour(Reader r, Consumer<String> warn) {
+        ReglagesParkour d = ReglagesParkour.defaut();
+        int min = r.integer("jeux.parkour.joueurs-min", d.joueursMin(), 1, ReglagesParkour.JOUEURS_MAX);
+        int max = r.integer("jeux.parkour.joueurs-max", d.joueursMax(), 1, ReglagesParkour.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.parkour.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.parkour.carte", "auto");
+        CarteParkour carte = null;
+        if (!nomCarte.equalsIgnoreCase("auto")) {
+            carte = CarteParkour.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.parkour.carte doit valoir auto, toits, jungle, volcan, tour, mine ou"
+                        + " ciel (« " + nomCarte + " ») : auto utilisé");
+            }
+        }
+        String nomMode = r.str("jeux.parkour.mode", "les-deux").strip().toLowerCase(java.util.Locale.ROOT);
+        Mode mode = switch (nomMode) {
+            case "parkour" -> Mode.PARKOUR;
+            case "dropper" -> Mode.DROPPER;
+            case "les-deux", "les deux", "auto", "tous" -> null;
+            default -> {
+                warn.accept("minijeux.yml : jeux.parkour.mode doit valoir les-deux, parkour ou dropper (« " + nomMode
+                        + " ») : les-deux utilisé");
+                yield null;
+            }
+        };
+        return new ReglagesParkour(r.bool("jeux.parkour.visible", d.visible()), min, max,
+                r.integer("jeux.parkour.temps-parkour-secondes", d.tempsParkourSec(), 60, 1800),
+                r.integer("jeux.parkour.temps-dropper-secondes", d.tempsDropperSec(), 60, 1800),
+                r.integer("jeux.parkour.fin-apres-le-premier-secondes", d.finApresPremier(), 0, 600),
+                mode, carte,
+                r.bool("jeux.parkour.vote-de-la-carte", d.vote()),
+                r.bool("jeux.parkour.autres-caches", d.caches()));
     }
 
     /** Les réglages du Death Run ({@code jeux.deathrun}), avec des valeurs sûres et un avertissement si besoin. */
@@ -591,7 +635,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 drapeau(r, warn),
                 defense(r, warn),
                 deathrun(r, warn),
-                lemur(r, warn));
+                lemur(r, warn),
+                parkour(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */
