@@ -221,6 +221,52 @@ final class PartieLeMur extends Jeu {
         this.rng = new SplittableRandom(partie.graine() ^ 0x4C454D55L);
     }
 
+    /**
+     * L'état de la partie pour le banc de test (voir {@link PorteLeMur}) : « phase=VAGUES h=5 vague=3 total=20
+     * murs=4:nord:-12.34:0.125:roule ; … » et, pour ce joueur, l'écart à chaque mur (positif : devant lui).
+     */
+    String etatBanc(@Nullable Player p) {
+        StringBuilder sb = new StringBuilder("phase=" + phase + " h=" + arene.h() + " vague=" + vague + " total="
+                + totalVagues() + " manche=" + manche + " murs=");
+        for (Mur m : murs) {
+            sb.append(m.numero).append(':').append(m.sens.name().toLowerCase(Locale.ROOT)).append(':')
+                    .append(String.format(Locale.ROOT, "%.3f", m.milieu)).append(':')
+                    .append(String.format(Locale.ROOT, "%.4f", m.vitesse)).append(':')
+                    .append(m.roule ? "roule" : "attend");
+            sb.append(':');
+            if (p != null) {
+                Location l = p.getLocation();
+                sb.append(String.format(Locale.ROOT, "%.3f", (m.sens.le(l.getX(), l.getZ()) - m.milieu)
+                        * m.sens.signe()));
+            }
+            // les places (coordonnée de bloc/posture) et les colonnes du plateau toutes pleines
+            sb.append(':');
+            List<String> pl = new ArrayList<>();
+            for (Paroi.Place place : m.paroi.places()) {
+                pl.add(m.sens.bloc(place.colonne(), arene.h()) + "/" + place.posture().name().toLowerCase(Locale.ROOT));
+            }
+            sb.append(String.join(",", pl)).append(':');
+            List<String> pleins = new ArrayList<>();
+            for (int c = 1; c < m.paroi.largeur() - 1; c++) {
+                boolean plein = true;
+                for (int r = 0; r < Forme.RANGS; r++) {
+                    plein &= m.paroi.cellule(c, r) == Cellule.PLEIN;
+                }
+                if (plein) {
+                    pleins.add(String.valueOf(m.sens.bloc(c, arene.h())));
+                }
+            }
+            sb.append(String.join(",", pleins)).append(';');
+        }
+        if (p != null) {
+            sb.append(" passes=").append(mursPasses.getOrDefault(p.getUniqueId(), 0));
+        }
+        Location b = bonusOu;
+        sb.append(" bonus=").append(b == null || bonusSol == null ? "-" : bonusSol.name().toLowerCase(Locale.ROOT)
+                + "@" + String.format(Locale.ROOT, "%.2f,%.2f,%.2f", b.getX(), b.getY(), b.getZ()));
+        return sb.toString();
+    }
+
     /** Seul au départ : un entraînement (les formes une à une, dans l'ordre). */
     private @Nullable Boolean soloAuDepart;
 
@@ -1034,8 +1080,17 @@ final class PartieLeMur extends Jeu {
         } else {
             line = who + verbe + (reglages.manches() > 1 ? " la " + mancheTexte() : "") + " à la vague " + vague;
         }
-        annoncer("<gold>Le Mur</gold> <gray>: <white>" + line + "</white>."
-                + (reglages.manches() > 1 ? " Points : " + points() + "." : ""));
+        if (reglages.manches() > 1) {
+            annoncer("<gold>Le Mur</gold> <gray>: <white>" + line + "</white>. Points : " + points() + ".");
+        } else {
+            // une seule manche : le cadre dit qui gagne juste après ; ici, comment la partie s'est jouée
+            annoncer("<gold>Le Mur</gold> <dark_gray>·</dark_gray> <gray>" + (names.isEmpty()
+                    ? "personne ne tient jusqu'au bout (vague " + vague + ")"
+                    : toutesLesVagues ? (vague <= 1 ? "la vague est passée" : "les " + vague + " vagues sont passées")
+                    + (names.size() > 1 ? ", " + TextUtil.count(names.size(), "survivant", "survivants") : "")
+                    : names.size() > 1 ? "les derniers sont tombés en même temps, à la vague " + vague
+                    : "dernier debout à la vague " + vague) + ".");
+        }
         List<Integer> pts = partie.participants().stream().filter(p -> p.statut() != Participant.Statut.PARTI)
                 .map(Participant::score).toList();
         if (Manches.jouee(pts, manchesJouees, reglages.manches())) {

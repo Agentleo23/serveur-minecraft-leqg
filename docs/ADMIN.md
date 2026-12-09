@@ -1357,6 +1357,39 @@ sort, en évitant celui de la partie d'avant.
 **Essayer seul** : au salon, `/qg rejoindre deathrun`, puis `leqg minijeux lancer deathrun` (`/qg quitter` pour
 arrêter).
 
+### Le Mur
+De 2 à 15 joueurs (réglable : `jeux.lemur` dans `minijeux.yml`, jusqu'à 16). Des murs troués (dessinés en blocs
+d'affichage, sans vrais blocs) foncent sur un plateau carré : il faut se mettre dans un trou, dans la bonne position
+(debout, accroupi ou en sautant par-dessus une marche), sinon le mur pousse dans le vide (éliminé). Le dernier debout
+gagne la manche ; ceux encore debout après la dernière vague (`vagues: 20`, de 3 à 60) gagnent ensemble.
+- **Le plateau** grandit avec les joueurs (11 blocs de côté jusqu'à 4 joueurs, 13, 15, puis 17 à partir de 13).
+  Autour, rien où se cogner : ni barrière ni mur invisible, on tombe librement.
+- **Les vagues** : 17 formes (bonhomme, porte, T, cœur, étoile, U, H, L, Y, éclair, niche, tunnel, chat,
+  saute-mouton, haie, grenouille, logo du QG) et de grandes ouvertures. Au début, une place de plus que de joueurs ;
+  à partir de `moins-de-places-des-la-vague: 4`, une de moins (il faut se pousser). Les murs accélèrent à chaque vague
+  (2,5 blocs/s au départ, 0,3 de plus par vague, 7 au plus ; un mur à sauter ne dépasse jamais 4,5) :
+  `vitesse-pourcent: 100` (50 à 200) et `acceleration-pourcent: 100` (0 à 300). Deux murs à la suite à partir de la
+  vague 5, d'autres côtés à partir de la vague 7.
+- **L'aperçu au sol** (`apercu-au-sol: true`) : les places sont peintes sur le plateau avant que le mur arrive (vert,
+  jaune, bleu). `false` : plus dur.
+- **La poussée** : `poussee-pourcent: 100` (30 à 200) règle la force du mur ; `se-pousser: true` : un coup pousse un
+  autre joueur, sans dégâts (s'il tombe dans les 4 secondes, l'élimination est comptée au pousseur).
+- **Les bonus** (`bonus: true`) : à partir de la vague 3, parfois, un **Super saut** (un bond par-dessus le mur, une
+  fois) ou un **Sablier** (tous les murs ralentissent de 40 %), à ramasser en marchant dessus.
+- **Les manches** : `manches: 1` (jusqu'à 5) ; en plusieurs manches, un point au(x) gagnant(s) de chaque manche.
+- **Seul** (`joueurs-min: 1`, ou `leqg minijeux lancer lemur` avec un seul joueur) : un **entraînement**, les 17 formes
+  une à une ; une chute l'arrête, rien n'est compté.
+- **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
+  imposées (`carte: studio|docks|temple`, ou `leqg minijeux lancer lemur <graine> <carte>`) : **le Plateau télé**,
+  **le Quai des Docks** et **le Temple dans les nuages**.
+- **Stats** (comptées **à la fin** d'une partie jouée jusqu'au bout) : `mj.lemur.parties`, `victoires`,
+  `eliminations` (joueurs poussés dans le vide), `elimine`, `abandons`, `murs-passes`, `poussees` (joueurs poussés
+  dans le vide) et `record-murs` (le plus de murs passés en une partie : un maximum, pas une somme).
+- **Dans la console** : chaque mur est écrit avec ses places (`[minijeux] Le Mur lemur_3 : mur 2 (vague 2, nord,
+  2.80 blocs/s, le L, le bonhomme, le Y) : places x=-5 debout, x=0 debout, x=4 debout.`).
+
+**Essayer seul** : au salon, `/qg rejoindre lemur`, puis `leqg minijeux lancer lemur` (`/qg quitter` pour arrêter).
+
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
 

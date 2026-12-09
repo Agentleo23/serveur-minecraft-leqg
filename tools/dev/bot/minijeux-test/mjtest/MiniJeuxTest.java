@@ -445,6 +445,17 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     }
                     s.sendMessage("dessine " + fr.leqg.minijeux.jeux.dessine.PorteDessine.etat(pa));
                 }
+                case "mur" -> {
+                    // mjtest mur <joueur> (banc du Mur) : l'état de la partie du monde du joueur, avec l'écart du
+                    // joueur à chaque mur (positif : le mur est encore devant lui)
+                    Object partie = partieDe(p.getWorld());
+                    if (partie == null) {
+                        s.sendMessage("mur pas de partie");
+                        return;
+                    }
+                    s.sendMessage("mur " + fr.leqg.minijeux.jeux.lemur.PorteLeMur.etat(
+                            (fr.leqg.minijeux.jeu.Partie) partie, p));
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {

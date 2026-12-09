@@ -1176,7 +1176,9 @@ reclouées) et `mj.defense.record` (le plus de vagues tenues en une partie : un 
 `mj.deathrun.victoires-piegeur`, `mj.deathrun.arrivees` (parcours finis), `mj.deathrun.pieges` (pièges déclenchés),
 `mj.deathrun.morts-piegees` (coureurs tués par ses pièges) et `mj.deathrun.meilleur-temps-temple|usine|glace` (son
 meilleur temps sur ce parcours, en millisecondes : un minimum, pas une somme ; absent tant qu'il n'est jamais arrivé),
-en plus des `parties`,
+depuis la 2.16.0 `lemur` (le Mur, des murs troués qui foncent sur un plateau) avec `mj.lemur.murs-passes`,
+`mj.lemur.poussees` (joueurs qu'il a poussés dans le vide) et `mj.lemur.record-murs` (le plus de murs passés en une
+partie : un maximum, pas une somme), en plus des `parties`,
 `victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
 (jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
