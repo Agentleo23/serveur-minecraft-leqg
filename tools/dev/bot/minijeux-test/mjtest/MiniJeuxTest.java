@@ -262,6 +262,28 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                             Integer.parseInt(args[4]));
                     s.sendMessage("bloc " + b.getBlockData().getAsString());
                 }
+                case "tableau" -> {
+                    // mjtest tableau <joueur> : les lignes du tableau de droite de ce joueur (les bots ne le lisent pas)
+                    var sb = p.getScoreboard();
+                    var o = sb.getObjective(org.bukkit.scoreboard.DisplaySlot.SIDEBAR);
+                    StringBuilder b = new StringBuilder("tableau");
+                    if (o != null) {
+                        java.util.List<org.bukkit.scoreboard.Score> lignes = new java.util.ArrayList<>();
+                        for (String e : sb.getEntries()) {
+                            var sc = o.getScore(e);
+                            if (sc.isScoreSet()) {
+                                lignes.add(sc);
+                            }
+                        }
+                        lignes.sort((x, y) -> Integer.compare(y.getScore(), x.getScore()));
+                        for (var sc : lignes) {
+                            var nom = sc.customName();
+                            b.append(" | ").append(nom == null ? sc.getEntry() : net.kyori.adventure.text.serializer.plain
+                                    .PlainTextComponentSerializer.plainText().serialize(nom));
+                        }
+                    }
+                    s.sendMessage(b.toString());
+                }
                 case "infos" -> {
                     // mjtest infos <joueur> : ce que le relevé ne voit pas (sceptique 2.3.0) : heure propre au joueur,
                     // barres de boss, vol, tableau, météo et bordure propres, objets au sol et perles près de lui

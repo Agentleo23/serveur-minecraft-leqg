@@ -112,6 +112,9 @@ final class MenuJeux implements InventoryHolder {
             lore.add("");
             lore.add("<gray>Joueurs : <white>" + (t.minJoueurs() == t.maxJoueurs() ? String.valueOf(t.minJoueurs())
                     : t.minJoueurs() + " à " + t.maxJoueurs()));
+            for (String info : t.infos()) {
+                lore.add("<gray>" + info);
+            }
             int queued = f == null ? 0 : f.taille();
             long secs = f == null ? -1 : f.secondes(System.currentTimeMillis());
             lore.add("<gray>Dans la file : <white>" + queued + "</white>" + (secs >= 0 ? " <yellow>(départ dans " + secs
@@ -225,10 +228,12 @@ final class MenuJeux implements InventoryHolder {
                 continue;
             }
             boolean moi = m.volontaire(t, viewer.getUniqueId());
-            ItemStack it = bouton(Material.LEATHER_BOOTS, moi ? "<aqua>Tu te proposes comme coureur"
+            ItemStack it = bouton(moi ? Material.DIAMOND_BOOTS : Material.LEATHER_BOOTS, moi
+                    ? "<aqua>✔ Tu te proposes comme coureur"
                     : "<aqua>Je veux être coureur", List.of(
                     "<gray>Les coureurs doivent tuer le dragon", "<gray>avant de se faire attraper.", "",
-                    "<gray>Plus de volontaires que de places :", "<gray>tirage au sort entre eux.", "",
+                    "<gray>Plus de volontaires que de places :", "<gray>tirage au sort entre eux.",
+                    "<gray>À choisir avant le départ de la partie.", "",
                     moi ? "<yellow>Clic : ne plus te proposer" : "<green>Clic : te proposer"));
             if (moi) {
                 it.editMeta(meta -> meta.setEnchantmentGlintOverride(true));

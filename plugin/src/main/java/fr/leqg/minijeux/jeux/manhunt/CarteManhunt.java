@@ -18,7 +18,7 @@ import java.util.SplittableRandom;
  */
 public enum CarteManhunt {
 
-    PLAINES("plaines", "Les Plaines du QG", "Départ dans les plaines fleuries, au milieu des villages.",
+    PLAINES("plaines", "Les Plaines du QG", "Départ dans les plaines fleuries : on voit loin, mais on est vu de loin.",
             Material.SUNFLOWER,
             Set.of("plains", "sunflower_plains", "meadow"),
             new Style(Material.OAK_PLANKS, Material.STRIPPED_OAK_LOG, Material.OAK_LOG, Material.OAK_FENCE,
@@ -44,9 +44,9 @@ public enum CarteManhunt {
             new Style(Material.SPRUCE_PLANKS, Material.STRIPPED_SPRUCE_LOG, Material.SPRUCE_LOG, Material.SPRUCE_FENCE,
                     Material.SPRUCE_STAIRS, Material.SPRUCE_SLAB, Material.PACKED_ICE, Material.SOUL_LANTERN,
                     Material.SNOW_BLOCK, Material.POTTED_SPRUCE_SAPLING, Material.LIGHT_BLUE_WOOL)),
-    DESERT("desert", "Les Terres brûlées", "Départ au soleil, entre dunes, savanes et falaises rouges.",
+    DESERT("desert", "Les Terres brûlées", "Départ au soleil, dans le désert ou les falaises rouges.",
             Material.DEAD_BUSH,
-            Set.of("desert", "badlands", "eroded_badlands", "wooded_badlands", "savanna", "savanna_plateau"),
+            Set.of("desert", "badlands", "eroded_badlands", "wooded_badlands"),
             new Style(Material.SMOOTH_SANDSTONE, Material.STRIPPED_ACACIA_LOG, Material.ACACIA_LOG,
                     Material.ACACIA_FENCE, Material.SANDSTONE_STAIRS, Material.SANDSTONE_SLAB, Material.TERRACOTTA,
                     Material.LANTERN, Material.ORANGE_TERRACOTTA, Material.POTTED_DEAD_BUSH, Material.ORANGE_WOOL));
@@ -115,6 +115,15 @@ public enum CarteManhunt {
     /** Ce biome (« minecraft:plains » ou « plains ») est-il un départ de cette carte ? */
     public boolean accepte(String biome) {
         return biomes.contains(sansEspace(biome));
+    }
+
+    /**
+     * Un biome de secours, presque le bon paysage (la savane pour les Terres brûlées), pris seulement si le bon n'est
+     * pas trouvé.
+     */
+    public boolean secours(String biome) {
+        String b = sansEspace(biome);
+        return this == DESERT && (b.equals("savanna") || b.equals("savanna_plateau"));
     }
 
     /** Un biome où l'on ne part jamais (l'eau, les grottes, le vide…). */

@@ -421,7 +421,7 @@ public final class Partie implements Presence.Inscrite {
             }
             if (after == Cycle.Etat.FIN) {
                 try {
-                    cycle.ecourterFin(jeu.dureeFinMs(cadre.finMs()));
+                    cycle.changerFin(jeu.dureeFinMs(cadre.finMs()));
                 } catch (RuntimeException e) {
                     cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : durée de fin", e);
                 }

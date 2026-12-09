@@ -936,25 +936,30 @@ collisions, et les autres sont transparents (ou cachés, si tu préfères).
 ### 🧭 Manhunt (2 à 15 joueurs, un monde entier rien que pour la partie)
 
 Le classique des vidéos : **les coureurs doivent tuer le dragon de l'End, les chasseurs doivent les attraper avant.**
-Chaque partie a **son propre monde tout neuf** (monde normal, Nether et End, avec le vrai dragon), supprimé à la fin :
+Chaque partie a **son propre monde tout neuf** (la Surface, le Nether et l'End, avec le vrai dragon), supprimé à la fin :
 rien ne passe dans ta survie, et ta survie n'est jamais touchée.
 
 - **Rejoindre** : au salon, boussole → Manhunt (ou `/qg rejoindre manhunt`). Dans le menu, tu peux **te proposer comme
   coureur** ; sinon, le tirage au sort décide. **Un coureur**, **deux à partir de 6 joueurs**, les autres sont
   chasseurs. **Seul**, c'est un entraînement : personne ne te poursuit, va tuer le dragon à ton rythme.
-- **Le départ** : tout le monde arrive au **Camp du QG**, construit dans le paysage choisi. Les coureurs partent tout
-  de suite ; les chasseurs attendent **25 secondes** dans leur cage, aveuglés (« La cage s'ouvre dans… »). Le monde est
+- **Le départ** : tout le monde arrive au **Camp du QG**, construit dans le paysage choisi (une rose des vents au sol,
+  un mât à drapeau et une **balise** dont le rayon se voit de loin : pratique pour revenir). Les coureurs partent tout
+  de suite (« Fuis ! ») ; les chasseurs attendent **25 secondes** dans leur cage, aveuglés (« La cage s'ouvre dans… »),
+  et les pseudos restent cachés tant que la cage est fermée. Dans la liste des joueurs (Tab), les coureurs sont en
+  bleu clair et les chasseurs en rouge. Le monde est
   une vraie survie : tu casses du bois, tu fabriques tes outils, tu vas au Nether, tu trouves l'End.
 - **La boussole des chasseurs** : elle montre **le coureur le plus proche**. S'il est passé dans une autre dimension,
   elle montre **le portail qu'il a pris** (« Il est passé par un portail ici »). Clic droit : ce qu'elle montre dans
-  la barre du bas ; **accroupi + clic droit** : choisir le coureur à suivre (à partir de deux coureurs).
+  la barre du bas, en mots (« au nord-est, à environ 150 blocs, en dessous ») ; **accroupi + clic droit** : choisir le coureur à suivre (à partir de deux coureurs).
 - **La mort** : comme en survie, tes affaires tombent là où tu meurs. Un chasseur **réapparaît** à son lit (clic droit sur un
-  lit à la surface : « Lit noté ») ou au camp, avec une nouvelle boussole. Un coureur a
+  lit à la Surface : « Lit noté ») ou au camp, avec une nouvelle boussole. Un coureur a
   **une vie** (l'admin peut en donner plus) : mort, il devient spectateur et regarde la fin. Seuls les coureurs peuvent
   blesser le dragon.
 - **La fin** : **le dragon meurt → les coureurs gagnent** (même si le coureur qui l'a tué est mort juste après). Tous
   les coureurs morts → les chasseurs gagnent. Au bout de **90 minutes**, le dragon encore en vie : les chasseurs
-  gagnent. Puis ton bilan (« Ta partie (chasseur) : 1 mort, 2 coureurs tués ») et une revanche (**[Rejouer]**).
+  gagnent. Les chasseurs sont prévenus quand un coureur entre dans le Nether ou dans l'End. À la fin : feux d'artifice, ton
+  bilan (« Victoire ! Ta partie (chasseur) : 1 mort, 2 coureurs tués », le temps de course du coureur, le meilleur
+  chasseur) et une revanche (**[Rejouer]**).
 - **Une seule partie de Manhunt à la fois** (chacune a un monde entier : le serveur ne peut pas en porter beaucoup) :
   si une partie tourne, attends la fin ou va jouer à autre chose.
 - **Déconnecté ?** Ta place est **gardée deux minutes** : les autres voient « (déconnecté) » et la boussole montre

@@ -168,7 +168,10 @@ public abstract class Jeu {
         return true;
     }
 
-    /** La durée de l'écran de fin (ms) ; un jeu peut la raccourcir (ex. seul). Par défaut : celle des réglages. */
+    /**
+     * La durée de l'écran de fin (ms) ; un jeu peut la raccourcir (ex. seul) ou l'allonger (une belle fin à montrer).
+     * Par défaut : celle des réglages.
+     */
     public long dureeFinMs(long parDefaut) {
         return parDefaut;
     }

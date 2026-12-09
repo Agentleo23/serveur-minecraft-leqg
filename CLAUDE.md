@@ -225,6 +225,18 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (soir, plus tard) — **Retouches du directeur artistique du Manhunt (2.18.0)** (même branche
+  `leqg47/manhunt`, rien de publié ni poussé) : toutes faites (sauf l'attente avant de réapparaître, en option, et la
+  recherche de villages aux Plaines : la description ne les promet plus). Jeu : bon nombre de coureurs après une mort,
+  place n° 1 dégagée (portail au sud), pseudos cachés jusqu'à l'ouverture de la cage, couleurs dans Tab (coureurs bleu
+  clair, chasseurs rouges), compte à rebours (titres, tic-tac, cœur) et « Fuis ! », alertes Nether/End pour les
+  chasseurs, résultats de 15 s avec feux d'artifice (`Cycle.changerFin`, `Jeu.dureeFinMs`), Victoire/Défaite, meilleur
+  chasseur, boussole aimantée à la réapparition, direction en mots, barre figée ; camp : balise protégée, mât de 11 avec
+  drapeau, rose des vents N/S/E/O, étiquettes séparées, talus en pente revêtu du terrain ; « la Surface » partout,
+  « Entraînement », menu des cibles sans « Tête de », infobulle (`TypeDeJeu.infos`), rappel du volontariat, icône
+  tête de dragon. Bancs : JUnit 1242, `manhunt-banc.js tout` 486/486 ; vrai client avant/après (TESTING,
+  « Retouches du directeur artistique du Manhunt »). **Reste** : sceptique (A2 : l'horloge du trio ne doit jamais
+  bouger celle de la survie, à vérifier), publier avec l'accord du propriétaire.
 - **09/12/2026** (soir) — **2.18.0 (plugin, branche locale `leqg47/manhunt`, /home/user/wt-manhunt, rien de publié ni
   poussé)** : le **Manhunt** aux mini-jeux (jeu `manhunt`, `fr.leqg.minijeux.jeux.manhunt`), **le dernier des 12 jeux** :
   2 à 15 joueurs (seul = entraînement en coureur), 1 coureur (2 à partir de 6, volontaires d'abord), qui doivent tuer

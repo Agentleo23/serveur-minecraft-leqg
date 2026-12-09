@@ -49,12 +49,18 @@ public final class Manhunt implements TypeDeJeu, AvecCartes {
 
     @Override
     public String description() {
-        return "Coureurs contre chasseurs dans un monde neuf : tue le dragon avant de te faire attraper !";
+        return "Coureurs contre chasseurs : tue le dragon de l'End avant de te faire attraper !";
+    }
+
+    @Override
+    public List<String> infos() {
+        return List.of("Un monde tout neuf à chaque partie", "Durée : environ 1 h (" + reglages.tempsLimiteMin()
+                + " min au plus)", "Mieux à 3 à 8 joueurs");
     }
 
     @Override
     public Material icone() {
-        return Material.COMPASS;
+        return Material.DRAGON_HEAD; // (la boussole est celle du salon, l'œil de l'Ender « Regarder une partie »)
     }
 
     @Override

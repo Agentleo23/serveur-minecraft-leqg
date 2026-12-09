@@ -56,7 +56,24 @@ final class RechercheDepart {
                 places.completeExceptionally(t);
             }
         });
-        return places.thenCompose(l -> essayer(l, 0));
+        return places.thenCompose(l -> essayer(l, 0)).thenCompose(this::chargerAutour);
+    }
+
+    /**
+     * Charge (en arrière-plan) tous les chunks que le camp et son talus touchent : la construction, sur le thread
+     * principal, n'en génère jamais un d'un coup.
+     */
+    private CompletableFuture<Depart> chargerAutour(Depart d) {
+        int r = (PartieManhunt.TALUS >> 4) + 1;
+        int cx = d.x() >> 4;
+        int cz = d.z() >> 4;
+        List<CompletableFuture<?>> charges = new ArrayList<>();
+        for (int x = cx - r; x <= cx + r; x++) {
+            for (int z = cz - r; z <= cz + r; z++) {
+                charges.add(world.getChunkAtAsync(x, z, true));
+            }
+        }
+        return CompletableFuture.allOf(charges.toArray(new CompletableFuture[0])).thenApply(v -> d);
     }
 
     /**
@@ -66,6 +83,7 @@ final class RechercheDepart {
     private List<int[]> lirePaysages() {
         BiomeProvider bp = world.vanillaBiomeProvider();
         List<int[]> bons = new ArrayList<>();
+        List<int[]> presque = new ArrayList<>();
         List<int[]> terre = new ArrayList<>();
         for (int[] pt : Spirale.points(PAS, RAYON)) {
             if (bons.size() >= ESSAIS) {
@@ -77,11 +95,14 @@ final class RechercheDepart {
             }
             if (carte.accepte(b) && voisinsPareils(bp, pt[0], pt[1])) {
                 bons.add(new int[]{pt[0], pt[1], 1});
+            } else if (carte.secours(b) && presque.size() < ESSAIS) {
+                presque.add(new int[]{pt[0], pt[1], 1});
             } else if (terre.size() < ESSAIS) {
                 terre.add(new int[]{pt[0], pt[1], 0});
             }
         }
         List<int[]> out = new ArrayList<>(bons);
+        out.addAll(presque);
         out.addAll(terre);
         if (out.isEmpty()) {
             out.add(new int[]{0, 0, 0});

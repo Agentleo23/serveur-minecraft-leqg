@@ -232,6 +232,87 @@ class ManhuntLogiqueTest {
     }
 
     @Test
+    void directionEnMots() {
+        Traqueur.Pos o = new Traqueur.Pos(Traqueur.Dim.SURFACE, 0, 64, 0);
+        assertEquals("au nord", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 0, 64, -100)));
+        assertEquals("au sud", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 3, 64, 100)));
+        assertEquals("à l'est", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 100, 64, 0)));
+        assertEquals("à l'ouest", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, -100, 64, 5)));
+        assertEquals("au nord-est", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 70, 64, -70)));
+        assertEquals("au sud-ouest", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, -70, 64, 70)));
+        assertEquals("au nord-ouest", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, -70, 64, -70)));
+        assertEquals("au sud-est", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 70, 64, 70)));
+        assertEquals("juste ici", Traqueur.direction(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 1, 90, 1)));
+        assertEquals("au-dessus", Traqueur.hauteur(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 0, 80, 0)));
+        assertEquals("en dessous", Traqueur.hauteur(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 0, 20, 0)));
+        assertNull(Traqueur.hauteur(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 0, 70, 0)));
+        assertEquals("au nord-est, à environ 150 blocs, en dessous",
+                Traqueur.ou(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 100, 30, -110), 152));
+        assertEquals("tout près", Traqueur.ou(o, new Traqueur.Pos(Traqueur.Dim.SURFACE, 5, 64, 5), 7));
+        // un seul mot pour le monde de départ : la Surface
+        assertEquals("à la Surface", Traqueur.Dim.SURFACE.dans());
+        assertEquals("La Surface", Traqueur.Dim.SURFACE.nomMaj());
+        assertEquals("L'End", Traqueur.Dim.END.nomMaj());
+        for (Traqueur.Dim d : Traqueur.Dim.values()) {
+            assertFalse(d.nom().contains("monde normal"));
+        }
+    }
+
+    @Test
+    void campLisible() {
+        Camp camp = new Camp(CarteManhunt.FORET.style());
+        // la rose des vents : le nord en rouge, les trois autres en blanc, la balise au milieu
+        assertEquals("minecraft:beacon", camp.bloc(0, 0, 0).donnees());
+        assertEquals("minecraft:red_concrete", camp.bloc(0, 0, -5).donnees());
+        assertEquals("minecraft:white_concrete", camp.bloc(0, 0, 5).donnees());
+        assertEquals("minecraft:white_concrete", camp.bloc(5, 0, 0).donnees());
+        assertEquals("minecraft:white_concrete", camp.bloc(-5, 0, 0).donnees());
+        // la balise et son fer, protégés
+        assertEquals(10, camp.proteges().size());
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                assertEquals("minecraft:iron_block", camp.bloc(dx, -1, dz).donnees());
+            }
+        }
+        // au-dessus de la balise, rien d'opaque : le faisceau monte (verre teinté, mât, lanterne)
+        for (int y = 1; y <= Camp.HAUT_DEGAGE; y++) {
+            Camp.Bloc b = camp.bloc(0, y, 0);
+            assertTrue(b == null || b.donnees().contains("glass") || b.donnees().contains("fence")
+                    || b.donnees().contains("lantern"), "faisceau bouché à " + y + " : " + b);
+        }
+        // les fanions et le drapeau du mât au-dessus des têtes : la vue de la cage vers les coureurs est dégagée
+        for (Camp.Bloc b : camp.blocs()) {
+            if ((b.donnees().contains("banner") || b.donnees().contains("wool")) && Math.abs(b.dx()) <= 5
+                    && Math.abs(b.dz()) <= 2) {
+                assertTrue(b.dy() >= 6, "fanion devant la cage : " + b);
+            }
+        }
+        // chaque coureur part tout droit vers le sud sans rien heurter jusqu'hors du camp (porte ouverte)
+        for (PlanArene.Point pt : Camp.placesCoureurs()) {
+            int x = (int) Math.floor(pt.x());
+            for (int z = (int) Math.floor(pt.z()); z <= 12; z++) {
+                for (int y = 1; y <= 2; y++) {
+                    Camp.Bloc b = camp.bloc(x, y, z);
+                    assertTrue(b == null || b.donnees().contains("wall_banner"), pt + " bloqué en z=" + z + " : " + b);
+                }
+            }
+        }
+        assertEquals(4, Camp.lettres().size());
+    }
+
+    @Test
+    void paysagesDeSecours() {
+        assertTrue(CarteManhunt.DESERT.accepte("minecraft:desert"));
+        assertTrue(CarteManhunt.DESERT.accepte("badlands"));
+        assertFalse(CarteManhunt.DESERT.accepte("savanna"), "la savane n'est pas le désert promis");
+        assertTrue(CarteManhunt.DESERT.secours("minecraft:savanna"));
+        assertFalse(CarteManhunt.PLAINES.secours("savanna"));
+        for (CarteManhunt c : CarteManhunt.values()) {
+            assertFalse(c.description().contains("villages"), "promesse de villages : " + c.id());
+        }
+    }
+
+    @Test
     void portailsRestentDansLeTrio() {
         assertEquals(MondesLies.Role.NETHER, MondesLies.destination(MondesLies.Role.SURFACE, MondesLies.Portail.NETHER));
         assertEquals(MondesLies.Role.SURFACE, MondesLies.destination(MondesLies.Role.NETHER, MondesLies.Portail.NETHER));

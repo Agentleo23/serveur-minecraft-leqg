@@ -858,6 +858,11 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         plugin.msg().send(p, "<green>Tu es dans la file " + deJeu(t.nom()) + ".</green> <gray>" + (missing > 0
                 ? "Il manque encore " + TextUtil.count(missing, "joueur", "joueurs") + "."
                 : "La partie va bientôt commencer.") + "</gray>");
+        if (t instanceof fr.leqg.minijeux.jeux.manhunt.Manhunt mh && mh.reglages().volontaires()) {
+            plugin.msg().send(p, "<gray>Tu veux être coureur ? Propose-toi dans <white>/minijeux</white> (les bottes"
+                    + " sous les jeux) ou <click:run_command:'/minijeux'><hover:show_text:'<gray>Ouvrir le menu des"
+                    + " jeux'><aqua>[clique ici]</aqua></hover></click>.</gray>");
+        }
     }
 
     @Override

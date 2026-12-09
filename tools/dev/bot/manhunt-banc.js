@@ -345,6 +345,20 @@ S.M1 = async () => {
     check(!aEffet(C, 'blindness'), 'M1 coureur pas aveuglé');
     check(dansCage(H, e.camp), 'M1 chasseur dans sa cage', `${JSON.stringify(pos(H))} camp=${e.camp}`);
     check(!hasItem(H, 'minecraft:compass'), 'M1 pas de boussole pendant l\'avance');
+    // retouches du directeur artistique : pseudos cachés pendant l'avance, couleurs des équipes (Tab), compte à rebours
+    const tm = () => BH.teamMap && BH.teamMap[C];
+    check(await waitFor(() => tm() && tm().team === 'mh_coureurs', 4000, 200), 'M1 le coureur est dans l\'équipe des coureurs (couleur dans Tab)', JSON.stringify(tm() && { t: tm().team, c: tm().color }));
+    check(tm() && tm().nameTagVisibility === 'never', 'M1 pendant l\'avance, pas de pseudo au-dessus des têtes', tm() && tm().nameTagVisibility);
+    check(BH.teamMap[H] && BH.teamMap[H].team === 'mh_chasseurs', 'M1 le chasseur dans l\'équipe des chasseurs');
+    // la balise du camp : on ne la casse pas
+    const balise = () => /Test passed/.test(rcon(`execute in ${w} if block ${e.camp[0]} ${e.camp[1]} ${e.camp[2]} minecraft:beacon`));
+    const fer = () => /Test passed/.test(rcon(`execute in ${w} if block ${e.camp[0]} ${e.camp[1] - 1} ${e.camp[2]} minecraft:iron_block`));
+    check(balise() && fer(), 'M1 la balise du camp et son fer sont là');
+    rcon(`execute in ${w} run tp ${C} ${e.camp[0] + 0.5} ${e.camp[1] + 1} ${e.camp[2] + 2.5} 180 60`);
+    await sleep(1200);
+    try { await Promise.race([BC.dig(BC.blockAt(new Vec3(e.camp[0], e.camp[1], e.camp[2]))), sleep(9000)]); } catch (err) { /* refusé */ }
+    await sleep(800);
+    check(balise() && fer(), 'M1 le coureur ne casse pas la balise du camp', `balise=${balise()} fer=${fer()}`);
     // il essaie de sortir : il reste dans la cage
     BH.setControlState('forward', true); BH.setControlState('sprint', true); BH.setControlState('jump', true);
     await sleep(2500);
@@ -356,6 +370,9 @@ S.M1 = async () => {
     const pc = pos(C);
     rcon(`execute in ${w} run spreadplayers ${Math.round(pc.x + 200)} ${Math.round(pc.z)} 0 5 false ${C}`);
     check(await cageOuverte(H, 40000), 'M1 la cage s\'ouvre à la fin de l\'avance');
+    check(titre(BH, /La cage s'ouvre/, 0) && titre(BH, /"text":"3"|\b3\b/, 0), 'M1 compte à rebours en grand pour les chasseurs', BH.titres.slice(-8).join(' | '));
+    check(titre(BC, /Fuis/, 0), 'M1 « Fuis ! N s d\'avance » pour le coureur', BC.titres.slice(-8).join(' | '));
+    check(await waitFor(() => tm() && tm().nameTagVisibility === 'always', 3000, 200), 'M1 cage ouverte : les pseudos reviennent', tm() && tm().nameTagVisibility);
     check(await saidSoon(BH, /Les chasseurs sont lâchés|À la chasse/, r0[H], 5000) || titre(BH, /chasse|lâchés/i, 0), 'M1 annonce de l\'ouverture');
     check(await waitFor(() => hasItem(H, 'minecraft:compass'), 5000, 200), 'M1 boussole du chasseur donnée');
     check(/compass\*1\[[^\]]*manhunt_boussole/.test(sac(H)), 'M1 c\'est la boussole du chasseur (marquée)', sac(H));
@@ -374,6 +391,10 @@ S.M1 = async () => {
     tuer(C, H);
     check(await waitFor(() => { const x = etatMh(H); return x && x.issue && x.issue !== '-'; }, 8000, 200) || dim(H) === 'leqg:minijeux', 'M1 coureur attrapé : la partie est jouée');
     check(await saidSoon(BH, /chasseurs gagnent|Le coureur est attrapé/i, t, 8000) || titre(BH, /chasseurs gagnent/i, 0), 'M1 « Les chasseurs gagnent »', BH.inbox.slice(t).join(' | ') + ' // ' + BH.titres.slice(-4).join(' | '));
+    check(said(BH, /Plus aucun coureur en course/, t) && !said(BH, /1 coureur en course/, t), 'M1 le compte des coureurs est juste après l\'élimination', BH.inbox.slice(t).join(' | '));
+    check(await saidSoon(BH, /Victoire !.*Ta partie \(chasseur\)/, t, 6000) && said(BC, /Défaite\..*Ta partie \(coureur\).*attrapé au bout de/, t - 50), 'M1 bilan : victoire ou défaite selon le rôle, temps du coureur', BH.inbox.slice(t).concat(BC.inbox.slice(-4)).join(' | '));
+    check(said(BH, new RegExp(`Meilleur chasseur : ${H}`), t), 'M1 bilan : le meilleur chasseur', BH.inbox.slice(t).join(' | '));
+    check(await waitFor(() => BH.barresVues.some((x) => /Victoire des chasseurs/.test(x)), 4000, 200), 'M1 pendant les résultats, la barre passe au message de fin', BH.barresVues.slice(-3).join(' | '));
     check(mode(C) === 3 || dim(C) === 'leqg:minijeux', 'M1 le coureur attrapé regarde la fin en spectateur', String(mode(C)));
     const uH = uuidOf(H); const uC = uuidOf(C);
     await finDePartie('M1', ['Ma1', 'Ma2'], bots, avant, l0, w, pros);
@@ -404,6 +425,8 @@ S.M2 = async () => {
     const e0 = etatMh(H1);
     tuer(H1, C);
     check(await waitFor(() => { const e = etatMh(H1); return e && e.morts === 1; }, 6000, 200), 'M2 mort du chasseur comptée', JSON.stringify(etatMh(H1)));
+    const bRea = etatMh(H1).boussole;
+    check(typeof bRea === 'string' && bRea !== 'rien' && bRea !== '-', 'M2 réapparu : la boussole est déjà pointée (aimantée)', bRea);
     await sleep(1500);
     check(mode(H1) === 0 && dim(H1) === w, 'M2 le chasseur réapparaît (survie, même monde)', `${mode(H1)} ${dim(H1)}`);
     const p1 = pos(H1);
@@ -418,6 +441,7 @@ S.M2 = async () => {
     const eC = etatMh(C);
     check(eC.portails >= 1, 'M2 portail du coureur noté', JSON.stringify(eC));
     check(await saidSoon(B[H2], new RegExp(`${C} entre dans le Nether`), 0, 4000), 'M2 alerte : « X entre dans le Nether »', B[H2].inbox.slice(-5).join(' | '));
+    check(titre(B[H2], /Nether !/, 0), 'M2 alerte en grand pour les chasseurs (titre « Nether ! »)', B[H2].titres.slice(-4).join(' | '));
     const ab = await boussole(B[H2]);
     check(/dans le Nether : la boussole montre son portail/.test(ab), 'M2 boussole : le coureur est dans le Nether, elle montre son portail', ab);
     // le chasseur le suit par le même chemin : un portail dans la surface de la partie
@@ -437,6 +461,8 @@ S.M2 = async () => {
     const pe = pos(C);
     check(/obsidian/.test(rcon(`execute in ${w}_end run data get block ${Math.floor(pe.x)} ${Math.floor(pe.y) - 1} ${Math.floor(pe.z)}`)) || /Test passed/.test(rcon(`execute in ${w}_end if block ${Math.floor(pe.x)} ${Math.floor(pe.y) - 1} ${Math.floor(pe.z)} minecraft:obsidian`)), 'M2 arrivée sur la plateforme d\'obsidienne', JSON.stringify(pe));
     check(etatMh(C).end === true, 'M2 « quelqu\'un dans l\'End » noté');
+    check(await titreSoon(B[H1], /L'End !/, 0, 3000), 'M2 alerte en grand : « L\'End ! » pour les chasseurs', B[H1].titres.slice(-4).join(' | '));
+    check(titre(B[C], /Le dragon t'attend/, 0), 'M2 le coureur : « L\'End / Le dragon t\'attend »');
     // le vrai dragon
     let dr = '';
     await waitFor(() => /dragon tue/.test(dr = rcon(`mjtest manhunt ${C} dragon`)) || /present=true/.test(dr), 30000, 2000);
@@ -445,6 +471,9 @@ S.M2 = async () => {
     check(await waitFor(() => { const e = etatMh(C); return (e && e.issue === 'COUREURS') || dim(C) === 'leqg:minijeux'; }, 15000, 300), 'M2 dragon mort : les coureurs gagnent', JSON.stringify(etatMh(C)));
     check(await saidSoon(B[H1], /dragon est mort|coureurs? gagnen?t?/i, t, 8000) || titre(B[H1], /Dragon|gagne/i, 0), 'M2 annonce de la victoire du coureur', B[H1].inbox.slice(t).join(' | '));
     const uC = uuidOf(C);
+    const tFin = Date.now();
+    check(await auSalon(names), 'M2 retour au salon');
+    check(Date.now() - tFin >= 12000, 'M2 les résultats durent assez pour voir mourir le dragon (15 s)', `${Date.now() - tFin} ms`);
     await finDePartie('M2', names, bots, avant, l0, w);
     // la barre « Ender Dragon » vue dans l'End ne suit pas le coureur au salon puis en survie
     check(B[C].barresVues.some((x) => /dragon/i.test(x)), 'M2 barre du dragon vue dans l\'End', B[C].barresVues.slice(-6).join(' | '));
@@ -699,6 +728,9 @@ S.M8 = async () => {
     const e = etatMh('Mh1');
     check(e.solo === true && e.role === 'coureur', 'M8 seul : coureur, entraînement', JSON.stringify(e));
     check(await saidSoon(A, /entraînement/, r0, 10000), 'M8 « Manhunt · entraînement »', A.inbox.slice(r0).join(' | '));
+    await sleep(1500);
+    const tab = rcon('mjtest tableau Mh1');
+    check(/Entraînement/.test(tab) && !/coureur en course|Tu es coureur/.test(tab), 'M8 le tableau dit « Entraînement » (pas « 1 coureur en course »)', tab);
     await portail('Mh1', 'end');
     check(await waitFor(() => dim('Mh1') === `${w}_end`, 20000, 300), 'M8 l\'End de la partie');
     let dr = '';

@@ -104,6 +104,11 @@ public final class Cycle {
         finMs = Math.max(0, Math.min(finMs, ms));
     }
 
+    /** La durée de l'écran de fin, plus courte ou plus longue (un jeu qui a une belle fin à montrer). */
+    public void changerFin(long ms) {
+        finMs = Math.max(0, ms);
+    }
+
     /** Fin immédiate (admin, arrêt du module, partie impossible). */
     public void arreter(long now, Issue why) {
         if (etat == Etat.FIN || etat == Etat.NETTOYAGE) {

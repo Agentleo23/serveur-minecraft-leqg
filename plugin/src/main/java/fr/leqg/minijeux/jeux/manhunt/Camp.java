@@ -11,10 +11,10 @@ import java.util.Map;
 
 /**
  * Le Camp du QG, construit par le code au départ de chaque partie (logique pure, testée) : un plancher rond au ras du
- * sol (posé sur des fondations jusqu'au terrain, dégagé au-dessus), huit poteaux à lanterne et fanions aux couleurs du
- * QG, un mât au milieu, des bancs, un établi et un peu de décor selon la carte ; au nord, la cage vitrée des
- * chasseurs, ouverte (retirée) à la fin de l'avance des coureurs ; au sud, les places de départ des coureurs, tournés
- * vers la sortie. Les positions sont relatives au centre du plancher (dy = 0 : le plancher ; on se tient à dy = 1).
+ * sol (posé sur des fondations jusqu'au terrain, dégagé au-dessus), une rose des vents au milieu, une balise dont le
+ * faisceau magenta se voit de loin, un grand mât à drapeau, des poteaux à lanterne et fanions aux couleurs du QG, des
+ * bancs, un établi et un peu de décor selon la carte ; au nord, la cage vitrée des chasseurs, ouverte (retirée) à la
+ * fin de l'avance des coureurs ; au sud, les places de départ des coureurs, tournés vers la porte du camp. Les positions sont relatives au centre du plancher (dy = 0 : le plancher ; on se tient à dy = 1).
  */
 public final class Camp {
 
@@ -32,6 +32,10 @@ public final class Camp {
     static final int CAGE_Z2 = -4;
     /** Le point des spectateurs, au-dessus du camp. */
     static final int HAUT_SPECTATEURS = 14;
+    /** Les poteaux de la porte du camp, au sud (x = -3 et 3) : les coureurs sortent entre eux, sans rien heurter. */
+    static final int PORTE = 3;
+    /** Le haut du grand mât (son drapeau en dessous, sa lanterne au-dessus). */
+    static final int MAT = 11;
 
     /** Un bloc du camp : position relative et données (« minecraft:oak_stairs[facing=east] »). */
     public record Bloc(int dx, int dy, int dz, String donnees) {
@@ -41,6 +45,7 @@ public final class Camp {
     private final Map<Long, Bloc> blocs = new LinkedHashMap<>();
     private final List<Bloc> cage = new ArrayList<>();
     private final List<int[]> colonnes = new ArrayList<>();
+    private final List<Bloc> proteges = new ArrayList<>();
 
     public Camp(CarteManhunt.Style style) {
         this.style = style;
@@ -68,6 +73,31 @@ public final class Camp {
         return Math.sqrt((double) dx * dx + (double) dz * dz);
     }
 
+    /** La couleur de la rose des vents à cette colonne du plancher, ou null (le plancher du paysage). */
+    static @org.jetbrains.annotations.Nullable String rose(int dx, int dz) {
+        int ax = Math.abs(dx);
+        int az = Math.abs(dz);
+        int d = Math.max(ax, az);
+        if (d == 0) {
+            return null; // la balise
+        }
+        if (d == 1) {
+            // un anneau aux couleurs du QG autour de la balise
+            return ax == 1 && az == 1 ? "minecraft:magenta_concrete" : "minecraft:light_blue_concrete";
+        }
+        boolean nord = dz < 0 && ax <= 1 && az >= ax;
+        // les quatre pointes : larges de trois près du centre, d'un seul bloc ensuite, jusqu'à 7
+        boolean branche = (ax == 0 || az == 0) && d <= 7 || (Math.min(ax, az) == 1 && d <= 3);
+        if (branche) {
+            return nord ? "minecraft:red_concrete" : "minecraft:white_concrete";
+        }
+        // les quatre pointes du milieu (nord-est…), plus courtes
+        if (ax == az && d <= 4) {
+            return "minecraft:light_gray_concrete";
+        }
+        return null;
+    }
+
     private void dessiner() {
         int r = (int) Math.ceil(RAYON_BORD);
         // le plancher, son bord en rondins, et les colonnes à fonder jusqu'au sol
@@ -75,10 +105,9 @@ public final class Camp {
             for (int dz = -r; dz <= r; dz++) {
                 double d = rayon(dx, dz);
                 if (d <= RAYON) {
-                    // un motif en étoile du QG : des planches, avec une croix de rondins écorcés
-                    boolean croix = (dx == 0 || dz == 0) && d >= 2 && d <= RAYON - 1;
-                    poser(dx, 0, dz, croix ? nom(style.bordure()) + "[axis=" + (dx == 0 ? "z" : "x") + "]"
-                            : nom(style.sol()));
+                    // une rose des vents au milieu (le nord en rouge : elle aide à lire la boussole)
+                    String rose = rose(dx, dz);
+                    poser(dx, 0, dz, rose != null ? rose : nom(style.sol()));
                     colonnes.add(new int[]{dx, dz});
                 } else if (d <= RAYON_BORD) {
                     poser(dx, 0, dz, nom(style.bordure()) + "[axis=y]");
@@ -86,8 +115,16 @@ public final class Camp {
                 }
             }
         }
-        // huit poteaux à lanterne sur le bord, avec un fanion vers l'extérieur
-        int[][] poteaux = {{0, -9}, {6, -6}, {9, 0}, {6, 6}, {0, 9}, {-6, 6}, {-9, 0}, {-6, -6}};
+        // au milieu, une balise (visible de très loin, de jour comme de nuit) sur sa pyramide de fer cachée sous le
+        // plancher ; personne ne peut la casser, ni la balise ni le fer (voir proteges())
+        proteger(0, 0, 0, "minecraft:beacon");
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                proteger(dx, -1, dz, "minecraft:iron_block");
+            }
+        }
+        // six poteaux à lanterne sur le bord, avec un fanion vers l'extérieur ; au sud, la porte du camp
+        int[][] poteaux = {{0, -9}, {6, -6}, {9, 0}, {6, 6}, {-6, 6}, {-9, 0}, {-6, -6}};
         String[] couleurs = {"light_blue", "magenta"};
         for (int i = 0; i < poteaux.length; i++) {
             int x = poteaux[i][0];
@@ -101,15 +138,35 @@ public final class Camp {
             int fz = z + (face.equals("south") ? 1 : face.equals("north") ? -1 : 0);
             poser(fx, 1, fz, "minecraft:" + couleurs[i % 2] + "_wall_banner[facing=" + face + "]");
         }
-        // le mât au milieu, avec les couleurs du QG et une lanterne
-        for (int y = 1; y <= 4; y++) {
+        // la porte du camp, au sud (là où partent les coureurs) : deux poteaux, un linteau, une lanterne au milieu
+        for (int x : new int[]{-PORTE, PORTE}) {
+            for (int y = 1; y <= 3; y++) {
+                poser(x, y, 9, nom(style.pilier()) + "[axis=y]");
+            }
+            poser(x, 1, 10, "minecraft:" + (x < 0 ? "light_blue" : "magenta") + "_wall_banner[facing=south]");
+        }
+        for (int x = -PORTE; x <= PORTE; x++) {
+            poser(x, 4, 9, nom(style.pilier()) + "[axis=x]");
+        }
+        poser(0, 3, 9, nom(style.lumiere()) + "[hanging=true]");
+        poser(-PORTE, 5, 9, nom(style.lumiere()) + "[hanging=false]");
+        poser(PORTE, 5, 9, nom(style.lumiere()) + "[hanging=false]");
+        // le grand mât au milieu, sur la balise : un verre magenta (le faisceau prend la couleur du QG), puis le mât,
+        // ses fanions bien au-dessus des têtes (ils ne cachent rien au départ) et un grand drapeau en laine
+        poser(0, 1, 0, "minecraft:magenta_stained_glass");
+        for (int y = 2; y <= MAT; y++) {
             poser(0, y, 0, nom(style.barriere()));
         }
-        poser(0, 5, 0, nom(style.lumiere()) + "[hanging=false]");
-        poser(0, 3, 1, "minecraft:light_blue_wall_banner[facing=south]");
-        poser(0, 3, -1, "minecraft:magenta_wall_banner[facing=north]");
-        poser(1, 3, 0, "minecraft:magenta_wall_banner[facing=east]");
-        poser(-1, 3, 0, "minecraft:light_blue_wall_banner[facing=west]");
+        poser(0, MAT + 1, 0, nom(style.lumiere()) + "[hanging=false]");
+        poser(0, 7, 1, "minecraft:light_blue_wall_banner[facing=south]");
+        poser(0, 7, -1, "minecraft:magenta_wall_banner[facing=north]");
+        poser(-1, 7, 0, "minecraft:light_blue_wall_banner[facing=west]");
+        String[] bandes = {"minecraft:light_blue_wool", nom(style.tissu()), "minecraft:magenta_wool"};
+        for (int i = 0; i < bandes.length; i++) {
+            for (int x = 1; x <= 5; x++) {
+                poser(x, MAT - i, 0, bandes[i]);
+            }
+        }
         // des bancs à l'est et à l'ouest, tournés vers le mât
         for (int z = -1; z <= 1; z++) {
             poser(6, 1, z, nom(style.marche()) + "[facing=east,half=bottom,shape=straight]");
@@ -141,6 +198,22 @@ public final class Camp {
         }
         // une lanterne sous le toit, au milieu de la cage
         cage(0, 3, (CAGE_Z1 + CAGE_Z2) / 2, nom(style.lumiere()) + "[hanging=true]");
+    }
+
+    private void proteger(int dx, int dy, int dz, String donnees) {
+        poser(dx, dy, dz, donnees);
+        proteges.add(new Bloc(dx, dy, dz, donnees));
+    }
+
+    /** Les blocs du camp que personne ne casse (la balise et son fer : sinon, 81 lingots offerts au départ). */
+    public List<Bloc> proteges() {
+        return List.copyOf(proteges);
+    }
+
+    /** Les lettres de la rose des vents (N, S, E, O), posées à plat sur le plancher : {lettre, dx, dz} (centre). */
+    public static List<Object[]> lettres() {
+        return List.of(new Object[]{"N", 0.5, -7.5}, new Object[]{"S", 0.5, 8.5}, new Object[]{"E", 8.5, 0.5},
+                new Object[]{"O", -7.5, 0.5});
     }
 
     private void cage(int dx, int dy, int dz, String donnees) {

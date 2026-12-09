@@ -15,7 +15,7 @@ public final class Traqueur {
 
     /** Les trois dimensions d'une partie. */
     public enum Dim {
-        SURFACE("le monde normal", "dans le monde normal"),
+        SURFACE("la Surface", "à la Surface"),
         NETHER("le Nether", "dans le Nether"),
         END("l'End", "dans l'End");
 
@@ -31,9 +31,14 @@ public final class Traqueur {
             return nom;
         }
 
-        /** « dans le Nether ». */
+        /** « dans le Nether », « à la Surface ». */
         public String dans() {
             return dans;
+        }
+
+        /** « La Surface », « Le Nether », « L'End » (en début de phrase). */
+        public String nomMaj() {
+            return nom.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + nom.substring(1);
         }
 
         /** « Nether », pour le tableau. */
@@ -143,6 +148,54 @@ public final class Traqueur {
     private static Cible cible(Coureur c, Pos vers, boolean portail, Pos chasseur) {
         int d = (int) Math.round(Math.sqrt(vers.distance2(chasseur)));
         return new Cible(c.id(), c.nom(), vers, portail, c.pos().dim(), c.absent(), d);
+    }
+
+    /**
+     * La direction de {@code vers} vue de {@code de}, en mots : « au nord-est » (huit directions ; le nord est vers les z
+     * négatifs, comme dans Minecraft), « juste ici » tout près ; et la hauteur si l'écart est net : « au-dessus »,
+     * « en dessous » (plus de 8 blocs), sinon rien.
+     */
+    public static String direction(Pos de, Pos vers) {
+        double dx = vers.x() - de.x();
+        double dz = vers.z() - de.z();
+        if (dx * dx + dz * dz < 4 * 4) {
+            return "juste ici";
+        }
+        // angle depuis le nord (z négatif), dans le sens des aiguilles d'une montre (vers l'est : x positif)
+        double a = Math.toDegrees(Math.atan2(dx, -dz));
+        int i = Math.floorMod((int) Math.round(a / 45.0), 8);
+        return switch (i) {
+            case 0 -> "au nord";
+            case 1 -> "au nord-est";
+            case 2 -> "à l'est";
+            case 3 -> "au sud-est";
+            case 4 -> "au sud";
+            case 5 -> "au sud-ouest";
+            case 6 -> "à l'ouest";
+            default -> "au nord-ouest";
+        };
+    }
+
+    /** « au-dessus », « en dessous » (écart de plus de 8 blocs), sinon null. */
+    public static @Nullable String hauteur(Pos de, Pos vers) {
+        double dy = vers.y() - de.y();
+        if (dy > 8) {
+            return "au-dessus";
+        }
+        if (dy < -8) {
+            return "en dessous";
+        }
+        return null;
+    }
+
+    /**
+     * Ce que dit la boussole d'une cible dans la même dimension : « au nord-est, à environ 150 blocs, en dessous » ;
+     * « tout près » (et la hauteur) sous 15 blocs.
+     */
+    public static String ou(Pos de, Pos vers, int blocs) {
+        String h = hauteur(de, vers);
+        String d = blocs < 15 ? distance(blocs) : direction(de, vers) + ", " + distance(blocs);
+        return h == null ? d : d + ", " + h;
     }
 
     /** « environ 350 blocs » (arrondi à 50 au-delà de 100, à 10 en dessous ; « tout près » sous 15). */

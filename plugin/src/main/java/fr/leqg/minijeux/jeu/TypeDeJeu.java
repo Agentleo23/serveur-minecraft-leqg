@@ -63,6 +63,14 @@ public interface TypeDeJeu {
     Jeu nouveau(Partie partie);
 
     /** Proposé aux joueurs dans le menu (un jeu d'essai peut être réservé aux admins). */
+    /**
+     * Quelques lignes de plus dans l'infobulle du menu des jeux, sous le nombre de joueurs (durée, conseils…), en
+     * MiniMessage sans couleur (écrites en gris). Par défaut : aucune.
+     */
+    default java.util.List<String> infos() {
+        return java.util.List.of();
+    }
+
     default boolean visible() {
         return true;
     }

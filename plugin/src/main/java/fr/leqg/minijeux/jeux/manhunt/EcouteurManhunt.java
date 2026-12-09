@@ -86,6 +86,40 @@ public final class EcouteurManhunt implements Listener {
         }
     }
 
+    /** La balise du camp et son fer ne sautent jamais (TNT, creepers, boules de feu…). */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onExplosion(org.bukkit.event.entity.EntityExplodeEvent event) {
+        PartieManhunt j = jeu(event.getEntity().getWorld());
+        if (j != null) {
+            event.blockList().removeIf(j::protege);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onExplosionBloc(org.bukkit.event.block.BlockExplodeEvent event) {
+        PartieManhunt j = jeu(event.getBlock().getWorld());
+        if (j != null) {
+            event.blockList().removeIf(j::protege);
+        }
+    }
+
+    /** … et aucun piston ne pousse ni ne tire son fer. */
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPiston(org.bukkit.event.block.BlockPistonExtendEvent event) {
+        PartieManhunt j = jeu(event.getBlock().getWorld());
+        if (j != null && event.getBlocks().stream().anyMatch(j::protege)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPistonRetour(org.bukkit.event.block.BlockPistonRetractEvent event) {
+        PartieManhunt j = jeu(event.getBlock().getWorld());
+        if (j != null && event.getBlocks().stream().anyMatch(j::protege)) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onBouge(PlayerMoveEvent event) {
         Player p = event.getPlayer();

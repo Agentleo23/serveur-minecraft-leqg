@@ -4209,3 +4209,61 @@ Pas vérifiable sur le banc : une vraie chasse entre amis (vitesse, ruses, ponts
 dragon au clavier (le banc le tue d'un coup) ; les sons ; la durée réelle d'une partie (le temps limite est vérifié en
 avançant l'horloge). Pas de radio d'équipe pour les coureurs (le talkie-walkie de la survie n'est pas dans le jeu) :
 ils se parlent au vocal de proximité.
+
+### Retouches du directeur artistique du Manhunt (2.18.0)
+
+Toutes les retouches demandées (A1-A4, B5-B10, C11-C16, D17-D23 ; E : rien, c'est du vanilla), sauf deux choix
+assumés : l'attente de 3 à 5 s avant de réapparaître (C14, « en option ») n'est pas ajoutée (la boussole est déjà
+aimantée à la réapparition, le rythme reste celui du Manhunt classique) ; aux Plaines, on ne cherche pas de village
+(`locate` fige le serveur) : la description ne promet plus de villages. A2 (l'horloge du trio ne bouge jamais celle de
+la survie) est laissé au sceptique, comme demandé : le jeu ne règle aucune heure (`setTime` jamais appelé par le Manhunt).
+
+- **Jeu** : bon nombre de coureurs après une mort (« Plus aucun coureur en course », A1) ; plus de poteau sur la place
+  du coureur n° 1 (portail au sud, A3) ; **pseudos cachés** dès l'arrivée au camp jusqu'à l'ouverture de la cage (A4,
+  équipes `mh_coureurs` bleu clair / `mh_chasseurs` rouge sur le tableau de chaque joueur, aussi dans Tab : D23) ;
+  compte à rebours des chasseurs (titres à 20, 15, 10 puis 5…1, tic-tac, battement de cœur) et « Fuis ! N s d'avance »
+  pour les coureurs (C11) ; titre et son pour les chasseurs quand un coureur entre dans le Nether ou l'End, « Le
+  dragon t'attend » pour le coureur (C12) ; résultats 15 s (12 s seul), feux d'artifice pendant les résultats (ils
+  partaient au nettoyage, donc jamais vus : `Cycle.changerFin`, `Jeu.dureeFinMs`), « Victoire ! / Défaite. », temps
+  de course du coureur, meilleur chasseur (C13) ; boussole réaimantée à la réapparition (et +2 / +10 ticks, C14) ;
+  direction en mots (« au nord-est, à environ 150 blocs, en dessous », `Traqueur.ou`, C15) ; barre de boss figée sur
+  le verdict pendant les résultats (C16).
+- **Camp** : bannières du mât au-dessus de la cage (B5) ; étiquettes « Camp du QG » (en haut du mât) et « Cage des
+  chasseurs » séparées (B6) ; **balise** au centre (pyramide de fer, rayon teinté par le verre magenta, protégée :
+  casse, explosions, pistons, clic droit) et mât de 11 blocs avec drapeau de laine (B7) ; **rose des vents** (bras
+  rouge au nord, lettres N, S, E, O à plat, blanches) (B8) ; talus en pente douce taillé dans le terrain et revêtu de
+  ses propres blocs (herbe, sable, neige…), fondations habillées (B9, `PartieManhunt.terrasser`) ; descriptions des
+  cartes qui disent vrai, Terres brûlées sans savane (sauf en secours) (B10, `CarteManhunt.secours`).
+- **Textes et menus** : « Entraînement · seul » au tableau (D17) ; « la Surface » partout (D18) ; menu des cibles :
+  le pseudo seul, la dimension, la direction et la distance (D19) ; infobulle du jeu : « Un monde tout neuf à chaque
+  partie », « Durée : environ 1 h (90 min au plus) », « Mieux à 3 à 8 joueurs » (`TypeDeJeu.infos`, D20) ; rappel
+  dans le chat en entrant dans la file (« Tu veux être coureur ? … [clique ici] »), bottes en diamant « ✔ Tu te proposes
+  comme coureur » une fois choisies (D21) ; icône : tête de dragon (D22).
+
+Trouvé et réparé au vrai client pendant la vérification : la lettre N (rouge) se perdait sur le plancher → blanche ;
+les couleurs des équipes n'arrivaient qu'au départ (pseudos blancs pendant le compte à rebours) → dès l'arrivée au
+camp, et pseudos cachés dès ce moment (le banc avait vu un pseudo visible 250 ms au tout début de l'avance).
+
+**Résultats** (jar final SHA-256 `5aa9c984…`) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1242 tests, 0 échec (nouveaux : `directionEnMots`, `campLisible`, `paysagesDeSecours`) |
+| `manhunt-banc.js tout` (serveur neuf) | jar intermédiaire : 485/486 (pseudo encore visible au tout début de l'avance, avant le premier tour du jeu) ; jar final : **486/486** : M1 60, M2 60, M3 26, M4 50, M5 26, M6 16, M7 20, M8 20, M9 76, M10 132 |
+
+Nouveaux contrôles du banc : équipes et couleurs, pseudos cachés puis visibles, balise incassable, titres du compte à
+rebours, « Fuis ! », « Plus aucun coureur en course » au bon moment, bilan Victoire/Défaite et meilleur chasseur, barre
+de fin, boussole aimantée juste après la réapparition, titres « Nether ! » et « L'End ! », résultats d'au moins 12 s,
+« Entraînement » au tableau en solo (`mjtest tableau <joueur>`).
+
+**Au vrai client** (avant : captures du directeur artistique ; après : `scratchpad/manhunt/r/cap/`) : menu (tête de
+dragon, infobulle, bottes en diamant), chat de la file ; départ en coureur au Grand Nord (portail, lettre S,
+« Fuis ! 15 s d'avance », cage vue de dehors : aucun pseudo pendant l'avance, puis pseudos rouges « Les chasseurs sont
+lâchés ! ») ; départ en chasseur aux Terres brûlées (désert, pas de savane ; aveuglé, « Attends… / La cage s'ouvre dans
+25 s ») ; boussole « ➜ Ami1 tout près » ; rose des vents vue d'en haut (O et E lisibles depuis le centre), rayon de la
+balise et drapeau vus de 45 blocs au-dessus de la forêt ; talus : Grand Nord (terrasses enneigées), Terres brûlées
+(sable), Plaines (herbe) ; fin en chasseur (« Les chasseurs gagnent ! », feux d'artifice, barre « Victoire des
+chasseurs · bravo ! », « Victoire ! ») et en coureur (« perdu, cette fois », « Défaite. … attrapé au bout de 0:59 ») ;
+« Entraînement · seul ». Pas vu au vrai client : les titres Nether/End des chasseurs (vus au banc), le menu des cibles
+(il faut deux coureurs vivants, donc six joueurs : ni au vrai client ni au banc), la balise de nuit, le meilleur
+chasseur (aucun coureur tué par un chasseur pendant la vérification ; vu au banc).

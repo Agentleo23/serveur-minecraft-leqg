@@ -91,6 +91,8 @@ final class PartieManhunt extends Jeu {
     private static final long REVANCHE_TICKS = 60L;
     /** Un dernier coup plus vieux que ça ne dit plus rien de la mort. */
     private static final long COUP_MS = 8_000;
+    /** Jusqu'où le terrain est retouché autour du camp (talus en pente douce). */
+    static final int TALUS = 34;
 
     /** Ce qu'il faut pour remettre un joueur déconnecté à sa place. */
     private record Absence(long jusqua, Location ou, ItemStack[] contenu, int niveau, float xp, double vie, int faim,
@@ -128,6 +130,17 @@ final class PartieManhunt extends Jeu {
     private final Map<UUID, Integer> morts = new HashMap<>();
     private final Map<UUID, Integer> tues = new HashMap<>();
     private final Set<Long> blocsCage = new HashSet<>();
+    /** La balise du camp et son fer : jamais cassés (sinon, 81 lingots offerts au départ). */
+    private final Set<Long> blocsProteges = new HashSet<>();
+    /** Les joueurs qui ont les équipes du jeu (couleurs dans Tab, pseudos cachés pendant l'avance) sur leur tableau. */
+    private final Set<UUID> equipeVue = new HashSet<>();
+    /** Quand chaque coureur a été éliminé (ms depuis le début), pour le bilan. */
+    private final Map<UUID, Long> finCoureur = new HashMap<>();
+    /** Le dernier chiffre du compte à rebours de l'avance déjà annoncé. */
+    private long avanceDite = -1;
+    /** Les résultats commencés : barre de fin posée, feux d'artifice lancés (ms), -1 avant. */
+    private long feteDepuis = -1;
+    private int salves;
     private final List<Entity> etiquettes = new ArrayList<>();
     private @Nullable TextDisplay etiquetteCage;
 
@@ -139,6 +152,8 @@ final class PartieManhunt extends Jeu {
     private boolean quelquUnDansLEnd;
     private @Nullable Issue issue;
     private long dernierePasse;
+    private static final String EQUIPE_COUREURS = "mh_coureurs";
+    private static final String EQUIPE_CHASSEURS = "mh_chasseurs";
 
     PartieManhunt(Partie partie, ReglagesManhunt reglages, CarteManhunt carte) {
         super(partie);
@@ -250,6 +265,9 @@ final class PartieManhunt extends Jeu {
                 if (partie.etat() != Cycle.Etat.EN_COURS) {
                     barresHorsDuTrio();
                 }
+                if (partie.etat() == Cycle.Etat.FIN) {
+                    resultats();
+                }
             }, 5L, 5L);
         }
         World w = partie.world();
@@ -272,6 +290,7 @@ final class PartieManhunt extends Jeu {
     }
 
     private void construireCamp(World w) {
+        long t0 = System.nanoTime();
         int r = Camp.RAYON_DEGAGE;
         // dégager au-dessus (arbres, herbes, neige…) dans un rond un peu plus grand que le camp
         for (int dx = -r; dx <= r; dx++) {
@@ -287,6 +306,8 @@ final class PartieManhunt extends Jeu {
                 }
             }
         }
+        // le camp posé dans le paysage : un talus en pente douce autour (jamais de mur de terre ni de socle à nu)
+        terrasser(w);
         // les fondations du plancher, jusqu'au terrain (24 blocs au plus)
         for (int[] c : camp.colonnes()) {
             for (int dy = -1; dy >= -24; dy--) {
@@ -310,12 +331,142 @@ final class PartieManhunt extends Jeu {
         for (Camp.Bloc b : camp.cage()) {
             blocsCage.add(cle(cx + b.dx(), cy + b.dy(), cz + b.dz()));
         }
-        etiquettes.add(etiquette(w, cx + 0.5, cy + 6.6, cz + 0.5, "<gold><b>Camp du QG</b>\n<gray>"
+        for (Camp.Bloc b : camp.proteges()) {
+            blocsProteges.add(cle(cx + b.dx(), cy + b.dy(), cz + b.dz()));
+        }
+        // le nom du camp tout en haut du mât (il ne gêne plus rien), celui de la cage derrière elle
+        etiquettes.add(etiquette(w, cx + 0.5, cy + Camp.MAT + 2.7, cz + 0.5, "<gold><b>Camp du QG</b>\n<gray>"
                 + Msg.mini().escapeTags(carte.nom())));
         if (!solo) {
-            etiquetteCage = etiquette(w, cx + 0.5, cy + 5.4, cz - 4.5, "<red><b>Cage des chasseurs</b>\n<gray>Elle s'ouvre"
-                    + " après l'avance des coureurs");
+            etiquetteCage = etiquette(w, cx + 0.5, cy + 5.5, cz + Camp.CAGE_Z1 - 0.5, "<red><b>Cage des chasseurs</b>"
+                    + "\n<gray>Elle s'ouvre après l'avance des coureurs");
             etiquettes.add(etiquetteCage);
+        }
+        // les lettres de la rose des vents, à plat sur le plancher
+        for (Object[] l : Camp.lettres()) {
+            String lettre = (String) l[0];
+            etiquettes.add(lettre(w, cx + (double) l[1], cy + 1.02, cz + (double) l[2], lettre));
+        }
+        partie.cadre().plugin().getLogger().info("[minijeux] Manhunt " + partie.id() + " : camp construit en "
+                + (System.nanoTime() - t0) / 1_000_000 + " ms.");
+    }
+
+    /** Une lettre posée à plat sur le sol (le haut de la lettre vers le nord). */
+    private TextDisplay lettre(World w, double x, double y, double z, String lettre) {
+        return w.spawn(new Location(w, x, y, z, 0f, 0f), TextDisplay.class, td -> {
+            td.text(Msg.mm("<white><b>" + lettre)); // blanc : le rouge du nord se perdait sur le plancher
+            td.setBillboard(Display.Billboard.FIXED);
+            td.setPersistent(false);
+            td.setShadowed(false);
+            td.setDefaultBackground(false);
+            td.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            td.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(0f, 0f, 0f),
+                    new org.joml.Quaternionf().rotateX((float) (-Math.PI / 2)), new org.joml.Vector3f(3f, 3f, 3f),
+                    new org.joml.Quaternionf()));
+        });
+    }
+
+    /** Les blocs naturels du dessus du terrain, recopiés sur les pentes du talus. */
+    private static boolean naturel(Material m) {
+        return switch (m) {
+            case GRASS_BLOCK, PODZOL, MYCELIUM, COARSE_DIRT, DIRT, ROOTED_DIRT, MOSS_BLOCK, SAND, RED_SAND, SNOW_BLOCK,
+                 GRAVEL, STONE, ANDESITE, DIORITE, GRANITE, TUFF, CALCITE, DEEPSLATE, TERRACOTTA, WHITE_TERRACOTTA,
+                 ORANGE_TERRACOTTA, YELLOW_TERRACOTTA, BROWN_TERRACOTTA, RED_TERRACOTTA, LIGHT_GRAY_TERRACOTTA,
+                 SANDSTONE, RED_SANDSTONE, PACKED_ICE, MUD, CLAY -> true;
+            default -> false;
+        };
+    }
+
+    /** Ce qu'on met sous le dessus du talus (la terre sous l'herbe, le grès sous le sable…). */
+    private static Material dessous(Material dessus) {
+        return switch (dessus) {
+            case GRASS_BLOCK, PODZOL, MYCELIUM, COARSE_DIRT, ROOTED_DIRT, MOSS_BLOCK -> Material.DIRT;
+            case SAND -> Material.SANDSTONE;
+            case RED_SAND -> Material.RED_SANDSTONE;
+            case GRAVEL -> Material.STONE;
+            default -> dessus;
+        };
+    }
+
+    /**
+     * Pose le camp dans le paysage, autour du plancher : là où le terrain est plus haut, il est taillé en pente
+     * (à niveau jusqu'à deux blocs du bord, puis un bloc de plus par bloc d'éloignement), et le dessus refait comme
+     * avant (herbe, sable, neige…) ; là où il est plus bas, un talus de la même pente cache les fondations. Les arbres
+     * dont le pied est taillé partent avec (leurs feuilles tombent toutes seules).
+     */
+    private void terrasser(World w) {
+        RechercheDepart rd = new RechercheDepart(partie.cadre().plugin(), w, carte);
+        BlockData surface = null;
+        boolean neige = false;
+        Map<Material, Integer> vus = new HashMap<>();
+        Map<Material, BlockData> exemples = new HashMap<>();
+        for (int i = 0; i < 24; i++) {
+            double a = i * Math.PI / 12;
+            int x = cx + (int) Math.round(Math.cos(a) * 15);
+            int z = cz + (int) Math.round(Math.sin(a) * 15);
+            Block b = w.getBlockAt(x, rd.sol(x, z), z);
+            if (naturel(b.getType())) {
+                vus.merge(b.getType(), 1, Integer::sum);
+                exemples.putIfAbsent(b.getType(), b.getBlockData());
+                if (b.getRelative(0, 1, 0).getType() == Material.SNOW) {
+                    neige = true;
+                }
+            }
+        }
+        Material plusVu = null;
+        for (Map.Entry<Material, Integer> e : vus.entrySet()) {
+            if (plusVu == null || e.getValue() > vus.get(plusVu)) {
+                plusVu = e.getKey();
+            }
+        }
+        surface = plusVu == null ? Material.GRASS_BLOCK.createBlockData() : exemples.get(plusVu);
+        BlockData sous = dessous(surface.getMaterial()).createBlockData();
+        int rr = TALUS;
+        for (int dx = -rr; dx <= rr; dx++) {
+            for (int dz = -rr; dz <= rr; dz++) {
+                double d = Camp.rayon(dx, dz);
+                if (d > rr || d <= Camp.RAYON_BORD + 0.01) {
+                    continue;
+                }
+                int x = cx + dx;
+                int z = cz + dz;
+                int haut = d <= Camp.RAYON_BORD + 2 ? 0 : (int) Math.ceil(d - Camp.RAYON_BORD - 2);
+                int bas = -(int) Math.ceil(d - Camp.RAYON_BORD);
+                int g = rd.sol(x, z) - cy;
+                if (g > haut) {
+                    Block avant = w.getBlockAt(x, cy + g, z);
+                    BlockData dessus = naturel(avant.getType()) ? avant.getBlockData() : null;
+                    boolean neigeIci = avant.getRelative(0, 1, 0).getType() == Material.SNOW;
+                    int top = Math.min(cy + 48, w.getHighestBlockYAt(x, z, org.bukkit.HeightMap.WORLD_SURFACE));
+                    for (int y = top; y > cy + haut; y--) {
+                        Block bl = w.getBlockAt(x, y, z);
+                        if (!bl.getType().isAir()) {
+                            bl.setType(Material.AIR, false);
+                        }
+                    }
+                    Block nouveau = w.getBlockAt(x, cy + haut, z);
+                    if (dessus != null && nouveau.getType().isSolid() && !Tag.LOGS.isTagged(nouveau.getType())) {
+                        nouveau.setBlockData(dessus, false);
+                        if (neigeIci) {
+                            nouveau.getRelative(0, 1, 0).setType(Material.SNOW, false);
+                        }
+                    }
+                } else if (g < bas && bas - g <= 24) {
+                    for (int y = cy + g + 1; y <= cy + bas; y++) {
+                        Block bl = w.getBlockAt(x, y, z);
+                        Material m = bl.getType();
+                        if (m.isAir() || bl.isLiquid() || !m.isSolid() && !Tag.LOGS.isTagged(m)) {
+                            bl.setBlockData(y == cy + bas ? surface : sous, false);
+                        }
+                    }
+                    Block dessus = w.getBlockAt(x, cy + bas + 1, z);
+                    if (neige && dessus.getType().isAir()) {
+                        dessus.setType(Material.SNOW, false);
+                    } else if (!neige && dessus.getType() == Material.SNOW) {
+                        dessus.setType(Material.AIR, false);
+                    }
+                }
+            }
         }
     }
 
@@ -364,7 +515,7 @@ final class PartieManhunt extends Jeu {
                 envoyer(p, "<red><b>Tu es chasseur.</b></red> <gray>Attrape " + (coureurs.size() > 1
                         ? "les coureurs (<white>" + liste + "</white>)" : "<white>" + liste + "</white>")
                         + " avant qu'" + (coureurs.size() > 1 ? "ils tuent" : "il tue") + " le dragon. Ta boussole"
-                        + " les montre ; tu réapparais à ton lit ou au camp.");
+                        + (coureurs.size() > 1 ? " les montre" : " le montre") + " ; tu réapparais à ton lit ou au camp.");
                 partie.cadre().msg().title(p, "<red>Tu es chasseur", "<gray>Attrape " + liste, 5, 50, 10);
             }
         }
@@ -596,9 +747,9 @@ final class PartieManhunt extends Jeu {
             String nom = "<white>" + Msg.mini().escapeTags(c.nom()) + "</white>";
             if (c.portail()) {
                 texte = "<gold>➜ " + nom + " <gray>est " + c.ou().dans() + " : la boussole montre son portail, "
-                        + Traqueur.distance(c.distance());
+                        + Traqueur.ou(ici, c.vers(), c.distance());
             } else {
-                texte = "<gold>➜ " + nom + " <gray>" + Traqueur.distance(c.distance())
+                texte = "<gold>➜ " + nom + " <gray>" + Traqueur.ou(ici, c.vers(), c.distance())
                         + (c.absent() ? " <yellow>(déconnecté)" : "");
             }
         } else {
@@ -641,11 +792,20 @@ final class PartieManhunt extends Jeu {
                 }
                 ItemStack tete = new ItemStack(Material.PLAYER_HEAD);
                 boolean moi = c.id().equals(choix.get(p.getUniqueId()));
+                Traqueur.Pos ici = pos(p.getLocation());
+                String ou;
+                if (ici != null && ici.dim() == c.pos().dim()) {
+                    int dist = (int) Math.round(Math.sqrt(Math.pow(c.pos().x() - ici.x(), 2)
+                            + Math.pow(c.pos().y() - ici.y(), 2) + Math.pow(c.pos().z() - ici.z(), 2)));
+                    ou = c.pos().dim().nomMaj() + " · " + Traqueur.ou(ici, c.pos(), dist);
+                } else {
+                    ou = c.pos().dim().nomMaj() + " · pas dans ton monde";
+                }
                 tete.editMeta(SkullMeta.class, m -> {
                     m.setOwningPlayer(Bukkit.getOfflinePlayer(c.id()));
-                    m.itemName(Msg.mm("<aqua>" + Msg.mini().escapeTags(c.nom())));
-                    m.lore(List.of(Msg.mm("<!i><gray>" + c.pos().dim().nom().substring(0, 1).toUpperCase(Locale.ROOT)
-                                    + c.pos().dim().nom().substring(1) + (c.absent() ? " · déconnecté" : "")),
+                    // le nom en propre (sinon Minecraft écrit « Tête de … »)
+                    m.customName(Msg.mm("<!i><aqua>" + Msg.mini().escapeTags(c.nom())));
+                    m.lore(List.of(Msg.mm("<!i><gray>" + ou + (c.absent() ? " · déconnecté" : "")),
                             Msg.mm(moi ? "<!i><yellow>Tu le suis" : "<!i><green>Clic : le suivre")));
                 });
                 inv.setItem(slot++, tete);
@@ -703,6 +863,11 @@ final class PartieManhunt extends Jeu {
                     return;
                 }
                 Block b = ie.getClickedBlock();
+                if (ie.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && b.getType() == Material.BEACON
+                        && protege(b)) {
+                    ie.setCancelled(true); // la balise est un repère, pas un bonus
+                    return;
+                }
                 if (ie.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && Tag.BEDS.isTagged(b.getType())
                         && dim(b.getWorld()) == Traqueur.Dim.SURFACE && (chasseur || vies(id) > 1)) {
                     Location l = b.getLocation();
@@ -714,9 +879,12 @@ final class PartieManhunt extends Jeu {
             }
             case BlockBreakEvent be -> {
                 Block b = be.getBlock();
-                if ((!cageOuverte && chasseur) || blocsCage.contains(cle(b.getX(), b.getY(), b.getZ()))
-                        && b.getWorld().getUID().equals(partie.world().getUID())) {
+                if ((!cageOuverte && chasseur) || (blocsCage.contains(cle(b.getX(), b.getY(), b.getZ()))
+                        && b.getWorld().getUID().equals(partie.world().getUID()))) {
                     be.setCancelled(true);
+                } else if (protege(b)) {
+                    be.setCancelled(true);
+                    partie.cadre().msg().actionBar(p, 2_000, "<gray>La balise du camp reste là où elle est.");
                 }
             }
             case BlockPlaceEvent pe -> {
@@ -849,8 +1017,10 @@ final class PartieManhunt extends Jeu {
                     ? "<gray>Retour à ton lit" : "<gray>Retour au camp", 0, 40, 10);
             return true;
         }
-        // un coureur sans vie : il regarde la fin, là où il est tombé
-        annoncer("<gray>" + nom + " " + phrase + ". <red>" + compteCoureurs() + ".");
+        // un coureur sans vie : il regarde la fin, là où il est tombé (le compte se fait sans lui : il n'est plus en
+        // course, même si la partie ne l'a pas encore éliminé)
+        finCoureur.put(id, debutMs < 0 ? 0 : System.currentTimeMillis() - debutMs);
+        annoncer("<gray>" + nom + " " + phrase + ". <red>" + compteCoureurs(1) + ".");
         Player k = idTueur == null ? null : Bukkit.getPlayer(idTueur);
         partie.eliminer(p, null, k != null && partie.dansLArene(k) ? k : null);
         if (partie.dansLArene(p) && ici.getWorld() != null && ici.getY() > ici.getWorld().getMinHeight()) {
@@ -927,6 +1097,19 @@ final class PartieManhunt extends Jeu {
         if (!coureur(p.getUniqueId()) && cageOuverte) {
             donnerBoussole(p);
             viser(p, false);
+            // et encore juste après (le client peut ne pas avoir fini d'arriver) : la boussole revient déjà pointée
+            if (partie.cadre().plugin().isEnabled()) {
+                UUID id = p.getUniqueId();
+                for (long t : new long[]{2L, 10L}) {
+                    Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> {
+                        Player x = Bukkit.getPlayer(id);
+                        if (x != null && actif(x) && !partie.nettoyee() && partie.etat() == Cycle.Etat.EN_COURS) {
+                            donnerBoussole(x);
+                            viser(x, false);
+                        }
+                    }, t);
+                }
+            }
         }
         if (reglages.kitRapide()) {
             kit(p);
@@ -982,16 +1165,34 @@ final class PartieManhunt extends Jeu {
         if (d == Traqueur.Dim.END && !quelquUnDansLEnd) {
             quelquUnDansLEnd = true;
         }
-        if (coureur(p.getUniqueId()) && !solo) {
-            annoncer("<light_purple>⚠ <white>" + Msg.mini().escapeTags(p.getName()) + "</white> entre "
-                    + d.dans() + " !");
-            for (Player x : partie.joueursDansLArene()) {
-                if (!coureur(x.getUniqueId())) {
-                    x.playSound(x.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.25f, 1.6f);
-                }
-            }
-        } else if (solo && d == Traqueur.Dim.END) {
+        boolean c = coureur(p.getUniqueId());
+        if (c && d == Traqueur.Dim.END) {
             partie.cadre().msg().title(p, "<light_purple>L'End", "<gray>Le dragon t'attend", 5, 40, 10);
+        }
+        if (!c || solo) {
+            return;
+        }
+        String nom = "<white>" + Msg.mini().escapeTags(p.getName()) + "</white>";
+        annoncer("<light_purple>⚠ " + nom + (d == Traqueur.Dim.SURFACE ? " revient à la Surface !"
+                : " entre " + d.dans() + " !"));
+        for (Player x : partie.joueursDansLArene()) {
+            if (coureur(x.getUniqueId()) || !actif(x)) {
+                continue;
+            }
+            // les chasseurs l'apprennent en grand : le Nether, et surtout l'End (le moment fort de la partie)
+            switch (d) {
+                case NETHER -> {
+                    partie.cadre().msg().title(x, "<red>Nether !", nom + " <gray>y est entré", 0, 40, 10);
+                    x.playSound(x.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.6f, 1.3f);
+                }
+                case END -> {
+                    partie.cadre().msg().title(x, "<light_purple>L'End !", nom + " <gray>va affronter le dragon", 0,
+                            50, 10);
+                    x.playSound(x.getLocation(), Sound.BLOCK_END_PORTAL_SPAWN, 0.5f, 0.7f);
+                    x.playSound(x.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 0.6f);
+                }
+                case SURFACE -> x.playSound(x.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.25f, 1.6f);
+            }
         }
     }
 
@@ -1087,6 +1288,12 @@ final class PartieManhunt extends Jeu {
         if (!cageOuverte && debutMs >= 0 && avanceRestanteMs(now) <= 0) {
             ouvrirCage();
         }
+        if (!cageOuverte && !solo && debutMs >= 0) {
+            compteARebours(now);
+        }
+        for (Player p : partie.joueursDansLArene()) {
+            equipes(p);
+        }
         // les absents partis trop longtemps abandonnent
         for (Map.Entry<UUID, Absence> e : new ArrayList<>(absences.entrySet())) {
             if (!partie.absent(e.getKey())) {
@@ -1112,8 +1319,125 @@ final class PartieManhunt extends Jeu {
         }
     }
 
+    /**
+     * Pendant l'avance : un tic-tac chaque seconde pour les chasseurs dans le noir, le chiffre en grand à 20, 15, 10,
+     * puis de 5 à 1 (avec un battement de cœur à la fin) ; pour les coureurs, « Fuis ! N s d'avance ».
+     */
+    private void compteARebours(long now) {
+        long s = (avanceRestanteMs(now) + 999) / 1000;
+        if (s <= 0 || s == avanceDite) {
+            return;
+        }
+        avanceDite = s;
+        boolean grand = s <= 5 || s == 10 || s == 15 || s == 20;
+        for (Player p : partie.joueursDansLArene()) {
+            if (!actif(p)) {
+                continue;
+            }
+            if (coureur(p.getUniqueId())) {
+                if (grand) {
+                    partie.cadre().msg().title(p, "", "<aqua>Fuis ! <white>" + s + " s</white> d'avance", 0, 25, 5);
+                }
+                continue;
+            }
+            p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.5f, s % 2 == 0 ? 1.0f : 0.8f);
+            if (s <= 3) {
+                p.playSound(p.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 1f, 1f);
+            }
+            if (grand) {
+                partie.cadre().msg().title(p, (s <= 3 ? "<red>" : "<gold>") + s, "<gray>La cage s'ouvre…", 0, 25, 5);
+            }
+        }
+    }
+
+    /**
+     * Les résultats (pas de tick du jeu) : la barre passe au message de fin, des feux d'artifice partent sur les
+     * gagnants plusieurs fois (la fin dure assez pour voir mourir le dragon).
+     */
+    private void resultats() {
+        long now = System.currentTimeMillis();
+        if (feteDepuis < 0) {
+            feteDepuis = now;
+            Issue i = issue;
+            for (Map.Entry<UUID, BossBar> e : barres.entrySet()) {
+                BossBar b = e.getValue();
+                b.progress(1f);
+                boolean gagne = i != null && !solo && coureur(e.getKey()) == i.coureursGagnent()
+                        && partie.participant(e.getKey()) != null;
+                b.color(i == null ? BossBar.Color.WHITE : i.coureursGagnent() ? BossBar.Color.BLUE : BossBar.Color.RED);
+                b.name(Msg.mm(i == null ? "<gray>Partie terminée"
+                        : solo ? (dragonMort ? "<light_purple>Dragon vaincu en <white>" + horloge(tempsDragonMs)
+                        : "<gold>Entraînement terminé")
+                        : (i.coureursGagnent() ? "<aqua>Victoire des coureurs" : "<red>Victoire des chasseurs")
+                        + (partie.participant(e.getKey()) == null ? "" : gagne ? " <gray>· <green>bravo !"
+                        : " <gray>· perdu, cette fois")));
+            }
+        }
+        Issue i = issue;
+        if (i != null && (!solo || dragonMort) && salves < 5 && now - feteDepuis >= salves * 2_000L) {
+            salves++;
+            feuxDArtifice(solo || i.coureursGagnent());
+        }
+    }
+
+    /**
+     * Les équipes du jeu sur le tableau de ce joueur : les coureurs en bleu clair, les chasseurs en rouge (pseudos et
+     * liste Tab) ; pendant l'avance, aucun pseudo au-dessus des têtes (la cage ne trahit pas la direction de la fuite).
+     */
+    private void equipes(Player viewer) {
+        org.bukkit.scoreboard.Scoreboard sb = partie.cadre().tableau().scoreboard(viewer.getUniqueId());
+        if (sb == null) {
+            return;
+        }
+        // cachés dès l'arrivée au camp (compte à rebours compris) et jusqu'à l'ouverture de la cage
+        boolean caches = !cageOuverte && !solo
+                && (partie.etat() == Cycle.Etat.EN_COURS || partie.etat() == Cycle.Etat.ATTENTE);
+        for (boolean desCoureurs : new boolean[]{true, false}) {
+            String nomEquipe = desCoureurs ? EQUIPE_COUREURS : EQUIPE_CHASSEURS;
+            org.bukkit.scoreboard.Team t = sb.getTeam(nomEquipe);
+            if (t == null) {
+                t = sb.registerNewTeam(nomEquipe);
+                t.color(desCoureurs ? net.kyori.adventure.text.format.NamedTextColor.AQUA
+                        : net.kyori.adventure.text.format.NamedTextColor.RED);
+                t.setAllowFriendlyFire(true);
+            }
+            org.bukkit.scoreboard.Team.OptionStatus v = caches ? org.bukkit.scoreboard.Team.OptionStatus.NEVER
+                    : org.bukkit.scoreboard.Team.OptionStatus.ALWAYS;
+            if (t.getOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY) != v) {
+                t.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, v);
+            }
+            for (Participant part : partie.participants()) {
+                if (coureur(part.id()) == desCoureurs && !t.hasEntry(part.nom())) {
+                    t.addEntry(part.nom());
+                }
+            }
+        }
+        equipeVue.add(viewer.getUniqueId());
+    }
+
+    /** Retire les équipes du jeu du tableau de ce joueur (il quitte la partie, ou elle est finie). */
+    private void retirerEquipes(UUID id) {
+        equipeVue.remove(id);
+        org.bukkit.scoreboard.Scoreboard sb = partie.cadre().tableau().scoreboard(id);
+        if (sb == null) {
+            return;
+        }
+        for (String n : new String[]{EQUIPE_COUREURS, EQUIPE_CHASSEURS}) {
+            org.bukkit.scoreboard.Team t = sb.getTeam(n);
+            if (t != null) {
+                t.unregister();
+            }
+        }
+    }
+
     /** La barre ne suit jamais quelqu'un hors du trio (spectateur rentré en survie, parti pendant les résultats…). */
     private void barresHorsDuTrio() {
+        for (UUID id : new ArrayList<>(equipeVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl == null || !partie.dansLArene(pl)) {
+                retirerEquipes(id);
+            }
+        }
         for (UUID id : new ArrayList<>(barres.keySet())) {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null || !partie.dansLArene(pl)) {
@@ -1248,19 +1572,48 @@ final class PartieManhunt extends Jeu {
         if (partie.participant(id) == null) {
             return null;
         }
+        boolean c = coureur(id);
         List<String> bouts = new ArrayList<>();
         int m = morts.getOrDefault(id, 0);
         bouts.add(m == 0 ? "aucune mort" : TextUtil.count(m, "mort", "morts"));
         int t = tues.getOrDefault(id, 0);
         if (t > 0) {
-            bouts.add(coureur(id) ? TextUtil.count(t, "chasseur tué", "chasseurs tués")
+            bouts.add(c ? TextUtil.count(t, "chasseur tué", "chasseurs tués")
                     : TextUtil.count(t, "coureur tué", "coureurs tués"));
         }
-        if (dragonMort && coureur(id) && tempsDragonMs >= 0) {
+        if (c && !solo) {
+            Long tombe = finCoureur.get(id);
+            long tenu = tombe != null ? tombe : debutMs < 0 ? 0 : System.currentTimeMillis() - debutMs;
+            bouts.add((tombe != null ? "attrapé au bout de " : "en course pendant ") + horloge(tenu));
+        }
+        if (dragonMort && c && tempsDragonMs >= 0) {
             bouts.add("dragon en " + horloge(tempsDragonMs));
         }
-        return "<gray>Ta partie (" + (coureur(id) ? "coureur" : "chasseur") + ") : <white>" + String.join(", ", bouts)
-                + "</white>.";
+        Issue i = issue;
+        String verdict = solo || i == null ? "" : c == i.coureursGagnent() ? "<green><b>Victoire !</b></green> "
+                : "<red><b>Défaite.</b></red> ";
+        String ligne = verdict + "<gray>Ta partie (" + (solo ? "entraînement" : c ? "coureur" : "chasseur") + ") : <white>"
+                + String.join(", ", bouts) + "</white>.";
+        String meilleur = meilleurChasseur();
+        return meilleur == null ? ligne : ligne + "\n" + meilleur;
+    }
+
+    /** « Meilleur chasseur : Bob (2 coureurs attrapés) », ou null si personne n'a attrapé de coureur. */
+    private @Nullable String meilleurChasseur() {
+        if (solo) {
+            return null;
+        }
+        String nom = null;
+        int max = 0;
+        for (Participant part : partie.participants()) {
+            int t = tues.getOrDefault(part.id(), 0);
+            if (!coureur(part.id()) && t > max) {
+                max = t;
+                nom = part.nom();
+            }
+        }
+        return nom == null ? null : "<gray>Meilleur chasseur : <red>" + Msg.mini().escapeTags(nom) + "</red> ("
+                + TextUtil.count(max, "coureur attrapé", "coureurs attrapés") + ").";
     }
 
     @Override
@@ -1270,7 +1623,10 @@ final class PartieManhunt extends Jeu {
 
     @Override
     public long dureeFinMs(long parDefaut) {
-        return Math.min(parDefaut, solo ? 8_000 : 12_000);
+        // assez longue pour voir le dragon mourir (une dizaine de secondes) et les feux d'artifice
+        Cycle.Issue f = partie.issue();
+        boolean jouee = f == Cycle.Issue.GAGNANT || f == Cycle.Issue.TEMPS;
+        return jouee ? Math.max(parDefaut, solo ? 12_000 : 15_000) : parDefaut;
     }
 
     @Override
@@ -1279,9 +1635,6 @@ final class PartieManhunt extends Jeu {
         boolean jouee = fin == Cycle.Issue.GAGNANT || fin == Cycle.Issue.TEMPS;
         if (jouee && !solo) {
             compterStats();
-        }
-        if (jouee && issue != null) {
-            feuxDArtifice(issue.coureursGagnent());
         }
         for (Entity e : etiquettes) {
             if (e.isValid()) {
@@ -1334,7 +1687,7 @@ final class PartieManhunt extends Jeu {
         try {
             for (Player p : partie.joueursDansLArene()) {
                 Participant part = partie.participant(p.getUniqueId());
-                if (part == null || part.statut() == Participant.Statut.PARTI || p.getGameMode() == GameMode.SPECTATOR
+                if (part == null || part.statut() == Participant.Statut.PARTI
                         || coureur(p.getUniqueId()) != coureursGagnent) {
                     continue;
                 }
@@ -1360,6 +1713,7 @@ final class PartieManhunt extends Jeu {
             return;
         }
         absences.remove(p.id());
+        retirerEquipes(p.id());
         Player pl = Bukkit.getPlayer(p.id());
         BossBar b = barres.remove(p.id());
         if (pl != null && b != null) {
@@ -1370,6 +1724,9 @@ final class PartieManhunt extends Jeu {
     @Override
     public void nettoyer() {
         cacherLesBarres();
+        for (UUID id : new ArrayList<>(equipeVue)) {
+            retirerEquipes(id);
+        }
         World end = monde(Traqueur.Dim.END);
         if (end != null) {
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -1416,7 +1773,12 @@ final class PartieManhunt extends Jeu {
     // ════════════════════════════════════════════════════════════
 
     private String compteCoureurs() {
-        int n = coureursEnCourse();
+        return compteCoureurs(0);
+    }
+
+    /** « 2 coureurs en course », sans compter {@code enMoins} coureurs qui viennent de tomber. */
+    private String compteCoureurs(int enMoins) {
+        int n = Math.max(0, coureursEnCourse() - enMoins);
         return n == 0 ? "Plus aucun coureur en course" : TextUtil.count(n, "coureur en course", "coureurs en course");
     }
 
@@ -1427,7 +1789,7 @@ final class PartieManhunt extends Jeu {
 
     @Override
     public @Nullable String ligneVivants(int vivants) {
-        return "<aqua>●</aqua> <white>" + compteCoureurs();
+        return solo ? null : "<aqua>●</aqua> <white>" + compteCoureurs();
     }
 
     @Override
@@ -1453,7 +1815,12 @@ final class PartieManhunt extends Jeu {
     public List<String> lignes(Player viewer) {
         List<String> out = new ArrayList<>();
         UUID me = viewer.getUniqueId();
-        if (partie.participant(me) != null) {
+        if (partie.etat() == Cycle.Etat.ATTENTE && partie.participant(me) != null) {
+            equipes(viewer); // les couleurs dès l'arrivée au camp, avant le départ (tick ne tourne pas encore)
+        }
+        if (solo) {
+            out.add("<gold>Entraînement <gray>· seul");
+        } else if (partie.participant(me) != null) {
             out.add(coureur(me) ? "<gray>Tu es <aqua>coureur" + (vies(me) > 1 ? " <gray>(" + TextUtil.count(vies(me),
                     "vie", "vies") + ")" : "") : "<gray>Tu es <red>chasseur");
         }
@@ -1536,6 +1903,12 @@ final class PartieManhunt extends Jeu {
 
     boolean cageOuverte() {
         return cageOuverte;
+    }
+
+    /** Un bloc protégé du camp (la balise et son fer), dans le monde de la partie. */
+    boolean protege(Block b) {
+        return b.getWorld().getUID().equals(partie.world().getUID())
+                && blocsProteges.contains(cle(b.getX(), b.getY(), b.getZ()));
     }
 
     private void annoncer(String text) {
