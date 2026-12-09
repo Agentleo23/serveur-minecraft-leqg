@@ -4125,3 +4125,87 @@ chaque étape (P4-P8, inchangés).
 
 **Verdict : prêt à publier.** Pas vérifiable sur le banc (inchangé) : les sons, une vraie course au clavier (sauts
 prouvés par la simulation), la sensation du Dropper.
+
+## Manhunt (2.18.0)
+
+Jeu `manhunt` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.manhunt`), le seul joué dans **un monde entier** : un
+trio jetable surface + Nether + End (`Arenes.creerTrio`, mondes liés par `fr.leqg.core.espace.MondesLies` : les
+portails mènent toujours dans le trio de la partie, jamais dans la survie), supprimé à la fin, et un trio orphelin
+(plantage) supprimé au démarrage. Logique pure (`Roles` : nombre de coureurs, volontaires d'abord ; `Issue` ; `Traqueur` :
+la boussole vise le coureur le plus proche dans la même dimension, sinon le portail par lequel il est parti ;
+`Morts` : phrases de mort ; `Spirale` et `RechercheDepart` : un bon paysage pour le départ ; `Camp` : le Camp du QG et
+la cage des chasseurs ; `ReglagesManhunt`), `PartieManhunt` (rôles revus à l'entrée, avance des coureurs pendant que
+les chasseurs attendent aveuglés dans leur cage, boussole, chasseurs qui réapparaissent à leur lit ou au camp, vies du
+coureur, alertes « X entre dans le Nether / l'End », vrai dragon de l'End du trio, temps limite, place gardée 2 min à
+un joueur déconnecté et retour à sa place à la reconnexion, barres de boss, tableau, bilans, stats), `EcouteurManhunt`,
+`PorteManhunt` (pour le banc), réglages `minijeux.yml` `jeux.manhunt`.
+
+**Hors jeu** : `ManhuntLogiqueTest` (11 tests : nombre de coureurs ; volontaires d'abord ; issues ; boussole : le plus
+proche dans la même dimension, sinon par le portail ; cartes ; phrases de mort ; spirale ; camp et places ; portails
+qui restent dans le trio ; durées), `MondesEtReglagesTest` (`jeux.manhunt` livré = valeurs du code, réglages abîmés),
+`ConfigUpdatesTest` (`minijeux.yml` 2.17.0 jamais modifié → remplacé ; empreinte 2.17.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/manhunt-banc.js <port> <rcon> <dossier> <jar> tout` (serveur déjà allumé,
+`--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de M6). Le banc lit
+l'état par `mjtest manhunt <joueur>` (carte, biome, camp, cage, coureurs, seul, dragon, End, absents, issue, rôle, vies,
+dimension, morts, tués, lit, cible de la boussole, portails), pose de vrais portails sous les pieds d'un bot
+(`mjtest manhunt <joueur> portail nether|end`), tue le vrai dragon d'un vrai coup (`… dragon`) et avance l'horloge de
+la partie (`… avancer <s>`). Il compare la survie de chaque bot avant/après (inventaire, coffre de l'Ender, copie NBT,
+progrès).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| M1 (2 bots) | rôles (un coureur, un chasseur), consigne, compte à rebours sans bouger ; avance : chasseur aveuglé dans sa cage, coureur libre ; cage ouverte ; boussole (« Coureur à environ N blocs ») ; coureur tué → « Les chasseurs gagnent », bilans ; trio supprimé du disque ; salon propre ; survie et progrès identiques ; stats `mj.manhunt.*` ; aucune erreur |
+| M2 (3 bots) | chasseur tué par le coureur → réapparaît dans le trio ; vrai portail du Nether → **Nether de la partie** (jamais celui de la survie), alerte « X entre dans le Nether », boussole qui montre son portail, le chasseur le suit ; retour par le portail → surface de la partie ; portail de l'End → **End de la partie**, plateforme d'obsidienne ; vrai dragon tué → « Le coureur gagne » ; barre « Ender Dragon » vue dans l'End puis **plus là** de retour au salon et en survie ; stats du coureur (victoire, dragon, meilleur temps) |
+| M3 | temps limite (horloge avancée) : « Le dragon a tenu : les chasseurs gagnent », victoire du chasseur comptée ; le Grand Nord |
+| M4 | coureur déconnecté : il garde sa place (« absent »), reconnecté → **ramené à sa place** avec ses affaires ; absence trop longue → il abandonne ; le dernier coureur parti → forfait ; Terres brûlées |
+| M5 | `/survie` au compte à rebours, pendant l'avance, en pleine partie, pendant les résultats ; un joueur parti pendant la préparation n'est jamais tiré coureur ; plus de barre du jeu en survie |
+| M6 | `kill -9` en pleine partie (le coureur dans le Nether de la partie) : les trois mondes restés sur le disque sont supprimés au redémarrage, aucun chargé ; survie rendue à la connexion (copie NBT identique : aucun point d'entrée du Nether d'un monde supprimé), rien de la partie en survie |
+| M7 | deux demandes en même temps : une seule partie et un seul trio ; une deuxième partie refusée tant que la première tourne ; `leqg reload` en pleine partie (elle continue telle quelle) ; arrêt par l'admin |
+| M8 | seul : entraînement en coureur, dragon vaincu, rien de compté |
+| M9 (8 bots dispersés) | TPS **19,6** ; mémoire 414 Mo → 631 Mo pendant la partie → 420 Mo après |
+| M10 (15 bots dispersés) | TPS **18,8** ; mémoire 437 Mo → 688 Mo pendant → 722 Mo juste après (le ramasse-miettes n'est pas encore passé) |
+
+Réparé au banc :
+
+- **joueur déconnecté** : il gardait sa place, mais à la reconnexion `quitterLesParties`/`oublier` l'en sortaient ;
+  maintenant un absent est ramené à sa place (8 ticks après son arrivée au salon, une fois le transfert fini) ;
+- **coureur parti pendant la préparation** : il pouvait encore être tiré coureur (la partie commençait sans coureur
+  présent) → les rôles sont revus à l'entrée dans l'arène (`revoirLesRoles`, `Partie.changerPlan`) ;
+- **barre de boss** du jeu qui suivait en survie un joueur parti pendant les résultats → retirée à tout joueur hors du
+  trio ;
+- **`kill -9` dans le Nether de la partie** : la survie gardait le point d'entrée du Nether (vanilla
+  `entered_nether_pos`) d'un monde supprimé → effacé au retour (`EntreeNether.rendre`) ;
+- **barre « Ender Dragon »** (vue au vrai client) : le dragon tué, l'End de la partie supprimé juste après, la barre
+  du dragon restait affichée au salon puis en survie (le jeu ne la retire qu'au tick suivant du combat) → retirée dès
+  qu'on quitte l'End de la partie ; nouveau contrôle M2 (avec le jar d'avant : « FAIL M2 de retour en survie : plus de
+  barre « Ender Dragon » »).
+
+**Résultats (2.18.0)** (jar SHA-256 `c7b6aea1…`, Paper 26.3) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1239 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; le seul échec est `test_notes_de_la_version_du_pom` : `plugin/maj-publication.properties` dit encore 2.17.0, exprès (il ne change qu'à la publication) |
+| `manhunt-banc.js tout` (serveur neuf) | **465/465** : M1 48, M2 52, M3 26, M4 50, M5 26, M6 16, M7 20, M8 19, M9 76, M10 132 ; puis M2 rejoué avec la barre du dragon réparée : **54/54** |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | **137/137** (jar avant la réparation de la barre du dragon), puis **137/137** avec le jar final |
+| Mise à jour 2.17.0 → 2.18.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.17.0 publié `LEQG-2.17.0-67cde6235631.jar`) | **41/41** (avec le jar d'avant la réparation de la barre puis avec le jar final) : `minijeux.yml` mis à jour tout seul, joueurs des mini-jeux ramenés en survie avec leurs affaires, `Tout est en ordre ✔` |
+| Mise à jour **automatique** 2.17.0 → 2.18.0 (faux GitHub local : `derniere.json` + jar, serveur relancé comme Minestrator) | **14/14** (deux fois, jar final compris) : manifeste lu, jar téléchargé, « redémarrage dans 10 secondes pour mettre en place LEQG 2.18.0 », relance, `Mise à jour automatique réussie : LEQG 2.17.0 → 2.18.0`, `minijeux.yml mis à jour…` (`jeux.manhunt`, ancienne copie dans `anciens/`), `Tout est en ordre ✔`, aucune erreur |
+
+Aucun module n'est retiré ni renommé : la 2.18.0 peut être publiée en `auto=true`.
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, pack de ressources refusé, le vrai client en
+chasseur contre un bot coureur ; captures par un petit script xdotool + `import`) : compte à rebours dans la cage
+(« 10 », « Manhunt · Les Plaines du QG », « Tu es chasseur. Attrape Coureur avant qu'il tue le dragon… ») ; l'avance,
+aveuglé dans la cage (barre « La cage s'ouvre dans 23 s », tableau « Avance : 23 s ») ; la boussole en main (« ➜
+Coureur tout près », barre « Attrape le coureur ! Plus que 1:29:52 ») ; le Camp du QG vu d'en haut et de près (Plaines,
+Montagnes : dalle de pierre, lanternes, bannières, établi, four) ; le Nether de la partie par un vrai portail ; l'End
+de la partie (piliers, plateforme) avec la barre « Ender Dragon » et « Dragon : 100 % » au tableau ; « Le coureur gagne
+! / Le dragon est mort en 1:12 », « Ta partie (chasseur) : aucune mort. » ; retour au salon **sans** la barre du dragon
+(elle y restait avant la réparation). Note pour le banc : un `tp` par RCON vers un autre monde en mode spectateur laisse
+le vrai client sur un écran bleu nuit (rien d'affiché) ; par un vrai portail, ou en survie, tout s'affiche.
+
+Pas vérifiable sur le banc : une vraie chasse entre amis (vitesse, ruses, ponts de blocs, combat) ; le combat contre le
+dragon au clavier (le banc le tue d'un coup) ; les sons ; la durée réelle d'une partie (le temps limite est vérifié en
+avançant l'horloge). Pas de radio d'équipe pour les coureurs (le talkie-walkie de la survie n'est pas dans le jeu) :
+ils se parlent au vocal de proximité.

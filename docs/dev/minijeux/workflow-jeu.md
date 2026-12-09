@@ -20,7 +20,7 @@ on prend le temps de faire de **belles cartes** et un jeu qui marche vraiment.
 
 **État au 09/12/2026 : les 12 jeux sont construits** (2.7.0 à 2.17.0 publiées ; la 2.18.0 Manhunt est construite sur
 `leqg47/manhunt`, il lui reste le directeur artistique, le sceptique et la publication). Le Manhunt est le seul jeu
-dont l'arène est **un monde entier** (surface, Nether, End liés : `fr.leqg.minijeux.jeu.MondesLies`, `TypeDeJeu`
+dont l'arène est **un monde entier** (surface, Nether, End liés : `fr.leqg.core.espace.MondesLies`, `TypeDeJeu`
 « monde complet », `Arenes.creerTrio`) : une partie à la fois, trio supprimé à la fin, orphelin supprimé au
 démarrage. Pour un futur jeu du même genre, réutiliser ce cadre (et `Jeu.garderPlace`/`reprise`/`repris` pour garder
 la place d'un joueur déconnecté). Ce qui pourrait suivre (à **proposer** au propriétaire, rien n'est décidé) : la

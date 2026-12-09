@@ -446,6 +446,9 @@ S.M2 = async () => {
     check(await saidSoon(B[H1], /dragon est mort|coureurs? gagnen?t?/i, t, 8000) || titre(B[H1], /Dragon|gagne/i, 0), 'M2 annonce de la victoire du coureur', B[H1].inbox.slice(t).join(' | '));
     const uC = uuidOf(C);
     await finDePartie('M2', names, bots, avant, l0, w);
+    // la barre « Ender Dragon » vue dans l'End ne suit pas le coureur au salon puis en survie
+    check(B[C].barresVues.some((x) => /dragon/i.test(x)), 'M2 barre du dragon vue dans l\'End', B[C].barresVues.slice(-6).join(' | '));
+    check(!titresBarres(B[C]).some((x) => /dragon/i.test(x)), 'M2 de retour en survie : plus de barre « Ender Dragon »', titresBarres(B[C]).join(' | '));
     const sc = await compteurs(uC, 'mj.manhunt.dragons');
     check(sc['mj.manhunt.victoires-coureur'] >= 1 && sc['mj.manhunt.dragons'] >= 1 && sc['mj.manhunt.meilleur-temps-dragon'] > 0, 'M2 stats du coureur (victoire, dragon, meilleur temps)', JSON.stringify(sc));
     for (const b of bots) await quit(b);

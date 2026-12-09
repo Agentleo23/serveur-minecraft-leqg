@@ -225,6 +225,27 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (soir) — **2.18.0 (plugin, branche locale `leqg47/manhunt`, /home/user/wt-manhunt, rien de publié ni
+  poussé)** : le **Manhunt** aux mini-jeux (jeu `manhunt`, `fr.leqg.minijeux.jeux.manhunt`), **le dernier des 12 jeux** :
+  2 à 15 joueurs (seul = entraînement en coureur), 1 coureur (2 à partir de 6, volontaires d'abord), qui doivent tuer
+  le **vrai dragon de l'End** avant que les chasseurs les attrapent ; boussole des chasseurs (le coureur le plus proche
+  dans la même dimension, sinon son portail) ; avance de 25 s pendant que les chasseurs attendent aveuglés dans leur
+  cage au Camp du QG ; chasseurs qui réapparaissent (lit ou camp), vies du coureur, temps limite 90 min ; chaque
+  partie a **son propre monde entier** (surface, Nether, End jetables et liés : `fr.leqg.core.espace.MondesLies`,
+  `Arenes.creerTrio`), supprimé à la fin, trio orphelin supprimé au démarrage ; **une partie à la fois** ; joueur
+  déconnecté : place gardée 2 min, ramené à sa place à la reconnexion ; cinq paysages au vote (Plaines, Forêt,
+  Montagnes, Grand Nord, Terres brûlées) ; pas de radio d'équipe (vocal de proximité) ; stats `mj.manhunt.*` ;
+  réglages `jeux.manhunt` (empreinte 2.17.0) ; patch notes 2.18.0 ; `maj-publication.properties` **pas touché**
+  (aucun module retiré ni renommé : `auto=true` possible). Réparé au banc : absent qui perdait sa place à la
+  reconnexion, joueur parti pendant la préparation tiré coureur, barre du jeu en survie, point d'entrée du Nether d'un
+  monde supprimé après `kill -9`, **barre « Ender Dragon » qui suivait au salon et en survie** (vue au vrai client).
+  Docs : GUIDE-JOUEUR, ADMIN, guide § 14 « Passer de la 2.17.0 à la 2.18.0 », DISCORD (stats), TESTING, workflow-jeu
+  et propositions (les 12 jeux faits ; à proposer : « Soirée du QG »). Bancs : JUnit 1239, Python 139/140
+  (maj-publication exprès) · check-config 71, `manhunt-banc.js tout` 465/465 (M1-M10 : portails et dragon dans le
+  trio, déconnexions, `/survie` à chaque étape, kill -9, une partie à la fois, seul, 8 et 15 joueurs : TPS 19,6 et
+  18,8, +250 à 300 Mo), B1-B12 137/137, maj 2.17.0 → 2.18.0 sur place 41/41 et **automatique** 14/14 ; vrai client
+  (cage, boussole, camp, Nether, End, dragon, fin). **Reste** : directeur artistique (bannières du camp devant la vue
+  au départ), sceptique, publier avec l'accord du propriétaire.
 - **09/12/2026** (nuit) — **2.17.0 publiée** (pack `66f4c8c8…`, `dist/maj/` : `LEQG-2.17.0-67cde6235631.jar`, `auto=true`) : Parkour et Dropper (jeu `parkour`, la carte votée choisit le mode ; parcours : Toits du QG, Jungle, Volcan, sauts prouvés faisables par simulation ; puits : Tour du QG, Puits de la mine, Chute dans le ciel, cinq puits de 126 blocs par carte ; records perso et du QG, `leqg minijeux records effacer`), retouches du directeur artistique (trois tracés vraiment différents, points sans bannières, podium), sceptique (« cacher les autres » gardé, flammes éteintes, titre de fin seul). Essai sur serveur neuf OK. Suite : **2.18.0 Manhunt** (`manhunt`, `leqg47`), dernier des 12 jeux.
 - **09/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Parkour et Dropper (2.17.0)** (même
   branche `leqg46/parkour`, rien de publié ni poussé). Réparé : « Cacher les autres » défait à chaque connexion au

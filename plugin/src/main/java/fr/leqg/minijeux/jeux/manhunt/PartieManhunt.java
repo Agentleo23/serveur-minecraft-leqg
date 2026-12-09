@@ -1370,6 +1370,14 @@ final class PartieManhunt extends Jeu {
     @Override
     public void nettoyer() {
         cacherLesBarres();
+        World end = monde(Traqueur.Dim.END);
+        if (end != null) {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (!p.getWorld().equals(end)) {
+                    retirerDeLaBarreDuDragon(end, p);
+                }
+            }
+        }
         absences.clear();
         Cycle.Issue fin = partie.issue();
         if (fin != Cycle.Issue.GAGNANT && fin != Cycle.Issue.TEMPS) {
@@ -1478,6 +1486,18 @@ final class PartieManhunt extends Jeu {
             }
         }
         return out;
+    }
+
+    /** Retire ce joueur de la barre « Ender Dragon » de cet End (s'il y en a une). */
+    static void retirerDeLaBarreDuDragon(World end, Player p) {
+        try {
+            DragonBattle bat = end.getEnderDragonBattle();
+            if (bat != null && bat.getBossBar() != null) {
+                bat.getBossBar().removePlayer(p);
+            }
+        } catch (RuntimeException e) {
+            // rien de grave : la barre partira toute seule au prochain tick du combat
+        }
     }
 
     private @Nullable Double vieDuDragon() {

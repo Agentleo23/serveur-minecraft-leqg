@@ -72,6 +72,13 @@ public final class EcouteurManhunt implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onMonde(PlayerChangedWorldEvent event) {
         Player p = event.getPlayer();
+        // la barre « Ender Dragon » de l'End de la partie : retirée dès qu'on en sort (le jeu ne la retire qu'au
+        // tick suivant du combat, et l'End est supprimé juste après la fin de la partie : sans ça, elle restait
+        // affichée au salon puis en survie)
+        World depuis = event.getFrom();
+        if (depuis.getEnvironment() == World.Environment.THE_END && jeu(depuis) != null) {
+            PartieManhunt.retirerDeLaBarreDuDragon(depuis, p);
+        }
         PartieManhunt j = jeu(p.getWorld());
         if (j != null && j.laPartie().participant(p.getUniqueId()) != null && j.laPartie().dansLArene(p)
                 && j.laPartie().contientMonde(event.getFrom())) {
