@@ -4250,6 +4250,7 @@ camp, et pseudos cachés dès ce moment (le banc avait vu un pseudo visible 250 
 |---|---|
 | JUnit (`mvn -o package`) | 1242 tests, 0 échec (nouveaux : `directionEnMots`, `campLisible`, `paysagesDeSecours`) |
 | `manhunt-banc.js tout` (serveur neuf) | jar intermédiaire : 485/486 (pseudo encore visible au tout début de l'avance, avant le premier tour du jeu) ; jar final : **486/486** : M1 60, M2 60, M3 26, M4 50, M5 26, M6 16, M7 20, M8 20, M9 76, M10 132 |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest ; le cadre a changé : `Cycle.changerFin`, `TypeDeJeu.infos`, menu) | **137/137** (un premier essai sur le serveur du vrai client : 107/137, faux échecs « aucun coffre » dus au coffre en attente du client parti des mini-jeux, comportement voulu) |
 
 Nouveaux contrôles du banc : équipes et couleurs, pseudos cachés puis visibles, balise incassable, titres du compte à
 rebours, « Fuis ! », « Plus aucun coureur en course » au bon moment, bilan Victoire/Défaite et meilleur chasseur, barre

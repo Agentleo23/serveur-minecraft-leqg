@@ -234,7 +234,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
   chasseur, boussole aimantée à la réapparition, direction en mots, barre figée ; camp : balise protégée, mât de 11 avec
   drapeau, rose des vents N/S/E/O, étiquettes séparées, talus en pente revêtu du terrain ; « la Surface » partout,
   « Entraînement », menu des cibles sans « Tête de », infobulle (`TypeDeJeu.infos`), rappel du volontariat, icône
-  tête de dragon. Bancs : JUnit 1242, `manhunt-banc.js tout` 486/486 ; vrai client avant/après (TESTING,
+  tête de dragon. Bancs : JUnit 1242, `manhunt-banc.js tout` 486/486, B1-B12 137/137 ; vrai client avant/après (TESTING,
   « Retouches du directeur artistique du Manhunt »). **Reste** : sceptique (A2 : l'horloge du trio ne doit jamais
   bouger celle de la survie, à vérifier), publier avec l'accord du propriétaire.
 - **09/12/2026** (soir) — **2.18.0 (plugin, branche locale `leqg47/manhunt`, /home/user/wt-manhunt, rien de publié ni
