@@ -143,30 +143,108 @@ final class GardeEspaces implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPlayerPortal(PlayerPortalEvent event) {
-        if (mj(event.getFrom().getWorld()) || (event.getTo() != null && mj(event.getTo().getWorld()))) {
+        if (!mj(event.getFrom().getWorld()) && (event.getTo() == null || !mj(event.getTo().getWorld()))) {
+            return;
+        }
+        Location dest = dansLeTrio(event.getFrom(), event.getTo(), event.getCause() == PlayerTeleportEvent.TeleportCause.END_PORTAL
+                ? MondesLies.Portail.END : event.getCause() == PlayerTeleportEvent.TeleportCause.NETHER_PORTAL
+                ? MondesLies.Portail.NETHER : null);
+        if (dest == null) {
             event.setCancelled(true);
             compter("portail");
+            return;
         }
+        event.setTo(dest);
+    }
+
+    /** Une seconde fois en dernier : un autre plugin ne nous fera jamais sortir du trio. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerPortalLast(PlayerPortalEvent event) {
+        verifierPortail(event.getFrom(), event.getTo(), event);
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onEntityPortal(EntityPortalEvent event) {
-        if (mj(event.getFrom().getWorld()) || (event.getTo() != null && mj(event.getTo().getWorld()))) {
+        if (!mj(event.getFrom().getWorld()) && (event.getTo() == null || !mj(event.getTo().getWorld()))) {
+            return;
+        }
+        Location dest = dansLeTrio(event.getFrom(), event.getTo(), switch (event.getPortalType()) {
+            case NETHER -> MondesLies.Portail.NETHER;
+            case ENDER -> MondesLies.Portail.END;
+            default -> null;
+        });
+        if (dest == null) {
+            event.setCancelled(true);
+            compter("portail");
+            return;
+        }
+        event.setTo(dest);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityPortalLast(EntityPortalEvent event) {
+        verifierPortail(event.getFrom(), event.getTo(), event);
+    }
+
+    private void verifierPortail(Location from, @Nullable Location to, Cancellable event) {
+        if (!mj(from.getWorld()) && (to == null || !mj(to.getWorld()))) {
+            return;
+        }
+        if (to == null || to.getWorld() == null || !MondesLies.memeTrio(from.getWorld(), to.getWorld())
+                || from.getWorld().equals(to.getWorld())) {
             event.setCancelled(true);
             compter("portail");
         }
     }
 
+    /**
+     * La destination d'un portail pris dans un monde des mini-jeux : seulement dans un trio de mondes liés (le
+     * Manhunt), et toujours vers un autre monde du même trio ; null partout ailleurs (le portail ne mène nulle part).
+     * Le jeu a déjà calculé la position (coordonnées du Nether divisées par 8…) ; on ne change que le monde.
+     */
+    private @Nullable Location dansLeTrio(Location from, @Nullable Location to, MondesLies.@Nullable Portail portail) {
+        World w = from.getWorld();
+        MondesLies.Trio trio = MondesLies.de(w);
+        if (trio == null || portail == null || to == null) {
+            return null;
+        }
+        MondesLies.Role depuis = trio.role(w.getUID());
+        MondesLies.Role vers = depuis == null ? null : MondesLies.destination(depuis, portail);
+        if (vers == null) {
+            return null;
+        }
+        World cible = Bukkit.getWorld(trio.monde(vers));
+        if (cible == null || !mj(cible)) {
+            return null;
+        }
+        if (vers == MondesLies.Role.END) {
+            return MondesLies.arriveeEnd(cible);
+        }
+        if (portail == MondesLies.Portail.END) {
+            // sortie de l'End (après le dragon) : au point d'apparition du monde normal de la partie
+            return cible.getSpawnLocation().toCenterLocation();
+        }
+        Location l = to.clone();
+        l.setWorld(cible);
+        return l;
+    }
+
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPortalReady(EntityPortalReadyEvent event) {
-        if (mj(event.getEntity())) {
+        if (mj(event.getEntity()) && MondesLies.de(event.getEntity().getWorld()) == null) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onGateway(PlayerTeleportEndGatewayEvent event) {
-        if (mj(event.getPlayer())) {
+        if (!mj(event.getPlayer())) {
+            return;
+        }
+        // les passerelles de l'End d'un trio restent dans cet End (îles extérieures) ; ailleurs, coupées
+        Location to = event.getTo();
+        if (MondesLies.de(event.getPlayer().getWorld()) == null || to == null
+                || !event.getPlayer().getWorld().equals(to.getWorld())) {
             event.setCancelled(true);
             compter("portail");
         }
@@ -174,7 +252,7 @@ final class GardeEspaces implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onPortalCreate(PortalCreateEvent event) {
-        if (mj(event.getWorld())) {
+        if (mj(event.getWorld()) && MondesLies.de(event.getWorld()) == null) {
             event.setCancelled(true);
             compter("portail");
         }
@@ -210,6 +288,11 @@ final class GardeEspaces implements Listener {
             return;
         }
         Material m = b.getType();
+        if (m != Material.ENDER_CHEST && MondesLies.de(b.getWorld()) != null) {
+            // un monde complet (le Manhunt) : un lit ou une ancre servent comme en survie (et explosent au Nether ou
+            // dans l'End) ; le point de réapparition, lui, ne change jamais (onSetSpawn), et on n'y dort pas (onBed)
+            return;
+        }
         if (m == Material.ENDER_CHEST || m == Material.RESPAWN_ANCHOR || org.bukkit.Tag.BEDS.isTagged(m)) {
             // le bloc ne sert pas (ni coffre, ni lit, ni ancre) ; l'objet en main, lui, sert encore : au BedWars, on
             // pose des blocs contre son lit pour le protéger

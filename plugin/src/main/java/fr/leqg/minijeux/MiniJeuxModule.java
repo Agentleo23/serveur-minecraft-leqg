@@ -38,6 +38,8 @@ import fr.leqg.minijeux.jeux.deathrun.DeathRun;
 import fr.leqg.minijeux.jeux.deathrun.EcouteurDeathRun;
 import fr.leqg.minijeux.jeux.lemur.LeMur;
 import fr.leqg.minijeux.jeux.parkour.EcouteurParkour;
+import fr.leqg.minijeux.jeux.manhunt.EcouteurManhunt;
+import fr.leqg.minijeux.jeux.manhunt.Manhunt;
 import fr.leqg.minijeux.jeux.parkour.Parkour;
 import fr.leqg.minijeux.jeux.defense.EcouteurDefense;
 import fr.leqg.minijeux.jeux.skywars.EcouteurSkyWars;
@@ -116,6 +118,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     private EcouteurDefense ecouteurDefense;
     private EcouteurDeathRun ecouteurDeathRun;
     private EcouteurParkour ecouteurParkour;
+    private EcouteurManhunt ecouteurManhunt;
+    /** Les joueurs de la file d'un jeu qui se proposent (au Manhunt : comme coureur) : jeu → joueurs. */
+    private final Map<String, java.util.Set<UUID>> volontaires = new HashMap<>();
     private BukkitTask task;
     private long dernierTableauSalon;
     private boolean enabled;
@@ -206,6 +211,8 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             plugin.getServer().getPluginManager().registerEvents(ecouteurDeathRun, plugin);
             ecouteurParkour = new EcouteurParkour(this::partieDuMonde);
             plugin.getServer().getPluginManager().registerEvents(ecouteurParkour, plugin);
+            ecouteurManhunt = new EcouteurManhunt(this::partieDuMonde);
+            plugin.getServer().getPluginManager().registerEvents(ecouteurManhunt, plugin);
             // le chat des salons du Loup-Garou en rond (les loups la nuit, les morts…), des morts du Meurtre au QG et
             // de toute la salle du Dessine et devine
             plugin.sallesJeu().ecrivain((p, texte) -> {
@@ -307,6 +314,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             HandlerList.unregisterAll(ecouteurParkour);
             ecouteurParkour = null;
         }
+        if (ecouteurManhunt != null) {
+            HandlerList.unregisterAll(ecouteurManhunt);
+            ecouteurManhunt = null;
+        }
         if (plugin.sallesJeu() != null) {
             plugin.sallesJeu().ecrivain(null);
             plugin.sallesJeu().retirerSi(s -> true);
@@ -355,6 +366,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         fresh.enregistrer(new DeathRun(settings.deathrun()));
         fresh.enregistrer(new LeMur(settings.lemur()));
         fresh.enregistrer(new Parkour(settings.parkour()));
+        fresh.enregistrer(new Manhunt(settings.manhunt()));
         fresh.enregistrer(new JeuEssai(settings.essaiVisible(), settings.essaiDureeSecondes()));
         registreRemplacer(fresh);
     }
@@ -439,6 +451,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                     f.retirer(id);
                 }
             });
+            if (complet(t)) {
+                continue; // une seule partie à la fois (Manhunt) : la file attend la fin de celle en cours
+            }
             FileAttente.Evenement ev = f.tick(now);
             if (ev != null) {
                 fileEvenement(t, f, ev);
@@ -543,6 +558,22 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             files.values().forEach(f -> f.retirer(p.getUniqueId()));
             p.closeInventory();
         }
+        if (t.mondeComplet()) {
+            // un monde complet : rien à dessiner (le jeu cherche son départ une fois le monde créé)
+            Object d;
+            try {
+                d = t.dessin(graine, players.size(), carteRetenue);
+            } catch (Throwable e) {
+                d = null;
+            }
+            Partie cree = creerPartie(t, players, graine, d, -1);
+            java.util.Set<UUID> v = volontaires.get(t.id());
+            if (v != null) {
+                players.forEach(p -> v.remove(p.getUniqueId())); // lus par la partie : on oublie
+            }
+            ensuite.accept(cree);
+            return;
+        }
         if (!t.dessinLong()) {
             ensuite.accept(creerPartie(t, players, graine, null, -1));
             return;
@@ -631,7 +662,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         int ici = w.getPlayers().size();
         int enJeu = 0;
         for (Partie p : parties) {
-            enJeu += p.world().getPlayers().size();
+            for (World x : p.mondes()) {
+                enJeu += x.getPlayers().size();
+            }
         }
         Component title = Msg.mm("<gradient:#8ec5fc:#e0c3fc><bold>LEQG</bold></gradient> <white>Mini-jeux");
         for (Player p : w.getPlayers()) {
@@ -805,15 +838,51 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             return;
         }
         if (f.retirer(p.getUniqueId())) {
+            volontaires.values().forEach(x -> x.remove(p.getUniqueId()));
             plugin.msg().send(p, "<gray>Tu as quitté la file " + deJeu(t.nom()) + ".</gray>");
             return;
         }
         files.values().forEach(x -> x.retirer(p.getUniqueId())); // une seule file à la fois
+        volontaires.values().forEach(x -> x.remove(p.getUniqueId()));
         f.ajouter(p.getUniqueId());
+        if (complet(t)) {
+            plugin.msg().send(p, "<green>Tu es dans la file " + deJeu(t.nom()) + ".</green> <gray>Une partie est déjà en"
+                    + " cours : la tienne partira quand elle sera finie (une à la fois).</gray>");
+            return;
+        }
         int missing = t.minJoueurs() - f.taille();
         plugin.msg().send(p, "<green>Tu es dans la file " + deJeu(t.nom()) + ".</green> <gray>" + (missing > 0
                 ? "Il manque encore " + TextUtil.count(missing, "joueur", "joueurs") + "."
                 : "La partie va bientôt commencer.") + "</gray>");
+    }
+
+    @Override
+    public java.util.Set<UUID> volontaires(String jeu) {
+        java.util.Set<UUID> v = volontaires.get(jeu);
+        return v == null ? java.util.Set.of() : java.util.Set.copyOf(v);
+    }
+
+    /** Ce joueur s'est-il proposé (comme coureur, au Manhunt) dans la file de ce jeu ? */
+    boolean volontaire(TypeDeJeu t, UUID id) {
+        java.util.Set<UUID> v = volontaires.get(t.id());
+        return v != null && v.contains(id);
+    }
+
+    /** Se proposer (ou ne plus se proposer) comme coureur, seulement dans la file du jeu. */
+    void basculerVolontaire(Player p, TypeDeJeu t) {
+        FileAttente f = files.get(t.id());
+        if (f == null || !f.contient(p.getUniqueId())) {
+            plugin.msg().send(p, "<gray>Rejoins d'abord la file " + deJeu(t.nom()) + ".</gray>");
+            return;
+        }
+        java.util.Set<UUID> v = volontaires.computeIfAbsent(t.id(), k -> new java.util.LinkedHashSet<>());
+        if (v.remove(p.getUniqueId())) {
+            plugin.msg().send(p, "<gray>Tu ne te proposes plus comme coureur : le rôle sera tiré au sort.</gray>");
+        } else {
+            v.add(p.getUniqueId());
+            plugin.msg().send(p, "<aqua>Tu te proposes comme coureur.</aqua> <gray>S'il y a plus de volontaires que de"
+                    + " places, on tire au sort entre eux.</gray>");
+        }
     }
 
     /** La carte pour laquelle ce joueur a voté dans la file de ce jeu (null : aucun vote, « au hasard »). */
@@ -889,11 +958,36 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     void oublier(Player p) {
         UUID id = p.getUniqueId();
         files.values().forEach(f -> f.retirer(id));
-        quitterLesParties(p);
+        // un jeu peut garder sa place à un joueur en vie qui se déconnecte (le Manhunt) ; sinon, c'est un abandon
+        for (Partie x : Presence.partiesDe(parties, id)) {
+            x.deconnexion(p);
+        }
         tableau.oublier(id);
     }
 
     void annonceConnexion(Player p) {
+        if (enabled && !partiesQuiAttendent(p.getUniqueId()).isEmpty()) {
+            UUID qui = p.getUniqueId();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Player now = Bukkit.getPlayer(qui);
+                if (now == null || !enabled || Espaces.of(now) != Espace.SURVIE) {
+                    return;
+                }
+                for (Partie x : partiesQuiAttendent(qui)) {
+                    long ms = -1;
+                    try {
+                        ms = x.jeu().absenceRestanteMs(qui);
+                    } catch (Throwable ignored) {
+                        // sans le temps
+                    }
+                    plugin.msg().send(now, "<gold>Ta partie " + deJeu(x.type().nom()) + " t'attend !</gold> <gray>"
+                            + (ms > 0 ? "Tu as encore <white>" + dureeCourte(ms) + "</white> pour revenir. " : "")
+                            + "</gray><click:run_command:'/minijeux'><hover:show_text:'<gray>Retourner aux mini-jeux'>"
+                            + "<green>[Reprendre ma partie]</green></hover></click> <gray>(ou <white>/minijeux</white>)."
+                            + " Tes affaires de survie ne bougent pas.</gray>");
+                }
+            }, 40L);
+        }
         if (!enabled || !settings.annonceConnexion() || settings.annonceTexte().isBlank()) {
             return;
         }
@@ -942,6 +1036,54 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     @Override
     public void arrive(Player player) {
         auSalon(player);
+        reprendreSaPlace(player);
+    }
+
+    /**
+     * De retour aux mini-jeux, un joueur dont une partie garde la place (déconnecté pendant un Manhunt) y retourne tout
+     * de suite ; s'il ne peut pas (partie finie entre-temps…), sa place est rendue : il reste au salon, libre.
+     */
+    private void reprendreSaPlace(Player p) {
+        UUID id = p.getUniqueId();
+        for (Partie x : new ArrayList<>(parties)) {
+            if (!x.absent(id)) {
+                continue;
+            }
+            if (x.reprendre(p)) {
+                plugin.msg().send(p, "<green>Te revoilà dans ta partie " + deJeu(x.type().nom()) + " !</green> <gray>Tu"
+                        + " reprends là où tu étais, avec tes affaires.</gray>");
+                tableau.retirer(p);
+                return;
+            }
+            x.finAbsence(id);
+            plugin.msg().send(p, "<gray>Ta partie " + deJeu(x.type().nom()) + " ne peut plus te reprendre.</gray>");
+        }
+    }
+
+    /** « 1 min 30 s », « 45 s », « 2 min ». */
+    static String dureeCourte(long ms) {
+        long sec = Math.max(1, (ms + 999) / 1000);
+        long m = sec / 60;
+        long r = sec % 60;
+        if (m == 0) {
+            return r + " s";
+        }
+        return m + " min" + (r == 0 ? "" : " " + r + " s");
+    }
+
+    /** Les parties qui gardent la place de ce joueur (déconnecté pendant le jeu). */
+    List<Partie> partiesQuiAttendent(UUID id) {
+        return parties.stream().filter(x -> x.absent(id) && !x.nettoyee()).toList();
+    }
+
+    /** Combien de parties de ce jeu tournent (ou se préparent). */
+    int partiesDe(TypeDeJeu t) {
+        return (int) parties.stream().filter(x -> x.type().id().equals(t.id()) && !x.nettoyee()).count();
+    }
+
+    /** Le jeu a-t-il déjà toutes les parties qu'il permet en même temps ({@link TypeDeJeu#partiesMax}) ? */
+    boolean complet(TypeDeJeu t) {
+        return t.partiesMax() > 0 && partiesDe(t) >= t.partiesMax();
     }
 
     @Override
@@ -1175,7 +1317,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
 
     @Nullable Partie partieDuMonde(World w) {
         for (Partie p : parties) {
-            if (p.world().getUID().equals(w.getUID())) {
+            if (p.contientMonde(w)) {
                 return p;
             }
         }
@@ -1229,7 +1371,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 loadedArenas.add(x.getName());
             }
         }
-        long orphanArenas = loadedArenas.stream().filter(n -> parties.stream().noneMatch(p -> p.world().getName().equals(n)))
+        long orphanArenas = loadedArenas.stream().filter(n -> parties.stream().noneMatch(p -> p.mondes().stream().anyMatch(x -> x.getName().equals(n))))
                 .count();
         if (orphanArenas > 0) {
             d.warn(TextUtil.count(orphanArenas, "arène chargée sans partie", "arènes chargées sans partie")
@@ -1247,6 +1389,10 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
             d.warn("paper-global.yml : time.affects-all-worlds vrai : temps propre à chaque joueur aux mini-jeux");
         }
         squaremapDiag(d);
+        if (settings.manhunt().visible() && (!Bukkit.getAllowNether() || !Bukkit.getAllowEnd())) {
+            d.warn("Manhunt : le Nether ou l'End est coupé (server.properties allow-nether, bukkit.yml allow-end) :"
+                    + " les portails des parties ne marcheront pas");
+        }
         voiceDiag(d);
         d.info("Statistiques des mini-jeux : " + TextUtil.count(partiesJouees, "partie jouée", "parties jouées") + ", "
                 + TextUtil.count(victoires.values().stream().mapToInt(Integer::intValue).sum(), "victoire", "victoires")

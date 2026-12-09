@@ -38,6 +38,8 @@ final class MenuJeux implements InventoryHolder {
     static final int CASE_REGARDER = 40;
     static final int CASE_SURVIE = 44;
     static final int CASE_AUCUN = 22;
+    /** Se proposer comme coureur (Manhunt), quand on est dans sa file. */
+    static final int CASE_VOLONTAIRE = 38;
 
     private final Inventory inventory;
     private final Map<Integer, Consumer<Player>> actions = new HashMap<>();
@@ -135,6 +137,7 @@ final class MenuJeux implements InventoryHolder {
             });
         }
         voteDeCarte(m, viewer, types);
+        volontaire(m, viewer, types);
         List<Partie> watchable = m.parties().stream().filter(p -> p.type().regles().spectateurs()).toList();
         if (!watchable.isEmpty()) {
             List<String> lore = new ArrayList<>();
@@ -209,6 +212,32 @@ final class MenuJeux implements InventoryHolder {
                     dessiner(m, p);
                 });
             }
+            return;
+        }
+    }
+
+    /** Au Manhunt, dans sa file : se proposer comme coureur (ou ne plus se proposer). */
+    private void volontaire(MiniJeuxModule m, Player viewer, List<TypeDeJeu> types) {
+        for (TypeDeJeu t : types) {
+            FileAttente f = m.file(t.id());
+            if (!(t instanceof fr.leqg.minijeux.jeux.manhunt.Manhunt mh) || !mh.reglages().volontaires() || f == null
+                    || !f.contient(viewer.getUniqueId())) {
+                continue;
+            }
+            boolean moi = m.volontaire(t, viewer.getUniqueId());
+            ItemStack it = bouton(Material.LEATHER_BOOTS, moi ? "<aqua>Tu te proposes comme coureur"
+                    : "<aqua>Je veux être coureur", List.of(
+                    "<gray>Les coureurs doivent tuer le dragon", "<gray>avant de se faire attraper.", "",
+                    "<gray>Plus de volontaires que de places :", "<gray>tirage au sort entre eux.", "",
+                    moi ? "<yellow>Clic : ne plus te proposer" : "<green>Clic : te proposer"));
+            if (moi) {
+                it.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+            }
+            inventory.setItem(CASE_VOLONTAIRE, it);
+            actions.put(CASE_VOLONTAIRE, p -> {
+                m.basculerVolontaire(p, t);
+                dessiner(m, p);
+            });
             return;
         }
     }

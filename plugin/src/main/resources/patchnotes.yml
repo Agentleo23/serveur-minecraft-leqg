@@ -13,6 +13,20 @@
 #
 # Textes pour des joueurs : français simple, tutoiement, pas de jargon (pas de « fix », « config », « bug »…).
 versions:
+  - version: "2.18.0"
+    date: "2026-12-09"
+    titre: "Manhunt"
+    nouveautes:
+      - "Nouveau mini-jeu : le Manhunt ! De 2 à 15 joueurs : un coureur (deux à partir de 6) doit tuer le dragon de l'End, les autres sont chasseurs et doivent l'attraper avant."
+      - "Chaque partie a son monde entier, tout neuf : monde normal, Nether et End. Il est supprimé à la fin, rien ne passe dans ta survie."
+      - "Les coureurs partent avec de l'avance pendant que les chasseurs attendent dans leur cage. Ensuite, la boussole des chasseurs montre le coureur le plus proche (ou le portail qu'il a pris)."
+      - "Les chasseurs réapparaissent à leur lit ou au camp ; un coureur mort regarde la fin. Le dragon meurt : les coureurs gagnent. Sinon, au bout de 90 minutes, les chasseurs gagnent."
+      - "Déconnecté ? Ta place est gardée deux minutes : reviens aux mini-jeux et clique sur « Reprendre ma partie »."
+      - "Cinq paysages de départ au vote, avec le Camp du QG construit pour l'occasion : les Plaines, la Forêt, les Montagnes, le Grand Nord et les Terres brûlées."
+      - "Tu peux te proposer comme coureur dans le menu des jeux."
+    corrections: []
+    autres:
+      - "Pour jouer : /minijeux, ou /qg rejoindre manhunt. Une seule partie de Manhunt à la fois."
   - version: "2.17.0"
     date: "2026-12-09"
     titre: "Parkour et Dropper"

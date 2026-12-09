@@ -34,6 +34,7 @@ public final class Cycle {
     /** Temps maximal de préparation de l'arène. */
     static final long PREPARATION_MAX_MS = 30_000;
 
+    private long preparationMaxMs = PREPARATION_MAX_MS;
     private final long attenteMs;
     private final long dureeMaxMs;
     private long finMs;
@@ -86,6 +87,11 @@ public final class Cycle {
         }
     }
 
+    /** Une préparation plus longue (un monde complet à chercher et charger : le Manhunt). */
+    public void preparationMax(long ms) {
+        preparationMaxMs = Math.max(PREPARATION_MAX_MS, ms);
+    }
+
     /** Raccourcit l'écran de fin (jamais plus long que prévu). */
     public void ecourterFin(long ms) {
         finMs = Math.max(0, Math.min(finMs, ms));
@@ -114,7 +120,7 @@ public final class Cycle {
         Etat before = etat;
         switch (etat) {
             case PREPARATION -> {
-                if (now - depuis >= PREPARATION_MAX_MS) {
+                if (now - depuis >= preparationMaxMs) {
                     arreter(now, Issue.ANNULEE);
                 }
             }

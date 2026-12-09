@@ -391,6 +391,51 @@ class MondesEtReglagesTest {
     }
 
     @Test
+    void reglagesDuManhuntLivresEtAbimes() throws Exception {
+        fr.leqg.minijeux.jeux.manhunt.ReglagesManhunt m = MiniJeuxSettings.from(shipped(), x -> { }).manhunt();
+        assertEquals(fr.leqg.minijeux.jeux.manhunt.ReglagesManhunt.defaut(), m, "minijeux.yml livré = valeurs du code");
+        assertTrue(m.visible());
+        assertEquals(2, m.joueursMin());
+        assertEquals(15, m.joueursMax());
+        assertEquals(25, m.avanceSec());
+        assertEquals(90, m.tempsLimiteMin());
+        assertEquals(1, m.partiesMax());
+        assertTrue(m.voteOuvert());
+        MemoryConfiguration c = new MemoryConfiguration();
+        c.set("jeux.manhunt.joueurs-min", 9);
+        c.set("jeux.manhunt.joueurs-max", 5);
+        c.set("jeux.manhunt.carte", "lune");
+        c.set("jeux.manhunt.difficulte", "infernale");
+        c.set("jeux.manhunt.coureurs", "beaucoup");
+        c.set("jeux.manhunt.avance-secondes", 999);
+        c.set("jeux.manhunt.temps-limite-minutes", 1);
+        c.set("jeux.manhunt.parties-en-meme-temps", 9);
+        List<String> w = new ArrayList<>();
+        fr.leqg.minijeux.jeux.manhunt.ReglagesManhunt a = MiniJeuxSettings.from(c, w::add).manhunt();
+        String all = String.join("\n", w);
+        assertEquals(5, a.joueursMin());
+        assertEquals(null, a.carte());
+        assertEquals(org.bukkit.Difficulty.NORMAL, a.difficulte());
+        assertEquals(0, a.coureurs());
+        assertEquals(120, a.avanceSec());
+        assertEquals(10, a.tempsLimiteMin());
+        assertEquals(3, a.partiesMax());
+        assertTrue(all.contains("jeux.manhunt.joueurs-min (9) est plus grand que joueurs-max (5)"), all);
+        assertTrue(all.contains("jeux.manhunt.carte doit valoir auto, plaines, foret, montagnes, nord ou desert (« lune »)"),
+                all);
+        assertTrue(all.contains("jeux.manhunt.difficulte doit valoir facile, normale ou difficile (« infernale »)"), all);
+        assertTrue(all.contains("jeux.manhunt.coureurs doit valoir auto ou un nombre de 1 à 5 (« beaucoup »)"), all);
+        c.set("jeux.manhunt.carte", "Forêt");
+        c.set("jeux.manhunt.difficulte", "difficile");
+        c.set("jeux.manhunt.coureurs", 2);
+        fr.leqg.minijeux.jeux.manhunt.ReglagesManhunt b = MiniJeuxSettings.from(c, x -> { }).manhunt();
+        assertEquals(fr.leqg.minijeux.jeux.manhunt.CarteManhunt.FORET, b.carte());
+        assertEquals(org.bukkit.Difficulty.HARD, b.difficulte());
+        assertEquals(2, b.coureurs());
+        assertFalse(b.voteOuvert(), "carte imposée : pas de vote");
+    }
+
+    @Test
     void reglagesDuMurLivresEtAbimes() throws Exception {
         fr.leqg.minijeux.jeux.lemur.ReglagesLeMur m = MiniJeuxSettings.from(shipped(), x -> { }).lemur();
         assertEquals(fr.leqg.minijeux.jeux.lemur.ReglagesLeMur.defaut(), m, "minijeux.yml livré = valeurs du code");

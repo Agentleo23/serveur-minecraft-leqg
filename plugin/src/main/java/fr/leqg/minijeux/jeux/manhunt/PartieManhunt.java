@@ -1,0 +1,1524 @@
+package fr.leqg.minijeux.jeux.manhunt;
+
+import fr.leqg.core.Msg;
+import fr.leqg.core.TextUtil;
+import fr.leqg.core.espace.Espaces;
+import fr.leqg.core.espace.MondesLies;
+import fr.leqg.core.stats.Compteurs;
+import fr.leqg.minijeux.jeu.Classement;
+import fr.leqg.minijeux.jeu.Cycle;
+import fr.leqg.minijeux.jeu.Jeu;
+import fr.leqg.minijeux.jeu.MenuDeJeu;
+import fr.leqg.minijeux.jeu.Partie;
+import fr.leqg.minijeux.jeu.Participant;
+import fr.leqg.minijeux.jeu.PlanArene;
+import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.FireworkEffect;
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.boss.DragonBattle;
+import org.bukkit.entity.ComplexEntityPart;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.EnderDragon;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.ExperienceOrb;
+import org.bukkit.entity.Firework;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.entity.TextDisplay;
+import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.CompassMeta;
+import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
+
+/**
+ * Une partie de Manhunt (thread principal). Le monde est neuf : le code y cherche un bon départ (le paysage de la carte),
+ * y construit le Camp du QG, lâche les coureurs pendant que les chasseurs attendent, aveuglés, dans leur cage vitrée,
+ * puis ouvre la cage. Les chasseurs réapparaissent (à leur lit ou au camp) avec leur boussole ; un coureur mort regarde
+ * la fin (ou réapparaît s'il lui reste des vies). Le dragon mort : les coureurs gagnent ; plus de coureur, ou le temps
+ * écoulé : les chasseurs gagnent.
+ */
+final class PartieManhunt extends Jeu {
+
+    /** La bordure du monde normal (centrée sur 0, 0 : le départ est à 3 000 blocs au plus, les forteresses aussi). */
+    static final double BORDURE = 13_000;
+    /** La bordure du Nether (un bloc du Nether vaut huit blocs du monde normal). */
+    static final double BORDURE_NETHER = BORDURE / 8 + 64;
+    private static final long REVANCHE_TICKS = 60L;
+    /** Un dernier coup plus vieux que ça ne dit plus rien de la mort. */
+    private static final long COUP_MS = 8_000;
+
+    /** Ce qu'il faut pour remettre un joueur déconnecté à sa place. */
+    private record Absence(long jusqua, Location ou, ItemStack[] contenu, int niveau, float xp, double vie, int faim,
+                           float saturation, Collection<PotionEffect> effets) {
+    }
+
+    /** Le dernier coup reçu par un joueur (pour dire de quoi il est mort). */
+    private record Coup(long quand, String cause, @Nullable UUID joueur, @Nullable String nomJoueur,
+                        @Nullable String creature) {
+    }
+
+    private final ReglagesManhunt reglages;
+    private final CarteManhunt carte;
+    private final Camp camp;
+    private final NamespacedKey cleBoussole;
+
+    /** Les coureurs (décidés avant l'entrée dans le monde). */
+    private final Set<UUID> coureurs = new LinkedHashSet<>();
+    private boolean solo;
+    /** Le centre du plancher du camp (le bloc du plancher est à {@code cy}). */
+    private int cx;
+    private int cy;
+    private int cz;
+    private String biomeDepart = "?";
+    private boolean bonPaysage;
+
+    private final Map<UUID, Integer> vies = new HashMap<>();
+    private final Map<UUID, Map<Traqueur.Dim, Traqueur.Pos>> portails = new HashMap<>();
+    private final Map<UUID, Location> lits = new HashMap<>();
+    private final Map<UUID, UUID> choix = new HashMap<>();
+    private final Map<UUID, Absence> absences = new HashMap<>();
+    private final Set<UUID> pasRevenus = new HashSet<>();
+    private final Map<UUID, Coup> coups = new HashMap<>();
+    private final Map<UUID, BossBar> barres = new HashMap<>();
+    private final Map<UUID, Integer> morts = new HashMap<>();
+    private final Map<UUID, Integer> tues = new HashMap<>();
+    private final Set<Long> blocsCage = new HashSet<>();
+    private final List<Entity> etiquettes = new ArrayList<>();
+    private @Nullable TextDisplay etiquetteCage;
+
+    private long debutMs = -1;
+    private boolean cageOuverte;
+    private boolean dragonMort;
+    private long tempsDragonMs = -1;
+    private @Nullable String tueurDragon;
+    private boolean quelquUnDansLEnd;
+    private @Nullable Issue issue;
+    private long dernierePasse;
+
+    PartieManhunt(Partie partie, ReglagesManhunt reglages, CarteManhunt carte) {
+        super(partie);
+        this.reglages = reglages;
+        this.carte = carte;
+        this.camp = new Camp(carte.style());
+        this.cleBoussole = new NamespacedKey(partie.cadre().plugin(), "manhunt_boussole");
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Avant l'entrée : rôles, départ, camp
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public @Nullable CompletableFuture<PlanArene> chercherDepart() {
+        List<UUID> ids = new ArrayList<>();
+        for (Participant part : partie.participants()) {
+            ids.add(part.id());
+        }
+        solo = ids.size() <= 1;
+        Set<UUID> volontaires = reglages.volontaires() ? partie.cadre().volontaires(Manhunt.ID) : Set.of();
+        coureurs.addAll(Roles.coureurs(ids, volontaires, reglages.nombreDeCoureurs(ids.size()), partie.graine()));
+        for (UUID id : coureurs) {
+            vies.put(id, Math.max(1, reglages.vies()));
+        }
+        long t0 = System.currentTimeMillis();
+        return new RechercheDepart(partie.cadre().plugin(), partie.world(), carte).chercher().thenApply(d -> {
+            cx = d.x();
+            cy = d.y();
+            cz = d.z();
+            biomeDepart = d.biome();
+            bonPaysage = d.bonPaysage();
+            partie.cadre().plugin().getLogger().info("[minijeux] Manhunt " + partie.id() + " : départ " + cx + " " + cy
+                    + " " + cz + " (" + biomeDepart + (bonPaysage ? "" : ", pas le paysage voulu") + ") trouvé en "
+                    + (System.currentTimeMillis() - t0) + " ms.");
+            return plan();
+        });
+    }
+
+    /** Le vrai plan : une place par joueur (coureurs au sud du camp, chasseurs dans la cage). */
+    private PlanArene plan() {
+        List<PlanArene.Point> placesC = Camp.placesCoureurs();
+        List<PlanArene.Point> placesH = Camp.placesChasseurs();
+        List<PlanArene.Point> out = new ArrayList<>();
+        int ic = 0;
+        int ih = 0;
+        for (Participant part : partie.participants()) {
+            PlanArene.Point rel = coureurs.contains(part.id()) ? placesC.get(ic++ % placesC.size())
+                    : placesH.get(ih++ % placesH.size());
+            out.add(absolu(rel));
+        }
+        return new PlanArene(partie.plan().generateur(), out, absolu(Camp.spectateurs()), cx + 0.5, cz + 0.5, BORDURE,
+                Integer.MIN_VALUE / 2, 2);
+    }
+
+    private PlanArene.Point absolu(PlanArene.Point rel) {
+        return new PlanArene.Point(cx + rel.x(), cy + rel.y(), cz + rel.z(), rel.yaw(), rel.pitch());
+    }
+
+    @Override
+    public void preparer() {
+        World w = partie.world();
+        construireCamp(w);
+        w.setSpawnLocation(cx, cy + 1, cz);
+        WorldBorder b = w.getWorldBorder();
+        b.setCenter(0, 0);
+        b.setSize(BORDURE);
+        for (World x : partie.mondes()) {
+            MondesLies.Trio t = MondesLies.de(x);
+            if (t != null && t.role(x.getUID()) == MondesLies.Role.NETHER) {
+                x.getWorldBorder().setCenter(0, 0);
+                x.getWorldBorder().setSize(BORDURE_NETHER);
+            }
+        }
+        // le rôle de chacun, dès son arrivée dans le camp (pendant le compte à rebours)
+        if (partie.cadre().plugin().isEnabled()) {
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), this::annoncerLesRoles, 2L);
+        }
+    }
+
+    private void construireCamp(World w) {
+        int r = Camp.RAYON_DEGAGE;
+        // dégager au-dessus (arbres, herbes, neige…) dans un rond un peu plus grand que le camp
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (Camp.rayon(dx, dz) > r + 0.5) {
+                    continue;
+                }
+                for (int dy = 1; dy <= Camp.HAUT_DEGAGE; dy++) {
+                    Block bl = w.getBlockAt(cx + dx, cy + dy, cz + dz);
+                    if (!bl.getType().isAir()) {
+                        bl.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+        // les fondations du plancher, jusqu'au terrain (24 blocs au plus)
+        for (int[] c : camp.colonnes()) {
+            for (int dy = -1; dy >= -24; dy--) {
+                Block bl = w.getBlockAt(cx + c[0], cy + dy, cz + c[1]);
+                Material m = bl.getType();
+                if (m.isSolid() && !Tag.LEAVES.isTagged(m) && !Tag.LOGS.isTagged(m)) {
+                    break;
+                }
+                bl.setType(carte.style().fondation(), false);
+            }
+        }
+        for (Camp.Bloc b : camp.blocs()) {
+            Block bl = w.getBlockAt(cx + b.dx(), cy + b.dy(), cz + b.dz());
+            try {
+                BlockData data = Bukkit.createBlockData(b.donnees());
+                bl.setBlockData(data, false);
+            } catch (IllegalArgumentException e) {
+                partie.cadre().plugin().getLogger().log(Level.FINE, "Manhunt : bloc du camp " + b.donnees(), e);
+            }
+        }
+        for (Camp.Bloc b : camp.cage()) {
+            blocsCage.add(cle(cx + b.dx(), cy + b.dy(), cz + b.dz()));
+        }
+        etiquettes.add(etiquette(w, cx + 0.5, cy + 6.6, cz + 0.5, "<gold><b>Camp du QG</b>\n<gray>"
+                + Msg.mini().escapeTags(carte.nom())));
+        if (!solo) {
+            etiquetteCage = etiquette(w, cx + 0.5, cy + 5.4, cz - 4.5, "<red><b>Cage des chasseurs</b>\n<gray>Elle s'ouvre"
+                    + " après l'avance des coureurs");
+            etiquettes.add(etiquetteCage);
+        }
+    }
+
+    private TextDisplay etiquette(World w, double x, double y, double z, String texte) {
+        return w.spawn(new Location(w, x, y, z), TextDisplay.class, td -> {
+            td.text(Msg.mm(texte));
+            td.setBillboard(Display.Billboard.CENTER);
+            td.setPersistent(false);
+            td.setShadowed(true);
+            td.setDefaultBackground(false);
+            td.setBackgroundColor(Color.fromARGB(110, 0, 0, 0));
+        });
+    }
+
+    private static long cle(int x, int y, int z) {
+        return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (y & 0xFFF);
+    }
+
+    private void annoncerLesRoles() {
+        if (partie.nettoyee()) {
+            return;
+        }
+        List<String> noms = new ArrayList<>();
+        for (UUID id : coureurs) {
+            Participant part = partie.participant(id);
+            if (part != null) {
+                noms.add(part.nom());
+            }
+        }
+        String liste = Msg.mini().escapeTags(Classement.liste(noms));
+        for (Player p : partie.joueursDansLArene()) {
+            if (!actif(p)) {
+                continue;
+            }
+            if (solo) {
+                envoyer(p, "<gold>Manhunt · entraînement</gold> <gray>: personne ne te poursuit. Va tuer le dragon de"
+                        + " l'End, à ton rythme (" + minutes(reglages.tempsLimiteMin()) + " au plus).");
+            } else if (coureur(p.getUniqueId())) {
+                envoyer(p, "<aqua><b>Tu es coureur.</b></aqua> <gray>Tue le dragon de l'End avant que les chasseurs"
+                        + " t'attrapent ! Tu as <white>" + reglages.avanceSec() + " s</white> d'avance"
+                        + (vies(p.getUniqueId()) > 1 ? " et <white>" + vies(p.getUniqueId()) + " vies</white>" : "")
+                        + (coureurs.size() > 1 ? ". Avec toi : <white>" + autres(p.getUniqueId()) + "</white>" : "")
+                        + ".");
+                partie.cadre().msg().title(p, "<aqua>Tu es coureur", "<gray>Tue le dragon !", 5, 50, 10);
+            } else {
+                envoyer(p, "<red><b>Tu es chasseur.</b></red> <gray>Attrape " + (coureurs.size() > 1
+                        ? "les coureurs (<white>" + liste + "</white>)" : "<white>" + liste + "</white>")
+                        + " avant qu'" + (coureurs.size() > 1 ? "ils tuent" : "il tue") + " le dragon. Ta boussole"
+                        + " les montre ; tu réapparais à ton lit ou au camp.");
+                partie.cadre().msg().title(p, "<red>Tu es chasseur", "<gray>Attrape " + liste, 5, 50, 10);
+            }
+        }
+    }
+
+    private String autres(UUID moi) {
+        List<String> noms = new ArrayList<>();
+        for (UUID id : coureurs) {
+            Participant part = partie.participant(id);
+            if (part != null && !id.equals(moi)) {
+                noms.add(part.nom());
+            }
+        }
+        return Msg.mini().escapeTags(Classement.liste(noms));
+    }
+
+    @Override
+    public String sousTitreDepart() {
+        return "Manhunt · " + carte.nom();
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Le départ, l'avance, la cage
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void demarrer() {
+        debutMs = System.currentTimeMillis();
+        for (Player p : partie.joueursDansLArene()) {
+            if (!actif(p)) {
+                continue;
+            }
+            if (reglages.kitRapide()) {
+                kit(p);
+            }
+            if (coureur(p.getUniqueId())) {
+                partie.cadre().msg().title(p, "<aqua>Cours !", solo ? "<gray>Le dragon t'attend dans l'End"
+                        : "<gray>Les chasseurs sortent dans " + reglages.avanceSec() + " s", 0, 40, 10);
+                p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.4f, 1.4f);
+            } else {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, (reglages.avanceSec() + 2) * 20, 0,
+                        false, false, false));
+                partie.cadre().msg().title(p, "<red>Attends…", "<gray>La cage s'ouvre dans " + reglages.avanceSec()
+                        + " s", 0, 40, 10);
+            }
+        }
+        if (solo || reglages.avanceSec() <= 0) {
+            ouvrirCage();
+        }
+    }
+
+    /** Départ rapide : de quoi commencer tout de suite. */
+    private void kit(Player p) {
+        p.getInventory().addItem(new ItemStack(Material.STONE_SWORD), new ItemStack(Material.STONE_PICKAXE),
+                new ItemStack(Material.STONE_AXE), new ItemStack(Material.STONE_SHOVEL),
+                new ItemStack(Material.BREAD, 16), new ItemStack(Material.OAK_LOG, 16));
+    }
+
+    private void ouvrirCage() {
+        if (cageOuverte) {
+            return;
+        }
+        cageOuverte = true;
+        World w = partie.world();
+        for (Camp.Bloc b : camp.cage()) {
+            Block bl = w.getBlockAt(cx + b.dx(), cy + b.dy(), cz + b.dz());
+            if (!bl.getType().isAir()) {
+                bl.setType(Material.AIR, false);
+            }
+        }
+        blocsCage.clear();
+        if (etiquetteCage != null) {
+            etiquetteCage.remove();
+            etiquetteCage = null;
+        }
+        Location centre = new Location(w, cx + 0.5, cy + 2, cz - 4.5);
+        w.spawnParticle(Particle.CLOUD, centre, 60, 3, 1.5, 1.2, 0.02);
+        w.playSound(centre, Sound.BLOCK_GLASS_BREAK, 1f, 0.8f);
+        if (solo) {
+            return;
+        }
+        for (Player p : partie.joueursDansLArene()) {
+            if (!actif(p)) {
+                continue;
+            }
+            if (coureur(p.getUniqueId())) {
+                partie.cadre().msg().title(p, "", "<red>Les chasseurs sont lâchés !", 0, 40, 10);
+                p.playSound(p.getLocation(), Sound.ENTITY_WOLF_GROWL, 0.6f, 1f);
+            } else {
+                p.removePotionEffect(PotionEffectType.BLINDNESS);
+                donnerBoussole(p);
+                partie.cadre().msg().title(p, "<red>À la chasse !", "<gray>Clic droit avec la boussole", 0, 40, 10);
+                p.playSound(p.getLocation(), Sound.EVENT_RAID_HORN, 0.7f, 1f);
+                viser(p, true);
+            }
+        }
+    }
+
+    private long avanceRestanteMs(long now) {
+        if (cageOuverte || debutMs < 0) {
+            return 0;
+        }
+        return Math.max(0, debutMs + reglages.avanceSec() * 1000L - now);
+    }
+
+    /** Un chasseur qui sort de la cage avant l'ouverture (ou un coureur qui y entre) y est remis. */
+    void bouge(Player p, PlayerMoveEvent e) {
+        if (cageOuverte || coureur(p.getUniqueId()) || !actif(p) || partie.etat() != Cycle.Etat.EN_COURS
+                || !p.getWorld().getUID().equals(partie.world().getUID())) {
+            return;
+        }
+        Location to = e.getTo();
+        if (!Camp.dansLaCage(to.getX() - cx, to.getY() - cy, to.getZ() - cz)) {
+            Participant part = partie.participant(p.getUniqueId());
+            PlanArene.Point pt = part == null ? null : partie.plan().apparition(part.numero());
+            if (pt != null) {
+                Location back = new Location(p.getWorld(), pt.x(), pt.y(), pt.z(), to.getYaw(), to.getPitch());
+                e.setTo(back);
+            }
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  La boussole
+    // ════════════════════════════════════════════════════════════
+
+    private ItemStack boussole() {
+        ItemStack it = new ItemStack(Material.COMPASS);
+        it.editMeta(meta -> {
+            meta.itemName(Msg.mm("<red>Boussole du chasseur"));
+            meta.lore(List.of(Msg.mm("<!i><gray>Clic droit : vers le coureur le plus proche"),
+                    Msg.mm("<!i><gray>Accroupi + clic droit : choisir le coureur")));
+            meta.getPersistentDataContainer().set(cleBoussole, PersistentDataType.BYTE, (byte) 1);
+        });
+        return it;
+    }
+
+    boolean estBoussole(@Nullable ItemStack it) {
+        return it != null && it.getType() == Material.COMPASS && it.hasItemMeta()
+                && it.getItemMeta().getPersistentDataContainer().has(cleBoussole, PersistentDataType.BYTE);
+    }
+
+    private void donnerBoussole(Player p) {
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (estBoussole(it)) {
+                return;
+            }
+        }
+        if (estBoussole(p.getItemOnCursor())) {
+            return;
+        }
+        Map<Integer, ItemStack> reste = p.getInventory().addItem(boussole());
+        if (!reste.isEmpty()) {
+            // sac plein : la boussole prend la dernière case de la barre, l'objet qui y était tombe par terre
+            ItemStack vieux = p.getInventory().getItem(8);
+            p.getInventory().setItem(8, boussole());
+            if (vieux != null && !vieux.getType().isAir()) {
+                p.getWorld().dropItemNaturally(p.getLocation(), vieux);
+            }
+        }
+    }
+
+    private @Nullable Traqueur.Dim dim(@Nullable World w) {
+        MondesLies.Trio t = MondesLies.de(w);
+        MondesLies.Role r = t == null || w == null ? null : t.role(w.getUID());
+        if (r == null || !partie.contientMonde(w)) {
+            return null;
+        }
+        return switch (r) {
+            case SURFACE -> Traqueur.Dim.SURFACE;
+            case NETHER -> Traqueur.Dim.NETHER;
+            case END -> Traqueur.Dim.END;
+        };
+    }
+
+    private @Nullable World monde(Traqueur.Dim d) {
+        for (World w : partie.mondes()) {
+            if (dim(w) == d) {
+                return w;
+            }
+        }
+        return null;
+    }
+
+    private @Nullable Traqueur.Pos pos(Location l) {
+        Traqueur.Dim d = dim(l.getWorld());
+        return d == null ? null : new Traqueur.Pos(d, l.getX(), l.getY(), l.getZ());
+    }
+
+    private List<Traqueur.Coureur> listeCoureurs() {
+        List<Traqueur.Coureur> out = new ArrayList<>();
+        for (UUID id : coureurs) {
+            Participant part = partie.participant(id);
+            if (part == null) {
+                continue;
+            }
+            boolean absent = partie.absent(id);
+            Location l = null;
+            if (absent) {
+                Absence a = absences.get(id);
+                l = a == null ? null : a.ou();
+            } else {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && partie.dansLArene(p)) {
+                    l = p.getLocation();
+                }
+            }
+            Traqueur.Pos pos = l == null ? null : pos(l);
+            if (pos == null) {
+                pos = new Traqueur.Pos(Traqueur.Dim.SURFACE, cx, cy, cz);
+            }
+            out.add(new Traqueur.Coureur(id, part.nom(), pos, part.enVie() && (l != null), absent));
+        }
+        return out;
+    }
+
+    /** Vise avec la boussole : aiguille mise à jour, et ({@code dire}) ce qu'elle montre dans la barre d'action. */
+    private void viser(Player p, boolean dire) {
+        Traqueur.Pos ici = pos(p.getLocation());
+        if (ici == null) {
+            return;
+        }
+        UUID voulu = choix.get(p.getUniqueId());
+        Traqueur.Visee v = Traqueur.viser(ici, listeCoureurs(), voulu, portails);
+        Location vers = null;
+        String texte;
+        if (v instanceof Traqueur.Cible c) {
+            vers = new Location(p.getWorld(), c.vers().x(), c.vers().y(), c.vers().z());
+            String nom = "<white>" + Msg.mini().escapeTags(c.nom()) + "</white>";
+            if (c.portail()) {
+                texte = "<gold>➜ " + nom + " <gray>est " + c.ou().dans() + " : la boussole montre son portail, "
+                        + Traqueur.distance(c.distance());
+            } else {
+                texte = "<gold>➜ " + nom + " <gray>" + Traqueur.distance(c.distance())
+                        + (c.absent() ? " <yellow>(déconnecté)" : "");
+            }
+        } else {
+            texte = "<gray>" + Msg.mini().escapeTags(((Traqueur.Rien) v).raison());
+        }
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (estBoussole(it)) {
+                Location cible = vers;
+                it.editMeta(CompassMeta.class, m -> {
+                    m.setLodestone(cible);
+                    m.setLodestoneTracked(false);
+                });
+            }
+        }
+        if (dire) {
+            partie.cadre().msg().actionBar(p, 2_500, texte);
+            p.playSound(p.getLocation(), Sound.ITEM_LODESTONE_COMPASS_LOCK, 0.6f, 1.2f);
+        }
+    }
+
+    /** Le menu du choix du coureur suivi. */
+    private final class MenuCible implements MenuDeJeu {
+        private final Inventory inv;
+        private final List<UUID> cases = new ArrayList<>();
+
+        MenuCible(Player p) {
+            inv = Bukkit.createInventory(this, 9, Msg.mm("<dark_red>Suivre quel coureur ?"));
+            ItemStack proche = new ItemStack(Material.COMPASS);
+            proche.editMeta(m -> {
+                m.itemName(Msg.mm("<gold>Le plus proche"));
+                m.lore(List.of(Msg.mm(choix.containsKey(p.getUniqueId()) ? "<!i><green>Clic : suivre le plus proche"
+                        : "<!i><yellow>C'est ton choix")));
+            });
+            inv.setItem(0, proche);
+            cases.add(null);
+            int slot = 1;
+            for (Traqueur.Coureur c : listeCoureurs()) {
+                if (!c.enCourse() || slot > 8) {
+                    continue;
+                }
+                ItemStack tete = new ItemStack(Material.PLAYER_HEAD);
+                boolean moi = c.id().equals(choix.get(p.getUniqueId()));
+                tete.editMeta(SkullMeta.class, m -> {
+                    m.setOwningPlayer(Bukkit.getOfflinePlayer(c.id()));
+                    m.itemName(Msg.mm("<aqua>" + Msg.mini().escapeTags(c.nom())));
+                    m.lore(List.of(Msg.mm("<!i><gray>" + c.pos().dim().nom().substring(0, 1).toUpperCase(Locale.ROOT)
+                                    + c.pos().dim().nom().substring(1) + (c.absent() ? " · déconnecté" : "")),
+                            Msg.mm(moi ? "<!i><yellow>Tu le suis" : "<!i><green>Clic : le suivre")));
+                });
+                inv.setItem(slot++, tete);
+                cases.add(c.id());
+            }
+        }
+
+        @Override
+        public @NotNull Inventory getInventory() {
+            return inv;
+        }
+
+        @Override
+        public void clic(Player p, int slot, boolean droit, boolean maj) {
+            if (slot < 0 || slot >= cases.size() || !partie.dansLArene(p) || !actif(p) || coureur(p.getUniqueId())) {
+                return;
+            }
+            UUID id = cases.get(slot);
+            if (id == null) {
+                choix.remove(p.getUniqueId());
+            } else {
+                choix.put(p.getUniqueId(), id);
+            }
+            p.closeInventory();
+            viser(p, true);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les gestes des joueurs
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void evenement(Player p, Event e) {
+        UUID id = p.getUniqueId();
+        boolean chasseur = !coureur(id);
+        switch (e) {
+            case PlayerInteractEvent ie -> {
+                if (estBoussole(ie.getItem()) && (ie.getAction() == Action.RIGHT_CLICK_AIR
+                        || ie.getAction() == Action.RIGHT_CLICK_BLOCK)) {
+                    ie.setCancelled(true);
+                    if (!chasseur || !cageOuverte) {
+                        return;
+                    }
+                    long vivantsC = listeCoureurs().stream().filter(Traqueur.Coureur::enCourse).count();
+                    if (p.isSneaking() && vivantsC > 1) {
+                        p.openInventory(new MenuCible(p).getInventory());
+                    } else {
+                        viser(p, true);
+                    }
+                    return;
+                }
+                if (!cageOuverte && chasseur) {
+                    ie.setCancelled(true);
+                    return;
+                }
+                Block b = ie.getClickedBlock();
+                if (ie.getAction() == Action.RIGHT_CLICK_BLOCK && b != null && Tag.BEDS.isTagged(b.getType())
+                        && dim(b.getWorld()) == Traqueur.Dim.SURFACE && (chasseur || vies(id) > 1)) {
+                    Location l = b.getLocation();
+                    Location ancien = lits.put(id, l);
+                    if (ancien == null || !ancien.getBlock().equals(b)) {
+                        partie.cadre().msg().actionBar(p, 3_000, "<green>Lit noté : tu réapparaîtras ici.");
+                    }
+                }
+            }
+            case BlockBreakEvent be -> {
+                Block b = be.getBlock();
+                if ((!cageOuverte && chasseur) || blocsCage.contains(cle(b.getX(), b.getY(), b.getZ()))
+                        && b.getWorld().getUID().equals(partie.world().getUID())) {
+                    be.setCancelled(true);
+                }
+            }
+            case BlockPlaceEvent pe -> {
+                if (!cageOuverte && chasseur) {
+                    pe.setCancelled(true);
+                }
+            }
+            case EntityDamageByEntityEvent de -> {
+                if (!cageOuverte) {
+                    de.setCancelled(true); // personne ne se bat pendant l'avance
+                }
+            }
+            case PlayerDropItemEvent de -> {
+                if (estBoussole(de.getItemDrop().getItemStack())) {
+                    de.setCancelled(true);
+                }
+            }
+            case InventoryClickEvent ce -> {
+                // la boussole ne se range nulle part ailleurs que dans son sac
+                if (ce.getView().getTopInventory().getHolder() != p && ce.getClickedInventory() != null
+                        && (estBoussole(ce.getCurrentItem()) || estBoussole(ce.getCursor()))
+                        && ce.getView().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) {
+                    ce.setCancelled(true);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    @Override
+    public void evenementArene(Event e) {
+        // le dragon, c'est l'affaire des coureurs
+        if (e instanceof EntityDamageByEntityEvent de) {
+            Entity cible = de.getEntity() instanceof ComplexEntityPart part ? part.getParent() : de.getEntity();
+            if (!(cible instanceof EnderDragon)) {
+                return;
+            }
+            Player qui = attaquant(de.getDamager());
+            if (qui != null && partie.participant(qui.getUniqueId()) != null && !coureur(qui.getUniqueId())) {
+                de.setCancelled(true);
+                partie.cadre().msg().actionBar(qui, 2_000, "<gray>Le dragon, c'est l'affaire des coureurs !");
+            }
+        }
+    }
+
+    static @Nullable Player attaquant(@Nullable Entity damager) {
+        if (damager instanceof Player p) {
+            return p;
+        }
+        if (damager instanceof Projectile pr && pr.getShooter() instanceof Player p) {
+            return p;
+        }
+        if (damager instanceof org.bukkit.entity.TNTPrimed tnt && tnt.getSource() instanceof Player p) {
+            return p;
+        }
+        return null;
+    }
+
+    /** Un coup reçu (avant qu'il soit peut-être mortel) : pour dire ensuite de quoi le joueur est mort. */
+    void coup(Player victime, EntityDamageEvent e) {
+        String creature = null;
+        Player joueur = null;
+        if (e instanceof EntityDamageByEntityEvent de) {
+            Entity d = de.getDamager();
+            joueur = attaquant(d);
+            if (joueur == null) {
+                Entity src = d instanceof Projectile pr && pr.getShooter() instanceof Entity s ? s : d;
+                if (src instanceof ComplexEntityPart part) {
+                    src = part.getParent();
+                }
+                if (!(src instanceof Player) && !(src instanceof org.bukkit.entity.TNTPrimed)
+                        && !(src instanceof org.bukkit.entity.EnderCrystal)) {
+                    creature = src.getType().getKey().getKey();
+                }
+            }
+            if (joueur != null && joueur.getUniqueId().equals(victime.getUniqueId())) {
+                joueur = null;
+            }
+        }
+        Coup avant = coups.get(victime.getUniqueId());
+        long now = System.currentTimeMillis();
+        // une chute ou du feu juste après un coup d'un joueur : c'est encore lui
+        if (joueur == null && creature == null && avant != null && avant.joueur() != null && now - avant.quand() < COUP_MS) {
+            coups.put(victime.getUniqueId(), new Coup(now, e.getCause().name(), avant.joueur(), avant.nomJoueur(), null));
+            return;
+        }
+        coups.put(victime.getUniqueId(), new Coup(now, e.getCause().name(), joueur == null ? null : joueur.getUniqueId(),
+                joueur == null ? null : joueur.getName(), creature));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les morts et les réapparitions
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public boolean mort(Player p, String cause, @Nullable Player killer) {
+        UUID id = p.getUniqueId();
+        Coup c = coups.remove(id);
+        if (c != null && System.currentTimeMillis() - c.quand() > COUP_MS) {
+            c = null;
+        }
+        String nomTueur = killer != null ? killer.getName() : c == null ? null : c.nomJoueur();
+        UUID idTueur = killer != null ? killer.getUniqueId() : c == null ? null : c.joueur();
+        if (idTueur != null && idTueur.equals(id)) {
+            idTueur = null;
+            nomTueur = null;
+        }
+        String causeTxt = c == null ? (cause.contains("vide") ? "VOID" : null) : c.cause();
+        String phrase = Morts.phrase(causeTxt, nomTueur == null ? null : Msg.mini().escapeTags(nomTueur),
+                c == null ? null : c.creature());
+        morts.merge(id, 1, Integer::sum);
+        boolean estCoureur = coureur(id);
+        if (estCoureur && idTueur != null && partie.participant(idTueur) != null && !coureur(idTueur)) {
+            tues.merge(idTueur, 1, Integer::sum);
+        }
+        Location ici = p.getLocation();
+        lacher(p, ici);
+        String nom = "<white>" + Msg.mini().escapeTags(p.getName()) + "</white>";
+        if (!estCoureur || vies(id) > 1) {
+            if (estCoureur) {
+                vies.merge(id, -1, Integer::sum);
+            }
+            reapparaitre(p);
+            String reste = estCoureur ? " <gray>(" + TextUtil.count(vies(id), "vie restante", "vies restantes") + ")"
+                    : "";
+            annoncer("<gray>" + nom + " " + phrase + "." + reste);
+            partie.cadre().msg().title(p, "<red>Tu es mort", lits.containsKey(id) && litValide(lits.get(id))
+                    ? "<gray>Retour à ton lit" : "<gray>Retour au camp", 0, 40, 10);
+            return true;
+        }
+        // un coureur sans vie : il regarde la fin, là où il est tombé
+        annoncer("<gray>" + nom + " " + phrase + ". <red>" + compteCoureurs() + ".");
+        Player k = idTueur == null ? null : Bukkit.getPlayer(idTueur);
+        partie.eliminer(p, null, k != null && partie.dansLArene(k) ? k : null);
+        if (partie.dansLArene(p) && ici.getWorld() != null && ici.getY() > ici.getWorld().getMinHeight()) {
+            p.teleport(ici.clone().add(0, 2, 0));
+        }
+        for (Player x : partie.joueursDansLArene()) {
+            x.playSound(x.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 0.5f, 1.2f);
+        }
+        return true;
+    }
+
+    /** Ses affaires tombent là où il meurt (pas la boussole) ; rien si c'est dans le vide. */
+    private void lacher(Player p, Location ici) {
+        World w = ici.getWorld();
+        boolean auSol = w != null && ici.getY() > w.getMinHeight();
+        List<ItemStack> tout = new ArrayList<>();
+        for (ItemStack it : p.getInventory().getContents()) {
+            if (it != null && !it.getType().isAir() && !estBoussole(it)) {
+                tout.add(it);
+            }
+        }
+        ItemStack curseur = p.getItemOnCursor();
+        if (!curseur.getType().isAir() && !estBoussole(curseur)) {
+            tout.add(curseur);
+        }
+        p.setItemOnCursor(null);
+        p.getInventory().clear();
+        if (auSol) {
+            for (ItemStack it : tout) {
+                w.dropItemNaturally(ici, it);
+            }
+            int xp = Math.min(100, p.getLevel() * 7);
+            if (xp > 0) {
+                w.spawn(ici, ExperienceOrb.class, o -> o.setExperience(xp));
+            }
+        }
+    }
+
+    private boolean litValide(@Nullable Location l) {
+        return l != null && l.getWorld() != null && partie.contientMonde(l.getWorld()) && Tag.BEDS.isTagged(
+                l.getBlock().getType());
+    }
+
+    private Location lieuDeReapparition(UUID id) {
+        Location lit = lits.get(id);
+        if (litValide(lit)) {
+            return lit.clone().add(0.5, 0.6, 0.5);
+        }
+        lits.remove(id);
+        List<PlanArene.Point> pts = Camp.reapparitions();
+        PlanArene.Point pt = absolu(pts.get(Math.floorMod(id.hashCode(), pts.size())));
+        return new Location(partie.world(), pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch());
+    }
+
+    private void reapparaitre(Player p) {
+        p.setFireTicks(0);
+        p.setFreezeTicks(0);
+        p.setFallDistance(0);
+        p.clearActivePotionEffects();
+        AttributeInstance max = p.getAttribute(Attribute.MAX_HEALTH);
+        p.setHealth(max == null ? 20 : max.getValue());
+        p.setFoodLevel(20);
+        p.setSaturation(5);
+        p.setExp(0);
+        p.setLevel(0);
+        p.setGameMode(GameMode.SURVIVAL);
+        Location l = cageOuverte ? lieuDeReapparition(p.getUniqueId()) : null;
+        if (l == null) {
+            Participant part = partie.participant(p.getUniqueId());
+            PlanArene.Point pt = partie.plan().apparition(part == null ? 0 : part.numero());
+            l = new Location(partie.world(), pt.x(), pt.y(), pt.z(), pt.yaw(), pt.pitch());
+        }
+        p.teleport(l);
+        if (!coureur(p.getUniqueId()) && cageOuverte) {
+            donnerBoussole(p);
+            viser(p, false);
+        }
+        if (reglages.kitRapide()) {
+            kit(p);
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Portails, dragon
+    // ════════════════════════════════════════════════════════════
+
+    /** Un joueur de la partie prend un portail (pas annulé) : on note celui des coureurs pour la boussole. */
+    void portail(Player p, Location depuis, @Nullable Location vers) {
+        if (!coureur(p.getUniqueId()) || !actif(p)) {
+            return;
+        }
+        Traqueur.Pos pos = pos(depuis);
+        if (pos != null) {
+            portails.computeIfAbsent(p.getUniqueId(), k -> new EnumMap<>(Traqueur.Dim.class)).put(pos.dim(), pos);
+        }
+        if (vers != null && dim(vers.getWorld()) == Traqueur.Dim.END) {
+            plateforme(vers);
+        }
+    }
+
+    /** Un joueur arrive dans l'End par un portail : la plateforme d'obsidienne, comme en vanilla. */
+    void plateforme(Location vers) {
+        World w = vers.getWorld();
+        if (w == null) {
+            return;
+        }
+        int x0 = vers.getBlockX();
+        int y0 = vers.getBlockY() - 1;
+        int z0 = vers.getBlockZ();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                w.getBlockAt(x0 + dx, y0, z0 + dz).setType(Material.OBSIDIAN, false);
+                for (int dy = 1; dy <= 3; dy++) {
+                    Block b = w.getBlockAt(x0 + dx, y0 + dy, z0 + dz);
+                    if (!b.getType().isAir()) {
+                        b.setType(Material.AIR, false);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Un joueur de la partie change de monde (dans le trio). */
+    void changeMonde(Player p) {
+        Traqueur.Dim d = dim(p.getWorld());
+        if (d == null || !actif(p)) {
+            return;
+        }
+        if (d == Traqueur.Dim.END && !quelquUnDansLEnd) {
+            quelquUnDansLEnd = true;
+        }
+        if (coureur(p.getUniqueId()) && !solo) {
+            annoncer("<light_purple>⚠ <white>" + Msg.mini().escapeTags(p.getName()) + "</white> entre "
+                    + d.dans() + " !");
+            for (Player x : partie.joueursDansLArene()) {
+                if (!coureur(x.getUniqueId())) {
+                    x.playSound(x.getLocation(), Sound.BLOCK_PORTAL_TRIGGER, 0.25f, 1.6f);
+                }
+            }
+        } else if (solo && d == Traqueur.Dim.END) {
+            partie.cadre().msg().title(p, "<light_purple>L'End", "<gray>Le dragon t'attend", 5, 40, 10);
+        }
+    }
+
+    /** Le dragon de l'End de la partie est mort. */
+    void dragonTue(@Nullable Player tueur) {
+        if (dragonMort || partie.etat() != Cycle.Etat.EN_COURS) {
+            return;
+        }
+        dragonMort = true;
+        tempsDragonMs = debutMs < 0 ? -1 : System.currentTimeMillis() - debutMs;
+        tueurDragon = tueur == null ? null : tueur.getName();
+        annoncer("<light_purple><b>Le dragon est mort !</b></light_purple>" + (tueurDragon == null ? ""
+                : " <gray>(coup final : <white>" + Msg.mini().escapeTags(tueurDragon) + "</white>)"));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Les absents (déconnexion)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public boolean garderPlace(Player p) {
+        if (reglages.absenceSec() <= 0) {
+            return false;
+        }
+        ItemStack[] contenu = p.getInventory().getContents().clone();
+        for (int i = 0; i < contenu.length; i++) {
+            contenu[i] = contenu[i] == null ? null : contenu[i].clone();
+        }
+        absences.put(p.getUniqueId(), new Absence(System.currentTimeMillis() + reglages.absenceSec() * 1000L,
+                p.getLocation().clone(), contenu, p.getLevel(), p.getExp(), p.getHealth(), p.getFoodLevel(),
+                p.getSaturation(), List.copyOf(p.getActivePotionEffects())));
+        annoncer("<yellow>" + Msg.mini().escapeTags(p.getName()) + " a perdu la connexion</yellow> <gray>: sa place"
+                + " est gardée " + minutesSecondes(reglages.absenceSec()) + ".");
+        return true;
+    }
+
+    @Override
+    public @Nullable Location reprise(UUID id) {
+        Absence a = absences.get(id);
+        return a == null || a.ou().getWorld() == null ? null : a.ou();
+    }
+
+    @Override
+    public long absenceRestanteMs(UUID id) {
+        Absence a = absences.get(id);
+        return a == null ? -1 : Math.max(0, a.jusqua() - System.currentTimeMillis());
+    }
+
+    @Override
+    public void repris(Player p) {
+        Absence a = absences.remove(p.getUniqueId());
+        if (a == null) {
+            return;
+        }
+        p.getInventory().setContents(a.contenu());
+        p.setGameMode(GameMode.SURVIVAL);
+        p.setLevel(a.niveau());
+        p.setExp(a.xp());
+        AttributeInstance max = p.getAttribute(Attribute.MAX_HEALTH);
+        p.setHealth(Math.max(1, Math.min(a.vie(), max == null ? 20 : max.getValue())));
+        p.setFoodLevel(a.faim());
+        p.setSaturation(a.saturation());
+        p.clearActivePotionEffects();
+        p.addPotionEffects(a.effets());
+        p.setAllowFlight(false);
+        p.setFlying(false);
+        if (!coureur(p.getUniqueId()) && cageOuverte) {
+            donnerBoussole(p);
+        }
+        if (!cageOuverte && !coureur(p.getUniqueId())) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, (int) (avanceRestanteMs(
+                    System.currentTimeMillis()) / 50) + 40, 0, false, false, false));
+        }
+        partie.cadre().msg().title(p, "<green>Te revoilà !", "<gray>Tu reprends ta partie", 0, 40, 10);
+        annoncer("<green>" + Msg.mini().escapeTags(p.getName()) + " est de retour.");
+    }
+
+    @Override
+    public @Nullable String texteAbandon(UUID id, String nom, boolean entreDeuxManches) {
+        String n = "<white>" + Msg.mini().escapeTags(nom) + "</white>";
+        if (pasRevenus.remove(id)) {
+            return "<gray>" + n + " n'est pas revenu à temps. " + compteCoureurs() + ".";
+        }
+        return "<gray>" + n + " abandonne. " + compteCoureurs() + ".";
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Chaque tour (5 ticks)
+    // ════════════════════════════════════════════════════════════
+
+    @Override
+    public void tick(long now) {
+        if (!cageOuverte && debutMs >= 0 && avanceRestanteMs(now) <= 0) {
+            ouvrirCage();
+        }
+        // les absents partis trop longtemps abandonnent
+        for (Map.Entry<UUID, Absence> e : new ArrayList<>(absences.entrySet())) {
+            if (!partie.absent(e.getKey())) {
+                absences.remove(e.getKey());
+            } else if (now >= e.getValue().jusqua()) {
+                absences.remove(e.getKey());
+                pasRevenus.add(e.getKey());
+                partie.finAbsence(e.getKey());
+            }
+        }
+        if (now - dernierePasse < 1000) {
+            return;
+        }
+        dernierePasse = now;
+        for (Player p : partie.joueursDansLArene()) {
+            barre(p, now);
+            if (!actif(p) || coureur(p.getUniqueId()) || !cageOuverte) {
+                continue;
+            }
+            donnerBoussole(p);
+            viser(p, false);
+        }
+    }
+
+    private void barre(Player p, long now) {
+        UUID id = p.getUniqueId();
+        BossBar b = barres.computeIfAbsent(id, k -> {
+            BossBar x = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.RED, BossBar.Overlay.PROGRESS);
+            p.showBossBar(x);
+            return x;
+        });
+        long avance = avanceRestanteMs(now);
+        long total = reglages.tempsLimiteMin() * 60_000L;
+        long ecoule = debutMs < 0 ? 0 : now - debutMs - reglages.avanceSec() * 1000L;
+        long reste = Math.max(0, total - Math.max(0, ecoule));
+        boolean c = coureur(id);
+        if (!cageOuverte && !solo) {
+            float f = reglages.avanceSec() <= 0 ? 0 : (float) avance / (reglages.avanceSec() * 1000f);
+            b.progress(Math.max(0f, Math.min(1f, f)));
+            b.color(BossBar.Color.YELLOW);
+            b.name(Msg.mm(c ? "<yellow>Avance : <white>" + secondes(avance) + "</white> · fuis !"
+                    : "<yellow>La cage s'ouvre dans <white>" + secondes(avance)));
+        } else {
+            b.progress(total <= 0 ? 0f : Math.max(0f, Math.min(1f, (float) reste / total)));
+            boolean partiel = partie.participant(id) == null || !actif(p);
+            b.color(c ? BossBar.Color.BLUE : BossBar.Color.RED);
+            b.name(Msg.mm(partiel ? "<gray>Le dragon tient encore <white>" + horloge(reste)
+                    : c ? "<aqua>Tue le dragon !</aqua> <gray>Plus que <white>" + horloge(reste)
+                    : "<red>Attrape " + (coureurs.size() > 1 ? "les coureurs" : "le coureur")
+                    + " !</red> <gray>Plus que <white>" + horloge(reste)));
+        }
+        p.showBossBar(b);
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Fin
+    // ════════════════════════════════════════════════════════════
+
+    private int coureursEnCourse() {
+        int n = 0;
+        for (UUID id : coureurs) {
+            Participant part = partie.participant(id);
+            if (part != null && part.enVie()) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private int chasseursLa() {
+        int n = 0;
+        for (Participant part : partie.participants()) {
+            if (!coureur(part.id()) && part.statut() != Participant.Statut.PARTI) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    private List<String> noms(boolean desCoureurs) {
+        List<String> out = new ArrayList<>();
+        for (Participant part : partie.participants()) {
+            if (coureur(part.id()) == desCoureurs && part.statut() != Participant.Statut.PARTI) {
+                out.add(part.nom());
+            }
+        }
+        return out;
+    }
+
+    @Override
+    public Classement.@Nullable Resultat fin() {
+        if (debutMs < 0) {
+            return null;
+        }
+        Issue i = Issue.fin(dragonMort, coureursEnCourse(), chasseursLa(), solo);
+        if (i == null) {
+            return null;
+        }
+        issue = i;
+        return resultat(i);
+    }
+
+    private Classement.Resultat resultat(Issue i) {
+        return switch (i) {
+            case COUREURS -> solo ? Classement.Resultat.sansGagnant("Dragon vaincu")
+                    : Classement.Resultat.equipe(noms(true), false, coureurs.size() > 1 ? "Les coureurs gagnent !"
+                    : "Le coureur gagne !");
+            case FORFAIT_CHASSEURS -> Classement.Resultat.equipe(noms(true), false,
+                    "Les chasseurs sont partis : " + (coureurs.size() > 1 ? "les coureurs gagnent !" : "le coureur gagne !"));
+            case CHASSEURS -> Classement.Resultat.equipe(noms(false), false, "Les chasseurs gagnent !");
+            case ENTRAINEMENT_FINI -> Classement.Resultat.sansGagnant("Entraînement terminé");
+        };
+    }
+
+    @Override
+    public Classement.Resultat finAuTemps() {
+        if (solo) {
+            return Classement.Resultat.sansGagnant("Temps écoulé : le dragon a tenu");
+        }
+        issue = Issue.CHASSEURS;
+        return Classement.Resultat.equipe(noms(false), false, "Le dragon a tenu : les chasseurs gagnent !");
+    }
+
+    @Override
+    public String @Nullable [] titreDeFin(Classement.Resultat r) {
+        Issue i = issue;
+        if (i == null) {
+            return null;
+        }
+        String temps = tempsDragonMs >= 0 ? horloge(tempsDragonMs) : "";
+        return switch (i) {
+            case COUREURS -> new String[]{solo ? "<light_purple>Dragon vaincu !" : "<aqua>" + (coureurs.size() > 1
+                    ? "Les coureurs gagnent !" : "Le coureur gagne !"), "<gray>Le dragon est mort en <white>" + temps};
+            case FORFAIT_CHASSEURS -> new String[]{"<aqua>Victoire des coureurs", "<gray>Les chasseurs sont partis"};
+            case CHASSEURS -> new String[]{"<red>Les chasseurs gagnent !", partie.issue() == Cycle.Issue.TEMPS
+                    ? "<gray>Le dragon a tenu jusqu'au bout" : "<gray>" + (coureurs.size() > 1
+                    ? "Tous les coureurs sont attrapés" : "Le coureur est attrapé")};
+            case ENTRAINEMENT_FINI -> new String[]{"<gold>Fini !", "<gray>Entraînement terminé"};
+        };
+    }
+
+    @Override
+    public @Nullable String bilan(Player viewer) {
+        UUID id = viewer.getUniqueId();
+        if (partie.participant(id) == null) {
+            return null;
+        }
+        List<String> bouts = new ArrayList<>();
+        int m = morts.getOrDefault(id, 0);
+        bouts.add(m == 0 ? "aucune mort" : TextUtil.count(m, "mort", "morts"));
+        if (!coureur(id)) {
+            int t = tues.getOrDefault(id, 0);
+            if (t > 0) {
+                bouts.add(TextUtil.count(t, "coureur tué", "coureurs tués"));
+            }
+        }
+        if (dragonMort && coureur(id) && tempsDragonMs >= 0) {
+            bouts.add("dragon en " + horloge(tempsDragonMs));
+        }
+        return "<gray>Ta partie (" + (coureur(id) ? "coureur" : "chasseur") + ") : <white>" + String.join(", ", bouts)
+                + "</white>.";
+    }
+
+    @Override
+    public boolean compteLesStats() {
+        return !solo;
+    }
+
+    @Override
+    public long dureeFinMs(long parDefaut) {
+        return Math.min(parDefaut, solo ? 8_000 : 12_000);
+    }
+
+    @Override
+    public void finir() {
+        Cycle.Issue fin = partie.issue();
+        boolean jouee = fin == Cycle.Issue.GAGNANT || fin == Cycle.Issue.TEMPS;
+        if (jouee && !solo) {
+            compterStats();
+        }
+        if (jouee && issue != null) {
+            feuxDArtifice(issue.coureursGagnent());
+        }
+        for (Entity e : etiquettes) {
+            if (e.isValid()) {
+                e.remove();
+            }
+        }
+        etiquettes.clear();
+    }
+
+    private void compterStats() {
+        try {
+            String b = "mj." + Manhunt.ID + ".";
+            boolean coureursGagnent = issue != null && issue.coureursGagnent();
+            for (Participant part : partie.participants()) {
+                UUID id = part.id();
+                Compteurs.ajouter(id, b + "morts", morts.getOrDefault(id, 0));
+                if (coureur(id)) {
+                    if (part.statut() != Participant.Statut.PARTI && coureursGagnent) {
+                        Compteurs.ajouter(id, b + "victoires-coureur", 1);
+                    }
+                    if (dragonMort && part.statut() != Participant.Statut.PARTI) {
+                        Compteurs.ajouter(id, b + "dragons", 1);
+                        if (tempsDragonMs > 0) {
+                            Compteurs.min(id, b + "meilleur-temps-dragon", tempsDragonMs);
+                        }
+                    }
+                } else {
+                    Compteurs.ajouter(id, b + "kills-coureur", tues.getOrDefault(id, 0));
+                    if (part.statut() != Participant.Statut.PARTI && !coureursGagnent && issue != null) {
+                        Compteurs.ajouter(id, b + "victoires-chasseur", 1);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Manhunt : stats", t);
+        }
+    }
+
+    private void feuxDArtifice(boolean coureursGagnent) {
+        try {
+            for (Player p : partie.joueursDansLArene()) {
+                Participant part = partie.participant(p.getUniqueId());
+                if (part == null || part.statut() == Participant.Statut.PARTI || p.getGameMode() == GameMode.SPECTATOR
+                        || coureur(p.getUniqueId()) != coureursGagnent) {
+                    continue;
+                }
+                Location at = p.getLocation();
+                at.getWorld().spawn(at.clone().add(0, 1, 0), Firework.class, fw -> {
+                    FireworkMeta meta = fw.getFireworkMeta();
+                    meta.addEffect(FireworkEffect.builder().with(FireworkEffect.Type.BALL_LARGE)
+                            .withColor(coureursGagnent ? Color.AQUA : Color.RED).withFade(Color.WHITE).trail(true)
+                            .build());
+                    meta.setPower(1);
+                    fw.setFireworkMeta(meta);
+                    fw.setSilent(false);
+                });
+            }
+        } catch (Throwable t) {
+            partie.cadre().plugin().getLogger().log(Level.FINE, "Manhunt : feu d'artifice", t);
+        }
+    }
+
+    @Override
+    public void elimine(Participant p, @Nullable Player killer) {
+        if (p.statut() != Participant.Statut.PARTI) {
+            return;
+        }
+        absences.remove(p.id());
+        Player pl = Bukkit.getPlayer(p.id());
+        BossBar b = barres.remove(p.id());
+        if (pl != null && b != null) {
+            pl.hideBossBar(b);
+        }
+    }
+
+    @Override
+    public void nettoyer() {
+        for (Map.Entry<UUID, BossBar> e : new ArrayList<>(barres.entrySet())) {
+            Player pl = Bukkit.getPlayer(e.getKey());
+            if (pl != null) {
+                pl.hideBossBar(e.getValue());
+            }
+        }
+        barres.clear();
+        absences.clear();
+        Cycle.Issue fin = partie.issue();
+        if (fin != Cycle.Issue.GAGNANT && fin != Cycle.Issue.TEMPS) {
+            return;
+        }
+        List<UUID> joueurs = new ArrayList<>();
+        for (Player p : partie.joueursDansLArene()) {
+            Participant part = partie.participant(p.getUniqueId());
+            if (part != null && part.statut() != Participant.Statut.PARTI) {
+                joueurs.add(p.getUniqueId());
+            }
+        }
+        if (!joueurs.isEmpty() && partie.cadre().plugin().isEnabled()) {
+            Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> proposerRevanche(joueurs), REVANCHE_TICKS);
+        }
+    }
+
+    private void proposerRevanche(List<UUID> joueurs) {
+        Location salon = partie.cadre().salon();
+        if (salon == null || salon.getWorld() == null) {
+            return;
+        }
+        for (UUID id : joueurs) {
+            Player p = Bukkit.getPlayer(id);
+            if (p == null || !p.isOnline() || !Espaces.isMiniJeux(p)
+                    || !p.getWorld().getUID().equals(salon.getWorld().getUID())) {
+                continue;
+            }
+            partie.cadre().msg().send(p, "<gray>Une revanche ? <click:run_command:'/qg rejoindre " + Manhunt.ID
+                    + "'><hover:show_text:'<gray>Rejoindre la file du Manhunt'><green>[Rejouer]</green></hover></click>");
+        }
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Affichage
+    // ════════════════════════════════════════════════════════════
+
+    private String compteCoureurs() {
+        int n = coureursEnCourse();
+        return n == 0 ? "Plus aucun coureur en course" : TextUtil.count(n, "coureur en course", "coureurs en course");
+    }
+
+    @Override
+    public @Nullable String compteVivants(int vivants) {
+        return compteCoureurs();
+    }
+
+    @Override
+    public @Nullable String ligneVivants(int vivants) {
+        return "<aqua>●</aqua> <white>" + compteCoureurs();
+    }
+
+    @Override
+    public @Nullable String ligneTemps(long now) {
+        if (debutMs < 0) {
+            return null;
+        }
+        long avance = avanceRestanteMs(now);
+        if (!cageOuverte && !solo) {
+            return "<yellow>Avance : <white>" + secondes(avance);
+        }
+        long total = reglages.tempsLimiteMin() * 60_000L;
+        long ecoule = now - debutMs - reglages.avanceSec() * 1000L;
+        return "<gray>Temps : <white>" + horloge(Math.max(0, total - Math.max(0, ecoule)));
+    }
+
+    @Override
+    public String titreTableau(Player viewer) {
+        return "<gold><b>Manhunt</b>";
+    }
+
+    @Override
+    public List<String> lignes(Player viewer) {
+        List<String> out = new ArrayList<>();
+        UUID me = viewer.getUniqueId();
+        if (partie.participant(me) != null) {
+            out.add(coureur(me) ? "<gray>Tu es <aqua>coureur" + (vies(me) > 1 ? " <gray>(" + TextUtil.count(vies(me),
+                    "vie", "vies") + ")" : "") : "<gray>Tu es <red>chasseur");
+        }
+        out.add("");
+        for (UUID id : coureurs) {
+            Participant part = partie.participant(id);
+            if (part == null) {
+                continue;
+            }
+            String n = Msg.mini().escapeTags(part.nom());
+            if (part.statut() == Participant.Statut.PARTI) {
+                out.add("<dark_gray>✘ " + n + " (parti)");
+            } else if (!part.enVie()) {
+                out.add("<red>✘ <gray>" + n);
+            } else if (partie.absent(id)) {
+                out.add("<yellow>⌛ <white>" + n + " <gray>" + secondes(absenceRestanteMs(id)));
+            } else {
+                Player p = Bukkit.getPlayer(id);
+                Traqueur.Dim d = p == null ? null : dim(p.getWorld());
+                out.add("<aqua>● <white>" + n + (d == null ? "" : " <gray>· " + d.court()));
+            }
+        }
+        if (!solo) {
+            out.add("<red>" + TextUtil.count(chasseursLa(), "chasseur", "chasseurs"));
+        }
+        if (quelquUnDansLEnd && !dragonMort) {
+            Double vie = vieDuDragon();
+            if (vie != null) {
+                out.add("<light_purple>Dragon : <white>" + Math.round(vie * 100) + " %");
+            }
+        }
+        return out;
+    }
+
+    private @Nullable Double vieDuDragon() {
+        World end = monde(Traqueur.Dim.END);
+        DragonBattle bat = end == null ? null : end.getEnderDragonBattle();
+        EnderDragon d = bat == null ? null : bat.getEnderDragon();
+        if (d == null) {
+            return null;
+        }
+        AttributeInstance max = d.getAttribute(Attribute.MAX_HEALTH);
+        double m = max == null ? 200 : max.getValue();
+        return Math.max(0, Math.min(1, d.getHealth() / m));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  Petits outils
+    // ════════════════════════════════════════════════════════════
+
+    boolean coureur(UUID id) {
+        return coureurs.contains(id);
+    }
+
+    private int vies(UUID id) {
+        return vies.getOrDefault(id, 0);
+    }
+
+    /** En jeu : participant en vie, dans le trio, pendant le jeu. */
+    private boolean actif(Player p) {
+        Participant part = partie.participant(p.getUniqueId());
+        return part != null && part.enVie() && partie.dansLArene(p) && p.getGameMode() != GameMode.SPECTATOR;
+    }
+
+    Partie laPartie() {
+        return partie;
+    }
+
+    boolean cageOuverte() {
+        return cageOuverte;
+    }
+
+    private void annoncer(String text) {
+        for (Player p : partie.joueursDansLArene()) {
+            partie.cadre().msg().send(p, text);
+        }
+    }
+
+    private void envoyer(Player p, String text) {
+        partie.cadre().msg().send(p, text);
+    }
+
+    static String secondes(long ms) {
+        long s = (ms + 999) / 1000;
+        return s >= 60 ? horloge(ms) : s + " s";
+    }
+
+    /** « 1:05:09 », « 12:30 ». */
+    static String horloge(long ms) {
+        long s = Math.max(0, ms) / 1000;
+        long h = s / 3600;
+        long m = (s % 3600) / 60;
+        long r = s % 60;
+        return h > 0 ? String.format(Locale.ROOT, "%d:%02d:%02d", h, m, r) : String.format(Locale.ROOT, "%d:%02d", m, r);
+    }
+
+    /** « 90 minutes », « 1 minute ». */
+    static String minutes(int n) {
+        return TextUtil.count(n, "minute", "minutes");
+    }
+
+    /** « 2 minutes », « 30 secondes », « 1 minute 30 ». */
+    static String minutesSecondes(int sec) {
+        if (sec < 60) {
+            return TextUtil.count(sec, "seconde", "secondes");
+        }
+        int m = sec / 60;
+        int s = sec % 60;
+        return s == 0 ? minutes(m) : TextUtil.count(m, "minute", "minutes") + " " + s;
+    }
+
+    /**
+     * L'état de la partie pour le banc de test ({@link PorteManhunt}) : « carte=foret camp=12,70,-30 cage=true
+     * coureurs=Alice dragon=false fin=- » et, pour ce joueur, « role=chasseur vies=0 dim=SURFACE boussole=… ».
+     */
+    String etatBanc(@Nullable Player p) {
+        List<String> nc = new ArrayList<>();
+        for (UUID id : coureurs) {
+            Participant part = partie.participant(id);
+            nc.add(part == null ? id.toString() : part.nom());
+        }
+        StringBuilder sb = new StringBuilder("carte=" + carte.id() + " biome=" + biomeDepart + " bonpaysage=" + bonPaysage
+                + " camp=" + cx + "," + cy + "," + cz + " cage=" + cageOuverte + " coureurs=" + String.join(",", nc)
+                + " solo=" + solo + " dragon=" + dragonMort + " end=" + quelquUnDansLEnd + " absents="
+                + partie.absents().size() + " issue=" + (issue == null ? "-" : issue.name()));
+        if (p != null) {
+            UUID id = p.getUniqueId();
+            sb.append(" role=").append(partie.participant(id) == null ? "-" : coureur(id) ? "coureur" : "chasseur")
+                    .append(" vies=").append(vies(id)).append(" dim=").append(dim(p.getWorld()))
+                    .append(" morts=").append(morts.getOrDefault(id, 0)).append(" tues=").append(tues.getOrDefault(id, 0))
+                    .append(" lit=").append(lits.containsKey(id));
+            String b = "-";
+            for (ItemStack it : p.getInventory().getContents()) {
+                if (estBoussole(it) && it.getItemMeta() instanceof CompassMeta cm) {
+                    Location l = cm.getLodestone();
+                    b = l == null ? "rien" : String.format(Locale.ROOT, "%s:%.0f,%.0f,%.0f",
+                            l.getWorld() == null ? "?" : l.getWorld().getName(), l.getX(), l.getY(), l.getZ());
+                }
+            }
+            sb.append(" boussole=").append(b);
+            Map<Traqueur.Dim, Traqueur.Pos> pp = portails.get(id);
+            sb.append(" portails=").append(pp == null ? 0 : pp.size());
+        }
+        return sb.toString();
+    }
+}

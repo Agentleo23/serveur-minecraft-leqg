@@ -50,6 +50,14 @@ final class EcouteurJeux implements Listener {
         return w != null && m.salonWorld() != null && w.getUID().equals(m.salonWorld().getUID());
     }
 
+    /**
+     * Un monde complet (le Manhunt : monde normal, Nether et End liés) vit comme en survie : créatures, butin, dégâts
+     * des animaux et des monstres, explosions. Jamais une arène ordinaire, ni le salon, ni la survie.
+     */
+    private static boolean vivant(@Nullable World w) {
+        return w != null && fr.leqg.core.espace.MondesLies.de(w) != null;
+    }
+
     private static boolean admin(Player p) {
         return p.hasPermission("leqg.admin") && p.getGameMode() == GameMode.CREATIVE;
     }
@@ -150,7 +158,7 @@ final class EcouteurJeux implements Listener {
         if (!Espaces.isMiniJeux(e) || salon(e.getWorld())) {
             return;
         }
-        if (e instanceof org.bukkit.entity.LivingEntity || e instanceof org.bukkit.entity.Item) {
+        if (!vivant(e.getWorld()) && (e instanceof org.bukkit.entity.LivingEntity || e instanceof org.bukkit.entity.Item)) {
             event.setCancelled(true);
         }
         Partie p = m.partieDuMonde(e.getWorld());
@@ -191,8 +199,8 @@ final class EcouteurJeux implements Listener {
     }
 
     private void filtrerExplosion(World w, java.util.List<org.bukkit.block.Block> blocs) {
-        if (!Espaces.isMiniJeux(w)) {
-            return;
+        if (!Espaces.isMiniJeux(w) || vivant(w)) {
+            return; // un monde complet : les explosions cassent comme en survie
         }
         Partie p = salon(w) ? null : m.partieDuMonde(w);
         if (p == null || p.etat() != Cycle.Etat.EN_COURS || p.enEntracte() || blocs.isEmpty()) {
@@ -222,7 +230,11 @@ final class EcouteurJeux implements Listener {
         World from = event.getFrom().getWorld();
         World to = event.getTo().getWorld();
         if (from != null && Espaces.isMiniJeux(from) && (to == null || !to.getUID().equals(from.getUID()))) {
-            event.setCancelled(true);
+            // dans un monde complet, on suit un joueur de la même partie au Nether ou dans l'End
+            Partie p = m.partieDuMonde(from);
+            if (p == null || to == null || !p.contientMonde(to)) {
+                event.setCancelled(true);
+            }
         }
     }
 
@@ -292,7 +304,9 @@ final class EcouteurJeux implements Listener {
             event.setCancelled(true);
             return;
         }
-        event.setDropItems(false);
+        if (!vivant(p.getWorld())) {
+            event.setDropItems(false);
+        }
         partie.jeu().evenement(p, event);
     }
 
@@ -395,7 +409,7 @@ final class EcouteurJeux implements Listener {
     public void onLaunch(org.bukkit.event.entity.ProjectileLaunchEvent event) {
         if (event.getEntity().getShooter() instanceof Player p) {
             Partie partie = enJeu(p);
-            if (partie != null && partie.world().getUID().equals(event.getEntity().getWorld().getUID())) {
+            if (partie != null && partie.contientMonde(event.getEntity().getWorld())) {
                 auJeu(partie, p, event);
             }
         }
@@ -471,6 +485,9 @@ final class EcouteurJeux implements Listener {
         }
         // une créature posée par un joueur pendant le jeu (Build Battle : un animal, un support d'armure) : au jeu
         // de décider ; tout le reste (apparitions naturelles, golems, Wither…) n'apparaît jamais
+        if (vivant(w)) {
+            return; // un monde complet : les créatures apparaissent comme en survie (et le dragon dans l'End)
+        }
         Partie partie = salon(w) ? null : m.partieDuMonde(w);
         boolean ok = false;
         if (partie != null && partie.etat() == Cycle.Etat.EN_COURS && !partie.enEntracte()) {

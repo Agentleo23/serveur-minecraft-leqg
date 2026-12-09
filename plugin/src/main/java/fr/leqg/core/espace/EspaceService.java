@@ -120,6 +120,7 @@ public final class EspaceService implements Listener {
         HandlerList.unregisterAll(this);
         HandlerList.unregisterAll(garde);
         Espaces.oublierTout();
+        MondesLies.oublierTout();
     }
 
     public CoffreStore store() {

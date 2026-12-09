@@ -14,6 +14,8 @@ import fr.leqg.minijeux.jeux.deathrun.CarteDeathRun;
 import fr.leqg.minijeux.jeux.deathrun.ReglagesDeathRun;
 import fr.leqg.minijeux.jeux.lemur.CarteLeMur;
 import fr.leqg.minijeux.jeux.lemur.ReglagesLeMur;
+import fr.leqg.minijeux.jeux.manhunt.CarteManhunt;
+import fr.leqg.minijeux.jeux.manhunt.ReglagesManhunt;
 import fr.leqg.minijeux.jeux.parkour.CarteParkour;
 import fr.leqg.minijeux.jeux.parkour.Mode;
 import fr.leqg.minijeux.jeux.parkour.ReglagesParkour;
@@ -67,6 +69,7 @@ import java.util.function.Consumer;
  * @param deathrun           les réglages du Death Run
  * @param lemur              les réglages du Mur
  * @param parkour            les réglages du Parkour et Dropper
+ * @param manhunt            les réglages du Manhunt
  */
 public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int combatSecondes, boolean annonceConnexion,
                                String annonceTexte, boolean annoncesSurvie, int fileDelaiSecondes,
@@ -78,7 +81,7 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                                ReglagesSkyWars skywars, ReglagesDessine dessine,
                                ReglagesDrapeau drapeau, ReglagesDefense defense,
                                ReglagesDeathRun deathrun, ReglagesLeMur lemur,
-                               ReglagesParkour parkour) {
+                               ReglagesParkour parkour, ReglagesManhunt manhunt) {
 
     static final String DEF_ANNONCE = "<dark_gray>🎮 Envie d'une pause ? <white>/minijeux</white> : des mini-jeux entre"
             + " potes (tes affaires de survie restent au chaud).";
@@ -89,7 +92,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 ReglagesLoupGarou.defaut(), ReglagesTntRun.defaut(), ReglagesMeurtre.defaut(),
                 ReglagesBlockParty.defaut(), ReglagesCacheCache.defaut(), ReglagesSkyWars.defaut(),
                 ReglagesDessine.defaut(), ReglagesDrapeau.defaut(), ReglagesDefense.defaut(),
-                ReglagesDeathRun.defaut(), ReglagesLeMur.defaut(), ReglagesParkour.defaut());
+                ReglagesDeathRun.defaut(), ReglagesLeMur.defaut(), ReglagesParkour.defaut(),
+                ReglagesManhunt.defaut());
     }
 
     /**
@@ -128,6 +132,61 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 r.bool("jeux.lemur.bonus", d.bonus()),
                 carte,
                 r.bool("jeux.lemur.vote-de-la-carte", d.vote()));
+    }
+
+    /** Les réglages du Manhunt ({@code jeux.manhunt}), avec des valeurs sûres et un avertissement si besoin. */
+    private static ReglagesManhunt manhunt(Reader r, Consumer<String> warn) {
+        ReglagesManhunt d = ReglagesManhunt.defaut();
+        int min = r.integer("jeux.manhunt.joueurs-min", d.joueursMin(), 1, ReglagesManhunt.JOUEURS_MAX);
+        int max = r.integer("jeux.manhunt.joueurs-max", d.joueursMax(), 1, ReglagesManhunt.JOUEURS_MAX);
+        if (min > max) {
+            warn.accept("minijeux.yml : jeux.manhunt.joueurs-min (" + min + ") est plus grand que joueurs-max ("
+                    + max + ") : " + max + " utilisé");
+            min = max;
+        }
+        String nomCarte = r.str("jeux.manhunt.carte", "auto");
+        CarteManhunt carte = null;
+        if (!nomCarte.equalsIgnoreCase("auto")) {
+            carte = CarteManhunt.lire(nomCarte);
+            if (carte == null) {
+                warn.accept("minijeux.yml : jeux.manhunt.carte doit valoir auto, plaines, foret, montagnes, nord ou"
+                        + " desert (« " + nomCarte + " ») : auto utilisé");
+            }
+        }
+        String nomDiff = r.str("jeux.manhunt.difficulte", "normale").strip().toLowerCase(java.util.Locale.ROOT);
+        org.bukkit.Difficulty diff = switch (nomDiff) {
+            case "facile", "easy" -> org.bukkit.Difficulty.EASY;
+            case "normale", "normal" -> org.bukkit.Difficulty.NORMAL;
+            case "difficile", "hard" -> org.bukkit.Difficulty.HARD;
+            default -> {
+                warn.accept("minijeux.yml : jeux.manhunt.difficulte doit valoir facile, normale ou difficile (« "
+                        + nomDiff + " ») : normale utilisée");
+                yield org.bukkit.Difficulty.NORMAL;
+            }
+        };
+        Object brut = r.c.get("jeux.manhunt.coureurs");
+        String nomCoureurs = brut instanceof Number || brut instanceof String ? String.valueOf(brut).strip() : "auto";
+        int coureurs = 0;
+        if (!nomCoureurs.equalsIgnoreCase("auto")) {
+            try {
+                coureurs = Math.max(1, Math.min(5, Integer.parseInt(nomCoureurs)));
+            } catch (NumberFormatException e) {
+                warn.accept("minijeux.yml : jeux.manhunt.coureurs doit valoir auto ou un nombre de 1 à 5 (« "
+                        + nomCoureurs + " ») : auto utilisé");
+            }
+        }
+        return new ReglagesManhunt(r.bool("jeux.manhunt.visible", d.visible()), min, max, coureurs,
+                r.integer("jeux.manhunt.deux-coureurs-des", d.deuxCoureursDes(), 3, ReglagesManhunt.JOUEURS_MAX),
+                r.bool("jeux.manhunt.volontaires", d.volontaires()),
+                r.integer("jeux.manhunt.avance-secondes", d.avanceSec(), 0, 120),
+                r.integer("jeux.manhunt.temps-limite-minutes", d.tempsLimiteMin(), 10, 240),
+                r.integer("jeux.manhunt.vies-coureur", d.vies(), 1, 5),
+                r.integer("jeux.manhunt.absence-secondes", d.absenceSec(), 0, 600),
+                r.bool("jeux.manhunt.depart-rapide", d.kitRapide()),
+                diff,
+                r.integer("jeux.manhunt.parties-en-meme-temps", d.partiesMax(), 1, 3),
+                carte,
+                r.bool("jeux.manhunt.vote-de-la-carte", d.vote()));
     }
 
     /** Les réglages du Parkour et Dropper ({@code jeux.parkour}), avec des valeurs sûres et un avertissement si besoin. */
@@ -636,7 +695,8 @@ public record MiniJeuxSettings(boolean ouvert, int preparationSecondes, int comb
                 defense(r, warn),
                 deathrun(r, warn),
                 lemur(r, warn),
-                parkour(r, warn));
+                parkour(r, warn),
+                manhunt(r, warn));
     }
 
     /** Lecture tolérante : la valeur lue, ou une valeur sûre avec un avertissement. */

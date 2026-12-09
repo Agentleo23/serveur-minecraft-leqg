@@ -169,6 +169,12 @@ final class MiniJeuxAdmin extends Subcommand {
             plugin.msg().send(sender, refus);
             return;
         }
+        if (m.complet(t)) {
+            plugin.msg().send(sender, "<red>Une partie " + MiniJeuxModule.deJeu(Msg.mini().escapeTags(t.nom()))
+                    + " est déjà en cours</red> <gray>(" + TextUtil.count(t.partiesMax(), "partie", "parties")
+                    + " à la fois au plus : réglage <white>parties-max</white>).</gray>");
+            return;
+        }
         if (t.dessinLong()) {
             plugin.msg().send(sender, "<gray>Carte de <white><j></white> en cours de dessin (en arrière-plan)…</gray>",
                     Msg.p("j", t.nom()));

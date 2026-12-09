@@ -66,4 +66,29 @@ public interface TypeDeJeu {
     default boolean visible() {
         return true;
     }
+
+    /**
+     * Le jeu se joue-t-il dans un monde complet (monde normal, Nether et End jetables, liés entre eux : le Manhunt) au
+     * lieu d'une arène dessinée ? Par défaut : non.
+     */
+    default boolean mondeComplet() {
+        return false;
+    }
+
+    /**
+     * La préparation la plus longue permise (ms) : 30 s par défaut ; plus pour un monde complet à chercher et charger.
+     */
+    default long preparationMaxMs() {
+        return 30_000;
+    }
+
+    /** Combien de parties de ce jeu peuvent tourner en même temps (0 : sans limite, par défaut). */
+    default int partiesMax() {
+        return 0;
+    }
+
+    /** La difficulté d'un monde complet (normale par défaut). */
+    default org.bukkit.Difficulty difficulteMonde() {
+        return org.bukkit.Difficulty.NORMAL;
+    }
 }

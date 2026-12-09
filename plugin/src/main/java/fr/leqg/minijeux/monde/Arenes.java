@@ -95,6 +95,74 @@ public final class Arenes {
     }
 
     /**
+     * Crée le trio d'une partie en monde complet (le Manhunt) : un monde normal généré comme en survie (structures
+     * comprises, avec la graine de la partie), son Nether et son End, de clés {@code leqg:partie_<jeu>_<n>},
+     * {@code …_nether} et {@code …_end}, jamais enregistrés. Le point d'apparition est imposé (pas de recherche sur le
+     * thread principal) : le jeu cherche son vrai départ ensuite, en arrière-plan. Thread principal, quelques dizaines
+     * de millisecondes ; rien n'est chargé autour.
+     *
+     * @return {surface, nether, end}
+     */
+    public List<World> creerTrio(String jeu, Regles regles, long graine, @Nullable Path dossierLeqg, boolean tempsDuMonde,
+                                 org.bukkit.Difficulty difficulte) {
+        long t0 = System.nanoTime();
+        NamespacedKey key;
+        while (true) {
+            key = nouvelleCle(jeu, dossierLeqg);
+            String k = key.getKey();
+            if (libre(k + "_nether", dossierLeqg) && libre(k + "_end", dossierLeqg)) {
+                break;
+            }
+        }
+        List<World> mondes = new ArrayList<>();
+        try {
+            mondes.add(creerVanilla(key, World.Environment.NORMAL, graine));
+            mondes.add(creerVanilla(new NamespacedKey(Espaces.NAMESPACE, key.getKey() + "_nether"),
+                    World.Environment.NETHER, graine));
+            mondes.add(creerVanilla(new NamespacedKey(Espaces.NAMESPACE, key.getKey() + "_end"),
+                    World.Environment.THE_END, graine));
+        } catch (RuntimeException e) {
+            for (World w : mondes) {
+                try {
+                    supprimer(w, true);
+                } catch (RuntimeException ignored) {
+                    // il le sera au prochain démarrage
+                }
+            }
+            throw e;
+        }
+        for (World w : mondes) {
+            ReglesMonde.appliquerTrio(w, regles, tempsDuMonde, difficulte);
+        }
+        creees += 3;
+        dernierCreationMs = (System.nanoTime() - t0) / 1_000_000;
+        return mondes;
+    }
+
+    private static boolean libre(String key, @Nullable Path dossierLeqg) {
+        return Bukkit.getWorld(new NamespacedKey(Espaces.NAMESPACE, key)) == null
+                && (dossierLeqg == null || !Files.exists(dossierLeqg.resolve(key)));
+    }
+
+    private static World creerVanilla(NamespacedKey key, World.Environment env, long graine) {
+        WorldCreator c = WorldCreator.ofKey(key)
+                .environment(env)
+                .generateStructures(true)
+                .bonusChest(false)
+                .seed(graine);
+        if (env == World.Environment.NORMAL) {
+            // sans point imposé, le jeu chercherait un point d'apparition sur le thread principal (plus de 2 s)
+            c.forcedSpawnPosition(Position.block(0, 100, 0), 0f, 0f);
+        }
+        World w = c.createWorld();
+        if (w == null) {
+            throw new IllegalStateException("monde " + key + " non créé");
+        }
+        w.setAutoSave(false);
+        return w;
+    }
+
+    /**
      * Décharge l'arène (sans l'enregistrer) et supprime son dossier en arrière-plan. Les joueurs doivent déjà en
      * être sortis.
      *

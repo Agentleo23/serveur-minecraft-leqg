@@ -89,7 +89,9 @@ final class PublishedConfigs {
                     // 2.15.0 : Death Run (la 2.16.0 ajoute Le Mur, jeux.lemur)
                     "5e941e5dd69775325412f879ea32f63b570458acbf1510772cb92df5f9428fa2", // 2.15.0
                     // 2.16.0 : Le Mur (la 2.17.0 ajoute Parkour et Dropper, jeux.parkour)
-                    "02684b5f9078cf450181acb361df831eaa61949965c6131f84c55395692da835" // 2.16.0
+                    "02684b5f9078cf450181acb361df831eaa61949965c6131f84c55395692da835", // 2.16.0
+                    // 2.17.0 : Parkour et Dropper (la 2.18.0 ajoute le Manhunt, jeux.manhunt)
+                    "25b3f6e85095f4c548c54ebaf7f260d86af72339531cd3a3006b119c8855821c" // 2.17.0
             )),
             Map.entry("voix.yml", Set.of(
                     "d40b98b5e7ba5acdc7fcb83c6117f49a8af97717c68880d09491896a107e5bb4", // b27d84b

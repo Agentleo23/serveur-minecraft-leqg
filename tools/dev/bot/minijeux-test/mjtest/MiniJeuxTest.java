@@ -471,6 +471,87 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                     }
                     s.sendMessage("parkour " + fr.leqg.minijeux.jeux.parkour.PorteParkour.etat(pa, p));
                 }
+                case "manhunt" -> {
+                    // mjtest manhunt <joueur> [dragon|portail nether|portail end|mondes] (banc du Manhunt) : l'état de la
+                    // partie et du joueur ; tuer le dragon de l'End de la partie (un vrai coup du joueur, si le dragon
+                    // est là) ; poser un vrai portail sur le joueur ; les mondes de la partie
+                    Object partie = partieDe(p.getWorld());
+                    if (partie == null) {
+                        s.sendMessage("manhunt pas de partie");
+                        return;
+                    }
+                    fr.leqg.minijeux.jeu.Partie pa = (fr.leqg.minijeux.jeu.Partie) partie;
+                    if (args.length >= 3 && args[2].equals("mondes")) {
+                        StringBuilder sb = new StringBuilder("mondes");
+                        for (org.bukkit.World w : pa.mondes()) {
+                            sb.append(' ').append(w.getName()).append(':').append(w.getEnvironment());
+                        }
+                        s.sendMessage(sb.toString());
+                        return;
+                    }
+                    if (args.length >= 3 && args[2].equals("dragon")) {
+                        org.bukkit.World end = null;
+                        for (org.bukkit.World w : pa.mondes()) {
+                            if (w.getEnvironment() == org.bukkit.World.Environment.THE_END) {
+                                end = w;
+                            }
+                        }
+                        org.bukkit.entity.EnderDragon d = null;
+                        if (end != null) {
+                            end.getChunkAt(0, 0).load(true);
+                            var bat = end.getEnderDragonBattle();
+                            d = bat == null ? null : bat.getEnderDragon();
+                            if (d == null) {
+                                for (org.bukkit.entity.EnderDragon x : end.getEntitiesByClass(org.bukkit.entity.EnderDragon.class)) {
+                                    d = x;
+                                }
+                            }
+                        }
+                        if (d != null && p.getWorld().equals(end)) {
+                            d.damage(100_000, p);
+                            if (!d.isDead()) {
+                                d.setHealth(0);
+                            }
+                            s.sendMessage("dragon tue");
+                        } else {
+                            s.sendMessage("dragon simule " + fr.leqg.minijeux.jeux.manhunt.PorteManhunt.dragonTue(pa, p)
+                                    + " (present=" + (d != null) + ")");
+                        }
+                        return;
+                    }
+                    if (args.length >= 4 && args[2].equals("portail")) {
+                        org.bukkit.Location l = p.getLocation().getBlock().getLocation();
+                        if (args[3].equals("end")) {
+                            l.getBlock().setType(Material.END_PORTAL, false);
+                            s.sendMessage("portail end pose " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ());
+                            return;
+                        }
+                        // un cadre d'obsidienne 4×5 juste à côté, rempli de portail, puis le joueur dedans
+                        int x0 = l.getBlockX() + 2;
+                        int y0 = l.getBlockY();
+                        int z0 = l.getBlockZ();
+                        org.bukkit.World w = p.getWorld();
+                        for (int dx = 0; dx < 4; dx++) {
+                            for (int dy = 0; dy < 5; dy++) {
+                                boolean bord = dx == 0 || dx == 3 || dy == 0 || dy == 4;
+                                w.getBlockAt(x0 + dx, y0 - 1 + dy, z0).setType(bord ? Material.OBSIDIAN : Material.AIR, false);
+                            }
+                        }
+                        for (int dx = 1; dx <= 2; dx++) {
+                            for (int dy = 1; dy <= 3; dy++) {
+                                org.bukkit.block.Block b = w.getBlockAt(x0 + dx, y0 - 1 + dy, z0);
+                                b.setType(Material.NETHER_PORTAL, false);
+                                var data = (org.bukkit.block.data.Orientable) b.getBlockData();
+                                data.setAxis(org.bukkit.Axis.X);
+                                b.setBlockData(data, false);
+                            }
+                        }
+                        p.teleport(new org.bukkit.Location(w, x0 + 1.5, y0, z0 + 0.5));
+                        s.sendMessage("portail nether pose " + (x0 + 1) + " " + y0 + " " + z0);
+                        return;
+                    }
+                    s.sendMessage("manhunt " + fr.leqg.minijeux.jeux.manhunt.PorteManhunt.etat(pa, p));
+                }
                 default -> s.sendMessage("inconnu : " + sub);
             }
         } catch (Exception e) {

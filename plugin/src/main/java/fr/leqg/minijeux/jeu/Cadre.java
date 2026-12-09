@@ -37,4 +37,12 @@ public interface Cadre {
 
     /** Une partie est nettoyée : la retirer des parties en cours. */
     void partieNettoyee(Partie p);
+
+    /**
+     * Les joueurs de la file de ce jeu qui se sont portés volontaires (au Manhunt : pour être coureur), lus quand la
+     * partie choisit ses rôles. Par défaut : personne.
+     */
+    default java.util.Set<java.util.UUID> volontaires(String jeu) {
+        return java.util.Set.of();
+    }
 }

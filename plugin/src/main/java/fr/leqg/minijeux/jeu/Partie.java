@@ -42,8 +42,12 @@ public final class Partie implements Presence.Inscrite {
     private final String id;
     private final TypeDeJeu type;
     private final long graine;
-    private final PlanArene plan;
+    private PlanArene plan;
     private final World world;
+    /** Les autres mondes de la partie (Nether et End d'un monde complet, le Manhunt) ; vide pour une arène. */
+    private final List<World> annexes = new ArrayList<>();
+    /** Les joueurs en vie déconnectés dont le jeu garde la place ({@link Jeu#garderPlace}). */
+    private final Set<UUID> absents = new LinkedHashSet<>();
     private final Cycle cycle;
     private final Jeu jeu;
     private final Map<UUID, Participant> participants = new LinkedHashMap<>();
@@ -93,9 +97,30 @@ public final class Partie implements Presence.Inscrite {
     public static Partie lancer(Cadre cadre, TypeDeJeu type, List<Player> joueurs, long graine, java.nio.file.Path dossierLeqg,
                                 @org.jetbrains.annotations.Nullable Object dessin) {
         PlanArene plan = dessin == null ? type.plan(graine, joueurs.size()) : type.plan(graine, joueurs.size(), dessin);
-        World w = cadre.arenes().creer(type.id(), plan, type.regles(), graine, dossierLeqg, cadre.tempsDuMonde());
+        List<World> trio = null;
+        World w;
+        if (type.mondeComplet()) {
+            trio = cadre.arenes().creerTrio(type.id(), type.regles(), graine, dossierLeqg, cadre.tempsDuMonde(),
+                    type.difficulteMonde());
+            w = trio.getFirst();
+            try {
+                fr.leqg.core.espace.MondesLies.lier(trio.get(0), trio.get(1), trio.get(2));
+            } catch (RuntimeException e) {
+                for (World x : trio) {
+                    cadre.arenes().supprimer(x, true);
+                }
+                throw e;
+            }
+        } else {
+            w = cadre.arenes().creer(type.id(), plan, type.regles(), graine, dossierLeqg, cadre.tempsDuMonde());
+        }
         String id = w.getKey().getKey().substring("partie_".length());
         Partie p = new Partie(cadre, id, type, graine, plan, w, System.currentTimeMillis());
+        if (trio != null) {
+            p.annexes.add(trio.get(1));
+            p.annexes.add(trio.get(2));
+            p.cycle.preparationMax(type.preparationMaxMs());
+        }
         int n = 0;
         for (Player j : joueurs) {
             p.participants.put(j.getUniqueId(), new Participant(j.getUniqueId(), j.getName(), n++));
@@ -107,6 +132,39 @@ public final class Partie implements Presence.Inscrite {
     }
 
     private void preparer() {
+        CompletableFuture<PlanArene> depart = null;
+        try {
+            depart = jeu.chercherDepart();
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : recherche du départ", t);
+        }
+        if (depart == null) {
+            chargerPuisEntrer();
+            return;
+        }
+        depart.whenComplete((nouveau, err) -> {
+            Runnable go = () -> {
+                if (nettoyee || cycle.etat() != Cycle.Etat.PREPARATION) {
+                    return;
+                }
+                if (err != null || nouveau == null) {
+                    cadre.plugin().getLogger().log(Level.WARNING, "Partie " + id + " : départ introuvable, partie annulée",
+                            err);
+                    cycle.arreter(System.currentTimeMillis(), Cycle.Issue.ANNULEE);
+                    return;
+                }
+                plan = nouveau;
+                chargerPuisEntrer();
+            };
+            if (Bukkit.isPrimaryThread()) {
+                go.run();
+            } else if (cadre.plugin().isEnabled()) {
+                Bukkit.getScheduler().runTask(cadre.plugin(), go);
+            }
+        });
+    }
+
+    private void chargerPuisEntrer() {
         List<CompletableFuture<?>> loads = new ArrayList<>();
         int cx = (int) Math.floor(plan.centreX()) >> 4;
         int cz = (int) Math.floor(plan.centreZ()) >> 4;
@@ -220,12 +278,45 @@ public final class Partie implements Presence.Inscrite {
                 EspaceService.marque(p), EspaceService.enQuarantaine(p), Espaces.isInTransfer(p.getUniqueId()));
     }
 
+    /** Où est ce joueur pour la partie, par rapport à tous ses mondes (l'arène, ou le trio d'un monde complet). */
+    Presence.Ou ou(@Nullable Player p) {
+        if (p == null || !p.isOnline()) {
+            return Presence.Ou.AILLEURS;
+        }
+        return Presence.ou(true, contientMonde(p.getWorld()), Espaces.isMiniJeux(p), EspaceService.marque(p),
+                EspaceService.enQuarantaine(p), Espaces.isInTransfer(p.getUniqueId()));
+    }
+
+    /** Ce monde est-il un monde de cette partie (l'arène, ou le Nether ou l'End d'un monde complet) ? */
+    public boolean contientMonde(@Nullable World w) {
+        if (w == null) {
+            return false;
+        }
+        if (world.getUID().equals(w.getUID())) {
+            return true;
+        }
+        for (World a : annexes) {
+            if (a.getUID().equals(w.getUID())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Tous les mondes de la partie : l'arène d'abord, puis le Nether et l'End d'un monde complet. */
+    public List<World> mondes() {
+        List<World> l = new ArrayList<>(1 + annexes.size());
+        l.add(world);
+        l.addAll(annexes);
+        return l;
+    }
+
     /**
      * Le joueur est-il vraiment dans cette arène : aux mini-jeux, avec son coffre de survie, pas en plein passage ?
      * Sinon la partie (et le jeu) ne doit jamais le toucher : ni inventaire, ni mode de jeu, ni téléportation.
      */
     public boolean dansLArene(@Nullable Player p) {
-        return ou(p, world) == Presence.Ou.ICI;
+        return ou(p) == Presence.Ou.ICI;
     }
 
     /**
@@ -234,10 +325,10 @@ public final class Partie implements Presence.Inscrite {
      */
     private void verifierPresences() {
         for (Participant part : List.copyOf(participants.values())) {
-            if (part.statut() == Participant.Statut.PARTI) {
+            if (part.statut() == Participant.Statut.PARTI || absents.contains(part.id())) {
                 continue;
             }
-            if (ou(Bukkit.getPlayer(part.id()), world) == Presence.Ou.AILLEURS) {
+            if (ou(Bukkit.getPlayer(part.id())) == Presence.Ou.AILLEURS) {
                 cadre.plugin().getLogger().warning("[minijeux] Partie " + id + " : " + part.nom() + " n'est plus dans"
                         + " l'arène : compté comme un abandon (il n'est plus touché).");
                 abandon(part);
@@ -257,7 +348,7 @@ public final class Partie implements Presence.Inscrite {
         tours++;
         Cycle.Etat before = cycle.etat();
         // ceux venus regarder qui sont partis ailleurs ne sont plus spectateurs de la partie
-        visiteurs.removeIf(v -> ou(Bukkit.getPlayer(v), world) == Presence.Ou.AILLEURS);
+        visiteurs.removeIf(v -> ou(Bukkit.getPlayer(v)) == Presence.Ou.AILLEURS);
         if (before == Cycle.Etat.ATTENTE || before == Cycle.Etat.EN_COURS) {
             verifierPresences();
         }
@@ -384,7 +475,10 @@ public final class Partie implements Presence.Inscrite {
                 continue;
             }
             Player p = Bukkit.getPlayer(part.id());
-            Presence.Ou where = ou(p, world);
+            Presence.Ou where = ou(p);
+            if (absents.contains(part.id())) {
+                continue;
+            }
             if (p == null || where != Presence.Ou.ICI) {
                 if (where == Presence.Ou.AILLEURS) {
                     abandon(part); // il n'est plus dans l'arène : abandon, sans le toucher
@@ -411,8 +505,16 @@ public final class Partie implements Presence.Inscrite {
 
     private void garderLesSpectateurs() {
         double half = plan.bordure() / 2 + 8;
-        for (Player p : world.getPlayers()) {
-            if (p.getGameMode() != GameMode.SPECTATOR || !dansLArene(p)) {
+        for (Player p : joueursDansLArene()) {
+            if (p.getGameMode() != GameMode.SPECTATOR) {
+                continue;
+            }
+            if (!p.getWorld().getUID().equals(world.getUID())) {
+                // dans le Nether ou l'End d'un monde complet : seulement pas trop bas ni trop haut
+                Location l = p.getLocation();
+                if (l.getY() < p.getWorld().getMinHeight() - 32 || l.getY() > p.getWorld().getMaxHeight() + 64) {
+                    p.teleport(p.getWorld().getSpawnLocation());
+                }
                 continue;
             }
             Location l = p.getLocation();
@@ -573,6 +675,7 @@ public final class Partie implements Presence.Inscrite {
             }
         }
         visiteurs.clear();
+        absents.clear();
         supprimerArene(0);
         cadre.partieNettoyee(this);
     }
@@ -582,14 +685,20 @@ public final class Partie implements Presence.Inscrite {
      * le contrôle des coffres le renvoie en survie) n'est jamais touché : nouvel essai un peu plus tard.
      */
     private void supprimerArene(int essai) {
-        if (!world.getPlayers().isEmpty() && essai < ESSAIS_SUPPRESSION && cadre.plugin().isEnabled()) {
+        boolean occupee = mondes().stream().anyMatch(w -> !w.getPlayers().isEmpty());
+        if (occupee && essai < ESSAIS_SUPPRESSION && cadre.plugin().isEnabled()) {
             Bukkit.getScheduler().runTaskLater(cadre.plugin(), () -> supprimerArene(essai + 1), 10L);
             return;
         }
-        try {
-            cadre.arenes().supprimer(world, cadre.plugin().isEnabled());
-        } catch (Throwable t) {
-            cadre.plugin().getLogger().log(Level.WARNING, "Arène " + world.getName() + " non supprimée", t);
+        if (!annexes.isEmpty()) {
+            fr.leqg.core.espace.MondesLies.delier(world);
+        }
+        for (World w : mondes()) {
+            try {
+                cadre.arenes().supprimer(w, cadre.plugin().isEnabled());
+            } catch (Throwable t) {
+                cadre.plugin().getLogger().log(Level.WARNING, "Arène " + w.getName() + " non supprimée", t);
+            }
         }
     }
 
@@ -681,7 +790,88 @@ public final class Partie implements Presence.Inscrite {
         if (part == null || part.statut() == Participant.Statut.PARTI) {
             return;
         }
+        absents.remove(id);
         abandon(part);
+    }
+
+    /**
+     * Déconnexion d'un participant : si le jeu lui garde sa place ({@link Jeu#garderPlace}, seulement en vie et
+     * pendant le jeu), il devient absent (toujours en vie, jamais touché) ; sinon, c'est un abandon.
+     */
+    public void deconnexion(Player p) {
+        UUID id = p.getUniqueId();
+        Participant part = participants.get(id);
+        boolean garde = false;
+        if (part != null && part.enVie() && cycle.etat() == Cycle.Etat.EN_COURS && !entracte && !nettoyee
+                && dansLArene(p)) {
+            try {
+                garde = jeu.garderPlace(p);
+            } catch (Throwable t) {
+                cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : place d'un absent", t);
+            }
+        }
+        if (garde) {
+            absents.add(id);
+            departs.remove(id);
+            return;
+        }
+        quitter(p);
+    }
+
+    /** Ce participant est-il absent (déconnecté, sa place gardée) ? */
+    public boolean absent(UUID id) {
+        return absents.contains(id);
+    }
+
+    /** Les absents (déconnectés, leur place gardée). */
+    public Set<UUID> absents() {
+        return Set.copyOf(absents);
+    }
+
+    /** L'absence a trop duré (ou la partie ne peut plus l'attendre) : c'est un abandon. */
+    public void finAbsence(UUID id) {
+        Participant part = participants.get(id);
+        if (!absents.remove(id) || part == null || part.statut() == Participant.Statut.PARTI) {
+            return;
+        }
+        abandon(part);
+    }
+
+    /**
+     * Un absent revient (de retour aux mini-jeux, au salon, avec son coffre) : remis à sa place dans la partie.
+     *
+     * @return false s'il ne peut pas revenir (rien n'est touché : il reste au salon)
+     */
+    public boolean reprendre(Player p) {
+        UUID id = p.getUniqueId();
+        if (!absents.contains(id) || cycle.etat() != Cycle.Etat.EN_COURS || nettoyee) {
+            return false;
+        }
+        Location l;
+        try {
+            l = jeu.reprise(id);
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : retour d'un absent", t);
+            l = null;
+        }
+        if (l == null || l.getWorld() == null || !contientMonde(l.getWorld())) {
+            return false;
+        }
+        Location salon = cadre.salon();
+        if (ou(p, salon == null ? null : salon.getWorld()) != Presence.Ou.ICI) {
+            return false;
+        }
+        if (!p.teleport(l) || !dansLArene(p)) {
+            return false;
+        }
+        absents.remove(id);
+        try {
+            jeu.repris(p);
+        } catch (Throwable t) {
+            cadre.plugin().getLogger().log(Level.WARNING, "Jeu " + type.id() + " : retour d'un absent", t);
+        }
+        dernierAffichage = 0;
+        return true;
     }
 
     /** Le participant part (abandon) : annoncé aux autres s'il était encore en jeu. Il n'est jamais touché. */
@@ -773,9 +963,11 @@ public final class Partie implements Presence.Inscrite {
      */
     public List<Player> joueursDansLArene() {
         List<Player> out = new ArrayList<>();
-        for (Player p : world.getPlayers()) {
-            if (dansLArene(p)) {
-                out.add(p);
+        for (World w : mondes()) {
+            for (Player p : w.getPlayers()) {
+                if (dansLArene(p)) {
+                    out.add(p);
+                }
             }
         }
         return out;

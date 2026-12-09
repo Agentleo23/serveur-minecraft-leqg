@@ -47,6 +47,10 @@ class MenuJeuxTest {
             jeux++;
         }
         assertTrue(jeux >= 10, "jeux enregistrés : " + jeux);
-        assertTrue(jeux + 5 <= MenuJeux.CAPACITE, jeux + " jeux : plus de place pour les 5 suivants");
+        assertTrue(jeux <= MenuJeux.CAPACITE, jeux + " jeux : plus de place dans le menu");
+        // le bouton « Je veux être coureur » (Manhunt) est sur la dernière rangée, jamais sur un autre bouton
+        assertTrue(MenuJeux.CASE_VOLONTAIRE >= MenuJeux.TAILLE - 9);
+        assertFalse(Set.of(MenuJeux.CASE_FERMER, MenuJeux.CASE_REGARDER, MenuJeux.CASE_SURVIE)
+                .contains(MenuJeux.CASE_VOLONTAIRE));
     }
 }

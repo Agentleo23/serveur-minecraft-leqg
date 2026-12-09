@@ -509,6 +509,18 @@ class ConfigUpdatesTest {
     }
 
     @Test
+    void miseAJourDepuisLa2170_minijeuxJamaisModifieEstRemplace() throws Exception {
+        // la 2.18.0 : Manhunt (jeux.manhunt)
+        assertUpdatedFrom("2.17.0", List.of("minijeux.yml"));
+        String old = new String(published("2.17.0", "minijeux.yml"), StandardCharsets.UTF_8);
+        String now = new String(shipped("minijeux.yml"), StandardCharsets.UTF_8);
+        assertFalse(old.contains("manhunt:"));
+        assertTrue(old.contains("\n  parkour:\n"), "la 2.17.0 avait déjà le Parkour");
+        assertTrue(now.contains("\n  manhunt:\n") && now.contains("avance-secondes: 25")
+                && now.contains("temps-limite-minutes: 90") && now.contains("parties-en-meme-temps: 1"));
+    }
+
+    @Test
     void miseAJourDepuisLa2160_minijeuxJamaisModifieEstRemplace() throws Exception {
         // la 2.17.0 : Parkour et Dropper (jeux.parkour)
         assertUpdatedFrom("2.16.0", List.of("minijeux.yml"));

@@ -1024,6 +1024,50 @@ jeux:
     # (false). Chacun peut changer avec l'objet « Cacher les autres ».
     autres-caches: false
 
+  # Manhunt : un ou deux coureurs doivent tuer le dragon de l'End avant que
+  # les chasseurs, guidés par leur boussole, les attrapent. Chaque partie a
+  # son monde entier (monde normal, Nether et End neufs), supprimé à la fin :
+  # rien ne passe jamais dans la survie. Un monde entier prend de la mémoire
+  # (environ 300 à 600 Mo de plus pendant la partie) : une partie à la fois.
+  manhunt:
+    # false : le Manhunt n'est plus proposé dans le menu des jeux.
+    visible: true
+    # Joueurs pour lancer une partie (1 = entraînement seul, en coureur, sans
+    # chasseur) et joueurs au plus (de 1 à 15).
+    joueurs-min: 2
+    joueurs-max: 15
+    # Combien de coureurs : auto (1, puis 2 à partir de deux-coureurs-des
+    # joueurs) ou un nombre de 1 à 5 (il reste toujours au moins un chasseur).
+    coureurs: auto
+    deux-coureurs-des: 6
+    # Les joueurs de la file peuvent se proposer comme coureur dans le menu
+    # des jeux (true) ; false : tirage au sort.
+    volontaires: true
+    # L'avance des coureurs : les chasseurs attendent dans leur cage,
+    # aveuglés (de 0 à 120 secondes).
+    avance-secondes: 25
+    # Le temps limite : le dragon encore en vie, les chasseurs gagnent (de 10
+    # à 240 minutes).
+    temps-limite-minutes: 90
+    # Les vies d'un coureur (de 1 à 5 ; 1 : mort une fois, il regarde la fin).
+    vies-coureur: 1
+    # Un joueur déconnecté garde sa place ce temps-là, puis il abandonne (de 0
+    # à 600 secondes ; 0 : il abandonne tout de suite).
+    absence-secondes: 120
+    # Départ rapide : outils en pierre, pain et bois pour tout le monde.
+    depart-rapide: false
+    # La difficulté des mondes de la partie : facile, normale ou difficile.
+    difficulte: normale
+    # Parties de Manhunt en même temps (de 1 à 3). Chacune a son monde entier :
+    # 1 conseillé (sinon le serveur peut ramer).
+    parties-en-meme-temps: 1
+    # Le paysage du départ (le Camp du QG y est construit) : auto (au hasard,
+    # ou d'après le vote), plaines, foret, montagnes, nord ou desert.
+    carte: auto
+    # En automatique, les joueurs de la file votent pour le paysage dans le
+    # menu des jeux (true) ; false : au hasard.
+    vote-de-la-carte: true
+
   # Le jeu d'essai (une plateforme au-dessus du vide) sert à tester les
   # mini-jeux : caché aux joueurs (seuls les admins le voient dans le menu).
   essai:

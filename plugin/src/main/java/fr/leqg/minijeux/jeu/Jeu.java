@@ -28,6 +28,38 @@ public abstract class Jeu {
     public void preparer() {
     }
 
+    /**
+     * Pour un jeu qui joue dans un monde complet (le Manhunt) : cherche, après la création du monde et avant l'entrée
+     * des joueurs, le vrai plan de la partie (un bon départ, trouvé en arrière-plan). null (par défaut) : le plan du
+     * type suffit. Le futur peut finir sur n'importe quel fil : la partie reprend sur le thread principal.
+     */
+    public java.util.concurrent.@Nullable CompletableFuture<PlanArene> chercherDepart() {
+        return null;
+    }
+
+    /**
+     * Un joueur en vie de cette partie se déconnecte pendant le jeu : true pour lui garder sa place (le jeu note ce
+     * qu'il faut pour le remettre en jeu, et décide quand l'absence devient un abandon : {@link Partie#finAbsence}) ;
+     * false (par défaut) : c'est un abandon tout de suite. Le joueur est encore là, avec ses affaires du jeu.
+     */
+    public boolean garderPlace(Player p) {
+        return false;
+    }
+
+    /** Où remettre un absent qui revient (null : il ne peut pas revenir). */
+    public org.bukkit.@Nullable Location reprise(java.util.UUID id) {
+        return null;
+    }
+
+    /** Combien de temps (ms) l'absent a encore pour revenir avant d'être éliminé (-1 : inconnu). */
+    public long absenceRestanteMs(java.util.UUID id) {
+        return -1;
+    }
+
+    /** L'absent est de retour dans l'arène (déjà téléporté) : lui rendre ses affaires du jeu. */
+    public void repris(Player p) {
+    }
+
     /** Le départ est donné : objets, effets… (les joueurs sont à leur point d'apparition). */
     public void demarrer() {
     }
