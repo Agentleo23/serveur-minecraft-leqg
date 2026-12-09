@@ -4087,3 +4087,41 @@ de sauter » ; « Arrivé ! · 0:46.90 · record du QG ! » avec les feux devant
 Pas vérifiable sur le banc : les sons ; une vraie course au clavier (sauts prouvés par la simulation) ; la sensation
 du Dropper (touches ignorées au début de la chute). **Avant de publier** : `leqg minijeux records effacer tout` sur le
 serveur de test n'a pas d'effet chez le propriétaire (ses records sont les siens) ; rien à vider dans le dépôt.
+
+### Contre-vérification sceptique du Parkour et Dropper (2.17.0)
+
+Tout le code du jeu relu (`PartieParkour`, `Parcours`, `Niveau`, `Course`, `Records`, réglages, écouteur), puis
+attaqué sur un serveur neuf (ports 30110/30111). Trouvé et réparé (chaque réparation a son contrôle ; le nouveau banc
+**P10** passé avec le jar d'avant `fbe836ef…` : **39/42**, les trois défauts vus) :
+
+- **« Cacher les autres » défait par n'importe quelle connexion au serveur** : le Loup-Garou remontre tous les joueurs
+  cachés à chaque connexion (`Deguisements.visibilite`), et le Parkour ne recachait jamais (il ne cachait qu'une
+  fois). Le choix du joueur est maintenant revérifié chaque seconde (`canSee`). P10b.
+- **Flammes à l'écran après la lave du Volcan** : les dégâts étaient annulés, pas le feu (15 s de flammes après le
+  retour au point). `retour()` éteint le joueur. P10c (avant : `Fire=271` après « Retour au point »).
+- **Titre de fin faux en partie seule** quand un autre joueur était parti pendant le compte à rebours : le titre
+  prenait la fiche du premier joueur trouvé (parfois celui qui était parti) → « Temps écoulé · Arrêté avant le premier
+  point » à celui qui venait d'arriver. Maintenant la fiche de celui qui est resté (`seulCoureur`). P10d.
+- « Plus que 1 seconde » → « Plus qu'une seconde » (`plusQue`, JUnit).
+
+Vérifié sans défaut : un joueur parti **pendant les résultats** est bien revu ensuite par celui qui le cachait (Paper
+oublie le « caché » à la déconnexion ; P10a gardé contre un retour en arrière) ; aucune lave ni feu de camp où l'on
+reste sans être ramené (JUnit, 5 graines) ; le décor change avec la graine de chaque partie, et les contrôles « rien
+au-dessus des sauts », « aucun décor où tenir debout près du parcours » et « chaque puits faisable » ne tournaient que
+sur une graine : maintenant aussi sur **30 graines par carte** (`SceptiqueParkourTest`), tous justes ; réglages abîmés
+(bornes, mode/carte inconnus : valeur sûre et avertissement) ; deux parties, reload, kill -9, 15 joueurs, `/survie` à
+chaque étape (P4-P8, inchangés).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | **1226 tests, 0 échec** (nouveaux : `SceptiqueParkourTest` — lave et feux, décor sur 30 graines, « plus qu'une seconde ») |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; seul échec voulu : `maj-publication.properties` encore en 2.16.0 |
+| `parkour-banc.js P10` avec le jar d'avant (`fbe836ef…`) | 39/42 : P10b, P10c, P10d échouent (les trois défauts) |
+| `parkour-banc.js tout` (serveur neuf, jar `67cde623…`) | **549/549** : P1 72, P2 53, P3 159, P4 84, P5 28, P6 15, P7 41, P8 33, P9 22, P10 42 |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | **137/137** |
+| LG1 (`lg1-preparation.js`, serveur neuf) | **55/55** |
+| Mise à jour 2.16.0 → 2.17.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.16.0 publié) | **41/41**, « Tout est en ordre ✔ » |
+| Mise à jour automatique 2.16.0 → 2.17.0 (faux GitHub local, manifeste `derniere.json`, comme `maj-auto-banc.js` F) | **14/14** |
+
+**Verdict : prêt à publier.** Pas vérifiable sur le banc (inchangé) : les sons, une vraie course au clavier (sauts
+prouvés par la simulation), la sensation du Dropper.

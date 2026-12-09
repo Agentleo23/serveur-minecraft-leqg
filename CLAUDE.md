@@ -225,6 +225,15 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (nuit, encore plus tard) — **Contre-vérification sceptique du Parkour et Dropper (2.17.0)** (même
+  branche `leqg46/parkour`, rien de publié ni poussé). Réparé : « Cacher les autres » défait à chaque connexion au
+  serveur (le Loup-Garou remontre tout le monde) → revérifié chaque seconde ; flammes à l'écran 15 s après la lave du
+  Volcan → éteintes au retour ; en partie seule, titre de fin pris sur la fiche d'un joueur parti au compte à rebours
+  (« Temps écoulé » à celui qui venait d'arriver) ; « Plus qu'une seconde ». Décor vérifié sur 30 graines par carte
+  (rien au-dessus des sauts, pas de décor où tenir, puits faisables). Bancs : JUnit 1226, Python 139/140 · check-config
+  71, `parkour-banc.js tout` 549/549 (nouveau P10 ; avec le jar d'avant 39/42), B1-B12 137/137, LG1 55/55, maj
+  2.16.0 → 2.17.0 41/41 et automatique 14/14 (TESTING, « Contre-vérification sceptique du Parkour et Dropper »).
+  **Verdict : prêt à publier.**
 - **09/12/2026** (nuit, plus tard) — **Retouches du directeur artistique du Parkour et Dropper (2.17.0)** (même branche
   `leqg46/parkour`, rien de publié ni poussé) : toutes faites sauf le coin de mur (saut en courbe, pas prouvable par
   la simulation). Dropper : cinq puits de 126 blocs par carte, départ dégagé, repère lumineux, « Niveau k/5 » + nom du
