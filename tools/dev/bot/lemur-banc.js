@@ -487,7 +487,7 @@ S.L3 = async () => {
     await jouerMur(bots, w, m2.num, dansLesPlaces(names));
     check(await saidSoon(A, /Le Mur · les 3 vagues sont passées, 2 survivants\./, t, 10000), 'L3 « les 3 vagues sont passées, 2 survivants »', A.inbox.slice(t).join(' | '));
     check(await saidSoon(A, /Le Mur : Égalité entre (Lc1 et Lc2|Lc2 et Lc1)/, t, 8000), 'L3 les survivants gagnent ensemble', A.inbox.slice(t).join(' | '));
-    const s = await compteurs(uu.Lc2, 'mj.lemur.victoires', (s0.Lc2['mj.lemur.victoires'] || 0) + 1);
+    const s = await compteurs(uu.Lc2, 'mj.lemur.victoires', (s0.Lc2['mj.lemur.victoires'] || 0) + 1, [['mj.lemur.murs-passes', (s0.Lc2['mj.lemur.murs-passes'] || 0) + 3]]);
     check(dl(s0.Lc2, s, 'mj.lemur.murs-passes') === 3, 'L3 stats : victoire et 3 murs passés', JSON.stringify(s));
     await finPropre('L3', names, bots, avant, l0);
   } finally { await remettre(); }
@@ -577,8 +577,8 @@ S.L6 = async () => {
     const m1 = await jouerMur(bots, w, 0, dansLesPlaces(names, dehors));
     check(m1.places.length === 16, 'L6 16 places (une de plus que de joueurs)', JSON.stringify(m1.places));
     check(garde.every(enJeu), 'L6 douze joueurs dans les trous passent', garde.filter((n) => !enJeu(n)).join(', '));
-    check(await waitFor(() => dehors.every((n) => mode(n) === 3), 6000, 300), 'L6 trois joueurs hors des trous éliminés');
-    check(said(bots[0], /12 joueurs en vie/, t), 'L6 « 12 joueurs en vie »');
+    check(await waitFor(() => dehors.every((n) => mode(n) === 3), 6000, 300), 'L6 trois joueurs hors des trous éliminés', dehors.map((n) => `${n} mode=${mode(n)} ${JSON.stringify(pos(n))}`).join(' ; ') + ` pleins=${JSON.stringify(m1.pleins)} sens=${m1.sens}`);
+    check(said(bots[0], /12 joueurs en vie/, t), 'L6 « 12 joueurs en vie »', bots[0].inbox.slice(t).join(' | ').slice(0, 1500));
     const m = tps();
     check(m >= 0 && m < 45, 'L6 le serveur tient (temps moyen d\'un tick)', `${m} ms`);
     const tz = reperes(bots);
@@ -702,7 +702,7 @@ S.L8 = async () => {
 };
 
 // ════════════════════════════════════════════════════════════
-//  L9 : deux parties en même temps, `leqg reload` pendant un mur, bonus (sablier, super saut)
+//  L9 : deux parties en même temps, `leqg reload` pendant un mur
 // ════════════════════════════════════════════════════════════
 S.L9 = async () => {
   const l0 = logText().length;
@@ -711,21 +711,22 @@ S.L9 = async () => {
     const { bots, avant } = await preparer(['Lx1', 'Lx2', 'Lx3', 'Lx4']);
     const B = Object.fromEntries(bots.map((b) => [b.username, b]));
     for (const x of bots) await depart(x);
+    // les deux parties partent l'une juste après l'autre (sinon le premier mur de la première la finit déjà)
     const rA = reperes(bots);
     const wA = await lancer([B.Lx1, B.Lx2], 'studio', 31);
-    check(await attendreLeMur([B.Lx1, B.Lx2], rA), 'L9 première partie');
     const rB = reperes(bots);
     const wB = await lancer([B.Lx3, B.Lx4], 'temple', 32);
+    check(await attendreLeMur([B.Lx1, B.Lx2], rA), 'L9 première partie');
     check(wA !== wB && await attendreLeMur([B.Lx3, B.Lx4], rB), 'L9 deuxième partie, dans une autre arène', `${wA} ${wB}`);
-    const mA = await attendreMur('Lx1');
-    const mB = await attendreMur('Lx3');
     rcon('leqg reload');
     await sleep(500);
     const tA = B.Lx1.inbox.length; const tB = B.Lx3.inbox.length;
-    await Promise.all([
-      tenir(B.Lx1, wA, mA, mA.places[0].c, mA.places[0].po), tenir(B.Lx2, wA, mA, mA.pleins[0], 'debout'),
-      tenir(B.Lx3, wB, mB, mB.places[0].c, mB.places[0].po), tenir(B.Lx4, wB, mB, mB.pleins[0], 'debout')
-    ]);
+    const jouer = async (a, b, w) => {
+      const m = await attendreMur(a.username);
+      check(m, `L9 un mur arrive dans ${w} après le reload`);
+      if (m) await Promise.all([tenir(a, w, m, m.places[0].c, m.places[0].po), tenir(b, w, m, m.pleins[0], 'debout')]);
+    };
+    await Promise.all([jouer(B.Lx1, B.Lx2, wA), jouer(B.Lx3, B.Lx4, wB)]);
     check(await saidSoon(B.Lx1, /Le Mur : Lx1 gagne !/, tA, 8000), 'L9 après le reload, partie 1 : le mur pousse, Lx1 gagne', B.Lx1.inbox.slice(tA).join(' | '));
     check(await saidSoon(B.Lx3, /Le Mur : Lx3 gagne !/, tB, 8000), 'L9 après le reload, partie 2 : Lx3 gagne', B.Lx3.inbox.slice(tB).join(' | '));
     check(!said(B.Lx3, /Lx1|Lx2 est tombé/, rB.Lx3) && !said(B.Lx1, /Lx4 est tombé|Lx3 gagne/, rA.Lx1), 'L9 chaque partie n\'entend que la sienne');

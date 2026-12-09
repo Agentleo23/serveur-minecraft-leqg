@@ -23,7 +23,22 @@ public final class Collision {
     public static final double DEVANT_BAS = 0.3;
     public static final double DERRIERE_BAS = -0.05;
 
+    /**
+     * Jusqu'où (en blocs, derrière le milieu du mur) on rattrape un joueur déjà poussé que le serveur voit encore dans
+     * le mur : son jeu n'a pas suivi la poussée à temps (réseau lent). Sans ça, le mur le traverserait.
+     */
+    public static final double RATTRAPAGE = 3.0;
+
     private Collision() {
+    }
+
+    /**
+     * Un joueur que ce mur a déjà poussé est-il resté dedans (le mur l'a dépassé alors qu'il est devant un bloc plein) ?
+     * Il faut alors le remettre devant le mur, pas le laisser passer à travers.
+     */
+    public static boolean resteDansLeMur(boolean dejaPousse, Paroi paroi, double u, double pieds, double hauteur,
+                                         double ecart) {
+        return dejaPousse && ecart <= DERRIERE && ecart > -RATTRAPAGE && touche(paroi, u, pieds, hauteur, 0.0);
     }
 
     /**

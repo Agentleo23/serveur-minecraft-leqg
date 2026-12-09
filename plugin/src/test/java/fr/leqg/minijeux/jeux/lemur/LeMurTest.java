@@ -176,6 +176,28 @@ class LeMurTest {
         assertFalse(Collision.touche(p, 0.5, 0, DEBOUT, -0.3), "déjà passé");
     }
 
+    @Test
+    void unJoueurPousseQuiNASuitPasNeTraversePasLeMur() {
+        Paroi p = Paroi.seule(17, Forme.BONHOMME);
+        // dans le plein du mur (colonne 0, toujours pleine), déjà poussé, mais encore vu derrière le milieu du mur
+        assertTrue(Collision.resteDansLeMur(true, p, 0.5, 0, DEBOUT, -0.3));
+        assertTrue(Collision.resteDansLeMur(true, p, 0.5, 0, DEBOUT, -2.5));
+        // jamais poussé : il a passé le mur normalement (dans un trou)
+        assertFalse(Collision.resteDansLeMur(false, p, 0.5, 0, DEBOUT, -0.3));
+        // encore dans la fenêtre : poussé normalement, pas rattrapé
+        assertFalse(Collision.resteDansLeMur(true, p, 0.5, 0, DEBOUT, 0.2));
+        // trop loin derrière : on n'y touche plus
+        assertFalse(Collision.resteDansLeMur(true, p, 0.5, 0, DEBOUT, -3.5));
+        // poussé, puis glissé dans un trou : il passe
+        Paroi.Place pl = p.places().get(0);
+        Posture po = pl.posture();
+        double hauteur = po == Posture.ACCROUPI ? 1.5 : DEBOUT;
+        double pieds = po == Posture.SAUT ? 1.0 : 0;
+        if (po != Posture.SAUT) {
+            assertFalse(Collision.resteDansLeMur(true, p, pl.colonne() + 0.5, pieds, hauteur, -0.3));
+        }
+    }
+
     // ════════════════════════════════════════════════════════════
     //  Le tirage des murs
     // ════════════════════════════════════════════════════════════

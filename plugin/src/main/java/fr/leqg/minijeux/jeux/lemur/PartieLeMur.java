@@ -394,6 +394,8 @@ final class PartieLeMur extends Jeu {
                 retirerLesObjets();
                 effacerLesMurs();
             }
+            // pendant les résultats aussi : la barre et l'heure du jeu ne suivent pas qui repart en survie
+            seulementDansLArene();
             return;
         }
         ticks++;
@@ -691,6 +693,15 @@ final class PartieLeMur extends Jeu {
             }
             double hauteur = p.getBoundingBox().getHeight();
             if (Collision.touche(m.paroi, u, pieds, hauteur, ecart)) {
+                pousser(m, p);
+                continue;
+            }
+            if (Collision.resteDansLeMur(m.touches.contains(part.id()), m.paroi, u, pieds, hauteur, ecart)) {
+                // déjà poussé, mais son jeu n'a pas suivi (réseau lent) : le mur ne le traverse pas, il le reprend
+                // juste devant lui (là où il n'y a que de l'air : le couloir du mur est vide) et le pousse encore
+                double avance = (0.4 - ecart) * m.sens.signe();
+                Location devant = l.clone().add(m.sens.selonX() ? avance : 0, 0, m.sens.selonX() ? 0 : avance);
+                p.teleport(devant);
                 pousser(m, p);
                 continue;
             }
@@ -1325,6 +1336,11 @@ final class PartieLeMur extends Jeu {
                 partie.cadre().msg().actionBar(p, conseil(p, m));
             }
         }
+        seulementDansLArene();
+    }
+
+    /** La barre et l'heure du jeu ne suivent jamais un joueur sorti de l'arène. */
+    private void seulementDansLArene() {
         for (UUID id : new ArrayList<>(barreVue)) {
             Player pl = Bukkit.getPlayer(id);
             if (pl == null || !partie.dansLArene(pl)) {
@@ -1332,6 +1348,16 @@ final class PartieLeMur extends Jeu {
                     pl.hideBossBar(barre);
                 }
                 barreVue.remove(id);
+            }
+        }
+        for (UUID id : new ArrayList<>(heureVue)) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl == null || !partie.dansLArene(pl)) {
+                // jamais l'heure d'une autre partie où il serait déjà
+                if (pl != null && !pl.getWorld().getKey().value().startsWith("partie_")) {
+                    pl.resetPlayerTime();
+                }
+                heureVue.remove(id);
             }
         }
     }
