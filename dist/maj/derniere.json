@@ -1,9 +1,9 @@
 {
-  "version": "2.17.0",
-  "sha256": "67cde623563192ced3980eaef104ad085aafdc781992b80be7821011f4fa7d63",
-  "taille": 3438443,
-  "url": "LEQG-2.17.0-67cde6235631.jar",
-  "publie": "2026-12-09T15:38:26+01:00",
-  "notes": "Nouveau mini-jeu : Parkour et Dropper (course d'obstacles chronométrée sur trois parcours, ou chute dans des puits sans rien toucher).",
+  "version": "2.18.0",
+  "sha256": "1096168987cc96c98aac2d1919a339c2944bbd2f96d08c6ac0095765314e5e1e",
+  "taille": 3555082,
+  "url": "LEQG-2.18.0-1096168987cc.jar",
+  "publie": "2026-12-09T23:36:44+01:00",
+  "notes": "Nouveau mini-jeu : Manhunt (les coureurs doivent tuer le dragon de l'End dans un monde tout neuf, les chasseurs les traquent avec une boussole).",
   "auto": true
 }
