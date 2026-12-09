@@ -225,6 +225,7 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (soir) — **2.16.0 publiée** (pack `c127aaad…`, `dist/maj/` : `LEQG-2.16.0-e7dffac588c1.jar`, `auto=true`) : Le Mur (Plateau télé, Quai des Docks, Temple dans les nuages ; murs troués à passer debout, accroupi ou en sautant, poussée dans le vide, bonus), retouches du directeur artistique (saut rendu faisable, « SAUTE ! » au bon moment, couleurs des trous), sceptique (5 réparations, dont joueur caché sur le décor). Essai sur serveur neuf OK. Suite : **2.17.0 Parkour et Dropper** (`parkour`, `leqg46`).
 - **09/12/2026** (encore plus tard) — **Contre-vérification sceptique du Mur (2.16.0)** (même branche `leqg45/lemur`,
   rien de publié ni poussé). Réparé : un joueur **posé sur le décor** hors du plateau (lampe, gradin, d'un super saut)
   n'était jamais éliminé → hors de la zone dégagée, il est tombé (`Plateau.horsDeLaZone`, banc L12) ; durée maximale
