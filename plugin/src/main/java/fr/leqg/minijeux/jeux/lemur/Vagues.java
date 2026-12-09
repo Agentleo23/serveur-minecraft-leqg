@@ -18,6 +18,14 @@ public final class Vagues {
     private Vagues() {
     }
 
+    /** La vitesse des murs de cette vague (blocs par seconde) ; à l'entraînement, toujours la même. */
+    public static double vitesse(ReglagesLeMur r, int vague, boolean aSauter, boolean solo) {
+        if (solo) {
+            return Math.min(ReglagesLeMur.VITESSE_ENTRAINEMENT, ReglagesLeMur.VITESSE_SAUT);
+        }
+        return vitesse(r, vague, aSauter);
+    }
+
     /** La vitesse des murs de cette vague (blocs par seconde). */
     public static double vitesse(ReglagesLeMur r, int vague, boolean aSauter) {
         double v = Math.min(r.vitesseMax(), r.vitesseDepart() + r.vitesseEnPlus() * Math.max(0, vague - 1));
@@ -26,13 +34,15 @@ public final class Vagues {
 
     /**
      * Les places voulues dans un mur de cette vague : seul, une ; au début, une de plus que de joueurs ; à partir de la
-     * vague {@code serreDes}, une de moins (on se pousse !). Jamais plus que le plateau n'a de colonnes.
+     * vague {@code serreDes}, une vague sur deux une de moins (on se pousse !) et l'autre juste autant (personne n'est
+     * de trop, mais il faut trouver sa place) : la partie ne s'arrête pas d'un coup. Jamais plus que le plateau n'a de
+     * colonnes.
      */
     public static int places(int vague, int vivants, boolean solo, int serreDes, int colonnes) {
         if (solo) {
             return 1;
         }
-        int p = vague >= serreDes ? vivants - 1 : vivants + 1;
+        int p = vague < serreDes ? vivants + 1 : (vague - serreDes) % 2 == 0 ? vivants - 1 : vivants;
         return Math.max(1, Math.min(colonnes, p));
     }
 

@@ -1365,20 +1365,25 @@ gagne la manche ; ceux encore debout après la dernière vague (`vagues: 20`, de
 - **Le plateau** grandit avec les joueurs (11 blocs de côté jusqu'à 4 joueurs, 13, 15, puis 17 à partir de 13).
   Autour, rien où se cogner : ni barrière ni mur invisible, on tombe librement.
 - **Les vagues** : 17 formes (bonhomme, porte, T, cœur, étoile, U, H, L, Y, éclair, niche, tunnel, chat,
-  saute-mouton, haie, grenouille, logo du QG) et de grandes ouvertures. Au début, une place de plus que de joueurs ;
-  à partir de `moins-de-places-des-la-vague: 4`, une de moins (il faut se pousser). Les murs accélèrent à chaque vague
-  (2,5 blocs/s au départ, 0,3 de plus par vague, 7 au plus ; un mur à sauter ne dépasse jamais 4,5) :
+  saute-mouton, haie, grenouille, logo du QG) et de grandes ouvertures, avec le nom de la forme écrit en grand
+  au-dessus du mur. Au début, une place de plus que de joueurs ; à partir de `moins-de-places-des-la-vague: 6`, une
+  vague sur deux a une place de moins (il faut se pousser), l'autre juste autant. Les murs accélèrent à chaque vague
+  (2,5 blocs/s au départ, 0,3 de plus par vague, 7 au plus ; un mur à sauter ne dépasse jamais 3 : « SAUTE ! »
+  s'affiche au bon moment) :
   `vitesse-pourcent: 100` (50 à 200) et `acceleration-pourcent: 100` (0 à 300). Deux murs à la suite à partir de la
   vague 5, d'autres côtés à partir de la vague 7.
-- **L'aperçu au sol** (`apercu-au-sol: true`) : les places sont peintes sur le plateau avant que le mur arrive (vert,
-  jaune, bleu). `false` : plus dur.
+- **L'aperçu au sol** (`apercu-au-sol: true`) : les places sont peintes en pointillés sur le plateau avant que le mur
+  arrive (vert, jaune, bleu ; le tour de chaque trou du mur a la même couleur). `false` : plus dur.
 - **La poussée** : `poussee-pourcent: 100` (30 à 200) règle la force du mur ; `se-pousser: true` : un coup pousse un
   autre joueur, sans dégâts (s'il tombe dans les 4 secondes, l'élimination est comptée au pousseur).
 - **Les bonus** (`bonus: true`) : à partir de la vague 3, parfois, un **Super saut** (un bond par-dessus le mur, une
   fois) ou un **Sablier** (tous les murs ralentissent de 40 %), à ramasser en marchant dessus.
 - **Les manches** : `manches: 1` (jusqu'à 5) ; en plusieurs manches, un point au(x) gagnant(s) de chaque manche.
 - **Seul** (`joueurs-min: 1`, ou `leqg minijeux lancer lemur` avec un seul joueur) : un **entraînement**, les 17 formes
-  une à une ; une chute l'arrête, rien n'est compté.
+  une à une, à vitesse fixe (2,8 blocs/s) ; une chute ramène sur le plateau et la même forme revient (3 essais, puis
+  la suivante) ; rien n'est compté.
+- **Fin de manche** : elle n'est jugée qu'une fois le mur passé ; ceux qu'un même mur a fait tomber ensemble en
+  dernier gagnent ensemble (« Égalité »). À la fin : l'ordre des chutes, le plus de murs passés et la vitesse atteinte.
 - **Trois cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true`) ou
   imposées (`carte: studio|docks|temple`, ou `leqg minijeux lancer lemur <graine> <carte>`) : **le Plateau télé**,
   **le Quai des Docks** et **le Temple dans les nuages**.

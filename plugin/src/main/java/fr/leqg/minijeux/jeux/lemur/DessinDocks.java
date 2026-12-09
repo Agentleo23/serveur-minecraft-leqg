@@ -52,7 +52,8 @@ final class DessinDocks {
         quais(m, p, b, h, q);
         jetee(m, p, b, q);
         conteneurs(m, b, q);
-        grue(m, p, -q - 6, -q + 3, 'z');
+        // la grue du nord-ouest, reculée au fond du quai (de près, elle bouchait tout le ciel du nord-ouest)
+        grue(m, p, -q - 20, -q - 16, 'z');
         grue(m, p, q - 3, -q - 10, 'x');
         entrepot(m, p, -16, -q - 17, 22, 10, "bricks", "red");
         entrepot(m, p, -q - 17, 6, 10, 18, "bricks", "blue");
@@ -461,10 +462,10 @@ final class DessinDocks {
         }
     }
 
-    /** Des bouées rouges et blanches le long des couloirs, au ras de l'eau. */
+    /** Des bouées rouges et blanches le long des couloirs, au ras de l'eau (pas tout contre le ponton). */
     private static void bouees(Maquette m, int h) {
         int porte = Plateau.porte(h);
-        for (int l = h + 4; l < porte; l += 3) {
+        for (int l = h + 7; l < porte; l += 3) {
             int i = 0;
             for (int t : new int[]{h + 3, -(h + 3)}) {
                 for (int s : new int[]{1, -1}) {

@@ -79,6 +79,11 @@ class LeMurTest {
      * devant) : touché ?
      */
     private static boolean sautTouche(Paroi p, double u, double v, int depart) {
+        return sautTouche(p, u, v, depart, false);
+    }
+
+    /** Comme le serveur : en l'air, les pieds comptent un peu plus haut au-dessus d'une demi-dalle ({@code indulgent}). */
+    private static boolean sautTouche(Paroi p, double u, double v, int depart, boolean indulgent) {
         double pieds = 0;
         double vy = 0;
         boolean enLAir = false;
@@ -96,7 +101,7 @@ class LeMurTest {
                     enLAir = false;
                 }
             }
-            if (Collision.touche(p, u, pieds, DEBOUT, ecart)) {
+            if (Collision.touche(p, u, pieds, DEBOUT, ecart, indulgent && enLAir && pieds > 0.05)) {
                 return true;
             }
             if (ecart < -1.0) {
@@ -160,6 +165,43 @@ class LeMurTest {
         }
     }
 
+    /** Le premier tick où le mur arrive à cet écart (le mur part à 2 blocs, comme dans {@link #sautTouche}). */
+    private static int tickA(double ecart, double v) {
+        int t = 0;
+        while (2.0 - v * t / 20.0 > ecart) {
+            t++;
+        }
+        return t;
+    }
+
+    @Test
+    void auSignalSauteOnPasseMemeAvecDeuxTicksDeRetardOuDAvance() {
+        for (Forme f : List.of(Forme.SAUTE_MOUTON, Forme.HAIE, Forme.GRENOUILLE)) {
+            Paroi p = Paroi.seule(17, f);
+            for (Paroi.Place pl : p.places()) {
+                if (pl.posture() != Posture.SAUT) {
+                    continue;
+                }
+                double u = pl.colonne() + 0.5;
+                for (double v : new double[]{2.5, ReglagesLeMur.VITESSE_ENTRAINEMENT, ReglagesLeMur.VITESSE_SAUT}) {
+                    // le signal « Saute ! », puis le temps de réagir : on appuie au bon moment, à deux ticks près
+                    int signal = tickA(Collision.ecartDuSignal(v / 20.0), v);
+                    int bon = tickA(Collision.ecartDuSaut(v / 20.0), v);
+                    assertEquals(Collision.REACTION, bon - signal, 1.0, f.id() + " à " + v);
+                    for (int retard = -2; retard <= 2; retard++) {
+                        assertFalse(sautTouche(p, u, v, bon + retard, true), f.id() + " à " + v + " blocs/s, "
+                                + retard + " ticks de retard");
+                    }
+                    // et même trois ticks : le serveur voit le joueur un peu en retard
+                    assertFalse(sautTouche(p, u, v, bon + 3, true), f.id() + " à " + v + " : 3 ticks de retard");
+                    assertFalse(sautTouche(p, u, v, bon - 3, true), f.id() + " à " + v + " : 3 ticks d'avance");
+                    // sans sauter : poussé
+                    assertTrue(sautTouche(p, u, v, 199, true), f.id() + " : sans sauter, touché");
+                }
+            }
+        }
+    }
+
     @Test
     void auDessusDuMurRienNeTouche() {
         Paroi p = Paroi.seule(17, Forme.BONHOMME);
@@ -170,7 +212,9 @@ class LeMurTest {
     @Test
     void laFenetreDeContact() {
         Paroi p = Paroi.seule(17, Forme.BONHOMME);
-        assertFalse(Collision.touche(p, 0.5, 0, DEBOUT, 0.7), "encore devant");
+        assertFalse(Collision.touche(p, 0.5, 0, DEBOUT, 1.1), "encore devant");
+        // poussé un peu avant que le mur n'arrive sur lui : la caméra n'entre jamais dans le mur
+        assertTrue(Collision.touche(p, 0.5, 0, DEBOUT, 0.9));
         assertTrue(Collision.touche(p, 0.5, 0, DEBOUT, 0.5));
         assertTrue(Collision.touche(p, 0.5, 0, DEBOUT, -0.1));
         assertFalse(Collision.touche(p, 0.5, 0, DEBOUT, -0.3), "déjà passé");
@@ -265,10 +309,24 @@ class LeMurTest {
         assertEquals(2.8, Vagues.vitesse(r, 2, false), 1e-9);
         assertEquals(7.0, Vagues.vitesse(r, 40, false), 1e-9);
         assertEquals(ReglagesLeMur.VITESSE_SAUT, Vagues.vitesse(r, 40, true), 1e-9);
+        assertTrue(ReglagesLeMur.VITESSE_SAUT <= 3.0, "un mur à sauter ne va jamais plus vite que 3 blocs/s");
+        // l'entraînement : toujours la même vitesse, de 2,5 à 3 blocs/s
+        for (int v = 1; v <= 60; v++) {
+            double e = Vagues.vitesse(r, v, v % 2 == 0, true);
+            assertEquals(ReglagesLeMur.VITESSE_ENTRAINEMENT, e, 1e-9);
+            assertTrue(e >= 2.5 && e <= 3.0);
+        }
+        assertEquals(6, r.serreDes());
         assertEquals(1, Vagues.places(1, 1, true, 4, 15));
         assertEquals(6, Vagues.places(1, 5, false, 4, 15));
+        assertEquals(6, Vagues.places(5, 5, false, 6, 15), "avant la vague 6 : une place de plus");
+        // à partir de la vague 6 : une vague sur deux une de moins, l'autre juste autant
+        assertEquals(4, Vagues.places(6, 5, false, 6, 15));
+        assertEquals(5, Vagues.places(7, 5, false, 6, 15));
+        assertEquals(4, Vagues.places(8, 5, false, 6, 15));
         assertEquals(4, Vagues.places(4, 5, false, 4, 15));
-        assertEquals(1, Vagues.places(9, 2, false, 4, 15));
+        assertEquals(2, Vagues.places(9, 2, false, 4, 15));
+        assertEquals(1, Vagues.places(10, 2, false, 4, 15));
         assertEquals(15, Vagues.places(1, 15, false, 4, 15));
         SplittableRandom rng = new SplittableRandom(3);
         for (int i = 0; i < 100; i++) {
@@ -339,11 +397,126 @@ class LeMurTest {
         }
     }
 
+    // ════════════════════════════════════════════════════════════
+    //  Qui gagne une manche (les chutes)
+    // ════════════════════════════════════════════════════════════
+
+    private static final java.util.UUID A = new java.util.UUID(0, 1);
+    private static final java.util.UUID B = new java.util.UUID(0, 2);
+    private static final java.util.UUID C = new java.util.UUID(0, 3);
+
+    @Test
+    void ceuxPoussesParLeMemeDernierMurGagnentEnsemble() {
+        // A tombe à la vague 3 ; B et C sont poussés par le mur 7, à quelques ticks d'écart : B et C gagnent
+        List<Chutes.Chute> l = List.of(new Chutes.Chute(A, false, 100, 3, 3), new Chutes.Chute(B, false, 400, 7, 6),
+                new Chutes.Chute(C, false, 404, 7, 6));
+        assertEquals(List.of(B, C), Chutes.gagnants(l));
+        assertEquals(List.of(A, B, C), Chutes.ordre(l).stream().map(Chutes.Chute::id).toList());
+        // le premier tombé du mur n'est pas déclaré perdant parce que l'autre est tombé un tick plus tard
+        assertTrue(Chutes.gagnants(l).contains(B));
+    }
+
+    @Test
+    void ceuxEncoreDeboutGagnent() {
+        List<Chutes.Chute> l = List.of(new Chutes.Chute(A, false, 100, 3, 3), new Chutes.Chute(B, true, -1, 0, 0),
+                new Chutes.Chute(C, false, 404, 7, 6));
+        assertEquals(List.of(B), Chutes.gagnants(l));
+        assertEquals(List.of(A, C), Chutes.ordre(l).stream().map(Chutes.Chute::id).toList());
+    }
+
+    @Test
+    void sansMurSeulsCeuxTombesAuMemeTickGagnent() {
+        // poussés par un joueur (mur 0) : seulement le même tick
+        List<Chutes.Chute> l = List.of(new Chutes.Chute(A, false, 300, 0, 5), new Chutes.Chute(B, false, 301, 0, 5),
+                new Chutes.Chute(C, false, 301, 0, 5));
+        assertEquals(List.of(B, C), Chutes.gagnants(l));
+        assertEquals(List.of(), Chutes.gagnants(List.of()));
+        // poussé par un joueur après le mur : le mur d'avant ne compte plus
+        List<Chutes.Chute> m = List.of(new Chutes.Chute(A, false, 300, 4, 5), new Chutes.Chute(B, false, 320, 0, 5));
+        assertEquals(List.of(B), Chutes.gagnants(m));
+    }
+
+    // ════════════════════════════════════════════════════════════
+    //  La lisibilité des murs
+    // ════════════════════════════════════════════════════════════
+
+    @Test
+    void leTourDesTrousEstALaCouleurDeLeurPosture() {
+        for (Forme f : Forme.CATALOGUE) {
+            Paroi p = Paroi.seule(17, f);
+            int tours = 0;
+            for (int c = 0; c < p.largeur(); c++) {
+                for (int r = 0; r < Forme.RANGS; r++) {
+                    Posture po = p.lisere(c, r);
+                    if (po == null) {
+                        continue;
+                    }
+                    tours++;
+                    assertEquals(Cellule.PLEIN, p.cellule(c, r), f.id());
+                    assertFalse(p.cadre(c, r), f.id() + " : jamais sur le cadre");
+                    assertTrue(f.postures().contains(po), f.id() + " : " + po);
+                }
+            }
+            assertTrue(tours >= 3, f.id() + " : " + tours + " cases de tour");
+            // une case du mur loin de tout trou n'a pas de tour (la colonne 1, loin du trou au milieu)
+            assertNull(p.lisere(1, 0), f.id());
+        }
+        // les places à sauter ont un tour bleu, celles où l'on s'accroupit un tour jaune
+        Paroi haie = Paroi.seule(17, Forme.HAIE);
+        Set<Posture> vues = new HashSet<>();
+        for (int c = 0; c < haie.largeur(); c++) {
+            for (int r = 0; r < Forme.RANGS; r++) {
+                if (haie.lisere(c, r) != null) {
+                    vues.add(haie.lisere(c, r));
+                }
+            }
+        }
+        assertTrue(vues.contains(Posture.SAUT), vues.toString());
+    }
+
+    @Test
+    void leNomDesFormesEstEcritEnHautDuMur() {
+        assertEquals("LE CŒUR", Paroi.seule(17, Forme.COEUR).enseigne());
+        assertEquals("L'ÉTOILE", Paroi.seule(17, Forme.ETOILE).enseigne());
+        for (long g = 0; g < 50; g++) {
+            Paroi p = Paroi.tirer(new SplittableRandom(g), 19, 4, 9);
+            String e = p.enseigne();
+            assertFalse(e.isBlank());
+            for (Paroi.Trou t : p.trous()) {
+                assertTrue(e.contains(t.forme().nom().toUpperCase(java.util.Locale.FRENCH)), e);
+            }
+            // sans doublon
+            List<String> noms = List.of(e.split(" · "));
+            assertEquals(new HashSet<>(noms).size(), noms.size(), e);
+        }
+    }
+
+    @Test
+    void lesMursNOntJamaisLesCouleursDeLApercu() {
+        for (CarteLeMur c : CarteLeMur.values()) {
+            for (int v = 1; v <= 12; v++) {
+                for (String bloc : List.of(c.mur(v), c.motif(v), c.bord())) {
+                    String couleur = bloc.replace("minecraft:", "");
+                    for (String interdite : CarteLeMur.COULEURS_INTERDITES) {
+                        assertFalse(couleur.startsWith(interdite + "_"), c + " : " + bloc);
+                    }
+                }
+                assertFalse(c.mur(v).equals(c.motif(v)), c + " : un motif qu'on voit");
+            }
+        }
+        // les couleurs de l'aperçu et des demi-cases sont bien celles qu'on interdit aux murs
+        for (Posture p : Posture.values()) {
+            assertTrue(CarteLeMur.COULEURS_INTERDITES.stream().anyMatch(i -> p.sol().startsWith(i + "_")), p.sol());
+        }
+    }
+
     @Test
     void reglagesParDefaut() {
         ReglagesLeMur r = ReglagesLeMur.defaut();
         assertTrue(r.voteOuvert());
         assertTrue(r.dureeMaxSec() > 300);
+        // l'entraînement : chaque forme jusqu'à trois fois, à sa vitesse, tient dans le temps
+        assertTrue(r.dureeMaxSec() >= Forme.CATALOGUE.size() * ReglagesLeMur.ESSAIS_ENTRAINEMENT * 12);
         assertEquals(2, r.joueursMin());
         assertEquals(15, r.joueursMax());
     }

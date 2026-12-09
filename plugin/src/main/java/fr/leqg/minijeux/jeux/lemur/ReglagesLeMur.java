@@ -13,7 +13,8 @@ import org.jetbrains.annotations.Nullable;
  * @param vitesseDepart    vitesse du premier mur (blocs par seconde)
  * @param vitesseEnPlus    ce que chaque vague ajoute à la vitesse
  * @param vitesseMax       vitesse la plus grande
- * @param serreDes         à partir de cette vague, il y a moins de places dans les trous que de joueurs
+ * @param serreDes         à partir de cette vague, il y a une vague sur deux moins de places dans les trous que de
+ *                         joueurs (l'autre, juste autant)
  * @param apercu           la couleur des places au sol avant que le mur arrive (pour les débutants)
  * @param force            la force avec laquelle le mur pousse (1 : normale)
  * @param coups            les joueurs peuvent se pousser (coups sans dégâts)
@@ -28,11 +29,18 @@ public record ReglagesLeMur(boolean visible, int joueursMin, int joueursMax, int
 
     public static final int JOUEURS_MAX = 16;
     public static final int MANCHES_MAX = 5;
-    /** Un mur qui demande de sauter ne va jamais plus vite que ça (sinon, le saut ne tombe jamais juste). */
-    public static final double VITESSE_SAUT = 4.5;
+    /**
+     * Un mur qui demande de sauter ne va jamais plus vite que ça : au vrai client, à 4,5 blocs/s, le saut tombait juste
+     * une fois sur quatre.
+     */
+    public static final double VITESSE_SAUT = 3.0;
+    /** À l'entraînement, tous les murs vont à cette vitesse (on apprend les formes, pas la vitesse). */
+    public static final double VITESSE_ENTRAINEMENT = 2.8;
+    /** À l'entraînement, au bout de tant d'essais ratés, on passe à la forme suivante. */
+    public static final int ESSAIS_ENTRAINEMENT = 3;
 
     public static ReglagesLeMur defaut() {
-        return new ReglagesLeMur(true, 2, 15, 1, 20, 2.5, 0.3, 7.0, 4, true, 1.0, true, true, null, true);
+        return new ReglagesLeMur(true, 2, 15, 1, 20, 2.5, 0.3, 7.0, 6, true, 1.0, true, true, null, true);
     }
 
     public boolean voteOuvert() {
@@ -41,7 +49,7 @@ public record ReglagesLeMur(boolean visible, int joueursMin, int joueursMax, int
 
     /** Durée maximale de toute la partie (un filet de sécurité : les vagues ont leur fin). */
     public int dureeMaxSec() {
-        // au plus lent, une vague dure moins de 20 s
-        return manches * (vagues * 20 + 20) + 60;
+        // au plus lent, une vague dure moins de 20 s ; l'entraînement : chaque forme jusqu'à trois fois
+        return Math.max(manches * (vagues * 20 + 20) + 60, Forme.CATALOGUE.size() * ESSAIS_ENTRAINEMENT * 15 + 60);
     }
 }

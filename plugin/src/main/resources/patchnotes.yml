@@ -20,13 +20,13 @@ versions:
       - "Nouveau mini-jeu : le Mur ! De 2 à 15 joueurs sur un plateau suspendu : des murs troués foncent sur vous."
       - "Glisse-toi dans un trou avant que le mur arrive, dans la bonne position : debout, accroupi ou en sautant. Sinon, le mur te pousse dans le vide !"
       - "Des trous de toutes les formes : bonhomme, porte, étoile, cœur, chat, logo du QG…"
-      - "Au sol, les couleurs montrent les trous : vert debout, jaune accroupi, bleu en sautant."
+      - "Au sol et autour des trous, les couleurs te disent quoi faire : vert debout, jaune accroupi, bleu en sautant (« SAUTE ! » s'affiche au bon moment)."
       - "Plus ça va, plus c'est dur : les murs accélèrent, arrivent d'un autre côté, deux à la suite, et il y a bientôt moins de places que de joueurs. Tu peux pousser les autres (sans dégâts) !"
       - "Des bonus sur le plateau : le super saut (par-dessus le mur) et le sablier (les murs ralentissent)."
       - "Trois cartes au vote : le Plateau télé (avec son public), le Quai des Docks et le Temple dans les nuages."
     corrections: []
     autres:
-      - "Seul, tu peux t'entraîner : chaque forme passe une fois."
+      - "Seul, tu peux t'entraîner : chaque forme passe à son tour, et si tu tombes, tu recommences la même."
       - "Pour jouer : /minijeux, ou /qg rejoindre lemur."
   - version: "2.15.0"
     date: "2026-12-08"

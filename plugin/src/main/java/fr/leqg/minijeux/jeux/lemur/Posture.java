@@ -8,7 +8,7 @@ public enum Posture {
 
     DEBOUT("debout", "lime_concrete", "<green>", "Reste debout dans le trou"),
     ACCROUPI("accroupi", "yellow_concrete", "<yellow>", "Accroupis-toi (Maj) dans le trou"),
-    SAUT("en sautant", "light_blue_concrete", "<aqua>", "Saute quand le mur passe");
+    SAUT("en sautant", "light_blue_concrete", "<aqua>", "Saute au signal « Saute ! »");
 
     private final String nom;
     private final String sol;

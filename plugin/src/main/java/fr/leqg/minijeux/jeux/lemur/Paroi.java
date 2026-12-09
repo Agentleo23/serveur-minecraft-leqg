@@ -71,6 +71,64 @@ public final class Paroi {
         return places;
     }
 
+    /** Cette case est-elle du cadre du mur (les deux colonnes du bord, la rangée du haut) ? */
+    public boolean cadre(int colonne, int rang) {
+        return colonne == 0 || colonne == largeur - 1 || rang == Forme.RANGS - 1;
+    }
+
+    /** Le trou qui occupe cette colonne, ou null. */
+    public @org.jetbrains.annotations.Nullable Trou trouEn(int colonne) {
+        for (Trou t : trous) {
+            if (colonne >= t.colonne() && colonne < t.colonne() + t.forme().largeur()) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Le tour d'un trou : une case pleine (hors du cadre) qui touche, même en biais, une case du trou est peinte de la
+     * couleur de sa posture (vert debout, jaune accroupi, bleu en sautant), pour qu'on lise la forme de loin. null :
+     * une case du mur ordinaire.
+     */
+    public @org.jetbrains.annotations.Nullable Posture lisere(int colonne, int rang) {
+        if (cellule(colonne, rang) != Cellule.PLEIN || cadre(colonne, rang)) {
+            return null;
+        }
+        for (int dc = -1; dc <= 1; dc++) {
+            for (int dr = -1; dr <= 1; dr++) {
+                int c = colonne + dc;
+                int r = rang + dr;
+                if ((dc == 0 && dr == 0) || c < 0 || c >= largeur || r < 0 || r >= Forme.RANGS
+                        || cellule(c, r) == Cellule.PLEIN) {
+                    continue;
+                }
+                for (Place p : places) {
+                    if (p.colonne() == c) {
+                        return p.posture();
+                    }
+                }
+                Trou t = trouEn(c);
+                if (t != null && !t.forme().postures().isEmpty()) {
+                    return t.forme().postures().getFirst();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Les noms des formes, sans doublon, en capitales (« LE CŒUR · L'ÉTOILE ») : écrits en haut du mur. */
+    public String enseigne() {
+        List<String> n = new ArrayList<>();
+        for (Trou t : trous) {
+            String s = t.forme().nom().toUpperCase(java.util.Locale.FRENCH);
+            if (!n.contains(s)) {
+                n.add(s);
+            }
+        }
+        return String.join(" · ", n);
+    }
+
     /** Le mur demande-t-il de sauter quelque part (il va alors moins vite) ? */
     public boolean aSauter() {
         return places.stream().anyMatch(p -> p.posture() == Posture.SAUT);

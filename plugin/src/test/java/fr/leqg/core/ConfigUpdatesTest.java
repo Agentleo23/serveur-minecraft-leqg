@@ -517,7 +517,7 @@ class ConfigUpdatesTest {
         assertFalse(old.contains("lemur:"));
         assertTrue(old.contains("\n  deathrun:\n"), "la 2.15.0 avait déjà le Death Run");
         assertTrue(now.contains("\n  lemur:\n") && now.contains("vagues: 20")
-                && now.contains("moins-de-places-des-la-vague: 4") && now.contains("apercu-au-sol: true"));
+                && now.contains("moins-de-places-des-la-vague: 6") && now.contains("apercu-au-sol: true"));
     }
 
     @Test

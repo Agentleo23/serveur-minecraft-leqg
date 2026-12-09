@@ -17,21 +17,30 @@ public enum CarteLeMur {
 
     STUDIO("studio", "Le Plateau télé", "Le studio de l'émission du QG : gradins, public, projecteurs, et la piscine"
             + " en dessous.", Material.LIGHT_BLUE_CONCRETE, "est tombé dans la piscine",
-            List.of("light_blue_concrete", "pink_concrete", "lime_concrete", "orange_concrete", "cyan_concrete",
-                    "magenta_concrete"), "white_concrete", "smooth_quartz_slab",
+            List.of("pink_concrete", "orange_concrete", "magenta_concrete", "red_concrete", "purple_concrete",
+                    "blue_concrete"),
+            List.of("magenta_concrete", "red_concrete", "purple_concrete", "orange_concrete", "magenta_concrete",
+                    "purple_concrete"), "white_concrete",
             new String[]{"par la porte violette", "par la porte bleue", "par la porte rouge", "par la porte verte"}),
     DOCKS("docks", "Le Quai des Docks", "Un ponton au-dessus de la mer, entre les grues et les conteneurs, au coucher"
             + " du soleil.", Material.SPRUCE_PLANKS, "est tombé à l'eau",
-            List.of("spruce_planks", "dark_oak_planks", "oak_planks", "spruce_planks"), "yellow_concrete",
-            "spruce_slab",
+            List.of("dark_oak_planks", "spruce_planks", "dark_oak_planks", "spruce_planks"),
+            List.of("spruce_planks", "dark_oak_planks", "stripped_spruce_wood", "stripped_dark_oak_wood"),
+            "red_concrete",
             new String[]{"par le conteneur rouge", "par le conteneur bleu", "par le conteneur vert",
                     "par le conteneur orange"}),
     TEMPLE("temple", "Le Temple dans les nuages", "Un temple de quartz et d'or qui flotte au-dessus des nuages.",
             Material.QUARTZ_BLOCK, "est tombé dans les nuages",
-            List.of("quartz_bricks", "smooth_quartz", "quartz_bricks", "smooth_sandstone"), "gold_block",
-            "smooth_quartz_slab",
+            List.of("red_terracotta", "purpur_block", "dark_prismarine", "orange_terracotta"),
+            List.of("terracotta", "magenta_terracotta", "prismarine_bricks", "red_terracotta"), "gold_block",
             new String[]{"par la porte du soleil", "par la porte du ciel", "par la porte de l'aube",
                     "par la porte de la mer"});
+
+    /**
+     * Les murs ne prennent jamais ces couleurs : ce sont celles de l'aperçu au sol et du tour des trous (vert debout,
+     * jaune accroupi, bleu en sautant), qu'il faut voir d'un coup d'œil.
+     */
+    static final List<String> COULEURS_INTERDITES = List.of("lime", "green", "yellow", "light_blue", "cyan");
 
     private final String id;
     private final String nom;
@@ -39,20 +48,20 @@ public enum CarteLeMur {
     private final Material icone;
     private final String chute;
     private final List<String> murs;
+    private final List<String> motifs;
     private final String bord;
-    private final String dalle;
     private final String[] portes;
 
     CarteLeMur(String id, String nom, String description, Material icone, String chute, List<String> murs,
-               String bord, String dalle, String[] portes) {
+               List<String> motifs, String bord, String[] portes) {
         this.id = id;
         this.nom = nom;
         this.description = description;
         this.icone = icone;
         this.chute = chute;
         this.murs = List.copyOf(murs);
+        this.motifs = List.copyOf(motifs);
         this.bord = bord;
-        this.dalle = dalle;
         this.portes = portes;
     }
 
@@ -82,14 +91,14 @@ public enum CarteLeMur {
         return murs.get(Math.floorMod(vague - 1, murs.size()));
     }
 
-    /** Le bloc du tour des trous (bien visible). */
-    public String bord() {
-        return bord;
+    /** Le bloc des bandes en biais du mur de cette vague (un motif, pour que le mur ne soit pas tout uni). */
+    public String motif(int vague) {
+        return motifs.get(Math.floorMod(vague - 1, motifs.size()));
     }
 
-    /** La dalle des demi-cases (sans « [type=…] »). */
-    public String dalle() {
-        return dalle;
+    /** Le bloc du cadre du mur (les deux colonnes du bord et la rangée du haut). */
+    public String bord() {
+        return bord;
     }
 
     /** « par la porte rouge » : d'où vient un mur de ce côté. */

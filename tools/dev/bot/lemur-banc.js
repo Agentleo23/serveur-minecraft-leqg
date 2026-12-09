@@ -77,8 +77,10 @@ async function join (name) {
   const bot = L.createBot(name);
   bot.barres = {};
   bot.titres = [];
-  bot.on('bossBarCreated', (b) => { bot.barres[b.entityUUID] = b; });
-  bot.on('bossBarUpdated', (b) => { bot.barres[b.entityUUID] = b; });
+  bot.barresVues = [];
+  const vue = (b) => { try { bot.barresVues.push(b.title.toString()); } catch (e) { /* rien */ } };
+  bot.on('bossBarCreated', (b) => { bot.barres[b.entityUUID] = b; vue(b); });
+  bot.on('bossBarUpdated', (b) => { bot.barres[b.entityUUID] = b; vue(b); });
   bot.on('bossBarDeleted', (b) => { delete bot.barres[b.entityUUID]; });
   bot.on('title', (t) => { try { bot.titres.push(typeof t === 'string' ? t : JSON.stringify(t)); } catch (e) { /* rien */ } });
   await L.waitSpawn(bot, 60000);
@@ -241,10 +243,11 @@ async function attendreMur (n, apres = 0, ms = 30000) {
 }
 /**
  * Le joueur tient sa place pendant que ce mur passe : posé dans la colonne c (à t du milieu du plateau), immobile,
- * accroupi si la place le demande, et il saute au bon moment pour une place « en sautant ». Rend l'écart final, ou
- * null si le mur a disparu avant de le dépasser.
+ * accroupi si la place le demande, et il saute au bon moment pour une place « en sautant » (le moment du signal
+ * « SAUTE ! » plus le temps de réagir : Collision.ecartDuSaut), avec {@code retard} ticks de retard. Rend l'écart
+ * final, ou null si le mur a disparu avant de le dépasser.
  */
-async function tenir (bot, w, mur, c, po, t = 0, ms = 40000) {
+async function tenir (bot, w, mur, c, po, t = 0, ms = 40000, retard = 0) {
   const n = bot.username;
   tp(w, n, point(mur, c, t), LACET[mur.sens], 0);
   await sleep(300);
@@ -258,7 +261,7 @@ async function tenir (bot, w, mur, c, po, t = 0, ms = 40000) {
       const m = e && e.murs.find((x) => x.num === mur.num);
       if (!m) return dernier;
       dernier = m.ecart;
-      if (po === 'saut' && !saute && m.roule && m.ecart !== null && m.ecart <= 0.3 + m.v * 4.5 && m.ecart > 0) {
+      if (po === 'saut' && !saute && m.roule && m.ecart !== null && m.ecart <= 0.05 + m.v * (5.5 - retard) && m.ecart > -0.5) {
         saute = true;
         bot.setControlState('jump', true);
         setTimeout(() => bot.setControlState('jump', false), 120);
@@ -395,7 +398,9 @@ S.L1 = async () => {
   const { remettre, bots, B, avant, w, uu, s0, r0 } = await partie('L1', names, 'studio', { vagues: 6 });
   try {
     const [A, Bb, C, D] = bots;
-    check(said(A, /Au sol, les couleurs montrent les trous/, r0.La1) && said(A, /Tu peux pousser les autres/, r0.La1), 'L1 consignes (couleurs au sol, poussée)');
+    check(said(A, /Le Mur : Carte : Le Plateau télé\. Glisse-toi dans un trou, dans la bonne position, ou le mur te pousse dans le vide !/, r0.La1), 'L1 introduction courte', A.inbox.slice(r0.La1).join(' | '));
+    check(!said(A, /Au sol, les couleurs/, r0.La1), 'L1 plus de longue consigne dans le chat');
+    check(A.barresVues.some((x) => /Le Mur · Départ dans \d+ s/.test(x)), 'L1 barre de boss « Le Mur · Départ dans N s » pendant le compte à rebours', A.barresVues.slice(0, 6).join(' | '));
     check(mode('La1') === 2 && names.every((n) => Math.abs(pos(n).y - 101) < 0.6), 'L1 mode aventure, tous sur le plateau');
     check(await waitFor(() => /Le Mur/.test(titresBarres(A).join(' ')), 5000, 200), 'L1 barre de boss', titresBarres(A).join(' | '));
     const e0 = etatMur('La1');
@@ -414,6 +419,7 @@ S.L1 = async () => {
     const m1 = await jouerMur([A, Bb, C], w, 0, dansLesPlaces(['La1', 'La2', 'La3'], ['La3']));
     check(m1 && m1.sens === 'nord' && m1.places.length >= 3, 'L1 1er mur du nord, une place de plus que de joueurs', JSON.stringify(m1));
     check(titre(A, /Vague 1/), 'L1 titre « Vague 1 »');
+    check(titre(A, /Vert.*debout.*jaune.*accroupi.*bleu.*saute/), 'L1 vague 1 : les couleurs en sous-titre', A.titres.slice(-6).join(' | '));
     check(await saidSoon(A, /La3 est tombé dans la piscine\. 2 joueurs en vie\./, t1, 8000), 'L1 hors du trou : poussé dans la piscine', A.inbox.slice(t1).join(' | '));
     check(enJeu('La1') && enJeu('La2'), 'L1 immobiles dans les trous : toujours sur le plateau', `${pos('La1')} ${pos('La2')}`);
     check(etatMur('La1').passes === 1 && etatMur('La2').passes === 1, 'L1 « mur passé » compté');
@@ -421,7 +427,10 @@ S.L1 = async () => {
     // 2e mur : A dans un trou, B dehors → A gagne
     const t2 = A.inbox.length;
     await jouerMur([A, Bb], w, m1.num, dansLesPlaces(['La1', 'La2'], ['La2']));
+    check(titre(A, /pousser les autres/, 0), 'L1 vague 2 : « Tu peux pousser les autres » en sous-titre', A.titres.slice(-6).join(' | '));
     check(await saidSoon(A, /Le Mur · dernier debout à la vague 2\./, t2, 8000), 'L1 « Le Mur · dernier debout à la vague 2 »', A.inbox.slice(t2).join(' | '));
+    check(await saidSoon(A, /Ordre des chutes : 1\. La4, 2\. La3 \(vague 1\), 3\. La2 \(vague 2\)\./, t2, 8000), 'L1 récapitulatif : ordre des chutes', A.inbox.slice(t2).join(' | '));
+    check(await saidSoon(A, /Le plus de murs passés : La1 \(2\) · vitesse atteinte : 2,8 blocs\/s\./, t2, 8000), 'L1 récapitulatif : le plus de murs passés, vitesse atteinte', A.inbox.slice(t2).join(' | '));
     check(await saidSoon(A, /Le Mur : La1 gagne !/, t2, 8000) && A.inbox.slice(t2).filter((m) => /La1 gagne/.test(m)).length === 1, 'L1 une seule ligne « Le Mur : La1 gagne ! »', A.inbox.slice(t2).join(' | '));
     check(await saidSoon(A, /Tu as passé 2 murs et poussé 1 joueur dans le vide\./, t2, 8000), 'L1 bilan du gagnant', A.inbox.slice(t2).join(' | '));
     check(await saidSoon(C, /Tu as passé 0 mur\./, t2, 8000), 'L1 bilan d\'un éliminé', C.inbox.slice(t2).join(' | '));
@@ -454,7 +463,7 @@ S.L2 = async () => {
     check(await saidSoon(A, /Lb3 est tombé à l'eau\./, t2, 6000), 'L2 tombé à l\'eau', A.inbox.slice(t2).join(' | '));
     const t3 = A.inbox.length;
     const m3 = await jouerMur([A, Bb], w, m2.num, dansLesPlaces(['Lb1', 'Lb2'], ['Lb2']));
-    check(m3.places.length === 1, 'L2 vague 3 : 1 place pour 2', JSON.stringify(m3.places));
+    check(m3.places.length === 2, 'L2 vague 3 : 2 places pour 2 (une vague sur deux, juste autant)', JSON.stringify(m3.places));
     check(await saidSoon(A, /Le Mur : Lb1 gagne la manche 1 sur 2 à la vague 3\. Points : Lb1 1, /, t3, 8000), 'L2 « Lb1 gagne la manche 1 sur 2 à la vague 3. Points : … »', A.inbox.slice(t3).join(' | '));
     check(await titreSoon(A, /Manche 1 : Lb1/, t3, 5000), 'L2 titre de fin de manche');
     check(await saidSoon(A, /Manche 2 sur 2 : c'est reparti/, t3, 15000), 'L2 manche 2 : c\'est reparti', A.inbox.slice(t3).join(' | '));
@@ -501,7 +510,7 @@ S.L4 = async () => {
   const { remettre, bots, avant, w, r0 } = await partie('L4', ['Ld1'], process.env.CARTE || 'studio', { 'joueurs-min': 1 });
   try {
     const [A] = bots;
-    check(said(A, /entraînement\. .*17 formes à passer/, r0.Ld1), 'L4 entraînement : 17 formes à passer');
+    check(said(A, /entraînement\. Carte : .*Passe les 17 formes une à une/, r0.Ld1), 'L4 entraînement : 17 formes à passer', A.inbox.slice(r0.Ld1).join(' | '));
     const vues = {};
     let apres = 0;
     for (let i = 0; i < 17; i++) {
@@ -511,7 +520,10 @@ S.L4 = async () => {
       const titreForme = A.titres.slice(-3).join(' ');
       // la place la plus exigeante de la forme (en sautant, sinon accroupi, sinon debout)
       const pl = m.places.find((p) => p.po === 'saut') || m.places.find((p) => p.po === 'accroupi') || m.places[0];
-      const ecart = await tenir(A, w, m, pl.c, pl.po);
+      const t0 = A.titres.length;
+      // les sauts : deux ticks après le bon moment (un joueur qui réagit un peu tard passe quand même)
+      const ecart = await tenir(A, w, m, pl.c, pl.po, 0, 40000, pl.po === 'saut' ? 2 : 0);
+      if (pl.po === 'saut') check(titre(A, /SAUTE !/, t0), `L4 forme ${i + 1} : signal « SAUTE ! »`, A.titres.slice(t0).join(' | '));
       vues[pl.po] = (vues[pl.po] || 0) + 1;
       const e = etatMur('Ld1');
       const ok = enJeu('Ld1') && e && e.passes === i + 1;
@@ -519,16 +531,21 @@ S.L4 = async () => {
       if (!ok) break;
     }
     check(vues.debout && vues.accroupi && vues.saut, 'L4 les trois positions essayées', JSON.stringify(vues));
-    check(await saidSoon(A, /Le Mur : Bravo, toutes les formes passées !/, 0, 15000), 'L4 « Bravo, toutes les formes passées ! »', A.inbox.slice(-6).join(' | '));
+    check(A.barresVues.some((x) => /Forme 1\/17/.test(x)) && A.barresVues.some((x) => /Forme 17\/17/.test(x)) && !A.barresVues.some((x) => /en vie/.test(x)), 'L4 barre « Forme N/17 », jamais « 1 joueur en vie »', [...new Set(A.barresVues)].slice(0, 8).join(' | '));
+    const tf = A.inbox.length - 8;
+    check(await saidSoon(A, /Le Mur : entraînement fini, tu as passé 17 formes sur 17\./, Math.max(0, tf), 15000), 'L4 « entraînement fini, tu as passé 17 formes sur 17 »', A.inbox.slice(-6).join(' | '));
+    await sleep(1500);
+    check(A.inbox.filter((x) => /formes? sur 17|murs? sur 17/.test(x)).length === 1, 'L4 une seule phrase de fin', A.inbox.slice(-6).join(' | '));
+    check(titre(A, /Entraînement fini/), 'L4 titre « Entraînement fini ! »');
     await finPropre('L4', ['Ld1'], bots, avant, l0);
   } finally { await remettre(); }
 };
 
 // ════════════════════════════════════════════════════════════
-//  L5 : la mauvaise position ne passe pas (entraînement)
+//  L5 : la mauvaise position ne passe pas (entraînement), et on la refait
 // ════════════════════════════════════════════════════════════
-// Debout dans une place « accroupi » : le mur le pousse ; l'entraînement finit (« 3 murs passés »). Sur chaque carte,
-// un joueur poussé tombe (piscine, eau, nuages) sans rester coincé nulle part.
+// Debout dans une place « accroupi » : le mur le pousse, il tombe (piscine, eau, nuages) puis revient sur le plateau,
+// sans rester coincé nulle part ; la même forme revient (« on refait ») ; au 3e raté, on passe à la suivante.
 S.L5 = async () => {
   for (const carte of ['studio', 'docks', 'temple']) {
     const l0 = logText().length;
@@ -536,20 +553,58 @@ S.L5 = async () => {
     const { remettre, bots, avant, w } = await partie(`L5-${carte}`, [n], carte, { 'joueurs-min': 1 });
     try {
       const [A] = bots;
-      let apres = 0; let passes = 0;
-      for (let i = 0; i < 17; i++) {
+      let apres = 0;
+      let rate = null;
+      for (let i = 0; i < 17 && !rate; i++) {
         const m = await attendreMur(n, apres);
         apres = m.num;
         const acc = m.places.find((p) => p.po === 'accroupi');
-        if (!acc) { await tenir(A, w, m, m.places[0].c, m.places[0].po); passes++; continue; }
-        const t = A.inbox.length;
-        await tenir(A, w, m, acc.c, 'debout'); // debout là où il faut s'accroupir
-        check(await saidSoon(A, new RegExp(`Le Mur : Entraînement terminé : ${passes} murs? passés?`), t, 10000), `L5 ${carte} : debout sous une place « accroupi », poussé ; « Entraînement terminé : ${passes} murs passés »`, A.inbox.slice(t).join(' | '));
-        break;
+        if (!acc) { await tenir(A, w, m, m.places[0].c, m.places[0].po); continue; }
+        rate = m;
       }
+      check(rate, `L5 ${carte} : une forme « accroupi »`);
+      if (rate) {
+        const acc = rate.places.find((p) => p.po === 'accroupi');
+        const formes = [];
+        let m = rate;
+        for (let essai = 1; essai <= 3; essai++) {
+          const ab = A.actionBars.length;
+          const t = A.titres.length;
+          await tenir(A, w, m, acc.c, 'debout'); // debout là où il faut s'accroupir
+          check(await titreSoon(A, /Raté !/, t, 6000), `L5 ${carte} essai ${essai} : poussé, « Raté ! »`, A.titres.slice(t).join(' | '));
+          check(await waitFor(() => enJeu(n), 6000, 200), `L5 ${carte} essai ${essai} : revenu sur le plateau, toujours en jeu`, `${mode(n)} ${JSON.stringify(pos(n))}`);
+          const attendu = essai < 3 ? new RegExp(`on refait .* \\(essai ${essai + 1} sur 3\\)`) : /on passe à la forme suivante/;
+          check(await barreSoon(A, attendu, ab, 15000), `L5 ${carte} essai ${essai} : ${essai < 3 ? '« on refait »' : '« on passe à la forme suivante »'}`, A.actionBars.slice(ab).join(' | '));
+          formes.push(JSON.stringify(m.places));
+          m = await attendreMur(n, m.num);
+          if (!m) break;
+        }
+        check(formes.length === 3 && new Set(formes).size === 1, `L5 ${carte} : trois fois la même forme`, formes.join(' / '));
+        check(m && JSON.stringify(m.places) !== formes[0], `L5 ${carte} : puis la forme suivante`, m && JSON.stringify(m.places));
+      }
+      rcon('leqg minijeux arreter tout');
       await finPropre(`L5-${carte}`, [n], bots, avant, l0);
     } finally { await remettre(); }
   }
+};
+
+// ════════════════════════════════════════════════════════════
+//  L11 : les deux derniers poussés par le même mur gagnent ensemble, et remontent sur le plateau
+// ════════════════════════════════════════════════════════════
+S.L11 = async () => {
+  const l0 = logText().length;
+  const names = ['Ll1', 'Ll2'];
+  const { remettre, bots, avant, w } = await partie('L11', names, 'studio', { vagues: 4 });
+  try {
+    const [A] = bots;
+    const t = A.inbox.length;
+    await jouerMur(bots, w, 0, () => ({ Ll1: 'dehors', Ll2: 'dehors' }));
+    check(await saidSoon(A, /Le Mur · les derniers sont tombés en même temps, à la vague 1\./, t, 10000), 'L11 « les derniers sont tombés en même temps »', A.inbox.slice(t).join(' | '));
+    check(await saidSoon(A, /Le Mur : Égalité entre (Ll1 et Ll2|Ll2 et Ll1)/, t, 8000), 'L11 les deux gagnent ensemble (pas de faux gagnant)', A.inbox.slice(t).join(' | '));
+    check(!said(A, /Le Mur : Ll[12] gagne !/, t), 'L11 jamais un seul gagnant');
+    check(await waitFor(() => names.every((x) => mode(x) === 2 && pos(x).y > 100.5 && pos(x).y < 102), 4000, 200), 'L11 les gagnants remontent sur le plateau pour la fête', names.map((x) => `${mode(x)} ${JSON.stringify(pos(x))}`).join(' ; '));
+    await finPropre('L11', names, bots, avant, l0);
+  } finally { await remettre(); }
 };
 
 // ════════════════════════════════════════════════════════════

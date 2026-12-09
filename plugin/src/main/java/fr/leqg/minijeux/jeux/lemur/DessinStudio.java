@@ -132,9 +132,9 @@ final class DessinStudio {
                     m.poser(x, SOL_SALLE, z, "smooth_quartz");
                     continue;
                 }
-                boolean lampe = Math.floorMod(x, 5) == 0 && Math.floorMod(z, 5) == 0;
-                m.poser(x, EAU - 3, z, lampe ? "sea_lantern" : (Math.floorMod(x + z, 2) == 0 ? "prismarine_bricks"
-                        : "dark_prismarine"));
+                // le fond : des lanternes de mer (l'eau brille), un joint de prismarine sombre tous les 4 blocs
+                boolean joint = Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0;
+                m.poser(x, EAU - 3, z, joint ? "dark_prismarine" : "sea_lantern");
                 for (int y = EAU - 2; y <= EAU; y++) {
                     m.poser(x, y, z, "water[level=0]");
                 }
@@ -199,7 +199,8 @@ final class DessinStudio {
                             m.poser(xd, yy, z, "black_concrete");
                         }
                         m.poser(xs, y, z, Etats.escalier(siege, dos, false));
-                        m.poser(xd, y, z, k % 2 == 0 ? "gray_concrete" : "black_concrete");
+                        m.poser(xd, y, z, Math.floorMod(z, 4) == 0 ? "sea_lantern"
+                                : k % 2 == 0 ? "gray_concrete" : "black_concrete");
                         // le public, un siège sur trois, plus serré au milieu
                         if (k >= 1 && Math.floorMod(z, 2) == 0 && public_ < 36
                                 && b.hasard(xs, k, z) < (Math.abs(z) < 26 ? 0.42 : 0.22)) {
@@ -213,7 +214,8 @@ final class DessinStudio {
                 int xh = cote * 39;
                 for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
                     for (int y = SOL_SALLE + 1; y <= SOL_SALLE + 8; y++) {
-                        m.poser(xh, y, z, y == SOL_SALLE + 8 ? "sea_lantern" : "black_concrete");
+                        m.poser(xh, y, z, y == SOL_SALLE + 8 || (y == SOL_SALLE + 4 && Math.floorMod(z, 3) == 0)
+                                ? "sea_lantern" : "black_concrete");
                     }
                 }
                 for (int x = Math.min(cote * 26, cote * 39); x <= Math.max(cote * 26, cote * 39); x++) {
@@ -267,11 +269,19 @@ final class DessinStudio {
             int yy = y0 + Police.HAUTEUR + 1 - ligne;
             m.poser(a - 3, yy, z, lettre == 0 ? "light_blue_concrete" : "white_concrete");
         });
-        for (int z = mx - 4 - largeur / 2; z <= mx + 1 + largeur / 2; z++) {
+        int z1 = mx - 4 - largeur / 2;
+        int z2 = mx + 1 + largeur / 2;
+        for (int z = z1; z <= z2; z++) {
             m.poser(a - 4, y0 - 1, z, "black_concrete");
             for (int yy = y0; yy <= y0 + Police.HAUTEUR + 3; yy++) {
-                m.poser(a - 4, yy, z, "purple_concrete");
+                boolean bord = z == z1 || z == z2 || yy == y0 + Police.HAUTEUR + 3;
+                m.poser(a - 4, yy, z, bord ? "pearlescent_froglight" : "purple_concrete");
             }
+        }
+        // des projecteurs au sol, tournés vers le bureau
+        for (int[] q : new int[][]{{a - 3, z1 - 1}, {a - 3, z2 + 1}, {c + 2, c + 2}}) {
+            m.poser(q[0], SOL_SALLE + 1, q[1], "verdant_froglight");
+            m.poser(q[0], SOL_SALLE + 2, q[1], Etats.tige("end_rod", "up"));
         }
     }
 
@@ -401,14 +411,16 @@ final class DessinStudio {
             poserPorte(m, s, t, haut + 1, l, "black_concrete");
             poserPorte(m, s, t, haut + 2, l, neon + "_concrete");
         }
-        // une flèche de néon au-dessus, pointe en bas : « le mur sort d'ici »
-        for (int i = 0; i < 3; i++) {
-            for (int t = -i; t <= i; t++) {
-                poserPorte(m, s, t, haut + 4 + i, l, i == 0 ? "sea_lantern" : neon + "_concrete");
+        // deux flèches de néon, pointe en bas, au-dessus des montants : « le mur sort d'ici » (pas au milieu : de
+        // loin, une flèche au milieu cachait l'écran du fond)
+        for (int cote : new int[]{1, -1}) {
+            int t0 = cote * (h + 2);
+            for (int i = 0; i < 3; i++) {
+                for (int t = -i; t <= i; t++) {
+                    poserPorte(m, s, t0 + t, haut + 4 + i, l, i == 0 ? "sea_lantern" : neon + "_concrete");
+                }
             }
         }
-        poserPorte(m, s, 0, haut + 7, l, neon + "_concrete");
-        poserPorte(m, s, 0, haut + 8, l, neon + "_concrete");
     }
 
     private static void coulisse(Maquette m, Pinceau p, int h, Sens s) {
@@ -440,12 +452,14 @@ final class DessinStudio {
     // ════════════════════════════════════════════════════════════
 
     private static void lumieres(Maquette m, int h) {
-        for (int x = -SALLE + 3; x <= SALLE - 3; x += 7) {
-            for (int z = -SALLE + 3; z <= SALLE - 3; z += 7) {
-                for (int y : new int[]{Plateau.SOL + 13, Plateau.SOL + 20}) {
+        for (int x = -SALLE + 3; x <= SALLE - 3; x += 5) {
+            for (int z = -SALLE + 3; z <= SALLE - 3; z += 5) {
+                for (int y : new int[]{Plateau.SOL + 8, Plateau.SOL + 14, Plateau.SOL + 20}) {
                     m.poserSiVide(x, y, z, "light[level=15,waterlogged=false]");
                 }
-                m.poserSiVide(x, SOL_SALLE + 3, z, "light[level=13,waterlogged=false]");
+                for (int y : new int[]{SOL_SALLE + 2, SOL_SALLE + 6}) {
+                    m.poserSiVide(x, y, z, "light[level=15,waterlogged=false]");
+                }
             }
         }
     }

@@ -868,14 +868,16 @@ dans le vide (la piscine, la mer ou les nuages). **Le dernier debout gagne** ; s
 dernière vague (20 en tout), ils gagnent ensemble.
 
 - **Rejoindre** : au salon, boussole → Le Mur (ou `/qg rejoindre lemur`). Il faut être au moins deux. **Seul**, tu
-  t'entraînes : les 17 formes arrivent une à une, de plus en plus vite ; une chute arrête l'entraînement (rien n'est
-  compté).
+  t'entraînes : les 17 formes arrivent une à une, toujours à la même vitesse ; si tu tombes, tu remontes sur le
+  plateau et la même forme revient (trois essais, puis la suivante). Rien n'est compté.
 - **Les trous** : un bonhomme, une porte, un cœur, une étoile, des lettres, le logo du QG, une niche, un tunnel, une
-  haie… Avant que le mur arrive, les places sont **peintes au sol** : **vert** = reste debout, **jaune** =
-  accroupis-toi (**Maj**) dans le trou, **bleu** = **saute** quand le mur passe (il y a une marche en bas du trou). La
-  barre d'action te le dit aussi (« Reste debout dans le trou ! », « Pas de trou ici : trouve une place ! »).
-- **Ça se corse** : les murs vont un peu plus vite à chaque vague ; à partir de la 4e vague, il y a **une place de
-  moins que de joueurs** ; à partir de la 5e, parfois **deux murs à la suite** ; à partir de la 7e, un mur peut
+  haie… (le nom de la forme est écrit en grand au-dessus du mur). Avant que le mur arrive, les places sont **peintes
+  au sol** en pointillés, et le tour de chaque trou a la même couleur : **vert** = reste debout, **jaune** =
+  accroupis-toi (**Maj**) dans le trou, **bleu** = **saute** quand le mur passe (il y a une marche en bas du trou) :
+  « **SAUTE !** » s'affiche au bon moment. La barre d'action te le dit aussi (« Reste debout dans le trou ! », « Pas
+  de trou ici : trouve une place ! »).
+- **Ça se corse** : les murs vont un peu plus vite à chaque vague ; à partir de la 6e vague, une vague sur deux a
+  **une place de moins que de joueurs** ; à partir de la 5e, parfois **deux murs à la suite** ; à partir de la 7e, un mur peut
   arriver **d'un autre côté** (le titre te prévient : « Attention : il arrive par la porte bleue ! »). Les murs
   grondent en sortant de leur porte.
 - **Se pousser** : un coup sur un autre joueur le **pousse** (sans dégâts). S'il tombe dans les 4 secondes, c'est
@@ -883,7 +885,9 @@ dernière vague (20 en tout), ils gagnent ensemble.
 - **Les bonus** (de temps en temps, à partir de la 3e vague) : marche dessus pour les prendre. Le **Super saut**
   (patte de lapin) : **clic droit** pour bondir par-dessus le mur, une seule fois. Le **Sablier** : tous les murs
   ralentissent.
-- **Éliminé** : tu regardes la fin en spectateur. À la fin : le gagnant, ton bilan (« Tu as passé 7 murs et poussé
+- **Éliminé** : tu regardes la fin en spectateur. Si les derniers tombent ensemble, poussés par le même mur, ils
+  gagnent ensemble et remontent sur le plateau. À la fin : le gagnant, l'ordre des chutes, qui a passé le plus de
+  murs, la vitesse atteinte, ton bilan (« Tu as passé 7 murs et poussé
   1 joueur dans le vide. »), des feux d'artifice, puis retour au salon et une revanche (**[Rejouer au Mur]**).
 - **Trois cartes**, au vote dans le menu :
   - **Le Plateau télé** : le studio de l'émission du QG, ses gradins pleins de public, ses projecteurs et sa

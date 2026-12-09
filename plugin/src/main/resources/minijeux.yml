@@ -971,11 +971,11 @@ jeux:
     # qu'ils accélèrent d'une vague à l'autre (de 0 à 300 ; 0 : jamais).
     vitesse-pourcent: 100
     acceleration-pourcent: 100
-    # À partir de cette vague, il y a une place de moins que de joueurs dans
-    # les trous : il faut se pousser !
-    moins-de-places-des-la-vague: 4
-    # true : les places des trous sont peintes au sol avant que le mur
-    # arrive (vert debout, jaune accroupi, bleu en sautant).
+    # À partir de cette vague, une vague sur deux a une place de moins que de
+    # joueurs dans les trous (il faut se pousser !) ; l'autre, juste autant.
+    moins-de-places-des-la-vague: 6
+    # true : les places des trous sont peintes au sol (en pointillés) avant
+    # que le mur arrive (vert debout, jaune accroupi, bleu en sautant).
     apercu-au-sol: true
     # La force avec laquelle le mur pousse, en pour cent (de 30 à 200).
     poussee-pourcent: 100

@@ -915,6 +915,11 @@ public final class Partie implements Presence.Inscrite {
         return cycle.etat();
     }
 
+    /** Pendant le compte à rebours dans l'arène : les secondes avant le départ (0 sinon). */
+    public long secondesAvantDepart(long now) {
+        return cycle.etat() == Cycle.Etat.ATTENTE ? cycle.secondesRestantes(now) : 0;
+    }
+
     public Jeu jeu() {
         return jeu;
     }

@@ -9,6 +9,7 @@ import fr.leqg.minijeux.monde.maquette.Maquette;
 import fr.leqg.minijeux.monde.maquette.Nuage;
 import fr.leqg.minijeux.monde.maquette.Pinceau;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -19,8 +20,8 @@ import java.util.List;
  */
 final class DessinTemple {
 
-    /** Le fond de la mer de nuages. */
-    static final int NUAGES = Plateau.SOL - 32;
+    /** Le fond des nuages (bien plus bas que le plateau : de là-haut, des nuages, pas un sol). */
+    static final int NUAGES = Plateau.SOL - 44;
     /** Le décor s'étend jusque-là. */
     static final int LOIN = 110;
     /** Les couleurs des portes, dans l'ordre des sens (nord, est, sud, ouest). */
@@ -61,16 +62,41 @@ final class DessinTemple {
     //  Les nuages
     // ════════════════════════════════════════════════════════════
 
+    /**
+     * Des nuages blancs séparés, à des hauteurs un peu différentes, avec du ciel entre eux : chacun est un petit amas
+     * de trois ou quatre boules, et deux amas ne se touchent jamais.
+     */
     private static void merDeNuages(Maquette m, Bruit b) {
-        Nuage n = new Nuage();
-        for (int i = 0; i < 70; i++) {
+        List<double[]> centres = new ArrayList<>();
+        for (int i = 0; i < 400 && centres.size() < 34; i++) {
             double a = b.hasard(i, 1, 3) * Math.PI * 2;
-            double r = 14 + b.hasard(i, 2, 5) * (LOIN - 44);
-            double rx = 10 + b.hasard(i, 3, 7) * 16;
-            double rz = 10 + b.hasard(i, 4, 9) * 16;
-            n.ajouter(new Nuage.Boule(Math.cos(a) * r, Math.sin(a) * r, NUAGES, rx, rz, 2 + b.hasard(i, 5, 1) * 5));
+            double r = 10 + b.hasard(i, 2, 5) * (LOIN - 20);
+            double cx = Math.cos(a) * r;
+            double cz = Math.sin(a) * r;
+            double taille = 6 + b.hasard(i, 3, 7) * 6;
+            boolean libre = true;
+            for (double[] c : centres) {
+                if (Math.hypot(c[0] - cx, c[1] - cz) < c[2] + taille + 8) {
+                    libre = false;
+                    break;
+                }
+            }
+            if (!libre) {
+                continue;
+            }
+            centres.add(new double[]{cx, cz, taille});
+            int base = NUAGES + (int) Math.round((b.hasard(i, 4, 9) - 0.5) * 10);
+            Nuage n = new Nuage();
+            int boules = 3 + (int) (b.hasard(i, 5, 1) * 2);
+            for (int k = 0; k < boules; k++) {
+                double ak = b.hasard(i, 10 + k, 2) * Math.PI * 2;
+                double dk = taille * 0.45 * b.hasard(i, 20 + k, 4);
+                double rk = taille * (0.45 + 0.3 * b.hasard(i, 30 + k, 6));
+                n.ajouter(new Nuage.Boule(cx + Math.cos(ak) * dk, cz + Math.sin(ak) * dk, base, rk,
+                        rk * (0.7 + 0.4 * b.hasard(i, 40 + k, 8)), 2 + b.hasard(i, 50 + k, 1) * 3));
+            }
+            n.poser(m, (x, z) -> Math.max(Math.abs(x), Math.abs(z)) > LOIN);
         }
-        n.poser(m, (x, z) -> Math.max(Math.abs(x), Math.abs(z)) > LOIN);
     }
 
     // ════════════════════════════════════════════════════════════
@@ -180,12 +206,20 @@ final class DessinTemple {
                 poserPorte(m, s, t, haut + 2, l + dl, Math.floorMod(t, 2) == 0 ? "quartz_bricks" : c + "_glazed_terracotta");
             }
         }
-        for (int i = 0; i <= h + 4; i++) {
-            for (int t = -(h + 4) + i; t <= h + 4 - i; t++) {
-                int y = haut + 3 + i / 2;
+        // le fronton : un arc en demi-ellipse, plein, épais de trois blocs, au bord de quartz lisse (de côté, une
+        // courbe et pas un escalier)
+        double rt = h + 4.5;
+        double ry = 5.5;
+        for (int t = -(h + 4); t <= h + 4; t++) {
+            double q = 1 - (t / rt) * (t / rt);
+            int dessus = haut + 3 + (int) Math.floor(ry * Math.sqrt(Math.max(0, q)));
+            double qv = 1 - ((Math.abs(t) + 1) / rt) * ((Math.abs(t) + 1) / rt);
+            int voisin = haut + 3 + (int) Math.floor(ry * Math.sqrt(Math.max(0, qv)));
+            for (int y = haut + 3; y <= dessus; y++) {
+                boolean bord = y >= dessus - 1 || y > voisin;
                 for (int dl = 0; dl <= 2; dl++) {
-                    poserPorte(m, s, t, y, l + dl, i / 2 == (h + 4) / 2 || Math.abs(t) == h + 4 - i ? "smooth_quartz"
-                            : "quartz_bricks");
+                    poserPorte(m, s, t, y, l + dl, bord ? "smooth_quartz" : (dl == 0 && y == haut + 3
+                            ? c + "_glazed_terracotta" : "quartz_bricks"));
                 }
             }
         }
