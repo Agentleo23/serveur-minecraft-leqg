@@ -88,7 +88,7 @@ ${construit}`, { label: `DA ${A.cle}`, phase: 'Directeur artistique' })
 phase('Embellir')
 const beau = await agent(`${COMMUN}
 
-TA TÂCHE : appliquer TOUTES les retouches du directeur artistique (ou expliquer pourquoi l'une d'elles est mauvaise).
+TA TÂCHE : appliquer TOUTES les retouches du directeur artistique (ou expliquer pourquoi l'une d'elles est mauvaise).${A.repriseEmbellir ? '\nREPRISE : ' + A.repriseEmbellir : ''}
 Ensuite, vérifie au vrai client avec de nouvelles captures avant/après, que tu regardes toi-même. Relance le banc ${A.cle}-banc.js et les JUnit.
 Commite sur ${A.branche}.
 
