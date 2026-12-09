@@ -18,6 +18,14 @@ on prend le temps de faire de **belles cartes** et un jeu qui marche vraiment.
 | 11 | Parkour et Dropper | 2.17.0 | `parkour` | `leqg46/parkour` |
 | 12 | Manhunt | 2.18.0 | `manhunt` | `leqg47/manhunt` |
 
+**État au 09/12/2026 : les 12 jeux sont construits** (2.7.0 à 2.17.0 publiées ; la 2.18.0 Manhunt est construite sur
+`leqg47/manhunt`, il lui reste le directeur artistique, le sceptique et la publication). Le Manhunt est le seul jeu
+dont l'arène est **un monde entier** (surface, Nether, End liés : `fr.leqg.minijeux.jeu.MondesLies`, `TypeDeJeu`
+« monde complet », `Arenes.creerTrio`) : une partie à la fois, trio supprimé à la fin, orphelin supprimé au
+démarrage. Pour un futur jeu du même genre, réutiliser ce cadre (et `Jeu.garderPlace`/`reprise`/`repris` pour garder
+la place d'un joueur déconnecté). Ce qui pourrait suivre (à **proposer** au propriétaire, rien n'est décidé) : la
+« Soirée du QG » (plusieurs petits jeux enchaînés avec un classement général).
+
 ## Les étapes pour chaque jeu (un workflow)
 
 1. **Construire.** On part du dernier commit publié, avec le cadre des mini-jeux existant ; on respecte la règle

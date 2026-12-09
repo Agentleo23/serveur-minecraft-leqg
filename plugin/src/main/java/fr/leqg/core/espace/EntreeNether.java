@@ -83,15 +83,21 @@ final class EntreeNether {
 
     /**
      * À la remise (le joueur est déjà dans son monde de survie) : au Nether, le point noté au départ (ou aucun) ; la
-     * note est retirée. Ailleurs, Minecraft a déjà effacé le point en quittant l'arène : rien à faire.
+     * note est retirée. Ailleurs, aucun point (comme Minecraft hors du Nether) : d'habitude il l'a déjà effacé en
+     * quittant l'arène, mais pas toujours (joueur revenu après un plantage alors qu'il était dans le Nether d'une
+     * partie de Manhunt : son monde n'existe plus, il réapparaît à la surface sans changer de dimension).
      */
     static void rendre(Player p, Logger log) {
         String note = p.getPersistentDataContainer().get(cle(), PersistentDataType.STRING);
         p.getPersistentDataContainer().remove(cle());
-        if (p.getWorld().getEnvironment() != World.Environment.NETHER) {
-            return;
-        }
+        boolean nether = p.getWorld().getEnvironment() == World.Environment.NETHER;
         try {
+            if (!nether) {
+                if (valeur(p) != null) {
+                    poser(p, null);
+                }
+                return;
+            }
             poser(p, lire(note));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             signaler(log, e);

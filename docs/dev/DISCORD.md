@@ -1182,7 +1182,12 @@ partie : un maximum, pas une somme), depuis la 2.17.0 `parkour` (Parkour et Drop
 `mj.parkour.arrivees` (courses finies), `mj.parkour.chutes` (chutes au Parkour, puits ratés au Dropper),
 `mj.parkour.points` (points de sauvegarde passés ou puits réussis) et `mj.parkour.meilleur-temps-toits|jungle|volcan|
 tour|mine|ciel` (son meilleur temps sur cette carte, en millisecondes : un minimum, pas une somme ; écrit dès
-l'arrivée, même seul ; absent tant qu'il n'est jamais arrivé), en plus des `parties`,
+l'arrivée, même seul ; absent tant qu'il n'est jamais arrivé), depuis la 2.18.0 `manhunt` (le Manhunt, des coureurs
+qui doivent tuer le dragon contre des chasseurs, dans un monde entier jetable) avec `mj.manhunt.victoires-coureur`,
+`mj.manhunt.victoires-chasseur`, `mj.manhunt.dragons` (dragons tués par son équipe de coureurs, lui en course),
+`mj.manhunt.kills-coureur` (coureurs tués, pour un chasseur), `mj.manhunt.morts` et
+`mj.manhunt.meilleur-temps-dragon` (son temps le plus court pour tuer le dragon, en millisecondes : un minimum, pas une
+somme ; absent tant qu'il n'en a jamais tué), en plus des `parties`,
 `victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
 (jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,

@@ -933,8 +933,40 @@ collisions, et les autres sont transparents (ou cachés, si tu préfères).
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
   affaires (rien du jeu ne passe en survie).
 
-D'autres jeux (Manhunt…) arriveront avec les prochaines mises à jour du serveur. L'admin
-peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
+### 🧭 Manhunt (2 à 15 joueurs, un monde entier rien que pour la partie)
+
+Le classique des vidéos : **les coureurs doivent tuer le dragon de l'End, les chasseurs doivent les attraper avant.**
+Chaque partie a **son propre monde tout neuf** (monde normal, Nether et End, avec le vrai dragon), supprimé à la fin :
+rien ne passe dans ta survie, et ta survie n'est jamais touchée.
+
+- **Rejoindre** : au salon, boussole → Manhunt (ou `/qg rejoindre manhunt`). Dans le menu, tu peux **te proposer comme
+  coureur** ; sinon, le tirage au sort décide. **Un coureur**, **deux à partir de 6 joueurs**, les autres sont
+  chasseurs. **Seul**, c'est un entraînement : personne ne te poursuit, va tuer le dragon à ton rythme.
+- **Le départ** : tout le monde arrive au **Camp du QG**, construit dans le paysage choisi. Les coureurs partent tout
+  de suite ; les chasseurs attendent **25 secondes** dans leur cage, aveuglés (« La cage s'ouvre dans… »). Le monde est
+  une vraie survie : tu casses du bois, tu fabriques tes outils, tu vas au Nether, tu trouves l'End.
+- **La boussole des chasseurs** : elle montre **le coureur le plus proche**. S'il est passé dans une autre dimension,
+  elle montre **le portail qu'il a pris** (« Il est passé par un portail ici »). Clic droit : ce qu'elle montre dans
+  la barre du bas ; **accroupi + clic droit** : choisir le coureur à suivre (à partir de deux coureurs).
+- **La mort** : comme en survie, tes affaires tombent là où tu meurs. Un chasseur **réapparaît** à son lit (clic droit sur un
+  lit à la surface : « Lit noté ») ou au camp, avec une nouvelle boussole. Un coureur a
+  **une vie** (l'admin peut en donner plus) : mort, il devient spectateur et regarde la fin. Seuls les coureurs peuvent
+  blesser le dragon.
+- **La fin** : **le dragon meurt → les coureurs gagnent** (même si le coureur qui l'a tué est mort juste après). Tous
+  les coureurs morts → les chasseurs gagnent. Au bout de **90 minutes**, le dragon encore en vie : les chasseurs
+  gagnent. Puis ton bilan (« Ta partie (chasseur) : 1 mort, 2 coureurs tués ») et une revanche (**[Rejouer]**).
+- **Une seule partie de Manhunt à la fois** (chacune a un monde entier : le serveur ne peut pas en porter beaucoup) :
+  si une partie tourne, attends la fin ou va jouer à autre chose.
+- **Déconnecté ?** Ta place est **gardée deux minutes** : les autres voient « (déconnecté) » et la boussole montre
+  l'endroit où tu étais. Reconnecte-toi : on te **ramène tout seul à ta place**, avec tes affaires de la partie (si tu
+  bouges pendant le retour, tu restes en survie ; **[Reprendre ma partie]** ou `/minijeux` pour y retourner).
+- **Cinq paysages de départ**, au vote dans le menu : **les Plaines**, **la Forêt**, **les Montagnes**, **le Grand
+  Nord** (neige et glace) et **les Terres brûlées** (désert, savane, badlands).
+- **Pas de radio d'équipe** : les chasseurs se parlent au vocal de proximité (ou au chat), comme dans la survie.
+- **Partir** : `/qg quitter` ou `/survie` en pleine partie : tu retrouves ta survie avec tes affaires (rien du jeu ne
+  passe en survie).
+
+Ce sont les 12 jeux prévus. L'admin peut fermer les mini-jeux pour un moment : `/minijeux` te le dit.
 
 ## 10. Le Loup-Garou en temps réel (dans ta survie)
 

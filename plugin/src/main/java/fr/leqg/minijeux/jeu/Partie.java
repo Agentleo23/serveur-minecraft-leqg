@@ -114,21 +114,40 @@ public final class Partie implements Presence.Inscrite {
         } else {
             w = cadre.arenes().creer(type.id(), plan, type.regles(), graine, dossierLeqg, cadre.tempsDuMonde());
         }
-        String id = w.getKey().getKey().substring("partie_".length());
-        Partie p = new Partie(cadre, id, type, graine, plan, w, System.currentTimeMillis());
-        if (trio != null) {
-            p.annexes.add(trio.get(1));
-            p.annexes.add(trio.get(2));
-            p.cycle.preparationMax(type.preparationMaxMs());
+        try {
+            String id = w.getKey().getKey().substring("partie_".length());
+            Partie p = new Partie(cadre, id, type, graine, plan, w, System.currentTimeMillis());
+            if (trio != null) {
+                p.annexes.add(trio.get(1));
+                p.annexes.add(trio.get(2));
+                p.cycle.preparationMax(type.preparationMaxMs());
+            }
+            int n = 0;
+            for (Player j : joueurs) {
+                p.participants.put(j.getUniqueId(), new Participant(j.getUniqueId(), j.getName(), n++));
+            }
+            // une partie lancée par un admin avec moins de joueurs que le minimum du jeu (pour essayer seul…)
+            p.minimum = Rangs.minimum(type.minJoueurs(), p.participants.size());
+            p.preparer();
+            return p;
+        } catch (RuntimeException e) {
+            // rien ne doit rester derrière une partie qui ne démarre pas : l'arène (et son Nether, son End) part
+            List<World> creees = trio != null ? trio : List.of(w);
+            fr.leqg.core.espace.MondesLies.delier(w);
+            for (World x : creees) {
+                try {
+                    cadre.arenes().supprimer(x, true);
+                } catch (RuntimeException ignored) {
+                    // supprimée au prochain démarrage (arène orpheline)
+                }
+            }
+            throw e;
         }
-        int n = 0;
-        for (Player j : joueurs) {
-            p.participants.put(j.getUniqueId(), new Participant(j.getUniqueId(), j.getName(), n++));
-        }
-        // une partie lancée par un admin avec moins de joueurs que le minimum du jeu (pour essayer seul…)
-        p.minimum = Rangs.minimum(type.minJoueurs(), p.participants.size());
-        p.preparer();
-        return p;
+    }
+
+    /** Fait comme si la partie avait commencé {@code ms} plus tôt (banc de test seulement : le temps limite). */
+    public void decalerLeTemps(long ms) {
+        cycle.decaler(ms);
     }
 
     private void preparer() {
@@ -1102,6 +1121,16 @@ public final class Partie implements Presence.Inscrite {
 
     public PlanArene plan() {
         return plan;
+    }
+
+    /**
+     * Le jeu change son plan (les places des joueurs) dans {@link Jeu#preparer}, avant que les joueurs entrent : par
+     * exemple, le Manhunt redonne le rôle d'un coureur parti pendant la préparation. Refusé une fois entrés.
+     */
+    public void changerPlan(PlanArene nouveau) {
+        if (cycle.etat() == Cycle.Etat.PREPARATION && departs.isEmpty()) {
+            plan = nouveau;
+        }
     }
 
     /** Comment la partie s'est finie (gagnant, temps, arrêtée…), une fois finie. */

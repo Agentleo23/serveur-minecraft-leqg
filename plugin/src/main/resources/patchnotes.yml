@@ -21,7 +21,7 @@ versions:
       - "Chaque partie a son monde entier, tout neuf : monde normal, Nether et End. Il est supprimé à la fin, rien ne passe dans ta survie."
       - "Les coureurs partent avec de l'avance pendant que les chasseurs attendent dans leur cage. Ensuite, la boussole des chasseurs montre le coureur le plus proche (ou le portail qu'il a pris)."
       - "Les chasseurs réapparaissent à leur lit ou au camp ; un coureur mort regarde la fin. Le dragon meurt : les coureurs gagnent. Sinon, au bout de 90 minutes, les chasseurs gagnent."
-      - "Déconnecté ? Ta place est gardée deux minutes : reviens aux mini-jeux et clique sur « Reprendre ma partie »."
+      - "Déconnecté ? Ta place est gardée deux minutes : reconnecte-toi et on te ramène tout seul là où tu étais, avec tes affaires de la partie."
       - "Cinq paysages de départ au vote, avec le Camp du QG construit pour l'occasion : les Plaines, la Forêt, les Montagnes, le Grand Nord et les Terres brûlées."
       - "Tu peux te proposer comme coureur dans le menu des jeux."
     corrections: []

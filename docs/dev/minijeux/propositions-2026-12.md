@@ -3,6 +3,10 @@
 Recherche faite le 03/12/2026, à la demande du propriétaire : **proposer** d'autres mini-jeux connus (comme sur
 Hypixel) pour le groupe LEQG (5 à 15 amis). Rien n'est codé : on ne commence que les jeux qu'il accepte.
 
+> **Suite (09/12/2026)** : le propriétaire a accepté les 12 (04/12) ; **ils sont tous construits** : TNT Run (2.7.0)
+> à Parkour et Dropper (2.17.0) publiés, Manhunt (2.18.0) construit (2 à 15 joueurs finalement, un monde entier par
+> partie). Le suivi est dans `workflow-jeu.md`.
+
 **Déjà au QG** : Spleef, BedWars (3 cartes), Build Battle, Loup-Garou en temps réel ; bientôt le Loup-Garou
 tranquille.
 

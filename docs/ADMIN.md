@@ -1429,6 +1429,39 @@ premier arrivé gagne. Seul, on joue contre ses records.
 **Essayer seul** : au salon, `/qg rejoindre parkour`, puis `leqg minijeux lancer parkour` (`/qg quitter` pour
 arrêter).
 
+### Manhunt
+De 2 à 15 joueurs (réglable : `jeux.manhunt` dans `minijeux.yml` ; `joueurs-min: 1` permet l'entraînement seul). Les
+**coureurs** doivent tuer le dragon de l'End, les **chasseurs** les attraper avant. **Chaque partie a son monde
+entier** : une surface, un Nether et un End neufs (`partie_manhunt_N`, `_nether`, `_end`, à côté des autres arènes),
+liés entre eux (les portails restent dans la partie), **déchargés et supprimés à la fin** ; un trio oublié par un
+plantage est supprimé au démarrage suivant. La survie n'est jamais touchée (coffre de survie comme pour tous les jeux).
+- **Rôles** : `coureurs: auto` (1, puis 2 à partir de `deux-coureurs-des: 6` joueurs) ou un nombre de 1 à 5 (il reste
+  toujours un chasseur) ; `volontaires: true` : on se propose dans le menu des jeux, sinon tirage au sort. Un coureur
+  parti pendant la préparation est remplacé avant le départ.
+- **Départ** : un paysage cherché autour du centre (`carte: auto|plaines|foret|montagnes|nord|desert`, au vote avec
+  `vote-de-la-carte: true`) ; le plugin y construit le **Camp du QG** et la cage des chasseurs. **Avance**
+  `avance-secondes: 25` (0 à 120) : les chasseurs attendent, aveuglés, dans la cage.
+- **Boussole des chasseurs** : le coureur le plus proche, ou son portail s'il a changé de dimension ; accroupi + clic
+  droit pour choisir le coureur suivi.
+- **Morts** : les chasseurs réapparaissent (à leur lit noté ou au camp) ; un coureur a `vies-coureur: 1` (1 à 5), puis
+  regarde la fin. Seuls les coureurs blessent le dragon.
+- **Fin** : dragon tué → les coureurs gagnent ; plus de coureur → les chasseurs ; `temps-limite-minutes: 90` (10 à 240)
+  → les chasseurs ; plus de chasseur → forfait, les coureurs gagnent.
+- **Déconnexion** : la place est gardée `absence-secondes: 120` (0 à 600 ; 0 = abandon tout de suite) ; à la
+  reconnexion, le joueur est ramené tout seul à sa place, avec ses affaires de la partie.
+- **Autres réglages** : `depart-rapide: false` (outils en pierre, pain, bois pour tous), `difficulte: normale`
+  (`facile`, `normale`, `difficile`), `parties-en-meme-temps: 1` (1 à 3).
+- **Mémoire** : une partie charge un monde entier. Au banc, une partie à 15 joueurs dispersés tient 19 TPS et prend
+  environ **300 Mo de plus** pendant qu'elle tourne (tout est rendu à la fin). Sur la MyBox 8, garde **une partie à la
+  fois** (`parties-en-meme-temps: 1`) : une 2e partie demandée attend la fin de la première.
+- **Pas de radio d'équipe** : les chasseurs parlent au vocal de proximité (ou au chat).
+- **Stats** (comptées à la fin d'une partie à plusieurs jouée jusqu'au bout) : `mj.manhunt.parties`, `victoires`,
+  `abandons`, `victoires-coureur`, `victoires-chasseur`, `dragons`, `kills-coureur` (coureurs tués par un chasseur),
+  `morts` et `meilleur-temps-dragon` (le plus court, en millisecondes).
+
+**Essayer seul** : mets `joueurs-min: 1` sous `jeux.manhunt` dans `minijeux.yml`, `leqg reload`, puis au salon
+`/qg rejoindre manhunt` et `leqg minijeux lancer manhunt` (`/qg quitter` pour arrêter).
+
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
 

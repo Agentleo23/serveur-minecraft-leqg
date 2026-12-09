@@ -657,6 +657,38 @@ Toujours possible, et **obligatoire pour passer à la 2.4.1 depuis une version p
 Les datapacks et les plugins Simple Voice Chat, GravesX, Chunky et squaremap ne changent pas avec le pack : garde
 les versions de ce guide.
 
+### Passer de la 2.17.0 à la 2.18.0 (Manhunt aux mini-jeux)
+
+**Rien à faire : depuis la 2.13.2, cette mise à jour s'installe toute seule.** Rien à installer chez tes amis, ta
+survie n'est pas touchée (chaque partie de Manhunt a son propre monde, supprimé à la fin).
+
+1. Au plus tard 3 heures après sa publication, les admins connectés lisent dans le chat « La 2.18.0 de LEQG est
+   prête : elle s'installera toute seule dès que plus personne ne joue… » (`leqg maj verifier` pour regarder tout de
+   suite, `leqg maj installer` pour l'installer sans attendre).
+2. Dès que le serveur est vide depuis une minute, il redémarre tout seul ; la console écrit
+   `[LEQG] LEQG 2.18.0 prêt (édition Survie)…`.
+3. `leqg diag` finit par **`Tout est en ordre ✔`**, avec la ligne « Mise à jour automatique en marche : LEQG 2.18.0
+   est la dernière version ».
+   - Si tu n'as **jamais touché** à `plugins/LEQG/minijeux.yml`, il est mis à jour tout seul (la console :
+     `minijeux.yml mis à jour avec la nouvelle version du plugin (tu ne l'avais pas modifié)`) : il gagne la partie
+     `jeux.manhunt`.
+   - Si tu l'avais **modifié**, il est gardé tel quel et `leqg diag` le signale par un avertissement. Le jeu marche
+     quand même, avec ses réglages par défaut (2 à 15 joueurs, 25 secondes d'avance, 90 minutes, une partie à la
+     fois). Pour faire disparaître l'avertissement : copie la partie `manhunt:` de `plugins/LEQG/modeles/minijeux.yml`
+     dans le tien (sous `jeux:`, juste avant `essai:`, avec les mêmes espaces au début des lignes), enregistre, puis
+     `leqg reload`.
+
+Si tu as coupé la mise à jour automatique (`maj.auto: false`), fais comme avant : remplace `plugins/LEQG.jar` (serveur
+allumé), puis `leqg redemarrer 1m mise à jour`.
+
+Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, le **Manhunt** : de 2 à 15 joueurs, un
+coureur (deux à partir de 6) doit tuer le dragon de l'End pendant que les autres, les chasseurs, le traquent avec une
+boussole. Chaque partie se joue dans **un monde entier tout neuf** (surface, Nether, End et le vrai dragon), créé au
+lancement et **supprimé à la fin**. Cinq paysages de départ au vote (Plaines, Forêt, Montagnes, Grand Nord, Terres
+brûlées) avec le Camp du QG. **Une seule partie de Manhunt à la fois** (elle prend environ 300 Mo de mémoire en plus
+pendant qu'elle tourne, rendus à la fin). Explications pour les joueurs : `GUIDE-JOUEUR.md` § 9 ; pour toi :
+`ADMIN.md` § 9.
+
 ### Passer de la 2.16.0 à la 2.17.0 (Parkour et Dropper aux mini-jeux)
 
 **Rien à faire : depuis la 2.13.2, cette mise à jour s'installe toute seule.** Rien à installer chez tes amis, ta

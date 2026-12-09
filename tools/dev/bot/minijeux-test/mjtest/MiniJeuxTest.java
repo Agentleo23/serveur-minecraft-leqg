@@ -94,6 +94,18 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
             s.sendMessage("halte " + halte + " x" + restant.get());
             return;
         }
+        if (sub.equals("memoire")) {
+            // mjtest memoire (banc du Manhunt) : la mémoire utilisée après un ramasse-miettes, et les chunks chargés
+            System.gc();
+            Runtime rt = Runtime.getRuntime();
+            long mo = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+            int chunks = 0;
+            for (org.bukkit.World w : org.bukkit.Bukkit.getWorlds()) {
+                chunks += w.getLoadedChunks().length;
+            }
+            s.sendMessage("memoire " + mo + " Mo, " + chunks + " chunks, max " + rt.maxMemory() / (1024 * 1024) + " Mo");
+            return;
+        }
         if (sub.equals("mondes")) {
             // mjtest mondes : les mondes chargés (sceptique 2.4.1 : l'arène est-elle bien déchargée après la partie ?)
             List<String> noms = new java.util.ArrayList<>();
@@ -253,6 +265,7 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                 case "infos" -> {
                     // mjtest infos <joueur> : ce que le relevé ne voit pas (sceptique 2.3.0) : heure propre au joueur,
                     // barres de boss, vol, tableau, météo et bordure propres, objets au sol et perles près de lui
+                    try {
                     int barres = 0;
                     for (var ignored : p.activeBossBars()) {
                         barres++;
@@ -271,7 +284,12 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                             + " bordure=" + (p.getWorldBorder() == null ? "monde" : "perso")
                             + " sol=" + sol + " perles=" + p.getEnderPearls().size()
                             + " grille=" + grille(p)
-                            + " curseur=" + (p.getItemOnCursor().isEmpty() ? "vide" : p.getItemOnCursor().getType().name()));
+                            + " curseur=" + (p.getItemOnCursor().isEmpty() ? "vide" : p.getItemOnCursor().getType().name())
+                            + " nomsbarres=" + nomsBarres(p));
+                    } catch (Throwable t) {
+                        s.sendMessage("infos ERREUR " + t);
+                        getLogger().log(java.util.logging.Level.WARNING, "infos", t);
+                    }
                 }
                 case "entites" -> {
                     // mjtest entites <joueur> : les entités (hors joueurs) du monde du joueur, par type
@@ -283,6 +301,22 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                         }
                     }
                     s.sendMessage("entites " + n);
+                }
+                case "sac" -> {
+                    // mjtest sac <joueur> (banc du Manhunt) : chaque objet de l'inventaire, « sac type*n[clé,clé] ; … »
+                    // (les clés du plugin dans les données de l'objet : la boussole du chasseur est marquée)
+                    List<String> out = new java.util.ArrayList<>();
+                    for (var it : p.getInventory().getContents()) {
+                        if (it == null || it.getType().isAir()) {
+                            continue;
+                        }
+                        List<String> cles = new java.util.ArrayList<>();
+                        for (var k : it.getPersistentDataContainer().getKeys()) {
+                            cles.add(k.getKey());
+                        }
+                        out.add(it.getType().name().toLowerCase(Locale.ROOT) + "*" + it.getAmount() + cles);
+                    }
+                    s.sendMessage("sac " + String.join(" ; ", out));
                 }
                 case "objets" -> {
                     // mjtest objets <joueur> : chaque objet au sol du monde du joueur : type, nombre, position (arrondie
@@ -519,6 +553,11 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
                         }
                         return;
                     }
+                    if (args.length >= 4 && args[2].equals("avancer")) {
+                        s.sendMessage("avance " + fr.leqg.minijeux.jeux.manhunt.PorteManhunt.avancer(pa,
+                                Integer.parseInt(args[3])));
+                        return;
+                    }
                     if (args.length >= 4 && args[2].equals("portail")) {
                         org.bukkit.Location l = p.getLocation().getBlock().getLocation();
                         if (args[3].equals("end")) {
@@ -573,6 +612,15 @@ public final class MiniJeuxTest extends JavaPlugin implements PassageHooks {
     }
 
     /** Le nombre d'objets dans la grille d'artisanat 2×2 de l'inventaire du joueur (cases 1 à 4 de son menu). */
+    private static String nomsBarres(Player p) {
+        StringBuilder b = new StringBuilder();
+        for (var x : p.activeBossBars()) {
+            b.append('[').append(net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+                    .serialize(x.name()).replace(' ', '_')).append(']');
+        }
+        return b.toString();
+    }
+
     private static int grille(Player p) {
         int n = 0;
         var menu = p.getOpenInventory();

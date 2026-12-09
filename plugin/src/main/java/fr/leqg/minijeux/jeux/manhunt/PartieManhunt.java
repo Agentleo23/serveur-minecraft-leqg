@@ -178,6 +178,45 @@ final class PartieManhunt extends Jeu {
         });
     }
 
+    /**
+     * Juste avant l'entrée : un coureur parti pendant la préparation (rentré en survie, déconnecté) est remplacé par un
+     * joueur encore là (un volontaire d'abord), pour que la partie ne commence jamais sans coureur.
+     */
+    private void revoirLesRoles() {
+        Location salon = partie.cadre().salon();
+        List<UUID> presents = new ArrayList<>();
+        for (Participant part : partie.participants()) {
+            Player p = Bukkit.getPlayer(part.id());
+            if (part.statut() != Participant.Statut.PARTI && p != null && salon != null
+                    && p.getWorld().equals(salon.getWorld())) {
+                presents.add(part.id());
+            }
+        }
+        if (presents.isEmpty() || presents.containsAll(coureurs)) {
+            return;
+        }
+        coureurs.retainAll(presents);
+        vies.keySet().retainAll(coureurs);
+        if (presents.size() <= 1) {
+            solo = true;
+            coureurs.addAll(presents);
+        } else {
+            int manque = reglages.nombreDeCoureurs(presents.size()) - coureurs.size();
+            if (manque > 0) {
+                List<UUID> candidats = new ArrayList<>(presents);
+                candidats.removeAll(coureurs);
+                Set<UUID> volontaires = reglages.volontaires() ? partie.cadre().volontaires(Manhunt.ID) : Set.of();
+                coureurs.addAll(Roles.coureurs(candidats, volontaires, manque, partie.graine() + 1));
+            }
+        }
+        for (UUID id : coureurs) {
+            vies.putIfAbsent(id, Math.max(1, reglages.vies()));
+        }
+        partie.changerPlan(plan());
+        partie.cadre().plugin().getLogger().info("[minijeux] Manhunt " + partie.id() + " : un coureur est parti avant le"
+                + " départ, rôles revus (" + coureurs.size() + " coureur" + (coureurs.size() > 1 ? "s" : "") + ").");
+    }
+
     /** Le vrai plan : une place par joueur (coureurs au sud du camp, chasseurs dans la cage). */
     private PlanArene plan() {
         List<PlanArene.Point> placesC = Camp.placesCoureurs();
@@ -200,6 +239,19 @@ final class PartieManhunt extends Jeu {
 
     @Override
     public void preparer() {
+        revoirLesRoles();
+        // pendant les résultats, le jeu n'a plus de tick : celui qui part alors n'emporte pas la barre
+        if (partie.cadre().plugin().isEnabled()) {
+            Bukkit.getScheduler().runTaskTimer(partie.cadre().plugin(), tache -> {
+                if (partie.nettoyee()) {
+                    tache.cancel();
+                    return;
+                }
+                if (partie.etat() != Cycle.Etat.EN_COURS) {
+                    barresHorsDuTrio();
+                }
+            }, 5L, 5L);
+        }
         World w = partie.world();
         construireCamp(w);
         w.setSpawnLocation(cx, cy + 1, cz);
@@ -778,7 +830,8 @@ final class PartieManhunt extends Jeu {
                 c == null ? null : c.creature());
         morts.merge(id, 1, Integer::sum);
         boolean estCoureur = coureur(id);
-        if (estCoureur && idTueur != null && partie.participant(idTueur) != null && !coureur(idTueur)) {
+        if (idTueur != null && partie.participant(idTueur) != null && coureur(idTueur) != estCoureur) {
+            // un chasseur qui attrape un coureur, ou un coureur qui se défend
             tues.merge(idTueur, 1, Integer::sum);
         }
         Location ici = p.getLocation();
@@ -1048,6 +1101,7 @@ final class PartieManhunt extends Jeu {
             return;
         }
         dernierePasse = now;
+        barresHorsDuTrio();
         for (Player p : partie.joueursDansLArene()) {
             barre(p, now);
             if (!actif(p) || coureur(p.getUniqueId()) || !cageOuverte) {
@@ -1055,6 +1109,19 @@ final class PartieManhunt extends Jeu {
             }
             donnerBoussole(p);
             viser(p, false);
+        }
+    }
+
+    /** La barre ne suit jamais quelqu'un hors du trio (spectateur rentré en survie, parti pendant les résultats…). */
+    private void barresHorsDuTrio() {
+        for (UUID id : new ArrayList<>(barres.keySet())) {
+            Player pl = Bukkit.getPlayer(id);
+            if (pl == null || !partie.dansLArene(pl)) {
+                BossBar b = barres.remove(id);
+                if (pl != null && b != null) {
+                    pl.hideBossBar(b);
+                }
+            }
         }
     }
 
@@ -1184,11 +1251,10 @@ final class PartieManhunt extends Jeu {
         List<String> bouts = new ArrayList<>();
         int m = morts.getOrDefault(id, 0);
         bouts.add(m == 0 ? "aucune mort" : TextUtil.count(m, "mort", "morts"));
-        if (!coureur(id)) {
-            int t = tues.getOrDefault(id, 0);
-            if (t > 0) {
-                bouts.add(TextUtil.count(t, "coureur tué", "coureurs tués"));
-            }
+        int t = tues.getOrDefault(id, 0);
+        if (t > 0) {
+            bouts.add(coureur(id) ? TextUtil.count(t, "chasseur tué", "chasseurs tués")
+                    : TextUtil.count(t, "coureur tué", "coureurs tués"));
         }
         if (dragonMort && coureur(id) && tempsDragonMs >= 0) {
             bouts.add("dragon en " + horloge(tempsDragonMs));
@@ -1223,6 +1289,16 @@ final class PartieManhunt extends Jeu {
             }
         }
         etiquettes.clear();
+    }
+
+    private void cacherLesBarres() {
+        for (Map.Entry<UUID, BossBar> e : new ArrayList<>(barres.entrySet())) {
+            Player pl = Bukkit.getPlayer(e.getKey());
+            if (pl != null) {
+                pl.hideBossBar(e.getValue());
+            }
+        }
+        barres.clear();
     }
 
     private void compterStats() {
@@ -1293,13 +1369,7 @@ final class PartieManhunt extends Jeu {
 
     @Override
     public void nettoyer() {
-        for (Map.Entry<UUID, BossBar> e : new ArrayList<>(barres.entrySet())) {
-            Player pl = Bukkit.getPlayer(e.getKey());
-            if (pl != null) {
-                pl.hideBossBar(e.getValue());
-            }
-        }
-        barres.clear();
+        cacherLesBarres();
         absences.clear();
         Cycle.Issue fin = partie.issue();
         if (fin != Cycle.Issue.GAGNANT && fin != Cycle.Issue.TEMPS) {
@@ -1487,6 +1557,13 @@ final class PartieManhunt extends Jeu {
         return s == 0 ? minutes(m) : TextUtil.count(m, "minute", "minutes") + " " + s;
     }
 
+    /** Banc de test : fait comme si la partie avait commencé {@code ms} plus tôt. */
+    void decaler(long ms) {
+        if (debutMs >= 0) {
+            debutMs -= ms;
+        }
+    }
+
     /**
      * L'état de la partie pour le banc de test ({@link PorteManhunt}) : « carte=foret camp=12,70,-30 cage=true
      * coureurs=Alice dragon=false fin=- » et, pour ce joueur, « role=chasseur vies=0 dim=SURFACE boussole=… ».
@@ -1498,7 +1575,7 @@ final class PartieManhunt extends Jeu {
             nc.add(part == null ? id.toString() : part.nom());
         }
         StringBuilder sb = new StringBuilder("carte=" + carte.id() + " biome=" + biomeDepart + " bonpaysage=" + bonPaysage
-                + " camp=" + cx + "," + cy + "," + cz + " cage=" + cageOuverte + " coureurs=" + String.join(",", nc)
+                + " camp=" + cx + "," + cy + "," + cz + " debut=" + (debutMs >= 0) + " cage=" + cageOuverte + " coureurs=" + String.join(",", nc)
                 + " solo=" + solo + " dragon=" + dragonMort + " end=" + quelquUnDansLEnd + " absents="
                 + partie.absents().size() + " issue=" + (issue == null ? "-" : issue.name()));
         if (p != null) {

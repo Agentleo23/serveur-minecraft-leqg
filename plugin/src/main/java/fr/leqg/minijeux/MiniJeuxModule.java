@@ -815,7 +815,11 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
      */
     void quitterLesParties(Player p) {
         for (Partie x : Presence.partiesDe(parties, p.getUniqueId())) {
-            x.quitter(p);
+            // un absent (déconnecté, sa place gardée) n'est pas dans l'arène : son retour en survie à la connexion ne
+            // lui fait pas perdre sa place ; seule la fin de son absence (ou de la partie) la lui retire
+            if (!x.absent(p.getUniqueId())) {
+                x.quitter(p);
+            }
         }
     }
 
@@ -960,7 +964,9 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
         files.values().forEach(f -> f.retirer(id));
         // un jeu peut garder sa place à un joueur en vie qui se déconnecte (le Manhunt) ; sinon, c'est un abandon
         for (Partie x : Presence.partiesDe(parties, id)) {
-            x.deconnexion(p);
+            if (!x.absent(id)) { // revenu en survie puis reparti : son absence continue, elle ne recommence pas
+                x.deconnexion(p);
+            }
         }
         tableau.oublier(id);
     }
@@ -973,7 +979,11 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 if (now == null || !enabled || Espaces.of(now) != Espace.SURVIE) {
                     return;
                 }
-                for (Partie x : partiesQuiAttendent(qui)) {
+                List<Partie> attendent = partiesQuiAttendent(qui);
+                if (attendent.isEmpty()) {
+                    return;
+                }
+                for (Partie x : attendent) {
                     long ms = -1;
                     try {
                         ms = x.jeu().absenceRestanteMs(qui);
@@ -982,10 +992,13 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                     }
                     plugin.msg().send(now, "<gold>Ta partie " + deJeu(x.type().nom()) + " t'attend !</gold> <gray>"
                             + (ms > 0 ? "Tu as encore <white>" + dureeCourte(ms) + "</white> pour revenir. " : "")
+                            + "On t'y ramène tout de suite ; si tu bouges, tu restes en survie et tu peux revenir avec "
                             + "</gray><click:run_command:'/minijeux'><hover:show_text:'<gray>Retourner aux mini-jeux'>"
                             + "<green>[Reprendre ma partie]</green></hover></click> <gray>(ou <white>/minijeux</white>)."
                             + " Tes affaires de survie ne bougent pas.</gray>");
                 }
+                // le retour, comme un /minijeux (quelques secondes sans bouger, toutes les vérifications du départ)
+                plugin.espaces().passage().demanderDepart(now, "COMMANDE", true);
             }, 40L);
         }
         if (!enabled || !settings.annonceConnexion() || settings.annonceTexte().isBlank()) {
@@ -1036,7 +1049,16 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
     @Override
     public void arrive(Player player) {
         auSalon(player);
-        reprendreSaPlace(player);
+        if (!partiesQuiAttendent(player.getUniqueId()).isEmpty()) {
+            // un peu plus tard : le passage vers les mini-jeux est fini (fin du transfert, 5 ticks)
+            UUID id = player.getUniqueId();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null && salonWorldContains(p) && !Espaces.isInTransfer(id)) {
+                    reprendreSaPlace(p);
+                }
+            }, 8L);
+        }
     }
 
     /**
@@ -1055,6 +1077,7 @@ public final class MiniJeuxModule implements Module, MiniJeuxPorte, Cadre {
                 tableau.retirer(p);
                 return;
             }
+            plugin.getLogger().info("[minijeux] " + p.getName() + " : la partie " + x.id() + " ne peut plus le reprendre.");
             x.finAbsence(id);
             plugin.msg().send(p, "<gray>Ta partie " + deJeu(x.type().nom()) + " ne peut plus te reprendre.</gray>");
         }

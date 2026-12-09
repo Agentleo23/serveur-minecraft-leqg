@@ -63,6 +63,13 @@ public final class Cycle {
         return issue;
     }
 
+    /** Fait comme si le jeu avait commencé {@code ms} plus tôt (banc de test : le temps limite). */
+    public void decaler(long ms) {
+        if (debutJeu >= 0) {
+            debutJeu -= ms;
+        }
+    }
+
     /** ms depuis le début du jeu (0 avant). */
     public long tempsDeJeu(long now) {
         return debutJeu < 0 ? 0 : now - debutJeu;

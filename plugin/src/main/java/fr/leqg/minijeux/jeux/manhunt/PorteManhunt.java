@@ -23,4 +23,14 @@ public final class PorteManhunt {
         }
         return false;
     }
+
+    /** Banc de test : fait comme si la partie avait commencé {@code sec} secondes plus tôt (le temps limite). */
+    public static boolean avancer(Partie partie, int sec) {
+        if (partie.jeu() instanceof PartieManhunt j) {
+            partie.decalerLeTemps(sec * 1000L);
+            j.decaler(sec * 1000L);
+            return true;
+        }
+        return false;
+    }
 }

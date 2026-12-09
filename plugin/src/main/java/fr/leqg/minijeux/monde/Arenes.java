@@ -121,6 +121,9 @@ public final class Arenes {
                     World.Environment.NETHER, graine));
             mondes.add(creerVanilla(new NamespacedKey(Espaces.NAMESPACE, key.getKey() + "_end"),
                     World.Environment.THE_END, graine));
+            for (World w : mondes) {
+                ReglesMonde.appliquerTrio(w, regles, tempsDuMonde, difficulte);
+            }
         } catch (RuntimeException e) {
             for (World w : mondes) {
                 try {
@@ -130,9 +133,6 @@ public final class Arenes {
                 }
             }
             throw e;
-        }
-        for (World w : mondes) {
-            ReglesMonde.appliquerTrio(w, regles, tempsDuMonde, difficulte);
         }
         creees += 3;
         dernierCreationMs = (System.nanoTime() - t0) / 1_000_000;

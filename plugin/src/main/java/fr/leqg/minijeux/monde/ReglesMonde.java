@@ -125,8 +125,12 @@ public final class ReglesMonde {
         w.setStorm(false);
         w.setThundering(false);
         w.setClearWeatherDuration(20 * 60 * 15);
-        if (tempsDuMonde) {
-            w.setTime(0);
+        if (tempsDuMonde && w.getEnvironment() == World.Environment.NORMAL) {
+            try {
+                w.setTime(0);
+            } catch (IllegalArgumentException sansHorloge) {
+                // Paper 26.3 : le Nether et l'End n'ont pas d'horloge (« world without world clock »)
+            }
         }
         w.setViewDistance(6);
         w.setSimulationDistance(4);
