@@ -74,40 +74,84 @@ final class Atelier {
     void chaine(Plateforme p, int longueur) {
         int x = p.x1();
         int z = p.z1();
-        for (int y = (int) Math.ceil(p.dessus()) + 4; y < p.dessus() + 4 + longueur; y++) {
+        for (int y = (int) Math.ceil(p.dessus()) + 5; y < p.dessus() + 5 + longueur; y++) {
             poser(x, y, z, Etats.chaine("iron_chain", 'y'));
         }
     }
 
     /**
-     * Un point de sauvegarde : l'appui ({@code bloc}), une lumière au milieu ({@code lumiere}), une plaque d'or dessus
-     * (on ne s'y cogne pas), et deux bannières aux coins.
+     * Un point de sauvegarde : l'appui ({@code bloc}) bordé d'un liseré qui brille ({@code bord}), une lumière au milieu
+     * ({@code lumiere}), une plaque d'or dessus (on ne s'y cogne pas) et des bougies allumées aux coins. Rien de haut :
+     * la vue reste dégagée vers le saut suivant.
      */
-    void point(Plateforme p, String bloc, String lumiere, String couleur) {
-        appui(p, bloc);
+    void point(Plateforme p, String bloc, String bord, String lumiere, String bougie) {
+        for (int x = p.x1(); x <= p.x2(); x++) {
+            for (int z = p.z1(); z <= p.z2(); z++) {
+                boolean liseré = x == p.x1() || x == p.x2() || z == p.z1() || z == p.z2();
+                poser(x, p.y(), z, liseré && p.largeur() >= 3 && p.profondeur() >= 3 ? bord : bloc);
+            }
+        }
         int cx = (p.x1() + p.x2()) / 2;
         int cz = (p.z1() + p.z2()) / 2;
         poser(cx, p.y(), cz, lumiere);
         poser(cx, p.y() + 1, cz, "light_weighted_pressure_plate");
-        if (p.largeur() >= 2 && p.profondeur() >= 2) {
-            poser(p.x1(), p.y() + 1, p.z1(), Etats.banniere(couleur, 6));
-            poser(p.x2(), p.y() + 1, p.z2(), Etats.banniere(couleur, 14));
+        if (p.largeur() >= 3 && p.profondeur() >= 3) {
+            for (int[] c : new int[][]{{p.x1(), p.z1()}, {p.x2(), p.z1()}, {p.x1(), p.z2()}, {p.x2(), p.z2()}}) {
+                poser(c[0], p.y() + 1, c[1], Etats.bougies(bougie, 3, true));
+            }
         }
     }
 
     /**
-     * Une arche au-dessus d'un appui (départ, arrivée) : deux poteaux juste à côté (hors de l'appui), un linteau haut
-     * (5 blocs au-dessus), une bannière qui pend.
+     * L'arrivée : un podium à trois marches au fond (la plus haute au milieu, pour le premier), et une balise sous un
+     * verre jaune au milieu, qu'on voit de tout le parcours (sa pyramide de fer est cachée dans le pilier).
+     *
+     * @param vers l'appui d'où l'on arrive (le podium est de l'autre côté)
+     */
+    void arrivee(Plateforme p, Plateforme vers, String bloc, String bord, String marche1, String marche2) {
+        point(p, bloc, bord, "yellow_stained_glass", "yellow_candle");
+        int cx = (p.x1() + p.x2()) / 2;
+        int cz = (p.z1() + p.z2()) / 2;
+        poser(cx, p.y() - 1, cz, "beacon");
+        for (int x = cx - 1; x <= cx + 1; x++) {
+            for (int z = cz - 1; z <= cz + 1; z++) {
+                poser(x, p.y() - 2, z, "iron_block");
+                if (x != cx || z != cz) {
+                    poser(x, p.y() - 1, z, bloc);
+                }
+            }
+        }
+        // le podium, au fond, à l'opposé de l'arrivée
+        double dx = p.milieuX() - vers.milieuX();
+        double dz = p.milieuZ() - vers.milieuZ();
+        int[][] marches;
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            int x = dx > 0 ? p.x2() : p.x1();
+            marches = new int[][]{{x, cz}, {x, cz - 1}, {x, cz + 1}};
+        } else {
+            int z = dz > 0 ? p.z2() : p.z1();
+            marches = new int[][]{{cx, z}, {cx - 1, z}, {cx + 1, z}};
+        }
+        poser(marches[0][0], p.y() + 1, marches[0][1], marche1);
+        poser(marches[0][0], p.y() + 2, marches[0][1], marche1);
+        poser(marches[1][0], p.y() + 1, marches[1][1], marche2);
+        poser(marches[2][0], p.y() + 1, marches[2][1], marche2);
+        poser(marches[0][0], p.y() + 3, marches[0][1], "light_weighted_pressure_plate");
+    }
+
+    /**
+     * Une arche au-dessus d'un appui (départ, arrivée) : deux poteaux bien à l'écart (deux blocs de vide entre l'appui
+     * et chacun), un linteau haut (5 blocs au-dessus), une lanterne.
      *
      * @param nordSud l'arche enjambe l'appui du nord au sud (on la passe en allant vers l'est ou l'ouest)
      * @param x       la colonne (x si nordSud, z sinon) où elle se dresse
      */
-    void arche(Plateforme p, boolean nordSud, int x, String poteau, String linteau, String couleur) {
+    void arche(Plateforme p, boolean nordSud, int x, String poteau, String linteau) {
         int y0 = p.y() + 1;
         int haut = y0 + 5;
         if (nordSud) {
-            int za = p.z1() - 2;
-            int zb = p.z2() + 2;
+            int za = p.z1() - ECART_ARCHE;
+            int zb = p.z2() + ECART_ARCHE;
             for (int y = p.y() - 2; y < haut; y++) {
                 poser(x, y, za, poteau);
                 poser(x, y, zb, poteau);
@@ -116,11 +160,9 @@ final class Atelier {
                 poser(x, haut, z, linteau);
             }
             poser(x, haut - 1, (za + zb) / 2, Etats.lanterne("lantern", true));
-            poser(x - 1, haut, (za + zb) / 2, Etats.banniereMurale(couleur, "west"));
-            poser(x + 1, haut, (za + zb) / 2, Etats.banniereMurale(couleur, "east"));
         } else {
-            int xa = p.x1() - 2;
-            int xb = p.x2() + 2;
+            int xa = p.x1() - ECART_ARCHE;
+            int xb = p.x2() + ECART_ARCHE;
             for (int y = p.y() - 2; y < haut; y++) {
                 poser(xa, y, x, poteau);
                 poser(xb, y, x, poteau);
@@ -129,10 +171,11 @@ final class Atelier {
                 poser(xx, haut, x, linteau);
             }
             poser((xa + xb) / 2, haut - 1, x, Etats.lanterne("lantern", true));
-            poser((xa + xb) / 2, haut, x - 1, Etats.banniereMurale(couleur, "north"));
-            poser((xa + xb) / 2, haut, x + 1, Etats.banniereMurale(couleur, "south"));
         }
     }
+
+    /** L'écart entre l'appui et chaque poteau de son arche (en blocs, poteau compris). */
+    static final int ECART_ARCHE = 3;
 
     /**
      * Retire le décor trop près du parcours : à moins de {@link #DEGAGEMENT} blocs d'un appui (horizontalement), du
@@ -163,8 +206,13 @@ final class Atelier {
     /** Les places de départ (jusqu'à 15 joueurs) sur l'appui du départ, regard vers {@code lacet}. */
     static List<PlanArene.Point> apparitions(Plateforme d, float lacet) {
         List<PlanArene.Point> out = new ArrayList<>();
+        // jamais au ras du bord : le pas d'à côté ne doit pas faire tomber, et les poteaux restent loin
+        boolean petit = d.largeur() < 5 || d.profondeur() < 5;
         for (int x = d.x1(); x <= d.x2(); x++) {
             for (int z = d.z1(); z <= d.z2(); z++) {
+                if (!petit && (x == d.x1() || x == d.x2()) && (z == d.z1() || z == d.z2())) {
+                    continue;
+                }
                 out.add(new PlanArene.Point(x + 0.5, d.dessus(), z + 0.5, lacet, 0));
             }
         }
@@ -179,9 +227,9 @@ final class Atelier {
      *
      * @param trappe une trappe (sans « [ ») : posée en haut, fermée
      */
-    record Style(String depart, String point, String lumiere, String banniere, String arrivee, List<String> blocs,
+    record Style(String depart, String point, String lumiere, String bord, String arrivee, List<String> blocs,
                  List<String> piliers, List<String> dalles, List<String> barrieres, List<String> murets,
-                 String trappe, String poteau, String linteau) {
+                 String trappe, String poteau, String linteau, String bougie, String podium1, String podium2) {
 
         static <T> T de(List<T> l, int section) {
             return l.get(Math.floorMod(section, l.size()));
@@ -193,6 +241,11 @@ final class Atelier {
      * dégage le décor trop près ; puis les piliers sous les appuis (jusqu'au décor, au plus {@code profondeur} blocs).
      */
     void habiller(Parcours pc, Style st, int profondeur) {
+        habiller(pc, st, profondeur, java.util.Set.of());
+    }
+
+    /** La même chose, avec des appuis pendus à des chaînes (indices) : pas de pilier dessous. */
+    void habiller(Parcours pc, Style st, int profondeur, java.util.Set<Integer> suspendus) {
         List<Plateforme> ap = pc.appuis();
         Plateforme d = ap.getFirst();
         Plateforme a = ap.getLast();
@@ -205,9 +258,9 @@ final class Atelier {
                 int cz = (p.z1() + p.z2()) / 2;
                 poser(cx, p.y(), cz, st.lumiere());
             } else if (i == ap.size() - 1) {
-                point(p, st.arrivee(), st.lumiere(), "yellow");
+                arrivee(p, ap.get(i - 1), st.arrivee(), st.bord(), st.podium1(), st.podium2());
             } else if (p.point()) {
-                point(p, st.point(), st.lumiere(), st.banniere());
+                point(p, st.point(), st.bord(), st.lumiere(), st.bougie());
             } else {
                 switch (p.forme()) {
                     case BLOC -> appui(p, Style.de(st.blocs(), s));
@@ -225,7 +278,7 @@ final class Atelier {
         for (int i = 0; i < ap.size(); i++) {
             Plateforme p = ap.get(i);
             int s = p.section();
-            if (p.forme() == Plateforme.Forme.TRAPPE) {
+            if (p.forme() == Plateforme.Forme.TRAPPE || suspendus.contains(i)) {
                 chaine(p, 12);
                 continue;
             }
@@ -243,9 +296,9 @@ final class Atelier {
         double dx = vers.milieuX() - p.milieuX();
         double dz = vers.milieuZ() - p.milieuZ();
         if (Math.abs(dx) >= Math.abs(dz)) {
-            arche(p, true, dx > 0 ? p.x2() : p.x1(), st.poteau(), st.linteau(), st.banniere());
+            arche(p, true, dx > 0 ? p.x2() : p.x1(), st.poteau(), st.linteau());
         } else {
-            arche(p, false, dz > 0 ? p.z2() : p.z1(), st.poteau(), st.linteau(), st.banniere());
+            arche(p, false, dz > 0 ? p.z2() : p.z1(), st.poteau(), st.linteau());
         }
     }
 }

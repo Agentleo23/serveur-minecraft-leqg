@@ -15,10 +15,13 @@ import java.util.List;
  * @param points      les indices (dans {@code appuis}) des points de sauvegarde, du départ à l'arrivée
  * @param retours     où un joueur repart de chaque point (même ordre que {@code points})
  * @param decor       demi-taille de tout le décor (chunks à charger)
+ * @param plafonds    les sauts faits sous un plafond (une branche, une poutre) : l'indice de l'appui où l'on se pose, et
+ *                    la hauteur (y) du dessous du plafond
  */
 public record Parcours(CarteParkour carte, Maquette maquette, List<Plateforme> appuis, List<Integer> points,
                        List<PlanArene.Point> retours, List<PlanArene.Point> apparitions, PlanArene.Point spectateurs,
-                       long heure, double centreX, double centreZ, int decor) implements Carte {
+                       long heure, double centreX, double centreZ, int decor,
+                       java.util.Map<Integer, Double> plafonds) implements Carte {
 
     /** Combien de blocs sous l'appui le plus bas de sa section on compte une chute. */
     public static final double MARGE_CHUTE = 3.0;
@@ -30,6 +33,7 @@ public record Parcours(CarteParkour carte, Maquette maquette, List<Plateforme> a
         points = List.copyOf(points);
         retours = List.copyOf(retours);
         apparitions = List.copyOf(apparitions);
+        plafonds = java.util.Map.copyOf(plafonds);
         if (points.size() < 2 || points.getFirst() != 0 || points.getLast() != appuis.size() - 1
                 || retours.size() != points.size() || apparitions.isEmpty()) {
             throw new IllegalArgumentException("parcours incomplet");
@@ -113,6 +117,12 @@ public record Parcours(CarteParkour carte, Maquette maquette, List<Plateforme> a
             }
         }
         return Math.max(0, Math.min(1, meilleur / (double) (appuis.size() - 1)));
+    }
+
+    /** Le dessous du plafond au-dessus du saut qui mène à l'appui {@code i}, ou l'infini s'il n'y en a pas. */
+    public double plafond(int i) {
+        Double y = plafonds.get(i);
+        return y == null ? Double.POSITIVE_INFINITY : y;
     }
 
     /** Les sauts (de chaque appui au suivant), sauf les montées à l'échelle. */

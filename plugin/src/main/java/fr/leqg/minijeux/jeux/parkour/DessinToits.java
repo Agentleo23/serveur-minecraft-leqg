@@ -4,6 +4,9 @@ import fr.leqg.minijeux.jeu.PlanArene;
 import fr.leqg.minijeux.jeux.parkour.Plateforme.Forme;
 import fr.leqg.minijeux.jeux.parkour.Traceur.Sens;
 import fr.leqg.minijeux.monde.maquette.Bruit;
+import fr.leqg.minijeux.monde.maquette.Etats;
+import fr.leqg.minijeux.monde.maquette.Ile;
+import fr.leqg.minijeux.monde.maquette.Police;
 import fr.leqg.minijeux.monde.maquette.Maquette;
 import fr.leqg.minijeux.monde.maquette.Pinceau;
 
@@ -16,14 +19,21 @@ import java.util.List;
  */
 final class DessinToits {
 
+    /** Section par section : toits plats, cheminées, échafaudage, toits en pente, antennes, la grue, la tour. */
     static final Atelier.Style STYLE = new Atelier.Style(
-            "polished_andesite", "chiseled_stone_bricks", "sea_lantern", "lime", "gold_block",
-            List.of("smooth_stone", "bricks", "polished_granite", "stone_bricks", "polished_deepslate"),
-            List.of("stone_bricks", "bricks", "granite", "stone_bricks", "deepslate_bricks"),
-            List.of("smooth_stone_slab", "brick_slab", "spruce_slab", "dark_oak_slab", "deepslate_tile_slab"),
-            List.of("spruce_fence", "spruce_fence", "dark_oak_fence", "nether_brick_fence", "dark_oak_fence"),
-            List.of("andesite_wall", "brick_wall", "granite_wall", "stone_brick_wall", "deepslate_brick_wall"),
-            "spruce_trapdoor", "stripped_dark_oak_log", "dark_oak_planks");
+            "polished_andesite", "chiseled_stone_bricks", "sea_lantern", "waxed_cut_copper", "gold_block",
+            List.of("smooth_stone", "bricks", "spruce_planks", "dark_oak_planks", "polished_deepslate",
+                    "yellow_terracotta", "polished_andesite"),
+            List.of("stone_bricks", "bricks", "stripped_spruce_log", "bricks", "deepslate_bricks", "yellow_concrete",
+                    "stone_bricks"),
+            List.of("smooth_stone_slab", "brick_slab", "spruce_slab", "dark_oak_slab", "deepslate_tile_slab",
+                    "smooth_stone_slab", "polished_andesite_slab"),
+            List.of("iron_bars", "spruce_fence", "spruce_fence", "dark_oak_fence", "iron_bars", "iron_bars",
+                    "dark_oak_fence"),
+            List.of("andesite_wall", "brick_wall", "granite_wall", "stone_brick_wall", "deepslate_brick_wall",
+                    "andesite_wall", "stone_brick_wall"),
+            "spruce_trapdoor", "stripped_dark_oak_log", "dark_oak_planks", "orange_candle", "gold_block",
+            "iron_block");
 
     private DessinToits() {
     }
@@ -31,55 +41,85 @@ final class DessinToits {
     /** Le tracé (toujours le même : les records d'une carte se comparent). */
     static Traceur tracer(Atelier at) {
         Traceur t = new Traceur(at, (m, p, n) -> { });
-        t.depart(-56, -2, -52, 2, 76);
-        // 1. les climatiseurs : de grands appuis, des sauts courts
-        t.saut(Sens.EST, 1, 0, 1, 3, 2, Forme.BLOC);
-        t.saut(Sens.EST, 2, 0, 0, 3, 2, Forme.BLOC);
-        t.saut(Sens.EST, 1, 1, 0, 3, 2, Forme.BLOC);
-        t.saut(Sens.EST, 2, 0, 1, 2, 2, Forme.BLOC);
-        t.saut(Sens.EST, 2, 0, -1, 3, 2, Forme.BLOC);
-        t.saut(Sens.EST, 1, 1, 0, 2, 2, Forme.BLOC);
-        t.saut(Sens.EST, 2, 0, 0, 2, 3, Forme.BLOC);
-        t.point(Sens.EST, 1, 1, -1, 3, 3);
-        // 2. les cheminées : un bloc, en biais, plus haut, plus bas
-        t.saut(Sens.EST, 2, 0, 1);
-        t.saut(Sens.EST, 2, 0, 1);
-        t.saut(Sens.EST, 2, 1, 0);
-        t.saut(Sens.EST, 2, 0, -1, Forme.DALLE);
-        t.saut(Sens.NORD, 2, 0, 0);
-        t.saut(Sens.NORD, 3, -1, 0);
-        t.saut(Sens.NORD, 2, 0, -1);
+        t.depart(-60, -2, -56, 2, 76);
+        // 1. les toits plats : de grands toits, des ruelles à sauter, une gouttière
+        t.saut(Sens.EST, 2, 0, -1, 7, 5, Forme.BLOC);
+        t.saut(Sens.EST, 2, 1, 1, 5, 4, Forme.BLOC);
+        t.saut(Sens.EST, 1, 0, 1, 3, 1, Forme.DALLE);
+        t.saut(Sens.EST, 1, -1, 0, 3, 1, Forme.DALLE);
+        t.saut(Sens.EST, 2, -1, -1, 5, 5, Forme.BLOC);
+        t.saut(Sens.EST, 2, 1, 2, 1, 1, Forme.BLOC);
+        t.saut(Sens.EST, 2, 0, 0, 1, 1, Forme.BLOC);
+        t.saut(Sens.EST, 1, -1, -2, 5, 4, Forme.BLOC);
+        t.point(Sens.EST, 2, 0, 1, 3, 3);
+        // 2. les cheminées, puis le plongeon sur un toit plus bas
+        t.saut(Sens.NORD, 2, 0, 1);
         t.saut(Sens.NORD, 2, 1, 0);
-        t.point(Sens.NORD, 2, 0, -1, 3, 3);
-        // 3. les antennes et l'échelle du château d'eau
-        t.saut(Sens.NORD, 2, 0, 1, Forme.BARRIERE);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.DALLE);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.DALLE);
+        t.saut(Sens.NORD, 2, 0, -1, 4, 4, Forme.BLOC);
+        t.saut(Sens.NORD, 3, -3, 0, 5, 5, Forme.BLOC);
+        t.saut(Sens.NORD, 3, 0, 2);
         t.saut(Sens.NORD, 2, 0, 0, Forme.BARRIERE);
-        t.saut(Sens.NORD, 2, 0, 1, Forme.BARRIERE);
-        t.saut(Sens.NORD, 1, 0, 0, Forme.BLOC);
-        t.echelle(Sens.NORD, 5, 1);
-        t.saut(Sens.NORD, 2, 0, 0);
-        t.saut(Sens.NORD, 2, 0, 1, Forme.MURET);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.BARRIERE);
+        t.saut(Sens.NORD, 1, -1, 0);
+        t.point(Sens.NORD, 3, 0, -1, 3, 3);
+        // 3. l'échafaudage : planches, la poutre basse, l'échelle
+        t.saut(Sens.EST, 2, 0, 0, 3, 4, Forme.BLOC);
+        t.saut(Sens.EST, 2, 0, 0, 3, 4, Forme.BLOC);
+        t.plafond("spruce_slab");
+        t.saut(Sens.EST, 1, 1, 1, 1, 1, Forme.BLOC);
+        t.echelle(Sens.EST, 4, 1);
+        t.saut(Sens.EST, 2, 0, 0);
+        t.saut(Sens.EST, 2, 0, 0, Forme.MURET);
+        t.saut(Sens.EST, 2, 0, 0, Forme.MURET);
+        t.saut(Sens.EST, 2, 0, 0);
+        t.point(Sens.EST, 2, 0, -1, 3, 3);
+        // 4. les toits en pente : trappes, faîtages, gouttières
+        t.saut(Sens.NORD, 2, 0, 1, Forme.TRAPPE);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.TRAPPE);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.TRAPPE);
+        t.saut(Sens.NORD, 2, 1, 0);
+        t.saut(Sens.NORD, 2, 0, 0, 1, 3, Forme.BLOC);
+        t.saut(Sens.NORD, 3, -1, 0, 1, 3, Forme.BLOC);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.DALLE);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.DALLE);
         t.saut(Sens.NORD, 2, 0, 0);
         t.point(Sens.NORD, 2, 0, -1, 3, 3);
-        // 4. les toits en pente : dalles, trappes, de grands sauts
-        t.saut(Sens.EST, 2, 0, 1, Forme.DALLE);
-        t.saut(Sens.EST, 2, 0, 0, Forme.DALLE);
-        t.saut(Sens.EST, 2, 0, 0, Forme.BLOC);
-        t.saut(Sens.EST, 3, 0, 0, Forme.BLOC);
-        t.saut(Sens.EST, 2, 0, 1, Forme.TRAPPE);
-        t.saut(Sens.EST, 2, 0, 0, Forme.TRAPPE);
-        t.saut(Sens.EST, 3, 0, -1, Forme.BLOC);
+        // 5. les antennes
+        t.saut(Sens.EST, 2, 0, 1, Forme.BARRIERE);
+        t.saut(Sens.EST, 2, 0, 0, Forme.BARRIERE);
+        t.saut(Sens.EST, 2, 0, 0, Forme.BARRIERE);
+        t.saut(Sens.EST, 1, -1, 0);
+        t.saut(Sens.EST, 2, 1, 0);
+        t.saut(Sens.EST, 3, -1, 0);
+        t.saut(Sens.EST, 2, 0, 0, 1, 3, Forme.BLOC);
+        t.saut(Sens.EST, 3, 0, 0, 1, 3, Forme.BLOC);
+        t.saut(Sens.EST, 2, 1, 0);
         t.point(Sens.EST, 2, 0, -1, 3, 3);
-        // 5. la grande tour : murets, échelle, sauts en biais, l'arrivée
-        t.saut(Sens.NORD, 2, 0, 1, Forme.MURET);
-        t.saut(Sens.NORD, 2, 0, 0, Forme.MURET);
-        t.saut(Sens.NORD, 2, 0, 1, Forme.BARRIERE);
-        t.saut(Sens.NORD, 1, 0, 0, Forme.BLOC);
-        t.echelle(Sens.NORD, 6, 1);
+        // 6. la grue : le grand saut de quatre, la poutre basse
+        t.saut(Sens.NORD, 2, 0, 1, 1, 4, Forme.BLOC);
+        t.saut(Sens.NORD, 4, -1, 0, 1, 4, Forme.BLOC);
+        t.saut(Sens.NORD, 2, 0, 0, 1, 3, Forme.BLOC);
+        t.saut(Sens.NORD, 2, 0, 0, 1, 3, Forme.BLOC);
+        t.plafond("dark_oak_slab");
         t.saut(Sens.NORD, 3, 0, 0);
-        t.saut(Sens.NORD, 2, 1, 1);
-        t.saut(Sens.NORD, 3, 0, -1);
-        t.point(Sens.NORD, 2, 0, -2, 5, 5);
+        t.saut(Sens.NORD, 2, 1, 0);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.MURET);
+        t.saut(Sens.NORD, 2, 0, 0, Forme.MURET);
+        t.saut(Sens.NORD, 2, 0, 0);
+        t.point(Sens.NORD, 2, 0, -1, 3, 3);
+        // 7. la grande tour : l'échelle de côté, le dernier grand saut, l'arrivée
+        t.saut(Sens.EST, 2, 0, 1);
+        t.saut(Sens.EST, 1, 0, 0);
+        t.echelleDeCote(Sens.EST, 5);
+        t.saut(Sens.EST, 2, 0, 0);
+        t.saut(Sens.EST, 3, -1, 0);
+        t.saut(Sens.EST, 2, 1, 0, 1, 3, Forme.BLOC);
+        t.saut(Sens.EST, 4, -1, -1, 3, 3, Forme.BLOC);
+        t.saut(Sens.EST, 2, 0, 1, Forme.BARRIERE);
+        t.saut(Sens.EST, 2, 0, 0);
+        t.point(Sens.EST, 2, 1, -2, 5, 5);
         return t;
     }
 
@@ -91,10 +131,11 @@ final class DessinToits {
         Parcours brouillon = parcours(m, t, 0, 0, 0);
         int[] bornes = Paysage.bornes(brouillon, 26);
         ville(m, b, brouillon, bornes);
-        at.habiller(brouillon, STYLE, 40);
+        at.habiller(brouillon, STYLE, 48, t.suspendus());
+        facades(m, at, b, brouillon);
         double cx = (bornes[0] + bornes[2]) / 2.0;
         double cz = (bornes[1] + bornes[3]) / 2.0;
-        int decor = Math.max(bornes[2] - bornes[0], bornes[3] - bornes[1]) / 2 + 4;
+        int decor = Math.max(bornes[2] - bornes[0], bornes[3] - bornes[1]) / 2 + 8;
         return parcours(m, t, cx, cz, decor);
     }
 
@@ -103,7 +144,7 @@ final class DessinToits {
         Plateforme a = t.appuis().getLast();
         PlanArene.Point spect = new PlanArene.Point(a.milieuX() + 6, a.dessus() + 14, a.milieuZ() + 10, 150, 35);
         return new Parcours(CarteParkour.TOITS, m, t.appuis(), t.points(), t.retours(),
-                Atelier.apparitions(d, -90), spect, 12_300, cx, cz, decor);
+                Atelier.apparitions(d, -90), spect, 12_300, cx, cz, decor, t.plafonds());
     }
 
     // ════════════════════════════════════════════════════════════
@@ -117,42 +158,165 @@ final class DessinToits {
 
     private static void ville(Maquette m, Bruit b, Parcours pc, int[] bornes) {
         Pinceau p = new Pinceau(m);
-        // le sol : rues de pierre, trottoirs
-        p.boite(bornes[0], SOL - 3, bornes[1], bornes[2], SOL - 1, bornes[3], "stone");
-        p.boite(bornes[0], SOL, bornes[1], bornes[2], SOL, bornes[3], "gray_concrete_powder");
+        // le sol : une île aux bords de falaise (pas un carré coupé net), des rues de pierre
+        Ile.Forme forme = Ile.carree(b, bornes[0], bornes[1], bornes[2], bornes[3], 7, 4);
+        Ile.dessiner(m, b, forme, bornes[0] - 12, bornes[1] - 12, bornes[2] + 12, bornes[3] + 12, SOL, 30, 0.9, true);
+        for (int x = bornes[0] - 12; x <= bornes[2] + 12; x++) {
+            for (int z = bornes[1] - 12; z <= bornes[3] + 12; z++) {
+                double d = forme.dedans(x, z);
+                if (d >= 3) {
+                    m.poser(x, SOL, z, Math.floorMod(x, 12) < 2 || Math.floorMod(z, 12) < 2 ? "gray_concrete_powder"
+                            : "smooth_stone");
+                } else if (d >= 1 && b.hasard(x, 5, z) < 0.3) {
+                    m.poser(x, SOL + 1, z, "short_grass");
+                }
+            }
+        }
         int pas = 12;
         int x0 = Math.floorDiv(bornes[0], pas) * pas;
         int z0 = Math.floorDiv(bornes[1], pas) * pas;
-        for (int x = x0; x + pas <= bornes[2] + pas; x += pas) {
-            for (int z = z0; z + pas <= bornes[3] + pas; z += pas) {
+        for (int x = x0; x <= bornes[2]; x += pas) {
+            for (int z = z0; z <= bornes[3]; z += pas) {
                 int ax = x + 2;
                 int az = z + 2;
-                int bx = x + pas - 2;
-                int bz = z + pas - 2;
-                if (ax < bornes[0] || az < bornes[1] || bx > bornes[2] || bz > bornes[3]) {
+                int bx = x + pas - 1;
+                int bz = z + pas - 1;
+                if (forme.dedans(ax, az) < 4 || forme.dedans(bx, bz) < 4 || forme.dedans(ax, bz) < 4
+                        || forme.dedans(bx, az) < 4) {
                     continue;
                 }
-                // trottoir
-                p.boite(ax - 1, SOL, az - 1, bx + 1, SOL, bz + 1, "smooth_stone");
                 double h = b.hasard(x, z);
-                int toit = SOL + 10 + (int) (h * 22);
-                double plafond = Paysage.plafond(pc, ax, az, bx, bz, 6);
-                toit = (int) Math.min(toit, Math.floor(plafond) - 7);
+                int toit = SOL + 8 + (int) (h * 26);
+                toit = (int) Math.min(toit, Math.floor(Paysage.seuilPres(pc, ax, az, bx, bz, 6)) - 3);
                 if (toit < SOL + 5) {
                     continue; // une petite place
                 }
                 immeuble(m, b, ax, az, bx, bz, toit, MURS[(int) (b.hasard(x + 7, z + 3) * MURS.length)],
-                        TOITS[(int) (b.hasard(x + 1, z + 9) * TOITS.length)],
-                        plafond - toit > 14 && b.hasard(x - 5, z + 11) < 0.3);
+                        TOITS[(int) (b.hasard(x + 1, z + 9) * TOITS.length)], b.hasard(x - 5, z + 11) < 0.25);
             }
+        }
+        // sous chaque petit appui (cheminée, antenne, gouttière…) : l'immeuble qui le porte, son toit juste sous le
+        // parcours ; la cheminée ne pend pas dans le vide
+        List<Plateforme> ap = pc.appuis();
+        for (int i = 1; i < ap.size() - 1; i++) {
+            Plateforme a = ap.get(i);
+            if (Paysage.grand(a) || a.forme() == Forme.TRAPPE) {
+                continue;
+            }
+            int ax = a.x1() - 2;
+            int az = a.z1() - 2;
+            int bx = a.x2() + 2;
+            int bz = a.z2() + 2;
+            int toit = (int) Math.floor(Paysage.seuilPres(pc, ax, az, bx, bz, 6)) - 3;
+            if (toit < SOL + 5 || occupe(m, ax, az, bx, bz, toit)) {
+                continue;
+            }
+            immeuble(m, b, ax, az, bx, bz, toit, MURS[(int) (b.hasard(i, 3) * MURS.length)],
+                    TOITS[(int) (b.hasard(i, 9) * TOITS.length)], false);
         }
         // lampadaires dans les rues
         for (int x = x0; x <= bornes[2]; x += pas) {
             for (int z = z0; z <= bornes[3]; z += pas) {
-                if (x > bornes[0] + 1 && z > bornes[1] + 1 && x < bornes[2] - 1 && z < bornes[3] - 1) {
+                if (forme.dedans(x, z) > 4 && m.vide(x, SOL + 1, z)) {
                     p.colonne(x, z, SOL + 1, SOL + 4, "dark_oak_fence");
                     m.poser(x, SOL + 5, z, "lantern");
-                    m.poser(x, SOL + 4, z, "dark_oak_fence");
+                }
+            }
+        }
+        // la grue, près de la section 6 : un mât jaune et une flèche loin au-dessus des poutres
+        int s6 = pc.points().get(5);
+        Plateforme g = ap.get(s6);
+        int gx = g.x1() - 9;
+        int gz = g.z1() - 6;
+        int haut = (int) Math.ceil(g.dessus()) + 9;
+        int sol = sol(m, gx, gz);
+        for (int y = sol; y <= haut; y++) {
+            for (int[] c : new int[][]{{0, 0}, {1, 0}, {0, 1}, {1, 1}}) {
+                m.poser(gx + c[0], y, gz + c[1], Math.floorMod(y, 4) == 0 ? "yellow_concrete" : "yellow_stained_glass");
+            }
+        }
+        for (int x = gx - 6; x <= gx + 18; x++) {
+            m.poser(x, haut + 1, gz, "yellow_concrete");
+            if (Math.floorMod(x, 2) == 0) {
+                m.poser(x, haut + 1, gz + 1, "yellow_concrete");
+            }
+        }
+        p.boite(gx - 6, haut - 1, gz, gx - 4, haut, gz + 1, "gray_concrete");
+        p.colonne(gx + 2, gz, haut + 2, haut + 3, "yellow_concrete");
+        m.poser(gx + 2, haut + 4, gz, "redstone_lamp[lit=true]");
+        for (int y = haut; y > haut - 5; y--) {
+            m.poser(gx + 16, y, gz, Etats.chaine("iron_chain", 'y'));
+        }
+        m.poser(gx + 16, haut - 5, gz, "hay_block");
+        // une enseigne du QG sur le toit d'un immeuble au bout de la section 5
+        Plateforme e = ap.get(pc.points().get(4));
+        enseigne(m, e.x1() - 2, (int) Math.floor(e.dessus()) + 7, e.z1() - 10);
+    }
+
+    /** Une enseigne lumineuse « QG » posée sur deux poteaux, face au sud. */
+    private static void enseigne(Maquette m, int x, int y, int z) {
+        Pinceau p = new Pinceau(m);
+        p.colonne(x - 1, z, y - 6, y + 8, "iron_bars");
+        p.colonne(x + 15, z, y - 6, y + 8, "iron_bars");
+        p.boite(x - 1, y - 1, z, x + 15, y + 9, z, "black_concrete");
+        Police.pourChaqueBloc("QG", (c, l, k) -> m.poser(x + 13 - c, y + 8 - l, z - 1,
+                k == 0 ? "ochre_froglight" : "pearlescent_froglight"));
+    }
+
+    /** Un immeuble occupe-t-il déjà ce coin (au-dessus de la rue) ? */
+    private static boolean occupe(Maquette m, int ax, int az, int bx, int bz, int toit) {
+        for (int x = ax; x <= bx; x++) {
+            for (int z = az; z <= bz; z++) {
+                if (!m.vide(x, SOL + 3, z) && !m.est(x, SOL + 3, z, "minecraft:dark_oak_fence")) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int sol(Maquette m, int x, int z) {
+        for (int y = 200; y > SOL - 30; y--) {
+            if (!m.vide(x, y, z)) {
+                return y + 1;
+            }
+        }
+        return SOL + 1;
+    }
+
+    /**
+     * Les vrais toits : sous chaque grand appui, la pierre du pilier devient un immeuble jusqu'à la rue (fenêtres
+     * éclairées ou non, une porte en bas). Seuls les blocs du parcours sous l'appui changent.
+     */
+    private static void facades(Maquette m, Atelier at, Bruit b, Parcours pc) {
+        List<Plateforme> ap = pc.appuis();
+        for (int i = 0; i < ap.size(); i++) {
+            Plateforme a = ap.get(i);
+            if (!Paysage.grand(a)) {
+                continue;
+            }
+            String mur = MURS[(int) (b.hasard(i, 41) * MURS.length)];
+            for (int x = a.x1(); x <= a.x2(); x++) {
+                for (int z = a.z1(); z <= a.z2(); z++) {
+                    boolean bord = x == a.x1() || x == a.x2() || z == a.z1() || z == a.z2();
+                    for (int y = a.y() - 1; y > SOL; y--) {
+                        if (!at.duParcours(x, y, z) || m.est(x, y, z, "minecraft:iron_block")
+                                || m.est(x, y, z, "minecraft:beacon")) {
+                            break;
+                        }
+                        int k = a.y() - y;
+                        boolean coin = (x == a.x1() || x == a.x2()) && (z == a.z1() || z == a.z2());
+                        String bloc = mur;
+                        if (k == 1) {
+                            bloc = "polished_andesite"; // la corniche
+                        } else if (bord && !coin && Math.floorMod(k, 3) != 1 && Math.floorMod(x + z, 2) == 0) {
+                            bloc = b.hasard(x * 3 + z, y) < 0.35 ? "yellow_stained_glass" : "light_blue_stained_glass";
+                        } else if (bord && !coin && Math.floorMod(k, 3) == 1 && Math.floorMod(x + z, 2) == 0
+                                && b.hasard(x, y * 7 + z) < 0.35) {
+                            bloc = "glowstone";
+                        }
+                        at.poser(x, y, z, bloc);
+                    }
                 }
             }
         }

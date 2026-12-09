@@ -29,7 +29,7 @@ class CartesParkourTest {
         }
         return id.endsWith("_pressure_plate") || id.endsWith("banner") || id.endsWith("_carpet")
                 || id.equals("minecraft:light") || id.equals("minecraft:vine") || id.endsWith("_button")
-                || id.equals("minecraft:short_grass") || id.endsWith("_sign");
+                || id.equals("minecraft:short_grass") || id.endsWith("_sign") || id.endsWith("candle");
     }
 
     /** L'élan qu'on prend sur un appui pour aller vers l'autre (lancé : 3 blocs au moins). */
@@ -39,9 +39,18 @@ class CartesParkourTest {
 
     /** La difficulté d'un saut : l'écart à franchir sur la portée (1 : à la limite). */
     static double difficulte(Plateforme a, Plateforme b) {
+        return difficulte(a, b, Double.POSITIVE_INFINITY);
+    }
+
+    /** La même chose sous un plafond (y du dessous du plafond, l'infini s'il n'y en a pas). */
+    static double difficulte(Plateforme a, Plateforme b, double plafond) {
         double dy = b.dessus() - a.dessus();
-        double portee = Physique.portee(dy, elan(a, b));
+        double portee = Physique.portee(dy, elan(a, b), plafond - a.dessus());
         return portee <= 0 ? 99 : a.ecart(b) / portee;
+    }
+
+    static double difficulte(Parcours pc, int[] s) {
+        return difficulte(pc.appuis().get(s[0]), pc.appuis().get(s[1]), pc.plafond(s[1]));
     }
 
     static String quoi(Carte c) {
@@ -78,13 +87,15 @@ class CartesParkourTest {
     void chaqueSautEstFaisableEtLeDebutFacile() {
         for (CarteParkour c : PARCOURS) {
             Parcours pc = parcours(c);
-            assertTrue(pc.etapes() >= 4 && pc.etapes() <= 6, quoi(pc) + " : " + pc.etapes() + " sections");
+            assertTrue(pc.etapes() >= 6 && pc.etapes() <= 8, quoi(pc) + " : " + pc.etapes() + " sections");
+            assertTrue(pc.appuis().size() >= 60 && pc.appuis().size() <= 80, quoi(pc) + " : " + pc.appuis().size()
+                    + " appuis");
             for (int[] s : pc.sauts()) {
                 Plateforme a = pc.appuis().get(s[0]);
                 Plateforme b = pc.appuis().get(s[1]);
                 double dy = b.dessus() - a.dessus();
                 int section = Math.min(a.section(), b.section());
-                double d = difficulte(a, b);
+                double d = difficulte(pc, s);
                 String q = quoi(pc) + " saut " + s[0] + "→" + s[1] + " (section " + (section + 1) + ", écart "
                         + String.format("%.2f", a.ecart(b)) + ", dy " + dy + ", " + elan(a, b) + ") : " + d;
                 assertTrue(dy <= 1.0 + 1e-9, q + " : trop haut");
@@ -102,7 +113,7 @@ class CartesParkourTest {
                 Plateforme a = pc.appuis().get(s[0]);
                 Plateforme b = pc.appuis().get(s[1]);
                 int section = Math.min(a.section(), b.section());
-                max[section] = Math.max(max[section], difficulte(a, b));
+                max[section] = Math.max(max[section], difficulte(pc, s));
             }
             assertTrue(max[0] < max[max.length - 1], quoi(pc) + " : la fin doit être plus dure que le début");
         }
@@ -128,11 +139,14 @@ class CartesParkourTest {
                 int z2 = (int) Math.floor(Math.max(a.maxZ(), b.maxZ()) + 0.3 - 1e-6);
                 int y1 = (int) Math.floor(Math.min(a.dessus(), b.dessus()) + 1e-6);
                 int y2 = (int) Math.floor(Math.max(a.dessus(), b.dessus()) + 1.25 + 1.8);
+                // sous un plafond déclaré (calculé avec lui), le plafond et ce qui est au-dessus ne gênent pas
+                y2 = Math.min(y2, (int) Math.floor(pc.plafond(i + 1)) - 1);
                 for (int x = x1; x <= x2; x++) {
                     for (int z = z1; z <= z2; z++) {
                         for (int y = y1; y <= y2; y++) {
                             if (passable(m, x, y, z) || sous(a, x, y, z) || sous(b, x, y, z)
-                                    || (e != null && sous(e, x, y, z)) || echelle(m, x, y, z)) {
+                                    || (e != null && sous(e, x, y, z)) || echelle(m, x, y, z)
+                                    || plafond(pc, x, y, z) || podium(ap, i + 1, a, x, y, z)) {
                                 continue;
                             }
                             throw new AssertionError(quoi(pc) + " : bloc " + m.etat(x, y, z) + " en " + x + " " + y
@@ -142,6 +156,13 @@ class CartesParkourTest {
                 }
             }
         }
+    }
+
+    /** Le podium de l'arrivée : au fond de l'appui d'arrivée, loin du bord où l'on se pose. */
+    static boolean podium(List<Plateforme> ap, int j, Plateforme a, int x, int y, int z) {
+        Plateforme b = ap.get(j);
+        return j == ap.size() - 1 && x >= b.x1() && x <= b.x2() && z >= b.z1() && z <= b.z2()
+                && y <= b.dessus() + 3 && a.distance(x + 0.5, z + 0.5) >= 4;
     }
 
     /** Le bloc fait partie de l'appui ou de ce qui le porte (sous son dessus). */
@@ -190,7 +211,7 @@ class CartesParkourTest {
                                 }
                                 // un dessus où tenir debout : seulement les appuis (et les arches du départ et de
                                 // l'arrivée, hors d'atteinte)
-                                if (!dessusDUnAppui(pc, x, y, z) && !echelle(m, x, y, z)) {
+                                if (!dessusDUnAppui(pc, x, y, z) && !echelle(m, x, y, z) && !plafond(pc, x, y, z)) {
                                     fautes.add(m.etat(x, y, z) + " en " + x + " " + y + " " + z);
                                 }
                             }
@@ -208,6 +229,20 @@ class CartesParkourTest {
         return "minecraft:ladder".equals(id);
     }
 
+    /** Un bloc d'un plafond déclaré (hors d'atteinte : 2,5 blocs au-dessus des pieds, on ne peut pas y monter). */
+    static boolean plafond(Parcours pc, int x, int y, int z) {
+        for (var e : pc.plafonds().entrySet()) {
+            Plateforme b = pc.appuis().get(e.getKey());
+            Plateforme a = pc.appuis().get(e.getKey() - 1);
+            int yp = (int) Math.floor(e.getValue());
+            if (y == yp && x >= Math.min(a.x1(), b.x1()) && x <= Math.max(a.x2(), b.x2())
+                    && z >= Math.min(a.z1(), b.z1()) && z <= Math.max(a.z2(), b.z2())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean dessusDUnAppui(Parcours pc, int x, int y, int z) {
         for (Plateforme p : pc.appuis()) {
             if (x >= p.x1() && x <= p.x2() && z >= p.z1() && z <= p.z2() && y <= p.y()) {
@@ -215,10 +250,16 @@ class CartesParkourTest {
             }
         }
         // les poteaux et linteaux des arches : 5 blocs au-dessus de l'appui du départ ou de l'arrivée
+        int e = Atelier.ECART_ARCHE;
         for (Plateforme p : List.of(pc.depart(), pc.arrivee())) {
-            if (x >= p.x1() - 2 && x <= p.x2() + 2 && z >= p.z1() - 2 && z <= p.z2() + 2 && y >= p.y() + 4) {
+            if (x >= p.x1() - e && x <= p.x2() + e && z >= p.z1() - e && z <= p.z2() + e && y >= p.y() + 4) {
                 return true;
             }
+        }
+        // le podium de l'arrivée (on y monte : c'est la fin)
+        Plateforme a = pc.arrivee();
+        if (x >= a.x1() && x <= a.x2() && z >= a.z1() && z <= a.z2() && y <= a.y() + 2) {
+            return true;
         }
         return false;
     }

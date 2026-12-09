@@ -44,4 +44,25 @@ final class Paysage {
         }
         return d;
     }
+
+    /**
+     * Le plus bas des seuils de chute des sections dont un appui est à moins de {@code r} blocs du rectangle : le décor
+     * doit rester dessous (sinon il servirait d'appui, ou serait dégagé) ; l'infini si aucun.
+     */
+    static double seuilPres(Parcours pc, int ax, int az, int bx, int bz, int r) {
+        double min = Double.POSITIVE_INFINITY;
+        for (int k = 0; k < pc.etapes(); k++) {
+            for (Plateforme p : pc.section(k)) {
+                if (p.x2() >= ax - r && p.x1() <= bx + r && p.z2() >= az - r && p.z1() <= bz + r) {
+                    min = Math.min(min, pc.seuil(k));
+                }
+            }
+        }
+        return min;
+    }
+
+    /** Un grand appui (un toit, un point) : au moins 3 × 3. */
+    static boolean grand(Plateforme p) {
+        return p.largeur() >= 3 && p.profondeur() >= 3 && p.forme() == Plateforme.Forme.BLOC;
+    }
 }

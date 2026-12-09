@@ -18,6 +18,8 @@ public final class Physique {
     static final double ELAN_SAUT = 0.2;
     /** La moitié de la largeur du joueur (sa boîte fait 0,6 × 1,8). */
     public static final double DEMI_LARGEUR = 0.3;
+    /** La hauteur du joueur. */
+    public static final double HAUTEUR_JOUEUR = 1.8;
     /** La plus grande hauteur d'un saut (au-dessus du bloc de départ). */
     public static final double HAUTEUR_MAX;
     /** Vitesse au sol en pleine course (après le frottement d'un tick), pour un départ lancé. */
@@ -55,7 +57,17 @@ public final class Physique {
      * {@code dy} blocs plus haut (négatif : plus bas) ; -1 si cette hauteur est hors d'atteinte.
      */
     public static double portee(double dy, Elan elan) {
-        if (dy > HAUTEUR_MAX) {
+        return portee(dy, elan, Double.POSITIVE_INFINITY);
+    }
+
+    /**
+     * La même chose sous un plafond : le dessous du plafond est {@code plafond} blocs au-dessus des pieds au départ ;
+     * la tête (1,8 au-dessus des pieds) s'y cogne et le joueur retombe tout de suite (comme dans le jeu, où la vitesse
+     * verticale tombe à zéro).
+     */
+    public static double portee(double dy, Elan elan, double plafond) {
+        double haut = Math.min(HAUTEUR_MAX, plafond - HAUTEUR_JOUEUR);
+        if (dy > haut) {
             return -1;
         }
         // le tick du saut : encore au sol (accélération et frottement du sol), plus l'élan du saut en sprint
@@ -64,6 +76,10 @@ public final class Physique {
         v = x * FROTTEMENT_SOL;
         double y = IMPULSION;
         double vy = (IMPULSION - GRAVITE) * TRAINEE;
+        if (y + HAUTEUR_JOUEUR > plafond) {
+            y = plafond - HAUTEUR_JOUEUR;
+            vy = 0;
+        }
         for (int i = 0; i < 400; i++) {
             double pas = v + ACCEL_AIR;
             if (vy < 0 && y + vy < dy) {
@@ -71,6 +87,10 @@ public final class Physique {
                 return x + pas;
             }
             y += vy;
+            if (y + HAUTEUR_JOUEUR > plafond) {
+                y = plafond - HAUTEUR_JOUEUR;
+                vy = 0;
+            }
             x += pas;
             v = pas * FROTTEMENT_AIR;
             vy = (vy - GRAVITE) * TRAINEE;

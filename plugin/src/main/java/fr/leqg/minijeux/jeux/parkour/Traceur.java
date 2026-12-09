@@ -32,6 +32,8 @@ final class Traceur {
     private float cap = -90; // regard vers l'est
     private boolean prochainPoint;
     private @org.jetbrains.annotations.Nullable String liane;
+    private final java.util.Map<Integer, Double> plafonds = new java.util.HashMap<>();
+    private final java.util.Set<Integer> suspendus = new java.util.HashSet<>();
 
     Traceur(Atelier at, Peintre peintre) {
         this.at = at;
@@ -58,6 +60,46 @@ final class Traceur {
 
     List<PlanArene.Point> retours() {
         return retours;
+    }
+
+    java.util.Map<Integer, Double> plafonds() {
+        return plafonds;
+    }
+
+    /** Les appuis pendus à des chaînes (pas de pilier dessous). */
+    java.util.Set<Integer> suspendus() {
+        return suspendus;
+    }
+
+    /** Le dernier appui posé pend à une chaîne (pas de pilier). */
+    void suspendre() {
+        suspendus.add(appuis.size() - 1);
+    }
+
+    /**
+     * Un plafond au-dessus du dernier saut (une branche, une poutre) : une rangée de dalles du haut posée sur tout le
+     * vide entre les deux appuis et un bloc au-dessus du bord de chacun, dont le dessous est 2,5 blocs au-dessus des
+     * pieds. On saute plus bas : le saut se prend avec de l'élan. Les deux appuis doivent être des blocs pleins à la
+     * même hauteur.
+     */
+    void plafond(String dalle) {
+        Plateforme b = dernier();
+        Plateforme a = appuis.get(appuis.size() - 2);
+        if (a.y() != b.y() || a.forme() != Plateforme.Forme.BLOC || b.forme() != Plateforme.Forme.BLOC) {
+            throw new IllegalStateException("plafond : deux blocs pleins à la même hauteur");
+        }
+        int y = a.y() + 3;
+        boolean selonX = Math.abs(b.milieuX() - a.milieuX()) >= Math.abs(b.milieuZ() - a.milieuZ());
+        int x1 = selonX ? Math.min(a.x2(), b.x2()) : Math.max(a.x1(), b.x1());
+        int x2 = selonX ? Math.max(a.x1(), b.x1()) : Math.min(a.x2(), b.x2());
+        int z1 = selonX ? Math.max(a.z1(), b.z1()) : Math.min(a.z2(), b.z2());
+        int z2 = selonX ? Math.min(a.z2(), b.z2()) : Math.max(a.z1(), b.z1());
+        for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
+            for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
+                at.poser(x, y, z, dalle + "[type=top]");
+            }
+        }
+        plafonds.put(appuis.size() - 1, y + 0.5);
     }
 
     Plateforme dernier() {
@@ -164,6 +206,70 @@ final class Traceur {
             }
         }
         return poser(x1, z1, x2, z2, a.y() + hauteur, Plateforme.Forme.BLOC, false, true, sens);
+    }
+
+    /**
+     * Une échelle à contourner : le pilier est décalé d'un bloc sur la droite (dans le sens de la marche) et l'échelle
+     * est accrochée à sa face de côté, juste devant l'appui précédent. On s'avance dans le vide pour l'attraper, on
+     * grimpe, puis on passe sur le côté pour monter sur le pilier.
+     */
+    Plateforme echelleDeCote(Sens sens, int hauteur) {
+        Plateforme a = dernier();
+        int lx;
+        int lz;
+        int px;
+        int pz;
+        String face;
+        switch (sens) {
+            case NORD -> {
+                lx = a.x1();
+                lz = a.z1() - 1;
+                px = lx + 1;
+                pz = lz;
+                face = "west";
+            }
+            case SUD -> {
+                lx = a.x1();
+                lz = a.z2() + 1;
+                px = lx - 1;
+                pz = lz;
+                face = "east";
+            }
+            case EST -> {
+                lx = a.x2() + 1;
+                lz = a.z1();
+                px = lx;
+                pz = lz + 1;
+                face = "north";
+            }
+            default -> {
+                lx = a.x1() - 1;
+                lz = a.z1();
+                px = lx;
+                pz = lz - 1;
+                face = "south";
+            }
+        }
+        // le pilier fait deux blocs dans le sens de la marche
+        int x1 = px;
+        int x2 = px;
+        int z1 = pz;
+        int z2 = pz;
+        switch (sens) {
+            case NORD -> z1 = pz - 1;
+            case SUD -> z2 = pz + 1;
+            case EST -> x2 = px + 1;
+            default -> x1 = px - 1;
+        }
+        Plateforme p = new Plateforme(x1, z1, x2, z2, a.y() + hauteur, Plateforme.Forme.BLOC, section, false, true);
+        appuis.add(p);
+        for (int y = a.y() + 1; y <= p.y(); y++) {
+            at.poser(lx, y, lz, liane != null
+                    ? "minecraft:vine[" + fr.leqg.minijeux.monde.maquette.Etats.oppose(face) + "=true]"
+                    : "minecraft:ladder[facing=" + face + "]");
+        }
+        peintre.peindre(m, p, appuis.size() - 1);
+        return p;
     }
 
     /** Le point de sauvegarde qui finit la section : un appui large, et la section suivante commence. */
