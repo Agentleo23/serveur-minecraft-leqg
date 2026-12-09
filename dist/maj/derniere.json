@@ -1,9 +1,9 @@
 {
-  "version": "2.16.0",
-  "sha256": "e7dffac588c146585d1b36e240e2059606f394bd8203e7ef72fef1739e4283ca",
-  "taille": 3298028,
-  "url": "LEQG-2.16.0-e7dffac588c1.jar",
-  "publie": "2026-12-09T08:15:27+01:00",
-  "notes": "Nouveau mini-jeu : le Mur (des murs troués foncent sur vous, glisse-toi dans le bon trou ; trois cartes).",
+  "version": "2.17.0",
+  "sha256": "67cde623563192ced3980eaef104ad085aafdc781992b80be7821011f4fa7d63",
+  "taille": 3438443,
+  "url": "LEQG-2.17.0-67cde6235631.jar",
+  "publie": "2026-12-09T15:38:26+01:00",
+  "notes": "Nouveau mini-jeu : Parkour et Dropper (course d'obstacles chronométrée sur trois parcours, ou chute dans des puits sans rien toucher).",
   "auto": true
 }
