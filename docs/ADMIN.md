@@ -1401,9 +1401,11 @@ De 1 à 15 joueurs (réglable : `jeux.parkour` dans `minijeux.yml`). **Un seul j
 décide. Tout le monde part en même temps, chacun avec son chrono (compté en ticks du jeu, affiché au centième) ; le
 premier arrivé gagne. Seul, on joue contre ses records.
 - **Parkour** : des sauts tous faisables au clavier (vérifiés par le code : chaque saut est simulé avec la physique
-  du jeu), des **points de sauvegarde** (plaque d'or entre deux bannières) ; une chute ramène au dernier point passé.
+  du jeu), des **points de sauvegarde** (plaque d'or, bougies, bord lumineux) ; une chute ramène au dernier point
+  passé. 60 à 80 appuis et 7 points par parcours, dont des sauts « de pro » à la fin (saut de 4 avec élan, saut sous
+  un plafond, échelle à contourner), tous prouvés par la simulation.
   Ni vol, ni raccourci, ni mur invisible : on peut sortir du parcours, on retombe simplement au dernier point.
-- **Dropper** : trois puits à la suite (facile, moyen, dur), il faut tomber jusqu'à l'eau sans rien toucher ;
+- **Dropper** : cinq puits à la suite (du facile au dur, 100 à 150 blocs de chute, 6 à 10 obstacles chacun), il faut tomber jusqu'à l'eau sans rien toucher ;
   toucher quoi que ce soit (ou sortir du puits) fait recommencer ce puits. Ni mort ni dégâts dans ce jeu.
 - **Les autres** : jamais de collision ni de coups ; transparents (`autres-caches: false`) ou cachés (`true`) au
   départ, chacun change avec l'objet « Cacher les autres ».
@@ -1420,6 +1422,9 @@ premier arrivé gagne. Seul, on joue contre ses records.
   l'arrivée, même seul ; les autres sont comptées **à la fin** d'une partie à plusieurs jouée jusqu'au bout :
   `mj.parkour.parties`, `victoires`, `abandons`, `arrivees`, `chutes` (chutes au Parkour, puits ratés au Dropper) et
   `points` (points de sauvegarde passés ou puits réussis).
+
+**Effacer des records** (ex. ceux d'un essai) : `leqg minijeux records effacer <carte|tout>` (pour tout le monde ;
+`toits`, `jungle`, `volcan`, `tour`, `mine` ou `ciel`).
 
 **Essayer seul** : au salon, `/qg rejoindre parkour`, puis `leqg minijeux lancer parkour` (`/qg quitter` pour
 arrêter).

@@ -683,7 +683,7 @@ allumé), puis `leqg redemarrer 1m mise à jour`.
 
 Ce qui change : dans la boussole des mini-jeux (`/minijeux`), un nouveau jeu, **Parkour et Dropper** : de 1 à 15
 joueurs, tous en même temps, chacun avec son chrono. Au **Parkour**, on saute d'appui en appui, avec des points de
-sauvegarde (en tombant, on repart du dernier) ; au **Dropper**, on se laisse tomber dans trois puits jusqu'à l'eau sans
+sauvegarde (en tombant, on repart du dernier) ; au **Dropper**, on se laisse tomber dans cinq puits jusqu'à l'eau sans
 rien toucher. Pas de coups ni de collisions, les autres sont transparents (ou cachés). Le premier arrivé gagne ;
 records personnels et du QG pour chaque carte. Six cartes au vote : **les Toits du QG**, **la Jungle**, **le Volcan**
 (Parkour), **la Tour du QG**, **le Puits de la mine**, **la Chute dans le ciel** (Dropper). Explications pour les

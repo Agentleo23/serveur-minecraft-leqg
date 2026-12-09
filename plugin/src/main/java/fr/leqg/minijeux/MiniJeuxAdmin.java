@@ -274,6 +274,9 @@ final class MiniJeuxAdmin extends Subcommand {
                     + "</white> <gray>(toits, jungle, volcan, tour, mine, ciel ou tout).</gray>");
             return;
         }
+        if (n > 0 && plugin.stats() != null) {
+            plugin.stats().sauverBientot(); // sur le disque tout de suite (un plantage ne les ramène pas)
+        }
         plugin.msg().send(sender, n == 0 ? "<gray>Aucun record à effacer.</gray>"
                 : "<green>" + majusculeCompte(TextUtil.count(n, "record effacé", "records effacés")) + ".</green>");
     }

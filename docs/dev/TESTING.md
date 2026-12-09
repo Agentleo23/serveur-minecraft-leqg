@@ -4033,3 +4033,57 @@ quand on est dessus ; le Puits de la mine est sombre autour (heure du soir) ; l'
 
 Pas vérifiable sur le banc : les sons ; une vraie course au clavier entre amis (les sauts sont prouvés faisables par
 la simulation de la physique du jeu, pas joués par un bot) ; la sensation du Dropper (viser en tombant).
+
+### Retouches du directeur artistique du Parkour et Dropper (2.17.0)
+
+Même branche `leqg46/parkour`, rien de publié ni poussé. Toutes les retouches faites, sauf le **coin de mur (neo)** :
+un saut en courbe autour d'un mur ne se prouve pas avec notre simulation (portée en ligne droite) ; les autres sauts
+« pro » sont là (saut de 4, saut sous plafond, échelle à contourner).
+
+- **Dropper** : cinq puits de 126 blocs par carte (tracé propre à chaque puits, 6 à 10 obstacles dont une pièce à
+  thème), rien de solide devant le départ (la vitre de la Tour bloquait), rien à moins de 10 blocs sous le rebord,
+  repère lumineux autour du trou, « Niveau k/5 » avec le nom du puits et « Regarde en bas avant de sauter », les
+  touches ignorées pendant les premiers blocs de chute ; Tour sans blanc sur blanc, Mine éclairée (glowstone autour des
+  trous), Ciel à couronne de nuages et obstacles rose et jaune.
+- **Parcours** : Toits (vrais toits, gouttières, plongeon, cordes à linge, grue, échafaudage, enseigne, château
+  d'eau), Jungle (lianes, champignons, troncs couchés, branche basse, cascade, dense), Volcan (spirale autour du cône,
+  dalles aux chaînes, cratère, fumées, lave, appuis éclairés, heure 12 000) ; 60 à 80 appuis, 6 ou 7 points ; points
+  sans bannières (bougies, plaque d'or, bord lumineux, particules au-dessus du point suivant, visibles du seul joueur) ;
+  podium à trois marches et balise à l'arrivée ; bords naturels.
+- **Jeu** : textes (« avant le premier point », « sans chute »), une seule ligne pour soi et une pour les autres à
+  l'arrivée, titre « 1er · 1:42.35 » (seul : le temps), trois salves de feux d'artifice **devant** le joueur (au vrai
+  client, la fusée passait dans la caméra), barre « Point k/N » puis « Cap sur l'arrivée », tableau « 1. Ami · point
+  2 » trié, « Essais ratés » au Dropper, sous-titre du compte à rebours « Parkour · La Jungle », objets donnés dès le
+  compte à rebours, seul : fin en 4 s puis « Rejouer pour battre ton record ? » ; seul, la ligne de fin dit
+  « Parkour et Dropper : X est arrivé en … » (avant : « Arrivé en … ! », la même chose que la ligne du joueur) ;
+  `leqg minijeux records effacer <carte|tout>` (écrit sur le disque tout de suite).
+
+Réparé en route : un raccourci 18→21 des Toits (point élargi), une chaîne de trappe au-dessus d'un saut, l'effacement
+des records qui n'était écrit qu'à la sauvegarde suivante (`StatsService.sauverBientot`). Banc : la lecture d'un bloc
+loin des joueurs se faisait dans un tronçon déchargé (« point 7 dégagé » faux : `forceload` le temps de lire) ; les
+stats lues sur un serveur déjà utilisé attendaient une valeur déjà atteinte (attendre la valeur d'avant + 1).
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1224 tests, 0 échec (dont `CartesParkourTest` : aucun raccourci, rien au-dessus des sauts, départ des puits dégagé, puits faisables ; `CompteursTest` : effacer une clé pour tous et sur le disque) |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; seul échec voulu : `maj-publication.properties` encore en 2.16.0 |
+| `parkour-banc.js tout` (premières séries) | 504/507 puis 503/507 : P1 regex (« Nouveau record du QG ! » d'un ancien passage), P3 point 7 des Toits (tronçon déchargé), P9 fichier (effacement pas encore écrit), puis stats lues trop tôt sur un serveur déjà utilisé ; tout réparé, P3+P9 181/181, P1+P2 125/125 |
+| `parkour-banc.js tout` (final, jar `fbe836ef4ddf…`) | P2-P9 435/435 (P2 53, P3 159, P4 84, P5 28, P6 15, P7 41, P8 33, P9 22) ; P1 69/72 dans cette série (réglage laissé à 15 s par une série arrêtée à la main avant : banc, pas jeu), rejoué seul après remise du réglage : **72/72** ; total **507/507** |
+
+Nouveau **P9** : compte à rebours (objets déjà en main, sous-titre « Parkour · La Jungle »), `records effacer` (carte
+inconnue refusée, record retiré du fichier, une deuxième fois « Aucun record à effacer. »). P2 attend cinq puits et
+« Niveau 2/5 » avec l'astuce, P3 la revanche seule et une fin courte.
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb, partie seule ; script de captures xdotool + `import`) : avant
+(`captures2`) et après, pour les six cartes : compte à rebours, départ, point, mi-parcours, point de près, arrivée au
+loin (Parkour) ou plongeoir, dans le puits, niveau 2 (Dropper), arrivée, feux, revanche, vues d'ensemble. Vu : Toits
+(ville dense, grue jaune, cheminées, château d'eau), Jungle dense (départ sur un champignon, lianes, cascade), Volcan
+(cône en spirale, fumées, mer de lave), Tour (cinq tours « QG »), Mine éclairée, Ciel (couronne de nuages, obstacles
+rose et jaune) ; points : bougies et plaque d'or sur un bord lumineux ; « Niveau 1/5 · Le Hall · Regarde en bas avant
+de sauter » ; « Arrivé ! · 0:46.90 · record du QG ! » avec les feux devant ; « Rejouer pour battre ton record ?
+[Rejouer] ». Les vues d'ensemble lointaines sont dans le brouillard (distance d'affichage 12) : les vues hors jeu
+(`ImagesParkourTest`) les remplacent.
+
+Pas vérifiable sur le banc : les sons ; une vraie course au clavier (sauts prouvés par la simulation) ; la sensation
+du Dropper (touches ignorées au début de la chute). **Avant de publier** : `leqg minijeux records effacer tout` sur le
+serveur de test n'a pas d'effet chez le propriétaire (ses records sont les siens) ; rien à vider dans le dépôt.

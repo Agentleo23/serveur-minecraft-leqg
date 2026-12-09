@@ -225,6 +225,17 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (nuit, plus tard) — **Retouches du directeur artistique du Parkour et Dropper (2.17.0)** (même branche
+  `leqg46/parkour`, rien de publié ni poussé) : toutes faites sauf le coin de mur (saut en courbe, pas prouvable par
+  la simulation). Dropper : cinq puits de 126 blocs par carte, départ dégagé, repère lumineux, « Niveau k/5 » + nom du
+  puits + « Regarde en bas avant de sauter », touches ignorées au début de la chute, Tour colorée, Mine éclairée, Ciel
+  à couronne de nuages. Parcours redessinés (Toits : gouttières, cordes à linge, grue ; Jungle : lianes, champignons,
+  cascade ; Volcan : spirale, chaînes, cratère, heure 12 000), 60 à 80 appuis, 6-7 points sans bannières (bougies,
+  plaque d'or, bord lumineux, particules), podium et balise. Jeu : une ligne pour soi, une pour les autres, « 1er ·
+  temps », trois salves devant le joueur, barre et tableau plus clairs, objets dès le compte à rebours, seul : revanche
+  après 4 s ; `leqg minijeux records effacer <carte|tout>`. Bancs : JUnit 1224, `parkour-banc.js tout` (nouveau P9 ;
+  détails dans TESTING, « Retouches du directeur artistique du Parkour et Dropper »), vrai client avant/après.
+  **Reste** : sceptique, publier avec l'accord du propriétaire ; puis Manhunt (2.18.0).
 - **09/12/2026** (nuit) — **2.17.0 (plugin, branche locale `leqg46/parkour`, /home/user/wt-parkour, rien de publié ni
   poussé)** : **Parkour et Dropper** aux mini-jeux (jeu `parkour`, `fr.leqg.minijeux.jeux.parkour`) : un seul jeu,
   deux modes (la carte choisie au vote décide), 1 à 15 joueurs (seul : contre ses records). Parkour : chrono au

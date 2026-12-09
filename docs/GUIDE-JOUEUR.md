@@ -909,23 +909,26 @@ collisions, et les autres sont transparents (ou cachés, si tu préfères).
   ton record et celui du QG.
 - **Le Parkour** : saute d'appui en appui jusqu'à l'arrivée. Tous les sauts se font au clavier (pas besoin d'être un
   pro), et il n'y a ni raccourci ni mur invisible : le parcours, c'est tout. Les **points de sauvegarde** (une plaque
-  d'or entre deux bannières) se passent en marchant dessus (« ✔ Point 3/8 ») ; si tu tombes, tu repars du dernier.
-- **Le Dropper** : saute dans le puits et **tombe jusqu'à l'eau sans rien toucher**. Trois puits, du plus facile au
-  plus dur. Si tu touches une poutre, une paroi ou n'importe quoi (« Touché ! »), tu recommences ce puits. Pas de mort,
+  d'or entourée de bougies, au bord lumineux ; des étincelles montrent le suivant) se passent en marchant dessus
+  (« ✔ Point 3/7 ») ; si tu tombes, tu repars du dernier. Vers la fin, quelques sauts « de pro » : un saut de quatre
+  blocs avec de l'élan, un saut sous une poutre basse, une échelle à contourner. L'arrivée a une balise qu'on voit de
+  loin et un podium.
+- **Le Dropper** : saute dans le puits et **tombe jusqu'à l'eau sans rien toucher**. Cinq puits, du plus facile au
+  plus dur, chacun avec ses obstacles (regarde en bas avant de sauter !). Si tu touches une poutre, une paroi ou n'importe quoi (« Touché ! »), tu recommences ce puits. Pas de mort,
   pas de dégâts : tu remontes simplement en haut.
-- **Dans ta main** : **Retour au point** (Parkour) ou **Recommencer le niveau** (Dropper), **Recommencer** (tout depuis
+- **Dans ta main** (dès le compte à rebours) : **Retour au point** (Parkour) ou **Recommencer le niveau** (Dropper), **Recommencer** (tout depuis
   le début, chrono à zéro) et **Cacher les autres / Montrer les autres**. Clic droit pour t'en servir.
 - **La fin** : dès que le premier arrive, les autres ont **une minute** pour finir (compte à rebours des 10 dernières
   secondes). Sinon, la course s'arrête au temps limite (5 minutes au Parkour, 4 au Dropper). Puis le classement, ton
   bilan (« Tu es arrivé 2e en 1:23.45, avec 4 chutes. »), tes records, des feux d'artifice et une revanche
-  (**[Rejouer]**).
+  (**[Rejouer]**). Seul, la fin est courte et tu peux tout de suite rejouer pour battre ton record.
 - **Records** : ton meilleur temps et celui du QG, pour chaque carte, sont dans le tableau de droite. Un nouveau
   record est annoncé.
 - **Six cartes**, au vote dans le menu :
-  - Parkour : **Les Toits du QG** (cheminées, antennes et tours au-dessus de la ville), **La Jungle** (troncs,
-    champignons géants et lianes au-dessus de la rivière), **Le Volcan** (colonnes de basalte et chaînes, jusqu'au
-    cratère).
-  - Dropper : **La Tour du QG** (trois puits dans les tours, jusqu'à la fontaine), **Le Puits de la mine** (poutres,
+  - Parkour : **Les Toits du QG** (toits, cheminées, échafaudage, antennes, la grue et la grande tour), **La Jungle**
+    (champignons géants, troncs couchés, lianes, la cascade et le temple), **Le Volcan** (colonnes en spirale autour
+    du cône, dalles pendues à des chaînes, jusqu'au bord du cratère).
+  - Dropper : **La Tour du QG** (cinq puits dans les tours, jusqu'à la fontaine), **Le Puits de la mine** (poutres,
     rails et lanternes), **La Chute dans le ciel** (à travers les nuages et les îles, jusqu'au lac).
 - **Partir** : `/qg quitter` ou `/survie` en pleine partie (ou une déconnexion) : tu retrouves ta survie avec tes
   affaires (rien du jeu ne passe en survie).

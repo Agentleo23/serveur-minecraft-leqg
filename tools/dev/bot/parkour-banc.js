@@ -282,6 +282,11 @@ const tps = () => Number((rcon('mspt').match(/([\d.]+)\/[\d.]+\/[\d.]+,/) || [0,
 /** Debout là, on n'est pas coincé : les pieds dans l'air (ou sur une plaque), la tête dans l'air. */
 function libre (w, [x, y, z]) {
   const bx = Math.floor(x); const by = Math.floor(y + 0.01); const bz = Math.floor(z);
+  // loin des joueurs, le tronçon peut être déchargé (« if block » y échoue toujours) : on le garde chargé le temps de lire
+  rcon(`execute in ${w} run forceload add ${bx} ${bz}`);
+  try { return libreCharge(w, bx, by, bz); } finally { rcon(`execute in ${w} run forceload remove ${bx} ${bz}`); }
+}
+function libreCharge (w, bx, by, bz) {
   const est = (yy, b) => /passed/i.test(rcon(`execute in ${w} if block ${bx} ${yy} ${bz} minecraft:${b}`));
   const pieds = ['air', 'light_weighted_pressure_plate', 'heavy_weighted_pressure_plate', 'light'].some((b) => est(by, b));
   const tete = ['air', 'light'].some((b) => est(by + 1, b));
@@ -301,6 +306,7 @@ const S = {};
 S.P1 = async () => {
   const l0 = logText().length;
   const names = ['Pa1', 'Pa2', 'Pa3', 'Pa4'];
+  rcon('leqg minijeux records effacer toits'); // un record d'un autre passage du banc fausserait le meilleur temps
   const { remettre, bots, avant, w, uu, s0, r0 } = await partie('P1', names, 'toits', { 'fin-apres-le-premier-secondes': 15 });
   try {
     const [A, Bb, C] = bots;
@@ -355,7 +361,7 @@ S.P1 = async () => {
     const t3 = Bb.inbox.length; const ta = A.titres.length;
     const fa = await toutFinir(w, 'Pa1');
     check(fa.temps > 0 && fa.ordre === 1, 'P1 Pa1 arrivé le premier', JSON.stringify(fa));
-    check(await saidSoon(Bb, /Pa1 est arrivé 1er en \d:\d\d\.\d\d et gagne la course ! Plus que 15 secondes pour arriver !/, t3, 3000), 'P1 une seule ligne pour les autres : « Pa1 est arrivé 1er en … et gagne la course ! Plus que 15 secondes… »', Bb.inbox.slice(t3).join(' | '));
+    check(await saidSoon(Bb, /Pa1 est arrivé 1er en \d:\d\d\.\d\d et gagne la course !( Nouveau record du QG !)? Plus que 15 secondes pour arriver !/, t3, 3000), 'P1 une seule ligne pour les autres : « Pa1 est arrivé 1er en … et gagne la course ! Plus que 15 secondes… »', Bb.inbox.slice(t3).join(' | '));
     check(said(A, /Tu arrives 1er en \d:\d\d\.\d\d : tu gagnes la course !/, t3) && !said(A, /Pa1 est arrivé/, t3), 'P1 une seule ligne pour soi : « Tu arrives 1er en … : tu gagnes la course ! »', A.inbox.slice(t3).join(' | '));
         check(await titreSoon(A, /1er · \d:\d\d\.\d\d/, ta, 3000), 'P1 titre « 1er · m:ss.cc » en grand', A.titres.slice(ta).join(' | '));
     check(slotId('Pa1', 3) === null && slotId('Pa1', 8) !== null, 'P1 arrivé : plus d\'objets de course', rcon('data get entity Pa1 Inventory'));
@@ -367,10 +373,10 @@ S.P1 = async () => {
     check(said(A, /Tu es arrivé 1er en \d:\d\d\.\d\d, avec 2 chutes\./, t3), 'P1 bilan de Pa1', A.inbox.slice(t3).join(' | '));
     check(said(C, /Tu t'es arrêté (avant le premier point|au point \d+ sur \d+), (sans chute|avec \d+ chutes?)\./, t3) && !said(C, /pas encore de point|avec 0 chute/, t3), 'P1 bilan de Pa3 (pas arrivé) en bon français', C.inbox.slice(t3).join(' | '));
     check(await saidSoon(A, /Une revanche \?/, t3, 25000), 'P1 revanche proposée', A.inbox.slice(-3).join(' | '));
-    const sa = await compteurs(uu.Pa1, 'mj.parkour.victoires');
+    const sa = await compteurs(uu.Pa1, 'mj.parkour.victoires', (s0.Pa1['mj.parkour.victoires'] || 0) + 1, [['mj.parkour.meilleur-temps-toits', 1]]);
     check(dl(s0.Pa1, sa, 'mj.parkour.victoires') === 1 && dl(s0.Pa1, sa, 'mj.parkour.parties') === 1 && dl(s0.Pa1, sa, 'mj.parkour.arrivees') === 1, 'P1 stats de Pa1 : partie, victoire, arrivée', JSON.stringify(sa));
     check(sa['mj.parkour.meilleur-temps-toits'] === fa.temps && dl(s0.Pa1, sa, 'mj.parkour.chutes') === 2, 'P1 Pa1 : meilleur temps (ms) et chutes', JSON.stringify(sa));
-    const sc = await compteurs(uu.Pa3, 'mj.parkour.parties');
+    const sc = await compteurs(uu.Pa3, 'mj.parkour.parties', (s0.Pa3['mj.parkour.parties'] || 0) + 1);
     check(dl(s0.Pa3, sc, 'mj.parkour.parties') === 1 && !sc['mj.parkour.meilleur-temps-toits'], 'P1 Pa3 : une partie, pas de temps', JSON.stringify(sc));
     await finPropre('P1', names, bots, avant, l0);
   } finally { await remettre(); }
@@ -419,7 +425,7 @@ S.P2 = async () => {
     for (const n of ['Pd2', 'Pd3', 'Pd4']) await toutFinir(w, n, 150);
     check(await saidSoon(A, /Parkour et Dropper : Pd1 gagne !/, t2, 8000), 'P2 tous arrivés : fin tout de suite, Pd1 gagne', A.inbox.slice(t2).join(' | '));
     check(said(A, /Classement — La Tour du QG/, t2) && said(A, /2e .*Pd2|2e <white>Pd2/, t2) || said(A, /Pd2/, t2), 'P2 classement', A.inbox.slice(t2).join(' | '));
-    const sb = await compteurs(uu.Pd2, 'mj.parkour.arrivees');
+    const sb = await compteurs(uu.Pd2, 'mj.parkour.arrivees', (s0.Pd2['mj.parkour.arrivees'] || 0) + 1, [['mj.parkour.meilleur-temps-tour', 1]]);
     check(dl(s0.Pd2, sb, 'mj.parkour.chutes') === 1 && dl(s0.Pd2, sb, 'mj.parkour.points') === 5 && sb['mj.parkour.meilleur-temps-tour'] > 0, 'P2 stats de Pd2 (essai raté, 5 puits, temps)', JSON.stringify(sb));
     await finPropre('P2', names, bots, avant, l0);
   } finally { await remettre(); }
@@ -451,7 +457,7 @@ S.P3 = async () => {
       const f = await toutFinir(w, n);
       check(f.temps > 0, `P3 ${carte} : fini`, JSON.stringify(f));
       check(await saidSoon(A, /Arrivé en \d:\d\d\.\d\d !/, t, 4000), `P3 ${carte} : « Arrivé en … ! »`, A.inbox.slice(t).join(' | '));
-      check(await saidSoon(A, /Parkour et Dropper : Arrivé en \d:\d\d\.\d\d !/, t, 8000), `P3 ${carte} : seul, la partie finit à l'arrivée`, A.inbox.slice(t).join(' | '));
+      check(await saidSoon(A, /Parkour et Dropper : \S+ est arrivé en \d:\d\d\.\d\d\./, t, 8000), `P3 ${carte} : seul, la partie finit à l'arrivée`, A.inbox.slice(t).join(' | '));
       const s = await compteurs(uu[n], `mj.parkour.meilleur-temps-${carte}`);
       check(s[`mj.parkour.meilleur-temps-${carte}`] === f.temps, `P3 ${carte} : record gardé, même seul`, JSON.stringify(s));
       check(!dl(s0[n], s, 'mj.parkour.parties') && !dl(s0[n], s, 'mj.parkour.arrivees'), `P3 ${carte} : seul, pas de partie comptée`, JSON.stringify(s));

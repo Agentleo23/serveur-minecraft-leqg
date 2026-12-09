@@ -557,7 +557,16 @@ final class PartieParkour extends Jeu {
             Bukkit.getScheduler().runTaskLater(partie.cadre().plugin(), () -> {
                 Player q = Bukkit.getPlayer(id);
                 if (q != null && !partie.nettoyee() && partie.dansLArene(q)) {
-                    feuDArtifice(q.getLocation(), fete || salve == 2);
+                    // devant lui, un peu à gauche, au milieu, puis à droite : jamais au ras de sa caméra
+                    Location l = q.getLocation();
+                    org.bukkit.util.Vector av = l.getDirection().setY(0);
+                    if (av.lengthSquared() < 1e-4) {
+                        av = new org.bukkit.util.Vector(0, 0, 1);
+                    }
+                    av.normalize();
+                    org.bukkit.util.Vector cote = new org.bukkit.util.Vector(-av.getZ(), 0, av.getX());
+                    feuDArtifice(l.clone().add(av.multiply(3)).add(cote.multiply((salve - 1) * 2.5)),
+                            fete || salve == 2);
                 }
             }, k * 12L);
         }
@@ -843,7 +852,7 @@ final class PartieParkour extends Jeu {
         if (solo()) {
             Course.Coureur c = l.isEmpty() ? null : l.getFirst();
             if (c != null && c.arrive()) {
-                return Classement.Resultat.sansGagnant("Arrivé en " + Chrono.texte(c.temps()) + " !");
+                return Classement.Resultat.sansGagnant(c.nom() + " est arrivé en " + Chrono.texte(c.temps()) + ".");
             }
             return Classement.Resultat.sansGagnant("Temps écoulé : arrêté " + etapeTexte(c == null ? 0 : c.etape())
                     + ".");

@@ -156,6 +156,14 @@ public final class StatsService implements Listener {
         Compteurs.brancher(null);
     }
 
+    /** Écrit les compteurs modifiés tout de suite (sur le fil des stats), ex. après un effacement par un admin. */
+    public void sauverBientot() {
+        executer(() -> {
+            compteurs.sauver();
+            skins.sauver();
+        });
+    }
+
     /** Une tâche sur le fil des stats (dans l'ordre) ; tout de suite si le service est arrêté. */
     private void executer(Runnable r) {
         ExecutorService f = fil;
