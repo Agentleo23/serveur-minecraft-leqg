@@ -959,7 +959,8 @@ jeux:
     # false : le Mur n'est plus proposé dans le menu des jeux.
     visible: true
     # Joueurs pour lancer une partie (1 = on peut s'entraîner seul : chaque
-    # forme une fois) et joueurs au plus (de 1 à 16).
+    # forme dans l'ordre, trois essais au plus par forme) et joueurs au plus
+    # (de 1 à 16).
     joueurs-min: 2
     joueurs-max: 15
     # Manches par partie (de 1 à 5) : le dernier debout gagne la manche.

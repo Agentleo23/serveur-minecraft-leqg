@@ -23,7 +23,7 @@ import java.util.UUID;
  * position : le mur pousse dans le vide (ou à l'eau) tous ceux qu'il touche. Les vagues vont de plus en plus vite,
  * viennent parfois d'un autre côté, deux par deux, et à la fin il y a moins de places que de joueurs. Le dernier
  * debout gagne ; trois cartes au vote : le Plateau télé, le Quai des Docks, le Temple dans les nuages. Seul, c'est un
- * entraînement (chaque forme une fois, dans l'ordre).
+ * entraînement (chaque forme dans l'ordre, jusqu'à trois essais par forme).
  */
 public final class LeMur implements TypeDeJeu, AvecCartes {
 

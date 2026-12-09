@@ -520,4 +520,52 @@ class LeMurTest {
         assertEquals(2, r.joueursMin());
         assertEquals(15, r.joueursMax());
     }
+
+    /** Le super saut (bonus) d'une colonne pleine : combien de ticks de départ passent par-dessus le mur ? */
+    private static int departsQuiPassent(Paroi p, double u, double v, double elan) {
+        int bons = 0;
+        for (int depart = 0; depart < 120; depart++) {
+            double pieds = 0;
+            double vy = 0;
+            boolean enLAir = false;
+            boolean touche = false;
+            for (int t = 0; t < 300 && !touche; t++) {
+                double ecart = 6.0 - v * t / 20.0;
+                if (t == depart) {
+                    vy = elan;
+                    enLAir = true;
+                }
+                if (enLAir) {
+                    pieds += vy;
+                    vy = (vy - 0.08) * 0.98;
+                    if (pieds <= 0) {
+                        pieds = 0;
+                        enLAir = false;
+                    }
+                }
+                touche = Collision.touche(p, u, pieds, DEBOUT, ecart, enLAir && pieds > 0.05);
+                if (ecart < -1.0) {
+                    break;
+                }
+            }
+            if (!touche) {
+                bons++;
+            }
+        }
+        return bons;
+    }
+
+    @Test
+    void leSuperSautPasseParDessusUnMurPleinAvecUnPeuDeMarge() {
+        Paroi p = Paroi.seule(17, Forme.COEUR);
+        double u = 2.5;
+        for (int r = 0; r < Forme.RANGS; r++) {
+            assertEquals(Cellule.PLEIN, p.cellule(2, r), "colonne pleine");
+        }
+        for (double v : new double[] {2.8, 4.0, 6.0}) {
+            int bons = departsQuiPassent(p, u, v, PartieLeMur.SUPER_SAUT);
+            assertTrue(bons >= 6, v + " blocs/s : " + bons + " ticks de départ seulement");
+            assertEquals(0, departsQuiPassent(p, u, v, 0.42), v + " blocs/s : un saut normal ne passe jamais");
+        }
+    }
 }

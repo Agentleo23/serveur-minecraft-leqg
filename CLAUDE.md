@@ -225,6 +225,19 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (plus tard) — **Retouches du directeur artistique du Mur (2.16.0)** (même branche `leqg45/lemur`,
+  rien de publié ni poussé) : les 13 faites. Saut : « SAUTE ! » (titre + son) un peu avant le bon moment, murs à sauter
+  à 3 blocs/s au plus, fenêtre plus juste et indulgence en l'air ; manche jugée une fois le mur passé, ceux poussés par
+  le même dernier mur gagnent ensemble et remontent ; poussé plus tôt (caméra jamais dans le mur) ; murs lisibles
+  (liseré de la couleur de la position, nom des formes en haut du mur, motif, cadre, jamais les couleurs de l'aperçu,
+  aperçu en pointillés) ; entraînement (même forme rejouée après une chute, 3 essais, 2,8 blocs/s, « Forme N/17 »,
+  une phrase à la fin) ; « Départ dans N s », intro courte, bilan riche (ordre des chutes, record, vitesse) ;
+  `moins-de-places-des-la-vague: 6` ; Studio (« LEQG » plus jamais caché, plus clair, piscine éclairée, mannequin sans nom),
+  Temple (nuages en amas, mur rouge, arches), Docks (grue reculée, bouée, aperçu discret). Trouvé au vrai client : le
+  « saut raté » venait du script (`xdotool key` trop bref, jamais vu par le jeu), pas du jeu ; super saut passé de 1,08
+  à 1,2 (le mur poussé plus tôt ne laissait que 2,4 ticks pour bien partir). Bancs dans TESTING (« Retouches du
+  directeur artistique du Mur ») ; vrai client : 17/17 en entraînement, pile au signal et avec 2 et 3,5 ticks de retard.
+  **Reste** : sceptique, publier avec l'accord du propriétaire.
 - **09/12/2026** — **2.16.0 (plugin, branche locale `leqg45/lemur`, /home/user/wt-lemur, rien de publié ni poussé)** :
   **le Mur** aux mini-jeux (jeu `lemur`, `fr.leqg.minijeux.jeux.lemur`) : 2 à 15 joueurs sur un plateau au-dessus du
   vide (seul = entraînement : les 17 formes une fois), des murs troués (blocs d'affichage qui avancent en douceur,

@@ -713,7 +713,7 @@ S.L7 = async () => {
       await jouerMur(bots, w, m1.num, dansLesPlaces(names));
       const m2 = await attendreMur('Lg1', m1.num + 1);
       await Promise.all([tenir(A, w, m2, m2.places[0].c, m2.places[0].po), tenir(Bb, w, m2, m2.places[1].c, m2.places[1].po)]);
-      check(await saidSoon(A, /toutes les vagues sont passées : Lg1 et Lg2 gagnent la manche 1 sur 2 ensemble/, 0, 8000), 'L7b manche 1 : ensemble', A.inbox.slice(-4).join(' | '));
+      check(await saidSoon(A, /toutes les vagues sont passées : (Lg1 et Lg2|Lg2 et Lg1) gagnent la manche 1 sur 2 ensemble/, 0, 8000), 'L7b manche 1 : ensemble', A.inbox.slice(-4).join(' | '));
       const t = A.inbox.length;
       check(await retour(Bb), 'L7b /survie pendant l\'entracte');
       comparerSurvie('Lg2', avant.Lg2, 'L7b-entracte');
@@ -824,7 +824,7 @@ S.L10 = async () => {
           tp(w, 'Lh2', point(m, m.pleins[0], 0), LACET[m.sens], 0);
           await sleep(300);
           Bb.setQuickBarSlot(4);
-          await waitFor(() => { const x = etatMur('Lh2').murs.find((y) => y.num === m.num); return !x || (x.roule && x.ecart < 0.6 + x.v * 9.5); }, 40000, 15);
+          await waitFor(() => { const x = etatMur('Lh2').murs.find((y) => y.num === m.num); return !x || (x.roule && x.ecart < 0.4 + x.v * 14); }, 40000, 15);
           Bb.activateItem();
           await sleep(200);
           Bb.deactivateItem();

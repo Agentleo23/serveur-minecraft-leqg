@@ -91,8 +91,8 @@ final class PartieLeMur extends Jeu {
     static final int BONUS_TICKS = 200;
     /** Le sablier : les murs ralentissent d'autant. */
     static final double SABLIER = 0.6;
-    /** Le super saut : de quoi passer par-dessus un mur (un peu plus de 6 blocs). */
-    static final double SUPER_SAUT = 1.08;
+    /** Le super saut : un bond d’environ 8 blocs, au-dessus d’un mur (6 blocs) le temps qu’il passe. */
+    static final double SUPER_SAUT = 1.2;
 
     enum Phase {
         /** Les vagues de murs. */

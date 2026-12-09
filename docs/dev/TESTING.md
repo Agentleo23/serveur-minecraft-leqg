@@ -3845,3 +3845,67 @@ plateau ; la couche de nuages du Temple paraît un sol plein vue d'en haut.
 
 Pas vérifiable sur le banc : les sons (grondement, coups) ; une vraie partie entre amis (justesse ressentie des trous,
 force de la poussée).
+
+### Retouches du directeur artistique du Mur (2.16.0)
+
+Même branche `leqg45/lemur`, rien de publié ni poussé. Les 13 retouches sont faites.
+
+**Jeu** : (1) **saut** : « SAUTE ! » en titre (et un son) un peu avant le bon moment, murs à sauter à 3 blocs/s au
+plus (`VITESSE_SAUT`), fenêtre plus juste pour les demi-dalles (`DEVANT_BAS` 0,15, `DERRIERE_BAS` −0,05) et un peu
+d'indulgence en l'air (`MARGE_SAUT` 0,3) ; (2) **faux gagnant** : la manche n'est jugée qu'une fois le mur passé
+(`Chutes.enSuspens`) ; ceux poussés par le même dernier mur gagnent ensemble (`Chutes.gagnants`) et remontent sur le
+plateau pour la fête ; (3) poussé plus tôt (`DEVANT` 1,0 au lieu de 0,6) : la caméra n'entre plus dans le mur ;
+(6) **entraînement** : chaque forme dans l'ordre, une chute fait revenir et rejoue la même forme (3 essais au plus),
+vitesse fixe de 2,8 blocs/s, barre « Forme N/17 · nom », jamais « 1 joueur en vie », une seule phrase à la fin
+(« entraînement fini, tu as passé N formes sur 17 ») ; (12) barre « Le Mur · Départ dans N s », présentation en deux
+lignes, bilan de fin plus riche (ordre des chutes par vague, meilleur nombre de murs passés, vitesse la plus haute) ;
+(13) `moins-de-places-des-la-vague: 6` (une vague sur deux, une place de moins que de joueurs ; l'autre, juste autant).
+**Murs** : (4) liseré de la couleur de la position autour de chaque trou, nom des formes écrit en haut du mur
+(TextDisplay), motif en bandes sur le mur, cadre ; (5) couleurs des murs jamais celles de l'aperçu au sol (ni vert, ni
+jaune, ni bleu clair, ni cyan ; test `lesMursNOntJamaisLesCouleursDeLApercu`) ; l'aperçu au sol est en pointillés.
+**Cartes** : (7) Studio : la croix violette ne cache plus le E de « LEQG », et les flèches de néon au-dessus des
+portes sont retirées (vues du plateau, elles cachaient le L et le G) ; (8) studio plus éclairé (gradins, murs, fond de
+la piscine en lanternes de mer), plus de nom au-dessus du mannequin ; (9) Temple : nuages en amas séparés, plus bas
+(ils ne font plus un sol plein) ; (10) mur du Temple en terre cuite rouge cadrée d'or, frontons en arc ; (11) Docks :
+grue du nord-ouest reculée (plus devant la vue), le « bloc blanc » sous le plateau était une bouée (remontée),
+aperçu plus discret.
+
+**Trouvé au vrai client** : en entraînement, le client « ratait » tous les murs à sauter. Une trace côté serveur
+(écart, hauteur des pieds, au sol ou non, à chaque tick) a montré que **le saut n'arrivait jamais au serveur** : le
+script tapait Espace avec `xdotool key` (appui et relâche en un instant), que Minecraft ne voit pas toujours (il lit
+la touche une fois par tick). Avec un appui tenu 180 ms (comme un vrai joueur), le saut part au tick suivant et passe
+largement. Aucun changement du jeu pour ça ; le script a été corrigé. **Super saut** : avec le mur poussé plus tôt
+(retouche 3), le bond de 1,08 ne laissait plus que 2,4 ticks pour bien partir à 2,8 blocs/s (le banc L10 le ratait) ;
+il passe à 1,2 (environ 8 blocs de haut) : 7 ticks au plus lent, plus à grande vitesse (test
+`leSuperSautPasseParDessusUnMurPleinAvecUnPeuDeMarge` : au moins 6 ticks à 2,8, 4 et 6 blocs/s ; un saut normal ne
+passe jamais). Consigne du saut : « Saute quand « Saute ! » s'affiche ! » (avant : « … « Saute ! » ! »).
+
+Nouveaux tests JUnit : `auSignalSauteOnPasseMemeAvecDeuxTicksDeRetardOuDAvance`,
+`ceuxPoussesParLeMemeDernierMurGagnentEnsemble`, `ceuxEncoreDeboutGagnent`, `sansMurSeulsCeuxTombesAuMemeTickGagnent`,
+`leTourDesTrousEstALaCouleurDeLeurPosture`, `leNomDesFormesEstEcritEnHautDuMur`, `lesMursNOntJamaisLesCouleursDeLApercu`,
+`leSuperSautPasseParDessusUnMurPleinAvecUnPeuDeMarge`. Banc : nouveau **L11** (les deux derniers poussés par le même
+mur gagnent ensemble et remontent sur le plateau) ; L4 saute avec 2 ticks de retard ; L1/L2/L5/L7 attendent les
+nouveaux textes (ordre des chutes, « Forme N/17 », phrase de fin) ; L7b accepte les deux ordres des noms ; L10 saute au
+milieu de la nouvelle fenêtre du super saut.
+
+**Résultats** :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1186 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés ; le seul échec : `maj-publication.properties` encore en 2.15.0, exprès) · 71 OK |
+| `lemur-banc.js tout` (avant les dernières réparations, jar de la reprise) | 481/483 : L10, le super saut ne passait plus par-dessus le mur (voir plus haut) |
+| `lemur-banc.js tout` (final, jar SHA-256 `bbb10ad00cc8…`) | **485/485** : L1 61, L2 41, L3 23, L4 38 (17 formes, sauts avec 2 ticks de retard), L5 72, L6 88 (15 bots), L7 44, L8 13, L9 42, L10 25, L11 24, réglages 14 |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | 137/137 |
+| Vrai client, entraînement seul au Plateau télé (Espace tenu 180 ms) | 17/17 pile au signal ; 17/17 avec 2 ticks de retard ; 17/17 avec 3,5 ticks de retard |
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720 ; une partie avec 6 bots par carte, puis
+l'entraînement seul au Plateau télé ; captures avant/après côte à côte dans le dossier de travail `da3/cmp/`) :
+barre « Le Mur · Départ dans N s », « LEQG » du studio entier, piscine éclairée, mur à cadre blanc, liseré vert autour
+du trou, nom de la forme en haut du mur, aperçu en pointillés ; égalité avec feux d'artifice et gagnants remontés sur
+le plateau (Docks, Temple) ; grue des Docks reculée, plus de bloc blanc, mur en chêne noir cadré de rouge ; nuages du
+Temple en amas (teintés lavande au coucher du soleil), arches arrondies, mur rouge cadré d'or ; bilan avec l'ordre des
+chutes, le meilleur nombre de murs passés et la vitesse la plus haute. **Entraînement seul** : « SAUTE ! » au bon
+moment, **17 formes sur 17** en sautant pile au signal, avec 2 ticks de retard, et encore avec 3,5 ticks de retard ;
+« Entraînement fini ! / 17 formes sur 17 ». Pas vérifiable sur le banc : les sons (signal, grondement), le ressenti
+d'une vraie partie entre amis.

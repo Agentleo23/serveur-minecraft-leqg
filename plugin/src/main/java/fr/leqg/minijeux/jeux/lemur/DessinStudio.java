@@ -411,16 +411,8 @@ final class DessinStudio {
             poserPorte(m, s, t, haut + 1, l, "black_concrete");
             poserPorte(m, s, t, haut + 2, l, neon + "_concrete");
         }
-        // deux flèches de néon, pointe en bas, au-dessus des montants : « le mur sort d'ici » (pas au milieu : de
-        // loin, une flèche au milieu cachait l'écran du fond)
-        for (int cote : new int[]{1, -1}) {
-            int t0 = cote * (h + 2);
-            for (int i = 0; i < 3; i++) {
-                for (int t = -i; t <= i; t++) {
-                    poserPorte(m, s, t0 + t, haut + 4 + i, l, i == 0 ? "sea_lantern" : neon + "_concrete");
-                }
-            }
-        }
+        // pas de flèche au-dessus de la porte : vue du plateau, elle passait devant l'écran « LEQG » du fond (au milieu,
+        // elle cachait le E ; sur les côtés, le L et le G) ; le cadre de néon suffit à dire d'où sort le mur
     }
 
     private static void coulisse(Maquette m, Pinceau p, int h, Sens s) {
