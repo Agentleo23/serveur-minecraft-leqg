@@ -225,6 +225,24 @@ Vrai client 26.3 dans un écran virtuel (portablemc + Xvfb) : `docs/dev/TESTING.
 
 ## 8. Journal (le plus récent en haut)
 
+- **09/12/2026** (nuit) — **2.17.0 (plugin, branche locale `leqg46/parkour`, /home/user/wt-parkour, rien de publié ni
+  poussé)** : **Parkour et Dropper** aux mini-jeux (jeu `parkour`, `fr.leqg.minijeux.jeux.parkour`) : un seul jeu,
+  deux modes (la carte choisie au vote décide), 1 à 15 joueurs (seul : contre ses records). Parkour : chrono au
+  centième, points de sauvegarde (plaque d'or entre deux bannières), « Retour au point », « Recommencer », ni collision
+  ni coups, les autres transparents ou cachés, pas de vol, chaque saut faisable au clavier, aucun raccourci, aucun mur
+  invisible (prouvé hors jeu par une simulation de la physique du jeu, `Physique`/`Trajectoire`), fin N secondes après
+  le premier arrivé ou au temps limite. Dropper : 3 puits, tomber dans l'eau sans rien toucher, contact = on recommence
+  le puits, ni mort ni dégâts. Records perso et du QG par carte, stats `mj.parkour.*` (`arrivees`, `chutes`, `points`,
+  `meilleur-temps-<carte>`) ; barre de boss, tableau, titres, sons, feux d'artifice, bilans, revanche ; **six cartes
+  dessinées par le code** : parcours les Toits du QG, la Jungle, le Volcan ; puits la Tour du QG, le Puits de la mine,
+  la Chute dans le ciel ; réglages `jeux.parkour` (empreinte 2.16.0) ; patch notes 2.17.0 ;
+  `maj-publication.properties` **pas touché**. Réparé au banc : herbe haute au départ des puits de la mine. Bancs :
+  JUnit 1219, Python 139/140 (maj-publication exprès) · check-config 71, `parkour-banc.js tout` 474/474 (P1-P8 : 4 et
+  15 bots, toutes les fins, départs, kill -9, deux parties + reload, six cartes finies, points et départs dégagés,
+  TPS 3,9 ms à 15), B1-B12 135/137 en série (B10 instable connu, seul 6/6), maj 2.16.0 → 2.17.0 sur place 41/41 et
+  **automatique** 14/14 ; vrai client (les six cartes, vues joueur et d'ensemble). **Reste** : directeur artistique
+  (bannières des points devant la vue, Mine sombre, seulement 4 points par parcours), sceptique, publier avec l'accord
+  du propriétaire ; puis Manhunt (2.18.0).
 - **09/12/2026** (soir) — **2.16.0 publiée** (pack `c127aaad…`, `dist/maj/` : `LEQG-2.16.0-e7dffac588c1.jar`, `auto=true`) : Le Mur (Plateau télé, Quai des Docks, Temple dans les nuages ; murs troués à passer debout, accroupi ou en sautant, poussée dans le vide, bonus), retouches du directeur artistique (saut rendu faisable, « SAUTE ! » au bon moment, couleurs des trous), sceptique (5 réparations, dont joueur caché sur le décor). Essai sur serveur neuf OK. Suite : **2.17.0 Parkour et Dropper** (`parkour`, `leqg46`).
 - **09/12/2026** (encore plus tard) — **Contre-vérification sceptique du Mur (2.16.0)** (même branche `leqg45/lemur`,
   rien de publié ni poussé). Réparé : un joueur **posé sur le décor** hors du plateau (lampe, gradin, d'un super saut)

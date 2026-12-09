@@ -3962,3 +3962,74 @@ proche.
 
 Pas vérifiable sur le banc : les sons ; le rendu des murs animés par morceaux au vrai client quand le serveur rame
 (raisonné, pas mesuré) ; une vraie partie entre amis.
+
+## Parkour et Dropper (2.17.0)
+
+Jeu `parkour` du cadre des mini-jeux (`fr.leqg.minijeux.jeux.parkour`), un seul jeu à deux modes (la carte décide) :
+logique pure (`Physique` : la portée d'un saut de Minecraft au clavier — marche, course, saut, chute — ; `Trajectoire`
+et `Traceur` : chaque saut d'un parcours et chaque chute d'un puits simulés avec cette physique ; `Plateforme`, `Zone`,
+`Parcours`, `Niveau`, `Chute`, `Course` : classement, `Chrono` : ticks du jeu → centièmes, `Records`,
+`ReglagesParkour`), `PartieParkour` (chrono par joueur, points de sauvegarde, retour au dernier point en tombant ou
+loin du parcours, puits : eau = niveau suivant, contact = on recommence le puits ; objets « Retour au point » /
+« Recommencer le niveau », « Recommencer », « Cacher / Montrer les autres » ; ni collision ni coups, transparents par
+une équipe par joueur ou cachés ; fin quand tous sont arrivés, N secondes après le premier ou au temps limite ;
+barres de boss, tableau, titres, sons, feux d'artifice, records perso et du QG, bilans, revanche, stats ;
+`EcouteurParkour` : aucun dégât dans une arène du parkour), six cartes dessinées par le code (`DessinToits`,
+`DessinJungle`, `DessinVolcan` ; `DessinTour`, `DessinMine`, `DessinCiel` ; communs : `Atelier`, `Paysage`, `Puits`,
+`Chutes`, `CarteParkour`), choix et vote de la carte, réglages `minijeux.yml` `jeux.parkour`.
+
+**Hors jeu** : `ParkourTest` (9 tests : portées du saut de Minecraft ; écart entre deux appuis ; chrono ; classement
+d'une course ; records ; cartes ; réglages par défaut ; retour au point ; puits), `CartesParkourTest` (12 tests :
+chaque état est un vrai bloc, aucun mur invisible ; **chaque saut faisable au clavier** et le début facile ; sections
+de difficulté croissante ; **rien au-dessus des sauts** (on ne s'y cogne pas la tête) ; **aucun raccourci** ; le
+décor ne sert pas d'appui ; points larges, retours dessus ; chaque appui dans le parcours ; même tracé à chaque
+graine ; **chaque puits faisable**, les derniers demandent de viser ; **départ de chaque puits dégagé (40 graines)** ;
+eau grande et éclairée), `TraceParkourTest`, `TracePuitsTest`, `ImagesParkourTest` (vues des cartes),
+`MondesEtReglagesTest` (`jeux.parkour` livré = valeurs du code, réglages abîmés), `ConfigUpdatesTest`
+(`minijeux.yml` 2.16.0 jamais modifié → remplacé ; empreinte 2.16.0 dans `PublishedConfigs`).
+
+**Sur un vrai serveur** : `tools/dev/bot/parkour-banc.js <port> <rcon> <dossier> <jar> tout` (serveur déjà allumé,
+`--prod`, avec `MiniJeuxTest.jar` dans `plugins/` ; `LEQG_TEST_CACHE` défini pour le redémarrage de P6). Le banc lit
+l'état d'un joueur par `mjtest parkour <joueur>` (mode, carte, étapes, arrivés, départ donné, fin, étape, chutes,
+temps, ordre, points, chrono, caché, collision, invisible, record du QG) et les cibles par `mjtest parkour <joueur>
+cibles` (le retour de chaque point au Parkour, le milieu de l'eau de chaque puits au Dropper) ; il fait avancer les
+bots en les téléportant sur ces cibles (les sauts eux-mêmes sont vérifiés hors jeu, par la simulation). Il compare la
+survie de chaque bot avant/après (inventaire, coffre de l'Ender, copie NBT).
+
+| Scénario | Ce qui est vérifié |
+|---|---|
+| P1 (4 bots, les Toits du QG, fin 15 s après le premier) | consigne, barre « Parkour · Les Toits du QG · Départ dans N s », mode aventure, objets (Retour au point, Recommencer, Cacher les autres), pas de collision, transparents ; chrono au centième ; une chute → retour au départ, **sans dégâts** ; point passé (« ✔ Point 1/N ») ; posé loin du parcours → retour au point ; « Retour au point », « Recommencer » (chrono à zéro) ; cacher / montrer les autres ; arrivée, ordre, « Plus que 15 secondes » ; fin, une seule ligne « Parkour et Dropper : Pa1 gagne ! », classement, bilans, revanche ; stats `mj.parkour.*` (parties, victoires, arrivées, chutes, points, meilleur temps) ; salon propre (plus d'invisibilité, de barre ni d'objet du jeu), arène supprimée ; survie identique ; aucune erreur |
+| P2 (4 bots, la Tour du QG) | puits réussi (dans l'eau) → niveau suivant (« Niveau 2/3 ») ; une paroi touchée → « Touché ! On recommence ce puits. », remonté en haut, aucun dégât ; sorti du puits → un essai raté ; tous arrivés : fin tout de suite, le premier gagne |
+| P3 (seul, les six cartes) | « Seul : bats ton record ! » ; **chaque point de chaque parcours et le départ de chaque puits dégagés** (personne n'y est coincé) ; chaque carte finie ; « Arrivé en … ! Nouveau record du QG ! » ; la partie finit à l'arrivée ; record gardé même seul, aucune partie comptée ; « Ton record » au départ suivant |
+| P4 (15 bots, le Volcan, fin 10 s) | quinze joueurs dans l'arène, départ ; temps d'un tick à quinze (2,2 ms au départ, 3,9 ms pendant la course) ; « Plus que 10 secondes » puis la fin ; arène supprimée |
+| P5 (départs) | `/survie` pendant le compte à rebours de la file ; déconnexion en pleine course (« Pf3 abandonne. 2 joueurs en course. », en survie à la connexion, plus invisible) ; `/survie` en pleine course ; le dernier en course arrive et gagne ; `/survie` pendant les résultats ; survie intacte, coffres rendus |
+| P6 | `kill -9` après `save-all` en pleine course (la Mine) : arène supprimée au redémarrage, coffres rendus à la connexion |
+| P7 | deux parties en même temps (le Volcan, la Chute dans le ciel) et un `leqg reload` en pleine course : chacune finit proprement, chacune n'entend que la sienne |
+| P8 (temps limite 60 s) | seul au Dropper : « Temps écoulé : niveau 1 sur 3. » et son titre ; à deux au Parkour : le plus avancé gagne ; bilan « Tu t'es arrêté au point … » |
+
+**Résultats (2.17.0)** (jar SHA-256 `a597049a…`, Paper 26.3) :
+
+| Banc | Résultat |
+|---|---|
+| JUnit (`mvn -o package`) | 1219 tests, 0 échec |
+| Python `scripts/tests` · `check-config.py` | 139/140 (3 sautés) · 71 OK ; le seul échec est `test_notes_de_la_version_du_pom` : `plugin/maj-publication.properties` dit encore 2.16.0, exprès (il ne change qu'à la publication) |
+| `parkour-banc.js` (premières séries) | P1 70/71 (le banc attendait la consigne sans le « LEQG » devant) ; P2-P8 402/403 : **le départ du 3e puits de la Mine était dans une touffe d'herbe** (posée par la colline avant le rebord ; on pouvait y tenir, mais pas propre) → plus d'herbe sur le rebord des puits, et un test JUnit sur 40 graines |
+| `parkour-banc.js tout` (final, serveur neuf) | **474/474** : P1 70, P2 51, P3 143, P4 83, P5 27, P6 14, P7 40, P8 32 |
+| B1-B12 (`minijeux-banc.js tout`, serveur neuf, `jeux.essai.visible: true`, MiniJeuxTest) | 135/137 en une série : les deux contrôles de B10 déjà connus pour être instables (mode sécurité : selon l'ordre, le noyau des coffres rend la survie du joueur avant qu'il soit expulsé) ; B10 seul rejoué : 5/6, 5/6 (ECONNRESET du bot expulsé), puis **6/6** ; rien du parkour ne tourne en mode sécurité |
+| Mise à jour 2.16.0 → 2.17.0 sur place selon le guide (`maj-a-chaud.js`, `YML=minijeux.yml`, `LEQG_MAJ_AUTO=1`, jar 2.16.0 publié `LEQG-2.16.0-e7dffac588c1.jar`) | 41/41 : `minijeux.yml` mis à jour tout seul, joueurs des mini-jeux ramenés en survie avec leurs affaires, `Tout est en ordre ✔` |
+| Mise à jour **automatique** 2.16.0 → 2.17.0 (faux GitHub local : `derniere.json` + jar, serveur relancé comme Minestrator) | 14/14 : manifeste lu, jar téléchargé, « redémarrage dans 10 secondes pour mettre en place LEQG 2.17.0 », relance, `Mise à jour automatique réussie : LEQG 2.16.0 → 2.17.0`, `minijeux.yml mis à jour…` (`jeux.parkour`, ancienne copie dans `anciens/`), `Tout est en ordre ✔`, aucune erreur |
+
+**Au vrai client** (26.3 + Fabric, `lang:fr_fr`, Xvfb 1280 × 720, pack de ressources refusé, partie seule ; captures
+par un petit script xdotool + `import`, commandes vérifiées dans le journal du serveur et retapées au besoin) : pour
+chaque carte, le départ (« C'est parti ! », barre « Point 0/4 · 0:01.30 » ou « Niveau 1/3 · 0:01.25 », tableau
+« Temps restant », carte, « Chutes ») et deux vues de joueur (Parkour : au premier point, à mi-parcours ; Dropper : au
+bord du puits, dans le 3e puits vu d'en haut), puis trois vues d'ensemble (nord-ouest, sud-est, du ciel). Vu : les Toits
+du QG (immeubles éclairés, cheminées de brique, antennes, au coucher du soleil), la Jungle (troncs, plateformes de
+bois, lianes, rivière), le Volcan (colonnes de basalte, chaînes, cratère, mer de lave), la Tour du QG (trois tours
+blanches et vertes, cerisiers, puits vitrés), le Puits de la mine (colline, chevalements de bois, poutres, minerais),
+la Chute dans le ciel (îles, nuages, arc-en-ciel, cadres de quartz). Les vues du ciel sont lointaines (distance
+d'affichage 12). À revoir par le directeur artistique : les bannières des points de sauvegarde bouchent un peu la vue
+quand on est dessus ; le Puits de la mine est sombre autour (heure du soir) ; l'intérieur des puits de la Tour.
+
+Pas vérifiable sur le banc : les sons ; une vraie course au clavier entre amis (les sauts sont prouvés faisables par
+la simulation de la physique du jeu, pas joués par un bot) ; la sensation du Dropper (viser en tombant).

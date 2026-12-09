@@ -1396,6 +1396,34 @@ gagne la manche ; ceux encore debout après la dernière vague (`vagues: 20`, de
 
 **Essayer seul** : au salon, `/qg rejoindre lemur`, puis `leqg minijeux lancer lemur` (`/qg quitter` pour arrêter).
 
+### Parkour et Dropper
+De 1 à 15 joueurs (réglable : `jeux.parkour` dans `minijeux.yml`). **Un seul jeu, deux modes** : la carte choisie
+décide. Tout le monde part en même temps, chacun avec son chrono (compté en ticks du jeu, affiché au centième) ; le
+premier arrivé gagne. Seul, on joue contre ses records.
+- **Parkour** : des sauts tous faisables au clavier (vérifiés par le code : chaque saut est simulé avec la physique
+  du jeu), des **points de sauvegarde** (plaque d'or entre deux bannières) ; une chute ramène au dernier point passé.
+  Ni vol, ni raccourci, ni mur invisible : on peut sortir du parcours, on retombe simplement au dernier point.
+- **Dropper** : trois puits à la suite (facile, moyen, dur), il faut tomber jusqu'à l'eau sans rien toucher ;
+  toucher quoi que ce soit (ou sortir du puits) fait recommencer ce puits. Ni mort ni dégâts dans ce jeu.
+- **Les autres** : jamais de collision ni de coups ; transparents (`autres-caches: false`) ou cachés (`true`) au
+  départ, chacun change avec l'objet « Cacher les autres ».
+- **Objets** : « Retour au point » / « Recommencer le niveau », « Recommencer » (tout depuis le début, chrono à zéro),
+  « Cacher / Montrer les autres ».
+- **La fin** : tous arrivés, ou `fin-apres-le-premier-secondes: 60` après le premier (0 = jusqu'au temps limite), ou
+  le temps limite (`temps-parkour-secondes: 300`, `temps-dropper-secondes: 240`, de 60 à 1800). Classement : les
+  arrivés par temps, puis les autres par points passés.
+- **Six cartes** dessinées par le plugin, au **vote** dans le menu (`carte: auto`, `vote-de-la-carte: true` ; `mode:
+  les-deux|parkour|dropper` quand personne ne vote) ou imposées (`carte: toits|jungle|volcan|tour|mine|ciel`, ou
+  `leqg minijeux lancer parkour <graine> <carte>`) : Parkour **les Toits du QG**, **la Jungle**, **le Volcan** ;
+  Dropper **la Tour du QG**, **le Puits de la mine**, **la Chute dans le ciel**.
+- **Stats** : le record `mj.parkour.meilleur-temps-<carte>` (en millisecondes, le plus petit gardé) est écrit dès
+  l'arrivée, même seul ; les autres sont comptées **à la fin** d'une partie à plusieurs jouée jusqu'au bout :
+  `mj.parkour.parties`, `victoires`, `abandons`, `arrivees`, `chutes` (chutes au Parkour, puits ratés au Dropper) et
+  `points` (points de sauvegarde passés ou puits réussis).
+
+**Essayer seul** : au salon, `/qg rejoindre parkour`, puis `leqg minijeux lancer parkour` (`/qg quitter` pour
+arrêter).
+
 **Décorer le salon** : va au salon (`/minijeux`), passe en créatif (`/gamemode creative`) : un op en créatif peut y
 poser et casser des blocs ; le salon est gardé d'un redémarrage à l'autre.
 

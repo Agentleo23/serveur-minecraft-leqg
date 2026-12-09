@@ -1178,7 +1178,11 @@ reclouées) et `mj.defense.record` (le plus de vagues tenues en une partie : un 
 meilleur temps sur ce parcours, en millisecondes : un minimum, pas une somme ; absent tant qu'il n'est jamais arrivé),
 depuis la 2.16.0 `lemur` (le Mur, des murs troués qui foncent sur un plateau) avec `mj.lemur.murs-passes`,
 `mj.lemur.poussees` (joueurs qu'il a poussés dans le vide) et `mj.lemur.record-murs` (le plus de murs passés en une
-partie : un maximum, pas une somme), en plus des `parties`,
+partie : un maximum, pas une somme), depuis la 2.17.0 `parkour` (Parkour et Dropper, des courses au chrono) avec
+`mj.parkour.arrivees` (courses finies), `mj.parkour.chutes` (chutes au Parkour, puits ratés au Dropper),
+`mj.parkour.points` (points de sauvegarde passés ou puits réussis) et `mj.parkour.meilleur-temps-toits|jungle|volcan|
+tour|mine|ciel` (son meilleur temps sur cette carte, en millisecondes : un minimum, pas une somme ; écrit dès
+l'arrivée, même seul ; absent tant qu'il n'est jamais arrivé), en plus des `parties`,
 `victoires`, `eliminations`, `elimine` et `abandons` de tous les jeux, comptés **à la fin** d'une vraie partie
 (jamais pour un entraînement seul),
 `bedwars.lits-detruits`, `bedwars.kills`, `bedwars.morts`, `lg.parties`, `lg.victoires`,
